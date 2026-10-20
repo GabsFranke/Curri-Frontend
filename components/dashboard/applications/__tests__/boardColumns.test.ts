@@ -50,15 +50,9 @@ describe("boardColumns", () => {
 
 describe("applicationDates", () => {
   const today = new Date(2026, 9, 20, 15, 30);
-  const zone = process.env.TZ;
-
-  beforeAll(() => {
-    // Three hours behind UTC, as Sao Paulo.
-    process.env.TZ = "America/Sao_Paulo";
-  });
-
-  afterAll(() => {
-    process.env.TZ = zone;
+  // Tests run three hours behind UTC, as Sao Paulo (jest.globalSetup.ts).
+  it("runs where the time zone is three hours behind UTC", () => {
+    expect(new Date(2026, 9, 20).getTimezoneOffset()).toBe(180);
   });
 
   it("reads a day the user chose as that day, wherever they are", () => {
