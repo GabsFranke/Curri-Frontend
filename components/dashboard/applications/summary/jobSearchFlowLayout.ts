@@ -14,6 +14,8 @@ export interface FlowLayoutOptions {
   nodeGap?: number;
   /** A node of one application stays visible. */
   minNodeHeight?: number;
+  /** At most this many px per application, so a handful of applications does not fill the plot. */
+  maxScale?: number;
   /** Room on the right for the labels of the last column. */
   labelGutter?: number;
   /** Room above and below the plot, so the labels of the top and bottom nodes fit. */
@@ -89,9 +91,9 @@ export function flowLinkPath({ x0, x1, sy0, sy1, ty0, ty1 }: Omit<FlowLinkLayout
 /**
  * Lays the flow out: only the columns that have nodes, spread over the width
  * minus the label gutter; bar heights proportional to the count on one
- * scale (at least `minNodeHeight`); each parent's children as a group,
- * centred on the parent, then kept inside the plot and clear of the column's
- * other groups. The parent's right edge is sliced in child order, one slice
+ * scale (at least `minNodeHeight`, at most `maxScale` px per application);
+ * each parent's children as a group, centred on the parent, then kept inside
+ * the plot and clear of the column's other groups. The parent's right edge is sliced in child order, one slice
  * per child, and each link runs from its slice to the child's left edge.
  */
 export function layoutJobSearchFlow(
@@ -102,6 +104,7 @@ export function layoutJobSearchFlow(
     nodeWidth = 10,
     nodeGap = 18,
     minNodeHeight = 3,
+    maxScale = 24,
     labelGutter = 132,
     paddingY = 10,
     linkGap = 2,
@@ -118,7 +121,10 @@ export function layoutJobSearchFlow(
   // One scale for every column: the one that fits the fullest column.
   const scale = Math.max(
     0,
-    Math.min(...columns.map((column) => columnScale(column, plotHeight - (column.length - 1) * nodeGap, minNodeHeight)))
+    Math.min(
+      maxScale,
+      ...columns.map((column) => columnScale(column, plotHeight - (column.length - 1) * nodeGap, minNodeHeight))
+    )
   );
   const barHeight = (node: JobSearchFlowNode) => Math.max(minNodeHeight, node.count * scale);
 

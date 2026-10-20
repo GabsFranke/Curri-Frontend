@@ -71,6 +71,14 @@ describe("layoutJobSearchFlow", () => {
     expect(height(placed.get("no-reply")!)).toBeGreaterThan(150);
   });
 
+  it("gives an application at most 24px, so a few do not fill the plot", () => {
+    const placed = byId(layoutOf(SMALL));
+
+    expect(height(placed.get("applications")!)).toBe(72);
+    expect(height(placed.get("no-reply")!)).toBe(48);
+    expect(height(placed.get("interviewing")!)).toBe(24);
+  });
+
   it.each([
     ["every outcome", EVERY_OUTCOME, SIZE],
     ["a skewed search", SKEWED, SIZE],

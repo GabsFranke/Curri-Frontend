@@ -141,6 +141,9 @@ const SPECS = new Map(FLOW.map((spec) => [spec.id, spec]));
 const flowStage = ({ status, stage }: ApplicationStatusAndStage): ApplicationStage =>
   nextApplicationStage(status, stage ?? "APPLIED");
 
+/** A node's full label, also for a node nobody is in now (e.g. the board's chart filter chip). */
+export const flowNodeFullLabel = (nodeId: FlowNodeId): string => SPECS.get(nodeId)?.fullLabel ?? nodeId;
+
 /**
  * Whether an application is in a node: on the path to it and, for a leaf,
  * at it. The board's chart filter is this predicate; an unknown id matches
