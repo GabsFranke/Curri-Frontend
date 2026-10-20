@@ -5,23 +5,6 @@ import {
   ApplicationPriority,
 } from "@/components/dashboard/cv-management/types";
 
-export interface CvApplication {
-  id: string;
-  cv_metadata_id: string;
-  company_name: string;
-  job_title?: string | null;
-  application_date: Date;
-  status: string;
-  notes?: string | null;
-  application_url?: string | null;
-  contact_person?: string | null;
-  follow_up_date?: Date | null;
-  priority?: string | null;
-  source?: string | null;
-  created_at: Date;
-  updated_at: Date;
-}
-
 export interface CreateCvApplicationDto {
   company_name: string;
   job_title?: string;
@@ -149,43 +132,3 @@ export const updateCvContent = (
 
 export const updateCvStatus = (cvId: string, status: string) =>
   axiosInstance.patch(`/api/v1/cvs/${cvId}/status`, { status });
-
-// CV Application API functions
-export const createApplication = async (
-  cvId: string,
-  data: CreateCvApplicationDto
-): Promise<CvApplication> => {
-  const response = await axiosInstance.post(
-    `/api/v1/cvs/${cvId}/applications`,
-    data
-  );
-  return response.data;
-};
-
-export const listApplications = async (
-  cvId: string
-): Promise<CvApplication[]> => {
-  const response = await axiosInstance.get(`/api/v1/cvs/${cvId}/applications`);
-  return response.data;
-};
-
-export const updateApplication = async (
-  cvId: string,
-  applicationId: string,
-  data: UpdateCvApplicationDto
-): Promise<CvApplication> => {
-  const response = await axiosInstance.patch(
-    `/api/v1/cvs/${cvId}/applications/${applicationId}`,
-    data
-  );
-  return response.data;
-};
-
-export const deleteApplication = async (
-  cvId: string,
-  applicationId: string
-): Promise<void> => {
-  await axiosInstance.delete(
-    `/api/v1/cvs/${cvId}/applications/${applicationId}`
-  );
-};

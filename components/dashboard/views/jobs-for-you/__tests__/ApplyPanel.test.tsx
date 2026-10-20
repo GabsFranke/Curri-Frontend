@@ -4,7 +4,7 @@ import useSWR, { SWRConfig } from "swr";
 import type { FeedItem, JobListing, JobState } from "@/types/jobs.types";
 import ApplyPanel, { APPLIED_NOTICE_MS, type ApplyPanelProps } from "../components/ApplyPanel";
 import { markApplied } from "@/lib/api/jobs";
-import { createApplication } from "@/lib/api/cv";
+import { createApplication } from "@/lib/api/applications";
 import { fetcherCvs } from "@/lib/swrFetchers";
 import { APPLICATIONS_KEY } from "@/hooks/useApplications";
 
@@ -16,7 +16,10 @@ jest.mock("next/navigation", () => ({
 jest.setTimeout(15_000);
 
 jest.mock("@/lib/api/jobs", () => ({ tailorPosting: jest.fn(), markApplied: jest.fn() }));
-jest.mock("@/lib/api/cv", () => ({ createApplication: jest.fn() }));
+jest.mock("@/lib/api/applications", () => ({
+  ...jest.requireActual("@/lib/api/applications"),
+  createApplication: jest.fn(),
+}));
 jest.mock("@/lib/swrFetchers", () => ({ fetcherCvs: jest.fn() }));
 
 const mockShowSnackbar = jest.fn();
@@ -154,14 +157,15 @@ describe("ApplyPanel", () => {
 
     expect(await screen.findByText("Marked as applied")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Marked as applied");
-    expect(mockCreateApplication).toHaveBeenCalledWith("cv-1", {
+    expect(mockCreateApplication).toHaveBeenCalledWith({
       company_name: "Globex",
       job_title: "Data Engineer",
-      application_date: expect.any(String),
+      application_date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       status: "APPLIED",
       application_url: "https://jobs.example.com/1",
       source: "jobs-for-you",
       notes: "Applied via Jobs For You",
+      cv_id: "cv-1",
     });
     expect(mockMarkApplied).toHaveBeenCalledWith("posting-1");
     expect(mockCreateApplication.mock.invocationCallOrder[0]).toBeLessThan(mockMarkApplied.mock.invocationCallOrder[0]);

@@ -6,7 +6,8 @@ import { Box, Button, CircularProgress, IconButton, Link, MenuItem, TextField, T
 import { alpha } from "@mui/material/styles";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import CloseIcon from "@mui/icons-material/Close";
-import { createApplication } from "@/lib/api/cv";
+import { format } from "date-fns";
+import { createApplication } from "@/lib/api/applications";
 import { markApplied } from "@/lib/api/jobs";
 import { getJobsErrorMessage } from "@/lib/jobs/jobUtils";
 import { isCvListKey, useCvList } from "@/hooks/useCvList";
@@ -18,7 +19,7 @@ import TailorCvDialog, {
   getPreferredCvId,
 } from "./TailorCvDialog";
 
-/** `CvApplication.source` for applications recorded from Jobs For You. */
+/** `Application.source` for applications recorded from Jobs For You. */
 export const JOBS_FOR_YOU_APPLICATION_SOURCE = "jobs-for-you";
 
 /** How long "Marked as applied" shows before the panel closes. */
@@ -66,10 +67,10 @@ const MARK_FAILED = "Could not mark this job as applied. Please try again.";
 
 /**
  * "Did you apply?", shown after Apply opened the posting, instead of a
- * dialog. "Yes, I applied" records a `CvApplication` (status APPLIED, source
- * `jobs-for-you`) on the CV chosen under "Sent with" (preselected with
- * `getPreferredCvId`), then marks the job as applied; with "No CV" it only
- * marks the job. When marking fails after the application was recorded, a
+ * dialog. "Yes, I applied" records an application (status APPLIED, source
+ * `jobs-for-you`) sent with the CV chosen under "Sent with" (preselected
+ * with `getPreferredCvId`), then marks the job as applied; with "No CV" it
+ * only marks the job. When marking fails after the application was recorded, a
  * retry only marks the job, so it never records a second application.
  * Errors show inline; success shows "Marked as applied" for a moment, then
  * the panel closes. Without CVs it offers "Tailor a CV for this job".
@@ -103,7 +104,7 @@ export default function ApplyPanel({
   const { data: cvs, error: cvsError, isLoading } = useCvList();
   const [cvChoice, setCvChoice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  // The CV of the CvApplication recorded from this panel, until the caller passes it back.
+  // The CV of the application recorded from this panel, until the caller passes it back.
   const [recordedCvId, setRecordedCvId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [appliedHere, setAppliedHere] = useState(false);
@@ -149,14 +150,16 @@ export default function ApplyPanel({
     let step: "track" | "mark" = "track";
     try {
       if (cvId && !tracked) {
-        await createApplication(cvId, {
+        await createApplication({
           company_name: job.company || "Unknown company",
           job_title: job.title || undefined,
-          application_date: new Date().toISOString(),
+          // Today, as a calendar day: the board shows the day an application names.
+          application_date: format(new Date(), "yyyy-MM-dd"),
           status: "APPLIED",
           application_url: job.url,
           source: JOBS_FOR_YOU_APPLICATION_SOURCE,
           notes: "Applied via Jobs For You",
+          cv_id: cvId,
         });
         setRecordedCvId(cvId);
         onTracked?.(cvId);

@@ -112,23 +112,6 @@ export const useApiClient = () => {
       updateCvStatus: (cvId: string, status: string) =>
         callApiWrapper(apiClient.updateCvStatus, cvId, status),
 
-      // CV Applications
-      createApplication: (
-        cvId: string,
-        data: apiClient.CreateCvApplicationDto
-      ): Promise<apiClient.CvApplication> =>
-        callApiWrapper(apiClient.createApplication, cvId, data),
-      listApplications: (cvId: string): Promise<apiClient.CvApplication[]> =>
-        callApiWrapper(apiClient.listApplications, cvId),
-      updateApplication: (
-        cvId: string,
-        applicationId: string,
-        data: apiClient.UpdateCvApplicationDto
-      ): Promise<apiClient.CvApplication> =>
-        callApiWrapper(apiClient.updateApplication, cvId, applicationId, data),
-      deleteApplication: (cvId: string, applicationId: string): Promise<void> =>
-        callApiWrapper(apiClient.deleteApplication, cvId, applicationId),
-
       // Templates
       fetchTemplates: () => callApiWrapper(apiClient.fetchTemplates),
       fetchTemplateById: (templateId: string) =>

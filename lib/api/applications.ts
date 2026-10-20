@@ -8,8 +8,7 @@ import type { CreateCvApplicationDto, UpdateCvApplicationDto } from "./cv";
 
 /**
  * The user's job applications (`/applications`): an application belongs to
- * the user and may name the CV it was sent with. Not in the `@/lib/api`
- * barrel: `./cv` still exports the per-CV calls under the same names.
+ * the user and may name the CV it was sent with.
  */
 export const APPLICATIONS_API = "/api/v1/applications";
 

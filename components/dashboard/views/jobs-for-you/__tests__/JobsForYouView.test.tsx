@@ -2,7 +2,7 @@ import React from "react";
 import { act, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { SWRConfig } from "swr";
 import * as jobsApi from "@/lib/api/jobs";
-import { createApplication } from "@/lib/api/cv";
+import { createApplication } from "@/lib/api/applications";
 import { fetcherCvs } from "@/lib/swrFetchers";
 import type {
   FeedFacets,
@@ -27,7 +27,10 @@ import { DRAFT_SAVE_DEBOUNCE_MS } from "../hooks/useSearchDraft";
 import { RUN_POLL_INTERVAL_MS } from "../hooks/useSearchRun";
 
 jest.mock("@/lib/api/jobs");
-jest.mock("@/lib/api/cv", () => ({ createApplication: jest.fn() }));
+jest.mock("@/lib/api/applications", () => ({
+  ...jest.requireActual("@/lib/api/applications"),
+  createApplication: jest.fn(),
+}));
 jest.mock("@/lib/swrFetchers", () => ({ fetcherCvs: jest.fn() }));
 
 // Every test mounts the whole view (MUI, SWR, dialogs) in jsdom and walks
