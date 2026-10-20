@@ -13,6 +13,7 @@ import { getJobsErrorMessage } from "@/lib/jobs/jobUtils";
 import { isCvListKey, useCvList } from "@/hooks/useCvList";
 import { APPLICATIONS_KEY } from "@/hooks/useApplications";
 import { SAVED_JOBS_KEY } from "@/hooks/useSavedJobs";
+import { useSnackbar } from "@/hooks/useSnackbar";
 import { revalidateFeeds } from "../hooks/useJobsFeed";
 import type { FeedItem, JobState } from "@/types/jobs.types";
 import TailorCvDialog, {
@@ -74,9 +75,12 @@ const MARK_FAILED = "Could not mark this job as applied. Please try again.";
  * could not load; then it marks the job as applied. The server keeps one
  * application per posting and answers with the one it has: sent with
  * another CV than the one chosen, it is moved to that CV (with "No CV" it
- * keeps its own), and the panel keeps the CV the server has. When marking
- * fails after the application was recorded, a retry only marks the job,
- * and the panel says where the application is. Errors show inline; success shows "Marked as applied" for
+ * keeps its own), and the panel keeps the CV the server has. When that move
+ * fails the application stays as it is, the job is still marked applied and
+ * a snackbar says so. When marking fails after the application was
+ * recorded, a retry only marks the job, the panel says where the
+ * application is, and the feeds load again (the job is applied on the
+ * server). Errors show inline; success shows "Marked as applied" for
  * a moment, then the panel closes. Without CVs it offers "Tailor a CV for
  * this job".
  *
@@ -106,6 +110,7 @@ export default function ApplyPanel({
   const onAutoFocusedRef = useRef(onAutoFocused);
   onAutoFocusedRef.current = onAutoFocused;
   const { mutate } = useSWRConfig();
+  const { showSnackbar } = useSnackbar();
   const { data: cvs, error: cvsError, isLoading } = useCvList();
   const [cvChoice, setCvChoice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -125,6 +130,12 @@ export default function ApplyPanel({
   const hasNoCvs = !isLoading && !cvsError && cvList.length === 0;
   // "" is "No CV": the application is recorded without one.
   const cvId = trackedOn ?? cvChoice ?? getPreferredCvId(cvs, item);
+  /** A CV as the panel names it: by its name, "no CV" for "", "another CV" for one not listed. */
+  const cvName = (id: string) => {
+    if (!id) return "no CV";
+    const cv = cvList.find((listed) => listed.id === id);
+    return cv ? getCvLabel(cv) : "another CV";
+  };
 
   // Apply opened the panel: focus moves in, so Tab goes through its controls.
   useEffect(() => {
@@ -163,19 +174,26 @@ export default function ApplyPanel({
           status: "APPLIED",
           ...(cvId ? { cv_id: cvId } : {}),
         });
-        // Recorded, and the job applied to on the server: the lists and the feeds load again,
-        // even when what follows fails. Revalidated in place: other open panels keep their CV list.
+        // Recorded: the lists load again, even when what follows fails. Revalidated in place:
+        // other open panels keep their CV list.
         void mutate(APPLICATIONS_KEY);
         void mutate(SAVED_JOBS_KEY);
-        void revalidateFeeds(mutate);
-        let recorded = created;
-        if (cvId && created.cv_metadata_id !== cvId) {
+        let recordedCv = created.cv_metadata_id ?? "";
+        if (cvId && recordedCv !== cvId) {
           // The posting's application was there already, sent with another CV: now with this one.
-          recorded = await updateApplication(created.id, { cv_id: cvId });
-          void mutate(APPLICATIONS_KEY);
+          try {
+            const moved = await updateApplication(created.id, { cv_id: cvId });
+            recordedCv = moved.cv_metadata_id ?? "";
+            void mutate(APPLICATIONS_KEY);
+          } catch {
+            // It stays as the server has it; the job is still marked applied below.
+            showSnackbar(
+              `Tracked with ${cvName(recordedCv)}; could not switch it to ${cvName(cvId)}. Change it in Applications.`,
+              "warning"
+            );
+          }
         }
         if (cvId) void mutate(isCvListKey);
-        const recordedCv = recorded.cv_metadata_id ?? "";
         setRecordedCvId(recordedCv);
         onTracked?.(recordedCv);
       }
@@ -184,6 +202,9 @@ export default function ApplyPanel({
       onApplied?.(item, state);
       setAppliedHere(true);
     } catch (err) {
+      // The recorded application marked the job applied on the server: the feeds catch up (once
+      // marking succeeds, the caller writes the answer into them).
+      if (step === "mark") void revalidateFeeds(mutate);
       const message = getJobsErrorMessage(err, step === "track" ? TRACK_FAILED : MARK_FAILED);
       setError(message);
       onError?.(message);

@@ -399,6 +399,70 @@ describe("ApplyPanel", () => {
     expect(within(panel()).getByRole("combobox", { name: "Sent with" })).toHaveTextContent("Other CV");
   });
 
+  it("keeps the application as the server has it when switching its CV fails, still marks the job, and says so", async () => {
+    mockFetcherCvs.mockResolvedValue([cvRow("cv-1", "Main CV", "https://jobs.example.com/1"), cvRow("cv-2", "Other CV")] as never);
+    mockCreateApplication.mockResolvedValue(recorded("cv-2"));
+    mockUpdateApplication.mockRejectedValue(apiError(500, "Server error"));
+    mockMarkApplied.mockResolvedValue({ postingId: "posting-1", state: APPLIED_STATE });
+    const onTracked = jest.fn();
+    const { onApplied } = renderPanel({ onTracked });
+
+    await waitFor(async () => expect(await sentWith()).toHaveTextContent("Main CV"));
+    fireEvent.click(yes());
+
+    expect(await screen.findByText("Marked as applied")).toBeInTheDocument();
+    expect(mockUpdateApplication).toHaveBeenCalledWith("app-1", { cv_id: "cv-1" });
+    // What the server has: the application's own CV.
+    expect(onTracked).toHaveBeenCalledWith("cv-2");
+    expect(mockMarkApplied).toHaveBeenCalledTimes(1);
+    expect(onApplied).toHaveBeenCalledTimes(1);
+    expect(mockShowSnackbar).toHaveBeenCalledWith(
+      "Tracked with Other CV; could not switch it to Main CV. Change it in Applications.",
+      "warning"
+    );
+  });
+
+  it("says no CV when the application it could not switch had none", async () => {
+    mockFetcherCvs.mockResolvedValue([cvRow("cv-1", "Main CV", "https://jobs.example.com/1")] as never);
+    mockCreateApplication.mockResolvedValue(recorded(null));
+    mockUpdateApplication.mockRejectedValue(apiError(500, "Server error"));
+    mockMarkApplied.mockResolvedValue({ postingId: "posting-1", state: APPLIED_STATE });
+    renderPanel();
+
+    await waitFor(async () => expect(await sentWith()).toHaveTextContent("Main CV"));
+    fireEvent.click(yes());
+
+    expect(await screen.findByText("Marked as applied")).toBeInTheDocument();
+    expect(mockShowSnackbar).toHaveBeenCalledWith(
+      "Tracked with no CV; could not switch it to Main CV. Change it in Applications.",
+      "warning"
+    );
+  });
+
+  it("leaves the feeds to the caller when the job is marked applied", async () => {
+    mockCreateApplication.mockResolvedValue(recorded(null));
+    mockMarkApplied.mockResolvedValue({ postingId: "posting-1", state: APPLIED_STATE });
+    const loadFeed = jest.fn().mockResolvedValue({ items: [], total: 0 });
+    const Feed = () => {
+      useSWR(["jobs-feed", "{}"], loadFeed);
+      return null;
+    };
+    render(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+        <Feed />
+        <ApplyPanel item={makeItem()} onClose={jest.fn()} />
+      </SWRConfig>
+    );
+
+    await within(panel()).findByRole("button", { name: "Tailor a CV for this job" });
+    await waitFor(() => expect(loadFeed).toHaveBeenCalledTimes(1));
+    fireEvent.click(yes());
+
+    expect(await screen.findByText("Marked as applied")).toBeInTheDocument();
+    await act(async () => undefined);
+    expect(loadFeed).toHaveBeenCalledTimes(1);
+  });
+
   it("loads the Jobs For You feeds again once the application is recorded, even when marking the job fails", async () => {
     mockCreateApplication.mockResolvedValue(recorded(null));
     mockMarkApplied.mockRejectedValue(apiError(500, "Server error"));
