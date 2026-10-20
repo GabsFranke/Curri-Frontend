@@ -170,6 +170,69 @@ describe("CVGalleryView", () => {
     expect(bulkBar()).not.toBeInTheDocument();
   });
 
+  describe("leaves keys pressed outside the gallery itself alone", () => {
+    // `hidden`: an open menu or dialog hides the rest of the page from the accessibility tree.
+    const selectedCount = () =>
+      within(screen.getByRole("toolbar", { name: "Selected CVs", hidden: true })).getByText(/selected$/)
+        .textContent;
+
+    const selectOne = async () => {
+      await renderGallery();
+      fireEvent.click(screen.getByRole("checkbox", { name: "Select Latest one" }));
+      expect(selectedCount()).toBe("1 selected");
+    };
+
+    const openTileMenu = (name: string) => {
+      const card = screen.getByText(name).closest(".MuiCard-root") as HTMLElement;
+      fireEvent.click(within(card).getByRole("button", { name: "More" }));
+      return screen.getByRole("menu");
+    };
+
+    it("in a tile's menu", async () => {
+      await selectOne();
+      const menu = openTileMenu("Latest two");
+
+      fireEvent.keyDown(menu, { key: "a", ctrlKey: true });
+      expect(selectedCount()).toBe("1 selected");
+
+      fireEvent.keyDown(menu, { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+      expect(selectedCount()).toBe("1 selected");
+    });
+
+    it("in a tile's delete confirmation", async () => {
+      await selectOne();
+      fireEvent.click(within(openTileMenu("Latest two")).getByRole("menuitem", { name: "Delete" }));
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByText("Confirm Deletion")).toBeInTheDocument();
+
+      fireEvent.keyDown(dialog, { key: "a", ctrlKey: true });
+      expect(selectedCount()).toBe("1 selected");
+
+      fireEvent.keyDown(dialog, { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(selectedCount()).toBe("1 selected");
+      expect(mockApi.deleteCv).not.toHaveBeenCalled();
+    });
+
+    it("in the tags dialog", async () => {
+      await selectOne();
+      fireEvent.click(within(bulkBar() as HTMLElement).getByRole("button", { name: "Tags..." }));
+      const dialog = await screen.findByRole("dialog", { name: "Tags for 1 CV" });
+      const input = within(dialog).getByRole("combobox", { name: "Tags to add" });
+
+      fireEvent.change(input, { target: { value: "remote" } });
+      fireEvent.keyDown(input, { key: "a", ctrlKey: true });
+      fireEvent.keyDown(dialog, { key: "a", ctrlKey: true });
+      expect(selectedCount()).toBe("1 selected");
+
+      fireEvent.keyDown(dialog, { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(selectedCount()).toBe("1 selected");
+      expect(mockApi.bulkCvAction).not.toHaveBeenCalled();
+    });
+  });
+
   it("asks before deleting, listing five names and how many more", async () => {
     const many = Array.from({ length: 7 }, (_, i) => cv(`c${i + 1}`, `CV number ${i + 1}`, { updated_at: daysAgo(1) }));
     await renderGallery(many);
