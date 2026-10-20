@@ -35,6 +35,7 @@ import { ApplicationPriorities, type ApplicationPriority, type ApplicationStatus
 import { useApplication } from "@/hooks/useApplication";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { APPLICATION_STATUS_LABELS, APPLICATION_STATUS_ORDER, statusDotColor } from "./applicationStatus";
+import { calendarDay } from "./applicationDates";
 
 const gutterX = { xs: 2, sm: 3 } as const;
 
@@ -115,7 +116,7 @@ interface DayFieldProps {
  * typed one on Enter or when focus leaves the field, a cleared one at once.
  */
 function DayField({ label, value, required = false, onSave }: DayFieldProps) {
-  const savedDay = value ? value.slice(0, 10) : null;
+  const savedDay = value ? format(calendarDay(value), "yyyy-MM-dd") : null;
   const [draft, setDraft] = useDraft(savedDay ?? "", toDay);
   const savingRef = useRef<string | null | undefined>(undefined);
 

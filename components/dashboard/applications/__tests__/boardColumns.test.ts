@@ -1,6 +1,6 @@
 import type { ApplicationStage, ApplicationStatus } from "../../cv-management/types";
 import { closedOutcome, columnOf, dropTargetLabel, nextDropTarget } from "../board/boardColumns";
-import { followUpOf, formatDay } from "../applicationDates";
+import { calendarDay, followUpOf, formatDay } from "../applicationDates";
 
 describe("boardColumns", () => {
   it("puts each status in its column, the closed ones together", () => {
@@ -50,6 +50,28 @@ describe("boardColumns", () => {
 
 describe("applicationDates", () => {
   const today = new Date(2026, 9, 20, 15, 30);
+  const zone = process.env.TZ;
+
+  beforeAll(() => {
+    // Three hours behind UTC, as Sao Paulo.
+    process.env.TZ = "America/Sao_Paulo";
+  });
+
+  afterAll(() => {
+    process.env.TZ = zone;
+  });
+
+  it("reads a day the user chose as that day, wherever they are", () => {
+    // Oct 15 at 00:00 UTC is Oct 14 at 21:00 in Sao Paulo, but the day chosen is the 15th.
+    expect(calendarDay("2026-10-15T00:00:00.000Z")).toEqual(new Date(2026, 9, 15));
+    expect(calendarDay("2026-10-15")).toEqual(new Date(2026, 9, 15));
+  });
+
+  it("reads a moment (an older Jobs For You record) as the local day it fell on", () => {
+    // 01:30 UTC on Oct 20 is 22:30 on Oct 19 in Sao Paulo.
+    expect(calendarDay("2026-10-20T01:30:00.000Z")).toEqual(new Date(2026, 9, 19));
+    expect(formatDay("2026-10-20T01:30:00.000Z", today)).toBe("Oct 19");
+  });
 
   it("shows the calendar day an application date names, the year only when it is not this year", () => {
     expect(formatDay("2026-10-15T00:00:00.000Z", today)).toBe("Oct 15");
