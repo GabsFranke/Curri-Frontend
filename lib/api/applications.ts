@@ -60,7 +60,24 @@ export interface CreateApplicationRequest extends CreateCvApplicationDto {
   cv_id?: string;
 }
 
-export interface UpdateApplicationRequest extends UpdateCvApplicationDto {
+/** The optional fields the server clears when sent as null. */
+type ClearableField =
+  | "job_title"
+  | "notes"
+  | "application_url"
+  | "contact_person"
+  | "follow_up_date"
+  | "priority"
+  | "source";
+
+export interface UpdateApplicationRequest extends Omit<UpdateCvApplicationDto, ClearableField> {
+  job_title?: string | null;
+  notes?: string | null;
+  application_url?: string | null;
+  contact_person?: string | null;
+  follow_up_date?: string | null;
+  priority?: ApplicationPriority | null;
+  source?: string | null;
   /** Another CV, or null to remove the CV; left out keeps the current one. */
   cv_id?: string | null;
 }
