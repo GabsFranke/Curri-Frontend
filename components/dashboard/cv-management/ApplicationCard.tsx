@@ -1,76 +1,99 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import {
   Box,
-  Typography,
+  Button,
+  Card,
   Chip,
+  Collapse,
   IconButton,
   Link as MuiLink,
-  Collapse,
-  Paper,
+  Tooltip,
+  Typography,
 } from "@mui/material";
-import { keyframes } from "@mui/system";
+import { alpha } from "@mui/material/styles";
+import type { Theme } from "@mui/material/styles";
 import {
-  Edit as EditIcon,
-  Delete as DeleteIcon,
+  EditOutlined as EditIcon,
+  DeleteOutline as DeleteIcon,
   ExpandMore as ExpandMoreIcon,
   OpenInNew as OpenInNewIcon,
-  Person as PersonIcon,
-  CalendarToday as CalendarIcon,
-  Send as SendIcon,
+  PersonOutline as PersonIcon,
+  EventOutlined as EventIcon,
+  FlagOutlined as FlagIcon,
 } from "@mui/icons-material";
 import type { CvApplication } from "@/lib/api/cv";
 import { format, differenceInDays } from "date-fns";
 import { ApplicationStatuses, ApplicationPriorities } from "./types";
 
-const fadeIn = keyframes`
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-`;
+/** A visible ring on keyboard focus, for the page's buttons. */
+export const focusRingSx = {
+  "&.Mui-focusVisible": {
+    outline: "2px solid",
+    outlineColor: "primary.main",
+    outlineOffset: 2,
+  },
+} as const;
 
-// Status badge colors - Applied=yellow, Interviewing=green, Offer=blue, Rejected=red, Withdrawn=gray, Accepted=green
-const getStatusColor = (
-  status: string
-): "warning" | "success" | "info" | "error" | "default" => {
+type StatusColor = "warning" | "success" | "info" | "error" | "default";
+
+// Status colors - Applied=yellow, Interviewing=green, Offer=blue, Rejected=red, Withdrawn=gray, Accepted=green
+const getStatusColor = (status: string): StatusColor => {
   switch (status) {
     case ApplicationStatuses.APPLIED:
-      return "warning"; // Yellow
+      return "warning";
     case ApplicationStatuses.INTERVIEWING:
-      return "success"; // Green
+      return "success";
     case ApplicationStatuses.OFFER:
-      return "info"; // Blue
+      return "info";
     case ApplicationStatuses.REJECTED:
-      return "error"; // Red
+      return "error";
     case ApplicationStatuses.WITHDRAWN:
-      return "default"; // Gray
+      return "default";
     case ApplicationStatuses.ACCEPTED:
-      return "success"; // Green
+      return "success";
     default:
       return "default";
   }
 };
 
-// Priority badge colors - HIGH=red, MEDIUM=yellow, LOW=gray
-const getPriorityColor = (
-  priority?: string | null
-): "error" | "warning" | "default" => {
-  if (!priority) return "default";
-  switch (priority) {
-    case ApplicationPriorities.HIGH:
-      return "error"; // Red
-    case ApplicationPriorities.MEDIUM:
-      return "warning"; // Yellow
-    case ApplicationPriorities.LOW:
-      return "default"; // Gray
-    default:
-      return "default";
-  }
+const STATUS_LABELS: Record<string, string> = {
+  [ApplicationStatuses.APPLIED]: "Applied",
+  [ApplicationStatuses.INTERVIEWING]: "Interviewing",
+  [ApplicationStatuses.OFFER]: "Offer received",
+  [ApplicationStatuses.REJECTED]: "Rejected",
+  [ApplicationStatuses.WITHDRAWN]: "Withdrawn",
+  [ApplicationStatuses.ACCEPTED]: "Accepted",
 };
+
+const PRIORITY_LABELS: Record<string, string> = {
+  [ApplicationPriorities.HIGH]: "High priority",
+  [ApplicationPriorities.MEDIUM]: "Medium priority",
+  [ApplicationPriorities.LOW]: "Low priority",
+};
+
+/** A soft chip: the status colour as text on a light tint of it. */
+const statusChipSx = (color: StatusColor) => (theme: Theme) =>
+  color === "default"
+    ? { bgcolor: theme.palette.action.selected, color: theme.palette.text.secondary }
+    : {
+        bgcolor: alpha(theme.palette[color].main, 0.14),
+        color:
+          theme.palette.mode === "dark"
+            ? theme.palette[color].light
+            : theme.palette[color].dark,
+      };
+
+/** One item of the card's links row: a small icon and its text. */
+const factSx = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 0.5,
+  minWidth: 0,
+  overflowWrap: "anywhere",
+  "& .MuiSvgIcon-root": { fontSize: 16, flexShrink: 0 },
+} as const;
 
 interface ApplicationCardProps {
   application: CvApplication;
@@ -78,12 +101,22 @@ interface ApplicationCardProps {
   onDelete: (application: CvApplication) => void;
 }
 
+/**
+ * ApplicationCard Component
+ *
+ * One application, in the style of the Jobs For You cards: the company as
+ * the title, its status as a soft chip, the job title and the date applied
+ * under it, then the posting, source, contact, follow-up and priority when
+ * known, and the notes behind a disclosure.
+ */
 const ApplicationCard: React.FC<ApplicationCardProps> = ({
   application,
   onEdit,
   onDelete,
 }) => {
   const [notesExpanded, setNotesExpanded] = useState(false);
+  const titleId = useId();
+  const notesId = useId();
 
   // Calculate follow-up date status
   const getFollowUpStatus = (followUpDate?: Date | null) => {
@@ -97,199 +130,187 @@ const ApplicationCard: React.FC<ApplicationCardProps> = ({
       daysUntil: Math.abs(daysUntil),
       isOverdue,
       text: isOverdue
-        ? `Overdue by ${Math.abs(daysUntil)} day${
+        ? `overdue by ${Math.abs(daysUntil)} day${
             Math.abs(daysUntil) !== 1 ? "s" : ""
           }`
-        : `In ${daysUntil} day${daysUntil !== 1 ? "s" : ""}`,
+        : `in ${daysUntil} day${daysUntil !== 1 ? "s" : ""}`,
     };
   };
 
   const followUpStatus = getFollowUpStatus(application.follow_up_date);
+  const statusColor = getStatusColor(application.status);
+  const meta = [
+    application.job_title,
+    `Applied ${format(new Date(application.application_date), "MMM d, yyyy")}`,
+  ].filter(Boolean);
+  const hasFacts = Boolean(
+    application.application_url ||
+      application.source ||
+      application.contact_person ||
+      (application.follow_up_date && followUpStatus) ||
+      application.priority
+  );
 
   return (
-    <Paper
-      elevation={1}
+    <Card
+      variant="outlined"
+      component="article"
+      aria-labelledby={titleId}
       sx={{
-        p: 2,
         mb: 2,
-        border: 1,
-        borderColor: "divider",
-        borderRadius: 2,
-        transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
-        "&:hover": {
-          boxShadow: 3,
-          transform: "translateY(-2px)",
-          borderColor: "primary.light",
-        },
+        p: 2,
+        display: "flex",
+        flexDirection: "column",
+        gap: 1.25,
+        transition: "border-color 0.2s ease, box-shadow 0.2s ease",
+        "&:hover": { borderColor: "primary.main", boxShadow: 2 },
       }}
     >
-      {/* Header: Company and Job Title */}
-      <Box sx={{ display: "flex", alignItems: "flex-start", mb: 2 }}>
-        <SendIcon sx={{ mr: 1, mt: 0.5, color: "text.secondary" }} />
-        <Box sx={{ flex: 1 }}>
-          <Typography variant="h6" sx={{ fontWeight: 600, mb: 0.5 }}>
+      {/* Company, status and the card's actions */}
+      <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography
+            id={titleId}
+            component="h3"
+            variant="subtitle1"
+            sx={{ fontWeight: 600, lineHeight: 1.3, overflowWrap: "anywhere" }}
+          >
             {application.company_name}
           </Typography>
-          {application.job_title && (
-            <Typography variant="body2" color="text.secondary">
-              {application.job_title}
-            </Typography>
-          )}
-        </Box>
-        <Box sx={{ display: "flex", gap: 0.5 }}>
-          <IconButton
-            size="small"
-            onClick={() => onEdit(application)}
-            sx={{ color: "primary.main" }}
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{ overflowWrap: "anywhere" }}
           >
-            <EditIcon fontSize="small" />
-          </IconButton>
-          <IconButton
-            size="small"
-            onClick={() => onDelete(application)}
-            sx={{ color: "error.main" }}
-          >
-            <DeleteIcon fontSize="small" />
-          </IconButton>
-        </Box>
-      </Box>
-
-      {/* Status and Priority Badges */}
-      <Box sx={{ display: "flex", gap: 1, mb: 2, flexWrap: "wrap" }}>
-        <Chip
-          label={application.status}
-          color={getStatusColor(application.status)}
-          size="small"
-          sx={{
-            fontWeight: 600,
-            fontSize: "0.75rem",
-          }}
-        />
-        {application.priority && (
-          <Chip
-            label={`${application.priority} Priority`}
-            color={getPriorityColor(application.priority)}
-            size="small"
-            sx={{
-              fontWeight: 600,
-              fontSize: "0.75rem",
-            }}
-          />
-        )}
-      </Box>
-
-      {/* Dates */}
-      <Box sx={{ mb: 2 }}>
-        <Box sx={{ display: "flex", alignItems: "center", mb: 1 }}>
-          <CalendarIcon sx={{ fontSize: 16, mr: 1, color: "text.secondary" }} />
-          <Typography variant="body2" color="text.secondary">
-            Applied:{" "}
-            {format(new Date(application.application_date), "MMM dd, yyyy")}
+            {meta.join(" · ")}
           </Typography>
         </Box>
-        {application.follow_up_date && followUpStatus && (
-          <Box sx={{ display: "flex", alignItems: "center" }}>
-            <CalendarIcon
-              sx={{ fontSize: 16, mr: 1, color: "text.secondary" }}
-            />
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 0.5,
+            flexShrink: 0,
+          }}
+        >
+          <Chip
+            size="small"
+            label={STATUS_LABELS[application.status] ?? application.status}
+            sx={[statusChipSx(statusColor), { fontWeight: 600 }]}
+          />
+          <Tooltip title="Edit application">
+            <IconButton
+              size="small"
+              aria-label="Edit application"
+              onClick={() => onEdit(application)}
+              sx={{ color: "text.secondary", ...focusRingSx }}
+            >
+              <EditIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title="Delete application">
+            <IconButton
+              size="small"
+              aria-label="Delete application"
+              onClick={() => onDelete(application)}
+              sx={{
+                color: "text.secondary",
+                "&:hover": { color: "error.main" },
+                ...focusRingSx,
+              }}
+            >
+              <DeleteIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        </Box>
+      </Box>
+
+      {/* Posting, source, contact, follow-up and priority, when known */}
+      {hasFacts && (
+        <Box
+          sx={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            columnGap: 2,
+            rowGap: 0.5,
+          }}
+        >
+          {application.application_url && (
+            <MuiLink
+              href={application.application_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              variant="body2"
+              underline="hover"
+              sx={[factSx, focusRingSx]}
+            >
+              <OpenInNewIcon />
+              View posting
+            </MuiLink>
+          )}
+          {application.source && (
+            <Typography variant="body2" color="text.secondary" sx={factSx}>
+              Source: {application.source}
+            </Typography>
+          )}
+          {application.contact_person && (
+            <Typography variant="body2" color="text.secondary" sx={factSx}>
+              <PersonIcon />
+              {application.contact_person}
+            </Typography>
+          )}
+          {application.follow_up_date && followUpStatus && (
             <Typography
               variant="body2"
               color={followUpStatus.isOverdue ? "error.main" : "text.secondary"}
+              sx={factSx}
             >
-              Follow-up:{" "}
-              {format(new Date(application.follow_up_date), "MMM dd, yyyy")} (
+              <EventIcon />
+              Follow-up{" "}
+              {format(new Date(application.follow_up_date), "MMM d, yyyy")} (
               {followUpStatus.text})
             </Typography>
-          </Box>
-        )}
-      </Box>
-
-      {/* Contact Person and Application URL */}
-      {(application.contact_person || application.application_url) && (
-        <Box sx={{ mb: 2 }}>
-          {application.contact_person && (
-            <Box sx={{ display: "flex", alignItems: "center", mb: 1 }}>
-              <PersonIcon
-                sx={{ fontSize: 16, mr: 1, color: "text.secondary" }}
-              />
-              <Typography variant="body2" color="text.secondary">
-                {application.contact_person}
-              </Typography>
-            </Box>
           )}
-          {application.application_url && (
-            <Box sx={{ display: "flex", alignItems: "center" }}>
-              <MuiLink
-                href={application.application_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                sx={{
-                  display: "flex",
-                  alignItems: "center",
-                  textDecoration: "none",
-                  color: "primary.main",
-                  "&:hover": { textDecoration: "underline" },
-                }}
-              >
-                <OpenInNewIcon sx={{ fontSize: 16, mr: 0.5 }} />
-                <Typography variant="body2">View Posting</Typography>
-              </MuiLink>
-            </Box>
+          {application.priority && (
+            <Typography variant="body2" color="text.secondary" sx={factSx}>
+              <FlagIcon />
+              {PRIORITY_LABELS[application.priority] ??
+                `${application.priority} priority`}
+            </Typography>
           )}
         </Box>
       )}
 
-      {/* Source */}
-      {application.source && (
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Source: {application.source}
-        </Typography>
-      )}
-
-      {/* Notes (Expandable/Collapsible) */}
+      {/* Notes behind a disclosure */}
       {application.notes && (
         <Box>
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              cursor: "pointer",
-              "&:hover": { bgcolor: "action.hover" },
-              p: 0.5,
-              borderRadius: 1,
-              mb: notesExpanded ? 1 : 0,
-              transition: "all 0.2s ease-in-out",
-            }}
+          <Button
+            size="small"
             onClick={() => setNotesExpanded(!notesExpanded)}
+            aria-expanded={notesExpanded}
+            aria-controls={notesId}
+            endIcon={
+              <ExpandMoreIcon
+                sx={{
+                  transition: "transform 0.2s ease-in-out",
+                  transform: notesExpanded ? "rotate(180deg)" : "none",
+                }}
+              />
+            }
+            sx={{ ml: -1, color: "text.secondary", ...focusRingSx }}
           >
-            <Typography variant="body2" sx={{ fontWeight: 600, flex: 1 }}>
-              Notes
-            </Typography>
-            <IconButton
-              size="small"
-              sx={{
-                transition: "transform 0.3s ease-in-out",
-                transform: notesExpanded ? "rotate(180deg)" : "rotate(0deg)",
-              }}
-            >
-              <ExpandMoreIcon />
-            </IconButton>
-          </Box>
+            Notes
+          </Button>
           <Collapse in={notesExpanded} timeout={300}>
             <Box
-              sx={{
-                p: 1.5,
-                bgcolor: "background.default",
-                borderRadius: 1,
-                border: 1,
-                borderColor: "divider",
-                animation: notesExpanded ? `${fadeIn} 0.3s ease-in-out` : "none",
-              }}
+              id={notesId}
+              sx={{ mt: 1, p: 1.5, bgcolor: "action.hover", borderRadius: 1 }}
             >
               <Typography
                 variant="body2"
                 color="text.secondary"
-                sx={{ whiteSpace: "pre-wrap" }}
+                sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
               >
                 {application.notes}
               </Typography>
@@ -297,7 +318,7 @@ const ApplicationCard: React.FC<ApplicationCardProps> = ({
           </Collapse>
         </Box>
       )}
-    </Paper>
+    </Card>
   );
 };
 

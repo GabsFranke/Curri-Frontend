@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useId } from "react";
 import {
   Box,
   Typography,
   Button,
+  Card,
   Chip,
   Dialog,
   DialogTitle,
@@ -14,20 +15,28 @@ import {
   Alert,
   Skeleton,
   Snackbar,
+  Collapse,
+  CircularProgress,
 } from "@mui/material";
 import {
-  Description as DescriptionIcon,
-  FileOpen as FileOpenIcon,
-  Download as DownloadIcon,
+  DescriptionOutlined as DescriptionIcon,
+  FileOpenOutlined as FileOpenIcon,
+  FileDownloadOutlined as DownloadIcon,
   Add as AddIcon,
-  Send as SendIcon,
+  SendOutlined as SendIcon,
   ExpandMore as ExpandMoreIcon,
   CheckCircleOutline as FinalizeIcon,
+  SwapHoriz as ChangeIcon,
+  LocalOfferOutlined as TagIcon,
 } from "@mui/icons-material";
-import { Tooltip, IconButton, Collapse, CircularProgress } from "@mui/material";
-import ApplicationCard from "./ApplicationCard";
+import ApplicationCard, { focusRingSx } from "./ApplicationCard";
 import ApplicationForm from "./ApplicationForm";
 import EditableField from "./EditableField";
+import CVPagePreview from "../cv-gallery/CVPagePreview";
+import { GALLERY_BOTTOM_PADDING } from "../cv-gallery/CVBulkActionBar";
+import { STATUS_LABELS } from "../cv-gallery/groupCvs";
+import { toolbarButtonSx } from "../views/jobs-for-you/components/SortMenuButton";
+import { CountBadge } from "../views/jobs-for-you/components/FilterPill";
 import { useRouter, usePathname } from "next/navigation";
 import type {
   CvApplication,
@@ -40,6 +49,35 @@ import { usePanelStore } from "@/store/panelStore";
 import { useCvActions } from "@/hooks/useCvActions";
 import { useApplicationDetail } from "@/hooks/useApplicationDetail";
 import { APPLICATIONS_PATH, cvPath } from "./cvRoutes";
+
+/** Clear of the bottom navigation and the chat button, as the gallery; the page's own padding on desktop. */
+const PAGE_BOTTOM_PADDING = { ...GALLERY_BOTTOM_PADDING, lg: 4 };
+
+/** The CV's status as a coloured dot before its name. */
+const STATUS_DOT_COLORS: Record<CvStatus, string> = {
+  [CvStatus.FINALIZED]: "success.main",
+  [CvStatus.PREVIEW_READY]: "info.main",
+  [CvStatus.DRAFT]: "warning.main",
+  [CvStatus.ERROR]: "error.main",
+  [CvStatus.ARCHIVED]: "text.disabled",
+};
+
+/** A box with a dashed border around an empty state. */
+const emptyStateSx = {
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  justifyContent: "center",
+  textAlign: "center",
+  py: 6,
+  px: 3,
+  border: "1px dashed",
+  borderColor: "divider",
+  borderRadius: 1,
+} as const;
+
+/** The CV's actions: labeled outlined buttons, as the Jobs For You toolbar. */
+const actionButtonSx = [toolbarButtonSx, focusRingSx];
 
 interface ApplicationDetailProps {
   cvId: string | null;
@@ -58,6 +96,7 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
     useState<CvApplication | null>(null);
   const [metadataExpanded, setMetadataExpanded] = useState(false);
   const [isFinalizing, setIsFinalizing] = useState(false);
+  const detailsId = useId();
 
   // Snackbar state for error notifications
   const [snackbarOpen, setSnackbarOpen] = useState(false);
@@ -108,28 +147,49 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
     }
   }, [cvError, effectiveCvId, isApplicationsTab, setSelectedCv]);
 
-  // If no CV is selected, show empty state
-  if (!effectiveCvId) {
-    return (
+  /** The page: a scrolling column like Jobs For You's, its title over every state. */
+  const renderPage = (content: React.ReactNode) => (
+    <Box
+      sx={{
+        flex: 1,
+        minHeight: 0,
+        overflow: "auto",
+        bgcolor: "background.default",
+      }}
+    >
       <Box
         sx={{
-          flex: 1,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          p: 4,
-          bgcolor: "background.paper",
-          borderRadius: 1,
+          maxWidth: 1000,
+          mx: "auto",
+          px: { xs: 2, sm: 3, md: 4 },
+          pt: { xs: 2, sm: 3, md: 4 },
+          pb: PAGE_BOTTOM_PADDING,
         }}
       >
-        <DescriptionIcon sx={{ fontSize: 64, color: "text.disabled", mb: 2 }} />
-        <Typography variant="h6" color="text.secondary">
+        <Box sx={{ mb: 3 }}>
+          <Typography variant="h4" component="h1" fontWeight={600} gutterBottom>
+            Applications
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            Where you sent each CV and how each application is going.
+          </Typography>
+        </Box>
+        {content}
+      </Box>
+    </Box>
+  );
+
+  // If no CV is selected, show empty state
+  if (!effectiveCvId) {
+    return renderPage(
+      <Box sx={emptyStateSx}>
+        <DescriptionIcon sx={{ fontSize: 48, color: "text.disabled", mb: 1.5 }} />
+        <Typography variant="h6" component="h2" color="text.secondary">
           Select a CV to view applications
         </Typography>
         <Button
           variant="outlined"
-          sx={{ mt: 2 }}
+          sx={{ mt: 2, ...focusRingSx }}
           onClick={() => usePanelStore.getState().setActivePanel("cv-lists")}
         >
           Open CV List
@@ -140,104 +200,73 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
 
   // Loading state with skeletons
   if (cvLoading || applicationsLoading) {
-    return (
-      <Box
-        sx={{
-          flex: 1,
-          display: "flex",
-          flexDirection: "column",
-          bgcolor: "background.paper",
-          borderRadius: 1,
-          overflow: "hidden",
-        }}
-      >
-        {/* CV Info Header Skeleton */}
+    return renderPage(
+      <>
+        {/* CV card skeleton */}
+        <Card variant="outlined" sx={{ p: 2, mb: 4, display: "flex", gap: 2 }}>
+          <Skeleton
+            variant="rectangular"
+            sx={{
+              width: { xs: 72, sm: 88 },
+              height: { xs: 94, sm: 118 },
+              borderRadius: 1,
+              flexShrink: 0,
+            }}
+          />
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Skeleton variant="text" width="60%" height={32} />
+            <Skeleton variant="text" width="40%" />
+            <Box sx={{ display: "flex", gap: 1, mt: 1.5 }}>
+              <Skeleton variant="rounded" width={100} height={36} />
+              <Skeleton variant="rounded" width={130} height={36} />
+            </Box>
+          </Box>
+        </Card>
+
+        {/* Applications skeleton */}
         <Box
           sx={{
-            p: 3,
-            borderBottom: 1,
-            borderColor: "divider",
-            bgcolor: "background.default",
+            mb: 2,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
           }}
         >
-          <Skeleton variant="text" width="60%" height={32} sx={{ mb: 1 }} />
-          <Box sx={{ display: "flex", gap: 0.5, mb: 2 }}>
-            <Skeleton variant="rectangular" width={60} height={24} />
-            <Skeleton variant="rectangular" width={80} height={24} />
-          </Box>
-          <Box sx={{ display: "flex", gap: 1 }}>
-            <Skeleton variant="rectangular" width={120} height={32} />
-            <Skeleton variant="rectangular" width={120} height={32} />
-            <Skeleton variant="rectangular" width={120} height={32} />
-          </Box>
+          <Skeleton variant="text" width={150} height={32} />
+          <Skeleton variant="rounded" width={150} height={36} />
         </Box>
-
-        {/* Applications Section Skeleton */}
-        <Box sx={{ flex: 1, overflow: "auto" }}>
-          <Box
-            sx={{
-              p: 3,
-              pb: 2,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-            }}
-          >
-            <Skeleton variant="text" width={150} height={32} />
-            <Skeleton variant="rectangular" width={100} height={32} />
-          </Box>
-
-          <Box sx={{ px: 3, pb: 3 }}>
-            {[1, 2].map((i) => (
-              <Skeleton
-                key={i}
-                variant="rectangular"
-                height={200}
-                sx={{ mb: 2, borderRadius: 1 }}
-              />
-            ))}
-          </Box>
-        </Box>
-      </Box>
+        {[1, 2].map((i) => (
+          <Skeleton key={i} variant="rounded" height={120} sx={{ mb: 2 }} />
+        ))}
+      </>
     );
   }
 
   // Error state with retry
   if (cvError || applicationsError) {
-    return (
-      <Box
-        sx={{
-          flex: 1,
-          display: "flex",
-          flexDirection: "column",
-          bgcolor: "background.paper",
-          borderRadius: 1,
-          p: 3,
-        }}
+    return renderPage(
+      <Alert
+        severity="error"
+        action={
+          <Button
+            color="inherit"
+            size="small"
+            onClick={() => {
+              if (cvError) {
+                mutateCv();
+              } else {
+                mutateApplications();
+              }
+            }}
+            sx={{ fontWeight: 600 }}
+          >
+            Retry
+          </Button>
+        }
       >
-        <Alert
-          severity="error"
-          action={
-            <Button
-              color="inherit"
-              size="small"
-              onClick={() => {
-                if (cvError) {
-                  mutateCv();
-                } else {
-                  mutateApplications();
-                }
-              }}
-              sx={{ fontWeight: 600 }}
-            >
-              Retry
-            </Button>
-          }
-        >
-          Failed to load {cvError ? "CV details" : "applications"}. Please try
-          again.
-        </Alert>
-      </Box>
+        Failed to load {cvError ? "CV details" : "applications"}. Please try
+        again.
+      </Alert>
     );
   }
 
@@ -298,153 +327,172 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
     }
   };
 
-  return (
-    <Box
-      sx={{
-        flex: 1,
-        display: "flex",
-        flexDirection: "column",
-        bgcolor: "background.paper",
-        borderRadius: 1,
-        overflow: "hidden",
-      }}
-    >
-      {/* CV Info Header */}
-      <Box
-        sx={{
-          borderBottom: 1,
-          borderColor: "divider",
-          bgcolor: "background.default",
-        }}
-      >
-        {/* Header with CV Name and Actions */}
+  const statusLabel = cv?.status
+    ? (STATUS_LABELS[cv.status] ?? cv.status)
+    : null;
+  const jobLine = [cv?.job_title, cv?.company_name]
+    .filter(Boolean)
+    .join(" at ");
+
+  return renderPage(
+    <>
+      {/* The CV: its page, name, status and job, actions and job details */}
+      <Card variant="outlined" sx={{ mb: 4 }}>
+        {/* The page beside the name; on a phone the actions take the card's width under both */}
         <Box
           sx={{
-            px: 4,
-            pt: 2,
-            pb: 1.5,
-            display: "flex",
-            alignItems: "flex-start",
-            justifyContent: "space-between",
-            gap: 2,
-            flexWrap: "wrap",
+            display: "grid",
+            gridTemplateColumns: cv ? "auto minmax(0, 1fr)" : "minmax(0, 1fr)",
+            columnGap: { xs: 1.5, sm: 2 },
+            p: 2,
           }}
         >
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <EditableField
-              label="CV Name"
-              value={cv?.cv_name || ""}
-              onSave={(value) => handleUpdateField("cv_name", value)}
-              placeholder="Enter CV name..."
-              variant="h6"
-              emptyText="Untitled CV"
-            />
-          </Box>
-          <Box sx={{ display: "flex", gap: 0.5, flexShrink: 0, pt: 0.5 }}>
-            <Tooltip title="Open CV">
-              <IconButton
+          {cv && (
+            <Box
+              sx={{
+                gridRow: { sm: "span 2" },
+                alignSelf: "start",
+                p: 1,
+                bgcolor: "action.hover",
+                borderRadius: 1,
+              }}
+            >
+              <CVPagePreview
+                cv={cv}
                 size="small"
-                onClick={handleOpenCv}
-                sx={{
-                  border: 1,
-                  borderColor: "divider",
-                  "&:hover": { borderColor: "primary.main" },
-                }}
+                sx={{ width: { xs: 56, sm: 72 } }}
+              />
+            </Box>
+          )}
+          <Box sx={{ minWidth: 0 }}>
+            <Box sx={{ mx: -0.5 }}>
+              <EditableField
+                label="CV name"
+                hideLabel
+                value={cv?.cv_name || ""}
+                onSave={(value) => handleUpdateField("cv_name", value)}
+                placeholder="Enter CV name..."
+                variant="h6"
+                emptyText="Untitled CV"
+              />
+            </Box>
+            {(statusLabel || jobLine) && (
+              <Typography
+                variant="body2"
+                color="text.secondary"
+                sx={{ overflowWrap: "anywhere" }}
               >
-                <FileOpenIcon sx={{ fontSize: 18 }} />
-              </IconButton>
-            </Tooltip>
-
-            {/* Show Finalize button if not finalized, Download button if finalized */}
-            {cv?.status !== CvStatus.FINALIZED ? (
-              <Tooltip title="Finalize & Generate PDF">
-                <IconButton
-                  size="small"
-                  onClick={handleFinalizeCv}
-                  disabled={isFinalizing}
-                  sx={{
-                    border: 1,
-                    borderColor: "divider",
-                    "&:hover": { borderColor: "primary.main" },
-                    "&.Mui-disabled": {
-                      borderColor: "divider",
-                      opacity: 0.5,
-                    },
-                  }}
-                >
-                  {isFinalizing ? (
-                    <CircularProgress size={18} />
-                  ) : (
-                    <FinalizeIcon sx={{ fontSize: 18 }} />
-                  )}
-                </IconButton>
-              </Tooltip>
-            ) : (
-              <Tooltip title="Download PDF">
-                <IconButton
-                  size="small"
-                  onClick={handleDownloadCv}
-                  sx={{
-                    border: 1,
-                    borderColor: "divider",
-                    "&:hover": { borderColor: "primary.main" },
-                  }}
-                >
-                  <DownloadIcon sx={{ fontSize: 18 }} />
-                </IconButton>
-              </Tooltip>
+                {statusLabel && cv?.status && (
+                  <>
+                    <Box
+                      component="span"
+                      aria-hidden
+                      sx={{
+                        display: "inline-block",
+                        width: 8,
+                        height: 8,
+                        mr: 0.75,
+                        borderRadius: "50%",
+                        verticalAlign: "middle",
+                        bgcolor: STATUS_DOT_COLORS[cv.status] ?? "text.disabled",
+                      }}
+                    />
+                    <span>{statusLabel}</span>
+                  </>
+                )}
+                {statusLabel && jobLine && " · "}
+                {jobLine && <span>{jobLine}</span>}
+              </Typography>
             )}
           </Box>
+
+          <Box sx={{ gridColumn: { xs: "1 / -1", sm: "auto" }, minWidth: 0 }}>
+            <Box
+              sx={{
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                gap: 1,
+                mt: 1.5,
+              }}
+            >
+              <Button
+                variant="outlined"
+                color="inherit"
+                startIcon={<FileOpenIcon />}
+                onClick={handleOpenCv}
+                sx={actionButtonSx}
+              >
+                Open CV
+              </Button>
+              {/* Finalize while not finalized, Download once finalized */}
+              {cv?.status !== CvStatus.FINALIZED ? (
+                <Button
+                  variant="outlined"
+                  color="inherit"
+                  startIcon={
+                    isFinalizing ? (
+                      <CircularProgress size={16} color="inherit" />
+                    ) : (
+                      <FinalizeIcon />
+                    )
+                  }
+                  onClick={handleFinalizeCv}
+                  disabled={isFinalizing}
+                  sx={actionButtonSx}
+                >
+                  Finalize PDF
+                </Button>
+              ) : (
+                <Button
+                  variant="outlined"
+                  color="inherit"
+                  startIcon={<DownloadIcon />}
+                  onClick={handleDownloadCv}
+                  sx={actionButtonSx}
+                >
+                  Download PDF
+                </Button>
+              )}
+              <Button
+                startIcon={<ChangeIcon />}
+                onClick={() =>
+                  usePanelStore.getState().setActivePanel("cv-lists")
+                }
+                sx={{ flexShrink: 0, height: 36, ...focusRingSx }}
+              >
+                Change CV
+              </Button>
+            </Box>
+
+            <Button
+              size="small"
+              onClick={() => setMetadataExpanded(!metadataExpanded)}
+              aria-expanded={metadataExpanded}
+              aria-controls={detailsId}
+              endIcon={
+                <ExpandMoreIcon
+                  sx={{
+                    transition: "transform 0.2s ease-in-out",
+                    transform: metadataExpanded ? "rotate(180deg)" : "none",
+                  }}
+                />
+              }
+              sx={{ mt: 1, ml: -1, color: "text.secondary", ...focusRingSx }}
+            >
+              Job details
+            </Button>
+          </Box>
         </Box>
 
-        {/* Expand/Collapse Button - Bottom Center */}
-        <Box
-          sx={{
-            display: "flex",
-            justifyContent: "center",
-            borderTop: 1,
-            borderColor: "divider",
-            bgcolor: "action.hover",
-          }}
-        >
-          <Button
-            onClick={() => setMetadataExpanded(!metadataExpanded)}
-            size="small"
-            endIcon={
-              <ExpandMoreIcon
-                sx={{
-                  transition: "transform 0.2s ease-in-out",
-                  transform: metadataExpanded
-                    ? "rotate(180deg)"
-                    : "rotate(0deg)",
-                }}
-              />
-            }
-            sx={{
-              py: 0.75,
-              px: 2,
-              borderRadius: 0,
-              color: "text.secondary",
-              fontSize: "0.75rem",
-              fontWeight: 600,
-              textTransform: "none",
-              "&:hover": {
-                bgcolor: "action.selected",
-                color: "primary.main",
-              },
-            }}
-          >
-            {metadataExpanded ? "Hide Details" : "Show Details"}
-          </Button>
-        </Box>
-
-        {/* Job Details Section - Collapsible */}
+        {/* Job details: the CV's job fields, editable */}
         <Collapse in={metadataExpanded} timeout={300}>
           <Box
+            id={detailsId}
             sx={{
-              px: 4,
-              py: 2,
-              bgcolor: "background.paper",
+              px: 2,
+              pt: 1.5,
+              pb: 2,
               borderTop: 1,
               borderColor: "divider",
             }}
@@ -453,41 +501,32 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
               sx={{
                 display: "grid",
                 gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" },
-                gap: 0,
-                "& > *": {
-                  borderBottom: 1,
-                  borderColor: "divider",
-                  "&:last-child": {
-                    borderBottom: 0,
-                  },
+                columnGap: 2,
+                // EditableField sets its labels in capitals; here they read in sentence case.
+                "& .MuiTypography-caption": {
+                  textTransform: "none",
+                  letterSpacing: 0,
+                  fontSize: "0.75rem",
                 },
               }}
             >
-              <Box
-                sx={{
-                  pr: { xs: 0, md: 1 },
-                }}
-              >
-                <EditableField
-                  label="Job Title"
-                  value={cv?.job_title || ""}
-                  onSave={(value) => handleUpdateField("job_title", value)}
-                  placeholder="e.g., Senior Software Engineer"
-                  emptyText="No job title"
-                />
-              </Box>
-              <Box sx={{ pl: { xs: 0, md: 1 } }}>
-                <EditableField
-                  label="Company Name"
-                  value={cv?.company_name || ""}
-                  onSave={(value) => handleUpdateField("company_name", value)}
-                  placeholder="e.g., Acme Corp"
-                  emptyText="No company"
-                />
-              </Box>
+              <EditableField
+                label="Job title"
+                value={cv?.job_title || ""}
+                onSave={(value) => handleUpdateField("job_title", value)}
+                placeholder="e.g., Senior Software Engineer"
+                emptyText="No job title"
+              />
+              <EditableField
+                label="Company"
+                value={cv?.company_name || ""}
+                onSave={(value) => handleUpdateField("company_name", value)}
+                placeholder="e.g., Acme Corp"
+                emptyText="No company"
+              />
               <Box sx={{ gridColumn: { xs: "1", md: "1 / -1" } }}>
                 <EditableField
-                  label="Job Post URL"
+                  label="Job post URL"
                   value={cv?.job_post_url || ""}
                   onSave={(value) => handleUpdateField("job_post_url", value)}
                   placeholder="https://..."
@@ -497,7 +536,7 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
               </Box>
               <Box sx={{ gridColumn: { xs: "1", md: "1 / -1" } }}>
                 <EditableField
-                  label="Job Description"
+                  label="Job description"
                   value={cv?.job_description || ""}
                   onSave={(value) =>
                     handleUpdateField("job_description", value)
@@ -510,31 +549,24 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
               </Box>
             </Box>
 
-            {/* Tags Display */}
+            {/* Tags */}
             {cv?.tags && cv.tags.length > 0 && (
-              <Box sx={{ mt: 2, pt: 2, borderTop: 1, borderColor: "divider" }}>
+              <Box sx={{ px: 0.5 }}>
                 <Typography
                   variant="caption"
                   color="text.secondary"
-                  sx={{
-                    mb: 1,
-                    display: "block",
-                    fontWeight: 600,
-                    fontSize: "0.65rem",
-                    textTransform: "uppercase",
-                    letterSpacing: 0.5,
-                  }}
+                  sx={{ mb: 0.75, display: "block" }}
                 >
                   Tags
                 </Typography>
-                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
+                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
                   {cv.tags.map((tag: string) => (
                     <Chip
                       key={tag}
                       label={tag}
                       size="small"
                       variant="outlined"
-                      sx={{ height: 22, fontSize: "0.7rem" }}
+                      icon={<TagIcon />}
                     />
                   ))}
                 </Box>
@@ -542,192 +574,190 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
             )}
           </Box>
         </Collapse>
+      </Card>
+
+      {/* Applications */}
+      <Box
+        sx={{
+          mb: 2,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: 1,
+        }}
+      >
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <Typography variant="h6" component="h2" sx={{ fontWeight: 600 }}>
+            Applications
+          </Typography>
+          <CountBadge count={applications?.length || 0} />
+        </Box>
+        <Button
+          variant="contained"
+          startIcon={<AddIcon />}
+          onClick={() => {
+            setEditingApplication(null);
+            setIsFormVisible(true);
+          }}
+          sx={focusRingSx}
+        >
+          Add application
+        </Button>
       </Box>
 
-      {/* Applications Section */}
-      <Box sx={{ flex: 1, overflow: "auto" }}>
-        {/* Applications Header */}
-        <Box
-          sx={{
-            p: 3,
-            pb: 2,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-          }}
-        >
-          <Typography variant="h6" sx={{ fontWeight: 600 }}>
-            Applications ({applications?.length || 0})
+      {/* Empty State for No Applications */}
+      {(!applications || applications.length === 0) && !isFormVisible && (
+        <Box sx={emptyStateSx}>
+          <SendIcon sx={{ fontSize: 48, color: "text.disabled", mb: 1.5 }} />
+          <Typography
+            variant="h6"
+            component="h3"
+            color="text.secondary"
+            sx={{ mb: 2 }}
+          >
+            No applications yet
           </Typography>
           <Button
-            variant="contained"
-            size="small"
+            variant="outlined"
             startIcon={<AddIcon />}
             onClick={() => {
               setEditingApplication(null);
               setIsFormVisible(true);
             }}
+            sx={focusRingSx}
           >
-            Add
+            Add your first application
           </Button>
         </Box>
+      )}
 
-        {/* Empty State for No Applications */}
-        {(!applications || applications.length === 0) && !isFormVisible && (
-          <Box
-            sx={{
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "center",
-              py: 8,
-              px: 3,
-            }}
-          >
-            <SendIcon sx={{ fontSize: 64, color: "text.disabled", mb: 2 }} />
-            <Typography variant="h6" color="text.secondary" sx={{ mb: 2 }}>
-              No applications yet
-            </Typography>
-            <Button
-              variant="contained"
-              startIcon={<AddIcon />}
-              onClick={() => {
-                setEditingApplication(null);
-                setIsFormVisible(true);
-              }}
-            >
-              Add Your First Application
-            </Button>
-          </Box>
-        )}
+      {/* Application Form (when adding new application) */}
+      {isFormVisible && !editingApplication && (
+        <Box sx={{ mb: 2 }}>
+          <ApplicationForm
+            onSubmit={async (data) => {
+              if (!effectiveCvId) return;
 
-        {/* Application Form (when adding new application) */}
-        {isFormVisible && !editingApplication && (
-          <Box sx={{ px: 3, pb: 3 }}>
-            <ApplicationForm
-              onSubmit={async (data) => {
-                if (!effectiveCvId) return;
+              // Optimistic update - immediately show the new application
+              const tempApplication: CvApplication = {
+                id: `temp-${Date.now()}`,
+                cv_metadata_id: effectiveCvId,
+                company_name: data.company_name || "",
+                job_title: data.job_title || null,
+                application_date: new Date(data.application_date!),
+                status: data.status || "Applied",
+                notes: data.notes || null,
+                application_url: data.application_url || null,
+                contact_person: data.contact_person || null,
+                follow_up_date: data.follow_up_date
+                  ? new Date(data.follow_up_date)
+                  : null,
+                priority: data.priority || null,
+                source: data.source || null,
+                created_at: new Date(),
+                updated_at: new Date(),
+              };
 
-                // Optimistic update - immediately show the new application
-                const tempApplication: CvApplication = {
-                  id: `temp-${Date.now()}`,
-                  cv_metadata_id: effectiveCvId,
-                  company_name: data.company_name || "",
-                  job_title: data.job_title || null,
-                  application_date: new Date(data.application_date!),
-                  status: data.status || "Applied",
-                  notes: data.notes || null,
-                  application_url: data.application_url || null,
-                  contact_person: data.contact_person || null,
-                  follow_up_date: data.follow_up_date
-                    ? new Date(data.follow_up_date)
-                    : null,
-                  priority: data.priority || null,
-                  source: data.source || null,
-                  created_at: new Date(),
-                  updated_at: new Date(),
-                };
+              // Optimistically update the UI
+              mutateApplications(
+                [...(applications || []), tempApplication],
+                false
+              );
+              setIsFormVisible(false);
 
-                // Optimistically update the UI
-                mutateApplications(
-                  [...(applications || []), tempApplication],
-                  false
-                );
-                setIsFormVisible(false);
-
-                try {
-                  await createApplicationAction(data as CreateCvApplicationDto);
-                  showSnackbar("Application created successfully", "success");
-                } catch (error) {
-                  console.error("Failed to create application:", error);
-                  // Revert optimistic update on error
-                  mutateApplications();
-                  showSnackbar(
-                    "Failed to create application. Please try again.",
-                    "error"
-                  );
-                }
-              }}
-              onCancel={() => setIsFormVisible(false)}
-              initialData={{
-                job_title: cv?.job_title || "",
-                company_name: cv?.company_name || "",
-                application_url: cv?.job_post_url || "",
-              }}
-            />
-          </Box>
-        )}
-
-        {/* Application List */}
-        {applications && applications.length > 0 && (
-          <Box sx={{ px: 3, pb: 3 }}>
-            {applications.map((application) => {
-              // Show form if this application is being edited
-              if (
-                isFormVisible &&
-                editingApplication &&
-                editingApplication.id === application.id
-              ) {
-                return (
-                  <ApplicationForm
-                    key={application.id}
-                    application={editingApplication}
-                    onSubmit={async (data) => {
-                      if (!effectiveCvId) return;
-
-                      try {
-                        await updateApplicationAction(
-                          editingApplication.id,
-                          data as UpdateCvApplicationDto
-                        );
-                        setIsFormVisible(false);
-                        setEditingApplication(null);
-                        showSnackbar(
-                          "Application updated successfully",
-                          "success"
-                        );
-                      } catch (error) {
-                        console.error("Failed to update application:", error);
-                        showSnackbar(
-                          "Failed to update application. Please try again.",
-                          "error"
-                        );
-                      }
-                    }}
-                    onCancel={() => {
-                      setIsFormVisible(false);
-                      setEditingApplication(null);
-                    }}
-                  />
+              try {
+                await createApplicationAction(data as CreateCvApplicationDto);
+                showSnackbar("Application created successfully", "success");
+              } catch (error) {
+                console.error("Failed to create application:", error);
+                // Revert optimistic update on error
+                mutateApplications();
+                showSnackbar(
+                  "Failed to create application. Please try again.",
+                  "error"
                 );
               }
+            }}
+            onCancel={() => setIsFormVisible(false)}
+            initialData={{
+              job_title: cv?.job_title || "",
+              company_name: cv?.company_name || "",
+              application_url: cv?.job_post_url || "",
+            }}
+          />
+        </Box>
+      )}
 
-              // Show card otherwise
+      {/* Application List */}
+      {applications && applications.length > 0 && (
+        <Box>
+          {applications.map((application) => {
+            // Show form if this application is being edited
+            if (
+              isFormVisible &&
+              editingApplication &&
+              editingApplication.id === application.id
+            ) {
               return (
-                <ApplicationCard
+                <ApplicationForm
                   key={application.id}
-                  application={application}
-                  onEdit={(app) => {
-                    setEditingApplication(app);
-                    setIsFormVisible(true);
+                  application={editingApplication}
+                  onSubmit={async (data) => {
+                    if (!effectiveCvId) return;
+
+                    try {
+                      await updateApplicationAction(
+                        editingApplication.id,
+                        data as UpdateCvApplicationDto
+                      );
+                      setIsFormVisible(false);
+                      setEditingApplication(null);
+                      showSnackbar(
+                        "Application updated successfully",
+                        "success"
+                      );
+                    } catch (error) {
+                      console.error("Failed to update application:", error);
+                      showSnackbar(
+                        "Failed to update application. Please try again.",
+                        "error"
+                      );
+                    }
                   }}
-                  onDelete={(app) => {
-                    setApplicationToDelete(app);
-                    setDeleteDialogOpen(true);
+                  onCancel={() => {
+                    setIsFormVisible(false);
+                    setEditingApplication(null);
                   }}
                 />
               );
-            })}
-          </Box>
-        )}
-      </Box>
+            }
+
+            // Show card otherwise
+            return (
+              <ApplicationCard
+                key={application.id}
+                application={application}
+                onEdit={(app) => {
+                  setEditingApplication(app);
+                  setIsFormVisible(true);
+                }}
+                onDelete={(app) => {
+                  setApplicationToDelete(app);
+                  setDeleteDialogOpen(true);
+                }}
+              />
+            );
+          })}
+        </Box>
+      )}
 
       {/* Delete Confirmation Dialog */}
       <Dialog
         open={deleteDialogOpen}
         onClose={() => setDeleteDialogOpen(false)}
       >
-        <DialogTitle>Delete Application</DialogTitle>
+        <DialogTitle>Delete application</DialogTitle>
         <DialogContent>
           <DialogContentText>
             Are you sure you want to delete the application to{" "}
@@ -777,7 +807,7 @@ const ApplicationDetail: React.FC<ApplicationDetailProps> = ({ cvId }) => {
           {snackbarMessage}
         </Alert>
       </Snackbar>
-    </Box>
+    </>
   );
 };
 

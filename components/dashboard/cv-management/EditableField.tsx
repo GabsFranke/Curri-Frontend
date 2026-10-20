@@ -19,7 +19,26 @@ interface EditableFieldProps {
   variant?: "h6" | "body1" | "body2";
   emptyText?: string;
   isUrl?: boolean;
+  /**
+   * Hides the visible label (screen readers still read it), drops the bottom
+   * margin and shows the edit icon after the value: for a field that is a
+   * heading of its own, like the CV name.
+   */
+  hideLabel?: boolean;
 }
+
+/** Out of the layout but read by screen readers. */
+const visuallyHiddenSx = {
+  border: 0,
+  clip: "rect(0 0 0 0)",
+  height: "1px",
+  width: "1px",
+  margin: "-1px",
+  overflow: "hidden",
+  padding: 0,
+  position: "absolute",
+  whiteSpace: "nowrap",
+} as const;
 
 const EditableField: React.FC<EditableFieldProps> = ({
   label,
@@ -31,6 +50,7 @@ const EditableField: React.FC<EditableFieldProps> = ({
   variant = "body1",
   emptyText = "Not set",
   isUrl = false,
+  hideLabel = false,
 }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState(value);
@@ -106,11 +126,15 @@ const EditableField: React.FC<EditableFieldProps> = ({
 
   if (isEditing) {
     return (
-      <Box sx={{ mb: 1.5 }}>
+      <Box sx={{ mb: hideLabel ? 0 : 1.5 }}>
         <Typography
           variant="caption"
           color="text.secondary"
-          sx={{ mb: 0.5, display: "block", fontSize: "0.7rem" }}
+          sx={
+            hideLabel
+              ? visuallyHiddenSx
+              : { mb: 0.5, display: "block", fontSize: "0.7rem" }
+          }
         >
           {label}
         </Typography>
@@ -127,6 +151,9 @@ const EditableField: React.FC<EditableFieldProps> = ({
             placeholder={placeholder}
             disabled={isSaving}
             size="small"
+            slotProps={
+              hideLabel ? { htmlInput: { "aria-label": label } } : undefined
+            }
             sx={{
               "& .MuiInputBase-root": {
                 bgcolor: "background.paper",
@@ -173,10 +200,51 @@ const EditableField: React.FC<EditableFieldProps> = ({
 
   const showLinkIcon = isUrl && value && isValidUrl(value);
 
+  const editIcon = (
+    <EditIcon
+      className="edit-icon"
+      sx={{
+        fontSize: 14,
+        color: "action.active",
+        opacity: 0,
+        transition: "opacity 0.15s ease-in-out",
+      }}
+    />
+  );
+
+  const valueText = (
+    <Typography
+      variant={variant}
+      color={value ? "text.primary" : "text.disabled"}
+      sx={{
+        minWidth: 0,
+        whiteSpace: multiline ? "pre-wrap" : "nowrap",
+        overflow: multiline ? "auto" : "hidden",
+        textOverflow: multiline ? "clip" : "ellipsis",
+        fontStyle: value ? "normal" : "italic",
+        maxHeight: multiline ? "100px" : "none",
+        fontSize: variant === "h6" ? "1.1rem" : "0.875rem",
+        fontWeight: variant === "h6" ? 600 : 400,
+        lineHeight: 1.5,
+        ...(showLinkIcon && {
+          color: "primary.main",
+          textDecoration: "underline",
+          textDecorationColor: "transparent",
+          transition: "text-decoration-color 0.15s ease-in-out",
+          "&:hover": {
+            textDecorationColor: "primary.main",
+          },
+        }),
+      }}
+    >
+      {value || emptyText}
+    </Typography>
+  );
+
   return (
     <Box
       sx={{
-        mb: 1.5,
+        mb: hideLabel ? 0 : 1.5,
         py: 1,
         px: 0.5,
         borderRadius: 0.5,
@@ -195,85 +263,65 @@ const EditableField: React.FC<EditableFieldProps> = ({
       }}
       onClick={() => setIsEditing(true)}
     >
-      <Box
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          mb: 0.5,
-        }}
-      >
-        <Box sx={{ display: "flex", gap: 0.5, alignItems: "center" }}>
-          <Typography
-            variant="caption"
-            color="text.secondary"
+      {hideLabel ? (
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <Box component="span" sx={visuallyHiddenSx}>
+            {label}
+          </Box>
+          {valueText}
+          {editIcon}
+        </Box>
+      ) : (
+        <>
+          <Box
             sx={{
-              fontWeight: 600,
-              fontSize: "0.65rem",
-              textTransform: "uppercase",
-              letterSpacing: 0.5,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              mb: 0.5,
             }}
           >
-            {label}
-          </Typography>
-          {showLinkIcon && (
-            <Tooltip title="Open link">
-              <IconButton
-                className="link-icon"
-                size="small"
-                onClick={handleOpenUrl}
+            <Box sx={{ display: "flex", gap: 0.5, alignItems: "center" }}>
+              <Typography
+                variant="caption"
+                color="text.secondary"
                 sx={{
-                  opacity: 0.7,
-                  transition: "opacity 0.15s ease-in-out",
-                  width: 16,
-                  height: 16,
-                  p: 0,
-                  "&:hover": {
-                    opacity: 1,
-                    color: "primary.main",
-                  },
+                  fontWeight: 600,
+                  fontSize: "0.65rem",
+                  textTransform: "uppercase",
+                  letterSpacing: 0.5,
                 }}
               >
-                <OpenInNewIcon sx={{ fontSize: 12 }} />
-              </IconButton>
-            </Tooltip>
-          )}
-        </Box>
-        <EditIcon
-          className="edit-icon"
-          sx={{
-            fontSize: 14,
-            color: "action.active",
-            opacity: 0,
-            transition: "opacity 0.15s ease-in-out",
-          }}
-        />
-      </Box>
-      <Typography
-        variant={variant}
-        color={value ? "text.primary" : "text.disabled"}
-        sx={{
-          whiteSpace: multiline ? "pre-wrap" : "nowrap",
-          overflow: multiline ? "auto" : "hidden",
-          textOverflow: multiline ? "clip" : "ellipsis",
-          fontStyle: value ? "normal" : "italic",
-          maxHeight: multiline ? "100px" : "none",
-          fontSize: variant === "h6" ? "1.1rem" : "0.875rem",
-          fontWeight: variant === "h6" ? 600 : 400,
-          lineHeight: 1.5,
-          ...(showLinkIcon && {
-            color: "primary.main",
-            textDecoration: "underline",
-            textDecorationColor: "transparent",
-            transition: "text-decoration-color 0.15s ease-in-out",
-            "&:hover": {
-              textDecorationColor: "primary.main",
-            },
-          }),
-        }}
-      >
-        {value || emptyText}
-      </Typography>
+                {label}
+              </Typography>
+              {showLinkIcon && (
+                <Tooltip title="Open link">
+                  <IconButton
+                    className="link-icon"
+                    size="small"
+                    onClick={handleOpenUrl}
+                    sx={{
+                      opacity: 0.7,
+                      transition: "opacity 0.15s ease-in-out",
+                      width: 16,
+                      height: 16,
+                      p: 0,
+                      "&:hover": {
+                        opacity: 1,
+                        color: "primary.main",
+                      },
+                    }}
+                  >
+                    <OpenInNewIcon sx={{ fontSize: 12 }} />
+                  </IconButton>
+                </Tooltip>
+              )}
+            </Box>
+            {editIcon}
+          </Box>
+          {valueText}
+        </>
+      )}
     </Box>
   );
 };

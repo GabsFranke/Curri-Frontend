@@ -71,6 +71,11 @@ jest.mock("@/hooks/useApiClient", () => ({
   })),
 }));
 
+// The CV card's page preview asks for its thumbnail URL
+jest.mock("@/hooks/useCvThumbnail", () => ({
+  useCvThumbnail: jest.fn(() => ({ thumbnailUrl: undefined })),
+}));
+
 jest.mock("@/store/cvManagementStore", () => ({
   useCVManagementStore: jest.fn(() => ({
     selectedCvId: null,
@@ -157,9 +162,9 @@ describe("ApplicationDetail", () => {
 
     await waitFor(() => {
       expect(screen.getByText("Test CV")).toBeInTheDocument();
-      // Tags are only visible when metadata is expanded, so we need to click the expand button first
-      const expandButton = screen.getByText("Show Details");
-      expect(expandButton).toBeInTheDocument();
+      // Tags are only visible when the job details are expanded
+      const expandButton = screen.getByRole("button", { name: "Job details" });
+      expect(expandButton).toHaveAttribute("aria-expanded", "false");
     });
   });
 
@@ -191,7 +196,7 @@ describe("ApplicationDetail", () => {
     await waitFor(() => {
       expect(screen.getByText("No applications yet")).toBeInTheDocument();
       expect(
-        screen.getByText("Add Your First Application")
+        screen.getByText("Add your first application")
       ).toBeInTheDocument();
     });
   });
