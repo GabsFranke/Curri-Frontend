@@ -253,6 +253,18 @@ describe("ApplicationsBoard with saved jobs", () => {
 
   const live = () => screen.getByRole("status");
 
+  /** A saved job's card while the server makes it an application. */
+  const pendingOf = (job: SavedJob, status: PendingApplication["status"]): PendingApplication => ({
+    posting_id: job.posting_id,
+    company_name: job.company,
+    job_title: job.title,
+    application_date: "2026-10-20",
+    status,
+    stage: status === "OFFER" ? "OFFER" : "APPLIED",
+    follow_up_date: null,
+    cv: null,
+  });
+
   beforeEach(() => {
     // The viewer opened the column (it starts folded).
     window.localStorage.setItem(SAVED_COLLAPSED_KEY, "0");
@@ -322,7 +334,7 @@ describe("ApplicationsBoard with saved jobs", () => {
     expect(saved.onRetry).toHaveBeenCalledTimes(1);
   });
 
-  it("opens a saved job in Jobs For You from its card, and offers its posting and Remove from saved in its menu", () => {
+  it("opens a saved job in Jobs For You from its card, and offers Add to, its posting and Remove from saved in its menu", () => {
     const { saved } = renderSavedBoard();
 
     fireEvent.click(titleOf("Notion"));
@@ -331,6 +343,12 @@ describe("ApplicationsBoard with saved jobs", () => {
     fireEvent.click(screen.getByRole("button", { name: "More for Notion" }));
     const menu = screen.getByRole("menu", { name: "Notion" });
     expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      "Applied",
+      "Interviewing",
+      "Offer",
+      "Accepted",
+      "Rejected",
+      "Withdrawn",
       "Open posting",
       "Open in Jobs For You",
       "Remove from saved",
@@ -348,6 +366,51 @@ describe("ApplicationsBoard with saved jobs", () => {
     expect(within(rampMenu).queryByRole("menuitem", { name: "Open posting" })).not.toBeInTheDocument();
     fireEvent.click(within(rampMenu).getByRole("menuitem", { name: "Open in Jobs For You" }));
     expect(saved.onOpen).toHaveBeenLastCalledWith(RAMP);
+  });
+
+  it("makes a saved job an application from its menu's Add to, without dragging, focus on its pending card", () => {
+    const onApply = jest.fn();
+    // As the page: the job's card is pending in its new column at once, and leaves Saved.
+    function Page() {
+      const [pending, setPending] = React.useState<PendingApplication[]>([]);
+      const jobs = [NOTION, RAMP].filter((job) => !pending.some((card) => card.posting_id === job.posting_id));
+      const saved: BoardSaved = {
+        jobs,
+        total: jobs.length,
+        loading: false,
+        failed: false,
+        onRetry: jest.fn(),
+        onOpen: jest.fn(),
+        onUnsave: jest.fn(),
+        pending,
+        onApply: (job, status) => {
+          onApply(job, status);
+          setPending([pendingOf(job, status)]);
+        },
+      };
+      return <ApplicationsBoard applications={APPLICATIONS} onMove={jest.fn()} onOpen={jest.fn()} onDelete={jest.fn()} saved={saved} />;
+    }
+    render(<Page />);
+
+    fireEvent.click(screen.getByRole("button", { name: "More for Notion" }));
+    fireEvent.click(within(screen.getByRole("menu", { name: "Notion" })).getByRole("menuitem", { name: "Offer" }));
+
+    expect(onApply).toHaveBeenCalledWith(NOTION, "OFFER");
+    expect(within(column(/^Offer/)).getByRole("article", { name: "Notion" })).toHaveFocus();
+  });
+
+  it("says when the saved jobs could not load without showing them loading too, while they load again", () => {
+    renderSavedBoard({ jobs: [], total: 0, loading: true, failed: true });
+
+    expect(within(column(/^Saved/)).getByRole("alert")).toHaveTextContent("Could not load your saved jobs.");
+    expect(column(/^Saved/).querySelector(".MuiSkeleton-root")).toBeNull();
+  });
+
+  it("says no saved job matches when the search leaves none", () => {
+    renderSavedBoard({ jobs: [], total: 2 });
+
+    expect(column(/^Saved/)).toHaveTextContent("No saved job matches");
+    expect(column(/^Saved/)).not.toHaveTextContent("Jobs you save in Jobs For You show here.");
   });
 
   it("makes a saved job an application where it is dropped by keyboard, and says so", async () => {

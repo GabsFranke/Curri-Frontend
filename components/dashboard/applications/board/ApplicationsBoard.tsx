@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Box, CircularProgress, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import {
@@ -25,9 +25,19 @@ import type { Application, SavedJob } from "@/lib/api/applications";
 import type { PendingApplication } from "@/hooks/useApplications";
 import type { ApplicationStatus } from "../../cv-management/types";
 import { statusDotColor } from "../applicationStatus";
-import ApplicationBoardCard, { ApplicationCardFace, type ApplicationDragData } from "./ApplicationBoardCard";
+import ApplicationBoardCard, {
+  ApplicationCardFace,
+  CARD_ATTR,
+  CARD_TITLE_ATTR,
+  type ApplicationDragData,
+} from "./ApplicationBoardCard";
 import ColumnShell, { ColumnDot } from "./ColumnShell";
-import SavedColumn, { SavedJobCardFace, type SavedColumnProps, type SavedJobDragData } from "./SavedColumn";
+import SavedColumn, {
+  SAVED_CARD_ATTR,
+  SavedJobCardFace,
+  type SavedColumnProps,
+  type SavedJobDragData,
+} from "./SavedColumn";
 import {
   BOARD_COLUMNS,
   DROP_TARGETS,
@@ -74,6 +84,15 @@ const isSavedDrag = (active: Active) => {
   return Boolean(data && "savedJob" in data);
 };
 
+/** Marks a saved job's pending card (`data-pending-job="<posting id>"`). */
+const PENDING_ATTR = "data-pending-job";
+
+/** The element of `root` whose `attribute` is `value` (compared, not put in a selector). */
+const byAttribute = (root: HTMLElement, attribute: string, value: string) =>
+  Array.from(root.querySelectorAll<HTMLElement>(`[${attribute}]`)).find(
+    (element) => element.getAttribute(attribute) === value
+  );
+
 /** The column's dot: its status colour, grey for Closed (its cards say how each ended). */
 const columnDotColor = (column: BoardColumn) => (column.id === "CLOSED" ? "text.disabled" : statusDotColor(column.id));
 
@@ -96,6 +115,8 @@ function ColumnCards({
           <ApplicationCardFace
             application={card}
             pending
+            tabIndex={-1}
+            {...{ [PENDING_ATTR]: card.posting_id }}
             more={
               // Where the card's "More" button will be, as large.
               <Box
@@ -229,12 +250,10 @@ function ClosedColumn({ column, applications, pending, draggedFrom, ...actions }
   );
 }
 
-/** The board's Saved column and what it needs. */
+/** The board's Saved column and what it needs (`onApply`: a saved job dropped on, or added to, a status). */
 export interface BoardSaved extends SavedColumnProps {
   /** Saved jobs on their way to becoming applications: their cards show, dimmed, in their new columns. */
   pending: readonly PendingApplication[];
-  /** A saved job was dropped on a status: make it an application there. */
-  onApply: (job: SavedJob, status: ApplicationStatus) => void;
 }
 
 export interface ApplicationsBoardProps extends CardActions {
@@ -264,13 +283,19 @@ const NO_PENDING: Record<BoardColumnId, PendingApplication[]> = { APPLIED: [], I
  * targets, Space or Enter drops it and Escape cancels. While a card is
  * dragged, Closed shows its three drop targets (Accepted, Rejected,
  * Withdrawn) and the column under it turns primary. A saved job's card moves
- * the same way from Saved (`saved.onApply`), and shows dimmed in its new
- * column until the server has made it an application; only it can go back
- * over Saved, where a drop changes nothing. Screen readers hear where a card
- * is picked up, what it is over and where it lands.
+ * the same way from Saved (`saved.onApply`), or with its menu's Add to, and
+ * shows dimmed in its new column until the server has made it an
+ * application; only it can go back over Saved, where a drop changes
+ * nothing. Moved by keyboard or its menu, focus follows it: its pending
+ * card, then its application's card, or back to it in Saved when that
+ * failed. Screen readers hear where a card is picked up, what it is over
+ * and where it lands.
  */
 export default function ApplicationsBoard({ applications, saved, onMove, onOpen, onDelete }: ApplicationsBoardProps) {
   const [dragged, setDragged] = useState<BoardDragData | null>(null);
+  const boardRef = useRef<HTMLDivElement>(null);
+  /** The saved job focus follows (moved by keyboard or its menu), by posting id. */
+  const [followed, setFollowed] = useState<string | null>(null);
   /** Where a card carried by keyboard is: the arrow keys move it, collisions follow it. */
   const keyboardTarget = useRef<BoardTarget | null>(null);
   const columns = useMemo(() => groupByColumn(applications), [applications]);
@@ -282,6 +307,38 @@ export default function ApplicationsBoard({ applications, saved, onMove, onOpen,
     return byColumn;
   }, [savedPending]);
   const draggedFrom = dragged ? fromOf(dragged) : null;
+
+  /** Makes a saved job an application with `status`; focus follows it. */
+  const applySaved = (job: SavedJob, status: ApplicationStatus) => {
+    setFollowed(job.posting_id);
+    saved?.onApply(job, status);
+  };
+
+  // Focus follows a saved job moved by keyboard or its menu (its card goes from Saved at once): its
+  // pending card, then its application's card once the server made it; when that failed, its card
+  // back in Saved (or the first saved card, or Saved's toggle). It stops when focus went elsewhere.
+  const savedJobs = saved?.jobs;
+  useLayoutEffect(() => {
+    const root = boardRef.current;
+    if (!followed || !root) return;
+    const pendingCard = byAttribute(root, PENDING_ATTR, followed);
+    const active = document.activeElement;
+    // Focus is nowhere (its element went), or on the pending card: it may be moved on.
+    const lost = !active || active === document.body || !active.isConnected || active === pendingCard;
+    const made = applications.find((application) => application.posting_id === followed);
+    if (!made && pendingCard) {
+      if (lost) pendingCard.focus();
+      return;
+    }
+    setFollowed(null);
+    if (!lost) return;
+    const target = made
+      ? byAttribute(root, CARD_ATTR, made.id)?.querySelector<HTMLElement>(`[${CARD_TITLE_ATTR}]`)
+      : ((byAttribute(root, SAVED_CARD_ATTR, followed) ?? root.querySelector<HTMLElement>(`[${SAVED_CARD_ATTR}]`))
+          ?.querySelector<HTMLElement>(`[${CARD_TITLE_ATTR}]`) ??
+        root.querySelector<HTMLElement>(`[data-board-column="${SAVED_TARGET}"] button`));
+    target?.focus();
+  }, [followed, applications, savedPending, savedJobs]);
 
   const coordinateGetter = useCallback<KeyboardCoordinateGetter>((event, { context }) => {
     // An arrow key moves the card, or nothing: never the page under it.
@@ -360,13 +417,19 @@ export default function ApplicationsBoard({ applications, saved, onMove, onOpen,
     setDragged(data);
   };
 
-  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+  const handleDragEnd = ({ active, over, activatorEvent }: DragEndEvent) => {
     const data = dataOf(active);
     keyboardTarget.current = null;
     setDragged(null);
     if (!data || !isDropTarget(over?.id)) return;
-    if ("savedJob" in data) saved?.onApply(data.savedJob, over.id);
-    else if (over.id !== data.application.status) onMove(data.application.id, over.id);
+    if (!("savedJob" in data)) {
+      if (over.id !== data.application.status) onMove(data.application.id, over.id);
+    } else if (activatorEvent instanceof KeyboardEvent) {
+      // Its card leaves Saved with focus on it: focus follows it.
+      applySaved(data.savedJob, over.id);
+    } else {
+      saved?.onApply(data.savedJob, over.id);
+    }
   };
 
   const handleDragCancel = () => {
@@ -386,6 +449,7 @@ export default function ApplicationsBoard({ applications, saved, onMove, onOpen,
       accessibility={{ announcements, screenReaderInstructions: SCREEN_READER_INSTRUCTIONS }}
     >
       <Box
+        ref={boardRef}
         sx={{
           display: "flex",
           gap: 1.5,
@@ -404,6 +468,7 @@ export default function ApplicationsBoard({ applications, saved, onMove, onOpen,
             onRetry={saved.onRetry}
             onOpen={saved.onOpen}
             onUnsave={saved.onUnsave}
+            onApply={applySaved}
           />
         )}
         {BOARD_COLUMNS.map((column) => {

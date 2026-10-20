@@ -85,7 +85,8 @@ export const boardCardSx = ({ lifted = false, placeholder = false, pending = fal
   ...(!pending && { "&:hover": { borderColor: "primary.main", boxShadow: 2 } }),
   ...(lifted && { borderColor: "primary.main", boxShadow: 8, cursor: "grabbing" }),
   ...(placeholder && { opacity: 0.4 }),
-  ...(pending && { opacity: 0.6 }),
+  // Focus may rest on a pending card (a saved job moved by keyboard).
+  ...(pending && { opacity: 0.6, "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 } }),
   "@media (prefers-reduced-motion: reduce)": { transition: "none" },
 });
 

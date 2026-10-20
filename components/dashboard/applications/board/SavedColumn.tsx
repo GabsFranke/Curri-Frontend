@@ -9,6 +9,7 @@ import {
   Link,
   ListItemIcon,
   ListItemText,
+  ListSubheader,
   Menu,
   MenuItem,
   Skeleton,
@@ -27,6 +28,7 @@ import {
 } from "@mui/icons-material";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import type { SavedJob } from "@/lib/api/applications";
+import type { ApplicationStatus } from "../../cv-management/types";
 import { MATCH_TIER_FILTER_LABELS } from "@/lib/jobs/jobFilters";
 import { formatJobLocation } from "@/lib/jobs/jobUtils";
 import { JOBS_FOR_YOU_PATH } from "@/lib/jobs/boardUrlState";
@@ -35,8 +37,8 @@ import { CountBadge } from "../../views/jobs-for-you/components/FilterPill";
 import { aboveTitleSx } from "../../cv-gallery/CVGalleryCard";
 import { formatDay } from "../applicationDates";
 import ColumnShell from "./ColumnShell";
-import { CardLine, CardTitle, boardCardSx } from "./ApplicationBoardCard";
-import { SAVED_TARGET } from "./boardColumns";
+import { CARD_TITLE_ATTR, CardLine, CardTitle, MoveToItem, boardCardSx } from "./ApplicationBoardCard";
+import { DROP_TARGETS, SAVED_TARGET } from "./boardColumns";
 
 /** localStorage key of the Saved column folded to its rail, per viewer ("1" folded, "0" open; none: folded). */
 export const SAVED_COLLAPSED_KEY = "curri_applications_saved_collapsed";
@@ -47,6 +49,9 @@ export const SAVED_RAIL_WIDTH = 40;
 /** Jobs For You's Saved view with the job open in its drawer. */
 export const savedJobPath = (postingId: string): string =>
   `${JOBS_FOR_YOU_PATH}?view=saved&job=${encodeURIComponent(postingId)}`;
+
+/** Marks a saved job's card (`data-saved-job="<posting id>"`). */
+export const SAVED_CARD_ATTR = "data-saved-job";
 
 /** What a dragged saved job's card carries (`active.data.current`). */
 export interface SavedJobDragData {
@@ -145,16 +150,18 @@ interface SavedJobActions {
   onOpen: (job: SavedJob) => void;
   /** Removes the job from the saved jobs. */
   onUnsave: (job: SavedJob) => void;
+  /** Makes the job an application with this status (its menu's "Add to"). */
+  onApply: (job: SavedJob, status: ApplicationStatus) => void;
 }
 
 /**
  * A saved job's card on the board. A click (or Enter) on it opens the job in
  * Jobs For You; it is dragged with the pointer from anywhere on it, or picked
  * up with Space on its title, onto a column to make it an application. The
- * "More" menu: Open posting (a new tab), Open in Jobs For You, Remove from
- * saved.
+ * "More" menu does that without dragging: Add to (every status), then Open
+ * posting (a new tab), Open in Jobs For You, Remove from saved.
  */
-function SavedJobCard({ job, onOpen, onUnsave }: { job: SavedJob } & SavedJobActions) {
+function SavedJobCard({ job, onOpen, onUnsave, onApply }: { job: SavedJob } & SavedJobActions) {
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const menuId = useId();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
@@ -177,7 +184,13 @@ function SavedJobCard({ job, onOpen, onUnsave }: { job: SavedJob } & SavedJobAct
         job={job}
         placeholder={isDragging}
         {...listeners}
-        titleProps={{ ...attributes, ref: setActivatorNodeRef, onClick: () => onOpen(job) }}
+        {...{ [SAVED_CARD_ATTR]: job.posting_id }}
+        titleProps={{
+          ...attributes,
+          ref: setActivatorNodeRef,
+          onClick: () => onOpen(job),
+          ...{ [CARD_TITLE_ATTR]: "" },
+        }}
         more={
           <Tooltip title="More">
             <IconButton
@@ -206,6 +219,11 @@ function SavedJobCard({ job, onOpen, onUnsave }: { job: SavedJob } & SavedJobAct
         transformOrigin={{ vertical: "top", horizontal: "right" }}
         slotProps={{ paper: { sx: { ...jobsPaperSx, mt: 0.5, minWidth: 200 } }, list: { "aria-label": company } }}
       >
+        <ListSubheader sx={{ lineHeight: "32px", bgcolor: "transparent" }}>Add to</ListSubheader>
+        {DROP_TARGETS.map((status) => (
+          <MoveToItem key={status} status={status} onClick={closeMenuAnd(() => onApply(job, status))} />
+        ))}
+        <Divider />
         {job.url && (
           <MenuItem
             component="a"
@@ -254,11 +272,13 @@ export interface SavedColumnProps extends SavedJobActions {
 function SavedRail({
   count,
   loading,
+  failed,
   onExpand,
   toggleRef,
 }: {
   count: number;
   loading: boolean;
+  failed: boolean;
   onExpand: () => void;
   toggleRef: React.Ref<HTMLButtonElement>;
 }) {
@@ -288,7 +308,7 @@ function SavedRail({
           <ExpandIcon fontSize="small" />
         </IconButton>
       </Tooltip>
-      {!loading && <CountBadge count={count} />}
+      {!loading && !failed && <CountBadge count={count} />}
       <Typography
         id={headingId}
         component="h2"
@@ -314,8 +334,10 @@ function SavedJobsColumn({
   ...actions
 }: SavedColumnProps & { onCollapse: () => void; toggleRef: React.Ref<HTMLButtonElement> }) {
   const { setNodeRef } = useDroppable({ id: SAVED_TARGET });
+  // The load failed: its message, never skeletons (the saved jobs may be loading again meanwhile).
+  const waiting = loading && !failed;
   const empty =
-    loading || failed ? null : total === 0 ? (
+    waiting || failed ? null : total === 0 ? (
       <>
         No saved jobs
         <Box component="span" sx={{ display: "block", mt: 0.5 }}>
@@ -323,7 +345,7 @@ function SavedJobsColumn({
         </Box>
       </>
     ) : (
-      "No saved jobs"
+      "No saved job matches"
     );
   return (
     <ColumnShell
@@ -348,7 +370,7 @@ function SavedJobsColumn({
         </Tooltip>
       }
     >
-      {loading &&
+      {waiting &&
         [0, 1].map((key) => (
           <li key={key} aria-hidden>
             <Skeleton variant="rounded" height={88} />
@@ -388,7 +410,7 @@ function SavedJobsColumn({
  * the chat on a 1440px screen); the viewer's choice is kept in localStorage.
  */
 export default function SavedColumn(props: SavedColumnProps) {
-  const { jobs, loading } = props;
+  const { jobs, loading, failed } = props;
   const [collapsed, setCollapsed] = useState(() => readCollapsed() ?? true);
   /** The toggle was pressed: focus goes to the one that replaces it. */
   const toggled = useRef(false);
@@ -405,7 +427,13 @@ export default function SavedColumn(props: SavedColumnProps) {
   };
 
   return collapsed ? (
-    <SavedRail count={jobs.length} loading={loading} onExpand={() => choose(false)} toggleRef={toggleRef} />
+    <SavedRail
+      count={jobs.length}
+      loading={loading}
+      failed={failed}
+      onExpand={() => choose(false)}
+      toggleRef={toggleRef}
+    />
   ) : (
     <SavedJobsColumn {...props} onCollapse={() => choose(true)} toggleRef={toggleRef} />
   );
