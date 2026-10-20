@@ -18,6 +18,8 @@ export interface ApplicationsBulkBarProps {
   /** Asks to delete the selected applications (the page confirms). */
   onDelete: () => void;
   onClear: () => void;
+  /** The "Move to" button, where focus comes back after a move that left rows selected. */
+  moveButtonRef?: React.Ref<HTMLButtonElement>;
 }
 
 /**
@@ -27,7 +29,14 @@ export interface ApplicationsBulkBarProps {
  * selected", Move to (a menu of every status, opening upwards) and Delete.
  * While a request runs it shows progress and every button waits.
  */
-export default function ApplicationsBulkBar({ count, running, onMove, onDelete, onClear }: ApplicationsBulkBarProps) {
+export default function ApplicationsBulkBar({
+  count,
+  running,
+  onMove,
+  onDelete,
+  onClear,
+  moveButtonRef,
+}: ApplicationsBulkBarProps) {
   const compact = useCompactBar();
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const menuId = useId();
@@ -41,6 +50,7 @@ export default function ApplicationsBulkBar({ count, running, onMove, onDelete, 
           icon={<MoveIcon fontSize="small" />}
           onClick={(event) => setMenuAnchor(event.currentTarget)}
           menu={{ id: menuId, open: Boolean(menuAnchor) }}
+          buttonRef={moveButtonRef}
           {...action}
         />
         <Divider orientation="vertical" flexItem sx={{ my: 0.75, mx: 0.5 }} />

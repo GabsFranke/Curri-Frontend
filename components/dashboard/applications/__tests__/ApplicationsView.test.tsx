@@ -452,6 +452,8 @@ describe("ApplicationsView", () => {
         expect(checkbox("Stripe")).not.toBeChecked();
         expect(checkbox("Linear")).toBeChecked();
         expect(bar()).toHaveTextContent("1 selected");
+        // Back on Move to, for a retry: not on the page's title.
+        await waitFor(() => expect(within(bar()).getByRole("button", { name: "Move to" })).toHaveFocus());
       });
 
       it("says so when the request fails, and keeps them selected", async () => {
@@ -465,6 +467,7 @@ describe("ApplicationsView", () => {
           expect(mockShowSnackbar).toHaveBeenCalledWith("Could not move the 2 applications. Please try again.", "error")
         );
         expect(bar()).toHaveTextContent("2 selected");
+        await waitFor(() => expect(within(bar()).getByRole("button", { name: "Move to" })).toHaveFocus());
       });
 
       it("asks before deleting them, naming the count, then deletes them", async () => {
@@ -481,6 +484,49 @@ describe("ApplicationsView", () => {
         expect(bulk).toHaveBeenCalledWith({ action: "delete", ids: ["a1", "a2"] });
         await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Deleted 2 applications", "success"));
         await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete 2 applications?" })).not.toBeInTheDocument());
+      });
+
+      it("puts focus on the checkbox of the row toggled last when the bar's Clear takes the bar away", () => {
+        renderView("view=list");
+        selectStripeAndLinear();
+        const clear = within(bar()).getByRole("button", { name: "Clear selection" });
+        clear.focus();
+
+        fireEvent.click(clear);
+
+        expect(screen.queryByRole("toolbar", { name: "Selected applications" })).not.toBeInTheDocument();
+        expect(checkbox("Linear")).toHaveFocus();
+      });
+
+      it("puts focus on the page's title when Escape in the bar clears rows chosen all at once", () => {
+        renderView("view=list");
+        fireEvent.click(screen.getByRole("checkbox", { name: "Select every application shown" }));
+        const moveButton = within(bar()).getByRole("button", { name: "Move to" });
+        moveButton.focus();
+
+        fireEvent.keyDown(moveButton, { key: "Escape" });
+
+        expect(screen.queryByRole("toolbar", { name: "Selected applications" })).not.toBeInTheDocument();
+        expect(screen.getByRole("heading", { level: 1, name: "Applications" })).toHaveFocus();
+      });
+
+      it("keeps them selected on Escape while the delete dialog is open", async () => {
+        renderView("view=list");
+        selectStripeAndLinear();
+        fireEvent.click(within(bar()).getByRole("button", { name: "Delete" }));
+        const dialog = screen.getByRole("dialog", { name: "Delete 2 applications?" });
+        // The open dialog hides the page from the accessibility tree.
+        const hiddenCheckbox = (company: string) =>
+          screen.getByRole("checkbox", { name: new RegExp(`^Select ${company}(,|$)`), hidden: true });
+
+        fireEvent.keyDown(hiddenCheckbox("Linear"), { key: "Escape" });
+        expect(hiddenCheckbox("Stripe")).toBeChecked();
+        expect(hiddenCheckbox("Linear")).toBeChecked();
+
+        // Escape in the dialog closes it, and only it.
+        fireEvent.keyDown(dialog, { key: "Escape" });
+        await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete 2 applications?" })).not.toBeInTheDocument());
+        expect(bar()).toHaveTextContent("2 selected");
       });
 
       it("clears them from the bar", () => {

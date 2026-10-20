@@ -936,6 +936,33 @@ describe("useApplications bulk", () => {
     expect(result.current.applications.applications.map((application) => application.id)).toEqual(ids.slice(100));
   });
 
+  it("writes what a later request did when an earlier one failed, and counts the failed one's ids as failed", async () => {
+    const many = Array.from({ length: 150 }, (_, index) =>
+      makeApplication({ id: `m${index}`, status: "APPLIED", stage: "APPLIED", cv_metadata_id: null, cv: null })
+    );
+    const result = await load(many);
+    const ids = many.map((application) => application.id);
+    const moved = many.slice(100).map((application) => rejected(application));
+    api.bulkApplications
+      .mockRejectedValueOnce(new Error("500"))
+      .mockResolvedValueOnce({ succeeded: ids.slice(100), failed: [], applications: moved });
+
+    let answer!: Awaited<ReturnType<typeof result.current.applications.bulk>>;
+    await act(async () => {
+      answer = await result.current.applications.bulk({ action: "move", ids, status: "REJECTED" });
+    });
+
+    expect(api.bulkApplications).toHaveBeenCalledTimes(2);
+    expect(answer.succeeded).toEqual(ids.slice(100));
+    expect(answer.failed).toEqual(ids.slice(0, 100).map((id) => ({ id, reason: "error" })));
+    expect(answer.applications).toEqual(moved);
+    const shown = statuses(result);
+    expect(shown.m0).toBe("APPLIED");
+    expect(shown.m99).toBe("APPLIED");
+    expect(shown.m100).toBe("REJECTED");
+    expect(shown.m149).toBe("REJECTED");
+  });
+
   it("throws when the request fails, and keeps the list", async () => {
     const result = await load();
     api.bulkApplications.mockRejectedValue(new Error("500"));

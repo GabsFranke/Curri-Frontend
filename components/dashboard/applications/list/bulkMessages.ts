@@ -13,18 +13,30 @@ const applicationCount = (count: number) => `${count} ${count === 1 ? "applicati
 export const bulkFailedMessage = (action: BulkApplicationsRequest["action"], count: number): string =>
   `Could not ${action} ${count === 1 ? "the application" : `the ${count} applications`}. Please try again.`;
 
+/** "1 no longer exists", "2 no longer exist". */
+const noLongerExist = (count: number) => `no longer ${count === 1 ? "exists" : "exist"}`;
+
 /**
  * What a bulk action did, in one line: "Moved 5 applications to Rejected",
- * "Deleted 2 applications", "3 moved, 2 could not be moved".
+ * "Deleted 2 applications", "3 moved, 2 could not be moved". Applications
+ * the server no longer has (deleted elsewhere) are said to be gone, as a
+ * retry would not help: "3 moved, 2 no longer exist", "The 2 applications
+ * no longer exist."
  */
 export function bulkResultMessage(
   request: BulkApplicationsRequest,
   { succeeded, failed }: Pick<BulkApplicationsResponse, "succeeded" | "failed">
 ): BulkMessage {
-  if (succeeded.length === 0) return { message: bulkFailedMessage(request.action, failed.length), severity: "error" };
+  const gone = failed.length > 0 && failed.every((failure) => failure.reason === "not_found");
+  if (succeeded.length === 0) {
+    if (!gone) return { message: bulkFailedMessage(request.action, failed.length), severity: "error" };
+    const which = failed.length === 1 ? "The application" : `The ${failed.length} applications`;
+    return { message: `${which} ${noLongerExist(failed.length)}.`, severity: "warning" };
+  }
   if (failed.length > 0) {
     const done = request.action === "move" ? "moved" : "deleted";
-    return { message: `${succeeded.length} ${done}, ${failed.length} could not be ${done}`, severity: "warning" };
+    const why = gone ? noLongerExist(failed.length) : `could not be ${done}`;
+    return { message: `${succeeded.length} ${done}, ${failed.length} ${why}`, severity: "warning" };
   }
   const message =
     request.action === "move"

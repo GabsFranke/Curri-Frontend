@@ -157,7 +157,16 @@ const ApplicationsView: React.FC = () => {
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   /** The rows the delete confirmation names (kept while it closes). */
   const [bulkDeleteIds, setBulkDeleteIds] = useState<string[]>([]);
-  const [refocusPending, setRefocusPending] = useState(false);
+  /**
+   * What just took the focused control away with it, so focus can be put back once it settles:
+   * a bulk action (the bar once nothing is selected, Move to while it runs, the dialog), or
+   * clearing the selection (the bar).
+   */
+  const [refocus, setRefocus] = useState<"bulk" | "clear" | null>(null);
+  /** The bar's "Move to" button. */
+  const moveButtonRef = useRef<HTMLButtonElement>(null);
+  /** The row whose checkbox was toggled last. */
+  const lastToggledRef = useRef<string | null>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -311,7 +320,7 @@ const ApplicationsView: React.FC = () => {
     } finally {
       setBulkRunning(false);
       setBulkMoveIds(NO_IDS);
-      setRefocusPending(true);
+      setRefocus("bulk");
     }
   };
 
@@ -320,14 +329,29 @@ const ApplicationsView: React.FC = () => {
     setBulkDeleteOpen(false);
   };
 
-  // A finished bulk action can take the focused control with it (the bar once nothing is
-  // selected, the dialog): focus then goes to the page's title instead of falling to the page,
-  // without scrolling the list away.
+  // When that left focus nowhere on the page, it goes, without scrolling the list away: to the
+  // bar's Move to while rows are still selected (a move that failed for some); after a clear, to
+  // the checkbox of the row toggled last; else to the page's title.
   useEffect(() => {
-    if (!refocusPending || bulkDeleteOpen) return;
-    setRefocusPending(false);
-    if (!pageRef.current?.contains(document.activeElement)) headingRef.current?.focus({ preventScroll: true });
-  }, [refocusPending, bulkDeleteOpen]);
+    if (!refocus || bulkDeleteOpen) return;
+    setRefocus(null);
+    if (pageRef.current?.contains(document.activeElement)) return;
+    const toggled = lastToggledRef.current;
+    // The row's checkbox, by the row's id (compared, not put in a selector).
+    const toggledCheckbox =
+      refocus === "clear" && toggled !== null
+        ? Array.from(pageRef.current?.querySelectorAll<HTMLElement>(`[${CARD_ATTR}]`) ?? [])
+            .find((row) => row.getAttribute(CARD_ATTR) === toggled)
+            ?.querySelector<HTMLElement>('input[type="checkbox"]')
+        : null;
+    const target = (selecting ? moveButtonRef.current : null) ?? toggledCheckbox ?? headingRef.current;
+    target?.focus({ preventScroll: true });
+  }, [refocus, bulkDeleteOpen, selecting]);
+
+  const clearSelection = () => {
+    selection.clear();
+    setRefocus("clear");
+  };
 
   const renderContent = () => {
     if (isLoading && applications.length === 0) return <LoadingContent view={view} />;
@@ -408,9 +432,11 @@ const ApplicationsView: React.FC = () => {
             sort={listSort}
             onSortChange={setListSort}
             selectedIds={selectedIds}
-            onSelect={(id, position, range) =>
-              range ? selection.selectRange(id, position) : selection.toggle(id, position)
-            }
+            onSelect={(id, position, range) => {
+              lastToggledRef.current = id;
+              if (range) selection.selectRange(id, position);
+              else selection.toggle(id, position);
+            }}
             onSelectAll={(selected) => (selected ? selection.selectAll() : selection.clear())}
             onMove={(id, status) => void moveApplication(id, status)}
             onOpen={(id) => openFrom(id)}
@@ -430,7 +456,7 @@ const ApplicationsView: React.FC = () => {
     if (event.key !== "Escape" || !selecting || bulkRunning || bulkDeleteOpen) return;
     if (!event.currentTarget.contains(target) || isEditableTarget(target)) return;
     event.preventDefault();
-    selection.clear();
+    clearSelection();
   };
 
   return (
@@ -522,7 +548,8 @@ const ApplicationsView: React.FC = () => {
             setBulkDeleteIds(selectedRowIds);
             setBulkDeleteOpen(true);
           }}
-          onClear={selection.clear}
+          onClear={clearSelection}
+          moveButtonRef={moveButtonRef}
         />
       )}
 

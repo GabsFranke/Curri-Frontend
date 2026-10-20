@@ -88,10 +88,12 @@ export interface BarActionProps {
   color?: "inherit" | "error";
   /** The menu it opens: its id and whether it is open. */
   menu?: { id: string; open: boolean };
+  /** The button, e.g. to bring focus back to it. */
+  buttonRef?: React.Ref<HTMLButtonElement>;
 }
 
 /** An action of a selection bar: a small text button, or on phones an icon with a tooltip. */
-export function BarAction({ label, icon, onClick, disabled, compact, color = "inherit", menu }: BarActionProps) {
+export function BarAction({ label, icon, onClick, disabled, compact, color = "inherit", menu, buttonRef }: BarActionProps) {
   const menuProps = menu && {
     "aria-haspopup": "menu" as const,
     "aria-expanded": menu.open,
@@ -102,6 +104,7 @@ export function BarAction({ label, icon, onClick, disabled, compact, color = "in
       <Tooltip title={label}>
         <span>
           <IconButton
+            ref={buttonRef}
             aria-label={label}
             onClick={onClick}
             disabled={disabled}
@@ -116,6 +119,7 @@ export function BarAction({ label, icon, onClick, disabled, compact, color = "in
   }
   return (
     <Button
+      ref={buttonRef}
       size="small"
       color={color}
       startIcon={icon}
