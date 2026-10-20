@@ -130,7 +130,6 @@ const CVGalleryCard: React.FC<CVGalleryCardProps> = ({ cv, position, selected, s
         ...(selected && {
           borderColor: "primary.main",
           boxShadow: `0 0 0 1px ${theme.palette.primary.main}`,
-          "& .cv-gallery-tray": { bgcolor: alpha(theme.palette.primary.main, 0.12) },
         }),
         // Controls on the page show on hover or keyboard focus; always on touch screens.
         "& .cv-gallery-reveal": { opacity: 0, transition: "opacity 0.15s ease" },
@@ -139,7 +138,7 @@ const CVGalleryCard: React.FC<CVGalleryCardProps> = ({ cv, position, selected, s
       })}
     >
       <Box sx={{ position: "relative" }}>
-        <CVPagePreview cv={cv} className="cv-gallery-tray" />
+        <CVPagePreview cv={cv} />
 
         <Checkbox
           className={selecting || selected ? undefined : "cv-gallery-reveal"}

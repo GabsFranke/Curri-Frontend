@@ -24,8 +24,8 @@ interface CVPagePreviewProps {
  * A CV as a white sheet of paper: its thumbnail, or, before it has one, a
  * typeset page with its job title (else its name), its company and grey
  * lines, so every CV reads as a document. CV pages are white in every theme,
- * like the real thumbnails. `tile` sets the page in a tinted tray and crops
- * it to its top, where the name and headline are.
+ * like the real thumbnails. `tile` fills the top of a card edge to edge and
+ * crops the page to its top, where the name and headline are.
  */
 const CVPagePreview: React.FC<CVPagePreviewProps> = ({ cv, size = "tile", className, sx }) => {
   // The list's signed URL, else the CV's own request (as CVCard does).
@@ -43,8 +43,11 @@ const CVPagePreview: React.FC<CVPagePreviewProps> = ({ cv, size = "tile", classN
         width: "100%",
         aspectRatio: "210 / 297",
         bgcolor: theme.palette.common.white,
-        borderRadius: "2px",
-        boxShadow: theme.palette.mode === "dark" ? "0 1px 3px rgba(0, 0, 0, 0.5)" : theme.shadows[1],
+        // A sheet on its own (small); edge to edge in a card (tile).
+        ...(!tile && {
+          borderRadius: "2px",
+          boxShadow: theme.palette.mode === "dark" ? "0 1px 3px rgba(0, 0, 0, 0.5)" : theme.shadows[1],
+        }),
         overflow: "hidden",
         flexShrink: 0,
       })}
@@ -121,12 +124,12 @@ const CVPagePreview: React.FC<CVPagePreviewProps> = ({ cv, size = "tile", classN
       className={className}
       sx={[
         {
-          // The tray shows the top of the page: about the first 60% of an A4 sheet.
+          // The top of the page, edge to edge: about the first 57% of an A4 sheet.
           aspectRatio: "5 / 4",
-          bgcolor: "action.hover",
-          px: "12%",
-          pt: "9%",
           overflow: "hidden",
+          // Keeps a white page apart from a white card (light themes).
+          borderBottom: 1,
+          borderColor: "divider",
         },
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}
