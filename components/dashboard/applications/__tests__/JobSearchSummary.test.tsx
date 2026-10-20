@@ -1,7 +1,12 @@
 import React from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ApplicationStage, ApplicationStatus } from "../../cv-management/types";
-import JobSearchSummary, { SUMMARY_COLLAPSED_KEY, type JobSearchSummaryProps } from "../summary/JobSearchSummary";
+import JobSearchSummary, {
+  SUMMARY_CHART_HEIGHT,
+  SUMMARY_CHART_MIN_HEIGHT,
+  SUMMARY_COLLAPSED_KEY,
+  type JobSearchSummaryProps,
+} from "../summary/JobSearchSummary";
 
 const many = (n: number, status: ApplicationStatus, stage: ApplicationStage = "APPLIED") =>
   Array.from({ length: n }, () => ({ status, stage }));
@@ -158,6 +163,18 @@ describe("JobSearchSummary", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Chart" }));
     expect(screen.getByRole("group", { name: "Job search summary" })).toBeInTheDocument();
+  });
+
+  it("is as tall as a small flow needs, and never shorter than its minimum", () => {
+    const { rerender } = renderSummary({ applications: [...many(2, "APPLIED"), ...many(1, "INTERVIEWING", "INTERVIEWING")] });
+    const chart = () => screen.getByRole("group", { name: "Job search summary" });
+
+    expect(Number(chart().getAttribute("height"))).toBe(SUMMARY_CHART_MIN_HEIGHT);
+
+    rerender(
+      <JobSearchSummary applications={APPLICATIONS} selectedNodeId={null} onSelectNode={jest.fn()} caption="All" />
+    );
+    expect(Number(chart().getAttribute("height"))).toBe(SUMMARY_CHART_HEIGHT);
   });
 
   it("says there is nothing to chart without applications", () => {

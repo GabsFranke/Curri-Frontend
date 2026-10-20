@@ -54,6 +54,12 @@ export interface FlowLinkLayout {
 export interface JobSearchFlowLayout {
   nodes: FlowNodeLayout[];
   links: FlowLinkLayout[];
+  /**
+   * The height the flow needs, padding included: the given height when the
+   * flow fills the plot, less when a few applications draw a small one (its
+   * marks then start at the top padding). 0 without nodes.
+   */
+  height: number;
 }
 
 const LABEL_OFFSET = 6;
@@ -95,6 +101,8 @@ export function flowLinkPath({ x0, x1, sy0, sy1, ty0, ty1 }: Omit<FlowLinkLayout
  * each parent's children as a group, centred on the parent, then kept inside
  * the plot and clear of the column's other groups. The parent's right edge is sliced in child order, one slice
  * per child, and each link runs from its slice to the child's left edge.
+ * A flow shorter than the plot moves up to the top padding and reports the
+ * height it uses (`height`), so the chart can be as tall as its content.
  */
 export function layoutJobSearchFlow(
   nodes: readonly JobSearchFlowNode[],
@@ -110,7 +118,7 @@ export function layoutJobSearchFlow(
     linkGap = 2,
   }: FlowLayoutOptions
 ): JobSearchFlowLayout {
-  if (nodes.length === 0) return { nodes: [], links: [] };
+  if (nodes.length === 0) return { nodes: [], links: [], height: 0 };
 
   const columnNumbers = [...new Set(nodes.map((node) => node.column))].sort((a, b) => a - b);
   const columns = columnNumbers.map((column) => nodes.filter((node) => node.column === column));
@@ -177,6 +185,17 @@ export function layoutJobSearchFlow(
     }
   });
 
+  // A flow shorter than the plot (a few applications) moves up to the top padding.
+  const shift = Math.min(...[...placed.values()].map((layout) => layout.y0)) - plotTop;
+  const bottom = Math.max(...[...placed.values()].map((layout) => layout.y1)) - shift;
+  if (shift > 0) {
+    for (const layout of placed.values()) {
+      layout.y0 -= shift;
+      layout.y1 -= shift;
+      layout.labelY -= shift;
+    }
+  }
+
   const links: FlowLinkLayout[] = [];
   for (const parent of placed.values()) {
     let cursor = parent.y0;
@@ -200,5 +219,9 @@ export function layoutJobSearchFlow(
     }
   }
 
-  return { nodes: nodes.flatMap((node) => placed.get(node.id) ?? []), links };
+  return {
+    nodes: nodes.flatMap((node) => placed.get(node.id) ?? []),
+    links,
+    height: Math.min(height, bottom + paddingY),
+  };
 }

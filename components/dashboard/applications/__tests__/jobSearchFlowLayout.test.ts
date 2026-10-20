@@ -36,7 +36,25 @@ const height = ({ y0, y1 }: { y0: number; y1: number }) => y1 - y0;
 
 describe("layoutJobSearchFlow", () => {
   it("lays out nothing without nodes", () => {
-    expect(layoutJobSearchFlow([], SIZE)).toEqual({ nodes: [], links: [] });
+    expect(layoutJobSearchFlow([], SIZE)).toEqual({ nodes: [], links: [], height: 0 });
+  });
+
+  it("reports the height a small flow needs, its marks moved up to the top padding", () => {
+    const small = layoutOf(SMALL);
+    const top = Math.min(...small.nodes.map((placed) => placed.y0));
+    const bottom = Math.max(...small.nodes.map((placed) => placed.y1));
+
+    // Three applications: a 72px root bar, well under the 260px plot.
+    expect(top).toBe(PADDING);
+    expect(small.height).toBe(bottom + PADDING);
+    expect(small.height).toBeLessThan(SIZE.height / 2);
+    for (const link of small.links) {
+      expect(Math.min(link.sy0, link.ty0)).toBeGreaterThanOrEqual(PADDING);
+      expect(Math.max(link.sy1, link.ty1)).toBeLessThanOrEqual(small.height - PADDING);
+    }
+
+    // A flow that fills the plot needs all of it.
+    expect(layoutOf(EVERY_OUTCOME).height).toBe(SIZE.height);
   });
 
   it("spreads the columns that have nodes over the width, leaving the label gutter", () => {

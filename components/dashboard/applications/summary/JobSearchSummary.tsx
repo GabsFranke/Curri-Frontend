@@ -27,8 +27,10 @@ import {
 } from "./jobSearchFlow";
 import { layoutJobSearchFlow, type FlowLinkLayout, type FlowNodeLayout } from "./jobSearchFlowLayout";
 
-/** Height of the chart (the SVG), labels included. */
+/** Most height of the chart (the SVG), labels included: a flow that fills the plot. */
 export const SUMMARY_CHART_HEIGHT = 280;
+/** Least height of the chart: a small flow (a few applications) is as tall as it needs, but not less. */
+export const SUMMARY_CHART_MIN_HEIGHT = 140;
 
 /** localStorage key of the collapsed summary, per viewer ("1" when collapsed). */
 export const SUMMARY_COLLAPSED_KEY = "curri_applications_summary_collapsed";
@@ -205,6 +207,9 @@ export default function JobSearchSummary({
     () => (width > 0 ? layoutJobSearchFlow(flow, { width, height: SUMMARY_CHART_HEIGHT }) : null),
     [flow, width]
   );
+  // As tall as the flow needs, within the limits; a flow shorter than the minimum sits in its middle.
+  const chartHeight = layout ? Math.max(SUMMARY_CHART_MIN_HEIGHT, layout.height) : SUMMARY_CHART_HEIGHT;
+  const chartOffset = layout ? (chartHeight - layout.height) / 2 : 0;
 
   // The path through the active node: its ancestors, itself and everything that flows on from it.
   const activeId = hoveredId ?? focusedId ?? selectedNodeId;
@@ -341,13 +346,15 @@ export default function JobSearchSummary({
   const chart = layout && (
     <svg
       width={width}
-      height={SUMMARY_CHART_HEIGHT}
+      height={chartHeight}
       role="group"
       aria-labelledby={titleId}
       style={{ display: "block", overflow: "visible", fontFamily: "inherit" }}
     >
-      <g>{layout.links.map(renderLink)}</g>
-      <g>{layout.nodes.map(renderNode)}</g>
+      <g transform={chartOffset > 0 ? `translate(0 ${chartOffset})` : undefined}>
+        <g>{layout.links.map(renderLink)}</g>
+        <g>{layout.nodes.map(renderNode)}</g>
+      </g>
     </svg>
   );
 
@@ -448,7 +455,7 @@ export default function JobSearchSummary({
             <Box
               ref={setChartElement}
               sx={{
-                height: SUMMARY_CHART_HEIGHT,
+                height: chartHeight,
                 "& .flow-node": { cursor: "pointer", outline: "none" },
                 "& .flow-node-bar, & .flow-node-label": { transition: "opacity 0.15s ease" },
                 "& .flow-link": { transition: "fill 0.15s ease" },
