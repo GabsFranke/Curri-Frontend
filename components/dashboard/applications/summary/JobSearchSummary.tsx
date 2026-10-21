@@ -203,6 +203,12 @@ export default function JobSearchSummary({
       flow.map((node) => [node.id, nodeFacts(node, total, node.parentId ? byId.get(node.parentId) : undefined)])
     );
   }, [flow, total]);
+  // The table's rows as a tree: each node, then its children (the flow is in column order).
+  const treeOrder = useMemo(() => {
+    const childrenOf = (id: FlowNodeId | null) => flow.filter((node) => node.parentId === id);
+    const walk = (node: JobSearchFlowNode): JobSearchFlowNode[] => [node, ...childrenOf(node.id).flatMap(walk)];
+    return childrenOf(null).flatMap(walk);
+  }, [flow]);
   const layout = useMemo(
     () => (width > 0 ? layoutJobSearchFlow(flow, { width, height: SUMMARY_CHART_HEIGHT }) : null),
     [flow, width]
@@ -368,7 +374,7 @@ export default function JobSearchSummary({
         </TableRow>
       </TableHead>
       <TableBody>
-        {flow.map((node) => (
+        {treeOrder.map((node) => (
           <TableRow key={node.id} selected={node.id === selectedNodeId}>
             <TableCell sx={{ pl: 2 + node.column * 2 }}>
               <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 1 }}>

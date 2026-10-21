@@ -134,7 +134,7 @@ describe("JobSearchSummary", () => {
     }
   });
 
-  it("switches to a table of the outcomes with their counts and shares", () => {
+  it("switches to a table of the outcomes with their counts and shares, each under the one it came from", () => {
     renderSummary({ selectedNodeId: "interviews" });
 
     fireEvent.click(screen.getByRole("button", { name: "Table" }));
@@ -151,13 +151,13 @@ describe("JobSearchSummary", () => {
       ["Applications", "24", "100%"],
       ["No reply yet", "12", "50%"],
       ["Interviews", "8", "33%"],
-      ["Rejected after applying", "3", "13%"],
-      ["Withdrawn after applying", "1", "4%"],
       ["Interviewing", "2", "8%"],
       ["Offers", "3", "13%"],
-      ["Rejected after interviews", "3", "13%"],
       ["Accepted", "1", "4%"],
       ["Offer received, not decided", "2", "8%"],
+      ["Rejected after interviews", "3", "13%"],
+      ["Rejected after applying", "3", "13%"],
+      ["Withdrawn after applying", "1", "4%"],
     ]);
     expect(rows[3]).toHaveClass("Mui-selected");
 
