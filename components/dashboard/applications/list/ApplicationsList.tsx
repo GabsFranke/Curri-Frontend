@@ -227,7 +227,8 @@ export default function ApplicationsList({
           aria-label="Applications"
           sx={{
             tableLayout: "fixed",
-            minWidth: 720,
+            // Company takes what the other columns leave, never under 120px (784 = 120 + the other six).
+            minWidth: 784,
             // Narrow gutters, so seven columns fit beside the chat.
             "& .MuiTableCell-root": { px: 1 },
             "& .MuiTableCell-root:last-of-type": { pr: 2 },
@@ -248,12 +249,12 @@ export default function ApplicationsList({
                   slotProps={{ input: { "aria-label": "Select every application shown" } }}
                 />
               </TableCell>
-              <SortableHeader sortKey="company" label="Company" sx={{ width: "22%" }} {...header} />
+              <SortableHeader sortKey="company" label="Company" {...header} />
               <SortableHeader sortKey="status" label="Status" sx={{ width: 152 }} {...header} />
               <TableCell sx={{ width: 100 }}>CV</TableCell>
               <SortableHeader sortKey="applied" label="Applied" sx={{ width: 96 }} {...header} />
               <SortableHeader sortKey="followUp" label="Follow-up" sx={{ width: 148 }} {...header} />
-              <TableCell>Source</TableCell>
+              <TableCell sx={{ width: 120 }}>Source</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
