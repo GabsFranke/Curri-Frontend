@@ -1,6 +1,6 @@
 import type { ApplicationStage, ApplicationStatus } from "../../cv-management/types";
 import { buildJobSearchFlow } from "../summary/jobSearchFlow";
-import { layoutJobSearchFlow, type JobSearchFlowLayout } from "../summary/jobSearchFlowLayout";
+import { flowLabelWidth, layoutJobSearchFlow, type JobSearchFlowLayout } from "../summary/jobSearchFlowLayout";
 
 const many = (n: number, status: ApplicationStatus, stage: ApplicationStage = "APPLIED") =>
   Array.from({ length: n }, () => ({ status, stage }));
@@ -34,9 +34,22 @@ const byId = (layout: JobSearchFlowLayout) => new Map(layout.nodes.map((placed) 
 
 const height = ({ y0, y1 }: { y0: number; y1: number }) => y1 - y0;
 
+/** Where each label shown ends: clear of the next column's bars, the last column's within the width. */
+const expectLabelsClear = (layout: JobSearchFlowLayout, width: number) => {
+  const columns = [...new Set(layout.nodes.map(({ node }) => node.column))].sort((a, b) => a - b);
+  columns.forEach((column, index) => {
+    const next = layout.nodes.find(({ node }) => node.column === columns[index + 1]);
+    for (const placed of layout.nodes.filter(({ node, showLabel }) => node.column === column && showLabel)) {
+      const end = placed.labelX + flowLabelWidth(placed.node);
+      if (next) expect(end).toBeLessThan(next.x0);
+      else expect(end).toBeLessThanOrEqual(width + 1e-9);
+    }
+  });
+};
+
 describe("layoutJobSearchFlow", () => {
   it("lays out nothing without nodes", () => {
-    expect(layoutJobSearchFlow([], SIZE)).toEqual({ nodes: [], links: [], height: 0 });
+    expect(layoutJobSearchFlow([], SIZE)).toEqual({ nodes: [], links: [], height: 0, fits: true });
   });
 
   it("reports the height a small flow needs, its marks moved up to the top padding", () => {
@@ -57,16 +70,56 @@ describe("layoutJobSearchFlow", () => {
     expect(layoutOf(EVERY_OUTCOME).height).toBe(SIZE.height);
   });
 
-  it("spreads the columns that have nodes over the width, leaving the label gutter", () => {
+  it("spreads the columns that have nodes over the width, leaving the last column's labels room", () => {
     const full = byId(layoutOf(EVERY_OUTCOME));
     expect(full.get("applications")?.x0).toBe(0);
-    expect(full.get("rescinded")?.x1).toBe(SIZE.width - 132);
+    // "Rescinded 1", the widest label of the last column, ends at the right edge.
+    const rescinded = full.get("rescinded")!;
+    expect(rescinded.labelX + flowLabelWidth(rescinded.node)).toBeCloseTo(SIZE.width, 6);
     expect(new Set([...full.values()].map((placed) => placed.x0)).size).toBe(4);
+    expect([...full.values()].every((placed) => placed.showLabel)).toBe(true);
 
     // Two columns only: the second one moves to the right edge.
     const small = byId(layoutOf([...many(2, "APPLIED"), ...many(1, "REJECTED")]));
-    expect(small.get("no-reply")?.x1).toBe(SIZE.width - 132);
-    expect(small.get("no-reply")!.x1 - small.get("no-reply")!.x0).toBe(10);
+    const noReply = small.get("no-reply")!;
+    expect(noReply.labelX + flowLabelWidth(noReply.node)).toBeCloseTo(SIZE.width, 6);
+    expect(noReply.x1 - noReply.x0).toBe(10);
+  });
+
+  it("keeps every label clear of the next column on a 480px card", () => {
+    const layout = layoutOf(EVERY_OUTCOME, { width: 480, height: 280 });
+
+    expect(layout.fits).toBe(true);
+    expect(layout.nodes.every((placed) => placed.showLabel)).toBe(true);
+    expectLabelsClear(layout, 480);
+  });
+
+  it("leaves the labels between the root and the leaves to their tooltips when only the others fit", () => {
+    // Interviews is the widest label of its column.
+    const applications = [
+      ...many(1, "REJECTED", "APPLIED"),
+      ...many(30, "INTERVIEWING", "INTERVIEWING"),
+      ...many(5, "OFFER", "OFFER"),
+    ];
+    const narrow = layoutOf(applications, { width: 450, height: 280 });
+
+    expect(narrow.fits).toBe(true);
+    expect(narrow.nodes.filter((placed) => !placed.showLabel).map((placed) => placed.node.id)).toEqual([
+      "interviews",
+      "offers",
+    ]);
+    expectLabelsClear(narrow, 450);
+    // A little wider, every label shows.
+    expect(layoutOf(applications, { width: 480, height: 280 }).nodes.every((placed) => placed.showLabel)).toBe(true);
+  });
+
+  it("does not fit every outcome on a 300px card, too narrow even for the root's and the leaves' labels", () => {
+    expect(layoutOf(EVERY_OUTCOME, { width: 300, height: 280 }).fits).toBe(false);
+
+    // Two columns still fit.
+    const twoColumns = layoutOf([...many(2, "APPLIED"), ...many(1, "REJECTED")], { width: 300, height: 280 });
+    expect(twoColumns.fits).toBe(true);
+    expectLabelsClear(twoColumns, 300);
   });
 
   it("makes bar heights proportional to the count, on one scale", () => {

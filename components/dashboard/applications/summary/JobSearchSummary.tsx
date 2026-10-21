@@ -25,7 +25,12 @@ import {
   type FlowTone,
   type JobSearchFlowNode,
 } from "./jobSearchFlow";
-import { layoutJobSearchFlow, type FlowLinkLayout, type FlowNodeLayout } from "./jobSearchFlowLayout";
+import {
+  flowLabelWidth,
+  layoutJobSearchFlow,
+  type FlowLinkLayout,
+  type FlowNodeLayout,
+} from "./jobSearchFlowLayout";
 
 /** Most height of the chart (the SVG), labels included: a flow that fills the plot. */
 export const SUMMARY_CHART_HEIGHT = 280;
@@ -40,8 +45,6 @@ const LINK_ALPHA = { rest: 0.24, strong: 0.5, dim: 0.08 } as const;
 /** Opacity of the bars and of the labels off the hovered or selected path (labels stay readable). */
 const DIM_OPACITY = { bar: 0.3, label: 0.55 } as const;
 const LABEL_FONT_SIZE = 12;
-/** Rough width of a label character, for the node's hit area only. */
-const LABEL_CHAR_WIDTH = 7;
 /** The smallest hit area of a node, around its bar. */
 const MIN_HIT = 24;
 
@@ -167,8 +170,10 @@ const isFocusVisible = (element: Element) => {
  * applications came from and went) strong while the rest dims; the selected
  * node does the same while nothing is hovered.
  * Nodes are buttons: a click, Enter or Space selects one as the board
- * filter (again clears it; Applications always clears it). Table: the same
- * outcomes with their counts and shares.
+ * filter (again clears it; Applications always clears it). On a narrow card
+ * the labels between the root and the leaves show in their tooltips only;
+ * narrower still, the card shows the table. Table: the same outcomes, each
+ * under the one it came from, with their counts and shares.
  */
 export default function JobSearchSummary({
   applications,
@@ -182,10 +187,10 @@ export default function JobSearchSummary({
   const contentId = useId();
   const [collapsed, setCollapsed] = useState(false);
   const [view, setView] = useState<SummaryView>("chart");
-  const [chartElement, setChartElement] = useState<HTMLDivElement | null>(null);
+  const [contentElement, setContentElement] = useState<HTMLDivElement | null>(null);
   const [hoveredId, setHoveredId] = useState<FlowNodeId | null>(null);
   const [focusedId, setFocusedId] = useState<FlowNodeId | null>(null);
-  const width = useMeasuredWidth(chartElement);
+  const width = useMeasuredWidth(contentElement);
 
   // Read after mount: the server renders it expanded.
   useEffect(() => setCollapsed(readCollapsed()), []);
@@ -213,6 +218,8 @@ export default function JobSearchSummary({
     () => (width > 0 ? layoutJobSearchFlow(flow, { width, height: SUMMARY_CHART_HEIGHT }) : null),
     [flow, width]
   );
+  // Too narrow for the chart's labels: the table instead.
+  const chartFits = layout?.fits ?? true;
   // As tall as the flow needs, within the limits; a flow shorter than the minimum sits in its middle.
   const chartHeight = layout ? Math.max(SUMMARY_CHART_MIN_HEIGHT, layout.height) : SUMMARY_CHART_HEIGHT;
   const chartOffset = layout ? (chartHeight - layout.height) / 2 : 0;
@@ -264,7 +271,7 @@ export default function JobSearchSummary({
     );
   };
 
-  const renderNode = ({ node, x0, x1, y0, y1, labelX, labelY }: FlowNodeLayout) => {
+  const renderNode = ({ node, x0, x1, y0, y1, labelX, labelY, showLabel }: FlowNodeLayout) => {
     const nodeFact = facts.get(node.id);
     if (!nodeFact) return null;
     const color = toneColor(theme, node.tone);
@@ -275,7 +282,7 @@ export default function JobSearchSummary({
     const centre = (y0 + y1) / 2;
     const hitTop = Math.min(y0, centre - MIN_HIT / 2);
     const hitBottom = Math.max(y1, centre + MIN_HIT / 2);
-    const hitRight = labelX + (node.label.length + count.length + 1) * LABEL_CHAR_WIDTH;
+    const hitRight = showLabel ? labelX + flowLabelWidth(node) : x1 + 7;
     return (
       <Tooltip
         key={node.id}
@@ -327,23 +334,25 @@ export default function JobSearchSummary({
             fill={color}
             opacity={dimmed ? DIM_OPACITY.bar : 1}
           />
-          <text
-            className="flow-node-label"
-            opacity={dimmed ? DIM_OPACITY.label : 1}
-            x={labelX}
-            y={labelY}
-            dominantBaseline="central"
-            fontSize={LABEL_FONT_SIZE}
-            stroke={surface}
-            strokeWidth={4}
-            strokeLinejoin="round"
-            paintOrder="stroke"
-          >
-            <tspan fill={theme.palette.text.secondary}>{node.label}</tspan>
-            <tspan dx={5} fill={theme.palette.text.primary} fontWeight={600}>
-              {count}
-            </tspan>
-          </text>
+          {showLabel && (
+            <text
+              className="flow-node-label"
+              opacity={dimmed ? DIM_OPACITY.label : 1}
+              x={labelX}
+              y={labelY}
+              dominantBaseline="central"
+              fontSize={LABEL_FONT_SIZE}
+              stroke={surface}
+              strokeWidth={4}
+              strokeLinejoin="round"
+              paintOrder="stroke"
+            >
+              <tspan fill={theme.palette.text.secondary}>{node.label}</tspan>
+              <tspan dx={5} fill={theme.palette.text.primary} fontWeight={600}>
+                {count}
+              </tspan>
+            </text>
+          )}
         </g>
       </Tooltip>
     );
@@ -409,7 +418,7 @@ export default function JobSearchSummary({
             {caption}
           </Typography>
         </Box>
-        {!collapsed && hasData && (
+        {!collapsed && hasData && chartFits && (
           <ToggleButtonGroup
             exclusive
             size="small"
@@ -450,16 +459,15 @@ export default function JobSearchSummary({
       </Box>
 
       {!collapsed && (
-        <Box id={contentId} sx={{ mt: 2 }}>
+        <Box ref={setContentElement} id={contentId} sx={{ mt: 2 }}>
           {!hasData ? (
             <Typography variant="body2" color="text.secondary">
               {emptyMessage}
             </Typography>
-          ) : view === "table" ? (
+          ) : view === "table" || !chartFits ? (
             table
           ) : (
             <Box
-              ref={setChartElement}
               sx={{
                 height: chartHeight,
                 "& .flow-node": { cursor: "pointer", outline: "none" },

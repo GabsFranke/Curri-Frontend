@@ -165,6 +165,15 @@ describe("JobSearchSummary", () => {
     expect(screen.getByRole("group", { name: "Job search summary" })).toBeInTheDocument();
   });
 
+  it("shows the table on a card too narrow for the chart's labels, without the Chart and Table choice", () => {
+    jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
+    renderSummary();
+
+    expect(screen.queryByRole("group", { name: "Job search summary" })).not.toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Job search summary" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Chart" })).not.toBeInTheDocument();
+  });
+
   it("is as tall as a small flow needs, and never shorter than its minimum", () => {
     const { rerender } = renderSummary({ applications: [...many(2, "APPLIED"), ...many(1, "INTERVIEWING", "INTERVIEWING")] });
     const chart = () => screen.getByRole("group", { name: "Job search summary" });

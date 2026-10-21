@@ -16,8 +16,6 @@ export interface FlowLayoutOptions {
   minNodeHeight?: number;
   /** At most this many px per application, so a handful of applications does not fill the plot. */
   maxScale?: number;
-  /** Room on the right for the labels of the last column. */
-  labelGutter?: number;
   /** Room above and below the plot, so the labels of the top and bottom nodes fit. */
   paddingY?: number;
   /** Surface gap between two links that leave a node next to each other. */
@@ -34,6 +32,8 @@ export interface FlowNodeLayout {
   /** Where its label starts (left, vertical centre), right of the bar. */
   labelX: number;
   labelY: number;
+  /** Its label shows beside the bar; false on a narrow card, where only its tooltip says it. */
+  showLabel: boolean;
 }
 
 export interface FlowLinkLayout {
@@ -60,11 +60,26 @@ export interface JobSearchFlowLayout {
    * marks then start at the top padding). 0 without nodes.
    */
   height: number;
+  /**
+   * Every label shown keeps clear of the next column, and the last column's
+   * of the right edge. False when the width is too small for that even with
+   * the labels between the root and the leaves left to their tooltips: the
+   * flow is better read as a table there.
+   */
+  fits: boolean;
 }
 
 const LABEL_OFFSET = 6;
+/** Rough width of a label character (12px text). */
+const LABEL_CHAR_WIDTH = 7;
+/** Least room between the end of a label and the next column's bars. */
+const LABEL_CLEARANCE = 8;
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+
+/** Roughly how wide a node's label is: its outcome, then its count ("Interviews 12"). */
+export const flowLabelWidth = ({ label, count }: Pick<JobSearchFlowNode, "label" | "count">): number =>
+  (label.length + 1 + count.toLocaleString("en-US").length) * LABEL_CHAR_WIDTH;
 
 /**
  * The largest scale (px per application) at which a column's bars, each at
@@ -96,13 +111,18 @@ export function flowLinkPath({ x0, x1, sy0, sy1, ty0, ty1 }: Omit<FlowLinkLayout
 
 /**
  * Lays the flow out: only the columns that have nodes, spread over the width
- * minus the label gutter; bar heights proportional to the count on one
- * scale (at least `minNodeHeight`, at most `maxScale` px per application);
- * each parent's children as a group, centred on the parent, then kept inside
- * the plot and clear of the column's other groups. The parent's right edge is sliced in child order, one slice
- * per child, and each link runs from its slice to the child's left edge.
- * A flow shorter than the plot moves up to the top padding and reports the
- * height it uses (`height`), so the chart can be as tall as its content.
+ * minus the room the last column's labels take on the right. Each column is
+ * at least as far from the next as its widest label needs, and the columns
+ * share the rest evenly; when that does not fit, the labels between the root
+ * and the leaves (Interviews, Offers) are left to their tooltips, and when
+ * even that does not fit, the layout says so (`fits`). Bar heights are
+ * proportional to the count on one scale (at least `minNodeHeight`, at most
+ * `maxScale` px per application); each parent's children as a group, centred
+ * on the parent, then kept inside the plot and clear of the column's other
+ * groups. The parent's right edge is sliced in child order, one slice per
+ * child, and each link runs from its slice to the child's left edge. A flow
+ * shorter than the plot moves up to the top padding and reports the height
+ * it uses (`height`), so the chart can be as tall as its content.
  */
 export function layoutJobSearchFlow(
   nodes: readonly JobSearchFlowNode[],
@@ -113,19 +133,37 @@ export function layoutJobSearchFlow(
     nodeGap = 18,
     minNodeHeight = 3,
     maxScale = 24,
-    labelGutter = 132,
     paddingY = 10,
     linkGap = 2,
   }: FlowLayoutOptions
 ): JobSearchFlowLayout {
-  if (nodes.length === 0) return { nodes: [], links: [], height: 0 };
+  if (nodes.length === 0) return { nodes: [], links: [], height: 0, fits: true };
 
   const columnNumbers = [...new Set(nodes.map((node) => node.column))].sort((a, b) => a - b);
   const columns = columnNumbers.map((column) => nodes.filter((node) => node.column === column));
   const plotTop = paddingY;
   const plotHeight = Math.max(0, height - 2 * paddingY);
   const plotBottom = plotTop + plotHeight;
-  const step = columns.length > 1 ? Math.max(0, width - labelGutter - nodeWidth) / (columns.length - 1) : 0;
+
+  // The room right of a column's bars that its labels take (those `shown`).
+  const labelRoom = (column: JobSearchFlowNode[], shown: (node: JobSearchFlowNode) => boolean) =>
+    LABEL_OFFSET + Math.max(0, ...column.filter(shown).map(flowLabelWidth));
+  const gapCount = columns.length - 1;
+  // From the first column's left edge to the last one's: the last column's labels end at the right edge.
+  const span = Math.max(0, width - labelRoom(columns[gapCount], () => true) - nodeWidth);
+  const leastGaps = (shown: (node: JobSearchFlowNode) => boolean) =>
+    columns.slice(0, gapCount).map((column) => nodeWidth + labelRoom(column, shown) + LABEL_CLEARANCE);
+  const parents = new Set(nodes.map((node) => node.parentId));
+  const isBetween = (node: JobSearchFlowNode) => node.parentId !== null && parents.has(node.id);
+  const allLabels = sum(leastGaps(() => true)) <= span;
+  const showLabel = (node: JobSearchFlowNode) => allLabels || !isBetween(node);
+  const least = leastGaps(showLabel);
+  const fits = sum(least) <= span;
+  // Each gap gets what its labels need and an even share of the rest (even gaps when they do not fit).
+  const gaps = fits
+    ? least.map((gap) => gap + (span - sum(least)) / gapCount)
+    : least.map(() => span / gapCount);
+  const columnX = gaps.reduce((xs, gap) => [...xs, xs[xs.length - 1] + gap], [0]);
   // One scale for every column: the one that fits the fullest column.
   const scale = Math.max(
     0,
@@ -147,11 +185,12 @@ export function layoutJobSearchFlow(
       y1,
       labelX: x0 + nodeWidth + LABEL_OFFSET,
       labelY: (y0 + y1) / 2,
+      showLabel: showLabel(node),
     });
   };
 
   columns.forEach((column, index) => {
-    const x0 = index * step;
+    const x0 = columnX[index];
     // One group per parent, in the column's order; roots (and orphans) group around the plot's centre.
     const groups = new Map<FlowNodeId | null, JobSearchFlowNode[]>();
     for (const node of column) {
@@ -223,5 +262,6 @@ export function layoutJobSearchFlow(
     nodes: nodes.flatMap((node) => placed.get(node.id) ?? []),
     links,
     height: Math.min(height, bottom + paddingY),
+    fits,
   };
 }
