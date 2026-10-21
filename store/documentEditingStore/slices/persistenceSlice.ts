@@ -8,6 +8,7 @@ import type { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.typ
 import { createSavePayload } from "../utils/payloadUtils";
 import { mutate } from "swr";
 import { cloneDeep } from "lodash";
+import { CV_LIST_KEY } from "@/hooks/useCvList";
 
 export const createPersistenceSlice: SliceCreator<PersistenceSlice> = (
   set,
@@ -129,7 +130,7 @@ export const createPersistenceSlice: SliceCreator<PersistenceSlice> = (
 
         // Also revalidate the CV list to ensure the list view shows updated status
         if (docState.type === "cv") {
-          await mutate("/api/v1/cvs?page=1&limit=100");
+          await mutate(CV_LIST_KEY);
         }
       }
     } catch (error) {

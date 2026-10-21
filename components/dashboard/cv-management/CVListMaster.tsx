@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import useSWR from "swr";
 import {
   Box,
   Alert,
@@ -13,12 +12,11 @@ import {
   Button,
 } from "@mui/material";
 import { keyframes } from "@mui/system";
-import { CvMetadata } from "../cv-view/types/cv.types";
-import { fetcherCvs } from "@/lib/swrFetchers";
 import { stylePatterns } from "@/styles/themeUtils";
 import { useCVManagementStore } from "@/store/cvManagementStore";
 import { useCvViewStore } from "@/store/cvViewStore";
 import { useCvActions } from "@/hooks/useCvActions";
+import { useCvList } from "@/hooks/useCvList";
 import CVListFilters from "./CVListFilters";
 import CVListEmpty from "./CVListEmpty";
 import CVCard from "./CVCard";
@@ -48,6 +46,8 @@ const slideIn = keyframes`
 interface CVListMasterProps {
   selectedCvId: string | null;
   onCvSelect: (cvId: string | null) => void;
+  /** Passed to each CVCard: false makes a card click only select or deselect. */
+  openOnSelect?: boolean;
 }
 
 /**
@@ -66,6 +66,7 @@ interface CVListMasterProps {
 const CVListMaster: React.FC<CVListMasterProps> = ({
   selectedCvId,
   onCvSelect,
+  openOnSelect = true,
 }) => {
   const theme = useTheme();
   const [snackbarOpen, setSnackbarOpen] = useState(false);
@@ -114,15 +115,7 @@ const CVListMaster: React.FC<CVListMasterProps> = ({
   }, [searchInput, setSearchQuery]);
 
   // Fetch CV list with SWR for caching and revalidation
-  const {
-    data: cvs,
-    error,
-    isLoading,
-    mutate,
-  } = useSWR<CvMetadata[]>("/api/v1/cvs?page=1&limit=100", fetcherCvs, {
-    revalidateOnFocus: true,
-    revalidateOnReconnect: true,
-  });
+  const { data: cvs, error, isLoading, mutate } = useCvList();
 
   // Extract unique tags from all CVs
   const { availableTags } = useCVTags(cvs);
@@ -336,6 +329,7 @@ const CVListMaster: React.FC<CVListMasterProps> = ({
                   }}
                   onFavoriteToggle={handleFavoriteToggle}
                   onCvUpdated={mutate}
+                  openOnSelect={openOnSelect}
                 />
               </Box>
             ))}

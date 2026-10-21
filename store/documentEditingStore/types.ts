@@ -230,10 +230,11 @@ export type CvSavePayloads = {
 };
 
 /**
- * Payload for updating a Template, matching the backend DTO.
+ * Payload for updating a Template, matching the backend DTO. Without the
+ * preview image, which only the server writes.
  */
 export type UpdateTemplatePayload = Partial<
-  Omit<Template, "id" | "auth0_user_id" | "created_at" | "updated_at">
+  Omit<Template, "id" | "auth0_user_id" | "created_at" | "updated_at" | "preview_image_url">
 >;
 
 // ==================== COMPLETE STORE TYPE ====================

@@ -5,23 +5,6 @@ import {
   ApplicationPriority,
 } from "@/components/dashboard/cv-management/types";
 
-export interface CvApplication {
-  id: string;
-  cv_metadata_id: string;
-  company_name: string;
-  job_title?: string | null;
-  application_date: Date;
-  status: string;
-  notes?: string | null;
-  application_url?: string | null;
-  contact_person?: string | null;
-  follow_up_date?: Date | null;
-  priority?: string | null;
-  source?: string | null;
-  created_at: Date;
-  updated_at: Date;
-}
-
 export interface CreateCvApplicationDto {
   company_name: string;
   job_title?: string;
@@ -91,6 +74,46 @@ export const deleteCv = (cvId: string) =>
 export const archiveCv = (cvId: string) =>
   axiosInstance.post(`/api/v1/cvs/${cvId}/archive`);
 
+/** What `POST /cvs/bulk` does to each CV. Restore returns a CV to its status before archiving (DRAFT if unknown). */
+export type BulkCvAction =
+  | "delete"
+  | "archive"
+  | "restore"
+  | "favorite"
+  | "unfavorite"
+  | "add_tags"
+  | "remove_tags";
+
+/** The most ids one `POST /cvs/bulk` takes. */
+export const CV_BULK_LIMIT = 100;
+
+export interface BulkCvActionRequest {
+  action: BulkCvAction;
+  /** 1 to `CV_BULK_LIMIT` unique CV ids. */
+  ids: string[];
+  /** Required (1 to 20) for add_tags and remove_tags, rejected otherwise. */
+  tags?: string[];
+}
+
+/** `not_found` covers ids that are not the caller's CVs; `tag_limit`: the CV would hold more than 30 tags. */
+export type BulkCvFailureReason = "not_found" | "error" | "tag_limit";
+
+export interface BulkCvActionResponse {
+  succeeded: string[];
+  failed: { id: string; reason: BulkCvFailureReason }[];
+}
+
+/** One request for many CVs; no-ops (e.g. archiving an archived CV) count as succeeded. */
+export const bulkCvAction = async (
+  action: BulkCvAction,
+  ids: string[],
+  tags?: string[]
+): Promise<BulkCvActionResponse> => {
+  const body: BulkCvActionRequest = { action, ids, ...(tags ? { tags } : {}) };
+  const response = await axiosInstance.post("/api/v1/cvs/bulk", body);
+  return response.data;
+};
+
 export const duplicateCv = (cvId: string) =>
   axiosInstance.post(`/api/v1/cvs/${cvId}/duplicate`);
 
@@ -112,43 +135,3 @@ export const updateCvContent = (
 
 export const updateCvStatus = (cvId: string, status: string) =>
   axiosInstance.patch(`/api/v1/cvs/${cvId}/status`, { status });
-
-// CV Application API functions
-export const createApplication = async (
-  cvId: string,
-  data: CreateCvApplicationDto
-): Promise<CvApplication> => {
-  const response = await axiosInstance.post(
-    `/api/v1/cvs/${cvId}/applications`,
-    data
-  );
-  return response.data;
-};
-
-export const listApplications = async (
-  cvId: string
-): Promise<CvApplication[]> => {
-  const response = await axiosInstance.get(`/api/v1/cvs/${cvId}/applications`);
-  return response.data;
-};
-
-export const updateApplication = async (
-  cvId: string,
-  applicationId: string,
-  data: UpdateCvApplicationDto
-): Promise<CvApplication> => {
-  const response = await axiosInstance.patch(
-    `/api/v1/cvs/${cvId}/applications/${applicationId}`,
-    data
-  );
-  return response.data;
-};
-
-export const deleteApplication = async (
-  cvId: string,
-  applicationId: string
-): Promise<void> => {
-  await axiosInstance.delete(
-    `/api/v1/cvs/${cvId}/applications/${applicationId}`
-  );
-};

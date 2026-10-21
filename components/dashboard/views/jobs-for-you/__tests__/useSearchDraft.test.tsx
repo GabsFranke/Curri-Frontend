@@ -290,9 +290,11 @@ describe("useSearchDraft", () => {
       result.current.addQuery("Node.js");
     });
     await act(async () => {
-      await expect(result.current.suggest()).resolves.toBe(response);
+      await expect(result.current.suggest("remote fintech roles")).resolves.toBe(response);
     });
 
+    // What the user described goes with the request.
+    expect(api.suggestDraftQueries).toHaveBeenCalledWith("remote fintech roles");
     expect(api.putSearchDraft).toHaveBeenCalledTimes(1);
     expect(api.putSearchDraft.mock.invocationCallOrder[0]).toBeLessThan(
       api.suggestDraftQueries.mock.invocationCallOrder[0]

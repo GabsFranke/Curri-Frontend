@@ -13,6 +13,8 @@ const config: Config = {
   coverageDirectory: "coverage",
   coverageProvider: "v8",
   testEnvironment: "jsdom",
+  // One time zone for every test (UTC-3), whatever the machine's.
+  globalSetup: "<rootDir>/jest.globalSetup.ts",
   setupFilesAfterEnv: ["<rootDir>/jest.setup.ts"], // Corrected path for XML
   moduleNameMapper: {
     // Handle CSS imports (with CSS modules)

@@ -4,7 +4,9 @@ import React, { useEffect, useId, useRef, useState } from "react";
 import { Box, Button, Chip, CircularProgress, Divider, IconButton, InputBase, Tooltip, Typography } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
+import CloseIcon from "@mui/icons-material/Close";
 import SearchIcon from "@mui/icons-material/Search";
+import SendIcon from "@mui/icons-material/Send";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { formatCurrency } from "@/lib/formatters";
 import { countryName } from "@/lib/jobs/countries";
@@ -41,10 +43,28 @@ export const COLLAPSED_QUERY_COUNT = 5;
 /** From this many queries the chip row ends with "9 of 10". */
 export const QUERY_COUNT_CAPTION_FROM = 8;
 
-/** The tooltip and accessible description of "Suggest searches" (no search yet): what it does and that it is paid. */
+/** The tooltip of the sparkle in the box: it slides in the describe field. */
+export const SUGGEST_OPEN_TOOLTIP = "Suggest searches with AI";
+/** The describe field's placeholder. */
+export const DESCRIBE_PLACEHOLDER = "Describe what you are looking for, e.g. remote fintech roles";
+/** Longest description the server takes. */
+export const MAX_DESCRIBE_LENGTH = 300;
+/** The tooltip of the describe field's close button. */
+export const CLOSE_DESCRIBE_TOOLTIP = "Back to search (Esc)";
+/**
+ * The tooltip and accessible description of "Suggest searches" (no search
+ * yet, nothing described): what it does and that it is paid.
+ */
 export const SUGGEST_LABEL = "Suggest searches from your profile (uses AI credits)";
 /** The same for "Suggest more" (once there are searches). */
 export const SUGGEST_MORE_LABEL = "Suggest more searches from your profile (uses AI credits)";
+/** The same once something is described. */
+export const SUGGEST_REQUEST_LABEL = "Suggest searches for what you described and your profile (uses AI credits)";
+/** A suggestion with nothing described and nothing in the profile to suggest from (422 PROFILE_EMPTY). */
+export const SUGGEST_PROFILE_EMPTY = "Describe what you are looking for, or add your experience to your profile.";
+
+/** How long the box takes to slide between the search field and the describe field. */
+export const BAR_SLIDE_MS = 250;
 export const SEARCH_RUNNING_HELP = "Added. Press Search when this search finishes to include it.";
 export const DUPLICATE_HELP = "Already in your list.";
 /** After an Enter on an empty field: Enter only adds, so the note points to the search. */
@@ -97,8 +117,12 @@ export interface JobSearchBarProps {
   queries: string[];
   onAdd: (query: string) => AddQueryResult;
   onRemove: (query: string) => void;
-  /** Billed AI suggestions; may reject with a 402. Not needed for a visitor of the public board (Suggest is locked). */
-  onSuggest?: () => Promise<SuggestQueriesResponse>;
+  /**
+   * Billed AI suggestions for what the user described (trimmed, "" for
+   * nothing: from the profile alone); may reject with a 402. Not needed for
+   * a visitor of the public board (Suggest is locked).
+   */
+  onSuggest?: (request: string) => Promise<SuggestQueriesResponse>;
   suggesting?: boolean;
   /** True for queries that came from AI (`useSearchDraft().isAi`): they get the sparkle. */
   isAi?: (query: string) => boolean;
@@ -149,6 +173,7 @@ function describeCharge(response: SuggestQueriesResponse): string {
 }
 
 function describeSuggestError(error: unknown): string {
+  if (getJobsErrorCode(error) === "PROFILE_EMPTY") return SUGGEST_PROFILE_EMPTY;
   if (getJobsErrorCode(error) === "MATCH_IN_PROGRESS") {
     // 409: one billed jobs request at a time per user; `details.runId` names an active match run.
     return typeof getJobsErrorDetails(error)?.runId === "string"
@@ -176,7 +201,7 @@ export const BAR_HEIGHT = 40;
 /** Height of the controls inside the box (Location, Suggest, auto-score): inset 4px from its border. */
 export const BAR_PILL_HEIGHT = 30;
 
-/** The icon-only controls inside the box (Suggest): square, the box's inset height, no hover lift (the theme's). */
+/** The icon-only controls inside the box (the sparkle, Suggest, Back): square, the box's inset height, no hover lift (the theme's). */
 export const barIconButtonSx = {
   flexShrink: 0,
   width: BAR_PILL_HEIGHT,
@@ -185,6 +210,25 @@ export const barIconButtonSx = {
   color: "text.secondary",
   "&:hover": { transform: "none" },
 } as const;
+
+/**
+ * One of the two faces of the input box (the search field, the describe
+ * field), side by side on a track that slides. The face slid away is hidden
+ * once the slide ends (and shown at once when it starts), so it leaves the
+ * tab order and the screen reader's view without cutting the slide short.
+ */
+const facePanelSx = (shown: boolean) =>
+  ({
+    flex: "0 0 50%",
+    minWidth: 0,
+    display: "flex",
+    alignItems: "center",
+    // The controls inside keep 4px from each other and from the border.
+    gap: 0.5,
+    pr: 0.5,
+    visibility: shown ? "visible" : "hidden",
+    transition: shown ? "visibility 0s" : `visibility 0s linear ${BAR_SLIDE_MS}ms`,
+  }) as const;
 
 /** The halves of the Add / Search control share one outline: inner corners square. */
 const leftHalfSx = { borderTopRightRadius: 0, borderBottomRightRadius: 0 } as const;
@@ -201,14 +245,20 @@ const barButtonSx = {
 } as const;
 
 /**
- * The inbox search (A): the input box (the text, the Location, then
- * "Suggest more" (AI, paid, in the AI actions' colour) and the auto-score
- * toggle), then one control of two halves, "Add" and "Search", beside it;
- * every button but Location shows only its icon, and its tooltip says what
- * it does; the searches as chips (5 shown,
- * the rest behind "+N more"; an AI chip's reason in its tooltip) and a
- * summary line with the last search and the save action. The box takes its
- * own row when the buttons do not fit beside it (a phone, a narrow column).
+ * The inbox search (A): the input box (the text, the Location, then the
+ * AI sparkle (in the AI actions' colour) and the auto-score toggle), then
+ * one control of two halves, "Add" and "Search", beside it; every button
+ * but Location shows only its icon, and its tooltip says what it does; the
+ * searches as chips (5 shown, the rest behind "+N more"; an AI chip's
+ * reason in its tooltip) and a summary line with the last search and the
+ * save action. The box takes its own row when the buttons do not fit beside
+ * it (a phone, a narrow column).
+ *
+ * The sparkle slides the box over to its other face: "Describe what you are
+ * looking for", with "Suggest searches" / "Suggest more" (paid) and a way
+ * back (its button or Esc). Enter there suggests: for what was described
+ * and the profile, or from the profile alone when nothing was. The text
+ * stays for another round. A visitor can type; Suggest asks them to sign up.
  *
  * Add (or Enter in the field) adds what was typed, split on commas, and
  * never searches. Search (or Shift+Enter) adds it too, then runs the search
@@ -243,8 +293,14 @@ export default function JobSearchBar({
   now,
 }: JobSearchBarProps) {
   const { showSnackbar } = useSnackbar();
-  const { guest } = useJobsAccess();
+  const { guest, requestAccess } = useJobsAccess();
   const [text, setText] = useState("");
+  /** The box shows its describe face (slid over from the search field). */
+  const [describing, setDescribing] = useState(false);
+  const [description, setDescription] = useState("");
+  const describeRef = useRef<HTMLInputElement>(null);
+  /** Set by a slide the user asked for: focus follows it to the face now shown. */
+  const focusAfterSlideRef = useRef(false);
   const [addError, setAddError] = useState<string | null>(null);
   /** The toast after an Add, or a search that could only add: a search runs, a duplicate, ... */
   const [help, setHelp] = useState<HelpKind | null>(null);
@@ -266,6 +322,19 @@ export default function JobSearchBar({
   const searchHintId = `${id}-search-hint`;
   const addHintId = `${id}-add-hint`;
   const suggestHintId = `${id}-suggest-hint`;
+  const openHintId = `${id}-open-hint`;
+
+  useEffect(() => {
+    if (!focusAfterSlideRef.current) return;
+    focusAfterSlideRef.current = false;
+    // No scroll: the field may still be outside the box while the track slides.
+    (describing ? describeRef : inputRef).current?.focus({ preventScroll: true });
+  }, [describing]);
+
+  const slideTo = (describe: boolean) => {
+    focusAfterSlideRef.current = true;
+    setDescribing(describe);
+  };
 
   const [tick, setTick] = useState(() => new Date());
   useEffect(() => {
@@ -285,9 +354,10 @@ export default function JobSearchBar({
     if (index === null) return;
     removedIndexRef.current = null;
     const chips = chipRefs.current.slice(0, expanded ? queries.length : Math.min(queries.length, COLLAPSED_QUERY_COUNT));
-    const target = chips[index] ?? chips[index - 1] ?? inputRef.current;
+    // The field of the face shown: the other one is out of reach.
+    const target = chips[index] ?? chips[index - 1] ?? (describing ? describeRef : inputRef).current;
     target?.focus();
-  }, [queries, expanded]);
+  }, [queries, expanded, describing]);
 
   const atLimit = queries.length >= MAX_QUERIES;
   // Only a Location the search needs is missing.
@@ -353,7 +423,7 @@ export default function JobSearchBar({
     setFunds(null);
     let response: SuggestQueriesResponse;
     try {
-      response = await onSuggest();
+      response = await onSuggest(description.trim());
     } catch (error) {
       // A 402 gets a toast with its top-up action (it stays until closed); other errors the snackbar.
       const insufficient = parseInsufficientFunds(error);
@@ -389,7 +459,18 @@ export default function JobSearchBar({
   const addDisabled = disabled || !typed || atLimit;
   const searchDisabled = disabled || searching || noLocation || empty;
   const suggestDisabled = disabled || suggesting || atLimit;
-  const suggestHint = atLimit ? QUERY_LIMIT_MESSAGE : queries.length === 0 ? SUGGEST_LABEL : SUGGEST_MORE_LABEL;
+  const described = description.trim().length > 0;
+  const suggestName = queries.length === 0 ? "Suggest searches" : "Suggest more";
+  let suggestHint = queries.length === 0 ? SUGGEST_LABEL : SUGGEST_MORE_LABEL;
+  if (atLimit) suggestHint = QUERY_LIMIT_MESSAGE;
+  else if (described) suggestHint = SUGGEST_REQUEST_LABEL;
+  const openHint = atLimit ? QUERY_LIMIT_MESSAGE : SUGGEST_OPEN_TOOLTIP;
+
+  /** Enter in the describe field, or its Suggest: a visitor is asked to sign up. */
+  const suggestDescribed = () => {
+    if (guest) requestAccess("suggest");
+    else if (!suggestDisabled) void handleSuggest();
+  };
 
   const shown = expanded ? queries : queries.slice(0, COLLAPSED_QUERY_COUNT);
   const countries = locations.map(countryName);
@@ -434,10 +515,8 @@ export default function JobSearchBar({
             minWidth: 0,
             minHeight: BAR_HEIGHT,
             display: "flex",
-            alignItems: "center",
-            // The controls inside keep 4px from each other and from the border.
-            gap: 0.5,
-            pr: 0.5,
+            // Clips the face slid away; "clip", not "hidden": nothing can scroll the box and shift its faces.
+            overflow: "clip",
             bgcolor: "background.paper",
             border: 1,
             borderColor: addError ? "error.main" : "divider",
@@ -452,80 +531,159 @@ export default function JobSearchBar({
             },
           }}
         >
-          <SearchIcon aria-hidden sx={{ color: "text.secondary", fontSize: 20, ml: 1.5, mr: 0.5, flexShrink: 0 }} />
-          <InputBase
-            inputRef={inputRef}
-            value={text}
-            onChange={(event) => {
-              setText(event.target.value);
-              setAddError(null);
-            }}
-            onKeyDown={(event) => {
-              // Enter adds, Shift+Enter searches. Handled here, never by the form: a disabled Search
-              // (no Location) would block its implicit submission, and Enter must not search.
-              // An Enter that ends an IME composition (keyCode 229 in older browsers) does nothing.
-              if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229) return;
-              event.preventDefault();
-              if (event.shiftKey) search();
-              else add(true);
-            }}
-            placeholder="Job title or skill, e.g. React developer"
-            disabled={disabled}
-            error={Boolean(addError)}
-            aria-describedby={describedBy}
-            inputProps={{ "aria-label": "Search jobs", "aria-invalid": Boolean(addError), maxLength: MAX_INPUT_LENGTH }}
-            sx={{ flex: 1, minWidth: 0, typography: "body1" }}
-          />
-          <Divider orientation="vertical" flexItem sx={{ my: 1.25 }} />
-          <LocationButton
-            locations={locations}
-            onChange={onLocationsChange}
-            open={locationOpen}
-            onOpenChange={setLocationOpen}
-            disabled={disabled}
-            loading={loading}
-            compactWhenEmpty
+          {/* The two faces side by side: the track slides one out of the box and the other in. */}
+          <Box
             sx={{
-              height: BAR_PILL_HEIGHT,
-              borderRadius: 1.5,
-              px: 1.25,
-              "&:hover": { transform: "none" },
-              "& .MuiButton-startIcon > *:nth-of-type(1)": { fontSize: 18 },
+              display: "flex",
+              width: "200%",
+              flexShrink: 0,
+              transform: describing ? "translateX(-50%)" : "none",
+              transition: `transform ${BAR_SLIDE_MS}ms ease`,
+              "@media (prefers-reduced-motion: reduce)": { transition: "none" },
             }}
-          />
-          {guest ? (
-            // A visitor: Suggest opens the sign-up prompt.
-            <LockedIconButton
-              feature="suggest"
-              label={queries.length === 0 ? "Suggest searches" : "Suggest more"}
-              icon={<AutoAwesomeIcon sx={{ fontSize: 18, color: "primary.main" }} />}
-              sx={barIconButtonSx}
-            />
-          ) : (
-            /* A disabled button gets no pointer events: its tooltip sits on a wrapper (kept, so the button never remounts). */
-            <Tooltip title={suggestHint} describeChild>
-              <Box component="span" sx={{ display: "flex", flexShrink: 0 }}>
+          >
+            <Box inert={describing} sx={facePanelSx(!describing)}>
+              <SearchIcon aria-hidden sx={{ color: "text.secondary", fontSize: 20, ml: 1.5, mr: 0.5, flexShrink: 0 }} />
+              <InputBase
+                inputRef={inputRef}
+                value={text}
+                onChange={(event) => {
+                  setText(event.target.value);
+                  setAddError(null);
+                }}
+                onKeyDown={(event) => {
+                  // Enter adds, Shift+Enter searches. Handled here, never by the form: a disabled Search
+                  // (no Location) would block its implicit submission, and Enter must not search.
+                  // An Enter that ends an IME composition (keyCode 229 in older browsers) does nothing.
+                  if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229) return;
+                  event.preventDefault();
+                  if (event.shiftKey) search();
+                  else add(true);
+                }}
+                placeholder="Job title or skill, e.g. React developer"
+                disabled={disabled}
+                error={Boolean(addError)}
+                aria-describedby={describedBy}
+                inputProps={{ "aria-label": "Search jobs", "aria-invalid": Boolean(addError), maxLength: MAX_INPUT_LENGTH }}
+                sx={{ flex: 1, minWidth: 0, typography: "body1" }}
+              />
+              <Divider orientation="vertical" flexItem sx={{ my: 1.25 }} />
+              <LocationButton
+                locations={locations}
+                onChange={onLocationsChange}
+                open={locationOpen}
+                onOpenChange={setLocationOpen}
+                disabled={disabled}
+                loading={loading}
+                compactWhenEmpty
+                sx={{
+                  height: BAR_PILL_HEIGHT,
+                  borderRadius: 1.5,
+                  px: 1.25,
+                  "&:hover": { transform: "none" },
+                  "& .MuiButton-startIcon > *:nth-of-type(1)": { fontSize: 18 },
+                }}
+              />
+              {/* A disabled button gets no pointer events: each tooltip sits on a wrapper (kept, so no button remounts). */}
+              <Tooltip title={openHint} describeChild>
+                <Box component="span" sx={{ display: "flex", flexShrink: 0 }}>
+                  <IconButton
+                    type="button"
+                    size="small"
+                    onClick={() => slideTo(true)}
+                    disabled={suggestDisabled}
+                    aria-label="Suggest searches with AI"
+                    aria-describedby={openHintId}
+                    sx={barIconButtonSx}
+                  >
+                    {suggesting ? (
+                      <CircularProgress size={16} color="inherit" aria-label="Getting suggestions" />
+                    ) : (
+                      // The colour of the app's AI actions (as Tailor CV's), while it can be pressed.
+                      <AutoAwesomeIcon sx={{ fontSize: 18, color: suggestDisabled ? undefined : "primary.main" }} />
+                    )}
+                  </IconButton>
+                </Box>
+              </Tooltip>
+              {autoScore}
+            </Box>
+            <Box
+              inert={!describing}
+              // Esc anywhere on this face (the field, Suggest, Back) slides back; not one from a portal inside it.
+              onKeyDown={(event: React.KeyboardEvent<HTMLDivElement>) => {
+                if (event.key !== "Escape" || !event.currentTarget.contains(event.target as Node)) return;
+                event.preventDefault();
+                slideTo(false);
+              }}
+              sx={facePanelSx(describing)}
+            >
+              <AutoAwesomeIcon
+                aria-hidden
+                sx={{ color: "primary.main", fontSize: 20, ml: 1.5, mr: 0.5, flexShrink: 0 }}
+              />
+              <InputBase
+                inputRef={describeRef}
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                onKeyDown={(event) => {
+                  // Enter suggests, never adds or searches; one that ends an IME composition does nothing.
+                  if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229) return;
+                  event.preventDefault();
+                  suggestDescribed();
+                }}
+                placeholder={DESCRIBE_PLACEHOLDER}
+                disabled={disabled}
+                inputProps={{ "aria-label": "Describe what you are looking for", maxLength: MAX_DESCRIBE_LENGTH }}
+                sx={{ flex: 1, minWidth: 0, typography: "body1" }}
+              />
+              {guest ? (
+                // A visitor: Suggest opens the sign-up prompt.
+                <LockedIconButton
+                  feature="suggest"
+                  label={suggestName}
+                  icon={<SendIcon sx={{ fontSize: 18, color: "primary.main" }} />}
+                  sx={barIconButtonSx}
+                />
+              ) : (
+                <Tooltip title={suggestHint} describeChild>
+                  <Box component="span" sx={{ display: "flex", flexShrink: 0 }}>
+                    <IconButton
+                      type="button"
+                      size="small"
+                      onClick={() => {
+                        // Suggest disables itself while it runs: focus waits in the field, where Enter and Esc work.
+                        describeRef.current?.focus({ preventScroll: true });
+                        suggestDescribed();
+                      }}
+                      disabled={suggestDisabled}
+                      // No text on screen: the name says the action, the tooltip says the rest.
+                      aria-label={suggestName}
+                      aria-describedby={suggestHintId}
+                      sx={barIconButtonSx}
+                    >
+                      {suggesting ? (
+                        <CircularProgress size={16} color="inherit" aria-label="Getting suggestions" />
+                      ) : (
+                        <SendIcon sx={{ fontSize: 18, color: suggestDisabled ? undefined : "primary.main" }} />
+                      )}
+                    </IconButton>
+                  </Box>
+                </Tooltip>
+              )}
+              <Tooltip title={CLOSE_DESCRIBE_TOOLTIP} describeChild>
                 <IconButton
                   type="button"
                   size="small"
-                  onClick={() => void handleSuggest()}
-                  disabled={suggestDisabled}
-                  // No text on screen: the name it had, the tooltip says the rest.
-                  aria-label={queries.length === 0 ? "Suggest searches" : "Suggest more"}
-                  aria-describedby={suggestHintId}
+                  onClick={() => slideTo(false)}
+                  aria-label="Back to search"
+                  aria-keyshortcuts="Escape"
                   sx={barIconButtonSx}
                 >
-                  {suggesting ? (
-                    <CircularProgress size={16} color="inherit" aria-label="Getting suggestions" />
-                  ) : (
-                    // The colour of the app's AI actions (as Tailor CV's), while it can be pressed.
-                    <AutoAwesomeIcon sx={{ fontSize: 18, color: suggestDisabled ? undefined : "primary.main" }} />
-                  )}
+                  <CloseIcon sx={{ fontSize: 18 }} />
                 </IconButton>
-              </Box>
-            </Tooltip>
-          )}
-          {autoScore}
+              </Tooltip>
+            </Box>
+          </Box>
         </Box>
         {/* Beside the box; on its own row at the end when the box takes the whole width (a phone). */}
         <Box sx={{ flex: "0 0 auto", ml: "auto", display: "flex", alignItems: "stretch" }}>
@@ -580,6 +738,9 @@ export default function JobSearchBar({
             {suggestHint}
           </Box>
         )}
+        <Box component="span" id={openHintId} sx={visuallyHiddenSx}>
+          {openHint}
+        </Box>
       </Box>
 
       {addError && (

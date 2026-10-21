@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
-import { Box, TextField, Typography, IconButton, Tooltip } from "@mui/material";
+import React, { useState, useRef, useEffect, useId, useLayoutEffect } from "react";
+import { Box, ButtonBase, TextField, Typography, IconButton, Tooltip } from "@mui/material";
 import {
   Edit as EditIcon,
   Check as CheckIcon,
@@ -19,7 +19,32 @@ interface EditableFieldProps {
   variant?: "h6" | "body1" | "body2";
   emptyText?: string;
   isUrl?: boolean;
+  /**
+   * Hides the visible label (screen readers still read it), drops the bottom
+   * margin and shows the edit icon after the value: for a field that is a
+   * heading of its own, like the CV name.
+   */
+  hideLabel?: boolean;
+  /**
+   * Also saves a changed value when focus leaves the field (Enter and the
+   * check button still do): for a field in a drawer or a dialog, where
+   * closing it would lose what was typed.
+   */
+  saveOnBlur?: boolean;
 }
+
+/** Out of the layout but read by screen readers. */
+const visuallyHiddenSx = {
+  border: 0,
+  clip: "rect(0 0 0 0)",
+  height: "1px",
+  width: "1px",
+  margin: "-1px",
+  overflow: "hidden",
+  padding: 0,
+  position: "absolute",
+  whiteSpace: "nowrap",
+} as const;
 
 const EditableField: React.FC<EditableFieldProps> = ({
   label,
@@ -31,11 +56,36 @@ const EditableField: React.FC<EditableFieldProps> = ({
   variant = "body1",
   emptyText = "Not set",
   isUrl = false,
+  hideLabel = false,
+  saveOnBlur = false,
 }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState(value);
   const [isSaving, setIsSaving] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const valueId = useId();
+  /** The field is open and nothing ended it yet: a blur after Enter or Escape does not save again. */
+  const openRef = useRef(false);
+  /** The field was opened, so the end of the edit gives the focus back. */
+  const editedRef = useRef(false);
+
+  const startEditing = () => {
+    openRef.current = true;
+    editedRef.current = true;
+    setIsEditing(true);
+  };
+
+  // Saved, cancelled or left: the focus goes back to the field's button, unless it moved on to something else.
+  // Focus on what holds the field is not elsewhere: a browser lets go of the focus of an input or a button
+  // disabled while it saves, and the page or a dialog's focus trap around the field takes it.
+  useLayoutEffect(() => {
+    if (isEditing || !editedRef.current) return;
+    editedRef.current = false;
+    const button = buttonRef.current;
+    const active = document.activeElement;
+    if (button && (!active || active.contains(button))) button.focus();
+  }, [isEditing]);
 
   useEffect(() => {
     setEditValue(value);
@@ -52,14 +102,19 @@ const EditableField: React.FC<EditableFieldProps> = ({
   }, [isEditing, multiline]);
 
   const handleSave = async () => {
-    if (editValue === value) {
+    if (!openRef.current) return;
+    openRef.current = false;
+    // One line is saved without spaces around it (the check button keeps the field focused, so its blur does not trim).
+    const next = multiline ? editValue : editValue.trim();
+    if (next === value) {
+      setEditValue(value);
       setIsEditing(false);
       return;
     }
 
     setIsSaving(true);
     try {
-      await onSave(editValue);
+      await onSave(next);
       // Don't revert editValue here - let the prop update handle it
       setIsEditing(false);
     } catch (error) {
@@ -72,12 +127,15 @@ const EditableField: React.FC<EditableFieldProps> = ({
   };
 
   const handleCancel = () => {
+    openRef.current = false;
     setEditValue(value);
     setIsEditing(false);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") {
+      // Cancels this field only, not the drawer or dialog around it.
+      e.stopPropagation();
       handleCancel();
     } else if (e.key === "Enter" && !multiline && !e.shiftKey) {
       e.preventDefault();
@@ -106,11 +164,27 @@ const EditableField: React.FC<EditableFieldProps> = ({
 
   if (isEditing) {
     return (
-      <Box sx={{ mb: 1.5 }}>
+      <Box
+        sx={{ mb: hideLabel ? 0 : 1.5 }}
+        onBlur={
+          saveOnBlur
+            ? (event) => {
+                // Another window or tab took the focus: the field stays open, nothing is saved.
+                if (!document.hasFocus()) return;
+                // Out of the field and its buttons: save what was typed.
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) void handleSave();
+              }
+            : undefined
+        }
+      >
         <Typography
           variant="caption"
           color="text.secondary"
-          sx={{ mb: 0.5, display: "block", fontSize: "0.7rem" }}
+          sx={
+            hideLabel
+              ? visuallyHiddenSx
+              : { mb: 0.5, display: "block", fontSize: "0.7rem" }
+          }
         >
           {label}
         </Typography>
@@ -127,6 +201,7 @@ const EditableField: React.FC<EditableFieldProps> = ({
             placeholder={placeholder}
             disabled={isSaving}
             size="small"
+            slotProps={{ htmlInput: { "aria-label": label } }}
             sx={{
               "& .MuiInputBase-root": {
                 bgcolor: "background.paper",
@@ -142,6 +217,8 @@ const EditableField: React.FC<EditableFieldProps> = ({
               <IconButton
                 size="small"
                 onClick={handleSave}
+                // The text field keeps focus: a click here is not a blur of the field.
+                onMouseDown={(event) => event.preventDefault()}
                 disabled={isSaving}
                 color="primary"
                 sx={{
@@ -159,6 +236,7 @@ const EditableField: React.FC<EditableFieldProps> = ({
               <IconButton
                 size="small"
                 onClick={handleCancel}
+                onMouseDown={(event) => event.preventDefault()}
                 disabled={isSaving}
                 sx={{ width: 28, height: 28 }}
               >
@@ -173,16 +251,60 @@ const EditableField: React.FC<EditableFieldProps> = ({
 
   const showLinkIcon = isUrl && value && isValidUrl(value);
 
+  const editIcon = (
+    <EditIcon
+      className="edit-icon"
+      sx={{
+        fontSize: 14,
+        color: "action.active",
+        opacity: 0,
+        transition: "opacity 0.15s ease-in-out",
+      }}
+    />
+  );
+
+  const valueText = (
+    <Typography
+      id={valueId}
+      variant={variant}
+      color={value ? "text.primary" : "text.disabled"}
+      sx={{
+        minWidth: 0,
+        whiteSpace: multiline ? "pre-wrap" : "nowrap",
+        overflow: multiline ? "auto" : "hidden",
+        textOverflow: multiline ? "clip" : "ellipsis",
+        fontStyle: value ? "normal" : "italic",
+        maxHeight: multiline ? "100px" : "none",
+        fontSize: variant === "h6" ? "1.1rem" : "0.875rem",
+        fontWeight: variant === "h6" ? 600 : 400,
+        lineHeight: 1.5,
+        ...(showLinkIcon && {
+          color: "primary.main",
+          textDecoration: "underline",
+          textDecorationColor: "transparent",
+          transition: "text-decoration-color 0.15s ease-in-out",
+          "&:hover": {
+            textDecorationColor: "primary.main",
+          },
+        }),
+      }}
+    >
+      {value || emptyText}
+    </Typography>
+  );
+
   return (
     <Box
       sx={{
-        mb: 1.5,
+        mb: hideLabel ? 0 : 1.5,
         py: 1,
         px: 0.5,
         borderRadius: 0.5,
         transition: "all 0.15s ease-in-out",
         cursor: "pointer",
         position: "relative",
+        // The field's button lies under the content and above this background.
+        isolation: "isolate",
         "&:hover": {
           bgcolor: "action.hover",
           "& .edit-icon": {
@@ -192,88 +314,86 @@ const EditableField: React.FC<EditableFieldProps> = ({
             opacity: 1,
           },
         },
+        "&:focus-within .edit-icon": {
+          opacity: 1,
+        },
       }}
-      onClick={() => setIsEditing(true)}
+      onClick={startEditing}
     >
-      <Box
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          mb: 0.5,
-        }}
-      >
-        <Box sx={{ display: "flex", gap: 0.5, alignItems: "center" }}>
-          <Typography
-            variant="caption"
-            color="text.secondary"
+      {hideLabel ? (
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <Box component="span" sx={visuallyHiddenSx}>
+            {label}
+          </Box>
+          {valueText}
+          {editIcon}
+        </Box>
+      ) : (
+        <>
+          <Box
             sx={{
-              fontWeight: 600,
-              fontSize: "0.65rem",
-              textTransform: "uppercase",
-              letterSpacing: 0.5,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              mb: 0.5,
             }}
           >
-            {label}
-          </Typography>
-          {showLinkIcon && (
-            <Tooltip title="Open link">
-              <IconButton
-                className="link-icon"
-                size="small"
-                onClick={handleOpenUrl}
+            <Box sx={{ display: "flex", gap: 0.5, alignItems: "center" }}>
+              <Typography
+                variant="caption"
+                color="text.secondary"
                 sx={{
-                  opacity: 0.7,
-                  transition: "opacity 0.15s ease-in-out",
-                  width: 16,
-                  height: 16,
-                  p: 0,
-                  "&:hover": {
-                    opacity: 1,
-                    color: "primary.main",
-                  },
+                  fontWeight: 600,
+                  fontSize: "0.65rem",
+                  textTransform: "uppercase",
+                  letterSpacing: 0.5,
                 }}
               >
-                <OpenInNewIcon sx={{ fontSize: 12 }} />
-              </IconButton>
-            </Tooltip>
-          )}
-        </Box>
-        <EditIcon
-          className="edit-icon"
-          sx={{
-            fontSize: 14,
-            color: "action.active",
-            opacity: 0,
-            transition: "opacity 0.15s ease-in-out",
-          }}
-        />
-      </Box>
-      <Typography
-        variant={variant}
-        color={value ? "text.primary" : "text.disabled"}
+                {label}
+              </Typography>
+              {showLinkIcon && (
+                <Tooltip title="Open link">
+                  <IconButton
+                    className="link-icon"
+                    size="small"
+                    onClick={handleOpenUrl}
+                    sx={{
+                      opacity: 0.7,
+                      transition: "opacity 0.15s ease-in-out",
+                      width: 16,
+                      height: 16,
+                      p: 0,
+                      "&:hover": {
+                        opacity: 1,
+                        color: "primary.main",
+                      },
+                    }}
+                  >
+                    <OpenInNewIcon sx={{ fontSize: 12 }} />
+                  </IconButton>
+                </Tooltip>
+              )}
+            </Box>
+            {editIcon}
+          </Box>
+          {valueText}
+        </>
+      )}
+      {/* The field's button for the keyboard and screen readers. It lies under the content, so long notes
+          still scroll, and its click (Enter or Space) reaches the box like a click anywhere on the field. */}
+      <ButtonBase
+        ref={buttonRef}
+        aria-label={`Edit ${label}`}
+        aria-describedby={valueId}
+        disableRipple
         sx={{
-          whiteSpace: multiline ? "pre-wrap" : "nowrap",
-          overflow: multiline ? "auto" : "hidden",
-          textOverflow: multiline ? "clip" : "ellipsis",
-          fontStyle: value ? "normal" : "italic",
-          maxHeight: multiline ? "100px" : "none",
-          fontSize: variant === "h6" ? "1.1rem" : "0.875rem",
-          fontWeight: variant === "h6" ? 600 : 400,
-          lineHeight: 1.5,
-          ...(showLinkIcon && {
-            color: "primary.main",
-            textDecoration: "underline",
-            textDecorationColor: "transparent",
-            transition: "text-decoration-color 0.15s ease-in-out",
-            "&:hover": {
-              textDecorationColor: "primary.main",
-            },
-          }),
+          position: "absolute",
+          inset: 0,
+          zIndex: -1,
+          borderRadius: "inherit",
+          "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 1 },
         }}
-      >
-        {value || emptyText}
-      </Typography>
+      />
     </Box>
   );
 };

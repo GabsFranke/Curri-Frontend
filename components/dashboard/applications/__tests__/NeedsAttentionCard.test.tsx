@@ -1,0 +1,173 @@
+import React from "react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { Application } from "@/lib/api/applications";
+import NeedsAttentionCard from "../attention/NeedsAttentionCard";
+
+const mockShowSnackbar = jest.fn();
+jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: mockShowSnackbar }) }));
+
+const TODAY = "2026-10-20";
+
+const makeApplication = (overrides: Partial<Application>): Application => ({
+  id: "a",
+  auth0_user_id: "u",
+  cv_metadata_id: null,
+  posting_id: null,
+  company_name: "Company",
+  job_title: null,
+  application_date: "2026-10-15T00:00:00.000Z",
+  status: "APPLIED",
+  stage: "APPLIED",
+  notes: null,
+  application_url: null,
+  contact_person: null,
+  follow_up_date: null,
+  priority: null,
+  source: null,
+  created_at: "2026-10-15T09:00:00.000Z",
+  updated_at: "2026-10-15T09:00:00.000Z",
+  cv: null,
+  ...overrides,
+});
+
+const STRIPE = makeApplication({
+  id: "a1",
+  company_name: "Stripe",
+  job_title: "Frontend Engineer",
+  status: "INTERVIEWING",
+  stage: "INTERVIEWING",
+  follow_up_date: "2026-10-18T00:00:00.000Z",
+});
+const LINEAR = makeApplication({
+  id: "a2",
+  company_name: "Linear",
+  application_date: "2026-09-20T00:00:00.000Z",
+  updated_at: "2026-09-20T09:00:00.000Z",
+});
+const VERCEL = makeApplication({ id: "a3", company_name: "Vercel", application_date: "2026-10-18T00:00:00.000Z" });
+
+const renderCard = (applications: Application[], onUpdate = jest.fn().mockResolvedValue(undefined)) => {
+  const handlers = { onUpdate, onMove: jest.fn(), onOpen: jest.fn(), onFocusLeave: jest.fn() };
+  const view = render(<NeedsAttentionCard applications={applications} today={TODAY} {...handlers} />);
+  const rerender = (next: Application[]) =>
+    view.rerender(<NeedsAttentionCard applications={next} today={TODAY} {...handlers} />);
+  return { ...handlers, rerender };
+};
+
+const title = () => screen.getByRole("heading", { name: "Needs attention" });
+
+const itemOf = (company: string) => screen.getByText(company).closest("li") as HTMLElement;
+
+beforeEach(() => {
+  mockShowSnackbar.mockClear();
+});
+
+describe("NeedsAttentionCard", () => {
+  it("shows nothing when nothing needs attention", () => {
+    renderCard([VERCEL]);
+
+    expect(screen.queryByRole("region", { name: "Needs attention" })).not.toBeInTheDocument();
+  });
+
+  it("lists each application that needs attention with its job title and why, the most urgent first", () => {
+    renderCard([LINEAR, STRIPE, VERCEL]);
+
+    const card = screen.getByRole("region", { name: "Needs attention" });
+    expect(within(card).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      expect.stringContaining("Stripe · Frontend EngineerFollow-up 2 days late"),
+      expect.stringContaining("LinearNo reply in 30 days"),
+    ]);
+    expect(card).toHaveTextContent("Needs attention2");
+  });
+
+  it("clears a follow-up when it is done, and opens the application", () => {
+    const { onUpdate, onOpen } = renderCard([STRIPE]);
+
+    fireEvent.click(within(itemOf("Stripe")).getByRole("button", { name: "Done" }));
+    expect(onUpdate).toHaveBeenCalledWith("a1", { follow_up_date: null });
+
+    const open = within(itemOf("Stripe")).getByRole("button", { name: "Open" });
+    fireEvent.click(open);
+    // Its Open button, where focus goes back when the drawer closes.
+    expect(onOpen).toHaveBeenCalledWith("a1", open);
+  });
+
+  it("keeps focus on the card's title when an item it was acting on leaves", () => {
+    const { rerender, onFocusLeave } = renderCard([STRIPE, LINEAR]);
+
+    fireEvent.click(within(itemOf("Stripe")).getByRole("button", { name: "Done" }));
+    expect(title()).toHaveFocus();
+    rerender([{ ...STRIPE, follow_up_date: null }, LINEAR]);
+
+    expect(screen.queryByText("Stripe")).not.toBeInTheDocument();
+    expect(title()).toHaveFocus();
+    expect(onFocusLeave).not.toHaveBeenCalled();
+  });
+
+  it("hands focus on when the card goes with focus in it, after its last item", () => {
+    const { rerender, onFocusLeave } = renderCard([LINEAR]);
+
+    fireEvent.click(within(itemOf("Linear")).getByRole("button", { name: "Mark rejected" }));
+    expect(title()).toHaveFocus();
+    rerender([{ ...LINEAR, status: "REJECTED" }]);
+
+    expect(screen.queryByRole("region", { name: "Needs attention" })).not.toBeInTheDocument();
+    expect(onFocusLeave).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves focus alone when the card goes while focus is elsewhere", () => {
+    const outside = document.createElement("button");
+    document.body.appendChild(outside);
+    const { rerender, onFocusLeave } = renderCard([LINEAR]);
+    outside.focus();
+
+    rerender([{ ...LINEAR, status: "REJECTED" }]);
+
+    expect(onFocusLeave).not.toHaveBeenCalled();
+    expect(outside).toHaveFocus();
+    outside.remove();
+  });
+
+  it("marks an application without a reply rejected, or sets its follow-up a week from today", () => {
+    const { onUpdate, onMove } = renderCard([LINEAR]);
+    const item = itemOf("Linear");
+    expect(within(item).queryByRole("button", { name: "Done" })).not.toBeInTheDocument();
+
+    fireEvent.click(within(item).getByRole("button", { name: "Mark rejected" }));
+    expect(onMove).toHaveBeenCalledWith("a2", "REJECTED");
+
+    fireEvent.click(within(item).getByRole("button", { name: "Follow up in a week" }));
+    expect(onUpdate).toHaveBeenCalledWith("a2", { follow_up_date: "2026-10-27" });
+  });
+
+  it("says so when the follow-up could not be saved", async () => {
+    renderCard([STRIPE], jest.fn().mockRejectedValue(new Error("500")));
+
+    fireEvent.click(within(itemOf("Stripe")).getByRole("button", { name: "Done" }));
+
+    await waitFor(() =>
+      expect(mockShowSnackbar).toHaveBeenCalledWith("Could not clear the follow-up for Stripe. Please try again.", "error")
+    );
+    expect(within(itemOf("Stripe")).getByRole("button", { name: "Done" })).toBeEnabled();
+  });
+
+  it("shows five, then all of them on request", () => {
+    const many = Array.from({ length: 7 }, (_, index) =>
+      makeApplication({
+        id: `m${index}`,
+        company_name: `Company ${index}`,
+        application_date: `2026-09-0${index + 1}`,
+        updated_at: `2026-09-0${index + 1}T09:00:00.000Z`,
+      })
+    );
+    renderCard(many);
+    const card = screen.getByRole("region", { name: "Needs attention" });
+    expect(within(card).getAllByRole("listitem")).toHaveLength(5);
+
+    fireEvent.click(within(card).getByRole("button", { name: "Show all (7)" }));
+    expect(within(card).getAllByRole("listitem")).toHaveLength(7);
+
+    fireEvent.click(within(card).getByRole("button", { name: "Show fewer" }));
+    expect(within(card).getAllByRole("listitem")).toHaveLength(5);
+  });
+});

@@ -5,7 +5,6 @@ export { useApiClient } from "./useApiClient";
 export { useUserData } from "./useUserData";
 
 // Specialized hooks
-export { useApplicationDetail } from "./useApplicationDetail";
 export { useBillingConfig, useSubscriptionTiers } from "./useBillingConfig";
 export { useTransactions } from "./useTransactions";
 export { useBillingActions } from "./useBillingActions";

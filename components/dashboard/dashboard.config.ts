@@ -13,10 +13,18 @@ import AccountBalanceWalletIcon from "@mui/icons-material/AccountBalanceWallet";
 import SettingsApplicationsIcon from "@mui/icons-material/SettingsApplications";
 import ViewListIcon from "@mui/icons-material/ViewList";
 import WorkIcon from "@mui/icons-material/Work";
+import SendIcon from "@mui/icons-material/Send";
+import { APPLICATIONS_PATH } from "@/components/dashboard/cv-management/cvRoutes";
 
 // Loaded on demand: the jobs view and its dialogs are only needed on its route.
 const JobsForYouView = dynamic(
   () => import("@/components/dashboard/views/JobsForYouView"),
+  { ssr: false }
+);
+
+// Loaded on demand, like the jobs view: only needed on its route.
+const ApplicationsView = dynamic(
+  () => import("@/components/dashboard/views/ApplicationsView"),
   { ssr: false }
 );
 
@@ -58,6 +66,16 @@ export const dashboardViewConfigs: DashboardViewConfig[] = [
     path: "/dashboard/jobs-for-you",
     group: "main",
     showOnMobileNav: true,
+  },
+  {
+    slug: "applications",
+    component: ApplicationsView,
+    navText: "Applications",
+    navIcon: SendIcon,
+    path: APPLICATIONS_PATH,
+    group: "main",
+    // Desktop sidebar only: the mobile bar stays as it is.
+    showOnMobileNav: false,
   },
   {
     slug: "cv-templates",

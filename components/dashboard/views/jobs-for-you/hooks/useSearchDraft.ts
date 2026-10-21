@@ -271,8 +271,9 @@ export function useSearchDraft() {
   );
 
   /**
-   * Billed AI suggestions, appended to the draft server side (never lost on
-   * F5). Saves pending edits first so the server counts and dedupes them.
+   * Billed AI suggestions for what the user described (`request`, "" for
+   * nothing: from the profile alone), appended to the draft server side
+   * (never lost on F5). Saves pending edits first so the server counts and dedupes them.
    * When the outcome is unknown (network error, 5xx), the draft and the
    * balance are reloaded first. Every error is rethrown. Never retried.
    *
@@ -284,7 +285,7 @@ export function useSearchDraft() {
    * held keepalive PUT never goes out, so those edits are lost (never the
    * paid suggestions).
    */
-  const suggest = useCallback(async (): Promise<SuggestQueriesResponse> => {
+  const suggest = useCallback(async (request = ""): Promise<SuggestQueriesResponse> => {
     setSuggesting(true);
     try {
       await flush();
@@ -304,7 +305,7 @@ export function useSearchDraft() {
           });
         };
         try {
-          const response = await suggestDraftQueries();
+          const response = await suggestDraftQueries(request);
           const local = latestRef.current;
           if (sentVersion === versionRef.current || !local) await show(response.draft);
           else rebase(local, response.draft);

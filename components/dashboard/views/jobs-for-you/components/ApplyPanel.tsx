@@ -1,27 +1,26 @@
 "use client";
 
 import React, { useEffect, useId, useRef, useState } from "react";
-import useSWR, { useSWRConfig } from "swr";
+import { useSWRConfig } from "swr";
 import { Box, Button, CircularProgress, IconButton, Link, MenuItem, TextField, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import CloseIcon from "@mui/icons-material/Close";
-import type { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
-import { createApplication } from "@/lib/api/cv";
+import { format } from "date-fns";
+import { createApplication, updateApplication } from "@/lib/api/applications";
 import { markApplied } from "@/lib/api/jobs";
 import { getJobsErrorMessage } from "@/lib/jobs/jobUtils";
-import { fetcherCvs } from "@/lib/swrFetchers";
+import { isCvListKey, useCvList } from "@/hooks/useCvList";
+import { APPLICATIONS_KEY } from "@/hooks/useApplications";
+import { SAVED_JOBS_KEY } from "@/hooks/useSavedJobs";
+import { useSnackbar } from "@/hooks/useSnackbar";
+import { revalidateJobMarks } from "../hooks/useJobsFeed";
 import type { FeedItem, JobState } from "@/types/jobs.types";
 import TailorCvDialog, {
-  CV_LIST_KEY,
   JOBS_SELECT_MENU_PROPS,
   getCvLabel,
   getPreferredCvId,
-  isCvListKey,
 } from "./TailorCvDialog";
-
-/** `CvApplication.source` for applications recorded from Jobs For You. */
-export const JOBS_FOR_YOU_APPLICATION_SOURCE = "jobs-for-you";
 
 /** How long "Marked as applied" shows before the panel closes. */
 export const APPLIED_NOTICE_MS = 1500;
@@ -35,15 +34,20 @@ export interface ApplyPanelProps {
   variant?: "overlay" | "inline";
   /** Not yet, the close button, Escape, and the end of "Marked as applied". */
   onClose: () => void;
-  /** Called once the server recorded `applied` (with the returned state). It must not call `markApplied` again. */
+  /**
+   * Called once the server recorded `applied`, with the state it returned (or
+   * the item's, applied when the new application was made). It must not call
+   * `markApplied` again.
+   */
   onApplied?: (item: FeedItem, state: JobState) => void;
   /**
-   * The CV this job's application was already recorded on, kept by the
-   * caller across closes and remounts: "Yes, I applied" then only marks the
-   * job applied. The panel also remembers the one it records itself.
+   * The CV this job's application was already recorded with ("" without
+   * one), kept by the caller across closes and remounts: "Yes, I applied"
+   * then only marks the job applied. The panel also remembers the one it
+   * records itself. Null while none is recorded.
    */
   trackedCvId?: string | null;
-  /** The application was recorded on this CV (the caller keeps it as `trackedCvId`). */
+  /** The application was recorded with this CV, "" without one (the caller keeps it as `trackedCvId`). */
   onTracked?: (cvId: string) => void;
   /** Recording or marking failed, with the text the panel shows (the caller can say it when the panel is gone). */
   onError?: (message: string) => void;
@@ -68,13 +72,22 @@ const MARK_FAILED = "Could not mark this job as applied. Please try again.";
 
 /**
  * "Did you apply?", shown after Apply opened the posting, instead of a
- * dialog. "Yes, I applied" records a `CvApplication` (status APPLIED, source
- * `jobs-for-you`) on the CV chosen under "Sent with" (preselected with
- * `getPreferredCvId`), then marks the job as applied; with "No CV" it only
- * marks the job. When marking fails after the application was recorded, a
- * retry only marks the job, so it never records a second application.
- * Errors show inline; success shows "Marked as applied" for a moment, then
- * the panel closes. Without CVs it offers "Tailor a CV for this job".
+ * dialog. "Yes, I applied" records the job's application in Applications
+ * (`POST /applications` with the posting: status APPLIED, applied today)
+ * sent with the CV chosen under "Sent with" (preselected with
+ * `getPreferredCvId`), or with none for "No CV", without CVs or when they
+ * could not load. A new application marks the job applied on the server in
+ * the same request. The server keeps one application per posting and
+ * answers with the one it has: sent with another CV than the one chosen, it
+ * is moved to that CV (with "No CV" it keeps its own), the panel keeps the
+ * CV the server has, and it marks the job as applied. When that
+ * move fails the application stays as it is, the job is still marked
+ * applied and a snackbar says so. When marking fails after the application
+ * was recorded, a retry only marks the job, the panel says where the
+ * application is, and the feeds and the job's details load again (the job
+ * is applied on the server). Errors show inline; success shows "Marked as
+ * applied" for a moment, then the panel closes. Without CVs it offers
+ * "Tailor a CV for this job".
  *
  * Not modal: with `autoFocus` focus moves into the panel and Tab goes
  * through its controls; Escape, "Not yet" and the close button close it (the
@@ -102,10 +115,11 @@ export default function ApplyPanel({
   const onAutoFocusedRef = useRef(onAutoFocused);
   onAutoFocusedRef.current = onAutoFocused;
   const { mutate } = useSWRConfig();
-  const { data: cvs, error: cvsError, isLoading } = useSWR<CvMetadata[]>(CV_LIST_KEY, fetcherCvs);
+  const { showSnackbar } = useSnackbar();
+  const { data: cvs, error: cvsError, isLoading } = useCvList();
   const [cvChoice, setCvChoice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  // The CV of the CvApplication recorded from this panel, until the caller passes it back.
+  // The CV of the application recorded from this panel, until the caller passes it back.
   const [recordedCvId, setRecordedCvId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [appliedHere, setAppliedHere] = useState(false);
@@ -119,8 +133,14 @@ export default function ApplyPanel({
   const tracked = trackedOn !== null;
   const cvList = cvs ?? [];
   const hasNoCvs = !isLoading && !cvsError && cvList.length === 0;
-  // "" is "No CV": only the job's applied state is recorded.
+  // "" is "No CV": the application is recorded without one.
   const cvId = trackedOn ?? cvChoice ?? getPreferredCvId(cvs, item);
+  /** A CV as the panel names it: by its name, "no CV" for "", "another CV" for one not listed. */
+  const cvName = (id: string) => {
+    if (!id) return "no CV";
+    const cv = cvList.find((listed) => listed.id === id);
+    return cv ? getCvLabel(cv) : "another CV";
+  };
 
   // Apply opened the panel: focus moves in, so Tab goes through its controls.
   useEffect(() => {
@@ -150,26 +170,52 @@ export default function ApplyPanel({
     setError(null);
     let step: "track" | "mark" = "track";
     try {
-      if (cvId && !tracked) {
-        await createApplication(cvId, {
-          company_name: job.company || "Unknown company",
-          job_title: job.title || undefined,
-          application_date: new Date().toISOString(),
+      // The job's state once it is applied, when the server already said it.
+      let appliedState: JobState | null = null;
+      if (!tracked) {
+        // The company, job title and URL come from the posting.
+        const { application, created } = await createApplication({
+          posting_id: item.postingId,
+          // Today, as a calendar day: the board shows the day an application names.
+          application_date: format(new Date(), "yyyy-MM-dd"),
           status: "APPLIED",
-          application_url: job.url,
-          source: JOBS_FOR_YOU_APPLICATION_SOURCE,
-          notes: "Applied via Jobs For You",
+          ...(cvId ? { cv_id: cvId } : {}),
         });
-        setRecordedCvId(cvId);
-        onTracked?.(cvId);
-        // Revalidate in place: other open panels keep their CV list meanwhile.
-        void mutate(isCvListKey);
+        // Recorded: the lists load again, even when what follows fails. Revalidated in place:
+        // other open panels keep their CV list.
+        void mutate(APPLICATIONS_KEY);
+        void mutate(SAVED_JOBS_KEY);
+        let recordedCv = application.cv_metadata_id ?? "";
+        if (cvId && recordedCv !== cvId) {
+          // The posting's application was there already, sent with another CV: now with this one.
+          try {
+            const moved = await updateApplication(application.id, { cv_id: cvId });
+            recordedCv = moved.cv_metadata_id ?? "";
+            void mutate(APPLICATIONS_KEY);
+          } catch {
+            // It stays as the server has it; the job is still marked applied below.
+            showSnackbar(
+              `Tracked with ${cvName(recordedCv)}; could not switch it to ${cvName(cvId)}. Change it in Applications.`,
+              "warning"
+            );
+          }
+        }
+        if (cvId) void mutate(isCvListKey);
+        setRecordedCvId(recordedCv);
+        onTracked?.(recordedCv);
+        // Made now, it marked the job applied in the same request (a first mark stays, as on the server).
+        if (created) appliedState = { ...item.state, appliedAt: item.state.appliedAt ?? application.created_at };
       }
-      step = "mark";
-      const { state } = await markApplied(item.postingId);
-      onApplied?.(item, state);
+      if (!appliedState) {
+        step = "mark";
+        appliedState = (await markApplied(item.postingId)).state;
+      }
+      onApplied?.(item, appliedState);
       setAppliedHere(true);
     } catch (err) {
+      // The recorded application marked the job applied on the server: the feeds and its details
+      // catch up (once marking succeeds, the caller writes the answer into them).
+      if (step === "mark") revalidateJobMarks(mutate, [item.postingId]);
       const message = getJobsErrorMessage(err, step === "track" ? TRACK_FAILED : MARK_FAILED);
       setError(message);
       onError?.(message);
@@ -272,7 +318,7 @@ export default function ApplyPanel({
           )}
           {tracked && (
             <Typography variant="caption" color="text.secondary" component="p">
-              The application is recorded on your CV. Retry to mark this job as applied.
+              The application is tracked in Applications. Retry to mark this job as applied.
             </Typography>
           )}
 

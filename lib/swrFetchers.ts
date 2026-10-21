@@ -66,18 +66,65 @@ export const fetcherChatMessages = async (url: string) => {
   return swrArrayFetcher(url);
 };
 
+/** A page of `GET /cvs`. */
+interface CvPage {
+  data: CvMetadata[];
+  total?: number;
+  limit?: number;
+  page?: number;
+}
+
+/** How many later pages of the CV list are asked for at once (the API limits each user's requests). */
+const CV_PAGES_IN_FLIGHT = 3;
+
+/** The URL of another page of the list `url` asks for. */
+const cvPageUrl = (url: string, page: number) => {
+  const [path, query = ""] = url.split("?");
+  const params = new URLSearchParams(query);
+  params.set("page", String(page));
+  return `${path}?${params}`;
+};
+
 /**
  * SWR fetcher specifically for CVs endpoint
  * Ensures consistent handling of CV data
- * Handles paginated response structure from backend
+ * Handles paginated response structure from backend: the page `url` asks
+ * for and every page after it (by `total`, at most `CV_PAGES_IN_FLIGHT` at
+ * once), so the list has every CV in page order; a CV that moved to another
+ * page meanwhile is listed once. A page that fails fails the list.
  */
 export const fetcherCvs = async (url: string): Promise<CvMetadata[]> => {
   const response = await swrFetcher(url);
 
   // Handle paginated response structure
   if (response && typeof response === "object" && "data" in response) {
-    const paginatedResponse = response as { data: CvMetadata[] };
-    return Array.isArray(paginatedResponse.data) ? paginatedResponse.data : [];
+    const { data, total, limit, page = 1 } = response as CvPage;
+    const first = Array.isArray(data) ? data : [];
+    const pageCount = total && limit ? Math.ceil(total / limit) : page;
+    if (pageCount <= page) return first;
+    const remaining = pageCount - page;
+    const rest: CvMetadata[][] = [];
+    let nextIndex = 0;
+    // A few requests at a time, each taking the next page; after a failure none starts.
+    const takePages = async () => {
+      while (nextIndex < remaining) {
+        const index = nextIndex++;
+        try {
+          const next = (await swrFetcher(cvPageUrl(url, page + 1 + index))) as CvPage | null;
+          rest[index] = Array.isArray(next?.data) ? next.data : [];
+        } catch (error) {
+          nextIndex = remaining;
+          throw error;
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(CV_PAGES_IN_FLIGHT, remaining) }, takePages));
+    const seen = new Set<string>();
+    return [first, ...rest].flat().filter((cv) => {
+      if (seen.has(cv.id)) return false;
+      seen.add(cv.id);
+      return true;
+    });
   }
 
   // Fallback for direct array response (backward compatibility)

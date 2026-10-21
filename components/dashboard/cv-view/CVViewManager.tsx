@@ -3,7 +3,8 @@ import { usePathname } from "next/navigation";
 import { useActiveDocumentStore } from "@/store/activeDocumentStore";
 import CVTabs from "@/components/dashboard/cv-view/CVTabs";
 import CVPreview from "@/components/dashboard/cv-view/CVPreview";
-import { CVManagementView } from "@/components/dashboard/cv-management";
+import CVGalleryView from "@/components/dashboard/cv-gallery/CVGalleryView";
+import { MY_CVS_PATH } from "@/components/dashboard/cv-management/cvRoutes";
 import { Box } from "@mui/material";
 
 const CVViewManager: React.FC = () => {
@@ -11,8 +12,8 @@ const CVViewManager: React.FC = () => {
   const { activeDocument } = useActiveDocumentStore();
   const focusedCvId = activeDocument?.type === "cv" ? activeDocument.id : null;
 
-  // Determine if we're on the Applications tab based on URL
-  const isApplicationsView = pathname === "/dashboard/my-cvs";
+  // Determine if we're on the All CVs tab based on URL
+  const isGalleryView = pathname === MY_CVS_PATH;
 
   return (
     <>
@@ -27,11 +28,11 @@ const CVViewManager: React.FC = () => {
           backgroundColor: "#ffffff",
         }}
       >
-        {/* Applications Tab Content */}
-        {isApplicationsView && <CVManagementView />}
+        {/* All CVs Tab Content */}
+        {isGalleryView && <CVGalleryView />}
 
         {/* CV Preview - Only render focused CV */}
-        {!isApplicationsView && focusedCvId && (
+        {!isGalleryView && focusedCvId && (
           <CVPreview cvId={focusedCvId} isFocused={true} />
         )}
       </Box>

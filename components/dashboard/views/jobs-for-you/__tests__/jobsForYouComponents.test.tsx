@@ -17,10 +17,16 @@ import JobSearchBar, {
   SEARCH_RUNNING_HELP,
   SEARCH_SHORTCUT_HELP,
   SEARCH_TOOLTIP,
+  CLOSE_DESCRIBE_TOOLTIP,
+  DESCRIBE_PLACEHOLDER,
   SUGGEST_LABEL,
   SUGGEST_MORE_LABEL,
+  SUGGEST_OPEN_TOOLTIP,
+  SUGGEST_PROFILE_EMPTY,
+  SUGGEST_REQUEST_LABEL,
   UPDATED_AGO_TICK_MS,
 } from "../components/JobSearchBar";
+import { JobsAccessContext } from "../context/JobsAccessContext";
 import LocationButton, { LOCATION_HINT, locationButtonName } from "../components/LocationButton";
 import RunProgressBanner, { FREE_SCORES_NOT_USED } from "../components/RunProgressBanner";
 import SavedSearchesTab from "../components/SavedSearchesTab";
@@ -130,9 +136,18 @@ describe("JobSearchBar", () => {
   };
   const addButton = () => screen.getByRole("button", { name: "Add" });
   const searchButton = () => screen.getByRole("button", { name: "Search" });
+  /** The sparkle in the box: slides in the describe field. */
+  const sparkle = () => screen.getByRole("button", { name: "Suggest searches with AI" });
+  const describeField = () => screen.getByRole("textbox", { name: "Describe what you are looking for" });
+  /** The describe field's Suggest (only reachable once the box slid over). */
   const suggestButton = () => screen.getByRole("button", { name: /^Suggest (more|searches)$/ });
+  /** Slides the box to the describe field and presses Suggest. */
+  const suggest = () => {
+    fireEvent.click(sparkle());
+    fireEvent.click(suggestButton());
+  };
 
-  it("is one search form: the box with Suggest more inside it, then Add and Search as one control", () => {
+  it("is one search form: the box with the AI sparkle inside it, then Add and Search as one control", () => {
     renderBar();
     const form = screen.getByRole("search", { name: "Job search" });
     // Room for a comma list of every search: each part is checked when it is added.
@@ -143,12 +158,12 @@ describe("JobSearchBar", () => {
     expect(within(control).getByRole("button", { name: "Search" })).toHaveAttribute("type", "submit");
     expect(within(control).getByRole("button", { name: "Search" })).toHaveClass("MuiButton-contained");
     expect(within(control).getByRole("button", { name: "Add" })).toHaveClass("MuiButton-outlined");
-    const suggest = within(form).getByRole("button", { name: "Suggest more" });
-    expect(suggest).toBeEnabled();
-    expect(control).not.toContainElement(suggest);
-    // Suggest is an icon inside the box, with the field.
+    const ai = within(form).getByRole("button", { name: "Suggest searches with AI" });
+    expect(ai).toBeEnabled();
+    expect(control).not.toContainElement(ai);
+    // The sparkle is an icon inside the box, with the field.
     const box = input().closest("form")?.firstElementChild as HTMLElement;
-    expect(box).toContainElement(suggest);
+    expect(box).toContainElement(ai);
     expect(box).not.toContainElement(searchButton());
   });
 
@@ -169,15 +184,15 @@ describe("JobSearchBar", () => {
     expect(SEARCH_TOOLTIP).toMatch(/\(Shift\+Enter\)$/);
   });
 
-  it("colours the Suggest icon as the app's AI actions while it can be pressed, and not while it cannot", () => {
+  it("colours the AI sparkle as the app's AI actions while it can be pressed, and not while it cannot", () => {
     const { props, rerender } = renderBar();
     // The test theme's primary colour (MUI's default).
-    expect(suggestButton().querySelector("svg")).toHaveStyle({ color: "#1976d2" });
+    expect(sparkle().querySelector("svg")).toHaveStyle({ color: "#1976d2" });
     rerender(<JobSearchBar {...props} disabled />);
-    expect(suggestButton().querySelector("svg")).not.toHaveStyle({ color: "#1976d2" });
+    expect(sparkle().querySelector("svg")).not.toHaveStyle({ color: "#1976d2" });
   });
 
-  it("holds Suggest more, then the auto-score toggle, inside the input box after Location; then Add and Search", () => {
+  it("holds the AI sparkle, then the auto-score toggle, inside the input box after Location; then the describe face; then Add and Search", () => {
     const settings = {
       autoScore: true,
       limitCents: 100,
@@ -201,13 +216,17 @@ describe("JobSearchBar", () => {
     expect(order).toEqual([
       "Search jobs",
       "Location: Argentina",
-      "Suggest more",
+      "Suggest searches with AI",
       "Auto-score",
       "Auto-score options",
+      // The describe face, hidden until the sparkle slides it in.
+      "Describe what you are looking for",
+      "Suggest more",
+      "Back to search",
       "Add",
       "Search",
     ]);
-    expect(box).toContainElement(screen.getByRole("button", { name: "Suggest more" }));
+    expect(box).toContainElement(sparkle());
     // Nothing about auto-score on the summary line.
     expect(screen.getAllByRole("button", { name: /auto-score/i })).toHaveLength(2);
     expect(screen.getByText(/^Last searched/).parentElement).not.toHaveTextContent(/auto-score/i);
@@ -611,6 +630,7 @@ describe("JobSearchBar", () => {
 
   it("shows Suggest as an icon with no text, named Suggest searches before any search and Suggest more after; its tooltip says what it does and that it uses AI credits", async () => {
     const { props, rerender } = renderBar({ queries: [] });
+    fireEvent.click(sparkle());
     expect(suggestButton()).toHaveAccessibleName("Suggest searches");
     expect(suggestButton().textContent).toBe("");
     expect(suggestButton()).toHaveClass("MuiIconButton-root");
@@ -625,12 +645,19 @@ describe("JobSearchBar", () => {
     await waitFor(() => expect(screen.getByRole("tooltip")).toHaveTextContent(SUGGEST_MORE_LABEL));
     expect(SUGGEST_LABEL).toMatch(/uses AI credits/);
     expect(SUGGEST_MORE_LABEL).toMatch(/uses AI credits/);
+    expect(SUGGEST_REQUEST_LABEL).toMatch(/uses AI credits/);
   });
 
-  it("shows a spinner on Suggest more while it runs, and waits", () => {
-    renderBar({ suggesting: true });
+  it("shows a spinner on Suggest more while it runs, and waits; the sparkle too once the box slid back", () => {
+    const { props, rerender } = renderBar();
+    fireEvent.click(sparkle());
+    rerender(<JobSearchBar {...props} suggesting />);
     expect(suggestButton()).toBeDisabled();
     expect(within(suggestButton()).getByRole("progressbar", { name: "Getting suggestions" })).toBeInTheDocument();
+
+    fireEvent.keyDown(describeField(), { key: "Escape" });
+    expect(sparkle()).toBeDisabled();
+    expect(within(sparkle()).getByRole("progressbar", { name: "Getting suggestions" })).toBeInTheDocument();
   });
 
   it("reports suggestions and their cost in the snackbar", async () => {
@@ -640,14 +667,14 @@ describe("JobSearchBar", () => {
       draft: makeDraft({ queries: ["React developer", "TypeScript", "Staff engineer", "Tech lead"] }),
     };
     renderBar({ onSuggest: jest.fn().mockResolvedValue(response) });
-    fireEvent.click(suggestButton());
+    suggest();
     await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Added 2 suggestions (charged $0.12)", "success"));
   });
 
   it("says when there was nothing new to suggest, and that it cost nothing", async () => {
     const none = { free: false, costCents: 0, promptTokens: 0, completionTokens: 0 };
     renderBar({ onSuggest: jest.fn().mockResolvedValue({ suggestions: [], charge: none, draft: makeDraft() }) });
-    fireEvent.click(suggestButton());
+    suggest();
     await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("No new suggestions this time (no charge)", "info"));
   });
 
@@ -656,7 +683,7 @@ describe("JobSearchBar", () => {
     renderBar({
       onSuggest: jest.fn().mockResolvedValue({ suggestions: ["Staff engineer"], charge: none, draft: makeDraft() }),
     });
-    fireEvent.click(suggestButton());
+    suggest();
     await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Added 1 suggestion (no charge)", "success"));
     expect(mockShowSnackbar).not.toHaveBeenCalledWith(expect.stringContaining("$0.00"), expect.anything());
   });
@@ -679,13 +706,13 @@ describe("JobSearchBar", () => {
     ],
   ])("explains a failed suggestion when %s, never with the server's text", async (_label, error, message) => {
     renderBar({ onSuggest: jest.fn().mockRejectedValue(error) });
-    fireEvent.click(suggestButton());
+    suggest();
     await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith(message, "error"));
   });
 
   it("handles a 402 from suggestions with an add balance link in a toast, until it is closed", async () => {
     renderBar({ onSuggest: jest.fn().mockRejectedValue(insufficientFunds()) });
-    fireEvent.click(suggestButton());
+    suggest();
     expect(await screen.findByText("Insufficient balance")).toBeInTheDocument();
     expect(screen.getByText("Required $1.50, available $0.50, short by $1.00.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Add balance" })).toHaveAttribute("href", "/dashboard/billing");
@@ -708,17 +735,157 @@ describe("JobSearchBar", () => {
         apiError(409, { statusCode: 409, code: "MATCH_IN_PROGRESS", message: "Match in progress", details })
       ),
     });
-    fireEvent.click(suggestButton());
+    suggest();
     await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith(message, "error"));
   });
 
-  it("disables Suggest more at 10 searches and says why", async () => {
+  it("disables the AI sparkle at 10 searches and says why", async () => {
     renderBar({ queries: [...NINE, "Kotlin"] });
-    const suggest = suggestButton();
-    expect(suggest).toBeDisabled();
-    expect(suggest).toHaveAccessibleDescription("You can use up to 10 searches.");
-    fireEvent.mouseOver(suggest.parentElement as HTMLElement);
+    const ai = sparkle();
+    expect(ai).toBeDisabled();
+    expect(ai).toHaveAccessibleDescription("You can use up to 10 searches.");
+    fireEvent.mouseOver(ai.parentElement as HTMLElement);
     expect(await screen.findByRole("tooltip")).toHaveTextContent(/^You can use up to 10 searches\.$/);
+  });
+
+  it("disables Suggest once the suggestions fill the list, and says why", () => {
+    const { props, rerender } = renderBar({ queries: NINE });
+    fireEvent.click(sparkle());
+    rerender(<JobSearchBar {...props} queries={[...NINE, "Kotlin"]} />);
+    expect(suggestButton()).toBeDisabled();
+    expect(suggestButton()).toHaveAccessibleDescription("You can use up to 10 searches.");
+  });
+
+  describe("describe what you are looking for", () => {
+    it("slides the box from the search field to the describe field and back, with focus", async () => {
+      renderBar();
+      expect(screen.queryByRole("textbox", { name: "Describe what you are looking for" })).not.toBeInTheDocument();
+      fireEvent.mouseOver(sparkle().parentElement as HTMLElement);
+      expect(await screen.findByRole("tooltip")).toHaveTextContent(SUGGEST_OPEN_TOOLTIP);
+      fireEvent.mouseLeave(sparkle().parentElement as HTMLElement);
+
+      fireEvent.click(sparkle());
+      expect(describeField()).toHaveFocus();
+      expect(describeField()).toHaveAttribute("placeholder", DESCRIBE_PLACEHOLDER);
+      expect(describeField()).toHaveAttribute("maxLength", "300");
+      // The search face is out of reach while the describe face shows; Add and Search stay.
+      expect(screen.queryByRole("textbox", { name: "Search jobs" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Suggest searches with AI" })).not.toBeInTheDocument();
+      expect(addButton()).toBeInTheDocument();
+      expect(searchButton()).toBeInTheDocument();
+
+      fireEvent.keyDown(describeField(), { key: "Escape" });
+      expect(input()).toHaveFocus();
+      expect(screen.queryByRole("textbox", { name: "Describe what you are looking for" })).not.toBeInTheDocument();
+
+      fireEvent.click(sparkle());
+      const back = screen.getByRole("button", { name: "Back to search" });
+      expect(back).toHaveAccessibleDescription(CLOSE_DESCRIBE_TOOLTIP);
+      fireEvent.click(back);
+      expect(input()).toHaveFocus();
+    });
+
+    it("suggests for what was described with Enter or Suggest, trimmed, and keeps the text for another round", async () => {
+      const onSuggest = jest.fn().mockResolvedValue({ suggestions: ["Data analyst"], charge, draft: makeDraft() });
+      const { props } = renderBar({ onSuggest });
+      fireEvent.click(sparkle());
+      fireEvent.change(describeField(), { target: { value: "  remote fintech roles " } });
+      expect(suggestButton()).toHaveAccessibleDescription(SUGGEST_REQUEST_LABEL);
+
+      fireEvent.keyDown(describeField(), { key: "Enter" });
+      await waitFor(() => expect(onSuggest).toHaveBeenCalledWith("remote fintech roles"));
+      await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Added 1 suggestion (charged $0.12)", "success"));
+      expect(describeField()).toHaveValue("  remote fintech roles ");
+
+      fireEvent.click(suggestButton());
+      await waitFor(() => expect(onSuggest).toHaveBeenCalledTimes(2));
+      expect(onSuggest).toHaveBeenLastCalledWith("remote fintech roles");
+      // Enter there never adds or searches.
+      expect(props.onAdd).not.toHaveBeenCalled();
+      expect(props.onSearch).not.toHaveBeenCalled();
+    });
+
+    it("suggests from the profile alone when nothing was described", async () => {
+      const onSuggest = jest.fn().mockResolvedValue({ suggestions: [], charge, draft: makeDraft() });
+      renderBar({ onSuggest });
+      fireEvent.click(sparkle());
+      fireEvent.change(describeField(), { target: { value: "   " } });
+      expect(suggestButton()).toHaveAccessibleDescription(SUGGEST_MORE_LABEL);
+
+      fireEvent.keyDown(describeField(), { key: "Enter" });
+      await waitFor(() => expect(onSuggest).toHaveBeenCalledWith(""));
+    });
+
+    it("slides back on Esc from Suggest or Back too, and keeps focus in the field after a click on Suggest", async () => {
+      const onSuggest = jest.fn().mockResolvedValue({ suggestions: [], charge, draft: makeDraft() });
+      renderBar({ onSuggest });
+      fireEvent.click(sparkle());
+      fireEvent.keyDown(screen.getByRole("button", { name: "Back to search" }), { key: "Escape" });
+      expect(input()).toHaveFocus();
+
+      fireEvent.click(sparkle());
+      fireEvent.click(suggestButton());
+      expect(describeField()).toHaveFocus();
+      await waitFor(() => expect(onSuggest).toHaveBeenCalledTimes(1));
+      fireEvent.keyDown(suggestButton(), { key: "Escape" });
+      expect(input()).toHaveFocus();
+    });
+
+    it("moves focus to the describe field when the last search is removed while it shows", () => {
+      const { props, rerender } = renderBar({ queries: ["React developer"] });
+      fireEvent.click(sparkle());
+      fireEvent.click(screen.getByTitle("Remove React developer"));
+      expect(props.onRemove).toHaveBeenCalledWith("React developer");
+      rerender(<JobSearchBar {...props} queries={[]} />);
+      expect(describeField()).toHaveFocus();
+    });
+
+    it("does nothing on an Enter that ends an IME composition", () => {
+      const onSuggest = jest.fn();
+      renderBar({ onSuggest });
+      fireEvent.click(sparkle());
+      fireEvent.change(describeField(), { target: { value: "データ" } });
+      fireEvent.keyDown(describeField(), { key: "Enter", isComposing: true });
+      fireEvent.keyDown(describeField(), { key: "Enter", keyCode: 229 });
+      expect(onSuggest).not.toHaveBeenCalled();
+    });
+
+    it("asks to describe the search or fill the profile when there is nothing to suggest from (422 PROFILE_EMPTY)", async () => {
+      renderBar({
+        onSuggest: jest.fn().mockRejectedValue(
+          apiError(422, { statusCode: 422, code: "PROFILE_EMPTY", message: "Add your profile first" })
+        ),
+      });
+      suggest();
+      await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith(SUGGEST_PROFILE_EMPTY, "error"));
+    });
+
+    it("lets a visitor type, and asks them to sign up to suggest", () => {
+      const requestAccess = jest.fn();
+      const onSuggest = jest.fn();
+      render(
+        <JobsAccessContext.Provider value={{ guest: true, signedIn: false, requestAccess }}>
+          <JobSearchBar
+            queries={["React developer"]}
+            onAdd={jest.fn(() => "added" as const)}
+            onRemove={jest.fn()}
+            onSuggest={onSuggest}
+            onSearch={jest.fn()}
+            locations={[]}
+            onLocationsChange={jest.fn()}
+            locationRequired={false}
+          />
+        </JobsAccessContext.Provider>
+      );
+      fireEvent.click(sparkle());
+      fireEvent.change(describeField(), { target: { value: "remote design roles" } });
+      fireEvent.keyDown(describeField(), { key: "Enter" });
+      expect(requestAccess).toHaveBeenCalledWith("suggest");
+
+      fireEvent.click(suggestButton());
+      expect(requestAccess).toHaveBeenCalledTimes(2);
+      expect(onSuggest).not.toHaveBeenCalled();
+    });
   });
 
   describe("Location", () => {

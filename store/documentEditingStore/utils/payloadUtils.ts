@@ -25,12 +25,12 @@ const CV_CONTENT_FIELDS: (keyof UpdateCvContentPayload)[] = [
 ];
 
 // Define the fields for Template updates, matching the new specific payload type
+// (the preview image is the server's own: a save never sends it)
 const TEMPLATE_FIELDS: (keyof UpdateTemplatePayload)[] = [
   "name",
   "description",
   "styleIds",
   "style_variables",
-  "preview_image_url",
   "is_public",
 ];
 

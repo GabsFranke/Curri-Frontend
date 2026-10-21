@@ -11,7 +11,10 @@ interface ApplyQuestion {
   open: ApplyPlacement | null;
   /** The job as it was when its panel last opened (named once its card has left the list). */
   item: FeedItem | null;
-  /** The CV the application was recorded on: a retry, also after a close, only marks the job applied. */
+  /**
+   * The CV the application was recorded with ("" without one), null until it
+   * is: a retry, also after a close, only marks the job applied.
+   */
   trackedCvId: string | null;
   /**
    * Marked applied: a panel of this job says so instead of asking, at either
@@ -59,7 +62,7 @@ export interface UseApplyQuestionsOptions {
 
 /**
  * The "Did you apply?" questions of the view, per job and for this visit
- * only. A job's card and the drawer share its question, so a CV application
+ * only. A job's card and the drawer share its question, so an application
  * recorded in one is never recorded again from the other, nor after a
  * close, after the card leaves the screen or after the job is marked not
  * applied. While one panel's request runs, a panel of the same job waits for
@@ -117,8 +120,8 @@ export function useApplyQuestions({ items, drawerPostingId, onApplied, onApplied
   );
 
   /**
-   * The job was marked not applied: its panels ask again. The CV it was
-   * recorded on is kept, so answering again records no second application.
+   * The job was marked not applied: its panels ask again. Its recorded
+   * application is remembered, so answering again records no second one.
    */
   const forgetApplied = useCallback(
     (postingId: string) => update(postingId, (question) => ({ ...question, open: null, applied: false })),

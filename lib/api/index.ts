@@ -13,6 +13,9 @@ export * from "./subscription";
 // CV APIs
 export * from "./cv";
 
+// Application APIs (the user's job applications, with or without a CV)
+export * from "./applications";
+
 // Template APIs
 export * from "./templates";
 

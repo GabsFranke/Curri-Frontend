@@ -46,6 +46,8 @@ interface CVListFiltersProps {
   sortOrder: SortOrder;
   onSortChange: (sortBy: SortField) => void;
   onSortOrderToggle: () => void;
+  /** Extra controls after the Filters button (the gallery's Group by). */
+  endSlot?: React.ReactNode;
 }
 
 /**
@@ -68,6 +70,7 @@ const CVListFilters: React.FC<CVListFiltersProps> = ({
   sortOrder,
   onSortChange,
   onSortOrderToggle,
+  endSlot,
 }) => {
   const theme = useTheme();
   const [filterMenuAnchor, setFilterMenuAnchor] = useState<null | HTMLElement>(
@@ -407,6 +410,8 @@ const CVListFilters: React.FC<CVListFiltersProps> = ({
             )}
           </Box>
         </Menu>
+
+        {endSlot}
       </Box>
     </Box>
   );

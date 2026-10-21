@@ -18,7 +18,8 @@ import {
 import CVTab from "./CVTab";
 import { useTheme } from "@mui/material/styles";
 import DeleteIcon from "@mui/icons-material/Delete";
-import SendIcon from '@mui/icons-material/Send';
+import GridViewIcon from "@mui/icons-material/GridView";
+import { MY_CVS_PATH, cvPath } from "@/components/dashboard/cv-management/cvRoutes";
 
 const CVTabs: React.FC = () => {
   const pathname = usePathname();
@@ -29,16 +30,16 @@ const CVTabs: React.FC = () => {
   const router = useRouter();
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
 
-  // Determine if we're on the Applications tab based on URL
-  const isApplicationsView = pathname === "/dashboard/my-cvs";
+  // Determine if we're on the All CVs tab based on URL
+  const isGalleryView = pathname === MY_CVS_PATH;
 
   const handleChange = (_event: React.SyntheticEvent, newValue: string) => {
-    if (newValue === "applications") {
-      // Switch to Applications tab
-      router.push("/dashboard/my-cvs");
+    if (newValue === "gallery") {
+      // Switch to All CVs tab
+      router.push(MY_CVS_PATH);
     } else {
       // Switch to CV tab (newValue is the CV ID)
-      router.push(`/dashboard/my-cvs/${newValue}`);
+      router.push(cvPath(newValue));
     }
   };
 
@@ -48,17 +49,15 @@ const CVTabs: React.FC = () => {
 
   const handleClearAllConfirm = () => {
     clearAllTabs();
-    router.push("/dashboard/my-cvs");
+    router.push(MY_CVS_PATH);
     setConfirmDialogOpen(false);
   };
 
   // Determine the current tab value:
-  // - "applications" if on /dashboard/my-cvs
+  // - "gallery" if on /dashboard/my-cvs
   // - focusedCvId if viewing a specific CV
   // - false if neither (shouldn't happen)
-  const currentTabValue = isApplicationsView
-    ? "applications"
-    : focusedCvId || false;
+  const currentTabValue = isGalleryView ? "gallery" : focusedCvId || false;
 
   return (
     <>
@@ -85,17 +84,17 @@ const CVTabs: React.FC = () => {
             },
           }}
         >
-          {/* Permanent Applications Tab */}
+          {/* Permanent All CVs Tab */}
           <Tab
-            label="Applications"
-            value="applications"
-            icon={<SendIcon sx={{ fontSize: 16 }} />}
+            label="All CVs"
+            value="gallery"
+            icon={<GridViewIcon sx={{ fontSize: 16 }} />}
             iconPosition="start"
             sx={{
               minHeight: theme.spacing(3),
               textTransform: "none",
               fontSize: "0.875rem",
-              fontWeight: isApplicationsView ? 600 : 400,
+              fontWeight: isGalleryView ? 600 : 400,
               px: 2,
               "& .MuiTab-iconWrapper": {
                 marginRight: 0.5,
@@ -138,8 +137,8 @@ const CVTabs: React.FC = () => {
         <DialogTitle>Confirm Close All Tabs</DialogTitle>
         <DialogContent>
           <DialogContentText>
-            Are you sure you want to close all open CV tabs? The Applications
-            tab will remain open.
+            Are you sure you want to close all open CV tabs? The All CVs tab
+            will remain open.
           </DialogContentText>
         </DialogContent>
         <DialogActions>

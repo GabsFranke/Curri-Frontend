@@ -1,9 +1,15 @@
 "use client";
 
 import React from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Box } from "@mui/material";
 import CVListMaster from "@/components/dashboard/cv-management/CVListMaster";
+import {
+  APPLICATIONS_PATH,
+  CV_FILTER_PARAM,
+  NO_CV_FILTER,
+  applicationsPath,
+} from "@/components/dashboard/cv-management/cvRoutes";
 import { useCVManagementStore } from "@/store/cvManagementStore";
 
 /**
@@ -16,23 +22,23 @@ import { useCVManagementStore } from "@/store/cvManagementStore";
  * - Integrated search, filter, and sort controls
  * - CV card display with thumbnails
  * - Quick actions (preview, download, favorite)
- * - Selecting a CV updates the store and navigates to Applications view
- * - Preview button navigates to the CV detail page
+ * - Selecting a CV updates the store; the card itself opens the CV, or the
+ *   Applications page from its Applications button
+ * - On the Applications page a card click filters the page to that CV
+ *   (`?cv=<id>`; again shows all CVs) and the filtered CV is the one
+ *   highlighted, not the store's selection
  */
 const CVListPanel = () => {
-  const router = useRouter();
   const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { selectedCvId, setSelectedCv } = useCVManagementStore();
+  const onApplicationsPage = pathname === APPLICATIONS_PATH;
+  const cvFilter = searchParams.get(CV_FILTER_PARAM);
+  const filteredCvId = cvFilter && cvFilter !== NO_CV_FILTER ? cvFilter : null;
 
-  const handleCvSelect = (cvId: string | null) => {
-    // Update the selected CV in the store
-    setSelectedCv(cvId);
-
-    // Navigate to Applications view if not already there and a CV is selected
-    if (cvId && pathname !== "/dashboard/my-cvs") {
-      router.push("/dashboard/my-cvs");
-    }
-  };
+  const filterApplications = (cvId: string | null) =>
+    router.replace(applicationsPath(cvId, searchParams.toString()), { scroll: false });
 
   return (
     <Box
@@ -45,7 +51,11 @@ const CVListPanel = () => {
         overflow: "hidden",
       }}
     >
-      <CVListMaster selectedCvId={selectedCvId} onCvSelect={handleCvSelect} />
+      <CVListMaster
+        selectedCvId={onApplicationsPage ? filteredCvId : selectedCvId}
+        onCvSelect={onApplicationsPage ? filterApplications : setSelectedCv}
+        openOnSelect={!onApplicationsPage}
+      />
     </Box>
   );
 };

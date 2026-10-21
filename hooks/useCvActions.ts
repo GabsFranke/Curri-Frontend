@@ -1,32 +1,49 @@
 import { useSWRConfig } from "swr";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useCvViewStore } from "@/store/cvViewStore";
 import { useActiveDocumentStore } from "@/store/activeDocumentStore";
 import { useCVManagementStore } from "@/store/cvManagementStore";
 import { useApiClient } from "@/hooks/useApiClient";
+import { CV_LIST_KEY } from "@/hooks/useCvList";
+import { isApplicationsKey } from "@/hooks/useApplications";
+import {
+  MY_CVS_PATH,
+  cvPath,
+} from "@/components/dashboard/cv-management/cvRoutes";
 
 export const useCvActions = () => {
   const { mutate } = useSWRConfig();
   const router = useRouter();
+  const pathname = usePathname();
   const { showSnackbar } = useSnackbar();
   const { closeCvTab } = useCvViewStore();
   const { setActiveDocument, clearActiveDocument } = useActiveDocumentStore();
   const apiClient = useApiClient();
 
   const revalidateCvs = () => {
-    mutate("/api/v1/cvs?page=1&limit=100");
+    mutate(CV_LIST_KEY);
   };
 
+  // Closes the removed CV's tab. Only when the removed CV is the active
+  // document does the active document move to the next tab (or clear); a
+  // template or another CV being edited stays as it is. It navigates only
+  // when the user is looking at the removed CV; from the gallery, the CV
+  // List panel or the Applications page they stay put. It runs after the
+  // request, so it reads the active document now, not from the render.
   const handleCvRemoval = async (cvId: string) => {
     const nextCvId = closeCvTab(cvId);
+    const viewingRemovedCv = pathname === cvPath(cvId);
+    const { activeDocument } = useActiveDocumentStore.getState();
+    const removedIsActive =
+      activeDocument?.type === "cv" && activeDocument.id === cvId;
 
-    if (nextCvId) {
-      setActiveDocument(nextCvId, "cv");
-      router.push(`/dashboard/my-cvs/${nextCvId}`);
-    } else {
-      clearActiveDocument();
-      router.push("/dashboard/my-cvs");
+    if (removedIsActive) {
+      if (nextCvId) setActiveDocument(nextCvId, "cv");
+      else clearActiveDocument();
+    }
+    if (viewingRemovedCv) {
+      router.push(nextCvId ? cvPath(nextCvId) : MY_CVS_PATH);
     }
   };
 
@@ -80,6 +97,8 @@ export const useCvActions = () => {
       }
       
       revalidateCvs();
+      // Its applications stay, without a CV.
+      mutate(isApplicationsKey);
     } catch (_error) {
       showSnackbar("Failed to delete CV", "error");
     }

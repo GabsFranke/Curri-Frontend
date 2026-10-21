@@ -338,12 +338,16 @@ export const putSearchDraft = async (
 
 /**
  * POST /dashboard/jobs/search-draft/suggest (billed; may reject with 402,
- * 409 MATCH_IN_PROGRESS while another suggestion runs, or 503). The
+ * 409 MATCH_IN_PROGRESS while another suggestion runs, 422 PROFILE_EMPTY
+ * with nothing described and an empty profile, or 503). `request` is what
+ * the user described ("" for nothing: from the profile alone). The
  * suggestions are already in `draft`. Do not retry.
  */
-export const suggestDraftQueries = async (): Promise<SuggestQueriesResponse> => {
+export const suggestDraftQueries = async (request = ""): Promise<SuggestQueriesResponse> => {
+  const trimmed = request.trim();
   const response = await axiosInstance.post<SuggestQueriesResponse>(
-    `${JOBS_DASHBOARD_API}/search-draft/suggest`
+    `${JOBS_DASHBOARD_API}/search-draft/suggest`,
+    trimmed ? { request: trimmed } : {}
   );
   return response.data;
 };

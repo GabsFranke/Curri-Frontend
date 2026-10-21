@@ -624,7 +624,7 @@ export type JobsErrorCode =
   | 'CV_NOT_FOUND'             // 404: tailor onto a cvId that is not the user's
   | 'ACCOUNT_NOT_FOUND'        // 404: no account row for the signed-in user
   | 'DESCRIPTION_TOO_SHORT'    // 422: the card's Score of a job that only has a short description (FeedItem.scorable false)
-  | 'PROFILE_EMPTY';           // 422: a score with no filled profile section (a score compares the job with the profile)
+  | 'PROFILE_EMPTY';           // 422: a score with no filled profile section (a score compares the job with the profile), or a suggestion with nothing described and nothing in the profile to suggest from
 
 // ==================== ERROR ENVELOPE (v1 contract 3.2, unchanged) ====================
 

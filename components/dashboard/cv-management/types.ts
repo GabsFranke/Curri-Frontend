@@ -16,6 +16,13 @@ export type ApplicationStatus =
   | "ACCEPTED";
 
 /**
+ * Application stage types: the last open stage an application had, so a
+ * closed one (REJECTED, WITHDRAWN) says where it closed
+ * Must match backend CvApplicationStage enum
+ */
+export type ApplicationStage = "APPLIED" | "INTERVIEWING" | "OFFER";
+
+/**
  * Application priority types
  * Must match backend CvApplicationPriority enum
  */
@@ -35,6 +42,19 @@ export type SortField =
  * Sort order types
  */
 export type SortOrder = "asc" | "desc";
+
+/**
+ * How the All CVs gallery groups its cards
+ */
+export type GalleryGroupBy =
+  | "recency"
+  | "month"
+  | "status"
+  | "company"
+  | "tag"
+  | "seniority"
+  | "role"
+  | "none";
 
 /**
  * Sort field constants
@@ -59,6 +79,16 @@ export const ApplicationStatuses = {
   REJECTED: "REJECTED",
   WITHDRAWN: "WITHDRAWN",
   ACCEPTED: "ACCEPTED",
+} as const;
+
+/**
+ * Application stage constants
+ * Must match backend CvApplicationStage enum
+ */
+export const ApplicationStages = {
+  APPLIED: "APPLIED",
+  INTERVIEWING: "INTERVIEWING",
+  OFFER: "OFFER",
 } as const;
 
 /**

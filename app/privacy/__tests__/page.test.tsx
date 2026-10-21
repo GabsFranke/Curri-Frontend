@@ -10,12 +10,12 @@ import PrivacyPolicyPage from "../page";
 import sitemap from "../../sitemap";
 
 describe("privacy policy", () => {
-  it("is dated October 17, 2026, in the page and in the sitemap", () => {
+  it("is dated October 20, 2026, in the page and in the sitemap", () => {
     render(<PrivacyPolicyPage />);
 
-    expect(screen.getByText("Last Updated: October 17, 2026")).toBeInTheDocument();
+    expect(screen.getByText("Last Updated: October 20, 2026")).toBeInTheDocument();
     const entry = sitemap().find(({ url }) => url === "https://curri-ai.com/privacy");
-    expect(entry?.lastModified).toEqual(new Date("2026-10-17"));
+    expect(entry?.lastModified).toEqual(new Date("2026-10-20"));
   });
 
   it("lists what Jobs For You stores, exported and deleted with the account", () => {
@@ -45,12 +45,22 @@ describe("privacy policy", () => {
 
     expect(screen.getByRole("heading", { name: "4.2 Job Sources" })).toBeInTheDocument();
     const sources = screen.getByText(/^When you search for jobs/).textContent;
-    for (const site of ["Himalayas", "Jobicy", "Workable", "Careerjet", "TheirStack", "Jobven", "Reed", "SerpApi"]) {
+    for (const site of [
+      "Himalayas",
+      "Jobicy",
+      "Workable",
+      "Careerjet",
+      "TheirStack",
+      "Jobven",
+      "Reed",
+      "SerpApi",
+      "OpenWeb Ninja",
+    ]) {
       expect(sources).toContain(site);
     }
     // Signed in or not, a search of the public board never reaches them.
     expect(sources).toContain(
-      "TheirStack, Jobven, Reed (United Kingdom searches only) and SerpApi (which searches Google Jobs) are used only for Jobs For You searches, which need an account."
+      "TheirStack, Jobven, Reed (United Kingdom searches only), SerpApi (which searches Google Jobs) and OpenWeb Ninja (which searches Indeed, LinkedIn, Google Jobs, Bing, Monster, Glassdoor and ZipRecruiter) are used only for Jobs For You searches, which need an account."
     );
     expect(sources).not.toContain("signed-in");
     expect(screen.getByText(/receives your IP address and\s+browser user agent/)).toBeInTheDocument();

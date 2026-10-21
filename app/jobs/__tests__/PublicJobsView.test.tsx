@@ -334,7 +334,15 @@ describe("PublicJobsView: locked features", () => {
     ["Score jobs", "score", () => screen.getByRole("button", { name: "Score jobs" })],
     ["Save search", "savedSearches", () => screen.getByRole("button", { name: "Save search" })],
     ["Auto-score", "autoScore", () => screen.getByRole("button", { name: "Auto-score" })],
-    ["Suggest", "suggest", () => screen.getByRole("button", { name: "Suggest more" })],
+    [
+      "Suggest",
+      "suggest",
+      () => {
+        // A visitor can open the describe field; its Suggest is the locked control.
+        fireEvent.click(screen.getByRole("button", { name: "Suggest searches with AI" }));
+        return screen.getByRole("button", { name: "Suggest more" });
+      },
+    ],
     ["the Saved tab", "save", () => screen.getByRole("tab", { name: "Saved" })],
     ["the Applied tab", "applied", () => screen.getByRole("tab", { name: "Applied" })],
     ["the Hidden tab", "hide", () => screen.getByRole("tab", { name: "Hidden" })],

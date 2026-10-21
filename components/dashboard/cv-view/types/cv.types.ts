@@ -1,4 +1,5 @@
 import { StyleVariables } from "@/types";
+import type { Seniority } from "@/types/jobs.types";
 
 // Corresponds to the CvStatus enum in backend/prisma/schema.prisma
 export enum CvStatus {
@@ -8,6 +9,22 @@ export enum CvStatus {
   ARCHIVED = "ARCHIVED",
   ERROR = "ERROR",
 }
+
+// The backend's ROLE_CATEGORIES (job-requirements.types.ts)
+export type CvRoleCategory =
+  | "frontend"
+  | "backend"
+  | "fullstack"
+  | "mobile"
+  | "data"
+  | "ml_ai"
+  | "devops_platform"
+  | "security"
+  | "qa"
+  | "design"
+  | "product"
+  | "engineering_management"
+  | "other";
 
 // Corresponds to the DetailedTemplateDto in backend/src/cv/dto/cv.dto.ts
 // Note: Backend sends actual database field names, not DTO field names
@@ -46,6 +63,10 @@ export interface CvMetadata {
   tags?: string[];
   last_downloaded_at?: Date;
   application_count?: number;
+  // Target role facets, set when the CV is created or its job title changes.
+  // Null (or absent, from an older backend) means not classified.
+  seniority?: Seniority | null;
+  role_category?: CvRoleCategory | null;
 }
 
 // Define the valid section keys

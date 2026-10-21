@@ -1,6 +1,7 @@
 import React from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { SWRConfig } from "swr";
+import useSWR, { SWRConfig } from "swr";
+import { SAVED_JOBS_KEY } from "@/hooks/useSavedJobs";
 import type { FeedItem, JobState, TailorCvResponse } from "@/types/jobs.types";
 import TailorCvDialog from "../components/TailorCvDialog";
 import { putPostingDescription, tailorPosting } from "@/lib/api/jobs";
@@ -289,6 +290,28 @@ describe("TailorCvDialog", () => {
     expect(mockCreateSession).toHaveBeenCalledWith(
       expect.objectContaining({ user_message: "Tailor my CV for the Senior Frontend Engineer role at Acme" })
     );
+  });
+
+  it("loads the saved jobs again once the CV is tailored, as they name the job's tailored CV", async () => {
+    const item = makeItem("saved-1");
+    mockTailorPosting.mockResolvedValue(makeResult("cv-new", item));
+    const loadSaved = jest.fn().mockResolvedValue([]);
+    const SavedJobs = () => {
+      useSWR(SAVED_JOBS_KEY, loadSaved);
+      return null;
+    };
+    render(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+        <SavedJobs />
+        <TailorCvDialog open item={item} onClose={jest.fn()} />
+      </SWRConfig>
+    );
+    await waitFor(() => expect(loadSaved).toHaveBeenCalledTimes(1));
+
+    submit("Create CV");
+
+    await waitFor(() => expect(mockTailorPosting).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(loadSaved).toHaveBeenCalledTimes(2));
   });
 
   it("writes the job onto an existing CV, preselecting the one already linked to this job, and starts the AI agent", async () => {

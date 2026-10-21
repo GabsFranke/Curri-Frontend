@@ -44,6 +44,7 @@ import {
   CvStatus,
   CvWithTemplate,
 } from "@/components/dashboard/cv-view/types/cv.types";
+import { applicationsStayNote } from "@/components/dashboard/cv-management/cvCardShared";
 import { stylePatterns } from "@/styles/themeUtils";
 import {
   useCVPreviewStore,
@@ -516,7 +517,12 @@ export const CVPreviewToolbar: React.FC<CVPreviewToolbarProps> = ({
             onClose={() => setDeleteDialogOpen(false)}
             onConfirm={handleDeleteConfirm}
             title="Confirm Deletion"
-            description={`Are you sure you want to delete the CV "${cvData?.cv_name}"?`}
+            description={[
+              `Are you sure you want to delete the CV "${cvData?.cv_name}"?`,
+              applicationsStayNote(cvData.application_count ?? 0),
+            ]
+              .filter(Boolean)
+              .join(" ")}
           />
 
           <ConfirmationDialog

@@ -3,6 +3,7 @@ import { immer } from "zustand/middleware/immer";
 import { persist } from "zustand/middleware";
 import { CvStatus } from "@/components/dashboard/cv-view/types/cv.types";
 import {
+  GalleryGroupBy,
   SortField,
   SortOrder,
   SortFields,
@@ -16,6 +17,19 @@ interface CVManagementFilters {
   tags: string[];
   favorites: boolean;
   status: CvStatus[];
+}
+
+/**
+ * State of the All CVs gallery, kept apart from the CV List panel's own
+ * filters and sort so the two never change each other.
+ */
+export interface CVGalleryState {
+  filters: CVManagementFilters;
+  sortBy: SortField;
+  sortOrder: SortOrder;
+  groupBy: GalleryGroupBy;
+  /** Keys of the collapsed groups (`groupCvs` keys, prefixed by the group-by). */
+  collapsedGroups: string[];
 }
 
 /**
@@ -33,6 +47,9 @@ interface CVManagementStoreState {
   sortBy: SortField;
   sortOrder: SortOrder;
 
+  // All CVs gallery state
+  gallery: CVGalleryState;
+
   // Actions
   setSelectedCv: (cvId: string | null) => void;
   setSearchQuery: (query: string) => void;
@@ -41,6 +58,15 @@ interface CVManagementStoreState {
   setStatusFilter: (status: CvStatus[]) => void;
   setSorting: (sortBy: SortField, sortOrder: SortOrder) => void;
   clearFilters: () => void;
+
+  // Gallery actions
+  setGallerySearchQuery: (query: string) => void;
+  setGalleryTagFilter: (tags: string[]) => void;
+  setGalleryFavoriteFilter: (favorites: boolean) => void;
+  setGalleryStatusFilter: (status: CvStatus[]) => void;
+  setGallerySorting: (sortBy: SortField, sortOrder: SortOrder) => void;
+  setGalleryGroupBy: (groupBy: GalleryGroupBy) => void;
+  toggleGalleryGroupCollapsed: (groupKey: string) => void;
 }
 
 /**
@@ -51,6 +77,17 @@ const defaultFilters: CVManagementFilters = {
   tags: [],
   favorites: false,
   status: [],
+};
+
+/**
+ * Default gallery state: grouped by recency, most recently updated first
+ */
+export const defaultGalleryState: CVGalleryState = {
+  filters: defaultFilters,
+  sortBy: SortFields.UPDATED_AT,
+  sortOrder: "desc",
+  groupBy: "recency",
+  collapsedGroups: [],
 };
 
 /**
@@ -73,6 +110,7 @@ export const useCVManagementStore = create<CVManagementStoreState>()(
       filters: defaultFilters,
       sortBy: SortFields.UPDATED_AT,
       sortOrder: "desc",
+      gallery: defaultGalleryState,
 
       // Selection action
       setSelectedCv: (cvId) =>
@@ -113,14 +151,56 @@ export const useCVManagementStore = create<CVManagementStoreState>()(
         set((state) => {
           state.filters = { ...defaultFilters };
         }),
+
+      // Gallery actions
+      setGallerySearchQuery: (query) =>
+        set((state) => {
+          state.gallery.filters.searchQuery = query;
+        }),
+
+      setGalleryTagFilter: (tags) =>
+        set((state) => {
+          state.gallery.filters.tags = tags;
+        }),
+
+      setGalleryFavoriteFilter: (favorites) =>
+        set((state) => {
+          state.gallery.filters.favorites = favorites;
+        }),
+
+      setGalleryStatusFilter: (status) =>
+        set((state) => {
+          state.gallery.filters.status = status;
+        }),
+
+      setGallerySorting: (sortBy, sortOrder) =>
+        set((state) => {
+          state.gallery.sortBy = sortBy;
+          state.gallery.sortOrder = sortOrder;
+        }),
+
+      setGalleryGroupBy: (groupBy) =>
+        set((state) => {
+          state.gallery.groupBy = groupBy;
+        }),
+
+      toggleGalleryGroupCollapsed: (groupKey) =>
+        set((state) => {
+          const collapsed = state.gallery.collapsedGroups;
+          state.gallery.collapsedGroups = collapsed.includes(groupKey)
+            ? collapsed.filter((key) => key !== groupKey)
+            : [...collapsed, groupKey];
+        }),
     })),
     {
       name: "cv-management-storage",
+      // Older payloads have no `gallery`: the shallow merge keeps its defaults.
       partialize: (state) => ({
         selectedCvId: state.selectedCvId,
         filters: state.filters,
         sortBy: state.sortBy,
         sortOrder: state.sortOrder,
+        gallery: state.gallery,
       }),
     }
   )

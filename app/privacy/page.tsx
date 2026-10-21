@@ -15,7 +15,7 @@ export default function PrivacyPolicyPage() {
       </Typography>
       
       <Typography variant="body2" color="text.secondary" gutterBottom>
-        Last Updated: October 17, 2026
+        Last Updated: October 20, 2026
       </Typography>
 
       <Divider sx={{ my: 4 }} />
@@ -168,8 +168,9 @@ export default function PrivacyPolicyPage() {
           <Typography variant="body1" paragraph>
             When you search for jobs, we send the search words, and where the site supports them the Location and the
             remote filter, to these job sites: Himalayas, Jobicy, Workable and Careerjet. TheirStack, Jobven, Reed (United
-            Kingdom searches only) and SerpApi (which searches Google Jobs) are used only for Jobs For You searches, which
-            need an account.
+            Kingdom searches only), SerpApi (which searches Google Jobs) and OpenWeb Ninja (which searches Indeed,
+            LinkedIn, Google Jobs, Bing, Monster, Glassdoor and ZipRecruiter) are used only for Jobs For You searches,
+            which need an account.
           </Typography>
           <Typography variant="body1" paragraph>
             Careerjet is searched only when a search has a Location. With each search it also receives your IP address and
