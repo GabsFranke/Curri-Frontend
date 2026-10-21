@@ -27,7 +27,6 @@ jest.mock("@/lib/api/applications", () => ({
 }));
 jest.mock("@/lib/api/jobs", () => ({ ...jest.requireActual("@/lib/api/jobs"), unsavePosting: jest.fn() }));
 jest.mock("@/hooks/useCvList", () => ({
-  CV_LIST_LIMIT: 100,
   isCvListKey: () => false,
   useCvList: () => ({ data: [] }),
 }));

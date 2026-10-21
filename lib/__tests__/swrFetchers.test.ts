@@ -2,6 +2,7 @@ import {
   swrFetcher,
   swrArrayFetcher,
   conditionalSwrFetcher,
+  fetcherCvs,
 } from "../swrFetchers";
 import { axiosInstance } from "@/lib/api";
 import { ApiError } from "@/lib/api";
@@ -176,6 +177,46 @@ describe("swrFetchers", () => {
       mockAxiosInstance.get.mockRejectedValueOnce(mockError);
 
       await expect(swrArrayFetcher("/api/error")).rejects.toThrow(mockError);
+    });
+  });
+
+  describe("fetcherCvs", () => {
+    const cv = (id: string) => ({ id, cv_name: id });
+    const page = (data: unknown[], extra: { total: number; limit: number; page: number }) => ({
+      data: { data, totalPages: Math.ceil(extra.total / extra.limit), ...extra },
+      status: 200,
+    });
+
+    it("loads every page after the first by the total, in order, each CV once", async () => {
+      mockAxiosInstance.get.mockImplementation(async (url: string) => {
+        if (url === "/api/v1/cvs?page=1&limit=2") return page([cv("a"), cv("b")], { total: 5, limit: 2, page: 1 });
+        // "b" moved down a page meanwhile.
+        if (url === "/api/v1/cvs?page=2&limit=2") return page([cv("b"), cv("c")], { total: 5, limit: 2, page: 2 });
+        if (url === "/api/v1/cvs?page=3&limit=2") return page([cv("e")], { total: 5, limit: 2, page: 3 });
+        throw new Error(`unexpected ${url}`);
+      });
+
+      const result = await fetcherCvs("/api/v1/cvs?page=1&limit=2");
+
+      expect(result.map((row) => row.id)).toEqual(["a", "b", "c", "e"]);
+      expect(mockAxiosInstance.get).toHaveBeenCalledTimes(3);
+    });
+
+    it("asks for one page when it holds every CV", async () => {
+      mockAxiosInstance.get.mockResolvedValueOnce(page([cv("a"), cv("b")], { total: 2, limit: 100, page: 1 }));
+
+      const result = await fetcherCvs("/api/v1/cvs?page=1&limit=100");
+
+      expect(result.map((row) => row.id)).toEqual(["a", "b"]);
+      expect(mockAxiosInstance.get).toHaveBeenCalledTimes(1);
+    });
+
+    it("fails when a later page fails", async () => {
+      mockAxiosInstance.get
+        .mockResolvedValueOnce(page([cv("a")], { total: 2, limit: 1, page: 1 }))
+        .mockRejectedValueOnce(new Error("500"));
+
+      await expect(fetcherCvs("/api/v1/cvs?page=1&limit=1")).rejects.toThrow("500");
     });
   });
 

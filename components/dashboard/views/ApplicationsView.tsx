@@ -8,7 +8,7 @@ import JobsDialog from "@/components/jobs/JobsDialog";
 import type { Application, BulkApplicationsRequest, SavedJob } from "@/lib/api/applications";
 import { useApplications } from "@/hooks/useApplications";
 import { useSavedJobs } from "@/hooks/useSavedJobs";
-import { CV_LIST_LIMIT, useCvList } from "@/hooks/useCvList";
+import { useCvList } from "@/hooks/useCvList";
 import { isEditableTarget, useSelection } from "@/hooks/useSelection";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { NO_CV_FILTER } from "../cv-management/cvRoutes";
@@ -173,17 +173,9 @@ const ApplicationsView: React.FC = () => {
   const filteredCvId = cvFilter && cvFilter !== NO_CV_FILTER ? cvFilter : null;
   const filteredCvInList = Boolean(filteredCvId && cvs?.some((cv) => cv.id === filteredCvId));
   const { cv: filteredCv, error: filteredCvError, notFound: filteredCvNotFound } = useCvMetadata(filteredCvId);
-  // Deleted: the server says so; until it answers, when the whole CV list (shorter than a page) does not have it.
+  // Deleted: the server says so; until it answers, when the CV list (every CV) does not have it.
   const filteredCvDeleted =
-    filteredCvNotFound ||
-    Boolean(
-      filteredCvId &&
-        !filteredCv &&
-        !filteredCvError &&
-        cvs &&
-        cvs.length < CV_LIST_LIMIT &&
-        !filteredCvInList
-    );
+    filteredCvNotFound || Boolean(filteredCvId && !filteredCv && !filteredCvError && cvs && !filteredCvInList);
   // The CV's name when the CV list does not have it (yet): from the CV itself, else from its applications.
   const cvFilterName = filteredCvDeleted
     ? "Deleted CV"

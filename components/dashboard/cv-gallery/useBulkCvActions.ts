@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { useSWRConfig } from "swr";
-import type { BulkCvAction, BulkCvActionResponse } from "@/lib/api/cv";
+import { CV_BULK_LIMIT, type BulkCvAction, type BulkCvActionResponse } from "@/lib/api/cv";
 import { useApiClient } from "@/hooks/useApiClient";
 import { isCvListKey } from "@/hooks/useCvList";
 import { isApplicationsKey } from "@/hooks/useApplications";
@@ -52,10 +52,14 @@ interface UseBulkCvActionsOptions {
 }
 
 /**
- * Runs one `POST /cvs/bulk` and tidies up after it: deleted or archived CVs
- * lose their tab and stop being the active document (without navigating:
- * the user is on the gallery), a deleted CV stops being the CV List
- * panel's selection, every CV key is revalidated, and one snackbar sums it up.
+ * Runs one bulk action (`POST /cvs/bulk`, at most `CV_BULK_LIMIT` ids a
+ * request: more go in several, one after another, their answers together in
+ * request order; the ids of a request that failed fail with reason `error`)
+ * and tidies up after it: deleted or archived CVs lose their tab and stop
+ * being the active document (without navigating: the user is on the
+ * gallery), a deleted CV stops being the CV List panel's selection, every
+ * CV key is revalidated, and one snackbar sums it up. When every request
+ * failed, the snackbar says the action failed.
  */
 export function useBulkCvActions({ onSucceeded }: UseBulkCvActionsOptions = {}) {
   const apiClient = useApiClient();
@@ -69,7 +73,22 @@ export function useBulkCvActions({ onSucceeded }: UseBulkCvActionsOptions = {}) 
       if (ids.length === 0) return null;
       setInFlight((count) => count + 1);
       try {
-        const result = await apiClient.bulkCvAction(action, ids, tags);
+        const result: BulkCvActionResponse = { succeeded: [], failed: [] };
+        let answered = false;
+        let firstError: unknown;
+        for (let start = 0; start < ids.length; start += CV_BULK_LIMIT) {
+          const chunk = ids.slice(start, start + CV_BULK_LIMIT);
+          try {
+            const answer = await apiClient.bulkCvAction(action, chunk, tags);
+            answered = true;
+            result.succeeded.push(...answer.succeeded);
+            result.failed.push(...answer.failed);
+          } catch (error) {
+            if (firstError === undefined) firstError = error;
+            result.failed.push(...chunk.map((id) => ({ id, reason: "error" as const })));
+          }
+        }
+        if (!answered) throw firstError;
         const removed = new Set(result.succeeded);
 
         if (action === "delete" || action === "archive") {

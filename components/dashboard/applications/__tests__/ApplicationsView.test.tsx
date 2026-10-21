@@ -19,7 +19,7 @@ const mockCvs: CvMetadata[] = [
   { id: "cv-1", auth0_user_id: "u", cv_name: "Frontend CV", status: CvStatus.FINALIZED, created_at: new Date(), updated_at: new Date() },
   { id: "cv-2", auth0_user_id: "u", cv_name: "Backend CV", status: CvStatus.DRAFT, created_at: new Date(), updated_at: new Date() },
 ];
-jest.mock("@/hooks/useCvList", () => ({ CV_LIST_LIMIT: 100, useCvList: () => ({ data: mockCvs }) }));
+jest.mock("@/hooks/useCvList", () => ({ useCvList: () => ({ data: mockCvs }) }));
 const mockShowSnackbar = jest.fn();
 jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: mockShowSnackbar }) }));
 jest.mock("@/hooks/useCvThumbnail", () => ({ useCvThumbnail: () => ({ thumbnailUrl: undefined }) }));

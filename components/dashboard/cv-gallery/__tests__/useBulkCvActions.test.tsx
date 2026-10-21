@@ -136,6 +136,34 @@ describe("useBulkCvActions", () => {
 });
 
 describe("useBulkCvActions running", () => {
+  it("sends more than 100 CVs in requests of 100, and counts a failed request's CVs as failed", async () => {
+    const ids = Array.from({ length: 250 }, (_, index) => `cv-${index}`);
+    mockBulkCvAction
+      .mockImplementationOnce(async (_action: string, chunk: string[]) => ({ succeeded: chunk, failed: [] }))
+      .mockRejectedValueOnce(new Error("500"))
+      .mockImplementationOnce(async (_action: string, chunk: string[]) => ({ succeeded: chunk, failed: [] }));
+    const result = setup(ids);
+    act(() => result.current.selection.setMany(ids, true));
+
+    let answer: Awaited<ReturnType<typeof result.current.bulk.run>> = null;
+    await act(async () => {
+      answer = await result.current.bulk.run("archive", ids);
+    });
+
+    expect(mockBulkCvAction.mock.calls.map(([, chunk]) => chunk)).toEqual([
+      ids.slice(0, 100),
+      ids.slice(100, 200),
+      ids.slice(200),
+    ]);
+    expect(answer).toEqual({
+      succeeded: [...ids.slice(0, 100), ...ids.slice(200)],
+      failed: ids.slice(100, 200).map((id) => ({ id, reason: "error" })),
+    });
+    expect(mockShowSnackbar).toHaveBeenCalledWith("Archived 150 of 250 CVs. 100 failed.", "warning");
+    // The failed CVs stay selected for a retry.
+    expect([...result.current.selection.selectedIds]).toEqual(ids.slice(100, 200));
+  });
+
   it("stays running until every overlapping request ends", async () => {
     let finishDelete: (value: unknown) => void = () => undefined;
     mockBulkCvAction

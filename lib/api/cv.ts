@@ -84,9 +84,12 @@ export type BulkCvAction =
   | "add_tags"
   | "remove_tags";
 
+/** The most ids one `POST /cvs/bulk` takes. */
+export const CV_BULK_LIMIT = 100;
+
 export interface BulkCvActionRequest {
   action: BulkCvAction;
-  /** 1 to 100 unique CV ids. */
+  /** 1 to `CV_BULK_LIMIT` unique CV ids. */
   ids: string[];
   /** Required (1 to 20) for add_tags and remove_tags, rejected otherwise. */
   tags?: string[];

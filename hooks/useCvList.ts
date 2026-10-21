@@ -3,10 +3,10 @@ import type { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
 import { fetcherCvs } from "@/lib/swrFetchers";
 
 /**
- * SWR key of the user's CV list. One request feeds the CV List panel, the
- * All CVs gallery and the Jobs For You CV pickers.
+ * SWR key of the user's CV list (every page of it). One list feeds the CV
+ * List panel, the All CVs gallery and the Jobs For You CV pickers.
  */
-/** How many CVs the list holds at most: a shorter list has every CV of the user. */
+/** How many CVs one request of the list asks for (the list loads every page). */
 export const CV_LIST_LIMIT = 100;
 
 export const CV_LIST_KEY = `/api/v1/cvs?page=1&limit=${CV_LIST_LIMIT}`;
@@ -20,7 +20,7 @@ export const CV_LIST_KEY = `/api/v1/cvs?page=1&limit=${CV_LIST_LIMIT}`;
 export const isCvListKey = (key: unknown): boolean =>
   typeof key === "string" && key.startsWith("/api/v1/cvs");
 
-/** The user's CVs (the first 100, most recently updated first). */
+/** Every CV of the user, most recently updated first. */
 export const useCvList = () =>
   useSWR<CvMetadata[]>(CV_LIST_KEY, fetcherCvs, {
     revalidateOnFocus: true,
