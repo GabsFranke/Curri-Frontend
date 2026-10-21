@@ -114,7 +114,12 @@ export function useApplications() {
   }, []);
 
   const { data, error, isLoading, isValidating, mutate } = useSWR<Application[]>(APPLICATIONS_KEY, async () =>
-    (await listApplications()).map(keepPendingMove)
+    (await listApplications()).map((row) => {
+      // A failed move of the card goes back to the row as loaded, unless the move's own answer is newer.
+      const moves = cardMoves.current.get(row.id);
+      if (moves) moves.confirmed = moves.confirmed ? newer(moves.confirmed, row) : row;
+      return keepPendingMove(row);
+    })
   );
 
   /** Writes a change over the list on screen, without a refetch; with no list yet, loads it again instead. */
@@ -131,9 +136,11 @@ export function useApplications() {
    * after another, in the order they were asked, so the server ends where
    * the board does; the server's row shows once the latest one is saved.
    * When a save fails and it is the card's latest move, the card goes back
-   * to the row the server last saved (if it still shows this move); a
-   * snackbar says so and it resolves to false (quietly when the card was
-   * deleted meanwhile). Moving to the status it shows does nothing (true).
+   * to the row the server last saved or listed (if it still shows this
+   * move), or the list loads again when no row of it was known (moved
+   * before the list loaded); a snackbar says so and it resolves to false
+   * (quietly when the card was deleted meanwhile). Moving to the status it
+   * shows does nothing (true).
    */
   const moveApplication = useCallback(
     async (id: string, status: ApplicationStatus): Promise<boolean> => {
@@ -180,6 +187,9 @@ export function useApplications() {
                 : application
             )
           );
+        } else if (card.latest === move) {
+          // No row of the card is known: the list as the server has it.
+          void mutate();
         }
         const company = onScreen?.company_name ?? back?.company_name ?? "the application";
         showSnackbar(`Could not move ${company} to ${APPLICATION_STATUS_LABELS[status]}. Please try again.`, "error");
@@ -191,7 +201,7 @@ export function useApplications() {
         if (!card.removed) void mutateCache(applicationKey(id));
       }
     },
-    [cache, mutateCache, showSnackbar, write]
+    [cache, mutate, mutateCache, showSnackbar, write]
   );
 
   /**

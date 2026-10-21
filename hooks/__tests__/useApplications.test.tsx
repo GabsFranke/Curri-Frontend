@@ -477,6 +477,77 @@ describe("useApplications", () => {
     expect(statuses(result)).toEqual({ a1: "INTERVIEWING" });
   });
 
+  it("goes back to the row of a list loaded meanwhile when the move fails, not to the older one", async () => {
+    api.listApplications.mockResolvedValue([makeApplication({ status: "APPLIED", stage: "APPLIED" })]);
+    const save = deferred<Application>();
+    api.updateApplication.mockReturnValue(save.promise);
+    const result = setup();
+    await waitFor(() => expect(result.current.applications.applications).toHaveLength(1));
+
+    let moved!: Promise<boolean>;
+    act(() => {
+      moved = result.current.applications.moveApplication("a1", "OFFER");
+    });
+    // Moved to Interviewing elsewhere meanwhile, with a note.
+    api.listApplications.mockResolvedValue([
+      makeApplication({ notes: "Called back", updated_at: "2026-10-16T00:00:00.000Z" }),
+    ]);
+    await act(async () => {
+      await result.current.applications.refresh();
+    });
+    expect(result.current.applications.applications[0]).toMatchObject({ status: "OFFER", notes: "Called back" });
+
+    await act(async () => {
+      save.reject(new Error("500"));
+      await expect(moved).resolves.toBe(false);
+    });
+    expect(result.current.applications.applications[0]).toMatchObject({
+      status: "INTERVIEWING",
+      stage: "INTERVIEWING",
+      notes: "Called back",
+    });
+  });
+
+  it("puts the status back when a move made before the list loaded fails", async () => {
+    api.listApplications.mockReturnValueOnce(new Promise<Application[]>(() => {}));
+    api.listApplications.mockResolvedValue([makeApplication({ status: "APPLIED", stage: "APPLIED" })]);
+    const save = deferred<Application>();
+    api.updateApplication.mockReturnValue(save.promise);
+    const result = setup();
+    await waitFor(() => expect(api.listApplications).toHaveBeenCalledTimes(1));
+
+    let moved!: Promise<boolean>;
+    act(() => {
+      moved = result.current.applications.moveApplication("a1", "OFFER");
+    });
+    // The list loads again, with the move on its way.
+    await waitFor(() => expect(statuses(result)).toEqual({ a1: "OFFER" }));
+
+    await act(async () => {
+      save.reject(new Error("500"));
+      await expect(moved).resolves.toBe(false);
+    });
+    expect(result.current.applications.applications[0]).toMatchObject({ status: "APPLIED", stage: "APPLIED" });
+    expect(mockShowSnackbar).toHaveBeenCalledWith("Could not move Stripe to Offer received. Please try again.", "error");
+  });
+
+  it("loads the list again when a move made before any list answered fails", async () => {
+    api.listApplications
+      .mockReturnValueOnce(new Promise<Application[]>(() => {}))
+      .mockReturnValueOnce(new Promise<Application[]>(() => {}))
+      .mockResolvedValue([makeApplication({ status: "APPLIED", stage: "APPLIED" })]);
+    api.updateApplication.mockRejectedValue(new Error("500"));
+    const result = setup();
+    await waitFor(() => expect(api.listApplications).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      await expect(result.current.applications.moveApplication("a1", "OFFER")).resolves.toBe(false);
+    });
+
+    await waitFor(() => expect(statuses(result)).toEqual({ a1: "APPLIED" }));
+    expect(api.listApplications).toHaveBeenCalledTimes(3);
+  });
+
   it("does nothing when moved to the status it has, not even to the list", async () => {
     api.listApplications.mockResolvedValue([makeApplication()]);
     const result = setup();
