@@ -284,6 +284,42 @@ describe("CVGalleryView", () => {
     );
   });
 
+  describe("while a bulk action runs", () => {
+    let finish: () => void = () => undefined;
+    beforeEach(() => {
+      mockApi.bulkCvAction.mockImplementation(
+        (_action: string, ids: string[]) =>
+          new Promise((resolve) => (finish = () => resolve({ succeeded: ids, failed: [] })))
+      );
+    });
+
+    it("shows it on the bar, whose buttons wait", async () => {
+      await renderGallery();
+      fireEvent.click(screen.getByRole("checkbox", { name: "Select all in Latest" }));
+
+      fireEvent.click(within(bulkBar() as HTMLElement).getByRole("button", { name: "Archive" }));
+
+      expect(bulkBar()).toHaveAttribute("aria-busy", "true");
+      expect(within(bulkBar() as HTMLElement).getByRole("button", { name: "Delete" })).toBeDisabled();
+      await act(async () => finish());
+      await waitFor(() => expect(bulkBar()).not.toBeInTheDocument());
+    });
+
+    it("says Deleting... with a spinner on the delete dialog's button", async () => {
+      await renderGallery();
+      fireEvent.click(screen.getByRole("checkbox", { name: "Select all in Latest" }));
+      fireEvent.click(within(bulkBar() as HTMLElement).getByRole("button", { name: "Delete" }));
+      const dialog = await screen.findByRole("dialog", { name: "Delete 2 CVs?" });
+
+      fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+      expect(within(dialog).getByRole("button", { name: "Deleting..." })).toBeDisabled();
+      expect(within(dialog).getByRole("progressbar")).toBeInTheDocument();
+      await act(async () => finish());
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    });
+  });
+
   it("brings the focus back to the gallery when a bar action ends the selection", async () => {
     await renderGallery();
     fireEvent.click(screen.getByRole("checkbox", { name: "Select all in Latest" }));

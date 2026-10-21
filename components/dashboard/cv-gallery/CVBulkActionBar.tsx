@@ -4,6 +4,7 @@ import React, { useId } from "react";
 import {
   Box,
   Button,
+  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -66,7 +67,7 @@ export const GALLERY_BOTTOM_PADDING = galleryBottomPadding(false);
 
 interface CVBulkActionBarProps {
   selectedCvs: CvMetadata[];
-  /** A bulk request runs: every button waits for it. */
+  /** A bulk request runs: the bar shows it and every button waits for it. */
   disabled: boolean;
   onSelectAll: () => void;
   onClear: () => void;
@@ -229,7 +230,7 @@ export function BulkActionBar({ label, count, disabled, busy = false, onClear, o
  * The gallery's selection bar (`BulkActionBar`): the actions for the
  * selected CVs, with Delete apart. Archive shows when one of them is not
  * archived, Restore when one is. On phones the actions are icons with
- * tooltips.
+ * tooltips. While a request runs it shows progress and every button waits.
  */
 const CVBulkActionBar: React.FC<CVBulkActionBarProps> = ({
   selectedCvs,
@@ -253,6 +254,7 @@ const CVBulkActionBar: React.FC<CVBulkActionBarProps> = ({
       label="Selected CVs"
       count={selectedCvs.length}
       disabled={disabled}
+      busy={disabled}
       onClear={onClear}
       onSelectAll={onSelectAll}
     >
@@ -282,7 +284,8 @@ interface CVBulkDeleteDialogProps {
 
 /**
  * Confirmation before deleting the selected CVs: the count, up to five
- * names, and that their applications stay, without a CV.
+ * names, and that their applications stay, without a CV. While the delete
+ * runs its Delete button says so, with a spinner, and the dialog waits.
  */
 export const CVBulkDeleteDialog: React.FC<CVBulkDeleteDialogProps> = ({
   open,
@@ -323,8 +326,14 @@ export const CVBulkDeleteDialog: React.FC<CVBulkDeleteDialogProps> = ({
         <Button onClick={onCancel} disabled={running}>
           Cancel
         </Button>
-        <Button onClick={onConfirm} color="error" variant="contained" disabled={running}>
-          Delete
+        <Button
+          onClick={onConfirm}
+          color="error"
+          variant="contained"
+          disabled={running}
+          startIcon={running ? <CircularProgress size={16} color="inherit" /> : undefined}
+        >
+          {running ? "Deleting..." : "Delete"}
         </Button>
       </DialogActions>
     </Dialog>
