@@ -77,11 +77,14 @@ const EditableField: React.FC<EditableFieldProps> = ({
   };
 
   // Saved, cancelled or left: the focus goes back to the field's button, unless it moved on to something else.
+  // Focus on what holds the field is not elsewhere: a browser lets go of the focus of an input or a button
+  // disabled while it saves, and the page or a dialog's focus trap around the field takes it.
   useLayoutEffect(() => {
     if (isEditing || !editedRef.current) return;
     editedRef.current = false;
+    const button = buttonRef.current;
     const active = document.activeElement;
-    if (!active || active === document.body) buttonRef.current?.focus();
+    if (button && (!active || active.contains(button))) button.focus();
   }, [isEditing]);
 
   useEffect(() => {

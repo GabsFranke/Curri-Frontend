@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useRouter } from "next/navigation";
 import type { Application, ApplicationDetail } from "@/lib/api/applications";
 import { CvStatus, type CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
@@ -143,6 +143,23 @@ describe("ApplicationDrawer", () => {
     await waitFor(() => expect(onUpdate).toHaveBeenCalledWith("a1", { company_name: "Stripe Inc" }));
     await waitFor(() => expect(field("Company")).toBeInTheDocument());
     expect(field("Job title")).toHaveFocus();
+  });
+
+  it("gives the focus back from the drawer itself, which takes it while a field saves", async () => {
+    let finish: () => void = () => undefined;
+    const onUpdate = jest.fn(() => new Promise<Application>((resolve) => (finish = () => resolve(application))));
+    renderDrawer({ onUpdate });
+
+    fireEvent.click(within(drawer()).getByRole("button", { name: "Edit Source" }));
+    const source = within(drawer()).getByRole("textbox", { name: "Source" });
+    fireEvent.change(source, { target: { value: "Referral" } });
+    fireEvent.keyDown(source, { key: "Enter" });
+    // A browser lets go of the focus of the input disabled while it saves, and the drawer's focus trap takes it.
+    drawer().focus();
+    await act(async () => finish());
+
+    expect(onUpdate).toHaveBeenCalledWith("a1", { source: "Referral" });
+    expect(within(drawer()).getByRole("button", { name: "Edit Source" })).toHaveFocus();
   });
 
   it("saves what was typed when focus leaves the field", async () => {
