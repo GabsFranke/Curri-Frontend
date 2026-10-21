@@ -23,7 +23,7 @@ export interface FeedStackView {
   total: number;
   /**
    * The jobs loaded, in the stack's order: the ones the page holds, then the loaded batches (for a pinned
-   * stack the page no longer holds, its batches, or its jobs when it was pinned until the first one loads).
+   * stack the page no longer holds, its batches only, the first one seeded with the jobs it had).
    */
   items: FeedItem[];
   /** Position of the shown job in `items`. */
@@ -44,10 +44,10 @@ interface StackPosition {
 interface StackPin {
   /** That page (`FeedPage.page`). */
   page: number;
-  /** Its place there, among the page's stacks. */
-  cell: number;
+  /** Its place there: the keys of the stacks shown before it then, in order. */
+  after: string[];
   company: string;
-  /** Its loaded jobs and count then, but the job that left: shown off the page until its first batch loads. */
+  /** Its loaded jobs and count then, but the job that left: off the page, its first batch starts as them. */
   items: FeedItem[];
   total: number;
 }
@@ -105,17 +105,26 @@ export function stackBatchQuery(list: FeedQuery, stackKey: string, page: number)
  * The server puts a stack where its best job ranks, so once a job leaves a
  * stack from the list (`showInstead`: hidden, applied) a refetched page may
  * rank the stack further down, or on a later page. That stack is pinned: it
- * keeps its place on the page, showing the job that took the left one's
- * place, while the other stacks keep the server's order around it (a page
- * can then show more stacks than its limit). Off the page, its jobs come
- * from its batches, the first one asked at once so the patches and the
- * revalidations reach them, and until it loads from the jobs it had when it
- * was pinned. A pinned stack with no job left goes, as any stack; one whose
- * job comes back (Undo) shows in its place. Pins end for good with another
- * `list` or another page (back on it, the server's order shows) and on a
- * reload.
+ * keeps its place on the page, right after the closest of the stacks shown
+ * before it then that is still there (first when none is), showing the job
+ * that took the left one's place, while the other stacks keep the server's
+ * order around it. Off the page, its jobs come from its batches: the first
+ * one is asked at once, and starts in the cache as the jobs the stack shows
+ * until the server answers, so the patches and the revalidations reach them
+ * from the start. A pinned stack with no job left goes, as any stack; one
+ * whose job comes back (Undo) shows in its place. Pins end for good with
+ * another `list` or another page (back on it, the server's order shows) and
+ * on a reload; a page that is not current (`pageIsCurrent` false: the
+ * previous list's or page's, kept on screen while the next one loads) pins
+ * nothing.
+ *
+ * Accepted: a page can show more cards than its limit (one per pinned stack
+ * the server moved off it) while its range still reads "Showing 1 to 20";
+ * and while a scoring run goes on, an off-page pinned stack's jobs refresh
+ * only when the run ends, as every batch (`revalidateFeeds` leaves the
+ * batches out of the run's progress refreshes).
  */
-export function useFeedStacks(feed: FeedPage | undefined, list: FeedQuery) {
+export function useFeedStacks(feed: FeedPage | undefined, list: FeedQuery, pageIsCurrent = true) {
   const { mutate } = useSWRConfig();
   const listId = JSON.stringify(list);
   const pageShown = feed?.page;
@@ -151,12 +160,12 @@ export function useFeedStacks(feed: FeedPage | undefined, list: FeedQuery) {
     if (pinsEnded) setStored((current) => ({ ...current, pins: NO_PINS }));
   }, [pinsEnded]);
 
-  /** The pins of the page shown, by place. */
+  /** The pins of the page shown, in their order on it when pinned. */
   const pinned = useMemo(
     () =>
       Array.from(pins)
         .filter(([, pin]) => pin.page === pageShown)
-        .sort(([, a], [, b]) => a.cell - b.cell),
+        .sort(([, a], [, b]) => a.after.length - b.after.length),
     [pins, pageShown]
   );
 
@@ -243,15 +252,38 @@ export function useFeedStacks(feed: FeedPage | undefined, list: FeedQuery) {
       else if (entry) result.push(entry);
     }
     for (const [key, pin] of pinned) {
-      // Off the page: its first batch once loaded (patched like any feed page), its jobs as pinned until then.
+      // Off the page: its batches; its jobs as pinned only for the moment before its first batch (seeded with
+      // them below) is reported, so it never drops out.
       const first = batches.get(feedKey(stackBatchQuery(list, key, 1))[1])?.data;
       const entry = pinnedOnPage.has(key)
         ? pinnedOnPage.get(key)
         : entryOf(key, pin.company, first ? NO_ITEMS : pin.items, first?.total ?? pin.total, true);
-      if (entry) result.splice(Math.min(pin.cell, result.length), 0, entry);
+      if (!entry) continue;
+      let at = 0;
+      for (let before = pin.after.length - 1; before >= 0; before -= 1) {
+        const cell = result.findIndex((candidate) => candidate.view.key === pin.after[before]);
+        if (cell !== -1) {
+          at = cell + 1;
+          break;
+        }
+      }
+      result.splice(at, 0, entry);
     }
     return result;
   }, [feed, list, positions, pages, batches, pinned]);
+
+  // A pinned stack off the page has its first batch start in the cache as the jobs it shows (a batch already
+  // cached is kept), so the patches reach them before the server answers; its loader, mounted next, asks.
+  useEffect(() => {
+    for (const entry of entries ?? []) {
+      if (!entry.offPage || entry.pages > 0) continue;
+      const { key, items, total } = entry.view;
+      const seed: FeedPage = { items, total, page: 1, limit: STACK_BATCH_SIZE, hasMore: items.length < total };
+      void mutate<FeedPage>(feedKey(stackBatchQuery(list, key, 1)), (cached) => cached ?? seed, {
+        revalidate: false,
+      });
+    }
+  }, [entries, list, mutate]);
 
   // A stack showing the second-to-last of its loaded jobs asks for the next batch (once per batch), and a
   // pinned stack off the page for its first one at once.
@@ -308,9 +340,9 @@ export function useFeedStacks(feed: FeedPage | undefined, list: FeedQuery) {
   /**
    * The stack that shows this job (it is leaving, e.g. hidden) shows the next
    * one instead, or the previous one at the end, and keeps showing it when
-   * the job comes back. It is pinned to its place on the page (see above).
-   * Returns that stack's key and its place on the page, and whether it keeps
-   * a job; null when no stack shows the job.
+   * the job comes back. On a current page it is pinned to its place there
+   * (see above). Returns that stack's key and its place on the page, and
+   * whether it keeps a job; null when no stack shows the job.
    */
   const showInstead = useCallback(
     (postingId: string): { key: string; cell: number; keepsJobs: boolean } | null => {
@@ -321,7 +353,7 @@ export function useFeedStacks(feed: FeedPage | undefined, list: FeedQuery) {
       const other = items[index + 1] ?? items[index - 1];
       const pin: StackPin = {
         page: feed.page,
-        cell,
+        after: entries.slice(0, cell).map((entry) => entry.view.key),
         company,
         items: items.filter((item) => item.postingId !== postingId),
         total: total - 1,
@@ -331,11 +363,11 @@ export function useFeedStacks(feed: FeedPage | undefined, list: FeedQuery) {
         positions: other
           ? new Map(state.positions).set(key, { postingId: other.postingId, index: nextIndex })
           : state.positions,
-        pins: new Map(state.pins).set(key, pin),
+        pins: pageIsCurrent ? new Map(state.pins).set(key, pin) : state.pins,
       }));
       return { key, cell, keepsJobs: Boolean(other) };
     },
-    [feed, entries, update]
+    [feed, pageIsCurrent, entries, update]
   );
 
   const stacks = useMemo(() => entries?.map((entry) => entry.view) ?? null, [entries]);

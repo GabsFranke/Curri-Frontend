@@ -40,7 +40,8 @@ export function useJobsResults(
   );
   /** Names the list in each stack's `shownKey`: a › press made in another list never moves this one. */
   const stackListId = useMemo(() => JSON.stringify(stackList), [stackList]);
-  const feedStacks = useFeedStacks(feed.data, stackList);
+  // A page kept on screen while the next list or page loads is not current: it pins no stack.
+  const feedStacks = useFeedStacks(feed.data, stackList, feed.dataIsCurrent);
   const { stacks, showInstead } = feedStacks;
   /** Every job loaded: the page's, and the batches its stacks loaded. */
   const items = feedStacks.items;

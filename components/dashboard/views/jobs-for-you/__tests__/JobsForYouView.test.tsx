@@ -4460,21 +4460,27 @@ describe("JobsForYouView: stacks by company", () => {
     const [acme1] = companyJobs(2, "Acme", 1, 1);
     const [globex1] = companyJobs(3, "Globex", 1, 1);
 
+    interface RankedOptions {
+      limit?: number;
+      batchGate?: Promise<void>;
+      hold?: (query: FeedQuery) => Promise<void> | undefined;
+    }
+
     /**
      * The server, ranking as the real one does: `ranked` is every job of the
-     * list in feed order, and a stack sits where its best job not hidden
-     * ranks, `limit` stacks a page, each holding its first 5 jobs. Its counts
-     * say how many jobs are hidden, so the Hidden tab shows when a page read
-     * again has landed. A stack's batch waits for `batchGate`.
+     * list in feed order, and a stack sits where its best job not hidden nor
+     * applied to ranks, `limit` stacks a page, each holding its first 5 jobs.
+     * Its counts say how many jobs are hidden and applied to, so the Hidden
+     * and Applied tabs show when a page read again has landed. A stack's
+     * batch waits for `batchGate`, and a page for what `hold` gives for its
+     * query.
      */
-    const serveRanked = (
-      ranked: FeedItem[],
-      { limit = 20, batchGate }: { limit?: number; batchGate?: Promise<void> } = {}
-    ) => {
+    const serveRanked = (ranked: FeedItem[], { limit = 20, batchGate, hold }: RankedOptions = {}) => {
       const hidden = new Set<string>();
+      const applied = new Set<string>();
       const stacks = () => {
         const byKey = new Map<string, StackFixture>();
-        for (const item of ranked.filter((job) => !hidden.has(job.postingId))) {
+        for (const item of ranked.filter((job) => !hidden.has(job.postingId) && !applied.has(job.postingId))) {
           const key = item.job.company.toLowerCase();
           const stack = byKey.get(key) ?? { key, company: item.job.company, jobs: [] };
           stack.jobs.push(item);
@@ -4488,15 +4494,16 @@ describe("JobsForYouView: stacks by company", () => {
           return stackBatch(stacks().find((stack) => stack.key === query.stackKey)?.jobs ?? [], query.page ?? 1);
         }
         if (!query?.stack) return makeFeed([]);
+        await hold?.(query);
         const all = stacks();
         const page = query.page ?? 1;
         return stackedPage(all.slice((page - 1) * limit, page * limit), {
-          total: ranked.length - hidden.size,
+          total: all.reduce((sum, stack) => sum + stack.jobs.length, 0),
           stackTotal: all.length,
           page,
           limit,
           hasMore: page * limit < all.length,
-          counts: { new: 0, saved: 0, applied: 0, hidden: hidden.size },
+          counts: { new: 0, saved: 0, applied: applied.size, hidden: hidden.size },
         });
       });
       api.hidePosting.mockImplementation(async (postingId) => {
@@ -4507,12 +4514,21 @@ describe("JobsForYouView: stacks by company", () => {
         hidden.delete(postingId);
         return { postingId, state: makeState() };
       });
+      api.markApplied.mockImplementation(async (postingId) => {
+        applied.add(postingId);
+        return { postingId, state: makeState({ appliedAt: FOUND_AT }) };
+      });
+      // A new application marks its posting applied, as the server does.
+      mockCreateApplication.mockImplementation(async (request) => {
+        applied.add(request.posting_id as string);
+        return recordedApplication();
+      });
     };
     /** Mercado Libre's job 2 ranks below Acme: with its job 1 hidden, the server puts it after Acme. */
     const nextBelowAcme = () => serveRanked([ml[0], acme1, ml[1], ml[2]]);
     /** Two companies a page, and Mercado Libre's job 2 ranks last: with its job 1 hidden, it is on page 2. */
-    const nextOnPage2 = (batchGate?: Promise<void>) =>
-      serveRanked([ml[0], acme1, globex1, ml[1], ml[2]], { limit: 2, batchGate });
+    const nextOnPage2 = (options: Omit<RankedOptions, "limit"> = {}) =>
+      serveRanked([ml[0], acme1, globex1, ml[1], ml[2]], { limit: 2, ...options });
 
     /** The titles of the list's cards, in their order. */
     const cardTitles = () =>
@@ -4548,7 +4564,7 @@ describe("JobsForYouView: stacks by company", () => {
 
     it("stays in its cell when the server now ranks it on a later page, and its next hide shows the job after", async () => {
       const batch = deferred<void>();
-      nextOnPage2(batch.promise);
+      nextOnPage2({ batchGate: batch.promise });
       // The save stays on its way: only the patch can mark the job saved.
       api.savePosting.mockReturnValueOnce(new Promise(() => undefined));
       renderView();
@@ -4562,14 +4578,16 @@ describe("JobsForYouView: stacks by company", () => {
       expect(barOf("Mercado Libre")).toHaveAccessibleName("1 of 2 jobs at Mercado Libre");
       expect(hideButton("Mercado Libre job 2")).toHaveFocus();
 
-      // Its jobs come from its first batch, asked at once: a feed page, which the patches reach.
+      // Its jobs come from its first batch, asked at once and seeded with them meanwhile: a feed page, which
+      // the patches reach before the server answers.
       await waitFor(() =>
         expect(api.getFeed).toHaveBeenCalledWith({ view: "all", sort: "found", page: 1, limit: 20, stackKey: "mercado libre" })
       );
-      await act(async () => batch.resolve());
       const second = screen.getByRole("article", { name: "Mercado Libre job 2" });
       fireEvent.click(within(second).getByRole("button", { name: "Save job" }));
       expect(await within(second).findByText("Saved")).toBeInTheDocument();
+      await act(async () => batch.resolve());
+      expect(within(screen.getByRole("article", { name: "Mercado Libre job 2" })).getByText("Saved")).toBeInTheDocument();
 
       fireEvent.click(hideButton("Mercado Libre job 2"));
       await waitFor(() => expect(hideButton("Mercado Libre job 3")).toHaveFocus());
@@ -4651,6 +4669,87 @@ describe("JobsForYouView: stacks by company", () => {
       fireEvent.click(hideButton("Mercado Libre job 2"));
       await screen.findByRole("tab", { name: "Hidden (3)" });
       expect(cardTitles()).toEqual(["Globex job 1"]);
+    });
+
+    it("keeps two pinned stacks in their order, before the stacks after them, when a stack before them leaves", async () => {
+      const [initech1] = companyJobs(4, "Initech", 1, 1);
+      const acme = companyJobs(2, "Acme", 1, 2);
+      const [hooli1] = companyJobs(5, "Hooli", 1, 1);
+      // Mercado Libre's and Acme's jobs 2 rank last.
+      serveRanked([initech1, ml[0], acme[0], globex1, hooli1, ml[1], acme[1]]);
+      renderView();
+
+      await screen.findByRole("article", { name: "Initech job 1" });
+      expect(cardTitles()).toEqual(["Initech job 1", "Mercado Libre job 1", "Acme job 1", "Globex job 1", "Hooli job 1"]);
+      fireEvent.click(hideButton("Mercado Libre job 1"));
+      await screen.findByRole("tab", { name: "Hidden (1)" });
+      fireEvent.click(hideButton("Acme job 1"));
+      await screen.findByRole("tab", { name: "Hidden (2)" });
+      expect(cardTitles()).toEqual(["Initech job 1", "Mercado Libre job 2", "Acme job 2", "Globex job 1", "Hooli job 1"]);
+
+      // Initech, before both, goes: they move up together, and Globex stays after them.
+      fireEvent.click(hideButton("Initech job 1"));
+      await screen.findByRole("tab", { name: "Hidden (3)" });
+      expect(cardTitles()).toEqual(["Mercado Libre job 2", "Acme job 2", "Globex job 1", "Hooli job 1"]);
+    });
+
+    it("keeps its cell when its first job is marked applied from its card", async () => {
+      nextBelowAcme();
+      renderView();
+
+      const first = await screen.findByRole("article", { name: "Mercado Libre job 1" });
+      fireEvent.click(within(first).getByRole("button", { name: "Mark as applied" }));
+      fireEvent.click(await within(first).findByRole("button", { name: "Yes, I applied" }));
+      await waitFor(() =>
+        expect(
+          within(screen.getByRole("article", { name: "Mercado Libre job 2" })).getByRole("button", { name: "Mark as applied" })
+        ).toHaveFocus()
+      );
+      expect(mockCreateApplication).toHaveBeenCalledWith(expect.objectContaining({ posting_id: ml[0].postingId }));
+
+      // The page read again puts Mercado Libre after Acme: it stays first.
+      await screen.findByRole("tab", { name: "Applied (1)" });
+      expect(cardTitles()).toEqual(["Mercado Libre job 2", "Acme job 1"]);
+      expect(barOf("Mercado Libre")).toHaveAccessibleName("1 of 2 jobs at Mercado Libre");
+    });
+
+    it("keeps the page as it is, its pinned stack included, while page 2 loads", async () => {
+      const secondPage = deferred<void>();
+      nextOnPage2({ hold: (query) => (query.page === 2 ? secondPage.promise : undefined) });
+      renderView();
+
+      await hideFirstJob();
+      expect(cardTitles()).toEqual(["Mercado Libre job 2", "Acme job 1", "Globex job 1"]);
+
+      fireEvent.click(screen.getByRole("button", { name: "Go to page 2" }));
+      await waitFor(() => expect(api.getFeed).toHaveBeenCalledWith({ view: "all", sort: "found", page: 2, stack: true }));
+      // Page 1 stays on screen until page 2 comes, and nothing on it moves meanwhile.
+      expect(cardTitles()).toEqual(["Mercado Libre job 2", "Acme job 1", "Globex job 1"]);
+
+      await act(async () => secondPage.resolve());
+      await waitFor(() => expect(cardTitles()).toEqual(["Mercado Libre job 2"]));
+      expect(screen.getByText("Showing 3 to 3 of 3 companies")).toBeInTheDocument();
+    });
+
+    it("pins nothing from the previous list's page, kept on screen while another sort loads", async () => {
+      const posted = deferred<void>();
+      nextOnPage2({ hold: (query) => (query.sort === "posted" ? posted.promise : undefined) });
+      renderView();
+
+      await screen.findByRole("article", { name: "Mercado Libre job 1" });
+      fireEvent.click(screen.getByRole("button", { name: "Sort: Recently found" }));
+      fireEvent.click(screen.getByRole("menuitemradio", { name: "Recently posted" }));
+      await waitFor(() => expect(api.getFeed).toHaveBeenCalledWith({ view: "all", sort: "posted", page: 1, stack: true }));
+      // The "Recently found" page is still on screen: its card hides as any, showing the next job.
+      const first = await screen.findByRole("article", { name: "Mercado Libre job 1" });
+      fireEvent.click(await within(first).findByRole("button", { name: "Not interested" }));
+      expect(await screen.findByRole("article", { name: "Mercado Libre job 2" })).toBeInTheDocument();
+      await waitFor(() => expect(api.hidePosting).toHaveBeenCalledWith(ml[0].postingId));
+
+      // The "Recently posted" page comes in the server's order: Mercado Libre is on its page 2.
+      await act(async () => posted.resolve());
+      await screen.findByRole("tab", { name: "Hidden (1)" });
+      expect(cardTitles()).toEqual(["Acme job 1", "Globex job 1"]);
     });
   });
 
