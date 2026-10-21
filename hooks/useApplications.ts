@@ -206,7 +206,7 @@ export function useApplications() {
       const postingId = request.posting_id;
       let created: Application;
       try {
-        created = await createApplication(request);
+        created = (await createApplication(request)).application;
       } catch (error) {
         if (postingId) void mutate();
         throw error;

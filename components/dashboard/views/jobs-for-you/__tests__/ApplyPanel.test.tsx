@@ -49,8 +49,18 @@ const mockMarkApplied = markApplied as jest.MockedFunction<typeof markApplied>;
 const mockCreateApplication = createApplication as jest.MockedFunction<typeof createApplication>;
 const mockUpdateApplication = updateApplication as jest.MockedFunction<typeof updateApplication>;
 
-/** The application as the server answers it, sent with that CV (or none). */
-const recorded = (cvId: string | null) => ({ id: "app-1", cv_metadata_id: cvId }) as never;
+/** When the server made the application, and so marked the job applied. */
+const CREATED_AT = "2026-10-20T12:00:00.000Z";
+
+/**
+ * `POST /applications` as the server answers it: a new application (201)
+ * sent with that CV (or none), or with `created` false the one the posting
+ * had (200).
+ */
+const recorded = (cvId: string | null, created = true) => ({
+  application: { id: "app-1", cv_metadata_id: cvId, created_at: CREATED_AT } as never,
+  created,
+});
 const mockFetcherCvs = fetcherCvs as jest.MockedFunction<typeof fetcherCvs>;
 
 const FOUND_AT = "2026-10-01T00:00:00.000Z";
@@ -152,10 +162,9 @@ describe("ApplyPanel", () => {
     await waitFor(() => expect(mockFetcherCvs).toHaveBeenCalled());
   });
 
-  it("records the job's application with the chosen CV, marks the job applied, then says so and closes", async () => {
+  it("records the job's application with the chosen CV, which marks the job applied, then says so and closes", async () => {
     mockFetcherCvs.mockResolvedValue([cvRow("cv-1", "Main CV"), cvRow("cv-2", "Globex CV", "https://jobs.example.com/1")] as never);
     mockCreateApplication.mockResolvedValue(recorded("cv-1"));
-    mockMarkApplied.mockResolvedValue({ postingId: "posting-1", state: APPLIED_STATE });
     const { item, onApplied, onClose } = renderPanel();
 
     const select = await sentWith();
@@ -173,13 +182,28 @@ describe("ApplyPanel", () => {
       status: "APPLIED",
       cv_id: "cv-1",
     });
-    expect(mockMarkApplied).toHaveBeenCalledWith("posting-1");
-    expect(mockCreateApplication.mock.invocationCallOrder[0]).toBeLessThan(mockMarkApplied.mock.invocationCallOrder[0]);
-    expect(onApplied).toHaveBeenCalledWith(item, APPLIED_STATE);
+    // The new application marked the job applied on the server: no second request.
+    expect(mockMarkApplied).not.toHaveBeenCalled();
+    expect(onApplied).toHaveBeenCalledWith(item, { ...item.state, appliedAt: CREATED_AT });
     expect(mockShowSnackbar).not.toHaveBeenCalled();
     // The confirmation shows for a moment before the panel closes.
     expect(onClose).not.toHaveBeenCalled();
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1), { timeout: APPLIED_NOTICE_MS + 1500 });
+  });
+
+  it("marks the job applied once the server answers with the application the posting had", async () => {
+    mockFetcherCvs.mockResolvedValue([cvRow("cv-1", "Main CV", "https://jobs.example.com/1")] as never);
+    mockCreateApplication.mockResolvedValue(recorded("cv-1", false));
+    mockMarkApplied.mockResolvedValue({ postingId: "posting-1", state: APPLIED_STATE });
+    const { item, onApplied } = renderPanel();
+
+    await waitFor(async () => expect(await sentWith()).toHaveTextContent("Main CV"));
+    fireEvent.click(yes());
+
+    expect(await screen.findByText("Marked as applied")).toBeInTheDocument();
+    expect(mockMarkApplied).toHaveBeenCalledWith("posting-1");
+    expect(mockCreateApplication.mock.invocationCallOrder[0]).toBeLessThan(mockMarkApplied.mock.invocationCallOrder[0]);
+    expect(onApplied).toHaveBeenCalledWith(item, APPLIED_STATE);
   });
 
   it("preselects the CV tailored for this job over one that only links its URL", async () => {
@@ -196,7 +220,6 @@ describe("ApplyPanel", () => {
   it("defaults to No CV without a preferred CV, and then records the application without one", async () => {
     mockFetcherCvs.mockResolvedValue([cvRow("cv-1", "Main CV")] as never);
     mockCreateApplication.mockResolvedValue(recorded(null));
-    mockMarkApplied.mockResolvedValue({ postingId: "posting-1", state: APPLIED_STATE });
     const { onApplied } = renderPanel();
 
     const select = await sentWith();
@@ -211,13 +234,13 @@ describe("ApplyPanel", () => {
     fireEvent.click(yes());
     expect(await screen.findByText("Marked as applied")).toBeInTheDocument();
     expect(mockCreateApplication).toHaveBeenCalledWith({ posting_id: "posting-1", application_date: TODAY, status: "APPLIED" });
-    expect(mockMarkApplied).toHaveBeenCalledTimes(1);
+    expect(mockMarkApplied).not.toHaveBeenCalled();
     expect(onApplied).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps the application when marking applied fails, and a retry only marks the job", async () => {
+  it("keeps the posting's application when marking applied fails, and a retry only marks the job", async () => {
     mockFetcherCvs.mockResolvedValue([cvRow("cv-1", "Main CV", "https://jobs.example.com/1")] as never);
-    mockCreateApplication.mockResolvedValue(recorded("cv-1"));
+    mockCreateApplication.mockResolvedValue(recorded("cv-1", false));
     mockMarkApplied
       .mockRejectedValueOnce(apiError(500, "Server error"))
       .mockResolvedValueOnce({ postingId: "posting-1", state: APPLIED_STATE });
@@ -262,7 +285,8 @@ describe("ApplyPanel", () => {
   });
 
   it("records the application without a CV when the user has none, and a retry after a failed mark only marks the job", async () => {
-    mockCreateApplication.mockResolvedValue(recorded(null));
+    // The posting had its application already: the panel marks the job itself.
+    mockCreateApplication.mockResolvedValue(recorded(null, false));
     mockMarkApplied
       .mockRejectedValueOnce(apiError(500, "Server error"))
       .mockResolvedValueOnce({ postingId: "posting-1", state: APPLIED_STATE });
@@ -306,7 +330,6 @@ describe("ApplyPanel", () => {
     mockFetcherCvs.mockResolvedValue([cvRow("cv-1", "Main CV", "https://jobs.example.com/1")] as never);
     let finish: () => void = () => undefined;
     mockCreateApplication.mockReturnValue(new Promise((resolve) => (finish = () => resolve(recorded("cv-1")))));
-    mockMarkApplied.mockResolvedValue({ postingId: "posting-1", state: APPLIED_STATE });
     const { onClose, onOuterKeyDown } = renderPanel();
 
     await waitFor(async () => expect(await sentWith()).toHaveTextContent("Main CV"));
@@ -326,7 +349,8 @@ describe("ApplyPanel", () => {
 
   it("reloads the CV list after recording an application, keeping the list on screen meanwhile", async () => {
     mockFetcherCvs.mockResolvedValue([cvRow("cv-1", "Main CV", "https://jobs.example.com/1")] as never);
-    mockCreateApplication.mockResolvedValue(recorded("cv-1"));
+    // The question stays on screen: the posting's application was there, and marking its job fails.
+    mockCreateApplication.mockResolvedValue(recorded("cv-1", false));
     mockMarkApplied.mockRejectedValue(apiError(500, "Server error"));
     renderPanel();
 
@@ -341,7 +365,6 @@ describe("ApplyPanel", () => {
   it("reloads the applications and the saved jobs after recording an application", async () => {
     mockFetcherCvs.mockResolvedValue([cvRow("cv-1", "Main CV", "https://jobs.example.com/1")] as never);
     mockCreateApplication.mockResolvedValue(recorded("cv-1"));
-    mockMarkApplied.mockResolvedValue({ postingId: "posting-1", state: APPLIED_STATE });
     const loadApplications = jest.fn().mockResolvedValue([]);
     const loadSaved = jest.fn().mockResolvedValue([]);
     const ApplicationsList = () => {
@@ -367,8 +390,8 @@ describe("ApplyPanel", () => {
   it("moves the posting's application the server already had to the CV chosen here, and keeps that CV", async () => {
     mockFetcherCvs.mockResolvedValue([cvRow("cv-1", "Main CV", "https://jobs.example.com/1"), cvRow("cv-2", "Other CV")] as never);
     // The posting's application was there already, sent with another CV.
-    mockCreateApplication.mockResolvedValue(recorded("cv-2"));
-    mockUpdateApplication.mockResolvedValue(recorded("cv-1"));
+    mockCreateApplication.mockResolvedValue(recorded("cv-2", false));
+    mockUpdateApplication.mockResolvedValue(recorded("cv-1").application);
     mockMarkApplied.mockRejectedValue(apiError(500, "Server error"));
     const onTracked = jest.fn();
     renderPanel({ onTracked });
@@ -384,7 +407,7 @@ describe("ApplyPanel", () => {
 
   it("keeps the CV of the posting's application the server already had when No CV is chosen", async () => {
     mockFetcherCvs.mockResolvedValue([cvRow("cv-1", "Main CV"), cvRow("cv-2", "Other CV")] as never);
-    mockCreateApplication.mockResolvedValue(recorded("cv-2"));
+    mockCreateApplication.mockResolvedValue(recorded("cv-2", false));
     mockMarkApplied.mockRejectedValue(apiError(500, "Server error"));
     const onTracked = jest.fn();
     renderPanel({ onTracked });
@@ -401,7 +424,7 @@ describe("ApplyPanel", () => {
 
   it("keeps the application as the server has it when switching its CV fails, still marks the job, and says so", async () => {
     mockFetcherCvs.mockResolvedValue([cvRow("cv-1", "Main CV", "https://jobs.example.com/1"), cvRow("cv-2", "Other CV")] as never);
-    mockCreateApplication.mockResolvedValue(recorded("cv-2"));
+    mockCreateApplication.mockResolvedValue(recorded("cv-2", false));
     mockUpdateApplication.mockRejectedValue(apiError(500, "Server error"));
     mockMarkApplied.mockResolvedValue({ postingId: "posting-1", state: APPLIED_STATE });
     const onTracked = jest.fn();
@@ -424,7 +447,7 @@ describe("ApplyPanel", () => {
 
   it("says no CV when the application it could not switch had none", async () => {
     mockFetcherCvs.mockResolvedValue([cvRow("cv-1", "Main CV", "https://jobs.example.com/1")] as never);
-    mockCreateApplication.mockResolvedValue(recorded(null));
+    mockCreateApplication.mockResolvedValue(recorded(null, false));
     mockUpdateApplication.mockRejectedValue(apiError(500, "Server error"));
     mockMarkApplied.mockResolvedValue({ postingId: "posting-1", state: APPLIED_STATE });
     renderPanel();
@@ -441,7 +464,6 @@ describe("ApplyPanel", () => {
 
   it("leaves the feeds to the caller when the job is marked applied", async () => {
     mockCreateApplication.mockResolvedValue(recorded(null));
-    mockMarkApplied.mockResolvedValue({ postingId: "posting-1", state: APPLIED_STATE });
     const loadFeed = jest.fn().mockResolvedValue({ items: [], total: 0 });
     const Feed = () => {
       useSWR(["jobs-feed", "{}"], loadFeed);
@@ -463,12 +485,16 @@ describe("ApplyPanel", () => {
     expect(loadFeed).toHaveBeenCalledTimes(1);
   });
 
-  it("loads the Jobs For You feeds again once the application is recorded, even when marking the job fails", async () => {
-    mockCreateApplication.mockResolvedValue(recorded(null));
+  it("loads the Jobs For You feeds and the job's details again when marking fails after the application was recorded", async () => {
+    mockCreateApplication.mockResolvedValue(recorded(null, false));
     mockMarkApplied.mockRejectedValue(apiError(500, "Server error"));
     const loadFeed = jest.fn().mockResolvedValue({ items: [], total: 0 });
+    const loadDetail = jest.fn().mockResolvedValue(makeItem());
+    const loadOtherDetail = jest.fn().mockResolvedValue(makeItem());
     const Feed = () => {
       useSWR(["jobs-feed", "{}"], loadFeed);
+      useSWR(["jobs-posting", "posting-1"], loadDetail);
+      useSWR(["jobs-posting", "posting-2"], loadOtherDetail);
       return null;
     };
     render(
@@ -484,6 +510,8 @@ describe("ApplyPanel", () => {
 
     expect(await within(panel()).findByRole("alert")).toHaveTextContent("Could not mark this job as applied. Please try again.");
     await waitFor(() => expect(loadFeed).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(loadDetail).toHaveBeenCalledTimes(2));
+    expect(loadOtherDetail).toHaveBeenCalledTimes(1);
   });
 
   it("closes on Escape without letting it reach the drawer around it, and on its close button", () => {
@@ -513,7 +541,6 @@ describe("ApplyPanel", () => {
     let failCvs: (error: unknown) => void = () => undefined;
     mockFetcherCvs.mockReturnValue(new Promise((_resolve, reject) => (failCvs = reject)));
     mockCreateApplication.mockResolvedValue(recorded(null));
-    mockMarkApplied.mockResolvedValue({ postingId: "posting-1", state: APPLIED_STATE });
     renderPanel();
 
     expect(within(panel()).getByText("Loading your CVs...")).toBeInTheDocument();
@@ -546,7 +573,7 @@ describe("ApplyPanel", () => {
 
   it("reports the CV it recorded the application on, and with a recorded one only marks the job", async () => {
     mockFetcherCvs.mockResolvedValue([cvRow("cv-1", "Main CV", "https://jobs.example.com/1")] as never);
-    mockCreateApplication.mockResolvedValue(recorded("cv-1"));
+    mockCreateApplication.mockResolvedValue(recorded("cv-1", false));
     mockMarkApplied.mockRejectedValue(apiError(500, "Server error"));
     const onTracked = jest.fn();
     const first = renderPanel({ onTracked });

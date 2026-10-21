@@ -108,6 +108,13 @@ export const getApplication = async (
   return response.data;
 };
 
+/** `POST /applications` answered: the application, and whether this request made it. */
+export interface CreateApplicationResult {
+  application: Application;
+  /** Made now (201); false for the application the posting already had (200). */
+  created: boolean;
+}
+
 /**
  * Records the first event and the stage too; with a CV, raises its
  * `application_count`. With `posting_id` it also marks the job applied, and
@@ -116,9 +123,9 @@ export const getApplication = async (
  */
 export const createApplication = async (
   data: CreateApplicationRequest
-): Promise<Application> => {
+): Promise<CreateApplicationResult> => {
   const response = await axiosInstance.post(APPLICATIONS_API, data);
-  return response.data;
+  return { application: response.data, created: response.status === 201 };
 };
 
 /** A status change records an event and the new stage; a CV change moves the CVs' counts. */

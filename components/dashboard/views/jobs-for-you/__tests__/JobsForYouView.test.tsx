@@ -132,6 +132,16 @@ const makeState = (overrides: Partial<JobState> = {}): JobState => ({
   ...overrides,
 });
 
+/**
+ * `POST /applications` as the server answers it: a new application (201),
+ * which marked its job applied, sent with that CV (or none); or with
+ * `created` false the one the posting had (200).
+ */
+const recordedApplication = (cvId: string | null = null, created = true) => ({
+  application: { id: "app-1", cv_metadata_id: cvId, created_at: FOUND_AT } as never,
+  created,
+});
+
 const makeMatch = (overall: number): JobMatchScore => ({
   jobId: "ext-1",
   source: "fixture",
@@ -365,12 +375,15 @@ const itemA = () => makeItem(POSTING_A, 1);
 const itemB = () => makeItem(POSTING_B, 2);
 
 /**
- * Engineer 1 and 2 as the server lists them once marking applied flips
- * their state: All leaves out applied jobs, Applied lists only them, the
- * other views both. `undone()`: the last change was "Mark as not applied".
+ * Engineer 1 and 2 as the server lists them once marking applied (or
+ * recording the job's application) flips their state: All leaves out
+ * applied jobs, Applied lists only them, the other views both. A posting
+ * keeps its one application, sent with the CV it was first recorded with.
+ * `undone()`: the last change was "Mark as not applied".
  */
 const serveAppliedLeavingAll = () => {
   const applied = new Set<string>();
+  const applications = new Map<string, string | null>();
   let undone = false;
   const withState = (item: FeedItem): FeedItem =>
     applied.has(item.postingId) ? { ...item, state: { ...item.state, appliedAt: FOUND_AT } } : item;
@@ -391,6 +404,14 @@ const serveAppliedLeavingAll = () => {
     undone = true;
     return { postingId, state: makeState() };
   });
+  mockCreateApplication.mockImplementation(async (request) => {
+    const postingId = request.posting_id as string;
+    const created = !applications.has(postingId);
+    if (created) applications.set(postingId, request.cv_id ?? null);
+    applied.add(postingId);
+    undone = false;
+    return recordedApplication(applications.get(postingId), created);
+  });
   return { undone: () => undone };
 };
 
@@ -404,8 +425,8 @@ const mockBrowserLanguages = (languages: string[]) => {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  // The server's answer to a recorded application, without a CV unless a test says otherwise.
-  mockCreateApplication.mockResolvedValue({ id: "app-1", cv_metadata_id: null } as never);
+  // The server's answer to a new application, without a CV unless a test says otherwise.
+  mockCreateApplication.mockResolvedValue(recordedApplication());
   mockHistory = [""];
   window.localStorage.clear();
   openSpy = jest.spyOn(window, "open").mockReturnValue(null);
@@ -2540,7 +2561,7 @@ describe("JobsForYouView: inbox", () => {
     expect(api.startMatchRun).not.toHaveBeenCalled();
   });
 
-  it("Apply asks Did you apply? on the card; Yes, I applied without a CV records the application and marks the job once, and it leaves All with an Undo", async () => {
+  it("Apply asks Did you apply? on the card; Yes, I applied without a CV records the application, which marks the job, and it leaves All with an Undo", async () => {
     const { undone } = serveAppliedLeavingAll();
     renderView();
 
@@ -2558,8 +2579,8 @@ describe("JobsForYouView: inbox", () => {
       "[role='alert'], [role='status']"
     ) as HTMLElement;
     expect(screen.getByRole("article", { name: "Engineer 2" })).toBeInTheDocument();
-    expect(api.markApplied).toHaveBeenCalledTimes(1);
-    expect(api.markApplied).toHaveBeenCalledWith(POSTING_A);
+    // The new application marked the job applied on the server: no second request.
+    expect(api.markApplied).not.toHaveBeenCalled();
     expect(mockCreateApplication).toHaveBeenCalledTimes(1);
     expect(mockCreateApplication).toHaveBeenCalledWith({
       posting_id: POSTING_A,
@@ -2589,7 +2610,7 @@ describe("JobsForYouView: inbox", () => {
     expect(panel).toHaveFocus();
     fireEvent.click(await within(panel).findByRole("button", { name: "Yes, I applied" }));
     expect(await screen.findByText('Marked "Engineer 1" as applied')).toBeInTheDocument();
-    expect(api.markApplied).toHaveBeenCalledWith(POSTING_A);
+    expect(mockCreateApplication).toHaveBeenCalledWith(expect.objectContaining({ posting_id: POSTING_A }));
     view.unmount();
 
     renderView("view=applied");
@@ -2619,12 +2640,16 @@ describe("JobsForYouView: inbox", () => {
 describe("JobsForYouView: Apply and seen cards", () => {
   const panelOf = (container: HTMLElement) => within(container).queryByRole("group", { name: "Did you apply?" });
 
-  /** A CV linked to Engineer 1's URL (preselected), and a mark that fails once after the application is recorded. */
+  /**
+   * A CV linked to Engineer 1's URL (preselected), the application the
+   * posting had already (so the panel marks the job itself), and a mark
+   * that fails once.
+   */
   const failMarkAfterRecording = () => {
     mockFetcherCvs.mockResolvedValue([
       { id: "cv-1", auth0_user_id: "user-1", cv_name: "Main CV", job_post_url: "https://example.com/jobs/1", created_at: new Date("2026-01-01"), updated_at: new Date("2026-01-01") },
     ] as never);
-    mockCreateApplication.mockResolvedValue({ id: "app-1", cv_metadata_id: "cv-1" } as never);
+    mockCreateApplication.mockResolvedValue(recordedApplication("cv-1", false));
     api.markApplied
       .mockRejectedValueOnce(apiError(500, { statusCode: 500, message: "boom" }))
       .mockResolvedValue({ postingId: POSTING_A, state: makeState({ appliedAt: FOUND_AT }) });
@@ -2688,7 +2713,7 @@ describe("JobsForYouView: Apply and seen cards", () => {
     expect(within(toast).getByRole("button", { name: "Undo" })).toBeInTheDocument();
     expect(screen.getAllByText('Marked "Engineer 1" as applied')).toHaveLength(1);
     expect(mockShowSnackbar).not.toHaveBeenCalled();
-    expect(api.markApplied).toHaveBeenCalledTimes(1);
+    expect(api.markApplied).not.toHaveBeenCalled();
   });
 
   it("records no second application when a job seen in Applied and marked not applied is answered again", async () => {
@@ -2696,7 +2721,6 @@ describe("JobsForYouView: Apply and seen cards", () => {
     mockFetcherCvs.mockResolvedValue([
       { id: "cv-1", auth0_user_id: "user-1", cv_name: "Main CV", job_post_url: "https://example.com/jobs/1", created_at: new Date("2026-01-01"), updated_at: new Date("2026-01-01") },
     ] as never);
-    mockCreateApplication.mockResolvedValue({ id: "app-1", cv_metadata_id: "cv-1" } as never);
     renderView();
 
     const card = await screen.findByRole("article", { name: "Engineer 1" });
@@ -2719,7 +2743,8 @@ describe("JobsForYouView: Apply and seen cards", () => {
     const again = panelOf(back) as HTMLElement;
     expect(within(again).getByText("The application is tracked in Applications. Retry to mark this job as applied.")).toBeInTheDocument();
     fireEvent.click(within(again).getByRole("button", { name: "Yes, I applied" }));
-    await waitFor(() => expect(api.markApplied).toHaveBeenCalledTimes(2));
+    // Only the second answer marks the job: the first one's new application did.
+    await waitFor(() => expect(api.markApplied).toHaveBeenCalledTimes(1));
     expect(mockCreateApplication).toHaveBeenCalledTimes(1);
   });
 
@@ -2737,9 +2762,9 @@ describe("JobsForYouView: Apply and seen cards", () => {
         stackTotal: 1,
       });
     });
-    api.markApplied.mockImplementation(async (postingId) => {
-      applied.add(postingId);
-      return { postingId, state: makeState({ appliedAt: FOUND_AT }) };
+    mockCreateApplication.mockImplementation(async (request) => {
+      applied.add(request.posting_id as string);
+      return recordedApplication();
     });
     renderView();
 
@@ -2760,7 +2785,6 @@ describe("JobsForYouView: Apply and seen cards", () => {
         ? new Promise<FeedResponse>(() => undefined)
         : Promise.resolve(makeFeed([makeItem(POSTING_A, 1, saved), makeItem(POSTING_B, 2, saved)]))
     );
-    api.markApplied.mockResolvedValue({ postingId: POSTING_A, state: makeState({ appliedAt: FOUND_AT }) });
     renderView("view=saved");
 
     const card = await screen.findByRole("article", { name: "Engineer 1" });
@@ -2775,14 +2799,14 @@ describe("JobsForYouView: Apply and seen cards", () => {
     expect(within(card).getByText("Applied")).toBeInTheDocument();
   });
 
-  /** Starts "Yes, I applied" on Engineer 1's card with a recording that waits, then opens the job's drawer (URL). */
+  /** Starts "Yes, I applied" on Engineer 1's card with a new application that waits, then opens the job's drawer (URL). */
   const startOnCardThenOpenDrawer = async () => {
     failMarkAfterRecording();
     api.markApplied.mockReset();
     api.markApplied.mockResolvedValue({ postingId: POSTING_A, state: makeState({ appliedAt: FOUND_AT }) });
     let finishRecording: () => void = () => undefined;
     mockCreateApplication.mockReturnValue(
-      new Promise((resolve) => (finishRecording = () => resolve({ id: "app-1", cv_metadata_id: "cv-1" } as never)))
+      new Promise((resolve) => (finishRecording = () => resolve(recordedApplication("cv-1"))))
     );
     api.getPosting.mockResolvedValue(itemA());
     renderView();
@@ -2809,7 +2833,7 @@ describe("JobsForYouView: Apply and seen cards", () => {
     await act(async () => finishRecording());
     expect(await within(drawer).findByText("Marked as applied")).toBeInTheDocument();
     expect(mockCreateApplication).toHaveBeenCalledTimes(1);
-    expect(api.markApplied).toHaveBeenCalledTimes(1);
+    expect(api.markApplied).not.toHaveBeenCalled();
   });
 
   it("adds no Marked as applied snackbar when the job's panel at the other placement confirms it", async () => {
@@ -2828,7 +2852,8 @@ describe("JobsForYouView: Apply and seen cards", () => {
         : Promise.resolve(makeFeed([makeItem(POSTING_A, 1, hidden), makeItem(POSTING_B, 2, hidden)]))
     );
     api.savePosting.mockReturnValue(new Promise(() => undefined));
-    // The answer carries the state from before the save.
+    // The posting had its application, so the panel marks the job; the answer carries the state from before the save.
+    mockCreateApplication.mockResolvedValue(recordedApplication(null, false));
     api.markApplied.mockResolvedValue({ postingId: POSTING_A, state: makeState({ hiddenAt: FOUND_AT, appliedAt: FOUND_AT }) });
     renderView("view=hidden");
 
@@ -2881,7 +2906,6 @@ describe("JobsForYouView: Apply and seen cards", () => {
   });
 
   it("adds no snackbar when the drawer closes over its own Marked as applied", async () => {
-    api.markApplied.mockResolvedValue({ postingId: POSTING_A, state: makeState({ appliedAt: FOUND_AT }) });
     api.getPosting.mockResolvedValue(itemA());
     renderView(`job=${POSTING_A}`);
 
@@ -2896,6 +2920,8 @@ describe("JobsForYouView: Apply and seen cards", () => {
   });
 
   it("says why Yes, I applied failed when the drawer closed while it ran", async () => {
+    // The posting had its application, so the panel marks the job.
+    mockCreateApplication.mockResolvedValue(recordedApplication(null, false));
     let failMark: (error: unknown) => void = () => undefined;
     api.markApplied.mockReturnValue(new Promise((_resolve, reject) => (failMark = reject)));
     api.getPosting.mockResolvedValue(itemA());
@@ -5114,9 +5140,9 @@ describe("JobsForYouView: stacks by company", () => {
         seen.add(postingId);
         return { postingId, state: makeState({ seenAt: FOUND_AT }) };
       });
-      api.markApplied.mockImplementation(async (postingId) => {
-        applied.add(postingId);
-        return { postingId, state: makeState({ seenAt: FOUND_AT, appliedAt: FOUND_AT }) };
+      mockCreateApplication.mockImplementation(async (request) => {
+        applied.add(request.posting_id as string);
+        return recordedApplication();
       });
       renderView("hideViewed=1");
 
@@ -5128,7 +5154,9 @@ describe("JobsForYouView: stacks by company", () => {
       fireEvent.click(within(drawer).getByRole("button", { name: "Apply" }));
       const panel = await within(drawer).findByRole("group", { name: "Did you apply?" });
       fireEvent.click(await within(panel).findByRole("button", { name: "Yes, I applied" }));
-      await waitFor(() => expect(api.markApplied).toHaveBeenCalledWith(stack.jobs[0].postingId));
+      await waitFor(() =>
+        expect(mockCreateApplication).toHaveBeenCalledWith(expect.objectContaining({ posting_id: stack.jobs[0].postingId }))
+      );
 
       // Applied: All lists it no more either, so it leaves the bar.
       await waitFor(() => expect(within(drawer).queryByRole("group", { name: /jobs at/ })).not.toBeInTheDocument());

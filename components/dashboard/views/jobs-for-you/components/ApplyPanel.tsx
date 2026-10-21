@@ -14,7 +14,7 @@ import { isCvListKey, useCvList } from "@/hooks/useCvList";
 import { APPLICATIONS_KEY } from "@/hooks/useApplications";
 import { SAVED_JOBS_KEY } from "@/hooks/useSavedJobs";
 import { useSnackbar } from "@/hooks/useSnackbar";
-import { revalidateFeeds } from "../hooks/useJobsFeed";
+import { revalidateJobMarks } from "../hooks/useJobsFeed";
 import type { FeedItem, JobState } from "@/types/jobs.types";
 import TailorCvDialog, {
   JOBS_SELECT_MENU_PROPS,
@@ -34,7 +34,11 @@ export interface ApplyPanelProps {
   variant?: "overlay" | "inline";
   /** Not yet, the close button, Escape, and the end of "Marked as applied". */
   onClose: () => void;
-  /** Called once the server recorded `applied` (with the returned state). It must not call `markApplied` again. */
+  /**
+   * Called once the server recorded `applied`, with the state it returned (or
+   * the item's, applied when the new application was made). It must not call
+   * `markApplied` again.
+   */
   onApplied?: (item: FeedItem, state: JobState) => void;
   /**
    * The CV this job's application was already recorded with ("" without
@@ -72,17 +76,18 @@ const MARK_FAILED = "Could not mark this job as applied. Please try again.";
  * (`POST /applications` with the posting: status APPLIED, applied today)
  * sent with the CV chosen under "Sent with" (preselected with
  * `getPreferredCvId`), or with none for "No CV", without CVs or when they
- * could not load; then it marks the job as applied. The server keeps one
- * application per posting and answers with the one it has: sent with
- * another CV than the one chosen, it is moved to that CV (with "No CV" it
- * keeps its own), and the panel keeps the CV the server has. When that move
- * fails the application stays as it is, the job is still marked applied and
- * a snackbar says so. When marking fails after the application was
- * recorded, a retry only marks the job, the panel says where the
- * application is, and the feeds load again (the job is applied on the
- * server). Errors show inline; success shows "Marked as applied" for
- * a moment, then the panel closes. Without CVs it offers "Tailor a CV for
- * this job".
+ * could not load. A new application marks the job applied on the server in
+ * the same request. The server keeps one application per posting and
+ * answers with the one it has: sent with another CV than the one chosen, it
+ * is moved to that CV (with "No CV" it keeps its own), the panel keeps the
+ * CV the server has, and it marks the job as applied. When that
+ * move fails the application stays as it is, the job is still marked
+ * applied and a snackbar says so. When marking fails after the application
+ * was recorded, a retry only marks the job, the panel says where the
+ * application is, and the feeds and the job's details load again (the job
+ * is applied on the server). Errors show inline; success shows "Marked as
+ * applied" for a moment, then the panel closes. Without CVs it offers
+ * "Tailor a CV for this job".
  *
  * Not modal: with `autoFocus` focus moves into the panel and Tab goes
  * through its controls; Escape, "Not yet" and the close button close it (the
@@ -165,9 +170,11 @@ export default function ApplyPanel({
     setError(null);
     let step: "track" | "mark" = "track";
     try {
+      // The job's state once it is applied, when the server already said it.
+      let appliedState: JobState | null = null;
       if (!tracked) {
         // The company, job title and URL come from the posting.
-        const created = await createApplication({
+        const { application, created } = await createApplication({
           posting_id: item.postingId,
           // Today, as a calendar day: the board shows the day an application names.
           application_date: format(new Date(), "yyyy-MM-dd"),
@@ -178,11 +185,11 @@ export default function ApplyPanel({
         // other open panels keep their CV list.
         void mutate(APPLICATIONS_KEY);
         void mutate(SAVED_JOBS_KEY);
-        let recordedCv = created.cv_metadata_id ?? "";
+        let recordedCv = application.cv_metadata_id ?? "";
         if (cvId && recordedCv !== cvId) {
           // The posting's application was there already, sent with another CV: now with this one.
           try {
-            const moved = await updateApplication(created.id, { cv_id: cvId });
+            const moved = await updateApplication(application.id, { cv_id: cvId });
             recordedCv = moved.cv_metadata_id ?? "";
             void mutate(APPLICATIONS_KEY);
           } catch {
@@ -196,15 +203,19 @@ export default function ApplyPanel({
         if (cvId) void mutate(isCvListKey);
         setRecordedCvId(recordedCv);
         onTracked?.(recordedCv);
+        // Made now, it marked the job applied in the same request (a first mark stays, as on the server).
+        if (created) appliedState = { ...item.state, appliedAt: item.state.appliedAt ?? application.created_at };
       }
-      step = "mark";
-      const { state } = await markApplied(item.postingId);
-      onApplied?.(item, state);
+      if (!appliedState) {
+        step = "mark";
+        appliedState = (await markApplied(item.postingId)).state;
+      }
+      onApplied?.(item, appliedState);
       setAppliedHere(true);
     } catch (err) {
-      // The recorded application marked the job applied on the server: the feeds catch up (once
-      // marking succeeds, the caller writes the answer into them).
-      if (step === "mark") void revalidateFeeds(mutate);
+      // The recorded application marked the job applied on the server: the feeds and its details
+      // catch up (once marking succeeds, the caller writes the answer into them).
+      if (step === "mark") revalidateJobMarks(mutate, [item.postingId]);
       const message = getJobsErrorMessage(err, step === "track" ? TRACK_FAILED : MARK_FAILED);
       setError(message);
       onError?.(message);

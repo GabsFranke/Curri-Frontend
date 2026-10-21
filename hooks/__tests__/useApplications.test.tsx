@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import useSWR, { SWRConfig } from "swr";
 import * as applicationsApi from "@/lib/api/applications";
 import { ApiError } from "@/lib/api/client";
-import type { Application, ApplicationDetail, SavedJob } from "@/lib/api/applications";
+import type { Application, ApplicationDetail, CreateApplicationResult, SavedJob } from "@/lib/api/applications";
 import { CV_LIST_KEY } from "@/hooks/useCvList";
 import { SAVED_JOBS_KEY } from "@/hooks/useSavedJobs";
 import {
@@ -507,7 +507,7 @@ describe("useApplications", () => {
     const existing = makeApplication();
     const created = makeApplication({ id: "a2", company_name: "Linear" });
     api.listApplications.mockResolvedValue([created, existing]);
-    api.createApplication.mockResolvedValue(created);
+    api.createApplication.mockResolvedValue({ application: created, created: true });
     const result = setup();
     await waitFor(() => expect(api.listApplications).toHaveBeenCalledTimes(1));
 
@@ -533,7 +533,7 @@ describe("useApplications", () => {
 
     noRefetch();
     const withoutCv = makeApplication({ id: "a2", cv_metadata_id: null, cv: null });
-    api.createApplication.mockResolvedValue(withoutCv);
+    api.createApplication.mockResolvedValue({ application: withoutCv, created: true });
     await act(async () => {
       await result.current.applications.create({ company_name: "Acme", application_date: "2026-10-20" });
     });
@@ -541,7 +541,7 @@ describe("useApplications", () => {
     expect(loadCvs).toHaveBeenCalledTimes(1);
 
     const withCv = makeApplication({ id: "a3" });
-    api.createApplication.mockResolvedValue(withCv);
+    api.createApplication.mockResolvedValue({ application: withCv, created: true });
     await act(async () => {
       await result.current.applications.create({ company_name: "Stripe", application_date: "2026-10-20", cv_id: "cv-1" });
     });
@@ -643,7 +643,7 @@ describe("useApplications with saved jobs", () => {
 
   it("shows a saved job's card in its new column at once, then the server's application in its place", async () => {
     const result = await load([makeApplication()]);
-    const request = deferred<Application>();
+    const request = deferred<CreateApplicationResult>();
     api.createApplication.mockReturnValue(request.promise);
 
     let made!: Promise<boolean>;
@@ -674,7 +674,7 @@ describe("useApplications with saved jobs", () => {
     expect(result.current.applications.applications.map((application) => application.id)).toEqual(["a1"]);
 
     await act(async () => {
-      request.resolve(fromPosting());
+      request.resolve({ application: fromPosting(), created: true });
       await expect(made).resolves.toBe(true);
     });
     expect(result.current.applications.pending).toEqual([]);
@@ -692,7 +692,7 @@ describe("useApplications with saved jobs", () => {
   it("moves the application the posting already had to where the saved job was dropped", async () => {
     const result = await load();
     // The server answers with the posting's application it has, in Interviewing.
-    api.createApplication.mockResolvedValue(fromPosting());
+    api.createApplication.mockResolvedValue({ application: fromPosting(), created: false });
     const moved = deferred<Application>();
     api.updateApplication.mockReturnValue(moved.promise);
 
@@ -712,7 +712,7 @@ describe("useApplications with saved jobs", () => {
 
   it("does not move a new application, made where it was dropped", async () => {
     const result = await load();
-    api.createApplication.mockResolvedValue(fromPosting());
+    api.createApplication.mockResolvedValue({ application: fromPosting(), created: true });
 
     await act(async () => {
       await result.current.applications.applyFromSaved(savedJob, "INTERVIEWING");
@@ -738,7 +738,7 @@ describe("useApplications with saved jobs", () => {
 
   it("drops a saved job's card as soon as the list has its application", async () => {
     const result = await load();
-    api.createApplication.mockReturnValue(new Promise<Application>(() => {}));
+    api.createApplication.mockReturnValue(new Promise<CreateApplicationResult>(() => {}));
     act(() => {
       void result.current.applications.applyFromSaved({ ...savedJob, tailored_cv_id: null }, "APPLIED");
     });
@@ -780,7 +780,7 @@ describe("useApplications with saved jobs", () => {
       void result.current.applications.moveApplication("a9", "OFFER");
     });
     // The server's copy, from before the move.
-    api.createApplication.mockResolvedValue(existing);
+    api.createApplication.mockResolvedValue({ application: existing, created: false });
 
     await act(async () => {
       await result.current.applications.create({ posting_id: "p1", application_date: "2026-10-20" });

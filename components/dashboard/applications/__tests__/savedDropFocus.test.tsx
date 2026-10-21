@@ -2,7 +2,7 @@ import React from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { SWRConfig } from "swr";
 import * as applicationsApi from "@/lib/api/applications";
-import type { Application, SavedJob } from "@/lib/api/applications";
+import type { Application, CreateApplicationResult, SavedJob } from "@/lib/api/applications";
 import ApplicationsView from "../../views/ApplicationsView";
 import { SAVED_COLLAPSED_KEY } from "../board/SavedColumn";
 
@@ -124,7 +124,7 @@ afterEach(() => {
 
 describe("focus after a saved job moved by keyboard", () => {
   it("is on its pending card, then on its application's card once the server made it", async () => {
-    const request = deferred<Application>();
+    const request = deferred<CreateApplicationResult>();
     api.createApplication.mockReturnValue(request.promise);
     renderPage();
 
@@ -135,7 +135,10 @@ describe("focus after a saved job moved by keyboard", () => {
     expect(document.activeElement).toBe(pending);
 
     await act(async () => {
-      request.resolve(makeApplication({ id: "a9", company_name: "Notion", posting_id: "p1", created_at: "2026-10-20T09:00:00.000Z" }));
+      request.resolve({
+        application: makeApplication({ id: "a9", company_name: "Notion", posting_id: "p1", created_at: "2026-10-20T09:00:00.000Z" }),
+        created: true,
+      });
       await request.promise;
     });
 
@@ -144,7 +147,7 @@ describe("focus after a saved job moved by keyboard", () => {
   });
 
   it("goes back to its card in Saved when the server could not make it", async () => {
-    const request = deferred<Application>();
+    const request = deferred<CreateApplicationResult>();
     api.createApplication.mockReturnValue(request.promise);
     renderPage();
 
