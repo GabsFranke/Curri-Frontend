@@ -191,6 +191,64 @@ describe("focus after a card's menu takes the card away", () => {
     expect(within(column(/^Interviewing/)).getByRole("button", { name: "Stripe" })).toHaveFocus();
   });
 
+  it("goes to the card that took its place when Move to takes it off a filtered board, then the one before it, then the heading", async () => {
+    const interviewing = (id: string, company_name: string, day: number) =>
+      makeApplication({
+        id,
+        company_name,
+        status: "INTERVIEWING",
+        stage: "INTERVIEWING",
+        application_date: `2026-10-${day}T00:00:00.000Z`,
+      });
+    api.listApplications.mockResolvedValue([
+      interviewing("a1", "Stripe", 18),
+      interviewing("a2", "Linear", 17),
+      interviewing("a3", "Figma", 16),
+    ]);
+    api.updateApplication.mockReturnValue(new Promise<Application>(() => {}));
+    renderPage();
+    // The chart's Interviewing node filters the board to the applications there.
+    fireEvent.click(await screen.findByRole("button", { name: /^Interviewing:/ }));
+
+    await pickInMenu("Linear", "Offer");
+    expect(within(column(/^Interviewing/)).getByRole("button", { name: "Figma" })).toHaveFocus();
+
+    await pickInMenu("Figma", "Offer");
+    expect(within(column(/^Interviewing/)).getByRole("button", { name: "Stripe" })).toHaveFocus();
+
+    await pickInMenu("Stripe", "Offer");
+    expect(screen.getByRole("heading", { level: 2, name: /^Interviewing/ })).toHaveFocus();
+    expect(api.updateApplication).toHaveBeenCalledTimes(3);
+  });
+
+  it("goes back with an application's card when its Move to fails", async () => {
+    let fail: (error: unknown) => void = () => undefined;
+    api.updateApplication.mockReturnValue(new Promise<Application>((_resolve, reject) => (fail = reject)));
+    renderPage();
+
+    await pickInMenu("Stripe", "Interviewing");
+    expect(within(column(/^Interviewing/)).getByRole("button", { name: "Stripe" })).toHaveFocus();
+
+    await act(async () => fail(new Error("500")));
+
+    await waitFor(() => expect(within(column(/^Applied/)).getByRole("button", { name: "Stripe" })).toHaveFocus());
+    expect(mockShowSnackbar).toHaveBeenCalledWith(expect.stringMatching(/^Could not move Stripe/), "error");
+  });
+
+  it("leaves the focus where it went when a Move to fails later", async () => {
+    let fail: (error: unknown) => void = () => undefined;
+    api.updateApplication.mockReturnValue(new Promise<Application>((_resolve, reject) => (fail = reject)));
+    renderPage();
+
+    await pickInMenu("Stripe", "Interviewing");
+    const toggle = screen.getByRole("button", { name: "Hide saved jobs" });
+    toggle.focus();
+    await act(async () => fail(new Error("500")));
+
+    await waitFor(() => expect(within(column(/^Applied/)).getByRole("button", { name: "Stripe" })).toBeInTheDocument());
+    expect(toggle).toHaveFocus();
+  });
+
   it("goes to the card's title too when Move to keeps it in Closed", async () => {
     api.listApplications.mockResolvedValue([makeApplication({ status: "REJECTED", stage: "INTERVIEWING" })]);
     api.updateApplication.mockReturnValue(new Promise<Application>(() => {}));

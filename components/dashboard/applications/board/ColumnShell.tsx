@@ -68,9 +68,22 @@ const ColumnShell = forwardRef<HTMLElement, ColumnShellProps>(function ColumnShe
       <Box sx={{ display: "flex", alignItems: "center", pr: action ? 0.5 : 0 }}>
         <Typography
           id={headingId}
+          // Focus can land here when the column's last card goes from under it.
+          tabIndex={-1}
           component="h2"
           variant="subtitle2"
-          sx={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 1, px: 1.5, pt: 1.25, pb: 1, fontWeight: 600 }}
+          sx={{
+            flex: 1,
+            minWidth: 0,
+            display: "flex",
+            alignItems: "center",
+            gap: 1,
+            px: 1.5,
+            pt: 1.25,
+            pb: 1,
+            fontWeight: 600,
+            outline: "none",
+          }}
         >
           {marker}
           {title}{" "}

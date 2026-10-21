@@ -97,7 +97,8 @@ const byAttribute = (root: HTMLElement, attribute: string, value: string) =>
 const columnDotColor = (column: BoardColumn) => (column.id === "CLOSED" ? "text.disabled" : statusDotColor(column.id));
 
 interface CardActions {
-  onMove: (id: string, status: ApplicationStatus) => void;
+  /** Moves an application; it may resolve to false when the move failed (its card goes back). */
+  onMove: (id: string, status: ApplicationStatus) => void | Promise<boolean>;
   onOpen: (id: string) => void;
   onDelete: (application: Application) => void;
 }
@@ -289,18 +290,31 @@ const NO_PENDING: Record<BoardColumnId, PendingApplication[]> = { APPLIED: [], I
  * nothing. Moved by keyboard or its menu, focus follows it: its pending
  * card, then its application's card, or back to it in Saved when that
  * failed. An application moved with its menu's Move to keeps focus on its
- * card in the new column; after a saved job's Remove from saved, focus goes
- * to the saved card after it (or before it), or to Saved's toggle when none
- * is left. Screen readers hear where a card is picked up, what it is over
- * and where it lands.
+ * card in the new column (when the board's filter leaves it out, on the
+ * card that took its place, the one before it or the column's heading; when
+ * the move failed, on the card back where it was); after a saved job's
+ * Remove from saved, focus goes to the saved card after it (or before it),
+ * or to Saved's toggle when none is left. Screen readers hear where a card
+ * is picked up, what it is over and where it lands.
  */
 export default function ApplicationsBoard({ applications, saved, onMove, onOpen, onDelete }: ApplicationsBoardProps) {
   const [dragged, setDragged] = useState<BoardDragData | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   /** The saved job focus follows (moved by keyboard or its menu), by posting id. */
   const [followed, setFollowed] = useState<string | null>(null);
-  /** The application moved with its card's Move to, and its new status: focus follows its card. */
-  const [movedFromMenu, setMovedFromMenu] = useState<{ id: string; status: ApplicationStatus } | null>(null);
+  /**
+   * The application moved with its card's Move to, the status focus waits for, and its card's
+   * column and place there when it was moved (`back`: the move failed and the card returns).
+   */
+  const [movedFromMenu, setMovedFromMenu] = useState<{
+    id: string;
+    status: ApplicationStatus;
+    column: BoardColumnId;
+    index: number;
+    back: boolean;
+  } | null>(null);
+  /** Where the focus went after a move from a menu: a failed move takes it back to the card only from there. */
+  const movedFocusRef = useRef<HTMLElement | null>(null);
   /** The saved job removed from its card's menu, and the saved job focus goes to then (null: it was the only one). */
   const [unsavedFromMenu, setUnsavedFromMenu] = useState<{ postingId: string; next: string | null } | null>(null);
   /** Where a card carried by keyboard is: the arrow keys move it, collisions follow it. */
@@ -321,10 +335,19 @@ export default function ApplicationsBoard({ applications, saved, onMove, onOpen,
     saved?.onApply(job, status);
   };
 
-  /** A card's Move to: its card goes to another column, and focus with it. */
+  /** A card's Move to: its card goes to another column, and focus with it (and back with it when the move fails). */
   const moveFromMenu = (id: string, status: ApplicationStatus) => {
-    setMovedFromMenu({ id, status });
-    onMove(id, status);
+    const from = applications.find((application) => application.id === id);
+    if (!from) {
+      void onMove(id, status);
+      return;
+    }
+    const column = columnOf(from.status);
+    const index = columns[column].indexOf(from);
+    setMovedFromMenu({ id, status, column, index, back: false });
+    void Promise.resolve(onMove(id, status)).then((moved) => {
+      if (moved === false) setMovedFromMenu({ id, status: from.status, column, index, back: true });
+    });
   };
 
   /** A saved card's Remove from saved: focus goes to the saved card after it, or before it. */
@@ -369,18 +392,35 @@ export default function ApplicationsBoard({ applications, saved, onMove, onOpen,
     target?.focus({ preventScroll: true });
   }, [followed, applications, savedPending, savedJobs]);
 
-  // A card's menu took its card from under focus: focus goes to the card in its new column, or to the
-  // saved card that takes a removed one's place (the first one, or Saved's toggle, without it). Never
-  // scrolling. In passive effects: a card that stays in its column (Rejected to Accepted) keeps its
-  // menu, whose closing focus trap takes focus back until then.
+  // A card's menu took its card from under focus: focus goes to the card in its new column (off the
+  // board, outside its filter: to the card that took its place in the old one, the one before it, or
+  // that column's heading), back to the card when its move failed, or to the saved card that takes a
+  // removed one's place (the first one, or Saved's toggle, without it). Never scrolling. In passive
+  // effects: a card that stays in its column (Rejected to Accepted) keeps its menu, whose closing
+  // focus trap takes focus back until then.
   useEffect(() => {
     const root = boardRef.current;
     if (!movedFromMenu || !root) return;
-    const { id, status } = movedFromMenu;
-    // Not in its new column yet.
-    if (applications.some((application) => application.id === id && application.status !== status)) return;
+    const { id, status, column, index, back } = movedFromMenu;
+    const application = applications.find((listed) => listed.id === id);
+    if (application && application.status !== status) {
+      // Not in its new column yet; or, after a failed move, it did not go back (a newer change stays).
+      if (back) setMovedFromMenu(null);
+      return;
+    }
     setMovedFromMenu(null);
-    byAttribute(root, CARD_ATTR, id)?.querySelector<HTMLElement>(`[${CARD_TITLE_ATTR}]`)?.focus({ preventScroll: true });
+    const active = document.activeElement;
+    const lost = !active || active === document.body || !active.isConnected;
+    // The focus moved on since the move: a failed one leaves it there.
+    if (back && !lost && active !== movedFocusRef.current) return;
+    const titleOf = (card: HTMLElement | undefined) => card?.querySelector<HTMLElement>(`[${CARD_TITLE_ATTR}]`);
+    const columnRoot = root.querySelector<HTMLElement>(`[data-board-column="${column}"]`);
+    const cards = Array.from(columnRoot?.querySelectorAll<HTMLElement>(`[${CARD_ATTR}]`) ?? []);
+    const target = application
+      ? titleOf(byAttribute(root, CARD_ATTR, id))
+      : (titleOf(cards[index] ?? cards[index - 1]) ?? columnRoot?.querySelector<HTMLElement>("h2"));
+    movedFocusRef.current = target ?? null;
+    target?.focus({ preventScroll: true });
   }, [movedFromMenu, applications]);
   useEffect(() => {
     const root = boardRef.current;
@@ -480,7 +520,7 @@ export default function ApplicationsBoard({ applications, saved, onMove, onOpen,
     setDragged(null);
     if (!data || !isDropTarget(over?.id)) return;
     if (!("savedJob" in data)) {
-      if (over.id !== data.application.status) onMove(data.application.id, over.id);
+      if (over.id !== data.application.status) void onMove(data.application.id, over.id);
     } else if (activatorEvent instanceof KeyboardEvent) {
       // Its card leaves Saved with focus on it: focus follows it.
       applySaved(data.savedJob, over.id);

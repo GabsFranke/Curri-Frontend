@@ -428,7 +428,7 @@ const ApplicationsView: React.FC = () => {
         ) : (
           <ApplicationsBoard
             applications={shown}
-            onMove={(id, status) => void moveApplication(id, status)}
+            onMove={moveApplication}
             onOpen={(id) => openFrom(id)}
             onDelete={askToDelete}
             saved={
