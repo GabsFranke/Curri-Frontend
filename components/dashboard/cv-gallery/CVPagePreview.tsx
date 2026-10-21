@@ -57,6 +57,9 @@ const CVPagePreview: React.FC<CVPagePreviewProps> = ({ cv, size = "tile", classN
           component="img"
           src={thumbnailUrl}
           alt=""
+          // The gallery holds every CV: the pages out of sight load when they come near.
+          loading="lazy"
+          decoding="async"
           sx={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top", display: "block" }}
         />
       ) : (
