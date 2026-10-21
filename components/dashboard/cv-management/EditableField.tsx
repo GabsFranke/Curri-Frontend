@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
-import { Box, TextField, Typography, IconButton, Tooltip } from "@mui/material";
+import React, { useState, useRef, useEffect, useId, useLayoutEffect } from "react";
+import { Box, ButtonBase, TextField, Typography, IconButton, Tooltip } from "@mui/material";
 import {
   Edit as EditIcon,
   Check as CheckIcon,
@@ -63,13 +63,26 @@ const EditableField: React.FC<EditableFieldProps> = ({
   const [editValue, setEditValue] = useState(value);
   const [isSaving, setIsSaving] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const valueId = useId();
   /** The field is open and nothing ended it yet: a blur after Enter or Escape does not save again. */
   const openRef = useRef(false);
+  /** The field was opened, so the end of the edit gives the focus back. */
+  const editedRef = useRef(false);
 
   const startEditing = () => {
     openRef.current = true;
+    editedRef.current = true;
     setIsEditing(true);
   };
+
+  // Saved, cancelled or left: the focus goes back to the field's button, unless it moved on to something else.
+  useLayoutEffect(() => {
+    if (isEditing || !editedRef.current) return;
+    editedRef.current = false;
+    const active = document.activeElement;
+    if (!active || active === document.body) buttonRef.current?.focus();
+  }, [isEditing]);
 
   useEffect(() => {
     setEditValue(value);
@@ -185,9 +198,7 @@ const EditableField: React.FC<EditableFieldProps> = ({
             placeholder={placeholder}
             disabled={isSaving}
             size="small"
-            slotProps={
-              hideLabel ? { htmlInput: { "aria-label": label } } : undefined
-            }
+            slotProps={{ htmlInput: { "aria-label": label } }}
             sx={{
               "& .MuiInputBase-root": {
                 bgcolor: "background.paper",
@@ -251,6 +262,7 @@ const EditableField: React.FC<EditableFieldProps> = ({
 
   const valueText = (
     <Typography
+      id={valueId}
       variant={variant}
       color={value ? "text.primary" : "text.disabled"}
       sx={{
@@ -288,6 +300,8 @@ const EditableField: React.FC<EditableFieldProps> = ({
         transition: "all 0.15s ease-in-out",
         cursor: "pointer",
         position: "relative",
+        // The field's button lies under the content and above this background.
+        isolation: "isolate",
         "&:hover": {
           bgcolor: "action.hover",
           "& .edit-icon": {
@@ -296,6 +310,9 @@ const EditableField: React.FC<EditableFieldProps> = ({
           "& .link-icon": {
             opacity: 1,
           },
+        },
+        "&:focus-within .edit-icon": {
+          opacity: 1,
         },
       }}
       onClick={startEditing}
@@ -359,6 +376,21 @@ const EditableField: React.FC<EditableFieldProps> = ({
           {valueText}
         </>
       )}
+      {/* The field's button for the keyboard and screen readers. It lies under the content, so long notes
+          still scroll, and its click (Enter or Space) reaches the box like a click anywhere on the field. */}
+      <ButtonBase
+        ref={buttonRef}
+        aria-label={`Edit ${label}`}
+        aria-describedby={valueId}
+        disableRipple
+        sx={{
+          position: "absolute",
+          inset: 0,
+          zIndex: -1,
+          borderRadius: "inherit",
+          "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 1 },
+        }}
+      />
     </Box>
   );
 };

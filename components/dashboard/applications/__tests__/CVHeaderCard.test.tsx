@@ -55,6 +55,7 @@ describe("CVHeaderCard", () => {
     expect(mockFetcher).toHaveBeenCalledWith("/api/v1/cvs/cv-1");
     // The name's label is hidden from sight only
     expect(screen.getByText("CV name")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit CV name" })).toHaveAccessibleDescription("Frontend CV");
     expect(screen.getByText("Draft")).toBeInTheDocument();
     expect(screen.getByText("Junior Frontend Developer at Talent Journey")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Open CV" }));

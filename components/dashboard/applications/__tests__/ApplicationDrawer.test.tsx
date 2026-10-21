@@ -110,6 +110,41 @@ describe("ApplicationDrawer", () => {
     await waitFor(() => expect(onUpdate).toHaveBeenLastCalledWith("a1", { notes: null }));
   });
 
+  it("edits each text field from the keyboard, and gives the focus back when the edit ends", async () => {
+    const { onUpdate } = renderDrawer();
+    const field = (label: string) => within(drawer()).getByRole("button", { name: `Edit ${label}` });
+
+    // Each field is a button of its own that Tab reaches, in the drawer's order, and says its value.
+    const labels = ["Company", "Job title", "Source", "Contact person", "Posting link", "Notes"];
+    expect(within(drawer()).getAllByRole("button", { name: /^Edit / })).toEqual(labels.map(field));
+    labels.forEach((label) => expect(field(label)).toHaveAttribute("tabindex", "0"));
+    expect(field("Job title")).toHaveAccessibleDescription("Frontend Engineer");
+
+    // A browser clicks a focused button on Enter or Space; jsdom leaves that step out.
+    field("Job title").focus();
+    fireEvent.click(field("Job title"));
+    const title = within(drawer()).getByRole("textbox", { name: "Job title" });
+    expect(title).toHaveFocus();
+    fireEvent.keyDown(title, { key: "Escape" });
+    expect(field("Job title")).toHaveFocus();
+
+    fireEvent.click(field("Source"));
+    const source = within(drawer()).getByRole("textbox", { name: "Source" });
+    fireEvent.change(source, { target: { value: "Referral" } });
+    fireEvent.keyDown(source, { key: "Enter" });
+    await waitFor(() => expect(field("Source")).toHaveFocus());
+    expect(onUpdate).toHaveBeenCalledWith("a1", { source: "Referral" });
+
+    // Left with Tab for the next field: the focus stays there.
+    jest.spyOn(document, "hasFocus").mockReturnValue(true);
+    fireEvent.click(field("Company"));
+    fireEvent.change(within(drawer()).getByRole("textbox", { name: "Company" }), { target: { value: "Stripe Inc" } });
+    field("Job title").focus();
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledWith("a1", { company_name: "Stripe Inc" }));
+    await waitFor(() => expect(field("Company")).toBeInTheDocument());
+    expect(field("Job title")).toHaveFocus();
+  });
+
   it("saves what was typed when focus leaves the field", async () => {
     const { onUpdate } = renderDrawer();
 
