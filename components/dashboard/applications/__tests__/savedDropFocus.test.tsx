@@ -191,6 +191,16 @@ describe("focus after a card's menu takes the card away", () => {
     expect(within(column(/^Interviewing/)).getByRole("button", { name: "Stripe" })).toHaveFocus();
   });
 
+  it("goes to the card's title too when Move to keeps it in Closed", async () => {
+    api.listApplications.mockResolvedValue([makeApplication({ status: "REJECTED", stage: "INTERVIEWING" })]);
+    api.updateApplication.mockReturnValue(new Promise<Application>(() => {}));
+    renderPage();
+
+    await pickInMenu("Stripe", "Accepted");
+
+    expect(within(column(/^Closed/)).getByRole("button", { name: "Stripe" })).toHaveFocus();
+  });
+
   it("goes to the saved card after one removed from saved, or before the last one, then to Saved's toggle", async () => {
     api.listSavedJobs.mockResolvedValue([NOTION, saved("p2", "Figma"), saved("p3", "Ramp")]);
     jobs.unsavePosting.mockImplementation(async (postingId) => ({ postingId, state: {} as never }));

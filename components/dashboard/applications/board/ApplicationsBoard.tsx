@@ -371,7 +371,8 @@ export default function ApplicationsBoard({ applications, saved, onMove, onOpen,
 
   // A card's menu took its card from under focus: focus goes to the card in its new column, or to the
   // saved card that takes a removed one's place (the first one, or Saved's toggle, without it). Never
-  // scrolling. In passive effects: until then the closing menu's focus trap takes focus back.
+  // scrolling. In passive effects: a card that stays in its column (Rejected to Accepted) keeps its
+  // menu, whose closing focus trap takes focus back until then.
   useEffect(() => {
     const root = boardRef.current;
     if (!movedFromMenu || !root) return;
