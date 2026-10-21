@@ -2,13 +2,15 @@ import React from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { SWRConfig } from "swr";
 import * as applicationsApi from "@/lib/api/applications";
+import * as jobsApi from "@/lib/api/jobs";
 import type { Application, CreateApplicationResult, SavedJob } from "@/lib/api/applications";
 import ApplicationsView from "../../views/ApplicationsView";
 import { SAVED_COLLAPSED_KEY } from "../board/SavedColumn";
 
 /**
  * The page with its real hooks (`useApplications`, `useSavedJobs`) over a
- * mocked API: where focus is after a saved job is moved by keyboard.
+ * mocked API: where focus is after a saved job is moved by keyboard, and
+ * after a card's menu moves its application or removes its saved job.
  */
 
 jest.mock("next/navigation", () => ({
@@ -21,7 +23,9 @@ jest.mock("@/lib/api/applications", () => ({
   listApplications: jest.fn(),
   listSavedJobs: jest.fn(),
   createApplication: jest.fn(),
+  updateApplication: jest.fn(),
 }));
+jest.mock("@/lib/api/jobs", () => ({ ...jest.requireActual("@/lib/api/jobs"), unsavePosting: jest.fn() }));
 jest.mock("@/hooks/useCvList", () => ({
   CV_LIST_LIMIT: 100,
   isCvListKey: () => false,
@@ -36,6 +40,7 @@ jest.mock("../CVHeaderCard", () => ({
 }));
 
 const api = applicationsApi as jest.Mocked<typeof applicationsApi>;
+const jobs = jobsApi as jest.Mocked<typeof jobsApi>;
 
 const makeApplication = (overrides: Partial<Application>): Application => ({
   id: "a1",
@@ -161,5 +166,45 @@ describe("focus after a saved job moved by keyboard", () => {
 
     await waitFor(() => expect(document.activeElement).toBe(within(column(/^Saved/)).getByRole("button", { name: "Notion" })));
     expect(mockShowSnackbar).toHaveBeenCalledWith("Could not move Notion to Applied. Please try again.", "error");
+  });
+});
+
+describe("focus after a card's menu takes the card away", () => {
+  const saved = (posting_id: string, company: string): SavedJob => ({ ...NOTION, posting_id, company });
+
+  /** Picks `item` in a card's menu, opened from the keyboard (focus on its More button). */
+  const pickInMenu = async (company: string, item: string) => {
+    const more = await screen.findByRole("button", { name: `More for ${company}` });
+    more.focus();
+    fireEvent.click(more);
+    fireEvent.click(within(screen.getByRole("menu", { name: company })).getByRole("menuitem", { name: item }));
+    // Focus stays where it went once the menu has closed.
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+  };
+
+  it("stays on an application moved with Move to, on its card in the new column", async () => {
+    api.updateApplication.mockReturnValue(new Promise<Application>(() => {}));
+    renderPage();
+
+    await pickInMenu("Stripe", "Interviewing");
+
+    expect(api.updateApplication).toHaveBeenCalledWith("a1", { status: "INTERVIEWING" });
+    expect(within(column(/^Interviewing/)).getByRole("button", { name: "Stripe" })).toHaveFocus();
+  });
+
+  it("goes to the saved card after one removed from saved, or before the last one, then to Saved's toggle", async () => {
+    api.listSavedJobs.mockResolvedValue([NOTION, saved("p2", "Figma"), saved("p3", "Ramp")]);
+    jobs.unsavePosting.mockImplementation(async (postingId) => ({ postingId, state: {} as never }));
+    renderPage();
+
+    await pickInMenu("Figma", "Remove from saved");
+    expect(within(column(/^Saved/)).getByRole("button", { name: "Ramp" })).toHaveFocus();
+
+    await pickInMenu("Ramp", "Remove from saved");
+    expect(within(column(/^Saved/)).getByRole("button", { name: "Notion" })).toHaveFocus();
+
+    await pickInMenu("Notion", "Remove from saved");
+    expect(within(column(/^Saved/)).getByRole("button", { name: "Hide saved jobs" })).toHaveFocus();
+    expect(jobs.unsavePosting.mock.calls.map(([postingId]) => postingId)).toEqual(["p2", "p3", "p1"]);
   });
 });
