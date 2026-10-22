@@ -786,6 +786,51 @@ describe("JobsForYouView: page load and F5", () => {
     expect(window.localStorage.getItem("unrelated")).toBe("kept");
   });
 
+  it("shows a running search instead of the last search's jobs, then the jobs it found once it ends", async () => {
+    jest.useFakeTimers();
+    api.getSearchStatus.mockResolvedValue(makeStatus());
+    const running = makeSearchRun({ status: "running", finishedAt: null });
+    api.getLatestSearchRun.mockImplementation(script({ run: running }, { run: makeSearchRun() }));
+    // All holds the newest search's jobs: a page read before this one ended may still be the last one's.
+    let ended = false;
+    const pending: Array<() => void> = [];
+    api.getFeed.mockImplementation(() =>
+      ended
+        ? new Promise((resolve) => pending.push(() => resolve(makeFeed([itemB()]))))
+        : Promise.resolve(makeFeed([itemA()]))
+    );
+    renderView();
+
+    expect(await screen.findByText("Searching for jobs")).toBeInTheDocument();
+    expect(screen.getByText("This search's jobs show up here when it finishes.")).toBeInTheDocument();
+    expect(screen.queryByRole("article", { name: "Engineer 1" })).not.toBeInTheDocument();
+
+    ended = true;
+    await advance(RUN_POLL_INTERVAL_MS);
+    // It ended and its jobs are on their way: still searching, never the last search's jobs.
+    await waitFor(() => expect(pending.length).toBeGreaterThan(0));
+    expect(screen.getByText("Searching for jobs")).toBeInTheDocument();
+    expect(screen.queryByRole("article", { name: "Engineer 1" })).not.toBeInTheDocument();
+
+    await act(async () => pending.splice(0).forEach((resolve) => resolve()));
+    expect(await screen.findByRole("article", { name: "Engineer 2" })).toBeInTheDocument();
+    expect(screen.queryByRole("article", { name: "Engineer 1" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Searching for jobs")).not.toBeInTheDocument();
+  });
+
+  it("says the last search did not finish when it failed, instead of blaming the search words", async () => {
+    api.getSearchStatus.mockResolvedValue(makeStatus());
+    api.getLatestSearchRun.mockResolvedValue({
+      run: makeSearchRun({ status: "failed", error: "INTERRUPTED", postingsFound: 0, newPostings: 0 }),
+    });
+    api.getFeed.mockResolvedValue(makeFeed([]));
+    renderView();
+
+    expect(await screen.findByText("The last search did not finish")).toBeInTheDocument();
+    expect(screen.getByText("Search again to see its jobs.")).toBeInTheDocument();
+    expect(screen.queryByText("No jobs found")).not.toBeInTheDocument();
+  });
+
   it("resumes an active search run and an active match run on load and polls both to the end", async () => {
     jest.useFakeTimers();
     const running = makeSearchRun({ status: "running", finishedAt: null });
@@ -5677,6 +5722,34 @@ describe("JobsForYouView: the search carried over from the job board", () => {
 
     await act(async () => finish());
     expect(await screen.findByRole("article", { name: "Engineer 1" })).toBeInTheDocument();
+  });
+
+  it("brings nothing over while a search runs: that search keeps All, and the board's words wait in the search bar", async () => {
+    api.getLatestSearchRun.mockResolvedValue({ run: makeSearchRun({ status: "running", finishedAt: null }) });
+    renderView("from=board&q=react&where=AR");
+
+    expect(await screen.findByText("Searching for jobs")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.putSearchDraft).toHaveBeenCalledWith(expect.objectContaining({ queries: ["react"], locations: ["AR"] }))
+    );
+    expect(api.importBoardJobs).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Could not bring/)).not.toBeInTheDocument();
+  });
+
+  it("says nothing failed when a search started meanwhile took the board's place (409 SEARCH_IN_PROGRESS)", async () => {
+    api.importBoardJobs.mockRejectedValue(
+      apiError(409, {
+        statusCode: 409,
+        code: "SEARCH_IN_PROGRESS",
+        message: "A search is already running for this account.",
+        details: { runId: "run-a" },
+      })
+    );
+    renderView("from=board&q=react&where=AR");
+
+    await waitFor(() => expect(api.importBoardJobs).toHaveBeenCalledTimes(1));
+    await act(async () => undefined);
+    expect(screen.queryByText(/Could not bring/)).not.toBeInTheDocument();
   });
 
   it("says when the board's jobs could not come over, and keeps the carried search", async () => {
