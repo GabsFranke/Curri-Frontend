@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { SWRConfig, unstable_serialize } from "swr";
 import { useUser } from "@auth0/nextjs-auth0";
 import { Alert, Box, CircularProgress, Container, Tab, Tabs, Typography } from "@mui/material";
-import type { AlertColor } from "@mui/material";
 import InsightsIcon from "@mui/icons-material/Insights";
 import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
@@ -56,11 +55,10 @@ import type { BoardFeedResponse, BoardStats, FeedItem, FeedQuery } from "@/types
 
 /** How often a search that is still looking asks for its page again. */
 export const BOARD_POLL_INTERVAL_MS = 5000;
-/** How long after its first answer a search keeps asking; then it says some sites did not respond. */
+/** How long after its first answer a search keeps asking; then it shows what it has. */
 export const BOARD_POLL_LIMIT_MS = 90_000;
 
 export const STILL_LOOKING_MESSAGE = "Still checking more job sites. New jobs appear here as they arrive.";
-export const INCOMPLETE_RESULTS_MESSAGE = "Some job sites did not respond, so these results may be incomplete.";
 export const TOO_MANY_SEARCHES_MESSAGE = "Too many searches right now. Please wait a minute and try again.";
 
 /** Out of the layout but read by screen readers. */
@@ -162,7 +160,7 @@ function JobBoard({ signedIn, stats }: { signedIn: boolean; stats: BoardStats | 
     // The server's page, and any page seen since, show as they are; a search still looking is polled.
     revalidateIfStale: false,
   });
-  const { feed, items } = results;
+  const { feed } = results;
   const drawer = useDrawerStack({ job: feedState.job, replaceJobIfShowing, results });
 
   /** This list's last answer (none while its first one is on its way or failed: the earlier list still shows). */
@@ -243,15 +241,11 @@ function JobBoard({ signedIn, stats }: { signedIn: boolean; stats: BoardStats | 
   // Page 1 of the new search, with the filters and sort kept.
   const runSearch = () => setExtra({ q: wordsRef.current, where: locations.length > 0 ? [locations.join(",")] : [] });
 
-  let status: { severity: AlertColor; message: string } | null = null;
-  if (searchState?.pending && !timedOut) status = { severity: "info", message: STILL_LOOKING_MESSAGE };
-  // With nothing to show, the empty list says it.
-  else if (searchState?.unavailable)
-    status = items.length > 0 ? { severity: "error", message: PUBLIC_SEARCH_UNAVAILABLE_MESSAGE } : null;
-  else if (searchState?.degraded || timedOut) status = { severity: "warning", message: INCOMPLETE_RESULTS_MESSAGE };
+  // Job sites that failed or did not answer in time (rate limits, quotas) are for our logs: the list shows what came.
+  const stillLooking = pending && !timedOut;
 
   let emptyAll: EmptyStateProps;
-  if (pending && !timedOut) {
+  if (stillLooking) {
     emptyAll = {
       icon: <TravelExploreIcon />,
       title: "Searching for jobs",
@@ -347,13 +341,9 @@ function JobBoard({ signedIn, stats }: { signedIn: boolean; stats: BoardStats | 
                     />
                   }
                 />
-                {status && (
-                  <Alert
-                    severity={status.severity}
-                    role="status"
-                    icon={status.severity === "info" ? <CircularProgress size={18} aria-hidden /> : undefined}
-                  >
-                    {status.message}
+                {stillLooking && (
+                  <Alert severity="info" role="status" icon={<CircularProgress size={18} aria-hidden />}>
+                    {STILL_LOOKING_MESSAGE}
                   </Alert>
                 )}
                 <Box role="status" sx={visuallyHiddenSx}>

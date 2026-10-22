@@ -27,7 +27,6 @@ import {
   formatYears,
   getAgeBucket,
   getApiErrorStatus,
-  getDegradedMessage,
   getJobsErrorCode,
   getJobsErrorDetails,
   getJobsErrorMessage,
@@ -982,47 +981,6 @@ describe("API error helpers", () => {
         "Too many requests. Please wait a moment and try again."
       );
     });
-  });
-});
-
-describe("getDegradedMessage", () => {
-  const failure = (reason: string) =>
-    ({ provider: "jsearch", query: "React", reason }) as Parameters<typeof getDegradedMessage>[0][number];
-
-  it.each([
-    [
-      "timeout",
-      "Some job sources took too long to respond, so results may be incomplete. Try searching again in a minute.",
-    ],
-    [
-      "rate_limited",
-      "Some job sources are busy right now, so results may be incomplete. Try searching again in a few minutes.",
-    ],
-    [
-      "unavailable",
-      "Some job sources are unavailable right now, so results may be incomplete. Try searching again later.",
-    ],
-  ])("explains a %s failure", (reason, expected) => {
-    expect(getDegradedMessage([failure(reason), failure(reason)])).toBe(expected);
-  });
-
-  it("uses the generic message for mixed or unknown reasons", () => {
-    const generic =
-      "Some job sources did not respond, so results may be incomplete. Try searching again in a minute.";
-    expect(getDegradedMessage([failure("timeout"), failure("unavailable")])).toBe(generic);
-    expect(getDegradedMessage([failure("Request failed with status code 502")])).toBe(generic);
-    expect(getDegradedMessage([failure("toString")])).toBe(generic);
-  });
-
-  it("ignores sources that are not set up when choosing the message", () => {
-    expect(getDegradedMessage([failure("not_configured"), failure("timeout")])).toBe(
-      "Some job sources took too long to respond, so results may be incomplete. Try searching again in a minute."
-    );
-  });
-
-  it("has nothing to say without failures, or with only sources that are not set up", () => {
-    expect(getDegradedMessage([])).toBeNull();
-    expect(getDegradedMessage([failure("not_configured"), failure("not_configured")])).toBeNull();
   });
 });
 

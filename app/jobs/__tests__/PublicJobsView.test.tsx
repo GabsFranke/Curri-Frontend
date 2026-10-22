@@ -10,7 +10,6 @@ import type { BoardFeedResponse, BoardStats, FeedFacets, FeedItem, FeedQuery } f
 import PublicJobsView, {
   BOARD_POLL_INTERVAL_MS,
   BOARD_POLL_LIMIT_MS,
-  INCOMPLETE_RESULTS_MESSAGE,
   STILL_LOOKING_MESSAGE,
 } from "../PublicJobsView";
 
@@ -624,7 +623,7 @@ describe("PublicJobsView: a search still looking", () => {
     expect(api.getBoardFeed).toHaveBeenCalledTimes(2);
   });
 
-  it("stops after 90 s, says some sites did not respond, and with 10 filter counts stays under 60 requests a minute", async () => {
+  it("stops after 90 s, says nothing of the sites that did not answer, and with 10 filter counts stays under 60 requests a minute", async () => {
     jest.useFakeTimers();
     const askedAt: number[] = [];
     api.getBoardFeed.mockImplementation(async (query?: FeedQuery) => {
@@ -648,8 +647,9 @@ describe("PublicJobsView: a search still looking", () => {
     await advance(1000);
     expect(screen.queryByRole("dialog", { name: /filters/i })).not.toBeInTheDocument();
     await advance(BOARD_POLL_LIMIT_MS + 30_000);
-    expect(screen.getByText(INCOMPLETE_RESULTS_MESSAGE)).toBeInTheDocument();
     expect(screen.queryByText(STILL_LOOKING_MESSAGE)).not.toBeInTheDocument();
+    expect(screen.queryByText(/did not respond|incomplete/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Engineer 1" })).toBeInTheDocument();
 
     const polls = askedAt.filter((at, index) => feedQueries()[index].limit !== 1);
     expect(polls.length).toBeGreaterThanOrEqual(17);
@@ -706,7 +706,6 @@ describe("PublicJobsView: a search still looking", () => {
     // Its 90 s run from that answer, not from the failure.
     await advance(BOARD_POLL_LIMIT_MS - 30_000);
     expect(screen.getByText(STILL_LOOKING_MESSAGE)).toBeInTheDocument();
-    expect(screen.queryByText(INCOMPLETE_RESULTS_MESSAGE)).not.toBeInTheDocument();
   });
 
   it("gives fixed words when the board cannot be loaded", async () => {
@@ -733,6 +732,16 @@ describe("PublicJobsView: a search still looking", () => {
 
     expect(screen.getByRole("heading", { name: "Search unavailable" })).toBeInTheDocument();
     expect(screen.queryByText(/No jobs found/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["some job sites failed", { pending: false, degraded: true, unavailable: false }],
+    ["every job site failed", { pending: false, degraded: true, unavailable: true }],
+  ])("shows the jobs it has with no notice when %s", (_label, search) => {
+    renderBoard("q=react", boardFeed({ search }));
+
+    expect(screen.getByRole("link", { name: "Engineer 1" })).toBeInTheDocument();
+    expect(screen.queryByText(/did not respond|incomplete|unavailable/i)).not.toBeInTheDocument();
   });
 
   it("names an empty board plainly, with and without words", async () => {

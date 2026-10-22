@@ -10,7 +10,6 @@ import { formatCurrency } from "@/lib/formatters";
 import {
   PROFILE_PATH,
   formatEstimatedCost,
-  getDegradedMessage,
   isMatchRunActive,
   isSearchRunActive,
 } from "@/lib/jobs/jobUtils";
@@ -161,19 +160,15 @@ function describeAutoScoreOutcome(
 }
 
 /**
- * Why a search run failed: `error` null means no job source answered (every
- * request failed, see `failures`), `INTERNAL` an unexpected server error,
- * `INTERRUPTED` a run whose worker stopped (lease lapsed).
+ * Why a search run failed: `INTERRUPTED` a run whose worker stopped (lease
+ * lapsed). An unexpected server error (`INTERNAL`) and a run no job source
+ * answered (`error` null) read the same: which sources failed, and why
+ * (rate limits, quotas), is for our logs, not the user.
  */
 function describeSearchFailure(run: SearchRun): string {
-  switch (run.error) {
-    case "INTERRUPTED":
-      return "The search stopped before it finished. Please try again.";
-    case "INTERNAL":
-      return "Something went wrong on our side while searching. Please try again.";
-    default:
-      return "We could not reach our job sources, so no jobs were found. Please try again in a few minutes.";
-  }
+  return run.error === "INTERRUPTED"
+    ? "The search stopped before it finished. Please try again."
+    : "Something went wrong on our side while searching. Please try again in a few minutes.";
 }
 
 export interface DescribeSearchRunOptions {
@@ -182,10 +177,10 @@ export interface DescribeSearchRunOptions {
 }
 
 /**
- * Summary of a finished search run (results, degraded sources, then the
- * auto-score outcome) and its controls. A partial run whose failures are not
- * worth a notice (sources that are not set up) reads as completed. An
- * auto-score problem (no balance, a limit too low, a full queue, not
+ * Summary of a finished search run (results, then the auto-score outcome)
+ * and its controls. A partial run (some job sources failed) reads as
+ * completed: which sources failed, and why, is for our logs, not the user.
+ * An auto-score problem (no balance, a limit too low, a full queue, not
  * started) makes a success or info summary a warning; an incomplete profile
  * makes a success one info. An older run's free match outcome is not said.
  */
@@ -197,29 +192,16 @@ export function describeSearchRun(
     return { severity: "error", message: describeSearchFailure(run), actions: [] };
   }
 
-  const degraded = run.status === "partial" ? getDegradedMessage(run.failures) : null;
-  let found: string;
-  if (run.postingsFound > 0) {
-    found = sentences(
-      `Found ${jobsLabel(run.postingsFound)}, ${run.newPostings} new.`,
-      filtersActive ? "Your filters may hide some of them." : null
-    );
-  } else {
-    // With sources down, broader searches would not help.
-    found = degraded
-      ? "No jobs found for these searches."
+  const found =
+    run.postingsFound > 0
+      ? sentences(
+          `Found ${jobsLabel(run.postingsFound)}, ${run.newPostings} new.`,
+          filtersActive ? "Your filters may hide some of them." : null
+        )
       : "No jobs found for these searches. Try different or broader searches.";
-  }
   const autoScore = describeAutoScoreOutcome(run.autoScore, run.postingsFound);
   const { actions } = autoScore;
   const shortOnes = describeShortDescriptions(run.autoScore?.unscorable ?? 0);
-  if (degraded) {
-    return {
-      severity: "warning",
-      message: sentences(degraded, found, autoScore.text, shortOnes),
-      actions,
-    };
-  }
   let severity: AlertColor = run.postingsFound > 0 && !autoScore.info ? "success" : "info";
   if (autoScore.problem) severity = "warning";
   return { severity, message: sentences(found, autoScore.text, shortOnes), actions };
