@@ -308,26 +308,6 @@ export const useUiActionHandler = (sessionId: string | null) => {
             return true;
           }
           break;
-        case "FALLBACK_ACTIVE":
-          if (uiAction.payload) {
-            const { message } = uiAction.payload as {
-              message?: string;
-            };
-            // Use the message from backend
-            showSnackbar(message || "Primary AI model overloaded. Switching to alternative provider...", "info");
-            return true;
-          }
-          break;
-        case "FALLBACK_SUCCESS":
-          if (uiAction.payload) {
-            const { message } = uiAction.payload as {
-              message?: string;
-            };
-            // Show success message
-            showSnackbar(message || "Connected to alternative provider. Processing your request...", "success");
-            return true;
-          }
-          break;
         case "TODOS_UPDATED":
           if (uiAction.payload && typeof uiAction.payload.sessionId === "string") {
             const { sessionId: updatedSessionId } = uiAction.payload;

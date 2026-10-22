@@ -1226,22 +1226,6 @@ describe("RunProgressBanner", () => {
     rerender(
       <RunProgressBanner
         searchRun={null}
-        searchSummary={makeSearchRun({
-          status: "partial",
-          failures: [{ provider: "jsearch", query: "React", reason: "timeout" }],
-        })}
-       
-      />
-    );
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Some job sources took too long to respond, so results may be incomplete. Try searching again in a minute. " +
-        "Found 12 jobs, 5 new."
-    );
-    expect(screen.getByRole("alert")).toHaveClass("MuiAlert-colorWarning");
-
-    rerender(
-      <RunProgressBanner
-        searchRun={null}
         searchSummary={makeSearchRun({ status: "failed", error: "INTERRUPTED", postingsFound: 0 })}
        
       />
@@ -1249,88 +1233,28 @@ describe("RunProgressBanner", () => {
     expect(screen.getByText("The search stopped before it finished. Please try again.")).toBeInTheDocument();
   });
 
-  it.each<[string, Array<SearchRun["failures"][number]["reason"] | "mixed">, string]>([
-    [
-      "rate limited",
-      ["rate_limited"],
-      "Some job sources are busy right now, so results may be incomplete. Try searching again in a few minutes.",
-    ],
-    [
-      "unavailable",
-      ["unavailable"],
-      "Some job sources are unavailable right now, so results may be incomplete. Try searching again later.",
-    ],
-    [
-      "failing for mixed reasons",
-      ["timeout", "unavailable"],
-      "Some job sources did not respond, so results may be incomplete. Try searching again in a minute.",
-    ],
-  ])("says what to do when sources are %s, without a Refresh button", (_label, reasons, degraded) => {
-    render(
-      <RunProgressBanner
-        searchRun={null}
-        searchSummary={makeSearchRun({
-          status: "partial",
-          failures: reasons.map((reason) => ({ provider: "jsearch", query: "React", reason }) as SearchRun["failures"][number]),
-        })}
-       
-      />
+  it.each<[string, string[]]>([
+    ["timed out", ["timeout"]],
+    ["rate limited", ["rate_limited"]],
+    ["unavailable", ["unavailable"]],
+    ["failing for mixed reasons", ["timeout", "unavailable"]],
+    ["not set up", ["not_configured"]],
+  ])("says nothing of job sources that %s: a partial run reads as completed", (_label, reasons) => {
+    const failures = reasons.map(
+      (reason) => ({ provider: "jsearch", query: "React", reason }) as unknown as SearchRun["failures"][number]
     );
-    expect(screen.getByRole("alert")).toHaveTextContent(`${degraded} Found 12 jobs, 5 new.`);
-    expect(screen.getByRole("alert")).not.toHaveTextContent(/Refresh/);
-  });
-
-  it("ignores sources that are not set up: such a run reads as completed", () => {
-    // Runs stored before the backend stopped sending `not_configured`.
-    const notConfigured = {
-      provider: "careerjet",
-      query: "React",
-      reason: "not_configured",
-    } as unknown as SearchRun["failures"][number];
     const { rerender } = render(
-      <RunProgressBanner
-        searchRun={null}
-        searchSummary={makeSearchRun({ status: "partial", failures: [notConfigured] })}
-       
-      />
+      <RunProgressBanner searchRun={null} searchSummary={makeSearchRun({ status: "partial", failures })} />
     );
     expect(screen.getByRole("alert")).toHaveTextContent(/^Found 12 jobs, 5 new\.$/);
     expect(screen.getByRole("alert")).toHaveClass("MuiAlert-colorSuccess");
 
+    // Nothing found: the same words as a completed run.
     rerender(
       <RunProgressBanner
         searchRun={null}
-        searchSummary={makeSearchRun({
-          status: "partial",
-          failures: [notConfigured, { provider: "jsearch", query: "React", reason: "rate_limited" }],
-        })}
-       
+        searchSummary={makeSearchRun({ status: "partial", postingsFound: 0, newPostings: 0, failures })}
       />
-    );
-    expect(screen.getByRole("alert")).toHaveTextContent(/^Some job sources are busy right now/);
-  });
-
-  it("says nothing was found without suggesting broader searches when sources failed", () => {
-    const { rerender } = render(
-      <RunProgressBanner
-        searchRun={null}
-        searchSummary={makeSearchRun({
-          status: "partial",
-          postingsFound: 0,
-          newPostings: 0,
-          failures: [{ provider: "jsearch", query: "React", reason: "timeout" }],
-        })}
-       
-      />
-    );
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Some job sources took too long to respond, so results may be incomplete. Try searching again in a minute. " +
-        "No jobs found for these searches."
-    );
-    expect(screen.getByRole("alert")).not.toHaveTextContent(/broader/);
-
-    rerender(
-      <RunProgressBanner searchRun={null} searchSummary={makeSearchRun({ postingsFound: 0, newPostings: 0 })} />
     );
     expect(screen.getByRole("alert")).toHaveTextContent(
       /^No jobs found for these searches\. Try different or broader searches\.$/
@@ -1379,9 +1303,13 @@ describe("RunProgressBanner", () => {
     [
       "no job source answered (error null)",
       null,
-      "We could not reach our job sources, so no jobs were found. Please try again in a few minutes.",
+      "Something went wrong on our side while searching. Please try again in a few minutes.",
     ],
-    ["an unexpected error (INTERNAL)", "INTERNAL", "Something went wrong on our side while searching. Please try again."],
+    [
+      "an unexpected error (INTERNAL)",
+      "INTERNAL",
+      "Something went wrong on our side while searching. Please try again in a few minutes.",
+    ],
     ["the run stopped (INTERRUPTED)", "INTERRUPTED", "The search stopped before it finished. Please try again."],
   ])("explains a failed search run when %s", (_label, error, message) => {
     render(
@@ -1859,19 +1787,18 @@ describe("RunProgressBanner", () => {
       expect(onScoreRemaining).toHaveBeenCalledWith(remaining);
     });
 
-    it("keeps the degraded warning first and the auto-score sentence last", () => {
+    it("says the auto-score sentence of a partial run, with nothing of the sources that failed", () => {
       render(
         <RunProgressBanner
           searchRun={null}
           searchSummary={summary(outcome({ queued: 3, estimatedCostCents: 4 }), {
             status: "partial",
-            failures: [{ provider: "jsearch", query: "React", reason: "timeout" }],
+            failures: [{ provider: "jsearch", query: "React", reason: "rate_limited" }],
           })}
         />
       );
       expect(screen.getByRole("alert")).toHaveTextContent(
-        "Some job sources took too long to respond, so results may be incomplete. Try searching again in a minute. " +
-          "Found 12 jobs, 5 new. Auto-score is scoring 3 new jobs (about $0.04)."
+        /^Found 12 jobs, 5 new\. Auto-score is scoring 3 new jobs \(about \$0\.04\)\.$/
       );
     });
   });

@@ -1,6 +1,6 @@
 /**
  * Jobs For You runtime helpers (keys, tiers, formatting, description
- * structure, error parsing, degraded notices, run status, URL checks and
+ * structure, error parsing, run status, URL checks and
  * encoding, schema.org JSON-LD).
  *
  * Dependency-free on purpose: it is imported by client components and by
@@ -18,8 +18,6 @@ import type {
   MatchRun,
   MatchTier,
   RoleVerdict,
-  ProviderFailure,
-  ProviderFailureReason,
   SalaryFilterPeriod,
   ScoreOutdatedReason,
   SalaryPeriod,
@@ -920,39 +918,6 @@ export function getJobsErrorMessage(err: unknown, fallback: string): string {
     return "Too many requests. Please wait a moment and try again.";
   }
   return isNoResponse(err) ? NO_RESPONSE_MESSAGE : fallback;
-}
-
-// ==================== DEGRADED RESULTS ====================
-
-const DEGRADED_MESSAGES: Record<ProviderFailureReason, string> = {
-  timeout:
-    "Some job sources took too long to respond, so results may be incomplete. Try searching again in a minute.",
-  rate_limited:
-    "Some job sources are busy right now, so results may be incomplete. Try searching again in a few minutes.",
-  unavailable:
-    "Some job sources are unavailable right now, so results may be incomplete. Try searching again later.",
-};
-
-const DEGRADED_FALLBACK =
-  "Some job sources did not respond, so results may be incomplete. Try searching again in a minute.";
-
-/** A source that is not set up: our fault, logged server side (runs stored before it stopped being sent). */
-const NOT_CONFIGURED = "not_configured";
-
-/**
- * Notice for a degraded search, or null when no failure is worth one
- * (`not_configured` failures are ignored). Specific when every failure has
- * the same known reason, generic for mixed, unknown or missing reasons.
- */
-export function getDegradedMessage(failures: readonly ProviderFailure[]): string | null {
-  const reasons = new Set<string>(failures.map((failure) => failure.reason));
-  reasons.delete(NOT_CONFIGURED);
-  if (reasons.size === 0) return null;
-  if (reasons.size > 1) return DEGRADED_FALLBACK;
-  const [reason] = reasons;
-  return Object.prototype.hasOwnProperty.call(DEGRADED_MESSAGES, reason)
-    ? DEGRADED_MESSAGES[reason as ProviderFailureReason]
-    : DEGRADED_FALLBACK;
 }
 
 // ==================== URLS ====================
