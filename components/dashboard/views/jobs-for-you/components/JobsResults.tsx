@@ -73,6 +73,12 @@ export interface JobsResultsProps {
    * instead of an empty state.
    */
   jobsComing?: boolean;
+  /**
+   * A search is running, or its jobs are on their way: the All view shows
+   * `emptyAll` in place of its jobs, whatever the filters, as the jobs on
+   * screen would be another search's.
+   */
+  searching?: boolean;
   /** A card's own page: its title becomes that link, and a plain click still opens the drawer. */
   cardHref?: (item: FeedItem) => string;
   /** A page's own URL: the page numbers become links, and a plain click still changes the page in place. */
@@ -125,6 +131,7 @@ export default function JobsResults({
   scoreAction,
   emptyAll,
   jobsComing = false,
+  searching = false,
   cardHref,
   pageHref,
   describeError = getJobsErrorMessage,
@@ -259,6 +266,7 @@ export default function JobsResults({
   };
 
   const renderFeed = () => {
+    if (searching && state.view === "all") return <EmptyState {...emptyAll} />;
     if (feed.error && !feed.data) {
       return (
         <Alert

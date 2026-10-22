@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import useSWR, { useSWRConfig, type SWRConfiguration } from "swr";
 import { JOBS_DASHBOARD_API, getLatestSearchRun, startSearchRun } from "@/lib/api/jobs";
 import {
@@ -72,7 +72,8 @@ export function useSearchRun({ flush, onFinished }: UseSearchRunOptions = {}) {
     onFinishedRef.current = onFinished;
   }, [onFinished]);
 
-  useEffect(() => {
+  // Before paint: what `onFinished` sets shows with the run's end, never a frame after it.
+  useLayoutEffect(() => {
     if (!run) return;
     if (isSearchRunActive(run)) {
       trackedRef.current.add(run.id);

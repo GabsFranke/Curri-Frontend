@@ -261,10 +261,13 @@ export default function JobsForYouView() {
   });
   const { score: scoreCard, isRequesting: isScoreRequesting, errorOf: scoreErrorOf, clearResolved } = cardScoring;
 
+  /** A search ended and its jobs are loading: the list still shows "Searching", not the last search's jobs. */
+  const [searchResultsLoading, setSearchResultsLoading] = useState(false);
   const searchRun = useSearchRun({
     flush: draft.flush,
     onFinished: (run: SearchRun) => {
-      void revalidateFeeds(mutate);
+      setSearchResultsLoading(true);
+      void revalidateFeeds(mutate).finally(() => setSearchResultsLoading(false));
       void refreshStatus();
       void draft.refresh();
       setSearchSummary(run);
@@ -359,11 +362,15 @@ export default function JobsForYouView() {
     setSearchSummary(null);
     try {
       await searchRun.start(options);
+      // All shows the jobs of the newest search, none until it ends: the counts and facets follow.
+      void revalidateFeeds(mutate);
       // The board's toast asked for this: it closes, Undo included (a run cannot be undone). A refused
       // start ran nothing: the toast keeps its Undo.
       boardCarryOver.dismiss();
     } catch (err) {
       const code = getJobsErrorCode(err);
+      // The search running elsewhere is the newest: All follows it.
+      if (code === "SEARCH_IN_PROGRESS") void revalidateFeeds(mutate);
       setNotice({
         severity: code === "SEARCH_IN_PROGRESS" || code === "LOCATION_REQUIRED" ? "info" : "error",
         message:
@@ -763,7 +770,7 @@ export default function JobsForYouView() {
     drawerJob !== null && applyQuestions.isOpen(drawerJob, "drawer") ? DRAWER_STACK_LOCKED : undefined
   );
 
-  const searching = searchRun.isActive || searchRun.starting;
+  const searching = searchRun.isActive || searchRun.starting || searchResultsLoading;
   // A job scored from its card reports only what went wrong: its card shows the rest.
   const matchSummaries = matchRuns.finished.filter(
     (run) => run.lane === "bulk" || run.status !== "completed" || run.scored === 0 || run.skipped.length > 0
@@ -780,7 +787,15 @@ export default function JobsForYouView() {
       return {
         icon: <TravelExploreIcon />,
         title: "Searching for jobs",
-        message: "New jobs show up here when the search finishes.",
+        message: "This search's jobs show up here when it finishes.",
+      };
+    }
+    // All holds the newest search's jobs, and this one ended without any.
+    if (searchRun.run?.status === "failed") {
+      return {
+        icon: <SearchOffIcon />,
+        title: "The last search did not finish",
+        message: "Search again to see its jobs.",
       };
     }
     if (status?.hasPreviousSearch) {
@@ -1110,6 +1125,8 @@ export default function JobsForYouView() {
         />
       }
       emptyAll={renderEmptyAll()}
+      // The list holds the newest search's jobs only: while one runs, the last one's are not shown.
+      searching={searching}
       // The board's jobs may be on their way: the list waits for them before any empty state.
       jobsComing={boardImport.pending}
       listRef={feedListRef}

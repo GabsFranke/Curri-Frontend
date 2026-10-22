@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useSWRConfig } from "swr";
 import { getFeed, importBoardJobs } from "@/lib/api/jobs";
+import { getJobsErrorCode } from "@/lib/jobs/jobUtils";
 import type { BoardImportRequest } from "@/types/jobs.types";
 import { revalidateFeeds } from "./useJobsFeed";
+import { SEARCH_STATUS_KEY } from "./useSearchStatus";
 
 /** The board's jobs could not come over with a visitor's search (`useBoardImport().failed`). */
 export const BOARD_IMPORT_FAILED_MESSAGE = "Could not bring the job board's jobs over. Search to find them.";
@@ -26,13 +28,17 @@ export interface UseBoardImportOptions {
  * feed/board-import`, no AI and nothing charged), so the page is the same
  * list of jobs from the first visit: the board search a visitor came with
  * when it has words or a Location (for any user: the jobs they were looking
- * at join their inbox), else, for a user who never searched, has no search
- * running (its results are on their way) and whose inbox is empty, the
- * board's latest jobs (with the filters a visitor came with). The feeds are
- * read again once jobs were added. `pending`: the import may still run (not
- * decided yet, or on its way), so an empty list waits instead of asking for a
- * search. `failed`: a visitor's search could not come over (an empty inbox's
- * latest jobs fail quietly).
+ * at join their inbox), else, for a user who never searched and whose inbox
+ * is empty, the board's latest jobs (with the filters a visitor came with).
+ * Nothing comes over while a search runs: that search keeps All (its results
+ * are on their way), and the board's words wait in the search bar. The
+ * import is the user's newest search (All shows its jobs, new or not), so
+ * the feeds are read again once it ran, and after a board search the status
+ * too (the user has searched now). `pending`: the import may still run (not
+ * decided yet, or on its way), so an empty list waits instead of asking for
+ * a search. `failed`: a visitor's search could not come over (an empty
+ * inbox's latest jobs fail quietly; a search started meanwhile, 409
+ * SEARCH_IN_PROGRESS, keeps All and is no failure).
  */
 export function useBoardImport({ ready, hasPreviousSearch, searchActive, boardSearch }: UseBoardImportOptions) {
   const { mutate } = useSWRConfig();
@@ -44,7 +50,7 @@ export function useBoardImport({ ready, hasPreviousSearch, searchActive, boardSe
     if (!ready || startedRef.current) return;
     startedRef.current = true;
     const fromBoard = Boolean(boardSearch && ((boardSearch.q?.length ?? 0) > 0 || (boardSearch.where?.length ?? 0) > 0));
-    if (!fromBoard && (hasPreviousSearch || searchActive)) {
+    if (searchActive || (!fromBoard && hasPreviousSearch)) {
       setPhase("done");
       return;
     }
@@ -57,10 +63,10 @@ export function useBoardImport({ ready, hasPreviousSearch, searchActive, boardSe
           const { saved = 0, applied = 0, hidden = 0 } = inbox.counts ?? {};
           if (inbox.total > 0 || saved + applied + hidden > 0) return;
         }
-        const { added } = await importBoardJobs(boardSearch ?? {});
-        if (added > 0) await revalidateFeeds(mutate);
-      } catch {
-        if (fromBoard) setFailed(true);
+        await importBoardJobs(boardSearch ?? {});
+        await Promise.all([revalidateFeeds(mutate), fromBoard && mutate(SEARCH_STATUS_KEY)]);
+      } catch (err) {
+        if (fromBoard && getJobsErrorCode(err) !== "SEARCH_IN_PROGRESS") setFailed(true);
       } finally {
         setPhase("done");
       }
