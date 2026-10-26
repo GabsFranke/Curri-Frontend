@@ -75,6 +75,48 @@ describe("BlogMarkdown", () => {
     expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
   });
 
+  it("keeps ids, aria and data attributes, so footnote links reach their notes and back", () => {
+    const { component } = renderMarkdown();
+    const [A, Li, H2] = ["a", "li", "h2"].map(component);
+
+    render(
+      <>
+        <A href="#user-content-fn-1" id="user-content-fnref-1" data-footnote-ref aria-describedby="footnote-label">
+          1
+        </A>
+        <H2 id="footnote-label">Footnotes</H2>
+        <ol>
+          <Li id="user-content-fn-1">
+            Note.{" "}
+            <A href="#user-content-fnref-1" data-footnote-backref="" aria-label="Back to reference 1">
+              back
+            </A>
+          </Li>
+        </ol>
+        <A href="/pricing" id="pricing-link" data-kind="site" className="dropped" node={{ type: "element" }}>
+          Pricing
+        </A>
+      </>
+    );
+
+    const reference = screen.getByRole("link", { name: "1" });
+    expect(reference).toHaveAttribute("id", "user-content-fnref-1");
+    expect(reference).toHaveAttribute("data-footnote-ref");
+    expect(reference).toHaveAttribute("aria-describedby", "footnote-label");
+    expect(reference).not.toHaveAttribute("target");
+    expect(screen.getByRole("heading", { level: 2, name: "Footnotes" })).toHaveAttribute("id", "footnote-label");
+    expect(screen.getByRole("listitem")).toHaveAttribute("id", "user-content-fn-1");
+    const backReference = screen.getByRole("link", { name: "Back to reference 1" });
+    expect(backReference).toHaveAttribute("href", "#user-content-fnref-1");
+    expect(backReference).toHaveAttribute("data-footnote-backref");
+    const site = screen.getByRole("link", { name: "Pricing" });
+    expect(site).toHaveAttribute("data-next-link");
+    expect(site).toHaveAttribute("id", "pricing-link");
+    expect(site).toHaveAttribute("data-kind", "site");
+    expect(site).not.toHaveClass("dropped");
+    expect(site).not.toHaveAttribute("node");
+  });
+
   it("links a page of the site with next/link, in the same tab", () => {
     const A = renderMarkdown().component("a");
 

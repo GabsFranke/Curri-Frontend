@@ -10,7 +10,7 @@ import type { BlogPostList } from "@/types/blog.types";
 import { EmptyState } from "@/components/jobs";
 import BlogPostCard from "@/components/blog/BlogPostCard";
 import BlogPagination from "@/components/blog/BlogPagination";
-import { fetchBlogPosts } from "@/lib/blog/blogServer";
+import { BLOG_MAX_PAGE, fetchBlogPosts } from "@/lib/blog/blogServer";
 import { logError } from "@/lib/logger";
 import { SITE_URL, type RawSearchParams } from "@/app/jobs/jobsRoutes";
 import { BLOG_DESCRIPTION, BLOG_SHARE_IMAGE, BLOG_TITLE, blogPageHref } from "./blogSeo";
@@ -34,6 +34,7 @@ function parsePage(raw: RawSearchParams[string]): number {
 
 export async function generateMetadata({ searchParams }: BlogPageProps): Promise<Metadata> {
   const page = parsePage((await searchParams).page);
+  if (page > BLOG_MAX_PAGE) notFound();
   const title = page > 1 ? `${BLOG_TITLE}: Page ${page}` : BLOG_TITLE;
   // The root layout's template adds " | Curri" to the title; the share cards name the site themselves.
   const shareTitle = `Curri ${title}`;
@@ -79,9 +80,13 @@ async function loadPosts(page: number): Promise<BlogPostList | null> {
   }
 }
 
-/** The blog: its newest posts as cards, 12 to a page. A page past the last one is a 404. */
+/**
+ * The blog: its newest posts as cards, 12 to a page. A page past the last
+ * one is a 404, and so is one past the backend's largest (no request).
+ */
 export default async function BlogPage({ searchParams }: BlogPageProps) {
   const page = parsePage((await searchParams).page);
+  if (page > BLOG_MAX_PAGE) notFound();
   const data = await loadPosts(page);
   if (data && data.items.length === 0 && page > 1) notFound();
 

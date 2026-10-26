@@ -177,4 +177,21 @@ describe("BlogPage", () => {
       digest: expect.stringContaining("404"),
     });
   });
+
+  it("is a 404 past the backend's largest page (10000), with no request", async () => {
+    const notFoundError = { digest: expect.stringContaining("404") };
+
+    await expect(BlogPage(props({ page: "10001" }))).rejects.toMatchObject(notFoundError);
+    await expect(generateMetadata(props({ page: "10001" }))).rejects.toMatchObject(notFoundError);
+    expect(mockFetchBlogPosts).not.toHaveBeenCalled();
+  });
+
+  it("reads the backend's largest page itself", async () => {
+    mockFetchBlogPosts.mockResolvedValue(list([summary("a", "A")], 10000, 120001));
+
+    render(await BlogPage(props({ page: "10000" })));
+
+    expect(mockFetchBlogPosts).toHaveBeenCalledWith(10000);
+    expect(screen.getByRole("link", { name: /^A/ })).toHaveAttribute("href", "/blog/a");
+  });
 });

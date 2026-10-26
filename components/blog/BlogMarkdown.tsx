@@ -31,37 +31,47 @@ const IMAGE_FRAME_SX = {
 /** A path on this site (`/pricing`), not a protocol-relative URL (`//host`). */
 const isSitePath = (href: string) => href.startsWith("/") && !href.startsWith("//");
 
+/**
+ * The element's `id`, `aria-*` and `data-*` attributes, which the renderers
+ * below keep: remark-gfm's footnote links point at ids and carry them.
+ */
+function keptAttributes(props: object): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(props).filter(([key]) => key === "id" || key.startsWith("aria-") || key.startsWith("data-"))
+  );
+}
+
 /** The markdown's elements as the site's MUI typography; the post's title is the page's only H1. */
 function blogMarkdownComponents(images: BlogImage[]): Components {
   const imagesByUrl = new Map(images.map((image) => [image.url, image]));
   return {
-    h1: ({ children }) => (
-      <Typography component="h2" variant="h5" sx={HEADING_SX}>
+    h1: ({ children, ...props }) => (
+      <Typography component="h2" variant="h5" sx={HEADING_SX} {...keptAttributes(props)}>
         {children}
       </Typography>
     ),
-    h2: ({ children }) => (
-      <Typography component="h2" variant="h5" sx={HEADING_SX}>
+    h2: ({ children, ...props }) => (
+      <Typography component="h2" variant="h5" sx={HEADING_SX} {...keptAttributes(props)}>
         {children}
       </Typography>
     ),
-    h3: ({ children }) => (
-      <Typography component="h3" variant="h6" sx={HEADING_SX}>
+    h3: ({ children, ...props }) => (
+      <Typography component="h3" variant="h6" sx={HEADING_SX} {...keptAttributes(props)}>
         {children}
       </Typography>
     ),
-    h4: ({ children }) => (
-      <Typography component="h4" variant="subtitle1" sx={HEADING_SX}>
+    h4: ({ children, ...props }) => (
+      <Typography component="h4" variant="subtitle1" sx={HEADING_SX} {...keptAttributes(props)}>
         {children}
       </Typography>
     ),
-    h5: ({ children }) => (
-      <Typography component="h5" variant="subtitle1" sx={HEADING_SX}>
+    h5: ({ children, ...props }) => (
+      <Typography component="h5" variant="subtitle1" sx={HEADING_SX} {...keptAttributes(props)}>
         {children}
       </Typography>
     ),
-    h6: ({ children }) => (
-      <Typography component="h6" variant="subtitle1" sx={HEADING_SX}>
+    h6: ({ children, ...props }) => (
+      <Typography component="h6" variant="subtitle1" sx={HEADING_SX} {...keptAttributes(props)}>
         {children}
       </Typography>
     ),
@@ -80,15 +90,16 @@ function blogMarkdownComponents(images: BlogImage[]): Components {
         {children}
       </Box>
     ),
-    li: ({ children }) => (
-      <Typography component="li" variant="body1" sx={{ mb: 0.75, lineHeight: 1.75 }}>
+    li: ({ children, ...props }) => (
+      <Typography component="li" variant="body1" sx={{ mb: 0.75, lineHeight: 1.75 }} {...keptAttributes(props)}>
         {children}
       </Typography>
     ),
-    a: ({ href, title, children }) => {
+    a: ({ href, title, children, ...props }) => {
+      const attributes = keptAttributes(props);
       if (href && isSitePath(href)) {
         return (
-          <BlogLink href={href} title={title}>
+          <BlogLink href={href} title={title} {...attributes}>
             {children}
           </BlogLink>
         );
@@ -99,6 +110,7 @@ function blogMarkdownComponents(images: BlogImage[]): Components {
         <Link
           href={href}
           title={title}
+          {...attributes}
           {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
         >
           {children}

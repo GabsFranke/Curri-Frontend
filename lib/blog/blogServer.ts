@@ -23,6 +23,8 @@ export const BLOG_TIMEOUT_MS = 8000;
 export const BLOG_PAGE_SIZE = 12;
 /** The list endpoint's largest page size. */
 const MAX_PAGE_SIZE = 50;
+/** The list endpoint's largest page (the backend's `BLOG_MAX_PAGE`); a higher one is a 400. */
+export const BLOG_MAX_PAGE = 10_000;
 /** The sitemap is rebuilt hourly; its reads are kept as long. */
 const SITEMAP_REVALIDATE_S = 3600;
 /** At most this many list pages for the sitemap (2,500 posts), whatever `total` says. */
