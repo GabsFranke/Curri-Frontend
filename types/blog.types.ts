@@ -1,0 +1,49 @@
+/**
+ * The public blog API (`/api/v1/blog`) as the backend answers it. Image URLs
+ * are site-relative (`/blog/images/<slug>/<file>`); `next.config.ts` rewrites
+ * them to the backend.
+ */
+
+/** A post in the list: everything but its body. */
+export interface BlogPostSummary {
+  slug: string;
+  title: string;
+  /** The meta description. */
+  description: string;
+  /** The card's teaser text. */
+  excerpt: string;
+  coverImageUrl: string | null;
+  coverImageAlt: string | null;
+  /** ISO 8601. */
+  publishedAt: string;
+  /** ISO 8601. */
+  updatedAt: string;
+}
+
+/** An image of a post, as stored: its URL is the one the markdown references. */
+export interface BlogImage {
+  url: string;
+  alt: string;
+  width: number;
+  height: number;
+}
+
+/** `GET /api/v1/blog/posts/:slug`. */
+export interface BlogPost extends BlogPostSummary {
+  bodyMarkdown: string;
+  images: BlogImage[];
+}
+
+/** `GET /api/v1/blog/posts?page&pageSize`: newest `publishedAt` first. */
+export interface BlogPostList {
+  items: BlogPostSummary[];
+  page: number;
+  pageSize: number;
+  total: number;
+}
+
+/** A post as the sitemap lists it. */
+export interface BlogSitemapEntry {
+  slug: string;
+  updatedAt: string;
+}
