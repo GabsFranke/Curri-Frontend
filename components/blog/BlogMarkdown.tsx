@@ -19,7 +19,10 @@ interface BlogMarkdownProps {
   images?: BlogImage[];
 }
 
-const HEADING_SX = { fontWeight: 700, mt: 5, mb: 2 };
+// Section headings step down from the page title (theme h3, h4, h5, h6), with more space above than below.
+const H2_SX = { fontWeight: 700, lineHeight: 1.3, mt: { xs: 5, md: 6 }, mb: 2, fontSize: { xs: "1.375rem", md: "1.5rem" } };
+const H3_SX = { fontWeight: 700, lineHeight: 1.35, mt: 4, mb: 1.5, fontSize: { xs: "1.1875rem", md: "1.25rem" } };
+const H4_SX = { fontWeight: 700, lineHeight: 1.4, mt: 3, mb: 1 };
 const TEXT_SX = { mb: 2, lineHeight: 1.75 };
 /** An image's frame; the img keeps its width and height attributes (a Box would turn them into CSS). */
 const IMAGE_FRAME_SX = {
@@ -46,32 +49,32 @@ function blogMarkdownComponents(images: BlogImage[]): Components {
   const imagesByUrl = new Map(images.map((image) => [image.url, image]));
   return {
     h1: ({ children, ...props }) => (
-      <Typography component="h2" variant="h5" sx={HEADING_SX} {...keptAttributes(props)}>
+      <Typography component="h2" variant="h3" sx={H2_SX} {...keptAttributes(props)}>
         {children}
       </Typography>
     ),
     h2: ({ children, ...props }) => (
-      <Typography component="h2" variant="h5" sx={HEADING_SX} {...keptAttributes(props)}>
+      <Typography component="h2" variant="h3" sx={H2_SX} {...keptAttributes(props)}>
         {children}
       </Typography>
     ),
     h3: ({ children, ...props }) => (
-      <Typography component="h3" variant="h6" sx={HEADING_SX} {...keptAttributes(props)}>
+      <Typography component="h3" variant="h4" sx={H3_SX} {...keptAttributes(props)}>
         {children}
       </Typography>
     ),
     h4: ({ children, ...props }) => (
-      <Typography component="h4" variant="subtitle1" sx={HEADING_SX} {...keptAttributes(props)}>
+      <Typography component="h4" variant="h5" sx={H4_SX} {...keptAttributes(props)}>
         {children}
       </Typography>
     ),
     h5: ({ children, ...props }) => (
-      <Typography component="h5" variant="subtitle1" sx={HEADING_SX} {...keptAttributes(props)}>
+      <Typography component="h5" variant="h6" sx={H4_SX} {...keptAttributes(props)}>
         {children}
       </Typography>
     ),
     h6: ({ children, ...props }) => (
-      <Typography component="h6" variant="subtitle1" sx={HEADING_SX} {...keptAttributes(props)}>
+      <Typography component="h6" variant="h6" sx={H4_SX} {...keptAttributes(props)}>
         {children}
       </Typography>
     ),

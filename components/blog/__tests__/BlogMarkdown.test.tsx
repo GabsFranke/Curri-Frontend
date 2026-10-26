@@ -75,6 +75,23 @@ describe("BlogMarkdown", () => {
     expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
   });
 
+  it("steps the section headings down from the title with the theme's heading styles", () => {
+    const { component } = renderMarkdown();
+    const [H2, H3, H4] = ["h2", "h3", "h4"].map(component);
+
+    render(
+      <>
+        <H2>Section</H2>
+        <H3>Subsection</H3>
+        <H4>Detail</H4>
+      </>
+    );
+
+    expect(screen.getByRole("heading", { level: 2 })).toHaveClass("MuiTypography-h3");
+    expect(screen.getByRole("heading", { level: 3 })).toHaveClass("MuiTypography-h4");
+    expect(screen.getByRole("heading", { level: 4 })).toHaveClass("MuiTypography-h5");
+  });
+
   it("keeps ids, aria and data attributes, so footnote links reach their notes and back", () => {
     const { component } = renderMarkdown();
     const [A, Li, H2] = ["a", "li", "h2"].map(component);
