@@ -28,10 +28,20 @@ export interface BlogImage {
   height: number;
 }
 
+/** A post named from another one's page. */
+export interface BlogPostLink {
+  slug: string;
+  title: string;
+}
+
 /** `GET /api/v1/blog/posts/:slug`. */
 export interface BlogPost extends BlogPostSummary {
   bodyMarkdown: string;
   images: BlogImage[];
+  /** The closest older post by `publishedAt`; null for the oldest (missing from a backend without it). */
+  previous?: BlogPostLink | null;
+  /** The closest newer post by `publishedAt`; null for the newest (missing from a backend without it). */
+  next?: BlogPostLink | null;
 }
 
 /** `GET /api/v1/blog/posts?page&pageSize`: newest `publishedAt` first. */

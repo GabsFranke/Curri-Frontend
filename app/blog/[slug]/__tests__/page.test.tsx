@@ -1,20 +1,24 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { notFound } from "next/navigation";
-import type { BlogPost } from "@/types/blog.types";
-import { BlogRequestError, fetchBlogPost } from "@/lib/blog/blogServer";
+import type { BlogPost, BlogPostSummary } from "@/types/blog.types";
+import { BlogRequestError, fetchBlogPost, fetchBlogPosts } from "@/lib/blog/blogServer";
+import { logError } from "@/lib/logger";
 import BlogPostPage, { generateMetadata } from "../page";
 
 jest.mock("@/lib/blog/blogServer", () => ({
   ...jest.requireActual("@/lib/blog/blogServer"),
   fetchBlogPost: jest.fn(),
+  fetchBlogPosts: jest.fn(),
 }));
+jest.mock("@/lib/logger", () => ({ logError: jest.fn() }));
 jest.mock("@/components/blog/BlogMarkdown", () => ({
   __esModule: true,
   default: ({ markdown }: { markdown: string }) => <div data-testid="blog-markdown">{markdown}</div>,
 }));
 
 const mockFetchBlogPost = fetchBlogPost as jest.Mock;
+const mockFetchBlogPosts = fetchBlogPosts as jest.Mock;
 
 const post: BlogPost = {
   slug: "tailor-your-cv",
@@ -33,6 +37,24 @@ const post: BlogPost = {
 };
 
 const props = (slug: string) => ({ params: Promise.resolve({ slug }) });
+
+const summary = (slug: string, day: number): BlogPostSummary => ({
+  slug,
+  title: `Post ${slug}`,
+  description: "Description",
+  excerpt: "Excerpt",
+  coverImageUrl: null,
+  coverImageAlt: null,
+  publishedAt: `2026-09-${String(day).padStart(2, "0")}T12:00:00.000Z`,
+  updatedAt: `2026-09-${String(day).padStart(2, "0")}T12:00:00.000Z`,
+});
+
+/** The list endpoint's first page holding `items`. */
+const listOf = (items: BlogPostSummary[]) => ({ items, page: 1, pageSize: 6, total: items.length });
+
+beforeEach(() => {
+  mockFetchBlogPosts.mockResolvedValue(listOf([]));
+});
 
 describe("blog post generateMetadata", () => {
   it("describes the post as an article at its canonical URL, with its cover as the share image", async () => {
@@ -163,5 +185,121 @@ describe("BlogPostPage", () => {
 
     expect(screen.getByText("October 19, 2026")).toBeInTheDocument();
     expect(screen.queryByText(/Updated/)).not.toBeInTheDocument();
+  });
+});
+
+describe("BlogPostPage: the previous and next posts", () => {
+  const older = { slug: "ats-basics", title: "ATS basics" };
+  const newer = { slug: "cover-letters", title: "Cover letters that get read" };
+  const moreLinks = () => screen.queryByRole("navigation", { name: "More posts" });
+
+  it("links the older post as the previous one and the newer as the next one", async () => {
+    mockFetchBlogPost.mockResolvedValue({ ...post, previous: older, next: newer });
+
+    render(await BlogPostPage(props("tailor-your-cv")));
+
+    const links = within(moreLinks() as HTMLElement).getAllByRole("link");
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Previous postATS basics", "/blog/ats-basics"],
+      ["Next postCover letters that get read", "/blog/cover-letters"],
+    ]);
+    expect(links.every((link) => !link.hasAttribute("rel"))).toBe(true);
+  });
+
+  it("shows only the previous post for the newest post", async () => {
+    mockFetchBlogPost.mockResolvedValue({ ...post, previous: older, next: null });
+
+    render(await BlogPostPage(props("tailor-your-cv")));
+
+    const nav = within(moreLinks() as HTMLElement);
+    expect(nav.getByRole("link", { name: "Previous post ATS basics" })).toHaveAttribute("href", "/blog/ats-basics");
+    expect(nav.queryByText("Next post")).not.toBeInTheDocument();
+  });
+
+  it("shows only the next post for the oldest post", async () => {
+    mockFetchBlogPost.mockResolvedValue({ ...post, previous: null, next: newer });
+
+    render(await BlogPostPage(props("tailor-your-cv")));
+
+    const nav = within(moreLinks() as HTMLElement);
+    expect(nav.getByRole("link", { name: "Next post Cover letters that get read" })).toHaveAttribute(
+      "href",
+      "/blog/cover-letters"
+    );
+    expect(nav.queryByText("Previous post")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["both are null (the only post)", { previous: null, next: null }],
+    ["the backend sends neither", {}],
+  ])("shows neither when %s", async (_label, neighbours) => {
+    mockFetchBlogPost.mockResolvedValue({ ...post, ...neighbours });
+
+    render(await BlogPostPage(props("tailor-your-cv")));
+
+    expect(moreLinks()).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(post.title);
+  });
+});
+
+describe("BlogPostPage: recent posts", () => {
+  const recentPosts = () => screen.queryByRole("complementary", { name: "Recent posts" });
+
+  it("lists the 5 newest other posts, with their dates, leaving this one out", async () => {
+    mockFetchBlogPost.mockResolvedValue(post);
+    mockFetchBlogPosts.mockResolvedValue(
+      listOf([
+        summary("newest", 30),
+        summary("second", 29),
+        summary("tailor-your-cv", 28),
+        summary("fourth", 27),
+        summary("fifth", 26),
+        summary("sixth", 25),
+      ])
+    );
+
+    render(await BlogPostPage(props("tailor-your-cv")));
+
+    expect(mockFetchBlogPosts).toHaveBeenCalledWith(1, 6);
+    const list = within(recentPosts() as HTMLElement);
+    expect(list.getByRole("heading", { level: 2, name: "Recent posts" })).toBeInTheDocument();
+    expect(list.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+      "/blog/newest",
+      "/blog/second",
+      "/blog/fourth",
+      "/blog/fifth",
+      "/blog/sixth",
+    ]);
+    expect(list.getByRole("link", { name: "Post newest" })).toBeInTheDocument();
+    expect(list.getByText("September 30, 2026")).toHaveAttribute("datetime", "2026-09-30T12:00:00.000Z");
+  });
+
+  it("shows at most 5 when this post is not among the newest", async () => {
+    mockFetchBlogPost.mockResolvedValue(post);
+    mockFetchBlogPosts.mockResolvedValue(listOf([30, 29, 28, 27, 26, 25].map((day) => summary(`post-${day}`, day))));
+
+    render(await BlogPostPage(props("tailor-your-cv")));
+
+    const hrefs = within(recentPosts() as HTMLElement)
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href"));
+    expect(hrefs).toEqual(["/blog/post-30", "/blog/post-29", "/blog/post-28", "/blog/post-27", "/blog/post-26"]);
+  });
+
+  it.each([
+    ["the blog has no other post", false, () => mockFetchBlogPosts.mockResolvedValue(listOf([summary("tailor-your-cv", 28)]))],
+    ["the list fails", true, () => mockFetchBlogPosts.mockRejectedValue(new BlogRequestError(503, "/posts"))],
+    ["the list times out", true, () => mockFetchBlogPosts.mockRejectedValue(new DOMException("timeout", "TimeoutError"))],
+  ])("is left out when %s, and the post still shows", async (_label, failed, arrange) => {
+    mockFetchBlogPost.mockResolvedValue(post);
+    arrange();
+
+    render(await BlogPostPage(props("tailor-your-cv")));
+
+    expect((logError as jest.Mock).mock.calls.length > 0).toBe(failed);
+    expect(recentPosts()).not.toBeInTheDocument();
+    expect(screen.queryByText("Recent posts")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(post.title);
+    expect(screen.getByTestId("blog-markdown")).toBeInTheDocument();
   });
 });
