@@ -9,12 +9,15 @@ import { render, screen, within } from "@testing-library/react";
 import PrivacyPolicyPage from "../page";
 import sitemap from "../../sitemap";
 
+// The sitemap appends the blog's posts; none here.
+jest.mock("@/lib/blog/blogServer", () => ({ fetchBlogSitemapEntries: jest.fn().mockResolvedValue([]) }));
+
 describe("privacy policy", () => {
-  it("is dated October 20, 2026, in the page and in the sitemap", () => {
+  it("is dated October 20, 2026, in the page and in the sitemap", async () => {
     render(<PrivacyPolicyPage />);
 
     expect(screen.getByText("Last Updated: October 20, 2026")).toBeInTheDocument();
-    const entry = sitemap().find(({ url }) => url === "https://curri-ai.com/privacy");
+    const entry = (await sitemap()).find(({ url }) => url === "https://curri-ai.com/privacy");
     expect(entry?.lastModified).toEqual(new Date("2026-10-20"));
   });
 
