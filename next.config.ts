@@ -142,8 +142,10 @@ const nextConfig: NextConfig = {
               "base-uri 'self'",
               "form-action 'self' https://app.lemonsqueezy.com",
               "frame-ancestors 'self'",
-              // Only upgrade insecure requests in production
-              ...(isDevelopment ? [] : ["upgrade-insecure-requests"])
+              // Only upgrade insecure requests in production, and never when the API
+              // itself is plain http (a production build run locally): upgrading
+              // would send its requests and image redirects to https it can't serve.
+              ...(isDevelopment || backendOrigin.startsWith('http:') ? [] : ["upgrade-insecure-requests"])
             ].filter(Boolean).join('; ')
           }
         ]

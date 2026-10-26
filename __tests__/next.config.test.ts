@@ -43,4 +43,18 @@ describe("next.config CSP", () => {
 
     expect(csp).toContain("img-src 'self' https://api.curri-ai.com data: https: blob:");
   });
+
+  const cspFor = async (apiUrl: string) => {
+    withApiUrl(apiUrl);
+    const [{ headers }] = (await nextConfig.headers!()) as Header[];
+    return headers.find(({ key }) => key === "Content-Security-Policy")?.value ?? "";
+  };
+
+  it("upgrades insecure requests when the API is served over https", async () => {
+    expect(await cspFor("https://api.curri-ai.com/")).toContain("upgrade-insecure-requests");
+  });
+
+  it("does not upgrade when the API is plain http, so a local production build's image redirects still load", async () => {
+    expect(await cspFor("http://localhost:3101")).not.toContain("upgrade-insecure-requests");
+  });
 });
