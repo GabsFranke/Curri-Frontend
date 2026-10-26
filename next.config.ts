@@ -5,6 +5,17 @@ const bundleAnalyzer = withBundleAnalyzer({
   enabled: process.env.ANALYZE === "true",
 });
 
+// Backend API URL from NEXT_PUBLIC_API_URL, or the local backend when it is missing or invalid.
+// It is already exposed in the browser, so naming it in the CSP adds no risk.
+function backendUrl(): URL {
+  try {
+    return new URL(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000');
+  } catch (_e) {
+    console.warn('Invalid NEXT_PUBLIC_API_URL, using default');
+    return new URL('http://localhost:4000');
+  }
+}
+
 const nextConfig: NextConfig = {
   reactStrictMode: false,
   images: {
@@ -65,24 +76,26 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // Blog images live on the site's own URLs; the backend answers each with a redirect to the stored file
+  // (Cloud Storage or the backend itself), which the CSP's img-src allows.
+  async rewrites() {
+    const url = backendUrl();
+    // Keeps a path prefix of NEXT_PUBLIC_API_URL, without its trailing slash (prod's ends in one).
+    const apiBase = `${url.origin}${url.pathname.replace(/\/+$/, '')}`;
+    return [
+      {
+        source: '/blog/images/:path*',
+        destination: `${apiBase}/api/v1/blog/images/:path*`,
+      },
+    ];
+  },
   // Security and performance headers
   async headers() {
     const isDevelopment = process.env.NODE_ENV === 'development';
-    
-    // Get backend API URL from environment variable
-    // This is already exposed in the browser via NEXT_PUBLIC_API_URL, so including it in CSP doesn't add risk
-    const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-    
+
     // Extract the origin (protocol + hostname + port) for CSP
-    let backendOrigin = '';
-    try {
-      const url = new URL(backendUrl);
-      backendOrigin = url.origin;
-    } catch (_e) {
-      console.warn('Invalid NEXT_PUBLIC_API_URL, using default');
-      backendOrigin = 'http://localhost:4000';
-    }
-    
+    const backendOrigin = backendUrl().origin;
+
     return [
       {
         source: '/:path*',
