@@ -14,8 +14,9 @@ const publicPaths = [
 ];
 
 // Public sections matched on a path boundary: "/jobs" and "/jobs/..." are
-// public, "/jobs-x" is not (a plain startsWith would expose it).
-const publicSections = ["/jobs"];
+// public, "/jobs-x" is not (a plain startsWith would expose it). "/blog"
+// covers its posts and the images rewritten to the backend.
+const publicSections = ["/jobs", "/blog"];
 
 /** True when `pathname` can be served without a session. */
 export function isPublicPath(pathname: string): boolean {
