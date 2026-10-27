@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { unstable_rethrow } from "next/navigation";
+import { logError } from "@/lib/logger";
 import type { BlogPost, BlogPostList, BlogSitemapEntry } from "@/types/blog.types";
 
 /**
@@ -115,7 +116,7 @@ export const fetchBlogPost = cache(async (slug: string): Promise<BlogPost | null
 /**
  * Every published post's slug and last update, read through the list
  * endpoint in pages of 50. Never throws (Next.js control flow aside): [] when
- * any request fails, so the sitemap keeps its static pages.
+ * any request fails (logged), so the sitemap keeps its static pages.
  */
 export async function fetchBlogSitemapEntries(): Promise<BlogSitemapEntry[]> {
   try {
@@ -128,6 +129,7 @@ export async function fetchBlogSitemapEntries(): Promise<BlogSitemapEntry[]> {
     return entries;
   } catch (error) {
     unstable_rethrow(error);
+    logError("Blog sitemap entries failed; the sitemap lists no posts", error);
     return [];
   }
 }

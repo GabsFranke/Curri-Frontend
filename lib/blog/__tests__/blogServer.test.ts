@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { logError } from "@/lib/logger";
 import {
   BLOG_REVALIDATE_S,
   BLOG_TIMEOUT_MS,
@@ -7,6 +8,8 @@ import {
   fetchBlogPosts,
   fetchBlogSitemapEntries,
 } from "../blogServer";
+
+jest.mock("@/lib/logger", () => ({ logError: jest.fn() }));
 
 const mockFetch = jest.fn();
 
@@ -228,10 +231,11 @@ describe("fetchBlogSitemapEntries", () => {
           .mockRejectedValueOnce(new TypeError("fetch failed")),
     ],
     ["a missing API URL", () => delete process.env.NEXT_PUBLIC_API_URL],
-  ])("returns [] on %s", async (_label, arrange) => {
+  ])("returns [] on %s, logged", async (_label, arrange) => {
     arrange();
 
     await expect(fetchBlogSitemapEntries()).resolves.toEqual([]);
+    expect(logError).toHaveBeenCalledWith("Blog sitemap entries failed; the sitemap lists no posts", expect.anything());
   });
 
   it("rethrows Next.js control-flow errors", async () => {
@@ -244,5 +248,6 @@ describe("fetchBlogSitemapEntries", () => {
     mockFetch.mockRejectedValue(controlFlowError);
 
     await expect(fetchBlogSitemapEntries()).rejects.toBe(controlFlowError);
+    expect(logError).not.toHaveBeenCalled();
   });
 });
