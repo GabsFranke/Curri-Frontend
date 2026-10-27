@@ -1,7 +1,15 @@
 import { MetadataRoute } from 'next';
+import { fetchBlogSitemapEntries } from '@/lib/blog/blogServer';
 
-export default function sitemap(): MetadataRoute.Sitemap {
+// Regenerated at most hourly, with the blog's posts; one built without the backend lists no
+// posts until then.
+export const revalidate = 3600;
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = 'https://curri-ai.com';
+  // [] when the backend fails: the sitemap keeps every static page.
+  const posts = await fetchBlogSitemapEntries();
+  const newestUpdate = posts.length > 0 ? Math.max(...posts.map((post) => Date.parse(post.updatedAt))) : null;
   
   return [
     {
@@ -71,5 +79,17 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: 'monthly',
       priority: 0.5,
     },
+    {
+      url: `${baseUrl}/blog`,
+      lastModified: newestUpdate === null ? new Date() : new Date(newestUpdate),
+      changeFrequency: 'daily',
+      priority: 0.8,
+    },
+    ...posts.map((post): MetadataRoute.Sitemap[number] => ({
+      url: `${baseUrl}/blog/${post.slug}`,
+      lastModified: new Date(post.updatedAt),
+      changeFrequency: 'monthly',
+      priority: 0.7,
+    })),
   ];
 }

@@ -5,6 +5,7 @@
  */
 
 import React, { act } from "react";
+import { render, screen, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { hydrateRoot, type Root } from "react-dom/client";
 import Footer from "../Footer";
@@ -47,5 +48,15 @@ describe("Footer", () => {
     expect(recoverable).not.toHaveBeenCalled();
     expect(container).toHaveTextContent("© 2027 Curri. All rights reserved.");
     container.remove();
+  });
+});
+
+describe("Footer links", () => {
+  it("links the blog first under Resources", () => {
+    render(<Footer />);
+
+    const resources = within(screen.getByText("Resources").parentElement as HTMLElement);
+    const links = resources.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")]);
+    expect(links[0]).toEqual(["Blog", "/blog"]);
   });
 });

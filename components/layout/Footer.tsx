@@ -27,6 +27,7 @@ const Footer = () => {
     {
       title: "Resources",
       links: [
+        { label: "Blog", href: "/blog" },
         { label: "Professional Templates", href: "/features/professional-templates" },
         { label: "Career Coach", href: "/features/career-coaching" },
       ],

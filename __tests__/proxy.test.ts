@@ -26,7 +26,14 @@ describe("isPublicPath", () => {
     }
   );
 
-  it.each(["/jobs-x", "/jobsx", "/jobs-board/1", "/dashboard/jobs-for-you"])(
+  it.each(["/blog", "/blog/", "/blog/tailor-your-cv", "/blog/images/tailor-your-cv/cover.webp"])(
+    "treats the blog's %s as public",
+    (pathname) => {
+      expect(isPublicPath(pathname)).toBe(true);
+    }
+  );
+
+  it.each(["/jobs-x", "/jobsx", "/jobs-board/1", "/dashboard/jobs-for-you", "/blogx", "/blog-admin"])(
     "keeps %s protected",
     (pathname) => {
       expect(isPublicPath(pathname)).toBe(false);
@@ -51,6 +58,14 @@ describe("proxy", () => {
 
   it("serves /jobs/:source/:jobId without checking the session", async () => {
     const response = await proxy(requestFor("http://localhost:3000/jobs/jsearch/abc%2Fdef%3D%3D"));
+
+    expect(response).toBe(authResponse);
+    expect(mockGetSession).not.toHaveBeenCalled();
+    expect(mockRedirect).not.toHaveBeenCalled();
+  });
+
+  it("serves a blog post without checking the session", async () => {
+    const response = await proxy(requestFor("http://localhost:3000/blog/tailor-your-cv"));
 
     expect(response).toBe(authResponse);
     expect(mockGetSession).not.toHaveBeenCalled();
