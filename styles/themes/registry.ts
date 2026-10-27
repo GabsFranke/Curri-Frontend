@@ -1,4 +1,4 @@
-import { ThemeConfig } from "./types";
+import { ThemeConfig, ThemeVariant } from "./types";
 import {
   lightPalette,
   darkPalette,
@@ -293,7 +293,10 @@ export const isValidThemeId = (id: string): boolean => {
   return themeRegistry.some((theme) => theme.id === id);
 };
 
+/** The theme of a first visit, of the server HTML and of an unknown stored id. */
+export const DEFAULT_THEME_ID: ThemeVariant = "github-dark";
+
 // Get default theme
 export const getDefaultTheme = (): ThemeConfig => {
-  return themeRegistry[0]; // First theme is default
+  return getThemeConfig(DEFAULT_THEME_ID) ?? themeRegistry[0];
 };

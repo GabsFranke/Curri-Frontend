@@ -9,7 +9,9 @@ import { hydrateRoot, type Root } from "react-dom/client";
 import { useTheme } from "@mui/material/styles";
 import ThemeRegistry from "../ThemeRegistry";
 import { useUiStore } from "@/store/uiStore";
-import { UI_STORAGE_KEY } from "@/styles/themeInitScript";
+import { DEFAULT_THEME_VARIANT, UI_STORAGE_KEY } from "@/styles/themeInitScript";
+
+// The default theme (GitHub Dark) is a dark one; "light" is a stored non-default theme.
 
 function Page() {
   const theme = useTheme();
@@ -26,7 +28,7 @@ let root: Root | null = null;
 let container: HTMLElement;
 
 beforeEach(() => {
-  useUiStore.setState({ theme: "light" });
+  useUiStore.setState({ theme: DEFAULT_THEME_VARIANT });
   localStorage.clear();
   document.documentElement.removeAttribute("style");
   container = document.createElement("div");
@@ -54,24 +56,24 @@ describe("ThemeRegistry", () => {
     const html = renderToString(app);
 
     expect(html).toContain("Real page content");
-    expect(html).toContain('data-mode="light"');
+    expect(html).toContain('data-mode="dark"');
   });
 
   it("hydrates with the default theme, then applies the stored one and shows the page", async () => {
     localStorage.setItem(
       UI_STORAGE_KEY,
-      JSON.stringify({ state: { theme: "dark" }, version: 0 })
+      JSON.stringify({ state: { theme: "light" }, version: 0 })
     );
     // As the head script leaves it for a stored non-default theme.
     document.documentElement.style.visibility = "hidden";
     const serverHtml = renderToString(app);
-    expect(serverHtml).toContain('data-mode="light"');
+    expect(serverHtml).toContain('data-mode="dark"');
 
     const recoverable = await hydrate(serverHtml);
 
     expect(recoverable).not.toHaveBeenCalled();
-    expect(container.querySelector("h1")).toHaveAttribute("data-mode", "dark");
-    expect(useUiStore.getState().theme).toBe("dark");
+    expect(container.querySelector("h1")).toHaveAttribute("data-mode", "light");
+    expect(useUiStore.getState().theme).toBe("light");
     expect(document.documentElement.style.visibility).toBe("");
   });
 
@@ -79,6 +81,6 @@ describe("ThemeRegistry", () => {
     const recoverable = await hydrate(renderToString(app));
 
     expect(recoverable).not.toHaveBeenCalled();
-    expect(container.querySelector("h1")).toHaveAttribute("data-mode", "light");
+    expect(container.querySelector("h1")).toHaveAttribute("data-mode", "dark");
   });
 });

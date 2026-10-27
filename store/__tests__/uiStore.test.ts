@@ -3,7 +3,7 @@
  * after mount, so the first client render matches the server HTML.
  */
 
-import { UI_STORAGE_KEY } from "@/styles/themeInitScript";
+import { DEFAULT_THEME_VARIANT, UI_STORAGE_KEY } from "@/styles/themeInitScript";
 
 type UiStore = typeof import("../uiStore").useUiStore;
 
@@ -30,7 +30,7 @@ describe("uiStore theme persistence", () => {
     storeTheme("dracula");
     const store = loadStore();
 
-    expect(store.getState().theme).toBe("light");
+    expect(store.getState().theme).toBe(DEFAULT_THEME_VARIANT);
 
     store.persist.rehydrate();
     expect(store.getState().theme).toBe("dracula");
@@ -61,7 +61,7 @@ describe("uiStore theme persistence", () => {
     const store = loadStore();
     store.persist.rehydrate();
 
-    expect(store.getState().theme).toBe("light");
+    expect(store.getState().theme).toBe(DEFAULT_THEME_VARIANT);
     expect(store.persist.hasHydrated()).toBe(true);
 
     store.getState().setTheme("dark");
