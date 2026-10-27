@@ -58,26 +58,17 @@ describe("Navbar: the job board link", () => {
   });
 });
 
-describe("Navbar: the blog link", () => {
+describe("Navbar: the blog", () => {
   it.each([
     ["a visitor", VISITOR],
     ["a signed-in user", MEMBER],
-  ])("links the blog after Pricing for %s, on wide screens and in the mobile menu", (_label, user) => {
+  ])("is left to the footer for %s, on wide screens and in the mobile menu", (_label, user) => {
     mockUseUser.mockReturnValue(user);
 
     render(<Navbar />);
 
-    const links = screen.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")]);
-    const pricing = links.findIndex(([text]) => text === "Pricing");
-    expect(links[pricing + 1]).toEqual(["Blog", "/blog"]);
-
-    const menu = openMobileMenu();
-    const items = menu.getAllByRole("menuitem").map((item) => [item.textContent, item.getAttribute("href")]);
-    expect(items.slice(0, 3)).toEqual([
-      ["Jobs", "/jobs"],
-      ["Pricing", "/pricing"],
-      ["Blog", "/blog"],
-    ]);
+    expect(screen.queryByRole("link", { name: "Blog" })).not.toBeInTheDocument();
+    expect(openMobileMenu().queryByRole("menuitem", { name: "Blog" })).not.toBeInTheDocument();
   });
 });
 

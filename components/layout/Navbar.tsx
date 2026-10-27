@@ -97,9 +97,6 @@ const Navbar = () => {
           <Link href="/pricing" passHref>
             <Button color="inherit">Pricing</Button>
           </Link>
-          <Link href="/blog" passHref>
-            <Button color="inherit">Blog</Button>
-          </Link>
         </Box>
         {showDashboardButton && (
           <Button
@@ -147,9 +144,6 @@ const Navbar = () => {
         </MenuItem>
         <MenuItem component={Link} href="/pricing">
           Pricing
-        </MenuItem>
-        <MenuItem component={Link} href="/blog">
-          Blog
         </MenuItem>
         {showDashboardButton && (
           <MenuItem component={Link} href="/dashboard">
