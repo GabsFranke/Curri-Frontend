@@ -56,6 +56,22 @@ describe("primary tint", () => {
   });
 });
 
+describe("accent text", () => {
+  it("is the light amber in Curri dark and a darkened amber in Curri light", () => {
+    expect(createAppTheme("dark").palette.primary.text).toBe("#f7b955");
+    expect(createAppTheme("light").palette.primary.text).toMatch(/^rgb\(/);
+  });
+});
+
+describe("secondary", () => {
+  it.each(["light", "dark", "dracula"])("is the main colour, so no off-palette colour shows (%s)", (variant) => {
+    const { primary, secondary } = createAppTheme(variant).palette;
+
+    expect(secondary.main).toBe(primary.main);
+    expect(secondary.contrastText).toBe(primary.contrastText);
+  });
+});
+
 describe("design tokens", () => {
   it("are on the theme", () => {
     const { tokens } = createAppTheme("dark");

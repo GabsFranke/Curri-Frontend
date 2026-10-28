@@ -8,17 +8,20 @@ declare module "@mui/material/styles" {
   }
 
   // Set on primary and the status colours by `createAppTheme` (styles/themes/tint.ts).
-  // The app has no `secondary`; MUI's default one is never used.
+  // Themes have no secondary colour: `palette.secondary` is a copy of primary.
   interface PaletteColor {
     /** Translucent tint for selected states, soft buttons, the active nav item and chips. */
     soft: string;
     /** Border that goes with `soft`. */
     line: string;
+    /** The colour as text (links, counts, costs, labels): 4.5:1 on both backgrounds. */
+    text: string;
   }
 
   interface SimplePaletteColorOptions {
     soft?: string;
     line?: string;
+    text?: string;
   }
 
   interface Theme {

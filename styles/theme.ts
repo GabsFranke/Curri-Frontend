@@ -1,6 +1,6 @@
 import { createTheme, responsiveFontSizes, Theme } from "@mui/material/styles";
 import { getThemeConfig, getDefaultTheme, DEFAULT_THEME_ID } from "./themes/registry";
-import { getTint } from "./themes/tint";
+import { getReadableText, getTint } from "./themes/tint";
 import type { ThemeVariant } from "./themes/types";
 import { createTokens } from "./tokens";
 
@@ -16,7 +16,7 @@ export {
   isValidThemeId,
   getDefaultTheme,
 } from "./themes/registry";
-export { getTint } from "./themes/tint";
+export { getTint, getReadableText } from "./themes/tint";
 export type { DesignTokens } from "./tokens";
 
 // Shared layout constants - Modern compact design
@@ -79,19 +79,28 @@ export const commonStyles = {
 const getDesignTokens = (variant: ThemeVariant) => {
   const themeConfig = getThemeConfig(variant) || getDefaultTheme();
   const { mode } = themeConfig.metadata;
-  const { primary, success, warning, error, info } = themeConfig.palette;
+  const { primary, success, warning, error, info, background } = themeConfig.palette;
   const tokens = createTokens(mode);
+  // Each colour carries its tint (soft fill and line) and a text shade that
+  // reads on both backgrounds; see styles/mui.d.ts.
+  const withRoles = (color: typeof primary) => ({
+    ...color,
+    ...getTint(color, mode),
+    text: getReadableText(color, background, mode),
+  });
+  const accent = withRoles(primary);
 
   return {
     palette: {
       mode,
       ...themeConfig.palette,
-      // Each colour carries its tint (soft fill and line); see styles/mui.d.ts.
-      primary: { ...primary, ...getTint(primary, mode) },
-      success: { ...success, ...getTint(success, mode) },
-      warning: { ...warning, ...getTint(warning, mode) },
-      error: { ...error, ...getTint(error, mode) },
-      info: { ...info, ...getTint(info, mode) },
+      primary: accent,
+      // Themes have no secondary colour: a stray color="secondary" shows the main one.
+      secondary: accent,
+      success: withRoles(success),
+      warning: withRoles(warning),
+      error: withRoles(error),
+      info: withRoles(info),
     },
     tokens,
     typography: {
