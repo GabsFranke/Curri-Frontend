@@ -10,7 +10,9 @@ import Container from "@mui/material/Container";
 import Grid from "@mui/material/Grid";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
+import Button from "@mui/material/Button";
 import CheckIcon from "@mui/icons-material/Check";
+import CardGiftcardIcon from "@mui/icons-material/CardGiftcard";
 import Chip from "@mui/material/Chip";
 import Alert from "@mui/material/Alert";
 import AccountBalanceWalletIcon from "@mui/icons-material/AccountBalanceWallet";
@@ -513,6 +515,55 @@ export default function PricingPageClient() {
             sx={{ fontWeight: 500 }}
           />
         </Box>
+
+        {/* Free Trial */}
+        <Card
+          elevation={0}
+          sx={{
+            mb: 4,
+            border: "2px solid",
+            borderColor: "success.main",
+            borderRadius: 3,
+            background: (theme) =>
+              `linear-gradient(135deg, ${theme.palette.success.main}14 0%, ${theme.palette.background.paper} 100%)`,
+          }}
+        >
+          <CardContent
+            sx={{
+              p: { xs: 3, md: 4 },
+              display: "flex",
+              flexDirection: { xs: "column", md: "row" },
+              alignItems: "center",
+              gap: 3,
+              textAlign: { xs: "center", md: "left" },
+            }}
+          >
+            <CardGiftcardIcon sx={{ fontSize: 56, color: "success.main", flexShrink: 0 }} />
+            <Box sx={{ flexGrow: 1 }}>
+              <Typography variant="overline" color="success.main" sx={{ fontWeight: 700 }}>
+                Free Trial
+              </Typography>
+              <Typography variant="h5" component="h3" sx={{ fontWeight: 700, mb: 1 }}>
+                We gift you $5 in credits
+              </Typography>
+              <Typography variant="body1" color="text.secondary">
+                Every new account starts with $5 to spend on any feature, no credit card required.
+                Enough to import your profile and generate ~10 CVs with GLM, or ~3 with Claude.
+              </Typography>
+            </Box>
+            {!user && (
+              <Button
+                href="/auth/login?screen_hint=signup&returnTo=/dashboard"
+                variant="contained"
+                color="success"
+                size="large"
+                sx={{ flexShrink: 0, px: 4, py: 1.5, fontWeight: 600, textTransform: "none" }}
+              >
+                Start Free
+              </Button>
+            )}
+          </CardContent>
+        </Card>
 
         <Card elevation={2} sx={{ backgroundColor: "background.default", borderRadius: 3 }}>
           <CardContent sx={{ p: { xs: 3, md: 5 } }}>

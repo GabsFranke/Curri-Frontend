@@ -18,6 +18,7 @@ const Footer = () => {
     {
       title: "Product",
       links: [
+        { label: "Job Board", href: "/jobs" },
         { label: "Features", href: "/features" },
         { label: "Pricing", href: "/pricing" },
         { label: "Resume Builder", href: "/features/resume-builder" },

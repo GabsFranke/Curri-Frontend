@@ -54,6 +54,16 @@ describe("PricingPageClient", () => {
     expect(screen.getByText("Payment successful! Redirecting to dashboard...")).toBeInTheDocument();
   });
 
+  it("offers visitors the $5 free trial", () => {
+    render(<PricingPageClient />);
+
+    expect(screen.getByRole("heading", { level: 3, name: "We gift you $5 in credits" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Start Free" })).toHaveAttribute(
+      "href",
+      "/auth/login?screen_hint=signup&returnTo=/dashboard"
+    );
+  });
+
   it("shows the URL's payment error", () => {
     mockSearch = "error=true&error_message=Card%20declined";
 

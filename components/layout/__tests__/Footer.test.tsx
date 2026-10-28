@@ -52,6 +52,14 @@ describe("Footer", () => {
 });
 
 describe("Footer links", () => {
+  it("links the job board first under Product", () => {
+    render(<Footer />);
+
+    const product = within(screen.getByText("Product").parentElement as HTMLElement);
+    const links = product.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")]);
+    expect(links[0]).toEqual(["Job Board", "/jobs"]);
+  });
+
   it("links the blog first under Resources", () => {
     render(<Footer />);
 
