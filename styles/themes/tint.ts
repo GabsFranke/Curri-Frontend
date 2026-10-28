@@ -14,6 +14,17 @@ export const getTint = (
     ? { soft: alpha(color.main, 0.14), line: alpha(color.main, 0.5) }
     : { soft: alpha(color.main, 0.16), line: alpha(color.dark, 0.55) };
 
+/**
+ * The second shade a filled control paints next to `main` (a contained
+ * button's gradient end, its hover): `light` or `dark`, whichever
+ * `contrastText` reads better on, so the label never sits on a shade it
+ * fails on.
+ */
+export const getFilledShade = (color: { light: string; dark: string; contrastText: string }) =>
+  getContrastRatio(color.contrastText, color.light) >= getContrastRatio(color.contrastText, color.dark)
+    ? color.light
+    : color.dark;
+
 const READABLE = 4.5;
 
 /**

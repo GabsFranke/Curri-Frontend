@@ -11,6 +11,7 @@ import {
   useTheme,
   Typography,
 } from "@mui/material";
+import { getFilledShade } from "@/styles/theme";
 import { TemplateStyle } from "@/types/style.types";
 
 interface StyleSelectProps {
@@ -111,7 +112,7 @@ const StyleSelect = React.memo(
                     }`,
                     transition: "all 0.2s ease-in-out",
                     "&:hover": {
-                      bgcolor: isSelected ? "primary.dark" : "action.focus",
+                      bgcolor: isSelected ? getFilledShade(theme.palette.primary) : "action.focus",
                       borderColor: "primary.main",
                       transform: "translateY(-1px)",
                       boxShadow: theme.shadows[2],
@@ -124,9 +125,9 @@ const StyleSelect = React.memo(
                     size="small"
                     sx={{
                       p: 0,
-                      color: isSelected ? "white" : "text.secondary",
+                      color: isSelected ? "primary.contrastText" : "text.secondary",
                       "&.Mui-checked": {
-                        color: "white",
+                        color: "primary.contrastText",
                       },
                     }}
                   />

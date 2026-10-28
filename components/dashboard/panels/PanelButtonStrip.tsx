@@ -5,6 +5,7 @@ import { Box, IconButton, Tooltip, keyframes } from "@mui/material";
 import { useTheme, Theme } from "@mui/material/styles";
 import { usePanelStore } from "@/store/panelStore";
 import { PanelConfig } from "./types/panel.types";
+import { getFilledShade } from "@/styles/theme";
 
 interface PanelButtonStripProps {
   panels: PanelConfig[];
@@ -71,8 +72,8 @@ const PanelButtonStrip: React.FC<PanelButtonStripProps> = ({ panels }) => {
                         color: theme.palette.primary.contrastText,
                         boxShadow: `0 4px 12px ${theme.palette.primary.main}4D`,
                         "&:hover": {
-                          backgroundColor: `${theme.palette.primary.dark} !important`,
-                          borderColor: theme.palette.primary.dark,
+                          backgroundColor: `${getFilledShade(theme.palette.primary)} !important`,
+                          borderColor: getFilledShade(theme.palette.primary),
                           transform: "translateX(4px)",
                           boxShadow: `0 6px 12px ${theme.palette.primary.main}66`,
                         },

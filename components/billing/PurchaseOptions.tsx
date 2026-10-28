@@ -470,7 +470,7 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
                             sx={{
                               height: 24,
                               bgcolor: "success.main",
-                              color: "white",
+                              color: "success.contrastText",
                               fontWeight: 600,
                               fontSize: "0.75rem",
                             }}
@@ -483,7 +483,7 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
                             sx={{
                               height: 24,
                               bgcolor: "primary.main",
-                              color: "white",
+                              color: "primary.contrastText",
                               fontWeight: 600,
                               fontSize: "0.75rem",
                             }}
@@ -681,7 +681,7 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
                               sx={{
                                 height: 24,
                                 bgcolor: "primary.main",
-                                color: "white",
+                                color: "primary.contrastText",
                                 fontWeight: 600,
                                 fontSize: "0.75rem",
                               }}

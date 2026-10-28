@@ -56,6 +56,20 @@ describe("primary tint", () => {
   });
 });
 
+describe("MuiButton containedPrimary surfaces", () => {
+  it.each(["one-light", "zen", "blue-orange-light"])(
+    "fade to and hover on primary.light when the label is dark ink (%s)",
+    (variant) => {
+      const theme = createAppTheme(variant);
+      const styles = containedPrimary(theme);
+
+      expect(String(styles.background)).toContain(theme.palette.primary.light);
+      expect(String(styles.background)).not.toContain(theme.palette.primary.dark);
+      expect((styles["&:hover"] as { background: string }).background).toBe(theme.palette.primary.light);
+    }
+  );
+});
+
 describe("accent text", () => {
   it("is the light amber in Curri dark and a darkened amber in Curri light", () => {
     expect(createAppTheme("dark").palette.primary.text).toBe("#f7b955");
@@ -69,6 +83,10 @@ describe("secondary", () => {
 
     expect(secondary.main).toBe(primary.main);
     expect(secondary.contrastText).toBe(primary.contrastText);
+    // The PaletteColor roles every colour carries are on it too.
+    expect(secondary.soft).toBe(primary.soft);
+    expect(secondary.line).toBe(primary.line);
+    expect(secondary.text).toBe(primary.text);
   });
 });
 

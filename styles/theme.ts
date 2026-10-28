@@ -1,6 +1,6 @@
 import { createTheme, responsiveFontSizes, Theme } from "@mui/material/styles";
 import { getThemeConfig, getDefaultTheme, DEFAULT_THEME_ID } from "./themes/registry";
-import { getReadableText, getTint } from "./themes/tint";
+import { getFilledShade, getReadableText, getTint } from "./themes/tint";
 import type { ThemeVariant } from "./themes/types";
 import { createTokens } from "./tokens";
 
@@ -16,7 +16,7 @@ export {
   isValidThemeId,
   getDefaultTheme,
 } from "./themes/registry";
-export { getTint, getReadableText } from "./themes/tint";
+export { getTint, getReadableText, getFilledShade } from "./themes/tint";
 export type { DesignTokens } from "./tokens";
 
 // Shared layout constants - Modern compact design
@@ -172,19 +172,17 @@ const getDesignTokens = (variant: ThemeVariant) => {
             textTransform: "none" as const,
             transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
           }),
+          // The label only ever sits on main and the shade it reads on (getFilledShade).
           containedPrimary: ({ theme }: { theme: Theme }) => ({
-            background:
-              theme.palette.mode === "light"
-                ? `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${theme.palette.primary.dark} 100%)`
-                : `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${theme.palette.primary.light} 100%)`,
+            background: `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${getFilledShade(theme.palette.primary)} 100%)`,
             color: theme.palette.primary.contrastText,
             fontWeight: 600,
             transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
             "&:hover": {
               background:
                 theme.palette.mode === "light"
-                  ? theme.palette.primary.dark
-                  : `linear-gradient(135deg, ${theme.palette.primary.light} 0%, ${theme.palette.primary.main} 100%)`,
+                  ? getFilledShade(theme.palette.primary)
+                  : `linear-gradient(135deg, ${getFilledShade(theme.palette.primary)} 0%, ${theme.palette.primary.main} 100%)`,
               transform: "translateY(-2px)",
               boxShadow: `0 6px 12px ${theme.palette.primary.main}40`,
             },
@@ -393,7 +391,7 @@ const getDesignTokens = (variant: ThemeVariant) => {
                 backgroundColor: theme.palette.primary.main,
                 color: theme.palette.primary.contrastText,
                 "&:hover": {
-                  backgroundColor: theme.palette.primary.dark,
+                  backgroundColor: getFilledShade(theme.palette.primary),
                 },
               },
             },

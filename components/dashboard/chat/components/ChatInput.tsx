@@ -24,6 +24,7 @@ import { useModelConfig } from "@/hooks/useModelConfig";
 import ChatContextChips from "./ChatContextChips";
 import { AgentSelector } from "../AgentSelector";
 import { ModelSelector } from "../ModelSelector";
+import { getFilledShade } from "@/styles/theme";
 
 interface ChatInputProps {
   sessionId?: string;
@@ -644,7 +645,7 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
                     "&:hover": {
                       backgroundColor:
                         selectedModelGroup === "fast"
-                          ? theme.palette.primary.dark
+                          ? getFilledShade(theme.palette.primary)
                           : theme.palette.action.selected,
                       transform: "scale(1.05)",
                     },
@@ -675,7 +676,7 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
                     "&:hover": {
                       backgroundColor:
                         selectedModelGroup === "quality"
-                          ? theme.palette.primary.dark
+                          ? getFilledShade(theme.palette.primary)
                           : theme.palette.action.selected,
                       transform: "scale(1.05)",
                     },

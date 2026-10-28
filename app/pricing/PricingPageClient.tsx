@@ -23,6 +23,7 @@ import TimerOffIcon from "@mui/icons-material/TimerOff";
 import { FAQStructuredData } from "@/components/common/StructuredData";
 import logger from "@/lib/logger";
 import { PurchaseOptions } from "@/components/billing";
+import { getFilledShade } from "@/styles/theme";
 
 /** The pricing FAQ: shown on the page and, word for word, in its FAQPage JSON-LD. */
 const faqs = [
@@ -316,7 +317,7 @@ export default function PricingPageClient() {
                   width: 100,
                   height: 100,
                   borderRadius: "50%",
-                  background: `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${theme.palette.primary.dark} 100%)`,
+                  background: `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${getFilledShade(theme.palette.primary)} 100%)`,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -324,7 +325,7 @@ export default function PricingPageClient() {
                   boxShadow: `0 8px 24px ${theme.palette.primary.main}40`,
                 })}
               >
-                <AccountBalanceWalletIcon sx={{ fontSize: 48, color: "white" }} />
+                <AccountBalanceWalletIcon sx={{ fontSize: 48, color: "primary.contrastText" }} />
               </Box>
               <Typography variant="h5" sx={{ fontWeight: 700, mb: 1.5, color: "primary.main" }}>
                 Buy Credits
@@ -368,7 +369,7 @@ export default function PricingPageClient() {
                   width: 100,
                   height: 100,
                   borderRadius: "50%",
-                  background: `linear-gradient(135deg, ${theme.palette.success.main} 0%, ${theme.palette.success.dark} 100%)`,
+                  background: `linear-gradient(135deg, ${theme.palette.success.main} 0%, ${getFilledShade(theme.palette.success)} 100%)`,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -376,7 +377,7 @@ export default function PricingPageClient() {
                   boxShadow: `0 8px 24px ${theme.palette.success.main}40`,
                 })}
               >
-                <TrendingUpIcon sx={{ fontSize: 48, color: "white" }} />
+                <TrendingUpIcon sx={{ fontSize: 48, color: "success.contrastText" }} />
               </Box>
               <Typography variant="h5" sx={{ fontWeight: 700, mb: 1.5, color: "primary.main" }}>
                 Pay Per Use
@@ -395,7 +396,7 @@ export default function PricingPageClient() {
                   width: 100,
                   height: 100,
                   borderRadius: "50%",
-                  background: `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${theme.palette.primary.dark} 100%)`,
+                  background: `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${getFilledShade(theme.palette.primary)} 100%)`,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -403,7 +404,7 @@ export default function PricingPageClient() {
                   boxShadow: `0 8px 24px ${theme.palette.primary.main}40`,
                 })}
               >
-                <AccountBalanceWalletIcon sx={{ fontSize: 48, color: "white" }} />
+                <AccountBalanceWalletIcon sx={{ fontSize: 48, color: "primary.contrastText" }} />
               </Box>
               <Typography variant="h5" sx={{ fontWeight: 700, mb: 1.5, color: "primary.main" }}>
                 Buy Credits
@@ -443,7 +444,7 @@ export default function PricingPageClient() {
                   width: 100,
                   height: 100,
                   borderRadius: "50%",
-                  background: `linear-gradient(135deg, ${theme.palette.success.main} 0%, ${theme.palette.success.dark} 100%)`,
+                  background: `linear-gradient(135deg, ${theme.palette.success.main} 0%, ${getFilledShade(theme.palette.success)} 100%)`,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -451,7 +452,7 @@ export default function PricingPageClient() {
                   boxShadow: `0 8px 24px ${theme.palette.success.main}40`,
                 })}
               >
-                <TrendingUpIcon sx={{ fontSize: 48, color: "white" }} />
+                <TrendingUpIcon sx={{ fontSize: 48, color: "success.contrastText" }} />
               </Box>
               <Typography variant="h5" sx={{ fontWeight: 700, mb: 1.5, color: "primary.main" }}>
                 Pay Per Use

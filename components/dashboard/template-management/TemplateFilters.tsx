@@ -15,6 +15,7 @@ import {
   Checkbox,
   Chip,
 } from "@mui/material";
+import { getFilledShade } from "@/styles/theme";
 import {
   Search as SearchIcon,
   Clear as ClearIcon,
@@ -276,7 +277,7 @@ const TemplateFilters: React.FC<TemplateFiltersProps> = ({
                         }`,
                         transition: "all 0.2s ease-in-out",
                         "&:hover": {
-                          bgcolor: isSelected ? "primary.dark" : "action.focus",
+                          bgcolor: isSelected ? getFilledShade(theme.palette.primary) : "action.focus",
                           borderColor: "primary.main",
                           transform: "translateY(-1px)",
                           boxShadow: theme.shadows[2],
@@ -288,9 +289,9 @@ const TemplateFilters: React.FC<TemplateFiltersProps> = ({
                         size="small"
                         sx={{
                           p: 0,
-                          color: isSelected ? "white" : "text.secondary",
+                          color: isSelected ? "primary.contrastText" : "text.secondary",
                           "&.Mui-checked": {
-                            color: "white",
+                            color: "primary.contrastText",
                           },
                         }}
                       />
