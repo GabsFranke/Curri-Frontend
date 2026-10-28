@@ -23,6 +23,8 @@ interface RecentlyUpdatedItem {
 
 interface UiState {
   theme: ThemeVariant;
+  /** True once the user picked a theme (or one was saved before): only then is it persisted. */
+  explicitTheme: boolean;
   setTheme: (theme: ThemeVariant) => void;
   openModalId: string | null;
   modalPayload: unknown;
@@ -49,7 +51,8 @@ export const useUiStore = create<UiState>()(
   persist(
     (set) => ({
       theme: DEFAULT_THEME_VARIANT,
-      setTheme: (theme) => set({ theme }),
+      explicitTheme: false,
+      setTheme: (theme) => set({ theme, explicitTheme: true }),
       openModalId: null,
       modalPayload: null,
       openModal: (modalId, payload) =>
@@ -105,7 +108,15 @@ export const useUiStore = create<UiState>()(
     }),
     {
       name: UI_STORAGE_KEY,
-      partialize: (state) => ({ theme: state.theme }),
+      // Only a theme the user chose is saved, so the default is never saved
+      // implicitly and a later change of default reaches everyone who never chose.
+      partialize: (state): { theme?: ThemeVariant } =>
+        state.explicitTheme ? { theme: state.theme } : {},
+      // A saved theme (including one saved before this rule) counts as chosen and stays as it is.
+      merge: (persisted, current) => {
+        const theme = (persisted as { theme?: ThemeVariant } | undefined)?.theme;
+        return theme ? { ...current, theme, explicitTheme: true } : current;
+      },
       // The stored theme changes the markup: ThemeRegistry rehydrates after
       // mount, so the first client render matches the server HTML.
       skipHydration: true,

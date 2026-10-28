@@ -56,6 +56,37 @@ describe("uiStore theme persistence", () => {
     expect(storedTheme()).toBe("monokai");
   });
 
+  it("never saves the default theme implicitly", () => {
+    const store = loadStore();
+    store.persist.rehydrate();
+
+    store.getState().showSnackbar("Saved");
+
+    expect(storedTheme()).toBeUndefined();
+    expect(store.getState().explicitTheme).toBe(false);
+  });
+
+  it("saves the default theme when the user picks it", () => {
+    const store = loadStore();
+    store.persist.rehydrate();
+
+    store.getState().setTheme(DEFAULT_THEME_VARIANT);
+
+    expect(storedTheme()).toBe(DEFAULT_THEME_VARIANT);
+  });
+
+  it("keeps a theme saved before the explicit rule, through later store changes", () => {
+    storeTheme("light");
+    const store = loadStore();
+    store.persist.rehydrate();
+
+    store.getState().showSnackbar("Saved");
+
+    expect(store.getState().theme).toBe("light");
+    expect(store.getState().explicitTheme).toBe(true);
+    expect(storedTheme()).toBe("light");
+  });
+
   it("saves a theme change when the stored value cannot be parsed, and keeps it on reload", () => {
     localStorage.setItem(UI_STORAGE_KEY, "{oops");
     const store = loadStore();
