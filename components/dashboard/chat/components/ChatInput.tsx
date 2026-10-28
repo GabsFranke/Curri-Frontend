@@ -523,7 +523,7 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
           {isSending ? (
             <Tooltip title="Stop generating">
               <IconButton
-                color="secondary"
+                color="error"
                 onClick={onStopSending}
                 sx={{
                   width: IconButtonSize,
@@ -668,14 +668,14 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
                         : theme.palette.action.hover,
                     color:
                       selectedModelGroup === "quality"
-                        ? theme.palette.secondary.contrastText
+                        ? theme.palette.primary.contrastText
                         : theme.palette.text.secondary,
                     borderRadius: theme.spacing(1),
                     transition: "all 0.2s ease-in-out",
                     "&:hover": {
                       backgroundColor:
                         selectedModelGroup === "quality"
-                          ? theme.palette.secondary.dark
+                          ? theme.palette.primary.dark
                           : theme.palette.action.selected,
                       transform: "scale(1.05)",
                     },

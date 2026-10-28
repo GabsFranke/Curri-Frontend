@@ -285,12 +285,15 @@ const SessionTabs: React.FC<SessionTabsProps> = React.memo(
                 height: isMobile ? mobileButtonSize : normalButtonSize,
                 minWidth: isMobile ? mobileButtonSize : normalButtonSize,
                 color: historyPanelOpen
-                  ? theme.palette.secondary.contrastText
+                  ? theme.palette.text.primary
                   : theme.palette.text.secondary,
+                backgroundColor: historyPanelOpen
+                  ? theme.palette.primary.soft
+                  : "transparent",
                 transition: "all 0.2s ease-in-out",
                 "&:hover": {
-                  backgroundColor: theme.palette.secondary.main,
-                  color: theme.palette.secondary.contrastText,
+                  backgroundColor: theme.palette.primary.soft,
+                  color: theme.palette.text.primary,
                   transform: "scale(1.05)",
                 },
               }}

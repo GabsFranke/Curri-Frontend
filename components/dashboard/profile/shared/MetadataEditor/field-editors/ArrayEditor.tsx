@@ -100,10 +100,10 @@ const ArrayEditor: React.FC<ArrayEditorProps> = ({
               gap: responsive.gap,
             }}
           >
-            <DataArrayIcon color="secondary" />
+            <DataArrayIcon color="action" />
             <Typography
               variant="subtitle1"
-              color="secondary.main"
+              color="text.secondary"
               sx={{ fontWeight: fontWeights.medium }}
             >
               Array ({value.length} items)
@@ -142,7 +142,6 @@ const ArrayEditor: React.FC<ArrayEditorProps> = ({
                     label={`[${index}]`}
                     size="small"
                     variant="outlined"
-                    color="secondary"
                     sx={{ mt: 0.5 }}
                   />
                   <Box sx={{ flexGrow: 1 }}>

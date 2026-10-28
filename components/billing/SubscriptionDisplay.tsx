@@ -227,7 +227,7 @@ export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
     return (
       <Box
         sx={{
-          background: `linear-gradient(135deg, ${theme.palette.primary.main}0D 0%, ${theme.palette.secondary.main}0D 100%)`,
+          background: `${theme.palette.primary.main}0D`,
           borderRadius: 2,
           border: "2px solid",
           borderColor: "divider",
@@ -409,7 +409,7 @@ export const SubscriptionDisplay: React.FC<SubscriptionDisplayProps> = ({
       <Box
         sx={{
           background: isActive
-            ? `linear-gradient(135deg, ${theme.palette.primary.main}14 0%, ${theme.palette.secondary.main}14 100%)`
+            ? theme.palette.primary.soft
             : "transparent",
           borderRadius: 2,
           border: "2px solid",

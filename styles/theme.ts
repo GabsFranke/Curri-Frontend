@@ -1,6 +1,8 @@
 import { createTheme, responsiveFontSizes, Theme } from "@mui/material/styles";
 import { getThemeConfig, getDefaultTheme, DEFAULT_THEME_ID } from "./themes/registry";
+import { getTint } from "./themes/tint";
 import type { ThemeVariant } from "./themes/types";
+import { createTokens } from "./tokens";
 
 // Re-export theme types and utilities
 export type { ThemeVariant, ThemeConfig, ThemeMetadata } from "./themes/types";
@@ -14,6 +16,8 @@ export {
   isValidThemeId,
   getDefaultTheme,
 } from "./themes/registry";
+export { getTint } from "./themes/tint";
+export type { DesignTokens } from "./tokens";
 
 // Shared layout constants - Modern compact design
 export const drawerWidth = 72;
@@ -74,28 +78,40 @@ export const commonStyles = {
 
 const getDesignTokens = (variant: ThemeVariant) => {
   const themeConfig = getThemeConfig(variant) || getDefaultTheme();
+  const { mode } = themeConfig.metadata;
+  const { primary, success, warning, error, info } = themeConfig.palette;
+  const tokens = createTokens(mode);
 
   return {
     palette: {
-      mode: themeConfig.metadata.mode,
+      mode,
       ...themeConfig.palette,
+      // Each colour carries its tint (soft fill and line); see styles/mui.d.ts.
+      primary: { ...primary, ...getTint(primary, mode) },
+      success: { ...success, ...getTint(success, mode) },
+      warning: { ...warning, ...getTint(warning, mode) },
+      error: { ...error, ...getTint(error, mode) },
+      info: { ...info, ...getTint(info, mode) },
     },
+    tokens,
     typography: {
-      fontFamily:
-        '"Inter", "Segoe UI", "Roboto", system-ui, -apple-system, sans-serif',
+      fontFamily: tokens.font.body,
       h1: {
+        fontFamily: tokens.font.display,
         fontSize: "2.25rem",
         fontWeight: 600,
         letterSpacing: "-0.02em",
         lineHeight: 1.2,
       },
       h2: {
+        fontFamily: tokens.font.display,
         fontSize: "1.875rem",
         fontWeight: 600,
         letterSpacing: "-0.01em",
         lineHeight: 1.25,
       },
       h3: {
+        fontFamily: tokens.font.display,
         fontSize: "1.5rem",
         fontWeight: 600,
         letterSpacing: "-0.01em",
@@ -171,15 +187,6 @@ const getDesignTokens = (variant: ThemeVariant) => {
               transform: "none",
             },
           }),
-          containedSecondary: ({ theme }: { theme: Theme }) => ({
-            backgroundColor: theme.palette.secondary.main,
-            color: theme.palette.secondary.contrastText,
-            "&:hover": {
-              backgroundColor: theme.palette.secondary.dark,
-              transform: "translateY(-1px)",
-              boxShadow: `0 4px 8px ${theme.palette.secondary.main}4D`,
-            },
-          }),
           text: ({ theme }: { theme: Theme }) => ({
             color: theme.palette.text.primary,
             "&:hover": {
@@ -192,14 +199,6 @@ const getDesignTokens = (variant: ThemeVariant) => {
             "&:hover": {
               backgroundColor: `${theme.palette.primary.main}15`,
               borderColor: theme.palette.primary.dark,
-            },
-          }),
-          outlinedSecondary: ({ theme }: { theme: Theme }) => ({
-            borderColor: theme.palette.secondary.main,
-            color: theme.palette.secondary.main,
-            "&:hover": {
-              backgroundColor: `${theme.palette.secondary.main}15`,
-              borderColor: theme.palette.secondary.dark,
             },
           }),
         },
@@ -465,11 +464,6 @@ export const getThemeStyles = (theme: Theme) => ({
   // Get color with specific opacity levels
   primaryWithOpacity: (opacity: 0.05 | 0.1 | 0.15 | 0.2 | 0.3) =>
     `${theme.palette.primary.main}${Math.round(opacity * 255)
-      .toString(16)
-      .padStart(2, "0")}`,
-
-  secondaryWithOpacity: (opacity: 0.05 | 0.1 | 0.15 | 0.2 | 0.3) =>
-    `${theme.palette.secondary.main}${Math.round(opacity * 255)
       .toString(16)
       .padStart(2, "0")}`,
 });

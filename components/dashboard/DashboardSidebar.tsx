@@ -47,7 +47,7 @@ const DashboardSidebar = () => {
             sx={{
               ...stylePatterns.compactNavItem(theme),
               ...(isActive && {
-                backgroundColor: `${theme.palette.secondary.dark}15`,
+                backgroundColor: theme.palette.primary.soft,
                 "&::before": {
                   content: '""',
                   position: "absolute",

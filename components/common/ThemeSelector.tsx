@@ -20,7 +20,7 @@ import {
   ExpandMore as ExpandMoreIcon,
 } from "@mui/icons-material";
 import { useUiStore } from "@/store/uiStore";
-import { getThemesByCategory, type ThemeVariant } from "@/styles/theme";
+import { getThemesByCategory, getTint, type ThemeVariant } from "@/styles/theme";
 import { SxProps, Theme } from "@mui/material/styles";
 
 interface ThemeSelectorProps {
@@ -40,16 +40,17 @@ const CATEGORIES: CategoryConfig[] = [
   { id: "accessible", label: "ACCESSIBLE THEMES" },
 ];
 
+/** A theme's page background, main colour and tint (the tint shown on that background). */
 const ColorPalette: React.FC<{
-  primary: string;
-  secondary: string;
   background: string;
-}> = ({ primary, secondary, background }) => (
+  primary: string;
+  tint: string;
+}> = ({ background, primary, tint }) => (
   <Box sx={{ display: "flex", position: "relative", width: 52, height: 20 }}>
     {[
-      { color: primary, left: 0, zIndex: 3 },
-      { color: secondary, left: 12, zIndex: 2 },
-      { color: background, left: 24, zIndex: 1 },
+      { color: background, left: 0, zIndex: 3 },
+      { color: primary, left: 12, zIndex: 2 },
+      { color: background, image: `linear-gradient(${tint}, ${tint})`, left: 24, zIndex: 1 },
     ].map((circle, idx) => (
       <Box
         key={idx}
@@ -58,6 +59,7 @@ const ColorPalette: React.FC<{
           height: 20,
           borderRadius: "50%",
           backgroundColor: circle.color,
+          backgroundImage: circle.image,
           border: "2px solid white",
           position: "absolute",
           left: circle.left,
@@ -129,9 +131,9 @@ const ThemeCategorySection: React.FC<{
             />
             <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
               <ColorPalette
-                primary={themeConfig.palette.primary.main}
-                secondary={themeConfig.palette.secondary.main}
                 background={themeConfig.palette.background.default}
+                primary={themeConfig.palette.primary.main}
+                tint={getTint(themeConfig.palette.primary, themeConfig.metadata.mode).soft}
               />
               {currentTheme === themeConfig.id && (
                 <CheckIcon fontSize="small" color="primary" />

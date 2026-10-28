@@ -3,10 +3,12 @@
 ## Adding a New Theme (3 Steps)
 
 ### 1. Create Palette (`palettes.ts`)
+
+One main colour, greys and status colours; no `secondary`. `contrastText` must reach 4.5:1 on `main` (use a dark ink on light or bright colours).
+
 ```typescript
 export const myThemePalette: ThemePalette = {
   primary: { main: "#color", light: "#light", dark: "#dark", contrastText: "#fff" },
-  secondary: { main: "#color", light: "#light", dark: "#dark", contrastText: "#fff" },
   background: { default: "#bg", paper: "#paper", alternate: "#alt" },
   text: { primary: "#text", secondary: "#secondary" },
   success: { main: "#059669", light: "#10b981", dark: "#047857", contrastText: "#fff" },
@@ -138,7 +140,6 @@ type ThemeVariant = string;
 
 interface ThemePalette {
   primary: ColorShade;
-  secondary: ColorShade;
   background: BackgroundColors;
   text: TextColors;
   success: ColorShade;
@@ -199,8 +200,8 @@ const name = getThemeMetadata("ocean")?.name;
 ## Tips
 
 1. **Use semantic colors**: `theme.palette.primary.main` not `"#f59e0b"`
-2. **Test all themes**: Ensure components work with all themes
-3. **Check contrast**: Use accessibility tools to verify contrast ratios
+2. **Use the tint for soft states**: `primary.soft` (fill) and `primary.line` (border) for selected states, soft buttons, the active nav item and chips, with `text.primary` on top
+3. **Check contrast**: `npm test -- themeContrast` checks button text and both text greys in every theme
 4. **Keep descriptions short**: 2-4 words max
 5. **Use MUI icons**: Stick to Material-UI icons for consistency
 

@@ -7,7 +7,7 @@ This directory contains the centralized theme system for the TalentCV applicatio
 ### `theme.ts`
 The main theme file containing:
 - **Modern Color Palettes**: Professional light and dark mode color schemes
-- **Enhanced Typography**: Inter font family with optimized line heights and letter spacing
+- **Typography**: Geist for body text, Bricolage Grotesque for h1 to h3, Geist Mono for numbers (loaded by next/font in `app/layout.tsx`)
 - **Comprehensive Component Overrides**: 30+ MUI component families with consistent styling
 - **Common Styles**: Reusable styling patterns and utilities
 - **Theme Helper Functions**: Utilities for theme-aware styling
@@ -139,19 +139,20 @@ const MyCard = () => {
 ## Color System
 
 ### Modern Professional Color Palette
-- **Primary**: Refined Curry Gold (`#f59e0b`) - Professional brand accent
-- **Secondary**: Modern Slate Gray (`#64748b`) - Clean neutral for professional appearance
-- **Background**: Clean off-white (`#fafafa`) - Minimal, modern background
+Each theme is one main colour, a tint of it, and greys; there is no `secondary`. The Curri light theme:
+- **Primary**: Curri amber (`#f59e0b`) with dark text on it (`#1b1204`)
+- **Tint**: `palette.primary.soft` (fill) and `palette.primary.line` (border), translucent amber for selected states, soft buttons, the active nav item and chips
+- **Background**: Light grey (`#f4f5f7`)
 - **Paper**: Pure white (`#ffffff`) - Cards and elevated surfaces
-- **Text**: Deep slate colors (`#0f172a`, `#64748b`) for excellent readability
+- **Text**: `#11161d` and `#535e6d`
 
 ### Design Philosophy
 The theme has been modernized for a **clean, sleek, and professional** appearance:
 - **Minimal backgrounds** instead of warm/colorful ones
 - **High contrast text** for excellent readability
 - **Subtle shadows** for depth without distraction
-- **Professional neutrals** as secondary colors
-- **Modern typography** with Inter font family
+- **Neutrals and the primary tint** in place of a secondary colour
+- **Typography** in Geist and Bricolage Grotesque
 
 ### Semantic Colors
 - **Success**: Emerald green for completed states
@@ -175,8 +176,9 @@ backgroundColor: themeUtils.primaryWithOpacity(0.1)
 
 ### Modern Typography Stack
 The theme uses a modern, professional typography system:
-- **Primary Font**: Inter - Clean, readable, and professional
-- **Fallbacks**: Segoe UI, Roboto, system-ui, -apple-system
+- **Body**: Geist (`theme.tokens.font.body`)
+- **Display**: Bricolage Grotesque on h1 to h3 (`theme.tokens.font.display`)
+- **Mono**: Geist Mono for numbers and costs (`theme.tokens.font.mono`)
 - **Optimized Settings**: Enhanced line heights, letter spacing, and font weights
 
 ### Typography Features
@@ -279,7 +281,7 @@ When replacing hardcoded styles with theme references:
 ## Best Practices
 
 1. **Always use theme colors** instead of hardcoded hex values
-2. **Use semantic color names** (primary, secondary, success, etc.) when possible
+2. **Use semantic color names** (primary, success, etc.) when possible
 3. **Leverage component style patterns** instead of writing custom styles repeatedly
 4. **Use responsive utilities** for consistent breakpoint behavior
 5. **Test both light and dark modes** when adding new components
@@ -303,7 +305,7 @@ To add new common styles or patterns:
 
 ### Buttons
 - Theme provides comprehensive button styling with gradients
-- Use semantic color props (`color="primary"`, `color="secondary"`)
+- Use semantic color props (`color="primary"`, `color="error"`); there is no `secondary`
 - Includes hover animations and elevation changes
 
 ### Text Fields

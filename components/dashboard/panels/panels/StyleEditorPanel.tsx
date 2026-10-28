@@ -328,7 +328,7 @@ const StyleEditorPanel: React.FC<StyleEditorPanelProps> = React.memo(
                   size="small"
                   startIcon={
                     isSaving ? (
-                      <CircularProgress size={16} color="secondary" />
+                      <CircularProgress size={16} color="inherit" />
                     ) : (
                       <SaveIcon />
                     )

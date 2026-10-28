@@ -16,7 +16,6 @@ export interface FormActionButton {
   color?:
     | "inherit"
     | "primary"
-    | "secondary"
     | "success"
     | "error"
     | "info"

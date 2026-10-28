@@ -77,7 +77,7 @@ const StatusIndicator = memo<{
           aria-label="Agent is processing"
           sx={{ display: "flex", alignItems: "center" }}
         >
-          <CircularProgress size={20} color="secondary" aria-hidden="true" />
+          <CircularProgress size={20} color="primary" aria-hidden="true" />
         </Box>
       </Tooltip>
     );

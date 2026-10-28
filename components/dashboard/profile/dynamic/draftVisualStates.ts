@@ -41,7 +41,7 @@ export interface StateBadgeConfig {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   icon: React.ComponentType<any>;
   label: string;
-  color: "error" | "warning" | "info" | "success" | "primary" | "secondary";
+  color: "error" | "warning" | "info" | "success" | "primary";
   variant?: "filled" | "outlined";
 }
 
@@ -52,7 +52,7 @@ export interface CreatorBadgeConfig {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   icon: React.ComponentType<any>;
   label: string;
-  color: "primary" | "info" | "secondary";
+  color: "primary" | "info" | "default";
 }
 
 /**
@@ -119,7 +119,7 @@ export const CREATOR_BADGE_CONFIG: Record<CreatorType, CreatorBadgeConfig> = {
   IMPORT: {
     icon: ImportIcon,
     label: "Import",
-    color: "secondary",
+    color: "default",
   },
 };
 

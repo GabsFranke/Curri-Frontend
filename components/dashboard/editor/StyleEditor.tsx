@@ -406,8 +406,8 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
           <AccordionSummary
             expandIcon={<ExpandMoreIcon />}
             sx={{
-              backgroundColor: theme.palette.secondary.main,
-              color: theme.palette.secondary.contrastText,
+              backgroundColor: theme.palette.primary.soft,
+              color: theme.palette.text.primary,
               height: 48,
               "& .MuiAccordionSummary-content": {
                 alignItems: "center",
@@ -425,8 +425,8 @@ export const StyleEditor: React.FC<StyleEditorProps> = ({
               sx={{
                 ml: "auto",
                 mr: 1,
-                backgroundColor: theme.palette.secondary.light,
-                color: theme.palette.secondary.contrastText,
+                backgroundColor: theme.palette.primary.main,
+                color: theme.palette.primary.contrastText,
               }}
             />
           </AccordionSummary>

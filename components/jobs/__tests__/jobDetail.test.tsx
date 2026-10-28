@@ -277,7 +277,7 @@ describe("CompanyAvatar", () => {
     expect(avatar).toHaveAttribute("aria-hidden", "true");
     expect(avatar).toHaveTextContent("AR");
     const color = avatar.getAttribute("data-color");
-    expect(["primary", "info", "success", "secondary"]).toContain(color);
+    expect(["primary", "info", "success"]).toContain(color);
 
     rerender(<CompanyAvatar name="  acme robotics " />);
     expect(container.firstElementChild).toHaveAttribute("data-color", color);

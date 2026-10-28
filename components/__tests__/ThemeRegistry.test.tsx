@@ -11,7 +11,7 @@ import ThemeRegistry from "../ThemeRegistry";
 import { useUiStore } from "@/store/uiStore";
 import { DEFAULT_THEME_VARIANT, UI_STORAGE_KEY } from "@/styles/themeInitScript";
 
-// The default theme (GitHub Dark) is a dark one; "light" is a stored non-default theme.
+// The default theme (Curri dark) is a dark one; "light" is a stored non-default theme.
 
 function Page() {
   const theme = useTheme();

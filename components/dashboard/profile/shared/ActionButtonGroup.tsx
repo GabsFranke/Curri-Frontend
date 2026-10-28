@@ -15,7 +15,6 @@ export interface ActionButton {
   color?:
     | "inherit"
     | "primary"
-    | "secondary"
     | "error"
     | "info"
     | "success"
@@ -65,8 +64,6 @@ const ActionButtonGroup: React.FC<ActionButtonGroupProps> = ({
                 backgroundColor:
                   action.color === "primary"
                     ? theme.palette.primary.main
-                    : action.color === "secondary"
-                    ? theme.palette.secondary.main
                     : action.color === "error"
                     ? theme.palette.error.main
                     : action.color === "info"
@@ -79,8 +76,6 @@ const ActionButtonGroup: React.FC<ActionButtonGroupProps> = ({
                 color:
                   action.color === "primary"
                     ? theme.palette.primary.contrastText
-                    : action.color === "secondary"
-                    ? theme.palette.secondary.contrastText
                     : action.color === "error"
                     ? theme.palette.error.contrastText
                     : action.color === "info"

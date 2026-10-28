@@ -1,4 +1,4 @@
-import { Geist, Geist_Mono } from "next/font/google";
+import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
 import type { Metadata } from "next";
 import "./globals.css";
 import { enableMapSet } from "immer";
@@ -7,6 +7,8 @@ import RootLayoutClient from "./RootLayoutClient";
 import GoogleAnalytics from "../components/common/GoogleAnalytics";
 import { themeInitScript } from "../styles/themeInitScript";
 
+// The MUI theme reads these variables (styles/tokens.ts): Geist for body text,
+// Geist Mono for numbers and costs, Bricolage Grotesque for h1 to h3.
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
@@ -15,6 +17,12 @@ const geistSans = Geist({
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+});
+
+const bricolage = Bricolage_Grotesque({
+  variable: "--font-bricolage",
+  subsets: ["latin"],
+  axes: ["opsz"],
 });
 
 enableMapSet();
@@ -99,7 +107,7 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className={`${geistSans.variable} ${geistMono.variable}`}>
+      <body className={`${geistSans.variable} ${geistMono.variable} ${bricolage.variable}`}>
         <GoogleAnalytics />
         {/* Puts the MUI (Emotion) styles in the server HTML. */}
         <AppRouterCacheProvider>

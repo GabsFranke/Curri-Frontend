@@ -45,9 +45,9 @@ export default function JobStateChips({ state }: JobStateChipsProps) {
         <Chip
           size="small"
           variant="outlined"
-          color="secondary"
           icon={<AutoAwesomeOutlinedIcon />}
           label="Tailored"
+          sx={{ bgcolor: "primary.soft", borderColor: "primary.line", color: "text.primary" }}
         />
       )}
       {hidden && (

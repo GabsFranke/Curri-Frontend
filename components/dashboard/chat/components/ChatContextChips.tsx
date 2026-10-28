@@ -49,14 +49,14 @@ const getContextIcon = (type: string) => {
  */
 const getContextColor = (
   type: string
-): "primary" | "secondary" | "success" | "warning" | "info" => {
+): "primary" | "default" | "success" | "warning" | "info" => {
   switch (type) {
     case "cv":
       return "primary";
     case "job":
       return "success";
     case "template":
-      return "secondary";
+      return "default";
     case "profile":
       return "info";
     default:

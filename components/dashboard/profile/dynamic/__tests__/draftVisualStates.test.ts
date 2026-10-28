@@ -274,7 +274,7 @@ describe('draftVisualStates', () => {
     it('should have config for IMPORT', () => {
       expect(CREATOR_BADGE_CONFIG.IMPORT).toBeDefined();
       expect(CREATOR_BADGE_CONFIG.IMPORT.label).toBe('Import');
-      expect(CREATOR_BADGE_CONFIG.IMPORT.color).toBe('secondary');
+      expect(CREATOR_BADGE_CONFIG.IMPORT.color).toBe('default');
     });
     
     it('should have icon components for all creators', () => {

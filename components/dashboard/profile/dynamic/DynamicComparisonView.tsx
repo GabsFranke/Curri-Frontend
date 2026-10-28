@@ -93,7 +93,7 @@ const creatorConfig = {
   IMPORT: {
     icon: ImportIcon,
     label: "Import",
-    color: "secondary" as const,
+    color: "default" as const,
   },
 };
 

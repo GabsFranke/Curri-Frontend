@@ -589,7 +589,7 @@ const MetadataEntry: React.FC<MetadataEntryProps> = React.memo(function Metadata
           px: 1,
           borderRadius: 0.5,
           borderLeft: depth > 0 ? "3px solid" : "none",
-          borderLeftColor: (theme) => alpha(theme.palette.secondary.main, 0.5),
+          borderLeftColor: (theme) => alpha(theme.palette.text.secondary, 0.5),
           cursor: "pointer",
           transition: "background-color 0.15s ease-in-out",
           "&:hover": {

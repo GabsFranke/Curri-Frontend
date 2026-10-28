@@ -79,7 +79,7 @@ const MobileBottomNavigation = () => {
                   borderRadius: theme.spacing(0.5),
                   border: "none",
                   backgroundColor: isSelected
-                    ? `${theme.palette.secondary.dark}15`
+                    ? theme.palette.primary.soft
                     : "transparent",
                   cursor: "pointer",
                   position: "relative",

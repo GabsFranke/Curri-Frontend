@@ -481,7 +481,7 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
                       "&:hover": {
                         bgcolor: getColorWithOpacity(
                           theme,
-                          "secondary.main",
+                          "grey.500",
                           0.6
                         ),
                       },

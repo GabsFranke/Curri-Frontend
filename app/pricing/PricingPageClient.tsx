@@ -196,7 +196,7 @@ export default function PricingPageClient() {
           <Chip
             icon={<TimerOffIcon />}
             label="One-time credits never expire"
-            color="secondary"
+            color="primary"
             sx={{ fontWeight: 600, fontSize: "0.95rem", py: 2.5, px: 1 }}
           />
         </Box>
@@ -342,15 +342,15 @@ export default function PricingPageClient() {
                   width: 100,
                   height: 100,
                   borderRadius: "50%",
-                  background: `linear-gradient(135deg, ${theme.palette.secondary.main} 0%, ${theme.palette.secondary.dark} 100%)`,
+                  background: theme.palette.primary.soft,
+                  border: `2px solid ${theme.palette.primary.line}`,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                   margin: "0 auto 20px",
-                  boxShadow: `0 8px 24px ${theme.palette.secondary.main}40`,
                 })}
               >
-                <AutoAwesomeIcon sx={{ fontSize: 48, color: "white" }} />
+                <AutoAwesomeIcon sx={{ fontSize: 48, color: "primary.main" }} />
               </Box>
               <Typography variant="h5" sx={{ fontWeight: 700, mb: 1.5, color: "primary.main" }}>
                 Use All Features
@@ -419,15 +419,15 @@ export default function PricingPageClient() {
                   width: 100,
                   height: 100,
                   borderRadius: "50%",
-                  background: `linear-gradient(135deg, ${theme.palette.secondary.main} 0%, ${theme.palette.secondary.dark} 100%)`,
+                  background: theme.palette.primary.soft,
+                  border: `2px solid ${theme.palette.primary.line}`,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                   margin: "0 auto 20px",
-                  boxShadow: `0 8px 24px ${theme.palette.secondary.main}40`,
                 })}
               >
-                <AutoAwesomeIcon sx={{ fontSize: 48, color: "white" }} />
+                <AutoAwesomeIcon sx={{ fontSize: 48, color: "primary.main" }} />
               </Box>
               <Typography variant="h5" sx={{ fontWeight: 700, mb: 1.5, color: "primary.main" }}>
                 Use All Features

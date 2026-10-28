@@ -114,7 +114,7 @@ export function useItemCardActions<T extends { id: string }>({
         label: "AI Sync this item",
         icon: AutorenewIcon,
         onClick: () => onAiSync(item),
-        color: "secondary",
+        color: "info",
       });
     }
 
