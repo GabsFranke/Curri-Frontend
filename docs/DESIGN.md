@@ -1,0 +1,93 @@
+# Curri design rules
+
+Every dashboard page follows these rules. Read this file before touching UI. The components and patterns named here live in `components/ui/` and `components/ui/patterns/`, and `/dev/ui` (development only) renders all of them with sample data.
+
+The plan behind this is `docs/REDESIGN_PLAN.md` in the parent repo.
+
+## Tokens
+
+All styling goes through the MUI theme (`styles/theme.ts`). Never write a hex colour, a raw font family or a pixel radius in a component: ESLint warns on hex literals in `sx` and `style`.
+
+### Colour roles
+
+Each theme is one main colour, its tint, greys and status colours. There is no secondary colour: `palette.secondary` is a copy of primary, so a stray `color="secondary"` stays on palette.
+
+| Role | Use it for |
+|------|-----------|
+| `primary.main` | The one primary button, focus rings, selected borders, progress |
+| `primary.contrastText` | Text and icons on `primary.main` (dark on amber) |
+| `primary.soft` | Tint fill: selected chips, the active nav item, soft buttons, inserted text |
+| `primary.line` | The border that goes with `primary.soft` |
+| `primary.text` | The accent as text (links, counts, costs, labels); reads at 4.5:1 on both backgrounds |
+| `success`, `warning`, `error`, `info` | Status only; each has `.soft`, `.line` and `.text` like primary |
+| `text.primary`, `text.secondary` | Body text and muted text |
+| `background.default` | The page, canvases, thumbnails |
+| `background.paper` | Cards, panels, menus |
+| `background.alternate` | Hover fills, tags |
+| `divider` | Every hairline border |
+
+`styles/__tests__/themeContrast.test.ts` checks every theme in the registry: button text on the main colour, both text greys and every `.text` shade on both backgrounds.
+
+### Type roles
+
+| Role | Where |
+|------|-------|
+| Display (`theme.tokens.font.display`, Bricolage Grotesque) | `h1` to `h3`: page titles and section headings |
+| Body (`theme.tokens.font.body`, Geist) | Everything else, through the Typography variants |
+| Mono (`theme.tokens.font.mono`, Geist Mono) | Numbers, costs, counts, scores |
+
+Use Typography variants (`h3` for a page title, `h6` for a panel title, `body2` for UI text, `caption` for meta rows) instead of font sizes.
+
+### Radius, shadows, motion
+
+- `theme.tokens.radius`: `sm` 6 (chips, inputs), `md` 10 (buttons, search), `lg` 14 (cards, panels, menus), `xl` 18 (dialogs). In `sx`, write `` `${theme.tokens.radius.lg}px` ``: a bare number in `sx` is multiplied by `shape.borderRadius`.
+- `theme.tokens.shadow`: `sm` for a card at rest, `md` for menus and popovers, `lg` for floating bars and panels.
+- `theme.tokens.motion`: `fast` 150, `base` 200, `slow` 300 ms, and one `easing`. Anything that moves uses these.
+- Spacing is MUI's 8px `theme.spacing`.
+
+## Components
+
+| Component | Use it for |
+|-----------|-----------|
+| `PageHeader` | The title row of every page: title, one sentence, the page's actions |
+| `Toolbar` | Search plus one group of filter chips (single choice, `aria-pressed`) above a collection |
+| `EntityCard` | A CV, template or other entity in a grid: thumbnail, title, meta, tags, actions, menu, optional selection |
+| `EntityMenu` | The menu on every entity: its actions, then Delete with an inline confirm |
+| `AddToChatButton` | The Add to chat icon button; takes a `ChatContextInput` (cv, job, template, profile) |
+| `Inspector`, `InspectorGroup` | The side panel of a workspace: tabs, a scrolling body, collapsible groups with a count |
+| `InlineEditable` | Any text the user can change in place |
+| `Suggestion` | A change Curri proposes, shown as a tracked change with Accept and Undo |
+| `MatchRing` | A job's match score: Strong match from 75, Good match from 55, Stretch below |
+| `RequirementChip` | One job requirement marked met, partial or missing, with an optional note |
+| `StatusDot` | A status in a meta row: Draft, Ready, Finalized, Archived, and the application stages |
+| `EmptyState` | A list or panel with nothing in it: icon, title, one sentence, one action |
+
+## Page patterns
+
+| Pattern | Layout | Pages |
+|---------|--------|-------|
+| `CollectionLayout` | Header, toolbar, a grid of cards, a bulk bar while cards are selected | CVs, Templates, Jobs, Applications |
+| `WorkspaceLayout` | A 320px inspector on the left and a canvas with its own toolbar | CV workspace, template workspace |
+| `DocumentLayout` | A sticky outline on the left and one document column up to 820px | Profile |
+| `FlowLayout` | One column up to 860px, steps top to bottom | New CV |
+
+Workspace and Document collapse by their container's width, not the window's, so they still fit when the chat panel is open. Every pattern works at phone width with a 16px gutter and no horizontal page scroll.
+
+## Interaction rules
+
+- **Edit in place.** Text changes where it is shown, with `InlineEditable`. There is no Edit button and no edit dialog.
+- **No forms in modals.** A form is a page (`FlowLayout`) or a panel, never a dialog.
+- **Delete is confirmed inline.** The menu's Delete turns into "Delete this X? Delete / Keep" inside the menu, never a dialog.
+- **Curri's suggestions are tracked changes.** Old text struck out, new text inserted, Accept and Undo (`Suggestion`), on the CV and in the profile.
+- **Every entity has Add to chat and the standard menu.** Jobs, CVs, templates, profile entries and application cards each show `AddToChatButton` and `EntityMenu`.
+- **The chat is open in workspaces and closed on collections.** Its progress shows in the top bar while it is closed.
+- **Money is dollars and cents.** Show amounts like `$4.82`, in the mono font.
+- **One primary button per screen.** Everything else is outlined, text or an icon button.
+- **Empty states have one action.** The single next step, never a list of options.
+
+## Adding a page or a component
+
+1. Pick the pattern that fits the page (collection, workspace, document or flow). A new pattern goes the same way as a new component (step 3).
+2. Compose the page from the components above. Style with palette roles and `theme.tokens` only.
+3. A new shared component goes in `components/ui/` (one file, typed props, a test in `components/ui/__tests__/`), and is added to `/dev/ui` and to the Components table in this file before any page uses it.
+4. Run `npm run lint` and `npm test`, then check the page in two themes (one dark, one light) and at phone width.
