@@ -6,7 +6,7 @@ The plan behind this is `docs/REDESIGN_PLAN.md` in the parent repo.
 
 ## Tokens
 
-All styling goes through the MUI theme (`styles/theme.ts`). Never write a hex colour, a raw font family or a pixel radius in a component: ESLint warns on hex literals in `sx` and `style`.
+All styling goes through the MUI theme (`styles/theme.ts`). Never write a hex colour, a raw font family or a pixel radius in a component: ESLint (`design/raw-values-in-sx`) warns on hex, rgb and hsl colours, named colours and literal font sizes in `sx` and `style`.
 
 ### Colour roles
 
@@ -16,6 +16,7 @@ Each theme is one main colour, its tint, greys and status colours. There is no s
 |------|-----------|
 | `primary.main` | The one primary button, focus rings, selected borders, progress |
 | `primary.contrastText` | Text and icons on `primary.main` (dark on amber) |
+| `getFilledShade(primary)` | The second shade of a filled control (gradient end, hover): `light` or `dark`, whichever `contrastText` reads on. Never put `contrastText` on `primary.dark` directly |
 | `primary.soft` | Tint fill: selected chips, the active nav item, soft buttons, inserted text |
 | `primary.line` | The border that goes with `primary.soft` |
 | `primary.text` | The accent as text (links, counts, costs, labels); reads at 4.5:1 on both backgrounds |
