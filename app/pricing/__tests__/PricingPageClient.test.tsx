@@ -14,8 +14,8 @@ jest.mock("@/components/common/StructuredData", () => ({
   FAQStructuredData: () => null,
 }));
 jest.mock("@/components/billing", () => ({
-  PurchaseOptions: ({ preselectedPriceId }: { preselectedPriceId?: string }) => (
-    <div data-testid="purchase-options" data-price={preselectedPriceId ?? ""} />
+  PurchaseOptions: ({ preselectedPriceId, showFreeTrial }: { preselectedPriceId?: string; showFreeTrial?: boolean }) => (
+    <div data-testid="purchase-options" data-price={preselectedPriceId ?? ""} data-free-trial={String(!!showFreeTrial)} />
   ),
 }));
 
@@ -54,14 +54,10 @@ describe("PricingPageClient", () => {
     expect(screen.getByText("Payment successful! Redirecting to dashboard...")).toBeInTheDocument();
   });
 
-  it("offers visitors the $5 free trial", () => {
+  it("shows the free trial among the plans", () => {
     render(<PricingPageClient />);
 
-    expect(screen.getByRole("heading", { level: 3, name: "We gift you $5 in credits" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Start Free" })).toHaveAttribute(
-      "href",
-      "/auth/login?screen_hint=signup&returnTo=/dashboard"
-    );
+    expect(screen.getByTestId("purchase-options")).toHaveAttribute("data-free-trial", "true");
   });
 
   it("shows the URL's payment error", () => {

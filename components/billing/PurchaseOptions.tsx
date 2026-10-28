@@ -43,7 +43,117 @@ interface PurchaseOptionsProps {
    * Whether auth is loading
    */
   isAuthLoading?: boolean;
+  /**
+   * Show the free trial (the $5 every new account is given) as the first card
+   */
+  showFreeTrial?: boolean;
 }
+
+/** The free trial as a plan card: visitors sign up from it. */
+const FreeTrialCard: React.FC<{
+  isAuthenticated: boolean;
+  isAuthLoading: boolean;
+}> = ({ isAuthenticated, isAuthLoading }) => (
+  <Box
+    sx={{
+      position: "relative",
+      height: "100%",
+      display: "flex",
+      flexDirection: "column",
+      borderRadius: 2,
+      bgcolor: "background.paper",
+      border: "1px solid",
+      borderColor: "divider",
+      transition: "all 0.2s ease",
+      "&:hover": {
+        borderColor: "text.primary",
+        boxShadow: "0 8px 16px rgba(0,0,0,0.08)",
+      },
+    }}
+  >
+    {/* Header */}
+    <Box sx={{ p: 3, pb: 2 }}>
+      <Box sx={{ mb: 3 }}>
+        <Typography variant="h6" fontWeight={600} color="text.primary">
+          Free Trial
+        </Typography>
+      </Box>
+
+      {/* Price */}
+      <Box sx={{ mb: 1 }}>
+        <Typography variant="h3" fontWeight={700} color="text.primary">
+          $0.00
+        </Typography>
+      </Box>
+    </Box>
+
+    {/* Divider */}
+    <Box sx={{ borderTop: "1px solid", borderColor: "divider" }} />
+
+    {/* Value */}
+    <Box sx={{ p: 3, flexGrow: 1 }}>
+      <Typography
+        variant="caption"
+        color="text.secondary"
+        sx={{
+          display: "block",
+          mb: 1,
+          fontWeight: 500,
+          textTransform: "uppercase",
+          letterSpacing: 0.5,
+        }}
+      >
+        Credits
+      </Typography>
+      <Typography
+        variant="h4"
+        fontWeight={700}
+        color="success.main"
+        sx={{ mb: 0.5 }}
+      >
+        $5.00
+      </Typography>
+      <Typography variant="body2" color="text.secondary">
+        A gift when you sign up
+      </Typography>
+    </Box>
+
+    {/* Action */}
+    <Box sx={{ p: 3, pt: 0 }}>
+      {isAuthenticated ? (
+        <Box
+          sx={{
+            py: 1.5,
+            textAlign: "center",
+            borderRadius: 1.5,
+            border: "1px solid",
+            borderColor: "divider",
+            color: "text.secondary",
+            fontWeight: 600,
+          }}
+        >
+          Given at sign-up
+        </Box>
+      ) : (
+        <Button
+          href="/auth/login?screen_hint=signup&returnTo=/dashboard"
+          variant="contained"
+          size="large"
+          fullWidth
+          disabled={isAuthLoading}
+          sx={{
+            py: 1.5,
+            fontWeight: 600,
+            borderRadius: 1.5,
+            textTransform: "none",
+          }}
+        >
+          Start Free
+        </Button>
+      )}
+    </Box>
+  </Box>
+);
 
 export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
   preselectedPriceId,
@@ -52,6 +162,7 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
   onPurchaseInitiated,
   isAuthenticated = true,
   isAuthLoading = false,
+  showFreeTrial = false,
 }) => {
   const router = useRouter();
   const { subscription } = useBillingStore();
@@ -234,6 +345,22 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
     );
   }
 
+  // Three cards to a row, four when the free trial makes a fourth
+  const cardSize = (plans: number) => ({
+    xs: 12,
+    sm: 6,
+    md: plans + (showFreeTrial ? 1 : 0) > 3 ? 3 : 4,
+  });
+  const freeTrialCard = (plans: number) =>
+    showFreeTrial && (
+      <Grid size={cardSize(plans)}>
+        <FreeTrialCard
+          isAuthenticated={isAuthenticated}
+          isAuthLoading={isAuthLoading}
+        />
+      </Grid>
+    );
+
   // Get tier index for comparison
   const getTierIndex = (tierName: string) => {
     return tiers.findIndex((t) => t.tier === tierName);
@@ -265,6 +392,7 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
             Get bonus credits with subscriptions. Cancel anytime.
           </Typography>
           <Grid container spacing={3} justifyContent={"center"}>
+            {freeTrialCard(tiers.length)}
             {tiers.map((tier) => {
               const isCurrent = tier.tier === currentTier;
               const tierIndex = getTierIndex(tier.tier);
@@ -298,7 +426,7 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
                   : "Monthly";
 
               return (
-                <Grid key={tier.tier} size={{ xs: 12, sm: 6, md: 4 }}>
+                <Grid key={tier.tier} size={cardSize(tiers.length)}>
                   <Box
                     sx={{
                       position: "relative",
@@ -489,6 +617,7 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
             Credits never expire. Use at your own pace.
           </Typography>
           <Grid container spacing={3} justifyContent={"center"}>
+            {freeTrialCard(config.fundingOptions.length)}
             {config.fundingOptions?.map(
               (
                 option: {
@@ -507,7 +636,7 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
                 return (
                   <Grid
                     key={option.variantId || `funding-option-${index}`}
-                    size={{ xs: 12, sm: 6, md: 4 }}
+                    size={cardSize(config.fundingOptions.length)}
                   >
                     <Box
                       sx={{
