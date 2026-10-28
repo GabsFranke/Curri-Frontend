@@ -15,6 +15,7 @@ export default function robots(): MetadataRoute.Robots {
           '/roadmap',
           '/changelog',
           '/test-auth-backend',
+          '/dev/',
         ],
       },
       {
@@ -27,6 +28,7 @@ export default function robots(): MetadataRoute.Robots {
           '/roadmap',
           '/changelog',
           '/test-auth-backend',
+          '/dev/',
         ],
       },
       {

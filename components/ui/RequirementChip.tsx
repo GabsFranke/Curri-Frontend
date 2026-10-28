@@ -1,0 +1,102 @@
+"use client";
+
+import Box from "@mui/material/Box";
+import type { Theme } from "@mui/material/styles";
+
+export type RequirementStatus = "met" | "partial" | "missing";
+
+const STATUS_TEXT: Record<RequirementStatus, string> = {
+  met: "Met",
+  partial: "Partly met",
+  missing: "Missing",
+};
+
+const markSx = (status: RequirementStatus) => (theme: Theme) => {
+  const base = {
+    position: "relative" as const,
+    width: 14,
+    height: 14,
+    borderRadius: "50%",
+    flex: "none",
+  };
+  if (status === "met") {
+    // A filled circle with a check drawn from two borders.
+    return {
+      ...base,
+      bgcolor: theme.palette.success.main,
+      "&::after": {
+        content: '""',
+        position: "absolute",
+        left: 4.5,
+        top: 2,
+        width: 3,
+        height: 6,
+        border: `solid ${theme.palette.success.contrastText}`,
+        borderWidth: "0 1.6px 1.6px 0",
+        transform: "rotate(45deg)",
+      },
+    };
+  }
+  if (status === "partial") {
+    return {
+      ...base,
+      border: `1.5px solid ${theme.palette.warning.main}`,
+      background: `linear-gradient(90deg, ${theme.palette.warning.main} 50%, transparent 50%)`,
+    };
+  }
+  return { ...base, border: `1.5px solid ${theme.palette.text.secondary}` };
+};
+
+const visuallyHidden = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  whiteSpace: "nowrap",
+} as const;
+
+export interface RequirementChipProps {
+  /** The requirement, e.g. "React and TypeScript". */
+  label: string;
+  status: RequirementStatus;
+  /** A short qualifier after the label, e.g. "you have 1.5". */
+  note?: string;
+}
+
+/** One job requirement with its mark: met (filled check), partial (half filled) or missing (empty ring). */
+export default function RequirementChip({ label, status, note }: RequirementChipProps) {
+  return (
+    <Box
+      component="span"
+      data-status={status}
+      sx={(theme) => ({
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 0.75,
+        minHeight: 26,
+        py: 0.375,
+        pl: 0.625,
+        pr: 1.125,
+        borderRadius: "999px",
+        border: 1,
+        borderColor: "divider",
+        typography: "caption",
+        fontWeight: 400,
+        lineHeight: 1.3,
+        color: theme.palette.text.primary,
+      })}
+    >
+      <Box component="span" aria-hidden sx={markSx(status)} />
+      <Box component="span" sx={visuallyHidden}>
+        {STATUS_TEXT[status]}:{" "}
+      </Box>
+      {label}
+      {note && (
+        <Box component="span" sx={{ color: "text.secondary" }}>
+          {"·"} {note}
+        </Box>
+      )}
+    </Box>
+  );
+}

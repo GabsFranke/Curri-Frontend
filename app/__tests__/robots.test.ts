@@ -12,7 +12,7 @@ const groupFor = (userAgent: string) => rules.find((rule) => rule.userAgent === 
 const asList = (value: string | string[] | undefined) => (value === undefined ? [] : Array.isArray(value) ? value : [value]);
 
 describe("robots rules", () => {
-  it.each(["/dashboard/", "/api/", "/auth/", "/roadmap", "/changelog", "/test-auth-backend"])(
+  it.each(["/dashboard/", "/api/", "/auth/", "/roadmap", "/changelog", "/test-auth-backend", "/dev/"])(
     "Googlebot disallows %s",
     (disallowed) => {
       expect(asList(groupFor("Googlebot")?.disallow)).toContain(disallowed);

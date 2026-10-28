@@ -79,6 +79,29 @@ describe("chatContextStore", () => {
     });
   });
 
+  describe("addToContext", () => {
+    it("sets any entity as the active context, stamped with the time", () => {
+      const { result } = renderHook(() => useChatContextStore());
+
+      act(() => {
+        result.current.addToContext({
+          id: "profile-exp-1",
+          type: "profile",
+          label: "Frontend Developer at Bloom Health Tech",
+          data: { section: "experience", itemId: "exp-1" },
+        });
+      });
+
+      expect(result.current.activeContext).toMatchObject({
+        id: "profile-exp-1",
+        type: "profile",
+        label: "Frontend Developer at Bloom Health Tech",
+        data: { section: "experience", itemId: "exp-1" },
+      });
+      expect(typeof result.current.activeContext?.timestamp).toBe("number");
+    });
+  });
+
   describe("addJobToContext", () => {
     it("should set job details as active context", () => {
       const { result } = renderHook(() => useChatContextStore());

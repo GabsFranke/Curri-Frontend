@@ -1,0 +1,96 @@
+import React from "react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
+import InlineEditable from "../InlineEditable";
+
+const renderUi = (ui: React.ReactElement) => render(<ThemeProvider theme={createAppTheme()}>{ui}</ThemeProvider>);
+
+const startEditing = () => {
+  fireEvent.click(screen.getByRole("button", { name: /CV name/ }));
+  return screen.getByRole("textbox", { name: "CV name" });
+};
+
+describe("InlineEditable", () => {
+  it("shows the text, and an input with the same text once clicked", () => {
+    renderUi(<InlineEditable label="CV name" value="Frontend Developer" onSave={jest.fn()} />);
+
+    expect(screen.getByText("Frontend Developer")).toBeInTheDocument();
+    const input = startEditing();
+    expect(input).toHaveValue("Frontend Developer");
+    expect(input).toHaveFocus();
+  });
+
+  it("saves the new text on Enter", () => {
+    const onSave = jest.fn();
+    renderUi(<InlineEditable label="CV name" value="Frontend Developer" onSave={onSave} />);
+
+    const input = startEditing();
+    fireEvent.change(input, { target: { value: "Frontend Engineer" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith("Frontend Engineer");
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+
+  it("puts the old text back on Escape and saves nothing", () => {
+    const onSave = jest.fn();
+    renderUi(<InlineEditable label="CV name" value="Frontend Developer" onSave={onSave} />);
+
+    const input = startEditing();
+    fireEvent.change(input, { target: { value: "Something else" } });
+    fireEvent.keyDown(input, { key: "Escape" });
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.getByText("Frontend Developer")).toBeInTheDocument();
+  });
+
+  it("saves when focus leaves the field", () => {
+    const onSave = jest.fn();
+    renderUi(<InlineEditable label="CV name" value="Frontend Developer" onSave={onSave} />);
+
+    const input = startEditing();
+    fireEvent.change(input, { target: { value: "UI Engineer" } });
+    fireEvent.blur(input);
+
+    expect(onSave).toHaveBeenCalledWith("UI Engineer");
+  });
+
+  it("saves nothing when the text did not change", () => {
+    const onSave = jest.fn();
+    renderUi(<InlineEditable label="CV name" value="Frontend Developer" onSave={onSave} />);
+
+    fireEvent.keyDown(startEditing(), { key: "Enter" });
+
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("starts editing from the keyboard with Enter", () => {
+    renderUi(<InlineEditable label="CV name" value="Frontend Developer" onSave={jest.fn()} />);
+
+    fireEvent.keyDown(screen.getByRole("button", { name: /CV name/ }), { key: "Enter" });
+
+    expect(screen.getByRole("textbox", { name: "CV name" })).toBeInTheDocument();
+  });
+
+  it("keeps Shift+Enter for a new line when multiline", () => {
+    const onSave = jest.fn();
+    renderUi(<InlineEditable label="CV name" value="Line one" onSave={onSave} multiline />);
+
+    const input = startEditing();
+    fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByRole("textbox", { name: "CV name" })).toBeInTheDocument();
+  });
+
+  it("does not edit when disabled", () => {
+    renderUi(<InlineEditable label="CV name" value="Frontend Developer" onSave={jest.fn()} disabled />);
+
+    fireEvent.click(screen.getByRole("button", { name: /CV name/ }));
+
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+});

@@ -1,0 +1,463 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import MenuItem from "@mui/material/MenuItem";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
+import { useTheme } from "@mui/material/styles";
+import AddIcon from "@mui/icons-material/Add";
+import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
+import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
+import { themeRegistry } from "@/styles/theme";
+import { useUiStore } from "@/store/uiStore";
+import AddToChatButton from "@/components/ui/AddToChatButton";
+import EmptyState from "@/components/ui/EmptyState";
+import EntityCard from "@/components/ui/EntityCard";
+import EntityMenu from "@/components/ui/EntityMenu";
+import InlineEditable from "@/components/ui/InlineEditable";
+import Inspector, { InspectorGroup } from "@/components/ui/Inspector";
+import MatchRing from "@/components/ui/MatchRing";
+import PageHeader from "@/components/ui/PageHeader";
+import RequirementChip, { type RequirementStatus } from "@/components/ui/RequirementChip";
+import StatusDot, { type EntityStatus } from "@/components/ui/StatusDot";
+import Suggestion from "@/components/ui/Suggestion";
+import Toolbar from "@/components/ui/Toolbar";
+import CollectionLayout from "@/components/ui/patterns/CollectionLayout";
+import DocumentLayout from "@/components/ui/patterns/DocumentLayout";
+import FlowLayout from "@/components/ui/patterns/FlowLayout";
+import WorkspaceLayout from "@/components/ui/patterns/WorkspaceLayout";
+
+/* Sample data: Maya Patel, the demo user. */
+interface SampleCv {
+  id: string;
+  name: string;
+  status: EntityStatus;
+  date: string;
+  sent: number;
+  tags: string[];
+}
+
+const CVS: SampleCv[] = [
+  { id: "cv-front", name: "Frontend Developer", status: "Finalized", date: "Oct 27", sent: 5, tags: ["Mid level", "react", "general"] },
+  { id: "cv-cobal", name: "Cobaltune Media - UI Engineer", status: "Ready", date: "Oct 27", sent: 1, tags: ["Mid level", "design systems"] },
+  { id: "cv-sable", name: "Sablewind Games - Full Stack Developer", status: "Draft", date: "Oct 26", sent: 0, tags: ["Mid level", "full stack"] },
+  { id: "cv-oak", name: "Oakvane Learning - Junior Frontend Developer", status: "Archived", date: "Oct 20", sent: 1, tags: ["Entry level", "edtech"] },
+];
+
+const REQUIREMENTS: { label: string; status: RequirementStatus; note?: string }[] = [
+  { label: "React and TypeScript", status: "met" },
+  { label: "WCAG 2.1 AA", status: "met" },
+  { label: "2+ years of frontend work", status: "partial", note: "you have 1.5" },
+  { label: "Build from Figma", status: "met" },
+  { label: "Design system experience", status: "missing" },
+];
+
+const STATUSES: EntityStatus[] = ["Draft", "Ready", "Finalized", "Archived", "Saved", "Applied", "Interviewing", "Offer", "Closed"];
+
+const cvItem = (cv: SampleCv) => ({ id: `cv-${cv.id}`, type: "cv" as const, label: cv.name, data: { cvId: cv.id, cvName: cv.name } });
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Box component="section" sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+      <Typography variant="overline" component="h2" sx={(theme) => ({ fontFamily: theme.tokens.font.mono, color: "text.secondary" })}>
+        {title}
+      </Typography>
+      {children}
+    </Box>
+  );
+}
+
+function Frame({ children, height }: { children: ReactNode; height?: number }) {
+  return (
+    <Box
+      sx={(theme) => ({
+        border: 1,
+        borderColor: "divider",
+        borderRadius: `${theme.tokens.radius.lg}px`,
+        overflow: "hidden",
+        height,
+        bgcolor: "background.default",
+      })}
+    >
+      {children}
+    </Box>
+  );
+}
+
+/** A CV's first page in miniature: lines in place of text. */
+function PaperThumb({ scale = 1 }: { scale?: number }) {
+  return (
+    <Box
+      aria-hidden
+      sx={(theme) => ({
+        width: 140 * scale,
+        height: 198 * scale,
+        flex: "none",
+        p: 1.5 * scale,
+        display: "flex",
+        flexDirection: "column",
+        gap: 0.75 * scale,
+        bgcolor: "common.white",
+        borderRadius: "2px",
+        boxShadow: theme.tokens.shadow.md,
+        "& i": { display: "block", height: 4 * scale, borderRadius: "2px", bgcolor: "grey.300" },
+      })}
+    >
+      <i style={{ width: "60%", height: 8 * scale }} />
+      <i style={{ width: "40%" }} />
+      {Array.from({ length: 9 }, (_, index) => (
+        <i key={index} style={{ width: `${90 - ((index * 13) % 30)}%` }} />
+      ))}
+    </Box>
+  );
+}
+
+function CvCard({ cv, selected, onSelectedChange }: { cv: SampleCv; selected?: boolean; onSelectedChange?: (value: boolean) => void }) {
+  return (
+    <EntityCard
+      title={cv.name}
+      thumbnail={<PaperThumb />}
+      onOpen={() => undefined}
+      selected={selected}
+      onSelectedChange={onSelectedChange}
+      actions={<AddToChatButton item={cvItem(cv)} />}
+      menu={
+        <EntityMenu
+          entityName="CV"
+          actions={[
+            { label: "Open", onClick: () => undefined },
+            { label: "Download PDF", onClick: () => undefined },
+            { label: "Duplicate", onClick: () => undefined },
+            { label: `Applications (${cv.sent})`, onClick: () => undefined },
+            { label: cv.status === "Archived" ? "Restore" : "Archive", onClick: () => undefined },
+          ]}
+          onDelete={() => undefined}
+        />
+      }
+      meta={
+        <>
+          <StatusDot status={cv.status} />
+          <span>{cv.date}</span>
+          <span>{cv.sent} sent</span>
+        </>
+      }
+      tags={cv.tags}
+    />
+  );
+}
+
+export default function DevUiGallery() {
+  const theme = useTheme();
+  const themeId = useUiStore((state) => state.theme);
+  const setTheme = useUiStore((state) => state.setTheme);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("All");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [tab, setTab] = useState("job");
+  const [cvName, setCvName] = useState("Frontend Developer");
+  const [summary, setSummary] = useState("I build accessible React interfaces and care about how they feel to use.");
+  const [bullet, setBullet] = useState<"pending" | "accepted" | "undone">("pending");
+
+  const visible = CVS.filter(
+    (cv) =>
+      (filter === "All" ? cv.status !== "Archived" : cv.status === filter) &&
+      `${cv.name} ${cv.tags.join(" ")}`.toLowerCase().includes(query.toLowerCase())
+  );
+  const toggle = (id: string, value: boolean) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      if (value) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+
+  const swatches: [string, string][] = [
+    ["primary.main", theme.palette.primary.main],
+    ["primary.soft", theme.palette.primary.soft],
+    ["primary.line", theme.palette.primary.line],
+    ["primary.text", theme.palette.primary.text],
+    ["success.main", theme.palette.success.main],
+    ["warning.main", theme.palette.warning.main],
+    ["error.main", theme.palette.error.main],
+    ["info.main", theme.palette.info.main],
+    ["background.default", theme.palette.background.default],
+    ["background.paper", theme.palette.background.paper],
+    ["background.alternate", theme.palette.background.alternate],
+  ];
+
+  return (
+    <Box sx={{ maxWidth: 1240, mx: "auto", px: { xs: 2, sm: 3 }, py: 4, display: "flex", flexDirection: "column", gap: 5 }}>
+      <PageHeader
+        title="Curri UI"
+        description="Every shared component and page pattern with sample data. Rules live in docs/DESIGN.md."
+        actions={
+          <TextField select size="small" label="Theme" value={themeId} onChange={(event) => setTheme(event.target.value)} sx={{ minWidth: 200 }}>
+            {themeRegistry.map((entry) => (
+              <MenuItem key={entry.id} value={entry.id}>
+                {entry.metadata.name} ({entry.metadata.mode})
+              </MenuItem>
+            ))}
+          </TextField>
+        }
+      />
+
+      <Section title="Tokens">
+        <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 1.5 }}>
+          {swatches.map(([name, value]) => (
+            <Box key={name} sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
+              <Box sx={{ width: 28, height: 28, borderRadius: "50%", flex: "none", bgcolor: value, border: 1, borderColor: "divider" }} />
+              <Typography variant="caption" sx={{ fontFamily: theme.tokens.font.mono, overflowWrap: "anywhere" }}>
+                {name}
+              </Typography>
+            </Box>
+          ))}
+        </Box>
+        <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap", alignItems: "center" }}>
+          <Typography variant="h3" component="span">Display</Typography>
+          <Typography>Body text in Geist</Typography>
+          <Typography sx={{ fontFamily: theme.tokens.font.mono }}>$4.82</Typography>
+          <Typography sx={{ color: "primary.text", fontWeight: 600 }}>Accent text</Typography>
+          {(["sm", "md", "lg", "xl"] as const).map((size) => (
+            <Box
+              key={size}
+              sx={{ width: 48, height: 32, display: "grid", placeItems: "center", border: 1, borderColor: "divider", borderRadius: `${theme.tokens.radius[size]}px`, boxShadow: theme.tokens.shadow.sm, typography: "caption" }}
+            >
+              {size}
+            </Box>
+          ))}
+        </Box>
+      </Section>
+
+      <Section title="PageHeader">
+        <PageHeader
+          title="CVs"
+          description="Every CV you made, with the job it was for and where you sent it."
+          actions={
+            <Button variant="contained" startIcon={<AddIcon />}>
+              New CV
+            </Button>
+          }
+        />
+      </Section>
+
+      <Section title="Toolbar">
+        <Toolbar
+          search={{ value: query, onChange: setQuery, label: "Search CVs", placeholder: "Search by name, job title or tag" }}
+          filters={{
+            label: "Status",
+            value: filter,
+            onChange: setFilter,
+            options: ["All", "Draft", "Ready", "Finalized", "Archived"].map((value) => ({ value, label: value })),
+          }}
+        />
+      </Section>
+
+      <Section title="EntityCard, EntityMenu, AddToChatButton, StatusDot">
+        <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(230px, 100%), 1fr))", gap: 2 }}>
+          {CVS.slice(0, 3).map((cv) => (
+            <CvCard key={cv.id} cv={cv} />
+          ))}
+        </Box>
+        <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap" }}>
+          {STATUSES.map((status) => (
+            <StatusDot key={status} status={status} />
+          ))}
+        </Box>
+      </Section>
+
+      <Section title="MatchRing and RequirementChip">
+        <Box sx={{ display: "flex", gap: 2, alignItems: "flex-start", flexWrap: "wrap" }}>
+          <MatchRing score={86} />
+          <MatchRing score={64} />
+          <MatchRing score={38} />
+          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, flex: "1 1 280px" }}>
+            {REQUIREMENTS.map((requirement) => (
+              <RequirementChip key={requirement.label} {...requirement} />
+            ))}
+          </Box>
+        </Box>
+      </Section>
+
+      <Section title="InlineEditable and Suggestion">
+        <InlineEditable label="CV name" value={cvName} onSave={setCvName} variant="h5" />
+        <InlineEditable label="Summary" value={summary} onSave={setSummary} multiline variant="body2" />
+        {bullet === "pending" ? (
+          <Suggestion
+            before="Worked on the patient portal's accessibility."
+            after="Raised the patient portal to WCAG 2.1 AA across 40 screens."
+            reason="Curri suggests leading with the result"
+            onAccept={() => setBullet("accepted")}
+            onUndo={() => setBullet("undone")}
+          />
+        ) : (
+          <Typography variant="body2" color="text.secondary">
+            {bullet === "accepted" ? "Accepted." : "Undone."}{" "}
+            <Button size="small" onClick={() => setBullet("pending")}>
+              Show again
+            </Button>
+          </Typography>
+        )}
+      </Section>
+
+      <Section title="EmptyState">
+        <Frame>
+          <EmptyState
+            icon={<DescriptionOutlinedIcon />}
+            title="No CVs yet"
+            description="Paste a job posting and Curri tailors your first CV from your profile."
+            action={{ label: "New CV", onClick: () => undefined }}
+          />
+        </Frame>
+      </Section>
+
+      <Section title="CollectionLayout">
+        <Frame>
+          <CollectionLayout
+            header={<PageHeader title="CVs" description="Every CV you made, with the job it was for and where you sent it." />}
+            toolbar={
+              <Toolbar
+                search={{ value: query, onChange: setQuery, label: "Search CVs in the collection", placeholder: "Search by name, job title or tag" }}
+                filters={{
+                  label: "Collection status",
+                  value: filter,
+                  onChange: setFilter,
+                  options: ["All", "Draft", "Ready", "Finalized", "Archived"].map((value) => ({ value, label: value })),
+                }}
+              />
+            }
+            selectedCount={selected.size}
+            bulkActions={
+              <>
+                <Button size="small" color="inherit">Add tag</Button>
+                <Button size="small" color="inherit">Archive</Button>
+                <Button size="small" color="inherit">Delete</Button>
+                <Button size="small" color="inherit" onClick={() => setSelected(new Set())}>Clear</Button>
+              </>
+            }
+          >
+            {visible.length > 0 ? (
+              visible.map((cv) => (
+                <CvCard key={cv.id} cv={cv} selected={selected.has(cv.id)} onSelectedChange={(value) => toggle(cv.id, value)} />
+              ))
+            ) : (
+              <Box sx={{ gridColumn: "1 / -1" }}>
+                <EmptyState icon={<DescriptionOutlinedIcon />} title="No CVs match" description="Try another search or status." />
+              </Box>
+            )}
+          </CollectionLayout>
+        </Frame>
+      </Section>
+
+      <Section title="WorkspaceLayout and Inspector">
+        <Frame height={560}>
+          <WorkspaceLayout
+            inspector={
+              <Inspector
+                label="CV inspector"
+                value={tab}
+                onChange={setTab}
+                tabs={[
+                  { value: "job", label: "Job" },
+                  { value: "design", label: "Design" },
+                  { value: "outline", label: "Outline" },
+                ]}
+              >
+                {tab === "job" && (
+                  <>
+                    <Box sx={{ display: "flex", gap: 1.5, alignItems: "flex-start" }}>
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <Typography variant="body2" sx={{ fontWeight: 600 }}>Bloom Health Tech</Typography>
+                        <Typography variant="h6" component="p" sx={{ fontFamily: theme.tokens.font.display }}>
+                          Junior Frontend Engineer
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">Remote (US) · Full time</Typography>
+                      </Box>
+                      <MatchRing score={86} />
+                    </Box>
+                    <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+                      {REQUIREMENTS.map((requirement) => (
+                        <RequirementChip key={requirement.label} {...requirement} />
+                      ))}
+                    </Box>
+                  </>
+                )}
+                {tab === "design" && (
+                  <>
+                    <InspectorGroup title="Template" defaultOpen>
+                      <Typography variant="body2">Classic</Typography>
+                    </InspectorGroup>
+                    <InspectorGroup title="Typography" count={6}>
+                      <Typography variant="body2">Body font, size, line height.</Typography>
+                    </InspectorGroup>
+                    <InspectorGroup title="Colors" count={4}>
+                      <Typography variant="body2">Accent, headings, rules.</Typography>
+                    </InspectorGroup>
+                  </>
+                )}
+                {tab === "outline" && <Typography variant="body2">Summary, Experience, Projects, Skills, Education.</Typography>}
+              </Inspector>
+            }
+            toolbar={
+              <>
+                <Typography variant="caption" sx={{ fontFamily: theme.tokens.font.mono, color: "text.secondary" }}>1 page</Typography>
+                <Box sx={{ flex: 1 }} />
+                <AddToChatButton item={cvItem(CVS[0])} />
+                <Button size="small" variant="contained">Finalize and PDF</Button>
+              </>
+            }
+          >
+            <Box sx={{ display: "flex", justifyContent: "center" }}>
+              <PaperThumb scale={2.4} />
+            </Box>
+          </WorkspaceLayout>
+        </Frame>
+      </Section>
+
+      <Section title="DocumentLayout">
+        <Frame>
+          <DocumentLayout
+            header={<PageHeader title="Your profile" description="Everything Curri knows about your work. Every CV is written from it." />}
+            outline={[
+              { id: "dev-ui-experience", label: "Experience", count: 2 },
+              { id: "dev-ui-projects", label: "Projects", count: 1 },
+              { id: "dev-ui-skills", label: "Skills", count: 12 },
+            ]}
+          >
+            <Box component="section" id="dev-ui-experience" sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+              <Typography variant="h5" component="h2" sx={{ fontFamily: theme.tokens.font.display }}>Experience</Typography>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <InlineEditable label="Role" value="Frontend Developer at Bloom Health Tech" onSave={() => undefined} variant="body1" />
+                </Box>
+                <AddToChatButton item={{ id: "profile-exp-1", type: "profile", label: "Frontend Developer at Bloom Health Tech", data: { itemId: "exp-1" } }} />
+                <EntityMenu entityName="entry" actions={[{ label: "Improve with Curri", icon: <AutoAwesomeOutlinedIcon fontSize="small" />, onClick: () => undefined }, { label: "History", onClick: () => undefined }]} onDelete={() => undefined} />
+              </Box>
+            </Box>
+            <Box component="section" id="dev-ui-projects">
+              <Typography variant="h5" component="h2" sx={{ fontFamily: theme.tokens.font.display }}>Projects</Typography>
+            </Box>
+            <Box component="section" id="dev-ui-skills">
+              <Typography variant="h5" component="h2" sx={{ fontFamily: theme.tokens.font.display }}>Skills</Typography>
+            </Box>
+          </DocumentLayout>
+        </Frame>
+      </Section>
+
+      <Section title="FlowLayout">
+        <Frame>
+          <FlowLayout
+            header={<PageHeader title="New CV" description="Paste any job posting. Curri scores it against your profile, then tailors a CV." />}
+          >
+            <TextField multiline minRows={5} label="Job posting" placeholder="Paste the job posting here, or a link to it" />
+            <Box sx={{ display: "flex", gap: 1.25, alignItems: "center", flexWrap: "wrap" }}>
+              <Button variant="contained" startIcon={<AutoAwesomeOutlinedIcon />}>Score job</Button>
+              <Typography variant="body2" color="text.secondary">Uses 1 of your 25 free scores</Typography>
+            </Box>
+          </FlowLayout>
+        </Frame>
+      </Section>
+    </Box>
+  );
+}

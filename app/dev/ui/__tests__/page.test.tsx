@@ -1,0 +1,44 @@
+import React from "react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { notFound } from "next/navigation";
+import { createAppTheme } from "@/styles/theme";
+import DevUiPage, { metadata } from "../page";
+import DevUiGallery from "../DevUiGallery";
+
+jest.mock("next/navigation", () => ({
+  notFound: jest.fn(() => {
+    throw new Error("NEXT_NOT_FOUND");
+  }),
+}));
+
+describe("/dev/ui", () => {
+  it("is not found outside development", () => {
+    expect(process.env.NODE_ENV).toBe("test");
+    expect(() => DevUiPage()).toThrow("NEXT_NOT_FOUND");
+    expect(notFound).toHaveBeenCalled();
+  });
+
+  it("is never indexed", () => {
+    expect(metadata.robots).toEqual({ index: false, follow: false });
+  });
+});
+
+describe("DevUiGallery", () => {
+  it("renders every component and pattern, and selecting a card shows the bulk bar", () => {
+    render(
+      <ThemeProvider theme={createAppTheme()}>
+        <DevUiGallery />
+      </ThemeProvider>
+    );
+
+    expect(screen.getByRole("heading", { level: 1, name: "Curri UI" })).toBeInTheDocument();
+    for (const section of ["Tokens", "PageHeader", "Toolbar", "EmptyState", "CollectionLayout", "WorkspaceLayout and Inspector", "DocumentLayout", "FlowLayout"]) {
+      expect(screen.getByRole("heading", { name: section })).toBeInTheDocument();
+    }
+    expect(screen.getAllByRole("img", { name: "86% Strong match" }).length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Frontend Developer" }));
+    expect(screen.getByRole("region", { name: "Bulk actions" })).toHaveTextContent("1 selected");
+  });
+});

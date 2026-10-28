@@ -12,6 +12,9 @@ export interface ChatContextItem {
   timestamp: number;
 }
 
+/** A context item before it is added; the store stamps the time. */
+export type ChatContextInput = Omit<ChatContextItem, "timestamp">;
+
 export interface ChatContextState {
   // Active context item to be sent with next message (single item only)
   activeContext: ChatContextItem | null;
@@ -20,6 +23,8 @@ export interface ChatContextState {
   lastSentContext: ChatContextItem | null;
 
   // Actions
+  /** Any entity (Add to chat buttons build the item themselves). */
+  addToContext: (item: ChatContextInput) => void;
   addCvToContext: (cv: CvMetadata) => void;
   addTemplateToContext: (template: {
     id: string;
@@ -48,6 +53,11 @@ export interface ChatContextState {
 export const useChatContextStore = create<ChatContextState>((set, get) => ({
   activeContext: null,
   lastSentContext: null,
+
+  addToContext: (item) => {
+    // Replace any existing context with this item
+    set({ activeContext: { ...item, timestamp: Date.now() } });
+  },
 
   addCvToContext: (cv: CvMetadata) => {
     const contextItem: ChatContextItem = {
