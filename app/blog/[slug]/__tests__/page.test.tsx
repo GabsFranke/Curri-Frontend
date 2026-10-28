@@ -169,6 +169,7 @@ describe("BlogPostPage", () => {
     expect(cover).toHaveAttribute("src", "/blog/images/tailor-your-cv/cover.webp");
     expect(cover).toHaveAttribute("width", "1440");
     expect(cover).toHaveAttribute("height", "900");
+    expect(screen.getByRole("button", { name: "Open image full size: The CV editor next to a job description" })).toContainElement(cover);
     expect(screen.getByTestId("blog-markdown")).toHaveTextContent("## Why tailor Because.");
     expect(screen.getByRole("link", { name: "Blog" })).toHaveAttribute("href", "/blog");
     expect(screen.getByRole("heading", { level: 2, name: "Tailor your CV to every job with Curri" })).toBeInTheDocument();

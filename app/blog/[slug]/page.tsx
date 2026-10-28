@@ -9,6 +9,7 @@ import BlogLink from "@/components/blog/BlogLink";
 import BlogMarkdown from "@/components/blog/BlogMarkdown";
 import BlogPostNav from "@/components/blog/BlogPostNav";
 import RecentPosts from "@/components/blog/RecentPosts";
+import ZoomableImage from "@/components/blog/ZoomableImage";
 import { fetchBlogPost, fetchBlogPosts } from "@/lib/blog/blogServer";
 import { logError } from "@/lib/logger";
 import {
@@ -145,8 +146,13 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
           {cover && (
             // The img keeps its width and height attributes (a Box would turn them into CSS).
             <Box sx={{ mt: 3, "& img": { display: "block", width: "100%", height: "auto", borderRadius: 2 } }}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- served as stored through the /blog/images rewrite; its width and height attributes reserve its space */}
-              <img src={cover.url} alt={cover.alt} width={cover.width} height={cover.height} fetchPriority="high" />
+              <ZoomableImage
+                src={cover.url}
+                alt={cover.alt}
+                width={cover.width}
+                height={cover.height}
+                fetchPriority="high"
+              />
             </Box>
           )}
           <Box sx={{ mt: 4 }}>

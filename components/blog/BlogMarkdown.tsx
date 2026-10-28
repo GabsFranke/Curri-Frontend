@@ -12,6 +12,7 @@ import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import type { BlogImage } from "@/types/blog.types";
 import BlogLink from "./BlogLink";
+import ZoomableImage from "./ZoomableImage";
 
 interface BlogMarkdownProps {
   markdown: string;
@@ -126,8 +127,7 @@ function blogMarkdownComponents(images: BlogImage[]): Components {
       // A span: markdown puts images inside paragraphs.
       return (
         <Box component="span" sx={IMAGE_FRAME_SX}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- served as stored through the /blog/images rewrite; its width and height attributes reserve its space */}
-          <img
+          <ZoomableImage
             src={src}
             alt={alt || stored?.alt || ""}
             title={title}
@@ -194,7 +194,8 @@ function blogMarkdownComponents(images: BlogImage[]): Components {
  * markdown (tables, task lists, strikethrough) with the site's typography.
  * Raw HTML in the markdown is dropped, never rendered; links to this site
  * are client-side `next/link` navigations, and images load lazily at their
- * stored size, so the page does not shift as they arrive.
+ * stored size, so the page does not shift as they arrive, and open full
+ * size when clicked.
  */
 export default function BlogMarkdown({ markdown, images = [] }: BlogMarkdownProps) {
   return (

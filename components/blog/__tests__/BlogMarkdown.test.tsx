@@ -170,13 +170,14 @@ describe("BlogMarkdown", () => {
     expect(link).not.toHaveAttribute("target");
   });
 
-  it("gives a stored image its width and height and loads it lazily", () => {
+  it("gives a stored image its width and height, loads it lazily and lets it open full size", () => {
     const Img = renderMarkdown().component("img");
 
     render(<Img src="/blog/images/tailor-your-cv/editor.png" alt="Editing a CV" />);
 
     const image = screen.getByRole("img", { name: "Editing a CV" });
     expect(image.tagName).toBe("IMG");
+    expect(screen.getByRole("button", { name: "Open image full size: Editing a CV" })).toContainElement(image);
     expect(image).toHaveAttribute("src", "/blog/images/tailor-your-cv/editor.png");
     expect(image).toHaveAttribute("width", "1440");
     expect(image).toHaveAttribute("height", "900");

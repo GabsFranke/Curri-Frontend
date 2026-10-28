@@ -1,0 +1,70 @@
+"use client";
+
+import React, { useState } from "react";
+import Box from "@mui/material/Box";
+import ButtonBase from "@mui/material/ButtonBase";
+import Modal from "@mui/material/Modal";
+
+type ZoomableImageProps = React.ImgHTMLAttributes<HTMLImageElement> & {
+  src: string;
+  alt: string;
+};
+
+/**
+ * A blog image that opens full size over the page when clicked: screenshots
+ * are shrunk to the article's width, too small to read there. The overlay
+ * shows the stored file as large as the window allows; Esc, a click
+ * anywhere or a scroll closes it. The image itself keeps every attribute it
+ * is given (width and height reserve its space, loading, fetchPriority), and
+ * its parent styles it.
+ */
+export default function ZoomableImage({ src, alt, ...imgProps }: ZoomableImageProps) {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+
+  return (
+    <>
+      <ButtonBase
+        onClick={() => setOpen(true)}
+        aria-label={`Open image full size${alt ? `: ${alt}` : ""}`}
+        sx={{
+          display: "block",
+          width: "100%",
+          cursor: "zoom-in",
+          borderRadius: 2,
+          "&.Mui-focusVisible": { outline: 2, outlineColor: "primary.main", outlineOffset: 2 },
+        }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- served as stored through the /blog/images rewrite; its width and height attributes reserve its space */}
+        <img src={src} alt={alt} {...imgProps} />
+      </ButtonBase>
+      <Modal open={open} onClose={close} slotProps={{ backdrop: { sx: { bgcolor: "rgba(0, 0, 0, 0.85)" } } }}>
+        <Box
+          role="dialog"
+          aria-modal="true"
+          aria-label={alt || "Image"}
+          tabIndex={-1}
+          onClick={close}
+          onWheel={close}
+          sx={{
+            position: "fixed",
+            inset: 0,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            p: { xs: 1, md: 3 },
+            cursor: "zoom-out",
+            outline: "none",
+          }}
+        >
+          <Box
+            component="img"
+            src={src}
+            alt={alt}
+            sx={{ display: "block", maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: 1 }}
+          />
+        </Box>
+      </Modal>
+    </>
+  );
+}
