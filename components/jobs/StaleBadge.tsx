@@ -50,7 +50,7 @@ function getStaleTooltip(
 }
 
 /**
- * "May be closed" chip for a stale posting (D12: posted more than 30 days ago,
+ * "May be closed" chip for a stale posting (D12: posted more than 90 days ago,
  * not returned by any provider for 14 days, or past its expiry date). The
  * label carries the meaning, so colour is never the only signal. The chip is
  * focusable so keyboard users reach the tooltip; the tooltip text is its

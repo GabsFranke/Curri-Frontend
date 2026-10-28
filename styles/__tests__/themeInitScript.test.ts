@@ -55,7 +55,7 @@ describe("themeInitScript", () => {
 
   it("reads the store's own persisted format", () => {
     useUiStore.persist.rehydrate();
-    useUiStore.getState().setTheme("github-dark");
+    useUiStore.getState().setTheme("light");
 
     runScript();
 

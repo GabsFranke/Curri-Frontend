@@ -1,5 +1,5 @@
 import { createTheme, responsiveFontSizes, Theme } from "@mui/material/styles";
-import { getThemeConfig, getDefaultTheme } from "./themes/registry";
+import { getThemeConfig, getDefaultTheme, DEFAULT_THEME_ID } from "./themes/registry";
 import type { ThemeVariant } from "./themes/types";
 
 // Re-export theme types and utilities
@@ -413,13 +413,13 @@ const getDesignTokens = (variant: ThemeVariant) => {
 };
 
 // Function to create a theme instance
-export const createAppTheme = (variant: ThemeVariant = "light") => {
+export const createAppTheme = (variant: ThemeVariant = DEFAULT_THEME_ID) => {
   let theme = createTheme(getDesignTokens(variant));
   theme = responsiveFontSizes(theme);
   return theme;
 };
 
-export const defaultTheme = createAppTheme("light");
+export const defaultTheme = createAppTheme(DEFAULT_THEME_ID);
 
 // Helper functions for common theme patterns
 export const getThemeStyles = (theme: Theme) => ({

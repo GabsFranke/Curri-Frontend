@@ -1,5 +1,21 @@
 import type { Theme } from "@mui/material/styles";
-import { createAppTheme } from "../theme";
+import { createAppTheme, getDefaultTheme, getThemePalette } from "../theme";
+import { DEFAULT_THEME_VARIANT } from "../themeInitScript";
+import { useUiStore } from "@/store/uiStore";
+
+describe("default theme", () => {
+  it("is GitHub Dark for the registry, the first render and a fresh UI store", () => {
+    expect(getDefaultTheme().id).toBe("github-dark");
+    expect(DEFAULT_THEME_VARIANT).toBe("github-dark");
+    expect(useUiStore.getInitialState().theme).toBe("github-dark");
+  });
+
+  it("is what the theme factory builds when no variant is given", () => {
+    expect(createAppTheme().palette.background.default).toBe(
+      getThemePalette("github-dark")?.background.default
+    );
+  });
+});
 
 /** The containedPrimary override of a theme variant, applied to that theme. */
 const containedPrimary = (theme: Theme) => {

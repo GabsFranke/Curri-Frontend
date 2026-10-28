@@ -26,16 +26,16 @@ export function boardDescriptionWithStats({ jobs, companies }: Pick<BoardStats, 
   );
 }
 
-interface Crumb {
+export interface Crumb {
   name: string;
   url: string;
 }
 
-const HOME_CRUMB: Crumb = { name: "Home", url: SITE_URL };
+export const HOME_CRUMB: Crumb = { name: "Home", url: SITE_URL };
 const BOARD_CRUMB: Crumb = { name: "Jobs", url: `${SITE_URL}${BOARD_PATH}` };
 
-/** schema.org BreadcrumbList of `trail`, from the home page down. */
-function breadcrumbList(trail: Crumb[]): Record<string, unknown> {
+/** schema.org BreadcrumbList of `trail`, from the home page down (the blog's too). */
+export function breadcrumbList(trail: Crumb[]): Record<string, unknown> {
   return {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",

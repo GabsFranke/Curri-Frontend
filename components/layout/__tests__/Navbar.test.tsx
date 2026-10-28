@@ -58,6 +58,20 @@ describe("Navbar: the job board link", () => {
   });
 });
 
+describe("Navbar: the blog", () => {
+  it.each([
+    ["a visitor", VISITOR],
+    ["a signed-in user", MEMBER],
+  ])("is left to the footer for %s, on wide screens and in the mobile menu", (_label, user) => {
+    mockUseUser.mockReturnValue(user);
+
+    render(<Navbar />);
+
+    expect(screen.queryByRole("link", { name: "Blog" })).not.toBeInTheDocument();
+    expect(openMobileMenu().queryByRole("menuitem", { name: "Blog" })).not.toBeInTheDocument();
+  });
+});
+
 describe("Navbar: Login", () => {
   it("comes back to the dashboard everywhere but the job board", () => {
     mockUseUser.mockReturnValue(VISITOR);
