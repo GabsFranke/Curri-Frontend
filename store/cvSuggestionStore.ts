@@ -20,6 +20,11 @@ export interface CvSuggestionState {
   writing: Record<string, string>;
   /** The chat session whose run last wrote to each CV (writing it or rewriting lines). */
   runs: Record<string, string>;
+  /**
+   * The chat session whose run wrote content to each CV (an agent update), kept until another
+   * run starts writing it: a run that ends without writing leaves the CV as it was.
+   */
+  wrote: Record<string, string>;
   /** Records an agent update of a CV's content (before and after the update) by a session's run. */
   record: (cvId: string, before: unknown, after: unknown, sessionId: string) => void;
   /** Records one line Curri rewrote outside a run (the line menu's Rewrite with Curri). */
@@ -52,13 +57,15 @@ export const useCvSuggestionStore = create<CvSuggestionState>((set) => ({
   parked: {},
   writing: {},
   runs: {},
+  wrote: {},
 
   record: (cvId, before, after, sessionId) =>
     set((state) => {
       const runs = state.runs[cvId] === sessionId ? state.runs : { ...state.runs, [cvId]: sessionId };
-      if (state.writing[cvId]) return { runs };
+      const wrote = state.wrote[cvId] === sessionId ? state.wrote : { ...state.wrote, [cvId]: sessionId };
+      if (state.writing[cvId]) return { runs, wrote };
       // A blank CV is being written, not rewritten.
-      if (!hasText(before)) return { runs, writing: { ...state.writing, [cvId]: sessionId } };
+      if (!hasText(before)) return { runs, wrote, writing: { ...state.writing, [cvId]: sessionId } };
       let pending = state.byCv[cvId] ?? [];
       for (const change of rewrittenLines(before, after)) {
         // A line Curri rewrites again keeps its first text.
@@ -70,6 +77,7 @@ export const useCvSuggestionStore = create<CvSuggestionState>((set) => ({
       }
       return {
         runs,
+        wrote,
         byCv: { ...state.byCv, [cvId]: pending.filter((item) => item.before !== item.after) },
         // A newer write replaces what an undo had parked.
         parked: without(state.parked, cvId),
@@ -87,7 +95,12 @@ export const useCvSuggestionStore = create<CvSuggestionState>((set) => ({
     set((state) =>
       state.writing[cvId] === sessionId && state.runs[cvId] === sessionId
         ? state
-        : { writing: { ...state.writing, [cvId]: sessionId }, runs: { ...state.runs, [cvId]: sessionId } }
+        : {
+            writing: { ...state.writing, [cvId]: sessionId },
+            runs: { ...state.runs, [cvId]: sessionId },
+            // A new run starts writing it: nothing written yet.
+            wrote: without(state.wrote, cvId),
+          }
     ),
 
   endWriting: (cvId) =>

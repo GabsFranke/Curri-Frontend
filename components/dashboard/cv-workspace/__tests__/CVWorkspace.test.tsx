@@ -151,6 +151,15 @@ const agentUpdate = (changes: Record<string, unknown>) => {
 
 const lineToolbar = () => screen.queryByRole("toolbar", { name: "Line" });
 const canvasToolbar = () => screen.getByRole("toolbar", { name: "Canvas" });
+/** The toolbar's status: the save status, or "Curri is writing" in its place. */
+const toolbarStatus = () => within(canvasToolbar()).getByRole("status");
+const applyAndTrack = () => within(canvasToolbar()).queryByRole("button", { name: "Apply and track" });
+/** Nothing about Curri's writing sits over the pages any more. */
+const expectNoCanvasNote = () => {
+  expect(screen.queryByText(/Curri is still writing this CV/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Ready to send" })).not.toBeInTheDocument();
+  expect(screen.getAllByRole("status").every((status) => canvasToolbar().contains(status))).toBe(true);
+};
 
 type Sessions = ReturnType<typeof useChatStore.getState>["sessions"];
 
@@ -173,7 +182,7 @@ const setRunning = (running: boolean) => setRun(running ? "streaming" : "done");
 beforeEach(() => {
   jest.clearAllMocks();
   useDocumentEditingStore.getState().cleanupDocument(CV_ID);
-  useCvSuggestionStore.setState({ byCv: {}, parked: {}, writing: {}, runs: {} });
+  useCvSuggestionStore.setState({ byCv: {}, parked: {}, writing: {}, runs: {}, wrote: {} });
   useChatContextStore.getState().reset();
   useChatSessionStore.setState({ focusedSessionId: "session-1" });
   useUiStore.setState({ isChatDrawerOpen: false });
@@ -536,7 +545,9 @@ describe("CVWorkspace", () => {
     const post = spyOnPage();
     act(() => useCvSuggestionStore.getState().markWriting(CV_ID, "session-1"));
 
-    expect(screen.getByText("Curri is still writing this CV.")).toBeInTheDocument();
+    expect(toolbarStatus()).toHaveTextContent("Curri is writing");
+    expect(toolbarStatus()).not.toHaveTextContent("Saved");
+    expectNoCanvasNote();
     expect(post).toHaveBeenCalledWith({ type: "WRITING", payload: { active: true, keywords: ["React", "TypeScript"] } }, expect.anything());
     // No tracked changes while it writes.
     agentUpdate({ summary: "Tailored summary" });
@@ -547,16 +558,60 @@ describe("CVWorkspace", () => {
 
     setRunning(false);
     expect(post).toHaveBeenCalledWith({ type: "WRITING", payload: { active: false, keywords: ["React", "TypeScript"] } }, expect.anything());
-    expect(screen.queryByText("Curri is still writing this CV.")).not.toBeInTheDocument();
-    const ready = screen.getByRole("region", { name: "Ready to send" });
+    expect(toolbarStatus()).toHaveTextContent("Saved");
+    expect(toolbarStatus()).not.toHaveTextContent("Curri is writing");
+    expectNoCanvasNote();
+    expect(applyAndTrack()).toHaveClass("MuiButton-outlined");
     await act(async () => {
-      fireEvent.click(within(ready).getByRole("button", { name: "Apply and track" }));
+      fireEvent.click(applyAndTrack()!);
     });
     expect(mockCreateApplication).toHaveBeenCalledWith(
       expect.objectContaining({ posting_id: "posting-1", cv_id: CV_ID, status: "APPLIED" })
     );
     expect(mockPush).toHaveBeenCalledWith("/dashboard/applications?cv=cv-1");
-    expect(within(ready).getByText("Tracked in Applications.")).toBeInTheDocument();
+    expect(within(canvasToolbar()).getByRole("button", { name: "Tracked in Applications" })).toBeInTheDocument();
+    expect(applyAndTrack()).not.toBeInTheDocument();
+  });
+
+  it("a run that ends without writing to the CV (Curri asked a question) offers nothing", () => {
+    setRunning(true);
+    renderWorkspace();
+    spyOnPage();
+    act(() => useCvSuggestionStore.getState().markWriting(CV_ID, "session-1"));
+    expect(toolbarStatus()).toHaveTextContent("Curri is writing");
+
+    setRunning(false);
+    expect(toolbarStatus()).toHaveTextContent("Saved");
+    expect(applyAndTrack()).not.toBeInTheDocument();
+    expectNoCanvasNote();
+  });
+
+  it("a run that wrote to the CV and was stopped offers nothing", () => {
+    setRun("streaming");
+    renderWorkspace();
+    spyOnPage();
+    act(() => useCvSuggestionStore.getState().markWriting(CV_ID, "session-1"));
+    agentUpdate({ summary: "Tailored summary" });
+
+    setRun("stopped");
+    expect(toolbarStatus()).not.toHaveTextContent("Curri is writing");
+    expect(applyAndTrack()).not.toBeInTheDocument();
+  });
+
+  it("what an earlier run of the same chat wrote does not count for the next one", () => {
+    setRun("streaming");
+    renderWorkspace();
+    spyOnPage();
+    act(() => useCvSuggestionStore.getState().markWriting(CV_ID, "session-1"));
+    agentUpdate({ summary: "Tailored summary" });
+    setRun("stopped");
+
+    // The same chat runs again on the CV and only asks a question.
+    act(() => useCvSuggestionStore.getState().markWriting(CV_ID, "session-1"));
+    setRun("streaming");
+    expect(toolbarStatus()).toHaveTextContent("Curri is writing");
+    setRun("done");
+    expect(applyAndTrack()).not.toBeInTheDocument();
   });
 
   it("deletes a whole entry from a line inside it, after an inline confirm", () => {
@@ -780,7 +835,7 @@ describe("CVWorkspace", () => {
         jest.advanceTimersByTime(800);
       });
       expect(mockUpdateCvContent).toHaveBeenCalledTimes(1);
-      expect(within(canvasToolbar()).getByRole("status")).toHaveTextContent("Saves when Curri finishes");
+      expect(toolbarStatus()).toHaveTextContent("Curri is writing");
 
       setRun("done");
       await act(async () => {
@@ -797,16 +852,17 @@ describe("CVWorkspace", () => {
     renderWorkspace();
     spyOnPage();
     act(() => useCvSuggestionStore.getState().markWriting(CV_ID, "session-1"));
-    expect(screen.getByText("Curri is still writing this CV.")).toBeInTheDocument();
+    agentUpdate({ summary: "Tailored summary" });
+    expect(toolbarStatus()).toHaveTextContent("Curri is writing");
 
     act(() => useChatSessionStore.setState({ focusedSessionId: "other-chat" }));
     setRun("idle", "other-chat");
-    expect(screen.getByText("Curri is still writing this CV.")).toBeInTheDocument();
+    expect(toolbarStatus()).toHaveTextContent("Curri is writing");
     expect(useCvSuggestionStore.getState().writing[CV_ID]).toBe("session-1");
 
     setRun("stopped");
-    expect(screen.queryByText("Curri is still writing this CV.")).not.toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Ready to send" })).not.toBeInTheDocument();
+    expect(toolbarStatus()).not.toHaveTextContent("Curri is writing");
+    expect(applyAndTrack()).not.toBeInTheDocument();
     expect(useCvSuggestionStore.getState().writing[CV_ID]).toBeUndefined();
   });
 
@@ -816,7 +872,7 @@ describe("CVWorkspace", () => {
     renderWorkspace();
     expect(useCvSuggestionStore.getState().writing[CV_ID]).toBe("session-1");
     setRun("streaming");
-    expect(screen.getByText("Curri is still writing this CV.")).toBeInTheDocument();
+    expect(toolbarStatus()).toHaveTextContent("Curri is writing");
   });
 
   it("after a reload, a reconnecting run whose task was started for this CV is writing it", async () => {
@@ -828,16 +884,18 @@ describe("CVWorkspace", () => {
     });
     expect(mockGetActiveTask).toHaveBeenCalledWith("session-1");
     expect(useCvSuggestionStore.getState().writing[CV_ID]).toBe("session-1");
-    expect(screen.getByText("Curri is still writing this CV.")).toBeInTheDocument();
+    expect(toolbarStatus()).toHaveTextContent("Curri is writing");
   });
 
-  it("offers no Ready to send after a failed run", () => {
+  it("offers no Apply and track after a failed run", () => {
     setRun("streaming");
     renderWorkspace();
     spyOnPage();
     act(() => useCvSuggestionStore.getState().markWriting(CV_ID, "session-1"));
+    agentUpdate({ summary: "Tailored summary" });
     setRun("error");
-    expect(screen.queryByRole("region", { name: "Ready to send" })).not.toBeInTheDocument();
+    expect(toolbarStatus()).not.toHaveTextContent("Curri is writing");
+    expect(applyAndTrack()).not.toBeInTheDocument();
   });
 
   it("sends unsaved changes as a keepalive request when the page is hidden or unloads", async () => {

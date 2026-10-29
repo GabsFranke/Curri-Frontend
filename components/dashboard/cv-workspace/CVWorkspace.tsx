@@ -5,10 +5,6 @@ import { useRouter } from "next/navigation";
 import { mutate } from "swr";
 import { format } from "date-fns";
 import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
-import CircularProgress from "@mui/material/CircularProgress";
-import Typography from "@mui/material/Typography";
-import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import Inspector from "@/components/ui/Inspector";
 import WorkspaceLayout from "@/components/ui/patterns/WorkspaceLayout";
 import { CvSwrWrapper } from "@/components/ui/SwrWrapper";
@@ -97,18 +93,6 @@ interface EditedLine {
 export interface CVWorkspaceProps {
   cvId: string;
 }
-
-/** A note above the pages, as wide as a page at most. */
-const canvasNoteSx = {
-  width: "100%",
-  maxWidth: 640,
-  mx: "auto",
-  display: "flex",
-  alignItems: "center",
-  gap: 1.5,
-  flexWrap: "wrap",
-  border: 1,
-} as const;
 
 /**
  * The CV workspace: the inspector (Job, Design, Outline) beside the A4 pages.
@@ -268,16 +252,9 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   }, [content, isDirty, writing, conflict, saveNow]);
 
   // The status changes once a save starts: nothing new while a change waits its moment.
-  // An error counts while the CV still has unsaved changes.
-  const saveStatus: CvSaveStatus = conflict
-    ? "conflict"
-    : isSaving
-      ? "saving"
-      : saveError && isDirty
-        ? "failed"
-        : isDirty && writing
-          ? "paused"
-          : "saved";
+  // An error counts while the CV still has unsaved changes. While Curri writes the CV, the
+  // toolbar says so instead (the CV saves when it finishes).
+  const saveStatus: CvSaveStatus = conflict ? "conflict" : isSaving ? "saving" : saveError && isDirty ? "failed" : "saved";
 
   // Changed elsewhere: Reload puts the server's CV in place of this one's unsaved changes.
   const reloadCv = useCallback(async () => {
@@ -308,9 +285,10 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   }, [keywords, content?.preview_content]);
   const pageKeywords = marksShown ? keywords : NO_KEYWORDS;
 
-  // When the run that writes the CV ends, Curri is done writing it; when it ended by itself
-  // (not stopped, not failed), the CV is ready to send. Only that run's end counts: a run
-  // that has not started yet, or another chat, leaves the CV as it is.
+  // When the run that writes the CV ends, Curri is done writing it; when that run wrote content
+  // to the CV and ended by itself (not stopped, not failed), the CV is ready to send. A run that
+  // only asked a question leaves the CV as it was. Only that run's end counts: a run that has
+  // not started yet, or another chat, leaves the CV as it is.
   const [readyToSend, setReadyToSend] = useState(false);
   const writerRef = useRef<string | null>(null);
   useEffect(() => {
@@ -321,9 +299,11 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
     const writer = writerRef.current;
     if (!writer) return;
     writerRef.current = null;
-    useCvSuggestionStore.getState().endRun(writer);
-    if (runOutcome(useChatStore.getState().sessions[writer]) === "done") setReadyToSend(true);
-  }, [writing, writingSessionId]);
+    const suggestionStore = useCvSuggestionStore.getState();
+    const wrote = suggestionStore.wrote[cvId] === writer;
+    suggestionStore.endRun(writer);
+    if (wrote && runOutcome(useChatStore.getState().sessions[writer]) === "done") setReadyToSend(true);
+  }, [writing, writingSessionId, cvId]);
 
   // After a reload mid-run the run reconnects, but the page no longer knows it writes this CV:
   // a reconnecting run whose task was started for this CV is writing it.
@@ -694,7 +674,8 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
     if (line && !editingLine && previewContent !== keptContentRef.current) setLine(null);
   }, [line, editingLine, previewContent]);
 
-  const showReadyCard = readyToSend && !writing && !!(postingId || cv?.company_name);
+  // After a run that wrote the CV: Apply and track in the toolbar, until it is used or the CV is left.
+  const readyForApplying = readyToSend && !writing && !!(postingId || cv?.company_name);
 
   return (
     <CvSwrWrapper isLoading={isLoading} error={error} cvData={cvData || null} onRetry={() => mutateCvData()}>
@@ -719,6 +700,12 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
                 pendingChanges={suggestions.length}
                 keywordCoverage={coverage}
                 onAcceptAll={() => useCvSuggestionStore.getState().clear(cvId)}
+                writing={writing}
+                applyAndTrack={
+                  readyForApplying
+                    ? { tracked: alreadyTracked, busy: applying, onApply: () => void applyAndTrack() }
+                    : null
+                }
               />
             ) : null
           }
@@ -733,74 +720,6 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
               minHeight: theme.spacing(75),
             })}
           >
-            {writing && (
-              <Box
-                role="status"
-                sx={(theme) => ({
-                  ...canvasNoteSx,
-                  px: 1.5,
-                  py: 1.25,
-                  borderColor: "divider",
-                  borderRadius: `${theme.tokens.radius.md}px`,
-                  bgcolor: "background.paper",
-                  color: "text.secondary",
-                  typography: "body2",
-                })}
-              >
-                <CircularProgress size={13} thickness={5} aria-hidden />
-                <span>
-                  <Box component="b" sx={{ color: "text.primary", fontWeight: 600 }}>
-                    Curri is still writing this CV.
-                  </Box>{" "}
-                  You can edit it when it finishes.
-                </span>
-              </Box>
-            )}
-            {showReadyCard && (
-              <Box
-                role="region"
-                aria-label="Ready to send"
-                sx={(theme) => ({
-                  ...canvasNoteSx,
-                  px: 1.75,
-                  py: 1.5,
-                  borderColor: "success.line",
-                  borderRadius: `${theme.tokens.radius.lg}px`,
-                  bgcolor: "success.soft",
-                  animation: `curri-ready-in ${theme.tokens.motion.slow}ms ${theme.tokens.motion.easing}`,
-                  "@keyframes curri-ready-in": {
-                    from: { opacity: 0, filter: "blur(5px)", transform: "translateY(3px)" },
-                  },
-                  "@media (prefers-reduced-motion: reduce)": { animation: "none" },
-                })}
-              >
-                <Box sx={{ flex: 1, minWidth: "12rem" }}>
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                    Ready to send
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary" component="p">
-                    {alreadyTracked
-                      ? "Tracked in Applications."
-                      : "Download it, then apply on the company site. Curri adds the application to your board."}
-                  </Typography>
-                </Box>
-                {alreadyTracked ? (
-                  <Button size="small" variant="outlined" onClick={() => router.push(applicationsPath(cvId))}>
-                    Open Applications
-                  </Button>
-                ) : (
-                  <Button
-                    size="small"
-                    variant="contained"
-                    onClick={() => void applyAndTrack()}
-                    disabled={applying}
-                    endIcon={applying ? <CircularProgress size={14} color="inherit" /> : <OpenInNewIcon fontSize="small" />}
-                  >
-                    Apply and track
-                  </Button>
-                )}
-              </Box>
-            )}
             <Box
               ref={canvasRef}
               sx={{ position: "relative", flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}

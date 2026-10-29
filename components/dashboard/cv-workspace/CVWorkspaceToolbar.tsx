@@ -30,11 +30,10 @@ import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEd
 import { selectCanRedo, selectCanUndo } from "@/store/documentEditingStore/selectors";
 
 /**
- * Where the CV's changes are: on their way, saved, not saved (with Retry),
- * waiting for Curri to finish writing the CV, or refused because the CV
- * changed elsewhere (with Reload).
+ * Where the CV's changes are: on their way, saved, not saved (with Retry), or
+ * refused because the CV changed elsewhere (with Reload).
  */
-export type CvSaveStatus = "saving" | "saved" | "failed" | "paused" | "conflict";
+export type CvSaveStatus = "saving" | "saved" | "failed" | "conflict";
 
 export interface CVWorkspaceToolbarProps {
   cvData: CvWithTemplate;
@@ -224,7 +223,6 @@ export default function CVWorkspaceToolbar({
             {saveStatus === "saving" && "Saving..."}
             {saveStatus === "saved" && "Saved"}
             {saveStatus === "failed" && "Not saved"}
-            {saveStatus === "paused" && "Saves when Curri finishes"}
             {saveStatus === "conflict" && "Changed elsewhere"}
           </>
         )}

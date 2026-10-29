@@ -47,7 +47,7 @@ describe("useUiActionHandler - Curri writing a CV", () => {
   beforeEach(() => {
     jest.useFakeTimers();
     (useUiStore as unknown as jest.Mock).mockReturnValue({ showSnackbar: jest.fn() });
-    useCvSuggestionStore.setState({ byCv: {}, parked: {}, writing: {}, runs: {} });
+    useCvSuggestionStore.setState({ byCv: {}, parked: {}, writing: {}, runs: {}, wrote: {} });
     useChatStore.setState({ sessions: {} });
     ["cv-1", "cv-2", "cv-3"].forEach((id) => useDocumentEditingStore.getState().cleanupDocument(id));
     setRun("streaming");
@@ -84,12 +84,13 @@ describe("useUiActionHandler - Curri writing a CV", () => {
   it("records nothing for a CV the run made (FOCUS_CV), and the run's end ends the writing", () => {
     loadCv("cv-2", { summary: "Old summary" });
 
-    run([
-      { id: "focus", type: "FOCUS_CV", payload: { cvId: "cv-2" } },
-      section("cv-2", "summary", "Tailored summary"),
-    ]);
+    run([{ id: "focus", type: "FOCUS_CV", payload: { cvId: "cv-2" } }]);
+    // Nothing written yet: the run only opened the CV.
+    expect(useCvSuggestionStore.getState().wrote["cv-2"]).toBeUndefined();
+    run([section("cv-2", "summary", "Tailored summary")]);
     expect(useCvSuggestionStore.getState().byCv["cv-2"]).toBeUndefined();
     expect(useCvSuggestionStore.getState().writing["cv-2"]).toBe(SESSION);
+    expect(useCvSuggestionStore.getState().wrote["cv-2"]).toBe(SESSION);
 
     setRun("closed");
     expect(useCvSuggestionStore.getState().writing["cv-2"]).toBeUndefined();
