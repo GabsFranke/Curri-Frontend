@@ -99,7 +99,7 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
       return (
         <ChecklistIcon
           sx={{ 
-            fontSize: "0.875rem", 
+            fontSize: theme.typography.body2.fontSize,
             color: theme.palette.primary.main 
           }}
         />
@@ -114,17 +114,17 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
       case "success":
         return (
           <CheckCircleIcon
-            sx={{ fontSize: "0.875rem", color: theme.palette.success.main }}
+            sx={{ fontSize: theme.typography.body2.fontSize, color: theme.palette.success.main }}
           />
         );
       case "error":
         return (
           <ErrorIcon
-            sx={{ fontSize: "0.875rem", color: theme.palette.error.main }}
+            sx={{ fontSize: theme.typography.body2.fontSize, color: theme.palette.error.main }}
           />
         );
       default:
-        return <BuildIcon sx={{ fontSize: "0.875rem" }} />;
+        return <BuildIcon sx={{ fontSize: theme.typography.body2.fontSize }} />;
     }
   };
 
@@ -211,7 +211,6 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
           sx={{
             fontWeight: "medium",
             color: theme.palette.text.secondary,
-            fontSize: "0.7rem",
             display: "block",
             mb: 0.5,
           }}
@@ -223,7 +222,7 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
           sx={{
             p: 1,
             backgroundColor: alpha(theme.palette.text.primary, 0.03),
-            fontSize: "0.75rem",
+            fontSize: theme.typography.caption.fontSize,
             overflowX: "auto",
             maxHeight: "150px",
             color: theme.palette.text.primary,
@@ -287,7 +286,7 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
           variant="outlined"
           sx={{
             justifyContent: "flex-start",
-            fontSize: "0.7rem",
+            fontSize: theme.typography.caption.fontSize,
             height: "24px",
             width: "100%",
             py: 1.5,
@@ -297,7 +296,7 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
             color: theme.palette.text.secondary,
             backgroundColor: alpha(getStateColor(), 0.05),
             "& .MuiChip-icon": {
-              fontSize: "0.875rem",
+              fontSize: theme.typography.body2.fontSize,
               ml: 0.5,
             },
           }}
@@ -340,7 +339,6 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
               sx={{
                 fontWeight: "medium",
                 color: theme.palette.text.secondary,
-                fontSize: "0.7rem",
                 display: "block",
                 mb: 0.5,
               }}
@@ -351,7 +349,7 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
               variant="body2"
               sx={{
                 fontFamily: "monospace",
-                fontSize: "0.75rem",
+                fontSize: theme.typography.caption.fontSize,
                 color: theme.palette.text.primary,
                 backgroundColor: alpha(theme.palette.text.primary, 0.03),
                 p: 1,
@@ -384,7 +382,6 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
                     sx={{
                       fontWeight: "medium",
                       color: theme.palette.text.secondary,
-                      fontSize: "0.7rem",
                       display: "block",
                       mb: 1,
                     }}
@@ -395,7 +392,7 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
                     sx={{
                       p: 1,
                       bgcolor: alpha(theme.palette.error.main, 0.1),
-                      fontSize: "0.75rem",
+                      fontSize: theme.typography.caption.fontSize,
                       overflowX: "auto",
                       maxHeight: "150px",
                       whiteSpace: "pre-wrap",
@@ -412,7 +409,7 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
                       variant="body2"
                       sx={{
                         color: theme.palette.error.dark,
-                        fontSize: "0.75rem",
+                        fontSize: theme.typography.caption.fontSize,
                         fontWeight: "medium",
                       }}
                     >
@@ -464,7 +461,6 @@ const ToolInteraction: React.FC<ToolInteractionProps> = ({
           variant="caption"
           sx={{
             display: "block",
-            fontSize: "0.7rem",
             color: theme.palette.text.secondary,
             opacity: 0.6,
             mt: 0.25,

@@ -78,7 +78,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
           variant="outlined"
           sx={{
             height: 24,
-            fontSize: "0.75rem",
+            fontSize: theme.typography.caption.fontSize,
             borderColor: "transparent",
             borderRadius: theme.spacing(0.5),
             backgroundColor: theme.palette.action.selected,

@@ -117,7 +117,6 @@ const ChatStatusBar: React.FC<ChatStatusBarProps> = ({
                 <Typography
                   variant="body2"
                   sx={{
-                    fontSize: "0.8125rem",
                     color: isWaitingForUser ? theme.palette.warning.main : theme.palette.text.secondary,
                     fontWeight: 500,
                     animation: isWaitingForUser ? `${pulseAnimation} 1.5s ease-in-out infinite` : `${pulseAnimation} 2s ease-in-out infinite`,
@@ -129,7 +128,6 @@ const ChatStatusBar: React.FC<ChatStatusBarProps> = ({
                   <Typography
                     variant="caption"
                     sx={{
-                      fontSize: "0.75rem",
                       color: theme.palette.text.disabled,
                       fontWeight: 400,
                       fontStyle: "italic",
@@ -146,7 +144,6 @@ const ChatStatusBar: React.FC<ChatStatusBarProps> = ({
             <Typography
               variant="body2"
               sx={{
-                fontSize: "0.8125rem",
                 fontWeight: 500,
                 color: theme.palette.text.primary,
               }}
@@ -196,7 +193,7 @@ const ChatStatusBar: React.FC<ChatStatusBarProps> = ({
               }
               sx={{
                 height: 24,
-                fontSize: "0.75rem",
+                fontSize: theme.typography.caption.fontSize,
                 fontWeight: 500,
                 backgroundColor: alpha(theme.palette.primary.main, 0.08),
                 color: theme.palette.text.primary,
@@ -288,7 +285,6 @@ const ChatStatusBar: React.FC<ChatStatusBarProps> = ({
                     fontWeight: 600,
                     mb: 1.5,
                     color: theme.palette.text.primary,
-                    fontSize: "0.8125rem",
                     letterSpacing: "0.01em",
                   }}
                 >

@@ -62,7 +62,7 @@ const ActiveContextMessage: React.FC<ActiveContextMessageProps> = ({
 
   return (
     <SystemMessage
-      icon={<InfoOutlinedIcon sx={{ fontSize: "0.875rem" }} />}
+      icon={<InfoOutlinedIcon sx={(theme) => ({ fontSize: theme.typography.body2.fontSize })} />}
       label={label}
       timestamp={timestamp}
       showTimestamp={showTimestamp}
@@ -75,12 +75,12 @@ const ActiveContextMessage: React.FC<ActiveContextMessageProps> = ({
           <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
             <DescriptionIcon
               sx={{
-                fontSize: "1rem",
+                fontSize: theme.typography.body1.fontSize,
                 color: theme.palette.text.secondary,
                 flexShrink: 0,
               }}
             />
-            <Typography variant="caption" sx={{ fontSize: "0.8125rem" }}>
+            <Typography variant="body2">
               <strong>CV:</strong> {context.cvName || context.cvId}
             </Typography>
           </Box>
@@ -90,12 +90,12 @@ const ActiveContextMessage: React.FC<ActiveContextMessageProps> = ({
           <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
             <WorkIcon
               sx={{
-                fontSize: "1rem",
+                fontSize: theme.typography.body1.fontSize,
                 color: theme.palette.text.secondary,
                 flexShrink: 0,
               }}
             />
-            <Typography variant="caption" sx={{ fontSize: "0.8125rem" }}>
+            <Typography variant="body2">
               <strong>Job Title:</strong> {context.jobTitle}
             </Typography>
           </Box>
@@ -105,12 +105,12 @@ const ActiveContextMessage: React.FC<ActiveContextMessageProps> = ({
           <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
             <BusinessIcon
               sx={{
-                fontSize: "1rem",
+                fontSize: theme.typography.body1.fontSize,
                 color: theme.palette.text.secondary,
                 flexShrink: 0,
               }}
             />
-            <Typography variant="caption" sx={{ fontSize: "0.8125rem" }}>
+            <Typography variant="body2">
               <strong>Company:</strong> {context.companyName}
             </Typography>
           </Box>
@@ -120,13 +120,13 @@ const ActiveContextMessage: React.FC<ActiveContextMessageProps> = ({
           <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>
             <DescriptionIcon
               sx={{
-                fontSize: "1rem",
+                fontSize: theme.typography.body1.fontSize,
                 color: theme.palette.text.secondary,
                 flexShrink: 0,
                 mt: 0.25,
               }}
             />
-            <Typography variant="caption" sx={{ fontSize: "0.8125rem" }}>
+            <Typography variant="body2">
               <strong>Description:</strong>{" "}
               {context.jobDescription.length > DESCRIPTION_TRUNCATION_LENGTH
                 ? `${context.jobDescription.substring(
@@ -142,7 +142,7 @@ const ActiveContextMessage: React.FC<ActiveContextMessageProps> = ({
           <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
             <LinkIcon
               sx={{
-                fontSize: "1rem",
+                fontSize: theme.typography.body1.fontSize,
                 color: theme.palette.text.secondary,
                 flexShrink: 0,
               }}
@@ -154,7 +154,7 @@ const ActiveContextMessage: React.FC<ActiveContextMessageProps> = ({
               target="_blank"
               rel="noopener noreferrer"
               sx={{
-                fontSize: "0.8125rem",
+                fontSize: theme.typography.body2.fontSize,
                 color: theme.palette.primary.main,
                 textDecoration: "none",
                 "&:hover": {

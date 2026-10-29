@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Typography from "@mui/material/Typography";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { MessageComponentProps } from "../../types/chat.types";
 import SystemMessage from "./SystemMessage";
@@ -20,7 +21,7 @@ const LegacySystemMessage: React.FC<MessageComponentProps> = ({
 
   return (
     <SystemMessage
-      icon={<InfoOutlinedIcon sx={{ fontSize: "0.875rem" }} />}
+      icon={<InfoOutlinedIcon sx={(theme) => ({ fontSize: theme.typography.body2.fontSize })} />}
       label="System Message"
       timestamp={message.timestamp}
       showTimestamp={showTimestamp}
@@ -28,7 +29,9 @@ const LegacySystemMessage: React.FC<MessageComponentProps> = ({
       defaultExpanded={true}
       collapsible={false}
     >
-      <div style={{ fontSize: "0.8125rem" }}>{content}</div>
+      <Typography variant="body2" component="div">
+        {content}
+      </Typography>
     </SystemMessage>
   );
 };

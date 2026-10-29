@@ -134,9 +134,9 @@ export function TodoPanel({ todos }: TodoPanelProps) {
         }}
       >
         <ChecklistIcon
+          fontSize="small"
           sx={{
             color: theme.palette.primary.main,
-            fontSize: "1.25rem",
           }}
         />
 
@@ -146,7 +146,6 @@ export function TodoPanel({ todos }: TodoPanelProps) {
             <Typography
               variant="body2"
               sx={{
-                fontSize: "0.875rem",
                 color: theme.palette.text.primary,
                 fontWeight: 500,
                 overflow: "hidden",
@@ -160,7 +159,6 @@ export function TodoPanel({ todos }: TodoPanelProps) {
             <Typography
               variant="caption"
               sx={{
-                fontSize: "0.75rem",
                 color: theme.palette.text.secondary,
               }}
             >
@@ -177,7 +175,6 @@ export function TodoPanel({ todos }: TodoPanelProps) {
             <Typography
               variant="body2"
               sx={{
-                fontSize: "0.875rem",
                 color: theme.palette.text.primary,
                 fontWeight: 600,
               }}
@@ -187,7 +184,6 @@ export function TodoPanel({ todos }: TodoPanelProps) {
             <Typography
               variant="caption"
               sx={{
-                fontSize: "0.75rem",
                 color: theme.palette.text.secondary,
               }}
             >
@@ -281,7 +277,7 @@ function TodoItemRow({ todo, isActive, isDev }: TodoItemRowProps) {
       <Typography
         component="span"
         sx={{
-          fontSize: "0.875rem",
+          fontSize: theme.typography.body2.fontSize,
           fontWeight: 600,
           color: getStatusColor(todo.status, theme),
           lineHeight: 1.5,
@@ -296,7 +292,6 @@ function TodoItemRow({ todo, isActive, isDev }: TodoItemRowProps) {
         <Typography
           variant="body2"
           sx={{
-            fontSize: "0.8rem",
             color: theme.palette.text.primary,
             lineHeight: 1.5,
             textDecoration:
@@ -312,7 +307,7 @@ function TodoItemRow({ todo, isActive, isDev }: TodoItemRowProps) {
           <Typography
             component="span"
             sx={{
-              fontSize: "0.75rem",
+              fontSize: theme.typography.caption.fontSize,
               fontWeight: 600,
               color: theme.palette.text.secondary,
               mr: 0.5,
@@ -329,7 +324,6 @@ function TodoItemRow({ todo, isActive, isDev }: TodoItemRowProps) {
           <Typography
             variant="caption"
             sx={{
-              fontSize: "0.7rem",
               color: theme.palette.text.secondary,
               display: "block",
               mt: 0.25,
@@ -342,7 +336,6 @@ function TodoItemRow({ todo, isActive, isDev }: TodoItemRowProps) {
           <Typography
             variant="caption"
             sx={{
-              fontSize: "0.7rem",
               color: theme.palette.text.secondary,
               display: "block",
               mt: 0.25,

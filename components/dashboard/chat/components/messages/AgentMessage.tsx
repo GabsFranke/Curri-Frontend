@@ -33,7 +33,7 @@ const AgentMessage: React.FC<AgentMessageProps> = ({
       <MarkdownRenderer
         content={content}
         className="agent-message-content"
-        style={{ fontSize: "0.85rem" }}
+        style={{ fontSize: theme.typography.body2.fontSize }}
       />
 
       <MessageMetadata elapsedTime={elapsedTime} creditsUsed={creditsUsed} />
@@ -43,7 +43,6 @@ const AgentMessage: React.FC<AgentMessageProps> = ({
           variant="caption"
           sx={{
             display: "block",
-            fontSize: "0.7rem",
             color: theme.palette.text.secondary,
             opacity: 0.6,
           }}

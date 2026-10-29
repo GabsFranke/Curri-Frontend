@@ -436,8 +436,8 @@ const MessageGroup: React.FC<MessageGroupProps> = ({
               }}
             >
               <Typography
-                variant="h6"
-                sx={{ fontSize: "0.9rem", fontWeight: "bold" }}
+                variant="body2"
+                sx={{ fontWeight: 700 }}
               >
                 C
               </Typography>

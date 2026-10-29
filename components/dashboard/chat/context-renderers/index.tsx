@@ -1,3 +1,4 @@
+import Box from '@mui/material/Box';
 import { ExtractedFactsView } from './ExtractedFactsView';
 import { JobAnalysisView } from './JobAnalysisView';
 import { DesignSpecView } from './DesignSpecView';
@@ -31,9 +32,12 @@ export function renderContextData(messageType: string, data: unknown) {
     default:
       // Fallback: pretty-printed JSON
       return (
-        <pre style={{ fontSize: '0.875rem', overflow: 'auto', margin: 0 }}>
+        <Box
+          component="pre"
+          sx={(theme) => ({ typography: 'body2', fontFamily: theme.tokens.font.mono, overflow: 'auto', m: 0 })}
+        >
           {JSON.stringify(data, null, 2)}
-        </pre>
+        </Box>
       );
   }
 }

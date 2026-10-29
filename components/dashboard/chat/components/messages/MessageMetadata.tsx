@@ -39,7 +39,7 @@ const MessageMetadata: React.FC<MessageMetadataProps> = ({
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
           <AccessTimeIcon
             sx={{
-              fontSize: "0.875rem",
+              fontSize: theme.typography.body2.fontSize,
               color: theme.palette.text.secondary,
             }}
           />
@@ -47,7 +47,6 @@ const MessageMetadata: React.FC<MessageMetadataProps> = ({
             variant="caption"
             sx={{
               color: theme.palette.text.secondary,
-              fontSize: "0.75rem",
             }}
           >
             {formatElapsedTime(elapsedTime)}
@@ -58,7 +57,7 @@ const MessageMetadata: React.FC<MessageMetadataProps> = ({
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
           <AccountBalanceWalletIcon
             sx={{
-              fontSize: "0.875rem",
+              fontSize: theme.typography.body2.fontSize,
               color: theme.palette.text.secondary,
             }}
           />
@@ -66,7 +65,6 @@ const MessageMetadata: React.FC<MessageMetadataProps> = ({
             variant="caption"
             sx={{
               color: theme.palette.text.secondary,
-              fontSize: "0.75rem",
             }}
           >
             {formatCurrency(creditsUsed)}

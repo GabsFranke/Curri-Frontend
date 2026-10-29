@@ -27,7 +27,7 @@ export function ExtractedFactsView({ data }: ExtractedFactsViewProps) {
         size="small"
         sx={{
           height: 20,
-          fontSize: '0.6875rem',
+          fontSize: theme.typography.caption.fontSize,
           fontWeight: 600,
           alignSelf: 'flex-start',
           backgroundColor: alpha(theme.palette.info.main, 0.1),
@@ -58,7 +58,6 @@ export function ExtractedFactsView({ data }: ExtractedFactsViewProps) {
                   color: theme.palette.text.primary,
                   textTransform: 'uppercase',
                   letterSpacing: '0.05em',
-                  fontSize: '0.6875rem',
                   mb: 0.5,
                   display: 'block',
                 }}
@@ -70,7 +69,6 @@ export function ExtractedFactsView({ data }: ExtractedFactsViewProps) {
                 <Typography
                   variant="body2"
                   sx={{
-                    fontSize: '0.8125rem',
                     color: theme.palette.text.secondary,
                     lineHeight: 1.5,
                   }}
@@ -86,7 +84,6 @@ export function ExtractedFactsView({ data }: ExtractedFactsViewProps) {
                       key={`${si.key}-${si.value}`}
                       variant="body2"
                       sx={{
-                        fontSize: '0.8125rem',
                         color: theme.palette.text.secondary,
                         lineHeight: 1.5,
                       }}

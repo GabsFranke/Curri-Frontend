@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
-import { useTheme } from "@mui/material/styles";
+import { alpha, useTheme } from "@mui/material/styles";
 import { MessageComponentProps } from "../../types/chat.types";
 import { format } from "date-fns";
 import Chip from "@mui/material/Chip";
@@ -177,10 +177,10 @@ const UserMessage: React.FC<UserMessageProps> = ({
                         position: "absolute",
                         top: 8,
                         right: 8,
-                        backgroundColor: "rgba(0, 0, 0, 0.5)",
-                        color: "white",
+                        backgroundColor: alpha(theme.palette.common.black, 0.5),
+                        color: theme.palette.common.white,
                         "&:hover": {
-                          backgroundColor: "rgba(0, 0, 0, 0.7)",
+                          backgroundColor: alpha(theme.palette.common.black, 0.7),
                         },
                         zIndex: 1,
                       }}
@@ -271,7 +271,6 @@ const UserMessage: React.FC<UserMessageProps> = ({
             sx={{
               display: "block",
               textAlign: "right",
-              fontSize: "0.7rem",
               color: theme.palette.text.secondary,
               opacity: 0.6,
               mt: 0.25,

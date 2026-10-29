@@ -95,7 +95,7 @@ const SystemMessage: React.FC<SystemMessageProps> = ({
           variant="outlined"
           sx={{
             justifyContent: "flex-start",
-            fontSize: "0.7rem",
+            fontSize: theme.typography.caption.fontSize,
             height: "24px",
             width: "100%",
             py: 1.5,
@@ -104,7 +104,7 @@ const SystemMessage: React.FC<SystemMessageProps> = ({
             color: theme.palette.text.secondary,
             backgroundColor: alpha(stateColor, 0.05),
             "& .MuiChip-icon": {
-              fontSize: "0.875rem",
+              fontSize: theme.typography.body2.fontSize,
               ml: 0.5,
             },
           }}
@@ -156,7 +156,6 @@ const SystemMessage: React.FC<SystemMessageProps> = ({
           variant="caption"
           sx={{
             display: "block",
-            fontSize: "0.7rem",
             color: theme.palette.text.secondary,
             opacity: 0.6,
             mt: 0.25,

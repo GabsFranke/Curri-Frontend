@@ -52,7 +52,6 @@ const ErrorMessage: React.FC<MessageComponentProps> = ({
             display="block"
             textAlign="right"
             sx={{
-              fontSize: "0.7rem",
               color: theme.palette.error.contrastText,
               opacity: 0.8,
               mt: 0.5,
