@@ -36,9 +36,6 @@ export default function robots(): MetadataRoute.Robots {
         allow: '/',
       },
     ],
-    sitemap: [
-      `${baseUrl}/sitemap.xml`,
-      `${baseUrl}/sitemap-videos.xml`,
-    ],
+    sitemap: [`${baseUrl}/sitemap.xml`],
   };
 }

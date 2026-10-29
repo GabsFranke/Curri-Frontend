@@ -7,8 +7,8 @@ import { existsSync } from "fs";
 import path from "path";
 import React from "react";
 import { render } from "@testing-library/react";
-import { GET } from "@/app/sitemap-videos.xml/route";
-import { VideoStructuredData } from "../StructuredData";
+import { GET } from "@/app/sitemap-videos.xml/_archive/route";
+import { VideoStructuredData } from "../VideoStructuredData";
 
 // A route handler needs the fetch API's Request, which jsdom lacks: keep only the body.
 jest.mock("next/server", () => ({

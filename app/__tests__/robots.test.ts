@@ -26,4 +26,8 @@ describe("robots rules", () => {
   it("keeps the Googlebot-Image group crawling the whole site", () => {
     expect(groupFor("Googlebot-Image")).toEqual({ userAgent: "Googlebot-Image", allow: "/" });
   });
+
+  it("lists only the page sitemap: the home page plays no videos", () => {
+    expect(robots().sitemap).toEqual(["https://curri-ai.com/sitemap.xml"]);
+  });
 });

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { HOME_VIDEOS, HOME_VIDEOS_UPLOAD_DATE } from '@/lib/homeVideos';
+import { HOME_VIDEOS, HOME_VIDEOS_UPLOAD_DATE } from '@/lib/_archive/homeVideos';
 
 export async function GET() {
   const baseUrl = 'https://curri-ai.com';
