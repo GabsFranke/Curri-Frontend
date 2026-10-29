@@ -70,7 +70,15 @@ export default function TemplatePicker({ templates, value, onChange, disabled = 
   };
 
   return (
-    <Box sx={{ border: 1, borderColor: "divider", borderRadius: 1, overflow: "hidden", containerType: "inline-size" }}>
+    <Box
+      sx={(theme) => ({
+        border: 1,
+        borderColor: "divider",
+        borderRadius: `${theme.tokens.radius.sm}px`,
+        overflow: "hidden",
+        containerType: "inline-size",
+      })}
+    >
       <Box
         role="radiogroup"
         aria-labelledby={labelId}
@@ -119,9 +127,9 @@ export default function TemplatePicker({ templates, value, onChange, disabled = 
                 if (!disabled) onChange(template.id);
               }}
               onKeyDown={(event) => handleKeyDown(event, index)}
-              sx={{
+              sx={(theme) => ({
                 minWidth: 0,
-                borderRadius: 1,
+                borderRadius: `${theme.tokens.radius.sm}px`,
                 opacity: disabled ? 0.6 : 1,
                 // A4 thumbnails instead of the component's fixed height.
                 "& .MuiCard-root": {
@@ -130,7 +138,7 @@ export default function TemplatePicker({ templates, value, onChange, disabled = 
                   cursor: disabled ? "default" : "pointer",
                 },
                 "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
-              }}
+              })}
             >
               <TemplateThumbnail template={template} selected={selected} showActions={false} size="small" />
               <Typography

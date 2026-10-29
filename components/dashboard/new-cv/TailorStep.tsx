@@ -63,7 +63,8 @@ export interface TailorStepProps {
  * A job that already has a tailored CV gets a new one (`forceNew`); else the
  * server returns the CV already tailored for it (`reused`), which opens
  * without starting the AI unless the user wrote instructions. Errors show
- * under the button; the step stays so the user can retry.
+ * under the button; the step stays so the user can retry. Once the CV's
+ * workspace is on its way, every action stays off until the page changes.
  */
 export default function TailorStep({ item }: TailorStepProps) {
   const { job } = item;
@@ -99,6 +100,10 @@ export default function TailorStep({ item }: TailorStepProps) {
   // Set once the backend has written the job onto a CV; a retry then only
   // repeats the remaining steps, so it never creates a second CV.
   const [tailored, setTailored] = useState<TailorCvResponse | null>(null);
+  // Starting the AI threw after the CV was written: Open CV tries again.
+  const [aiStartFailed, setAiStartFailed] = useState(false);
+  // The CV's workspace is opening: nothing may start a second AI session meanwhile.
+  const [navigating, setNavigating] = useState(false);
 
   // Optional full description of a job that only has a short one, saved before tailoring.
   const [offerDescription] = useState(() => needsFullDescription(item));
@@ -112,7 +117,8 @@ export default function TailorStep({ item }: TailorStepProps) {
   const cvId = cvChoice ?? getPreferredCvId(cvs, item);
   const cvList = cvs ?? [];
 
-  const canSubmit = !submitting && (tailored !== null || (mode === "new" ? templateId !== "" : cvId !== ""));
+  const canSubmit =
+    !submitting && !navigating && (tailored !== null || (mode === "new" ? templateId !== "" : cvId !== ""));
 
   const startAiTailoring = (result: TailorCvResponse) => {
     const { jobTitle, companyName, jobDescription, jobPostUrl } = result.job;
@@ -180,14 +186,24 @@ export default function TailorStep({ item }: TailorStepProps) {
 
       // A reused CV was tailored before: open it without spending AI credits
       // again, unless the user wrote instructions for the AI to apply to it.
-      if (!result.reused || hasInstructions(instructions)) startAiTailoring(result);
+      if (!result.reused || hasInstructions(instructions)) {
+        try {
+          startAiTailoring(result);
+        } catch {
+          setAiStartFailed(true);
+          return;
+        }
+      }
 
+      setAiStartFailed(false);
+      setNavigating(true);
       router.push(cvPath(result.cvId));
     } catch (err) {
       // The tailor endpoint is not billed (no 402 here), and the AI run only
       // starts when the chat window sends the queued initial message. A 409
       // TAILOR_IN_PROGRESS gets its own message from getJobsErrorMessage.
       setError(getJobsErrorMessage(err, "Could not tailor your CV. Please try again."));
+      setNavigating(false);
       // The chosen CV or template is gone: the lists load again without it, and a
       // hand-picked choice is dropped so the next try uses the default one.
       const code = getJobsErrorCode(err);
@@ -203,7 +219,7 @@ export default function TailorStep({ item }: TailorStepProps) {
     }
   };
 
-  const locked = submitting || tailored !== null;
+  const locked = submitting || navigating || tailored !== null;
 
   const renderTemplates = () => {
     if (templatesLoading) {
@@ -317,7 +333,7 @@ export default function TailorStep({ item }: TailorStepProps) {
         renderExistingCv()
       )}
 
-      <CvInstructionsField value={instructions} onChange={setInstructions} disabled={submitting} />
+      <CvInstructionsField value={instructions} onChange={setInstructions} disabled={submitting || navigating} />
 
       {offerDescription &&
         !tailored &&
@@ -344,7 +360,7 @@ export default function TailorStep({ item }: TailorStepProps) {
           </Box>
         ))}
 
-      {tailored && (
+      {tailored && aiStartFailed && (
         <Alert severity="info">
           Your CV &quot;{tailored.cvName}&quot; is ready, but the AI assistant did not start. Select Open CV to try
           again.
@@ -357,10 +373,14 @@ export default function TailorStep({ item }: TailorStepProps) {
           onClick={() => void handleSubmit()}
           disabled={!canSubmit}
           startIcon={
-            submitting ? <CircularProgress size={18} color="inherit" /> : <AutoAwesomeOutlinedIcon fontSize="small" />
+            submitting || navigating ? (
+              <CircularProgress size={18} color="inherit" />
+            ) : (
+              <AutoAwesomeOutlinedIcon fontSize="small" />
+            )
           }
         >
-          {tailored ? "Open CV" : "Tailor CV"}
+          {aiStartFailed ? "Open CV" : "Tailor CV"}
         </Button>
         <Typography variant="caption" color="text.secondary">
           The AI assistant then tailors the content in the chat panel. This uses AI credits.

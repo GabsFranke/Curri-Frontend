@@ -22,6 +22,9 @@ export function getPreferredCvId(
 
 export const getCvLabel = (cv: CvMetadata): string => cv.cv_name?.trim() || "Untitled CV";
 
-/** "Senior Engineer at Acme", or the title alone. */
+/**
+ * "Senior Engineer at Acme", or what is known of it, else "Tailored CV": the
+ * name a tailored CV gets when the user names none (the backend's default).
+ */
 export const describeJob = (job: Pick<JobListing, "title" | "company">): string =>
-  job.company ? `${job.title} at ${job.company}` : job.title;
+  [job.title, job.company].filter(Boolean).join(" at ") || "Tailored CV";

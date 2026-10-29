@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Box, Button, CircularProgress, TextField, Typography } from "@mui/material";
 import InsightsIcon from "@mui/icons-material/Insights";
@@ -15,10 +15,11 @@ import { scoreManualPosting } from "@/lib/api/jobs";
 import {
   CUSTOM_DESCRIPTION_MAX_LENGTH,
   CUSTOM_DESCRIPTION_MIN_LENGTH,
-  cleanPastedDescription,
   getApiErrorStatus,
   getJobsErrorCode,
   getJobsErrorDetails,
+  isHttpUrl,
+  pastedDescriptionLength,
 } from "@/lib/jobs/jobUtils";
 import type { ScoreManualPostingRequest } from "@/types/jobs.types";
 import { scoreCostText } from "./ScoredJob";
@@ -29,6 +30,8 @@ const FIELD_MAX_LENGTH = 300;
 const URL_MAX_LENGTH = 2048;
 /** The cap of `MANUAL_POSTINGS_LIMIT` when the error does not say it. */
 const DEFAULT_MAX_POSTINGS = 500;
+/** A link the backend would drop: it keeps only http(s) links. */
+const URL_ERROR = "Please enter a valid URL (e.g., https://example.com).";
 
 const formatCount = (count: number) => count.toLocaleString("en-US");
 
@@ -39,7 +42,7 @@ export const DESCRIPTION_RULE = `${formatCount(CUSTOM_DESCRIPTION_MIN_LENGTH)} t
 
 /** Why the pasted description cannot be scored, or null when it can. Counts what the backend counts. */
 export function descriptionError(text: string): string | null {
-  const length = cleanPastedDescription(text).length;
+  const length = pastedDescriptionLength(text);
   if (length === 0) return "Paste the job description.";
   if (length < CUSTOM_DESCRIPTION_MIN_LENGTH) {
     return `Paste at least ${CUSTOM_DESCRIPTION_MIN_LENGTH} characters (${length} so far).`;
@@ -59,7 +62,7 @@ export function toPasteScoreError(err: unknown): CardScoreError {
   if (getJobsErrorCode(err) === "MANUAL_POSTINGS_LIMIT") {
     const max = getJobsErrorDetails(err)?.maxPostings;
     return {
-      message: `You can keep at most ${typeof max === "number" ? max : DEFAULT_MAX_POSTINGS} pasted jobs.`,
+      message: `You can keep at most ${typeof max === "number" ? max : DEFAULT_MAX_POSTINGS} pasted jobs. Unsave one to paste another.`,
       addBalance: false,
     };
   }
@@ -77,7 +80,10 @@ export function toPasteScoreError(err: unknown): CardScoreError {
  * with its length rule and a counter), title, company and link, inline.
  * Score job stores it as a job only this user sees and scores it like a
  * job card's Score (`POST postings/manual`), then the page continues with
- * that job (`?postingId=`). Errors show under the button.
+ * that job and the run that scores it (`?postingId=&runId=`). A Score press
+ * that finds the description or link wrong moves focus to that field (its
+ * error is read with it); a refused score shows under the button and takes
+ * focus.
  */
 export default function PasteStep() {
   const router = useRouter();
@@ -89,16 +95,40 @@ export default function PasteStep() {
   const [submitted, setSubmitted] = useState(false);
   const [requesting, setRequesting] = useState(false);
   const [error, setError] = useState<CardScoreError | null>(null);
+  const descriptionRef = useRef<HTMLTextAreaElement>(null);
+  const urlRef = useRef<HTMLInputElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+  const mountedRef = useRef(false);
 
-  const length = cleanPastedDescription(description).length;
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (error) errorRef.current?.focus();
+  }, [error]);
+
+  const length = pastedDescriptionLength(description);
   const tooLong = length > CUSTOM_DESCRIPTION_MAX_LENGTH;
   // The rule shows until a Score press finds the text wrong; a text over the limit says so at once.
   const fieldError = submitted || tooLong ? descriptionError(description) : null;
+  const urlInvalid = url.trim() !== "" && !isHttpUrl(url.trim());
+  const urlError = submitted && urlInvalid ? URL_ERROR : null;
 
   const handleScore = async () => {
     if (requesting) return;
     setSubmitted(true);
-    if (descriptionError(description)) return;
+    if (descriptionError(description)) {
+      descriptionRef.current?.focus();
+      return;
+    }
+    if (urlInvalid) {
+      urlRef.current?.focus();
+      return;
+    }
     const body: ScoreManualPostingRequest = { description };
     if (title.trim()) body.title = title.trim();
     if (company.trim()) body.company = company.trim();
@@ -107,8 +137,10 @@ export default function PasteStep() {
     setError(null);
     try {
       const response = await scoreManualPosting(body);
-      // The page continues with the stored job; this step goes away.
-      router.replace(newCvPath(response.postingId));
+      // Left while the score was on its way: stay where the user went.
+      if (!mountedRef.current) return;
+      // The page continues with the stored job and follows its run; this step goes away.
+      router.replace(newCvPath(response.postingId, response.run?.id));
     } catch (err) {
       setError(toPasteScoreError(err));
       setRequesting(false);
@@ -125,13 +157,15 @@ export default function PasteStep() {
         maxRows={20}
         label="Job description"
         placeholder="Paste the job posting here"
+        inputRef={descriptionRef}
         value={description}
         onChange={(event) => setDescription(event.target.value)}
         disabled={requesting}
         error={Boolean(fieldError)}
         helperText={
           <Box component="span" sx={{ display: "flex", justifyContent: "space-between", gap: 2 }}>
-            <span role={fieldError ? "alert" : undefined}>{fieldError ?? DESCRIPTION_RULE}</span>
+            {/* Not live: it changes with every key. A Score press focuses the field, which reads it. */}
+            <span>{fieldError ?? DESCRIPTION_RULE}</span>
             <Box component="span" sx={{ flexShrink: 0 }}>
               {`${formatCount(length)} / ${formatCount(CUSTOM_DESCRIPTION_MAX_LENGTH)}`}
             </Box>
@@ -164,9 +198,12 @@ export default function PasteStep() {
           label="Link (optional)"
           type="url"
           placeholder="https://"
+          inputRef={urlRef}
           value={url}
           onChange={(event) => setUrl(event.target.value)}
           disabled={requesting}
+          error={Boolean(urlError)}
+          helperText={urlError}
           slotProps={{ htmlInput: { maxLength: URL_MAX_LENGTH }, inputLabel: { shrink: true } }}
         />
       </Box>
@@ -175,17 +212,24 @@ export default function PasteStep() {
         <Button
           variant="contained"
           onClick={() => void handleScore()}
-          disabled={requesting}
+          // Not disabled, so focus stays on it while the score is on its way.
+          aria-disabled={requesting || undefined}
           startIcon={requesting ? <CircularProgress size={18} color="inherit" /> : <InsightsIcon fontSize="small" />}
         >
           Score job
         </Button>
-        <Typography variant="caption" color="text.secondary">
-          {scoreCostText(status?.freeScoresLeft ?? 0)}
-        </Typography>
+        {status && (
+          <Typography variant="caption" color="text.secondary">
+            {scoreCostText(status.freeScoresLeft ?? 0)}
+          </Typography>
+        )}
       </Box>
 
-      {error && <CardScoreErrorLine error={error} />}
+      {error && (
+        <Box ref={errorRef} tabIndex={-1} sx={{ "&:focus": { outline: "none" } }}>
+          <CardScoreErrorLine error={error} />
+        </Box>
+      )}
     </Box>
   );
 }

@@ -565,6 +565,17 @@ export interface ActiveMatchRunResponse { run: MatchRun | null; runs: MatchRun[]
 /** `POST postings/:postingId/score` (202): the posting's place in the run that holds it. */
 export interface PostingScoreResponse { postingId: string; scoring: PostingScoringState; run: MatchRun; }
 
+/**
+ * `POST postings/manual` (202): the card's answer, or no run (`scoring` and
+ * `run` null) when the same text was pasted and scored before and that score
+ * is current: nothing was queued or charged.
+ */
+export interface ManualPostingScoreResponse {
+  postingId: string;
+  scoring: PostingScoringState | null;
+  run: MatchRun | null;
+}
+
 export interface SearchStatus {
   freeScoresLeft?: number;       // 0..freeScoresTotal: any Score uses them first; absent from older backends
   freeScoresTotal?: number;      // 25

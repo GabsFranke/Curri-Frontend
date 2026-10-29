@@ -44,6 +44,7 @@ import {
   nothingToScoreMessage,
   parseInsufficientFunds,
   parseJobDescription,
+  pastedDescriptionLength,
   queryKey,
   scoreNotice,
   serializeJsonLd,
@@ -575,6 +576,17 @@ describe("short and pasted descriptions", () => {
       "Role\nDetails\nMore\n\n\tEnd"
     );
     expect(cleanPastedDescription("\u0000 \n ")).toBe("");
+  });
+
+  it("removes bidi controls like the backend", () => {
+    expect(cleanPastedDescription("‮Role‬ and ⁦more⁩")).toBe("Role and more");
+  });
+
+  it("counts a pasted description as the backend's validation does: an emoji is one character", () => {
+    expect(pastedDescriptionLength("  abc\r\n  ")).toBe(3);
+    expect(pastedDescriptionLength("Ship it \u{1F680}")).toBe(9);
+    expect(pastedDescriptionLength("❤️")).toBe(1);
+    expect(pastedDescriptionLength("‮abc‬")).toBe(3);
   });
 });
 

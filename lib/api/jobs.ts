@@ -19,6 +19,7 @@ import type {
   JobListing,
   JobStateResponse,
   LatestSearchRunResponse,
+  ManualPostingScoreResponse,
   MatchRun,
   PostingDetailResponse,
   PostingScoreResponse,
@@ -489,9 +490,10 @@ export const scorePosting = async (postingId: string): Promise<PostingScoreRespo
 };
 
 /**
- * POST /dashboard/jobs/postings/manual (202, PostingScoreResponse): stores a
- * job the user pasted as a posting only they see (the same text reuses its
- * posting), saves it, and scores it like a card's Score. Read the score from
+ * POST /dashboard/jobs/postings/manual (202, ManualPostingScoreResponse):
+ * stores a job the user pasted as a posting only they see (the same text
+ * reuses its posting), saves it, and scores it like a card's Score; no run
+ * when that posting already has a current score. Read the score from
  * `GET postings/:postingId` as for a card. May reject with 400 (invalid body),
  * 402, 404 ACCOUNT_NOT_FOUND, 409 MATCH_QUEUE_FULL or MANUAL_POSTINGS_LIMIT
  * (details.maxPostings), 422 PROFILE_EMPTY, or 429 (more than 10 pastes in a
@@ -499,8 +501,8 @@ export const scorePosting = async (postingId: string): Promise<PostingScoreRespo
  */
 export const scoreManualPosting = async (
   body: ScoreManualPostingRequest
-): Promise<PostingScoreResponse> => {
-  const response = await axiosInstance.post<PostingScoreResponse>(
+): Promise<ManualPostingScoreResponse> => {
+  const response = await axiosInstance.post<ManualPostingScoreResponse>(
     `${JOBS_DASHBOARD_API}/postings/manual`,
     body
   );

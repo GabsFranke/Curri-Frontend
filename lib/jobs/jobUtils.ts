@@ -266,24 +266,40 @@ export function hasShortDescription(job: Pick<JobListing, "descriptionComplete">
   return job.descriptionComplete === false;
 }
 
-/** Length limits of a pasted full description (as `cleanPastedDescription` leaves it), the same as the backend's. */
+/** Length limits of a pasted full description (`pastedDescriptionLength`), the same as the backend's. */
 export const CUSTOM_DESCRIPTION_MIN_LENGTH = 200;
 export const CUSTOM_DESCRIPTION_MAX_LENGTH = 12000;
 
 /** C0 controls except tab and newline, plus DEL and the C1 block (the backend's set). */
 const CONTROL_CHARACTERS = /[\x00-\x08\x0B-\x1F\x7F-\x9F]/g;
 
+/** Bidi embedding, override and isolate controls (the backend removes them too). */
+const BIDI_CONTROLS = /[‪-‮⁦-⁩]/g;
+
 /**
- * A pasted description as the backend stores it (`sanitizeUntrustedText`):
- * CRLF and lone CR as newlines, control characters removed, three or more
- * newlines collapsed to two, trimmed. Its length is what the limits count.
+ * A pasted description as the backend stores it (`cleanCustomDescription`):
+ * bidi controls removed, CRLF and lone CR as newlines, control characters
+ * removed, three or more newlines collapsed to two, trimmed.
  */
 export function cleanPastedDescription(text: string): string {
   return text
+    .replace(BIDI_CONTROLS, "")
     .replace(/\r\n?/g, "\n")
     .replace(CONTROL_CHARACTERS, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+/**
+ * The length the limits count, as the backend's validation does
+ * (class-validator `Length`): of the cleaned text, with a surrogate pair
+ * (an emoji) as one character and variation selectors not counted.
+ */
+export function pastedDescriptionLength(text: string): number {
+  const cleaned = cleanPastedDescription(text);
+  const pairs = cleaned.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g)?.length ?? 0;
+  const selectors = cleaned.match(/[︎️]/g)?.length ?? 0;
+  return cleaned.length - pairs - selectors;
 }
 
 /**

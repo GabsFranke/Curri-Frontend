@@ -1,6 +1,5 @@
 import {
   CV_INSTRUCTIONS_MAX_LENGTH,
-  generateCvMessage,
   hasInstructions,
   tailorCvMessage,
   withInstructions,
@@ -16,17 +15,8 @@ describe("cvAgentMessages", () => {
     expect(tailorCvMessage(title, company)).toBe(expected);
   });
 
-  it.each([
-    ["Engineer", "Acme", "Generate a CV for the Engineer role at Acme"],
-    ["Engineer", "", "Generate a CV for the Engineer role"],
-    ["", "Acme", "Generate a CV for a position at Acme"],
-    ["", "", "Generate a CV tailored for this job opportunity"],
-  ])("generateCvMessage(%p, %p) says what is known of the job", (title, company, expected) => {
-    expect(generateCvMessage(title, company)).toBe(expected);
-  });
-
   it("reads a title or company of only spaces as unknown", () => {
-    expect(generateCvMessage("  ", " Acme ")).toBe("Generate a CV for a position at Acme");
+    expect(tailorCvMessage("  ", " Acme ")).toBe("Tailor my CV for a position at Acme");
     expect(tailorCvMessage(" Engineer ", "   ")).toBe("Tailor my CV for the Engineer role");
   });
 

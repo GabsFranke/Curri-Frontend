@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { Box, Button, CircularProgress, Typography, type AlertColor } from "@mui/material";
 import FactCheckOutlinedIcon from "@mui/icons-material/FactCheckOutlined";
 import InsightsIcon from "@mui/icons-material/Insights";
@@ -34,6 +34,43 @@ const RUN_SUMMARY_COLOR: Record<AlertColor, string> = {
   error: "error.text",
 };
 
+/**
+ * A run as far as one job goes: a run that held more jobs is cut down to
+ * this one (scored when it was not skipped and its score is current), and
+ * the run's charge, which is for every job, is left out.
+ */
+function runOfJob(run: MatchRun, item: FeedItem): MatchRun {
+  if (run.postingIds.length <= 1) return run;
+  const skipped = run.skipped.filter((posting) => posting.postingId === item.postingId);
+  const scored = skipped.length === 0 && item.match !== null && !item.scoreOutdated ? 1 : 0;
+  return { ...run, postingIds: [item.postingId], total: 1, scored, skipped, charge: null };
+}
+
+/** What the page says of the job's score: that it waits or scores, else how the run that scored it here ended. */
+export interface ScoreStatus {
+  message: string;
+  /** Waiting or scoring: the line shows a spinner. */
+  busy: boolean;
+  color: string;
+}
+
+/** The job's `ScoreStatus`, or null when there is nothing to say. */
+export function scoreStatusOf(item: FeedItem, requesting: boolean, finishedRun: MatchRun | null): ScoreStatus | null {
+  if (requesting || item.scoring) {
+    return {
+      message: item.scoring === "queued" ? CARD_QUEUED_TOOLTIP : SCORING_MESSAGE,
+      busy: true,
+      color: "text.secondary",
+    };
+  }
+  if (!finishedRun) return null;
+  const summary = describeMatchRun(runOfJob(finishedRun, item), item.job.title || null);
+  return { message: summary.message, busy: false, color: RUN_SUMMARY_COLOR[summary.severity] };
+}
+
+/** A place focus is moved to from code: no ring of its own. */
+const focusTargetSx = { "&:focus": { outline: "none" } } as const;
+
 export interface ScoredJobProps {
   item: FeedItem;
   /** Scores the job (`POST postings/:postingId/score`); offered while it has no score and can be scored. */
@@ -42,10 +79,10 @@ export interface ScoredJobProps {
   requesting: boolean;
   /** Why the last score request failed. */
   error: CardScoreError | null;
-  /** The run that scored the job on this page, once it ended: what it scored and what it cost. */
-  finishedRun: MatchRun | null;
-  /** Free scores left (`search-status`): Score is free while any are. */
-  freeScoresLeft: number;
+  /** `scoreStatusOf` the job; the page's status region, mounted before the job loaded, reads it out. */
+  status: ScoreStatus | null;
+  /** Free scores left (`search-status`): Score is free while any are; null while they load. */
+  freeScoresLeft: number | null;
 }
 
 /**
@@ -54,23 +91,47 @@ export interface ScoredJobProps {
  * partial or missing, and the judge's sentence. While the job has no score
  * it offers Score with its cost (free while free scores are left), then
  * says it waits or scores; once the run ends, what it cost. Add to chat
- * makes the job the chat's context.
+ * makes the job the chat's context. Focus moves to the job's title when the
+ * step mounts and when Score goes away, and to the error when Score fails.
  */
-export default function ScoredJob({ item, onScore, requesting, error, finishedRun, freeScoresLeft }: ScoredJobProps) {
+export default function ScoredJob({ item, onScore, requesting, error, status, freeScoresLeft }: ScoredJobProps) {
   const { job, match } = item;
   const title = job.title || "Job";
   const meta = [job.company, (job.location || "").trim()].filter(Boolean).join(" · ");
   const entries = requirementChipEntries(match);
   const summary = shownSummary(match, item.outdatedReason);
   const busy = requesting || Boolean(item.scoring);
-  const offerScore = !match && !busy && item.scorable !== false;
-  const runSummary = finishedRun ? describeMatchRun(finishedRun, job.title || null) : null;
+  // Kept while the request is on its way (aria-disabled), so focus stays on it.
+  const offerScore = !match && !item.scoring && item.scorable !== false;
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+  const offeredRef = useRef(offerScore);
+
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    // Score went away (the job waits or scores now): focus stays on the job instead of the page.
+    if (offeredRef.current && !offerScore && document.activeElement === document.body) headingRef.current?.focus();
+    offeredRef.current = offerScore;
+  }, [offerScore]);
+
+  useEffect(() => {
+    if (error) errorRef.current?.focus();
+  }, [error]);
 
   return (
     <Box component="section" aria-label="Job" sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
       <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto auto", alignItems: "start", gap: 1.5 }}>
         <Box sx={{ minWidth: 0 }}>
-          <Typography variant="h6" component="h2" sx={{ overflowWrap: "anywhere" }}>
+          <Typography
+            ref={headingRef}
+            tabIndex={-1}
+            variant="h6"
+            component="h2"
+            sx={{ overflowWrap: "anywhere", ...focusTargetSx }}
+          >
             {title}
           </Typography>
           {meta && (
@@ -112,31 +173,33 @@ export default function ScoredJob({ item, onScore, requesting, error, finishedRu
         </Box>
       )}
 
-      {/* Mounted from the start, so the queued and scoring states are announced. */}
-      <Box role="status" sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-        {busy && (
-          <>
-            <CircularProgress size={16} aria-hidden />
-            <Typography variant="body2" color="text.secondary">
-              {item.scoring === "queued" ? CARD_QUEUED_TOOLTIP : SCORING_MESSAGE}
-            </Typography>
-          </>
-        )}
-        {!busy && runSummary && (
-          <Typography variant="body2" color={RUN_SUMMARY_COLOR[runSummary.severity]}>
-            {runSummary.message}
+      {status && (
+        // Read out by the page's status region (mounted before the job loaded), not here.
+        <Box aria-hidden sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          {status.busy && <CircularProgress size={16} />}
+          <Typography variant="body2" color={status.color}>
+            {status.message}
           </Typography>
-        )}
-      </Box>
+        </Box>
+      )}
 
       {offerScore && (
         <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1.5 }}>
-          <Button variant="outlined" startIcon={<InsightsIcon fontSize="small" />} onClick={onScore}>
+          <Button
+            variant="outlined"
+            aria-disabled={requesting || undefined}
+            startIcon={requesting ? <CircularProgress size={18} color="inherit" /> : <InsightsIcon fontSize="small" />}
+            onClick={() => {
+              if (!requesting) onScore();
+            }}
+          >
             Score job
           </Button>
-          <Typography variant="caption" color="text.secondary">
-            {scoreCostText(freeScoresLeft)}
-          </Typography>
+          {freeScoresLeft !== null && (
+            <Typography variant="caption" color="text.secondary">
+              {scoreCostText(freeScoresLeft)}
+            </Typography>
+          )}
         </Box>
       )}
       {!match && !busy && item.scorable === false && (
@@ -144,7 +207,11 @@ export default function ScoredJob({ item, onScore, requesting, error, finishedRu
           {SHORT_DESCRIPTION_NOT_SCORED_NOTE}
         </Typography>
       )}
-      {error && !busy && !match && <CardScoreErrorLine error={error} />}
+      {error && !busy && !match && (
+        <Box ref={errorRef} tabIndex={-1} sx={focusTargetSx}>
+          <CardScoreErrorLine error={error} />
+        </Box>
+      )}
     </Box>
   );
 }

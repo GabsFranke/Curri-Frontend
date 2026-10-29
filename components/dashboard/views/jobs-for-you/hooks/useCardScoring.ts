@@ -23,7 +23,7 @@ export interface CardScoreError {
 }
 
 export const CARD_SCORE_NO_BALANCE = "Not enough balance.";
-export const CARD_SCORE_QUEUE_FULL = "Too many waiting. Try again soon.";
+export const CARD_SCORE_QUEUE_FULL = "Too many waiting. Try again in a few minutes.";
 
 /** The card's text for a failed `POST postings/:postingId/score`; never the server's own text. */
 export function toCardScoreError(err: unknown): CardScoreError {

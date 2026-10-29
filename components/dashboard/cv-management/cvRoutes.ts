@@ -20,9 +20,15 @@ export const cvPath = (cvId: string): string => `${MY_CVS_PATH}/${cvId}`;
 /** The New CV page: paste a posting, score it, then tailor a CV. */
 export const NEW_CV_PATH = `${MY_CVS_PATH}/new`;
 
-/** The New CV page, starting from a saved or scored job when `postingId` is given. */
-export const newCvPath = (postingId?: string | null): string =>
-  postingId ? `${NEW_CV_PATH}?postingId=${encodeURIComponent(postingId)}` : NEW_CV_PATH;
+/**
+ * The New CV page, starting from a saved or scored job when `postingId` is
+ * given, and following the scoring run `runId` (the one a paste queued).
+ */
+export const newCvPath = (postingId?: string | null, runId?: string | null): string => {
+  if (!postingId) return NEW_CV_PATH;
+  const run = runId ? `&runId=${encodeURIComponent(runId)}` : "";
+  return `${NEW_CV_PATH}?postingId=${encodeURIComponent(postingId)}${run}`;
+};
 
 /**
  * `path` with the query string `search` and `params` written over it: a
