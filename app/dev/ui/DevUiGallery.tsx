@@ -514,8 +514,8 @@ export default function DevUiGallery() {
               { id: "dev-ui-skills", label: "Skills", count: 12 },
             ]}
           >
-            <Box component="section" id="dev-ui-experience" sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-              <Typography variant="h5" component="h2" sx={{ fontFamily: theme.tokens.font.display }}>Experience</Typography>
+            <Box component="section" id="dev-ui-experience" tabIndex={-1} sx={{ display: "flex", flexDirection: "column", gap: 1, scrollMarginTop: 16 }}>
+              <Typography variant="h5" component="h2" data-section-heading sx={{ fontFamily: theme.tokens.font.display }}>Experience</Typography>
               <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                   <InlineEditable label="Role" value="Frontend Developer at Bloom Health Tech" onSave={() => undefined} variant="body1" />
@@ -524,11 +524,12 @@ export default function DevUiGallery() {
                 <EntityMenu entityName="entry" actions={[{ label: "Improve with Curri", icon: <AutoAwesomeOutlinedIcon fontSize="small" />, onClick: () => undefined }, { label: "History", onClick: () => undefined }]} onDelete={() => undefined} />
               </Box>
             </Box>
-            <Box component="section" id="dev-ui-projects">
-              <Typography variant="h5" component="h2" sx={{ fontFamily: theme.tokens.font.display }}>Projects</Typography>
+            {/* Tall enough to scroll: an outline link scrolls smoothly to its section and lights its heading. */}
+            <Box component="section" id="dev-ui-projects" tabIndex={-1} sx={{ minHeight: 240, scrollMarginTop: 16 }}>
+              <Typography variant="h5" component="h2" data-section-heading sx={{ fontFamily: theme.tokens.font.display }}>Projects</Typography>
             </Box>
-            <Box component="section" id="dev-ui-skills">
-              <Typography variant="h5" component="h2" sx={{ fontFamily: theme.tokens.font.display }}>Skills</Typography>
+            <Box component="section" id="dev-ui-skills" tabIndex={-1} sx={{ minHeight: 240, scrollMarginTop: 16 }}>
+              <Typography variant="h5" component="h2" data-section-heading sx={{ fontFamily: theme.tokens.font.display }}>Skills</Typography>
             </Box>
           </DocumentLayout>
         </Frame>

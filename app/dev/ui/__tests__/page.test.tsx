@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { notFound } from "next/navigation";
 import { createAppTheme } from "@/styles/theme";
@@ -41,6 +41,10 @@ describe("DevUiGallery", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Pricing Pay for the CVs you make." })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Questions people ask first." })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Your next application, tailored." })).toBeInTheDocument();
+
+    // The DocumentLayout sample's outline follows a link to its section.
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Outline" })).getByRole("link", { name: /^Projects/ }));
+    expect(document.getElementById("dev-ui-projects")).toHaveFocus();
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Frontend Developer" }));
     expect(screen.getByRole("region", { name: "Bulk actions" })).toHaveTextContent("1 selected");

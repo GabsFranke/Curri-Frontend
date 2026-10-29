@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import CollectionLayout from "../CollectionLayout";
@@ -93,6 +93,139 @@ describe("DocumentLayout", () => {
 
     expect(screen.getByText("Skills", { selector: "section" })).toHaveFocus();
     expect(select).toHaveValue("skills");
+  });
+
+  describe("following a link", () => {
+    const scrollIntoView = jest.fn();
+    // The page's IntersectionObserver, to report a scroll by hand.
+    let observe: () => void = () => {};
+
+    const renderDocument = () =>
+      renderUi(
+        <DocumentLayout outline={[{ id: "experience", label: "Experience" }, { id: "projects", label: "Projects" }, { id: "skills", label: "Skills" }]}>
+          {["experience", "projects", "skills"].map((id) => (
+            <section key={id} id={id} tabIndex={-1} aria-label={id}>
+              <h2 data-section-heading>{id}</h2>
+            </section>
+          ))}
+        </DocumentLayout>
+      );
+
+    /** Puts the tops of the sections at these positions, as a scroll would. */
+    const placeSections = (tops: Record<string, number>) => {
+      for (const [id, top] of Object.entries(tops)) {
+        jest.spyOn(document.getElementById(id)!, "getBoundingClientRect").mockReturnValue({ top } as DOMRect);
+      }
+    };
+
+    const setReducedMotion = (reduced: boolean) => {
+      Object.defineProperty(window, "matchMedia", {
+        configurable: true,
+        value: (query: string) => ({ matches: reduced && query.includes("reduce"), addEventListener: jest.fn(), removeEventListener: jest.fn() }),
+      });
+    };
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      scrollIntoView.mockClear();
+      Element.prototype.scrollIntoView = scrollIntoView;
+      setReducedMotion(false);
+      window.history.replaceState(null, "", "/");
+      (window as unknown as { IntersectionObserver: unknown }).IntersectionObserver = class {
+        constructor(callback: () => void) {
+          observe = callback;
+        }
+        observe() {}
+        disconnect() {}
+      };
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+      delete (window as unknown as { IntersectionObserver?: unknown }).IntersectionObserver;
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    });
+
+    it("scrolls smoothly to the section, focuses it, puts it in the address and lights its heading for a moment", () => {
+      renderDocument();
+
+      const link = screen.getByRole("link", { name: "Skills" });
+      const click = fireEvent.click(link);
+
+      // The browser does not jump: the page scrolls there.
+      expect(click).toBe(false);
+      const skills = screen.getByRole("region", { name: "skills" });
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(scrollIntoView.mock.contexts[0]).toBe(skills);
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
+      expect(skills).toHaveFocus();
+      expect(window.location.hash).toBe("#skills");
+      expect(skills).toHaveAttribute("data-flash");
+
+      jest.advanceTimersByTime(1200);
+      expect(skills).not.toHaveAttribute("data-flash");
+    });
+
+    it("jumps without smooth scrolling when reduced motion is asked for", () => {
+      setReducedMotion(true);
+      renderDocument();
+
+      fireEvent.click(screen.getByRole("link", { name: "Projects" }));
+
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "auto", block: "start" });
+      expect(screen.getByRole("region", { name: "projects" })).toHaveFocus();
+    });
+
+    it("keeps the followed link marked while the page scrolls past other sections, until the scroll ends", () => {
+      renderDocument();
+
+      fireEvent.click(screen.getByRole("link", { name: "Skills" }));
+      // On the way down, Projects passes the top third of the screen.
+      placeSections({ experience: -400, projects: 100, skills: 600 });
+      act(() => observe());
+      expect(screen.getByRole("link", { name: "Skills" })).toHaveAttribute("aria-current", "location");
+
+      act(() => {
+        document.getElementById("experience")!.parentElement!.dispatchEvent(new Event("scrollend"));
+      });
+      placeSections({ experience: -900, projects: -400, skills: 16 });
+      act(() => observe());
+      expect(screen.getByRole("link", { name: "Skills" })).toHaveAttribute("aria-current", "location");
+      placeSections({ experience: -400, projects: 100, skills: 600 });
+      act(() => observe());
+      expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute("aria-current", "location");
+    });
+
+    it("lets the marked link follow the page again after a second when no scroll end comes", () => {
+      renderDocument();
+
+      fireEvent.click(screen.getByRole("link", { name: "Skills" }));
+      act(() => {
+        jest.advanceTimersByTime(1000);
+      });
+      placeSections({ experience: -400, projects: 100, skills: 600 });
+      act(() => observe());
+
+      expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute("aria-current", "location");
+    });
+
+    it("uses the same scroll for the select", () => {
+      renderDocument();
+
+      fireEvent.change(screen.getByRole("combobox", { name: "Outline", hidden: true }), { target: { value: "projects" } });
+
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
+      expect(screen.getByRole("region", { name: "projects" })).toHaveAttribute("data-flash");
+    });
+
+    it("leaves a click with a modifier key to the browser, for a new tab", () => {
+      renderDocument();
+
+      const click = fireEvent.click(screen.getByRole("link", { name: "Skills" }), { ctrlKey: true });
+
+      expect(click).toBe(true);
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    });
   });
 });
 

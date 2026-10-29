@@ -57,7 +57,7 @@ export default function GapsPanel({ gaps, id, error, onRetry }: GapsPanelProps) 
         scrollMarginTop: 16,
       })}
     >
-      <Typography id={`${id}-title`} variant="subtitle2" component="h2">
+      <Typography id={`${id}-title`} variant="subtitle2" component="h2" data-section-heading>
         Missing in your saved job scores
       </Typography>
       {error && (

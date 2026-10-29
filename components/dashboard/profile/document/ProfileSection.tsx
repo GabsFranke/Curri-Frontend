@@ -153,7 +153,7 @@ export default function ProfileSection({ sectionType, schema, id, addLabel, hide
       sx={{ display: "flex", flexDirection: "column", gap: 1.5, scrollMarginTop: 16 }}
     >
       {!hideHeading && (
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, pb: 1, borderBottom: 1, borderColor: "divider" }}>
+        <Box data-section-heading sx={{ display: "flex", alignItems: "center", gap: 1.25, pb: 1, borderBottom: 1, borderColor: "divider" }}>
           <Typography id={`${id}-title`} variant="h5" component="h2" sx={(theme) => ({ fontFamily: theme.tokens.font.display, flex: 1 })}>
             {schema.title}
           </Typography>
