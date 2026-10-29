@@ -63,7 +63,7 @@ export default function SliderRow({ label, value, min, max, step, unit, decimals
           setDragged(number);
           onChange(number);
         }}
-        sx={{ display: "block", py: 1.25, mx: 0.75, width: "auto" }}
+        sx={{ display: "block", py: 1.25, mx: 0.75, width: "auto", "& .MuiSlider-rail": { bgcolor: "divider", opacity: 1 } }}
       />
     </Box>
   );

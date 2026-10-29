@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { mutate } from "swr";
 import isEqual from "lodash/isEqual";
 import Box from "@mui/material/Box";
@@ -246,6 +246,7 @@ function VariableRow({ leaf, onChange }: { leaf: StyleLeaf; onChange: (value: Pr
           if (event.key === "Enter") apply((event.target as HTMLInputElement).value);
         }}
         sx={(theme) => ({
+          boxSizing: "border-box",
           width: "100%",
           minWidth: 0,
           height: 28,
@@ -301,6 +302,7 @@ export default function DesignTab(props: DesignTabProps) {
   const cvProps = props.cv ? props : null;
   const cv = cvProps?.cv ?? null;
   const [query, setQuery] = useState("");
+  const fontsLabelId = useId();
   const [saving, setSaving] = useState(false);
   // A template's styles as the tab opened with them: what Reset all changes goes back to.
   const [openedStyles] = useState(props.styles);
@@ -545,25 +547,30 @@ export default function DesignTab(props: DesignTabProps) {
 
       <InspectorGroup title="Typography" count={countIn("typography")} defaultOpen>
         {(bodyFontPaths.length > 0 || headingFontPaths.length > 0) && (
-          <TextField
-            select
-            size="small"
-            label="Fonts"
-            value={fontChoice}
-            onChange={(event) => chooseFonts(event.target.value)}
-          >
-            <MenuItem value="">Template default</MenuItem>
-            {FONT_PAIRS.map((item) => (
-              <MenuItem key={item.id} value={item.id}>
-                {item.label}
-              </MenuItem>
-            ))}
-            {fontChoice === "custom" && (
-              <MenuItem value="custom" disabled>
-                Your own fonts
-              </MenuItem>
-            )}
-          </TextField>
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+            <Typography id={fontsLabelId} variant="body2" component="span">
+              Fonts
+            </Typography>
+            <TextField
+              select
+              size="small"
+              value={fontChoice}
+              onChange={(event) => chooseFonts(event.target.value)}
+              slotProps={{ select: { displayEmpty: true, labelId: fontsLabelId } }}
+            >
+              <MenuItem value="">Template default</MenuItem>
+              {FONT_PAIRS.map((item) => (
+                <MenuItem key={item.id} value={item.id}>
+                  {item.label}
+                </MenuItem>
+              ))}
+              {fontChoice === "custom" && (
+                <MenuItem value="custom" disabled>
+                  Your own fonts
+                </MenuItem>
+              )}
+            </TextField>
+          </Box>
         )}
         {TYPOGRAPHY_SLIDERS.map(slider)}
       </InspectorGroup>

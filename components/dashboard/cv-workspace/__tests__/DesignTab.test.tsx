@@ -78,7 +78,7 @@ const slide = (name: string, value: number) =>
   fireEvent.change(screen.getByRole("slider", { name }), { target: { value } });
 
 const chooseFonts = (label: string) => {
-  fireEvent.mouseDown(screen.getByRole("combobox", { name: "Fonts" }));
+  fireEvent.mouseDown(screen.getByRole("combobox", { name: /^Fonts/ }));
   fireEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: label }));
 };
 
@@ -161,7 +161,7 @@ describe("DesignTab controls", () => {
     expect(at(styles, "typography.font_family.name")).toBe(inter.headings);
 
     rerender(styles);
-    expect(screen.getByRole("combobox", { name: "Fonts" })).toHaveTextContent("Inter throughout");
+    expect(screen.getByRole("combobox", { name: /^Fonts/ })).toHaveTextContent("Inter throughout");
     chooseFonts("Template default");
     const back = written();
     expect(at(back, "typography.font_family.body")).toBe("'Lato', sans-serif");
