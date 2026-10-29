@@ -10,7 +10,10 @@ import ChatPanelHeader from "../ChatPanelHeader";
 let mockPathname = "/dashboard/jobs-for-you";
 jest.mock("next/navigation", () => ({ usePathname: () => mockPathname }));
 jest.mock("@/lib/swrFetchers", () => ({
-  fetcherCvs: jest.fn().mockResolvedValue([{ id: "cv-1", cv_name: "Backend CV" }]),
+  fetcherCvs: jest.fn().mockResolvedValue([
+    { id: "cv-1", cv_name: "Backend CV" },
+    { id: "cv-2", cv_name: "Stripe - Frontend Engineer" },
+  ]),
 }));
 jest.mock("@/hooks/useTemplateData", () => ({
   useTemplateData: (id: string | null) => ({ template: id ? { id, name: "Modern" } : null }),
@@ -27,7 +30,7 @@ const renderHeader = (historyOpen = false) =>
     </SWRConfig>
   );
 
-const setSessions = (states: Record<string, "idle" | "streaming" | "reconnecting" | "disconnected">, focused: string) => {
+const setSessions = (states: Record<string, "idle" | "streaming" | "reconnecting" | "disconnected" | "error">, focused: string) => {
   useChatSessionStore.setState({ activeSessionIds: Object.keys(states), focusedSessionId: focused });
   for (const [id, streamState] of Object.entries(states)) {
     useChatStore.getState().createNewSession(id, "auto", "fast");
@@ -66,10 +69,31 @@ describe("ChatPanelHeader", () => {
     expect(screen.getByRole("heading", { name: /^Modern\s· template$/ })).toBeInTheDocument();
   });
 
+  it("titles a CV with its name before \" - \", and always shows what it is", async () => {
+    mockPathname = "/dashboard/my-cvs/cv-2";
+    renderHeader();
+
+    const heading = await screen.findByRole("heading", { name: /^Stripe\s· CV$/ });
+    const [name, kind] = Array.from(heading.children) as HTMLElement[];
+    expect(name).toHaveTextContent("Stripe");
+    expect(name).toHaveStyle({ overflow: "hidden" });
+    expect(kind).toHaveStyle({ flex: "none" });
+  });
+
+  it("points History at the history list only while it is open", () => {
+    const { unmount } = renderHeader();
+    expect(screen.getByRole("button", { name: "Chat history" })).not.toHaveAttribute("aria-controls");
+    unmount();
+
+    renderHeader(true);
+    expect(screen.getByRole("button", { name: "Chat history" })).toHaveAttribute("aria-controls", "chat-history");
+  });
+
   it.each([
     ["streaming", "Live", "live"],
     ["reconnecting", "Reconnecting", "reconnecting"],
     ["disconnected", "Offline", "offline"],
+    ["error", "Failed", "failed"],
   ] as const)("reads a %s stream as %s", (streamState, label, live) => {
     setSessions({ a: streamState }, "a");
     renderHeader();

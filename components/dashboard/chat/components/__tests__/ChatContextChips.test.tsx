@@ -72,4 +72,16 @@ describe("ChatContextChips", () => {
     expect(screen.getByText("CV: Backend CV")).toBeInTheDocument();
     expect(screen.getByText("Job: Designer")).toBeInTheDocument();
   });
+
+  it("points the details button at the details only while they are open", () => {
+    act(() => {
+      useChatContextStore.getState().addJobToContext({ jobTitle: "Designer", jobDescription: "Design things." });
+    });
+    renderChips();
+
+    expect(screen.getByRole("button", { name: "Show context details" })).not.toHaveAttribute("aria-controls");
+    fireEvent.click(screen.getByRole("button", { name: "Show context details" }));
+    const controls = screen.getByRole("button", { name: "Hide context details" }).getAttribute("aria-controls");
+    expect(controls && document.getElementById(controls)).toHaveTextContent("Job: Designer");
+  });
 });

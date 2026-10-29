@@ -70,7 +70,7 @@ const ChatContextChips: React.FC = () => {
             size="small"
             aria-label={expanded ? "Hide context details" : "Show context details"}
             aria-expanded={expanded}
-            aria-controls={detailsId}
+            aria-controls={expanded ? detailsId : undefined}
             onClick={() => setExpanded(!expanded)}
             sx={(theme) => ({ width: 26, height: 26, color: "text.secondary", "& svg": { transform: expanded ? "rotate(180deg)" : "none", transition: `transform ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}` } })}
           >

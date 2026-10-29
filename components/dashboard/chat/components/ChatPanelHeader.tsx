@@ -27,7 +27,7 @@ import { isRunning, liveStateOf, type LiveState } from "../sessionStatus";
 /** The header's height, the same as the top bar's. */
 export const CHAT_HEADER_HEIGHT = 56;
 
-/** What the chat is about: the CV or template the page edits, else "Chat". */
+/** What the chat is about: the CV (its name before " - ", as in "Stripe - Frontend Engineer") or template the page edits, else "Chat". */
 function useChatTitle(): { name: string; kind: string | null } {
   const route = getShellRoute(usePathname() ?? "");
   const cvId = route.isWorkspace && route.section === "cvs" ? route.entityId : null;
@@ -36,7 +36,7 @@ function useChatTitle(): { name: string; kind: string | null } {
   const { template } = useTemplateData(templateId);
   if (cvId) {
     const cv = cvs?.find((item) => item.id === cvId);
-    if (cv) return { name: cv.cv_name || "Untitled CV", kind: "CV" };
+    if (cv) return { name: cv.cv_name?.split(" - ")[0] || "Untitled CV", kind: "CV" };
   }
   if (templateId && template) return { name: template.name, kind: "template" };
   return { name: "Chat", kind: null };
@@ -46,18 +46,21 @@ const LIVE_LABELS: Record<LiveState, string> = {
   live: "Live",
   reconnecting: "Reconnecting",
   offline: "Offline",
+  failed: "Failed",
 };
 
 const LIVE_TITLES: Record<LiveState, string> = {
   live: "Connected",
   reconnecting: "Reconnecting to Curri",
   offline: "Offline: Curri picks up again when you are back online",
+  failed: "The run stopped with an error",
 };
 
 const LIVE_COLORS: Record<LiveState, string> = {
   live: "success.main",
   reconnecting: "warning.main",
   offline: "error.main",
+  failed: "error.main",
 };
 
 const iconButtonSx = (theme: Theme) => ({
@@ -159,7 +162,7 @@ export default function ChatPanelHeader({ onNewChat, historyOpen, onHistoryToggl
           ref={historyButtonRef}
           aria-label={backgroundRuns > 0 ? `Chat history, ${backgroundRuns} running in the background` : "Chat history"}
           aria-expanded={historyOpen}
-          aria-controls="chat-history"
+          aria-controls={historyOpen ? "chat-history" : undefined}
           onClick={onHistoryToggle}
           sx={(theme) => ({
             ...iconButtonSx(theme),
