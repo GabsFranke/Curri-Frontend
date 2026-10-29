@@ -4,6 +4,7 @@ import React from "react";
 import { Box } from "@mui/material";
 import { StyleVariables, Template } from "@/types/style.types";
 import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
+import type { ElementClickCallback } from "@/hooks/useIframeBridge";
 
 /**
  * Content types that can be rendered in the preview
@@ -59,6 +60,8 @@ export interface LivePreviewProps {
   ) => void;
   onElementLeave?: () => void;
   onElementDoubleClick?: (elementId: string) => void;
+  /** A click on an editable element (click-to-edit on the CV page). */
+  onElementClick?: ElementClickCallback;
   onEditSave?: (elementId: string, content: string) => void;
   onEditCancel?: (elementId: string) => void;
 }
@@ -75,6 +78,7 @@ export const LivePreview: React.FC<LivePreviewProps> = (props) => {
     onElementHover,
     onElementLeave,
     onElementDoubleClick,
+    onElementClick,
     onEditSave,
     onEditCancel,
     ...rest
@@ -94,6 +98,7 @@ export const LivePreview: React.FC<LivePreviewProps> = (props) => {
           onElementHover={onElementHover}
           onElementLeave={onElementLeave}
           onElementDoubleClick={onElementDoubleClick}
+          onElementClick={onElementClick}
           onEditSave={onEditSave}
           onEditCancel={onEditCancel}
         />

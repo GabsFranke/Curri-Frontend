@@ -125,7 +125,8 @@ describe('TourWrapper - Responsive Configuration', () => {
       (useMediaQuery as jest.Mock).mockReturnValue(false);
     });
 
-    it('should configure onboarding tour with 8 steps', () => {
+    // The Style Editor step went away: a CV's style is its workspace's Design tab.
+    it('should configure onboarding tour with 7 steps', () => {
       const { container } = render(
         <TestWrapper>
           <TourWrapper {...defaultProps} tour="onboarding" />
@@ -134,7 +135,7 @@ describe('TourWrapper - Responsive Configuration', () => {
 
       const tourProvider = container.querySelector('[data-testid="tour-provider"]');
       const steps = JSON.parse(tourProvider?.getAttribute('data-steps') || '[]');
-      expect(steps).toHaveLength(8);
+      expect(steps).toHaveLength(7);
     });
 
     it('should target correct elements in onboarding tour', () => {

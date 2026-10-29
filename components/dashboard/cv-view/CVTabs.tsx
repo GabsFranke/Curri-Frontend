@@ -88,12 +88,12 @@ const CVTabs: React.FC = () => {
           <Tab
             label="All CVs"
             value="gallery"
-            icon={<GridViewIcon sx={{ fontSize: 16 }} />}
+            icon={<GridViewIcon fontSize="inherit" />}
             iconPosition="start"
             sx={{
               minHeight: theme.spacing(3),
               textTransform: "none",
-              fontSize: "0.875rem",
+              typography: "body2",
               fontWeight: isGalleryView ? 600 : 400,
               px: 2,
               "& .MuiTab-iconWrapper": {
@@ -116,15 +116,10 @@ const CVTabs: React.FC = () => {
               sx={{
                 mx: 1,
                 color: theme.palette.text.secondary,
-                transition: "all 0.2s ease-in-out",
-                "&:hover": {
-                  backgroundColor: theme.palette.error.main,
-                  color: theme.palette.error.contrastText,
-                  transform: "scale(1.05)",
-                },
+                "&:hover": { color: theme.palette.error.text },
               }}
             >
-              <DeleteIcon />
+              <DeleteIcon fontSize="small" />
             </IconButton>
           </Tooltip>
         )}

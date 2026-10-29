@@ -13,6 +13,7 @@ import { revalidateSection } from "./useSection";
 import { isCvListKey } from "./useCvList";
 import { getSessionTodos } from "@/lib/api/agent";
 import { useChatStore } from "@/store/chatStore";
+import { useCvSuggestionStore } from "@/store/cvSuggestionStore";
 
 export const useUiActionHandler = (sessionId: string | null) => {
   const router = useRouter();
@@ -57,6 +58,15 @@ export const useUiActionHandler = (sessionId: string | null) => {
     logger.debug(
       `[UiActionHandler] Flushing ${updates.size} batched CV section updates for ${cvId}`
     );
+
+    // Curri's edit shows as tracked changes in the CV workspace.
+    useCvSuggestionStore
+      .getState()
+      .record(
+        cvId,
+        (docState.current as unknown as CvWithTemplate).preview_content,
+        (newDocumentState as unknown as CvWithTemplate).preview_content
+      );
 
     // Single optimistic update for all sections
     optimisticallyUpdateCvData(cvId, newDocumentState);

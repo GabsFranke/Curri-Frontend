@@ -2,7 +2,7 @@ import React from "react";
 import { usePathname } from "next/navigation";
 import { useActiveDocumentStore } from "@/store/activeDocumentStore";
 import CVTabs from "@/components/dashboard/cv-view/CVTabs";
-import CVPreview from "@/components/dashboard/cv-view/CVPreview";
+import CVWorkspace from "@/components/dashboard/cv-workspace/CVWorkspace";
 import CVGalleryView from "@/components/dashboard/cv-gallery/CVGalleryView";
 import { MY_CVS_PATH } from "@/components/dashboard/cv-management/cvRoutes";
 import { Box } from "@mui/material";
@@ -25,16 +25,14 @@ const CVViewManager: React.FC = () => {
           overflow: "hidden",
           display: "flex",
           flexDirection: "column",
-          backgroundColor: "#ffffff",
+          bgcolor: "background.default",
         }}
       >
         {/* All CVs Tab Content */}
         {isGalleryView && <CVGalleryView />}
 
-        {/* CV Preview - Only render focused CV */}
-        {!isGalleryView && focusedCvId && (
-          <CVPreview cvId={focusedCvId} isFocused={true} />
-        )}
+        {/* The focused CV's workspace (keyed, so each CV starts fresh) */}
+        {!isGalleryView && focusedCvId && <CVWorkspace key={focusedCvId} cvId={focusedCvId} />}
       </Box>
     </>
   );

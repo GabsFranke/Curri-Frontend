@@ -51,6 +51,8 @@ const CVTab = React.forwardRef<HTMLDivElement, CVTabProps>(
           m: 0,
           minWidth: 120,
           maxWidth: 280,
+          textTransform: "none",
+          typography: "body2",
           "&.Mui-selected": {
             color: theme.palette.primary.main,
             backgroundColor: theme.palette.action.selected,

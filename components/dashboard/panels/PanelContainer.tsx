@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { usePathname } from "next/navigation";
 import { Box } from "@mui/material";
 import { PanelConfig } from "./types/panel.types";
 import PanelDrawer from "./PanelDrawer";
@@ -50,6 +51,11 @@ const panelConfigs: PanelConfig[] = [
 ];
 
 const PanelContainer = () => {
+  // A CV's style is its workspace's Design tab; templates keep the Style
+  // Editor panel until they get their own workspace.
+  const isTemplatePage = (usePathname() ?? "").startsWith("/dashboard/cv-templates/");
+  const panels = panelConfigs.filter((panel) => panel.id !== "style-editor" || isTemplatePage);
+
   return (
     <Box
       className="panel-container"
@@ -59,8 +65,8 @@ const PanelContainer = () => {
         maxWidth: "100%",
       }}
     >
-      <PanelButtonStrip panels={panelConfigs} />
-      {panelConfigs.map((panel) => {
+      <PanelButtonStrip panels={panels} />
+      {panels.map((panel) => {
         const Component = panel.component;
         return (
           <PanelDrawer

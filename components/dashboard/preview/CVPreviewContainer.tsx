@@ -16,6 +16,7 @@ import {
 import * as selectors from "@/store/cvPreview/selectors";
 import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import { useComposedTemplate } from "@/hooks/useComposedTemplate";
+import type { ElementClickCallback } from "@/hooks/useIframeBridge";
 
 export interface CVPreviewContainerProps {
   content: PreviewContent | null;
@@ -44,6 +45,7 @@ export interface CVPreviewContainerProps {
   ) => void;
   onElementLeave?: () => void;
   onElementDoubleClick?: (elementId: string) => void;
+  onElementClick?: ElementClickCallback;
   onEditSave?: (elementId: string, content: string) => void;
   onEditCancel?: (elementId: string) => void;
 }
@@ -62,6 +64,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   onElementHover,
   onElementLeave,
   onElementDoubleClick,
+  onElementClick,
   onEditSave,
   onEditCancel,
 }) => {
@@ -289,6 +292,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
       onElementHover={onElementHover}
       onElementLeave={onElementLeave}
       onElementDoubleClick={onElementDoubleClick}
+      onElementClick={onElementClick}
       onEditSave={onEditSave}
       onEditCancel={onEditCancel}
     />

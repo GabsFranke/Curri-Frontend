@@ -6,7 +6,7 @@ import { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
  */
 export interface ChatContextItem {
   id: string;
-  /** `line` is a single line of a CV (its data: cvId, cvName, lineText). */
+  /** `line` is a single line of a CV (its data: type "line", cvId, cvName, lineText). */
   type: "cv" | "job" | "template" | "profile" | "line";
   data: Record<string, unknown>;
   label: string;
@@ -22,6 +22,12 @@ export interface ChatContextState {
 
   // Last sent context (for display purposes only)
   lastSentContext: ChatContextItem | null;
+
+  /**
+   * A message another part of the app asked the chat to send (Rewrite with
+   * Curri on a CV line). The focused chat sends it with the active context.
+   */
+  pendingMessage: string | null;
 
   // Actions
   /** Any entity (Add to chat buttons build the item themselves). */
@@ -41,6 +47,10 @@ export interface ChatContextState {
   /** One line of a CV, for the CV workspace's Add to chat on a line. */
   addLineToContext: (line: { cvId: string; cvName: string; lineText: string }) => void;
   clearActiveContext: () => void;
+  /** Asks the focused chat to send `text` as the user's next message. */
+  requestMessage: (text: string) => void;
+  /** Takes the pending message (the chat calls this as it sends it). */
+  consumePendingMessage: () => string | null;
   markContextAsSent: () => void;
   reset: () => void;
 }
@@ -56,6 +66,7 @@ export interface ChatContextState {
 export const useChatContextStore = create<ChatContextState>((set, get) => ({
   activeContext: null,
   lastSentContext: null,
+  pendingMessage: null,
 
   addToContext: (item) => {
     // Replace any existing context with this item
@@ -119,7 +130,8 @@ export const useChatContextStore = create<ChatContextState>((set, get) => ({
       activeContext: {
         id: `line-${cvId}-${Date.now()}`,
         type: "line",
-        data: { cvId, cvName, lineText },
+        // `type` tells the agent this is one line, not the whole CV.
+        data: { type: "line", cvId, cvName, lineText },
         label: lineText,
         timestamp: Date.now(),
       },
@@ -128,6 +140,16 @@ export const useChatContextStore = create<ChatContextState>((set, get) => ({
 
   clearActiveContext: () => {
     set({ activeContext: null });
+  },
+
+  requestMessage: (text) => {
+    set({ pendingMessage: text });
+  },
+
+  consumePendingMessage: () => {
+    const { pendingMessage } = get();
+    set({ pendingMessage: null });
+    return pendingMessage;
   },
 
   markContextAsSent: () => {
@@ -144,6 +166,7 @@ export const useChatContextStore = create<ChatContextState>((set, get) => ({
     set({
       activeContext: null,
       lastSentContext: null,
+      pendingMessage: null,
     });
   },
 }));

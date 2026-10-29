@@ -5,6 +5,8 @@ let scrollTimeout = null; // For debouncing scroll events
 let resizeTimeout = null; // For debouncing resize events
 let lastHoveredElement = null; // Track last hovered element to prevent duplicate events
 let toolbarHovered = false; // Track if toolbar is being hovered
+let pendingEditPath = null; // Element to edit once the next content update renders it
+let highlightPaths = []; // data-paths of Curri's suggested changes, marked on the page
 
 // Send ready message to parent
 function sendMessage(type, payload) {
@@ -170,40 +172,28 @@ function handleElementLeave(e) {
   }, 500); // Much longer delay to allow interaction with toolbar
 }
 
-// Handle element click - show toolbar immediately and keep it persistent
+// Handle element click - ask the parent to edit this element in place
 function handleElementClick(e) {
   if (!inlineEditEnabled) return;
 
-  const element = e.target;
-  if (
-    element.hasAttribute("data-editable") ||
-    element.hasAttribute("data-deletable-item")
-  ) {
-    // Clear any pending hide timeouts
-    if (hoverTimeout) {
-      clearTimeout(hoverTimeout);
-      hoverTimeout = null;
-    }
+  const element = e.currentTarget;
+  if (!element.hasAttribute("data-editable")) return;
+  // Only the innermost editable element handles the click.
+  if (e.target.closest("[data-editable]") !== element) return;
+  // Clicks inside the element being edited move the caret.
+  if (element.contentEditable === "true") return;
 
-    // Set as last hovered element to maintain focus
-    lastHoveredElement = element;
+  const rect = element.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) return;
 
-    // Show toolbar immediately and mark as clicked for persistence
-    sendElementHover(element);
-
-    // Add a flag to indicate this element was clicked for persistence
-    element.setAttribute("data-toolbar-persistent", "true");
-
-    // Remove persistence flag from other elements
-    const otherElements = document.querySelectorAll(
-      "[data-editable][data-toolbar-persistent], [data-deletable-item][data-toolbar-persistent]"
-    );
-    otherElements.forEach((el) => {
-      if (el !== element) {
-        el.removeAttribute("data-toolbar-persistent");
-      }
-    });
-  }
+  const elementId = getElementId(element);
+  const deletableParent = element.closest("[data-deletable-item]");
+  sendMessage("ELEMENT_CLICK", {
+    elementId: elementId,
+    isDeletable: !!deletableParent || /\.\d+$/.test(elementId),
+    deletableElementId: deletableParent ? getElementId(deletableParent) : elementId,
+    bounds: rect.toJSON(),
+  });
 }
 
 // Handle element double-click - enter edit mode immediately
@@ -330,7 +320,13 @@ function generateElementId(element) {
 // Handle edit mode toggle from parent
 function handleEditModeToggle(elementId, enabled) {
   const element = findElementById(elementId);
-  
+
+  // A new element (an added bullet) arrives with the next content update.
+  if (!element && enabled) {
+    pendingEditPath = elementId;
+    return;
+  }
+
   if (element) {
     // Allow editing if element has data-editable
     if (!element.hasAttribute("data-editable")) {
@@ -568,6 +564,9 @@ window.addEventListener("message", function (event) {
   } else if (type === "EDIT_MODE_TOGGLE") {
     // Handle edit mode toggle from parent (from action toolbar)
     handleEditModeToggle(payload.elementId, payload.enabled);
+  } else if (type === "HIGHLIGHT_PATHS") {
+    highlightPaths = Array.isArray(payload.paths) ? payload.paths : [];
+    applyHighlights();
   } else if (type === "TRIGGER_SAVE") {
     // Handle save trigger from parent toolbar
     handleTriggerSave(payload.elementId);
@@ -590,6 +589,12 @@ window.addEventListener("message", function (event) {
 function updateContent(newContent) {
   const contentContainer = document.getElementById("cv-content");
   if (contentContainer && newContent) {
+    // An element still being edited (another element's save re-rendered the
+    // page) keeps its edit mode after the update.
+    const editingElement = contentContainer.querySelector('[contenteditable="true"]');
+    const editPath = editingElement ? getElementId(editingElement) : pendingEditPath;
+    pendingEditPath = null;
+
     // Clean up existing event listeners before updating content
     if (inlineEditEnabled) {
       cleanupInlineEdit();
@@ -602,6 +607,11 @@ function updateContent(newContent) {
       initInlineEdit();
     }
 
+    applyHighlights();
+    if (editPath) {
+      handleEditModeToggle(editPath, true);
+    }
+
     // Recalculate page count after content change (only if initialized)
     if (iframeId) {
       setTimeout(() => {
@@ -610,6 +620,21 @@ function updateContent(newContent) {
       }, 0);
     }
   }
+}
+
+// Mark the elements Curri changed: an element whose data-path is a changed
+// path or sits inside one (a whole new entry).
+function applyHighlights() {
+  document.querySelectorAll(".curri-changed").forEach((el) => {
+    el.classList.remove("curri-changed");
+  });
+  if (highlightPaths.length === 0) return;
+  document.querySelectorAll("[data-path]").forEach((el) => {
+    const path = el.getAttribute("data-path");
+    if (highlightPaths.some((p) => path === p || path.startsWith(p + "."))) {
+      el.classList.add("curri-changed");
+    }
+  });
 }
 
 // Update styles dynamically with batched DOM updates

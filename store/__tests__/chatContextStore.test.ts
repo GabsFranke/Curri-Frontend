@@ -172,6 +172,7 @@ describe("chatContextStore", () => {
           type: "line",
           label: "Cut page load time by 40% with code splitting",
           data: {
+            type: "line",
             cvId: "cv-1",
             cvName: "Frontend Developer",
             lineText: "Cut page load time by 40% with code splitting",
@@ -179,6 +180,22 @@ describe("chatContextStore", () => {
         })
       );
       expect(result.current.activeContext?.id).toMatch(/^line-cv-1-/);
+    });
+  });
+
+  describe("requestMessage", () => {
+    it("holds one message until the chat takes it", () => {
+      const { result } = renderHook(() => useChatContextStore());
+
+      act(() => result.current.requestMessage("Rewrite this line: Built dashboards"));
+      expect(result.current.pendingMessage).toBe("Rewrite this line: Built dashboards");
+
+      let taken: string | null = null;
+      act(() => {
+        taken = result.current.consumePendingMessage();
+      });
+      expect(taken).toBe("Rewrite this line: Built dashboards");
+      expect(result.current.pendingMessage).toBeNull();
     });
   });
 

@@ -16,7 +16,7 @@ jest.mock("@/components/dashboard/cv-gallery/CVGalleryView", () => ({
   __esModule: true,
   default: () => <div data-testid="gallery" />,
 }));
-jest.mock("../CVPreview", () => ({
+jest.mock("@/components/dashboard/cv-workspace/CVWorkspace", () => ({
   __esModule: true,
   default: ({ cvId }: { cvId: string }) => <div data-testid="preview">{cvId}</div>,
 }));

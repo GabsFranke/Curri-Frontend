@@ -94,6 +94,8 @@ export type IframeMessage =
   | { type: "CONTAINER_HOVER"; payload: ElementHoverPayload }
   | { type: "CONTAINER_LEAVE"; payload: Record<string, never> }
   | { type: "ELEMENT_DOUBLE_CLICK"; payload: ElementDoubleClickPayload }
+  | { type: "ELEMENT_CLICK"; payload: ElementHoverPayload }
+  | { type: "HIGHLIGHT_PATHS"; payload: { paths: string[] } }
   | { type: "EDIT_MODE_TOGGLE"; payload: EditModeTogglePayload }
   | { type: "EDIT_SAVE"; payload: EditSavePayload }
   | { type: "EDIT_CANCEL"; payload: EditCancelPayload }
@@ -125,6 +127,8 @@ export type ElementHoverCallback = (
 ) => void;
 export type ElementLeaveCallback = () => void;
 export type ElementDoubleClickCallback = (elementId: string) => void;
+/** A click on an editable element: edit it in place. */
+export type ElementClickCallback = (payload: ElementHoverPayload) => void;
 export type EditSaveCallback = (elementId: string, content: string) => void;
 export type EditCancelCallback = (elementId: string) => void;
 
@@ -140,6 +144,7 @@ export interface UseIframeBridgeOptions {
   onContainerHover?: ElementHoverCallback;
   onContainerLeave?: ElementLeaveCallback;
   onElementDoubleClick?: ElementDoubleClickCallback;
+  onElementClick?: ElementClickCallback;
   onEditSave?: EditSaveCallback;
   onEditCancel?: EditCancelCallback;
 }
@@ -159,6 +164,7 @@ export const useIframeBridge = (
     onContainerHover,
     onContainerLeave,
     onElementDoubleClick,
+    onElementClick,
     onEditSave,
     onEditCancel,
   } = options;
@@ -274,6 +280,11 @@ export const useIframeBridge = (
             onElementDoubleClick(event.data.payload.elementId);
           }
           break;
+        case "ELEMENT_CLICK":
+          if (onElementClick) {
+            onElementClick(event.data.payload);
+          }
+          break;
         case "EDIT_SAVE":
           if (onEditSave) {
             const { elementId, content } = event.data.payload;
@@ -300,6 +311,7 @@ export const useIframeBridge = (
       onContainerHover,
       onContainerLeave,
       onElementDoubleClick,
+      onElementClick,
       onEditSave,
       onEditCancel,
       iframeId,
@@ -372,6 +384,22 @@ export const useIframeBridge = (
     [sendMessage]
   );
 
+  /** Asks the iframe to send the edited element's text (EDIT_SAVE). */
+  const sendTriggerSave = useCallback(
+    (elementId: string): boolean => {
+      return sendMessage({ type: "TRIGGER_SAVE", payload: { elementId } });
+    },
+    [sendMessage]
+  );
+
+  /** Marks the elements at these data-paths as changed by Curri. */
+  const sendHighlightPaths = useCallback(
+    (paths: string[]): boolean => {
+      return sendMessage({ type: "HIGHLIGHT_PATHS", payload: { paths } });
+    },
+    [sendMessage]
+  );
+
   const generateIframeHTML = useCallback((): string => {
     return `
       <!DOCTYPE html>
@@ -397,6 +425,8 @@ export const useIframeBridge = (
     sendPageNavigation,
     sendInlineEditToggle,
     sendEditModeToggle,
+    sendTriggerSave,
+    sendHighlightPaths,
     generateIframeHTML,
   };
 };

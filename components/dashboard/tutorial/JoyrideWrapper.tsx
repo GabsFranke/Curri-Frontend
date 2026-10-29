@@ -105,18 +105,6 @@ const TourWrapper: React.FC<TourWrapperProps> = ({
           button?.click();
         },
       },
-      {
-        selector: '[data-panel-button="style-editor"]',
-        content: 'Style Editor: Customize colors, fonts, and spacing for your active CV or template - changes update in real-time.',
-        position: 'right',
-        mutationObservables: ['.panel-container', '[data-panel-button="style-editor"]'],
-        resizeObservables: ['.panel-container', '[data-panel-button="style-editor"]'],
-        stepInteraction: false,
-        action: (elem) => {
-          const button = elem as HTMLElement;
-          button?.click();
-        },
-      },
     ],
     [isMobile]
   );

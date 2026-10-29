@@ -12,7 +12,7 @@ import { Save as SaveIcon } from "@mui/icons-material";
 import { StyleVariables } from "@/types/style.types";
 import type { ZoomLevel } from "@/store/cvPreviewStore";
 import { StyleGenerator } from "./StyleGenerator";
-import { useIframeBridge } from "@/hooks/useIframeBridge";
+import { useIframeBridge, type ElementClickCallback } from "@/hooks/useIframeBridge";
 
 interface IframeRendererProps {
   /** Rendered HTML content to display */
@@ -79,6 +79,7 @@ interface IframeRendererProps {
   ) => void;
   onContainerLeave?: () => void;
   onElementDoubleClick?: (elementId: string) => void;
+  onElementClick?: ElementClickCallback;
   onEditSave?: (elementId: string, content: string) => void;
   onEditCancel?: (elementId: string) => void;
 }
@@ -107,6 +108,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
   onElementHover,
   onElementLeave,
   onElementDoubleClick,
+  onElementClick,
   onEditSave,
   onEditCancel,
   onContainerHover,
@@ -145,6 +147,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     onElementHover,
     onElementLeave,
     onElementDoubleClick,
+    onElementClick,
     onEditSave,
     onEditCancel,
     onContainerHover,
@@ -308,7 +311,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
         flexDirection: "column",
         flexGrow: 1,
         position: "relative",
-        backgroundColor: "white",
+        bgcolor: "background.default",
         overflow: "auto",
       }}
     >

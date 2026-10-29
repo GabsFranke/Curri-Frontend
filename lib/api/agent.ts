@@ -77,6 +77,9 @@ export interface InvokeAgentPayloadContext {
   companyName?: string;
   jobDescription?: string;
   jobPostUrl?: string;
+  /** "line": the context is one line of the CV (`lineText`), not the whole CV. */
+  type?: "line";
+  lineText?: string;
 }
 
 export interface InvokeAgentPayload {
