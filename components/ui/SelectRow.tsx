@@ -46,15 +46,12 @@ export default function SelectRow({ label, options, value, onChange, disabled }:
       items.push(
         <ListSubheader
           key={`group-${group}`}
-          sx={(theme) => ({
-            typography: "caption",
-            fontFamily: theme.tokens.font.mono,
-            textTransform: "uppercase",
-            letterSpacing: "0.12em",
+          sx={{
+            typography: "eyebrow",
             color: "text.secondary",
             lineHeight: 2.75,
             bgcolor: "background.paper",
-          })}
+          }}
         >
           {group}
         </ListSubheader>
