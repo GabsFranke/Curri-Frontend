@@ -5,15 +5,15 @@ import type { DesignTokens } from "@/styles/tokens";
 /** The gap between two sheets while page breaks show, in CSS px of the page. */
 export const PAGE_GAP_PX = 60;
 
-/** One pulse of the skeleton that stands for a section Curri has not written yet (a loop, not a transition). */
-export const SKELETON_PULSE_MS = 1400;
-
 /**
- * What Curri just wrote fading in, and a new line's keyword sweeping in once it settles.
- * `public/iframe-controller.js` times the same motions with the same values (REVEAL_MS, SWEEP_MS).
+ * The CV page's own motions in ms, beside the theme's motion tokens: what Curri just wrote
+ * fading in (`reveal`), each line `stagger` after the one before; a new line's keyword
+ * sweeping in once it settles (`sweep`); one pulse of the skeleton that stands for a section
+ * Curri has not written yet (`pulse`, a loop). They reach the page as CSS variables
+ * (`--curri-reveal`, `--curri-stagger`, `--curri-sweep`, `--curri-pulse`), which
+ * `public/iframe-controller.js` reads to time the same motions.
  */
-export const REVEAL_MS = 500;
-export const KEYWORD_SWEEP_MS = 600;
+export const PAGE_MOTION = { reveal: 500, stagger: 45, sweep: 600, pulse: 1400 } as const;
 
 /** What the page's sheets and overlays take from the app's theme. */
 export interface PageTheme {
@@ -333,6 +333,10 @@ export class StyleGenerator {
         --curri-base: ${theme.motion.base}ms;
         --curri-slow: ${theme.motion.slow}ms;
         --curri-ease: ${theme.motion.easing};
+        --curri-reveal: ${PAGE_MOTION.reveal}ms;
+        --curri-stagger: ${PAGE_MOTION.stagger}ms;
+        --curri-sweep: ${PAGE_MOTION.sweep}ms;
+        --curri-pulse: ${PAGE_MOTION.pulse}ms;
         --curri-ui-font: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
       }
 
@@ -558,7 +562,7 @@ export class StyleGenerator {
       }
 
       .curri-skeleton {
-        animation: curri-shimmer ${SKELETON_PULSE_MS}ms ease-in-out infinite;
+        animation: curri-shimmer var(--curri-pulse) ease-in-out infinite;
       }
 
       .curri-skeleton + .curri-skeleton {
@@ -581,7 +585,7 @@ export class StyleGenerator {
         );
         background-repeat: no-repeat;
         background-size: 200% 100%;
-        animation: curri-rewriting ${SKELETON_PULSE_MS}ms var(--curri-ease) infinite;
+        animation: curri-rewriting var(--curri-pulse) var(--curri-ease) infinite;
       }
 
       @keyframes curri-rewriting {
@@ -621,10 +625,11 @@ export class StyleGenerator {
         outline-offset: 2px;
       }
 
-      /* Moved down under new text: it fades in there (the controller sets both delays) */
+      /* Moved down under new text: it fades in there (the controller sets both delays, and the
+         pulse's keeps its phase when the skeleton is drawn again) */
       .curri-skeleton.curri-skeleton-in {
-        animation: curri-skeleton-in ${REVEAL_MS}ms var(--curri-ease) both,
-          curri-shimmer ${SKELETON_PULSE_MS}ms ease-in-out infinite;
+        animation: curri-skeleton-in var(--curri-reveal) var(--curri-ease) both,
+          curri-shimmer var(--curri-pulse) ease-in-out infinite;
       }
 
       @keyframes curri-skeleton-in {
@@ -637,7 +642,7 @@ export class StyleGenerator {
         z-index: 1;
         margin: 0;
         pointer-events: none;
-        animation: curri-ghost-out ${REVEAL_MS}ms var(--curri-ease) forwards;
+        animation: curri-ghost-out var(--curri-reveal) var(--curri-ease) forwards;
       }
 
       @keyframes curri-ghost-out {
@@ -645,10 +650,10 @@ export class StyleGenerator {
       }
 
       /* What Curri just wrote: each block fades in with a slight rise and a blur clearing,
-         and its lines rise and clear one after another (the controller sets each delay);
-         the block alone fades, so the separators between its lines come in with them */
+         and its lines rise one after another (the controller sets each delay); the block
+         alone fades and blurs, so the separators between its lines come in with them */
       .curri-reveal {
-        animation: curri-reveal ${REVEAL_MS}ms var(--curri-ease) both;
+        animation: curri-reveal var(--curri-reveal) var(--curri-ease) both;
       }
 
       @keyframes curri-reveal {
@@ -656,11 +661,18 @@ export class StyleGenerator {
       }
 
       .curri-reveal-line {
-        animation: curri-reveal-line ${REVEAL_MS}ms var(--curri-ease) both;
+        animation: curri-reveal-line var(--curri-reveal) var(--curri-ease) both;
       }
 
+      /* A line whose block changed under it fades on from the block's start and rises from its own */
+      .curri-reveal.curri-reveal-line {
+        animation: curri-reveal var(--curri-reveal) var(--curri-ease) both,
+          curri-reveal-line var(--curri-reveal) var(--curri-ease) both;
+      }
+
+      /* The rise is a translate, so it adds to the block's own transform */
       @keyframes curri-reveal-line {
-        from { filter: blur(4px); transform: translateY(5px); }
+        from { translate: 0 5px; }
       }
 
       mark.curri-kw {
@@ -674,7 +686,7 @@ export class StyleGenerator {
 
       /* A keyword in a new line sweeps in once its line has settled */
       mark.curri-kw.curri-sweep {
-        animation: curri-sweep ${KEYWORD_SWEEP_MS}ms var(--curri-ease) both;
+        animation: curri-sweep var(--curri-sweep) var(--curri-ease) both;
       }
 
       @keyframes curri-sweep {

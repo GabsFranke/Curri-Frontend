@@ -676,8 +676,8 @@ function updateContent(newContent) {
 
     applySuggestions();
     applyRewrites();
-    const sweeps = reveal(earlier, contentContainer);
-    placeSkeleton();
+    const sweeps = reveal(earlier, contentContainer, editing ? editing.path : pendingPath);
+    placeSkeleton(earlier);
     markKeywords(sweeps);
     if (pendingPath) {
       handleEditModeToggle(pendingPath, true);
@@ -944,22 +944,33 @@ function afterMotion(done) {
 }
 
 // While Curri writes the CV: the sections still to come shimmer after the
-// last one, and no line can be edited.
+// last one, and no line can be edited. When it stops, the skeleton fades out
+// where it stood.
 function setWriting(active) {
+  const fading = !active && !prefersReducedMotion() ? skeletonRects() : [];
   writing = active;
   document.body.classList.toggle("curri-writing", active);
-  if (!active) {
+  if (active) {
+    skeletonEpoch = performance.now();
+  } else {
     revealing.clear();
     blocks.clear();
     skeletonMoved = -Infinity;
-    document.querySelectorAll(".curri-skeleton-ghost").forEach((ghost) => ghost.remove());
+    skeletonAnchor = null;
   }
-  placeSkeleton();
+  placeSkeleton(null);
+  fadeOutSkeletons(fading);
   schedulePaginate();
 }
 
-// The skeleton fades in again where it moved to, under the text just written.
-function placeSkeleton() {
+function skeletonRects() {
+  return Array.from(document.querySelectorAll("#cv-content .curri-skeleton")).map((block) => block.getBoundingClientRect());
+}
+
+// The skeleton after the last section. Its pulse keeps its phase when it is drawn
+// again; when the lines above it changed (`earlier`, an update), it moved: it fades
+// out where it stood and in again where it is now.
+function placeSkeleton(earlier) {
   document.querySelectorAll(".curri-skeleton").forEach((element) => element.remove());
   const content = document.getElementById("cv-content");
   if (!writing || !content) return;
@@ -967,14 +978,26 @@ function placeSkeleton() {
   const last = sections[sections.length - 1];
   const host = last ? last.parentNode : content.querySelector(".cv-container") || content;
   const next = last ? last.nextSibling : null;
-  const moved = performance.now() - skeletonMoved;
+  const motion = pageMotion();
+  const now = performance.now();
+  const anchor = leafLines(host)
+    .map((line) => line.getAttribute("data-path") + "\u0001" + line.textContent.trim())
+    .join("\u0002");
+  if (earlier && skeletonAnchor !== null && anchor !== skeletonAnchor) {
+    skeletonMoved = now;
+    fadeOutSkeletons(earlier.skeletons);
+  }
+  skeletonAnchor = anchor;
+  const pulse = motion.pulse > 0 ? -Math.round((now - skeletonEpoch) % motion.pulse) + "ms" : "0ms";
+  const moved = now - skeletonMoved;
   for (let i = 0; i < 2; i++) {
     const block = document.createElement("div");
     block.className = "curri-skeleton";
     block.setAttribute("aria-hidden", "true");
-    if (moved < REVEAL_MS) {
+    block.style.animationDelay = pulse;
+    if (moved < motion.reveal) {
       block.classList.add("curri-skeleton-in");
-      block.style.animationDelay = -Math.round(moved) + "ms, 0ms";
+      block.style.animationDelay = -Math.round(moved) + "ms, " + pulse;
     }
     host.insertBefore(block, next);
   }
@@ -991,19 +1014,33 @@ function sectionKey(path) {
 //
 // Every update redraws the whole CV, so what Curri wrote is known by its text,
 // not its element: a line (a [data-path] element with none inside it) is new
-// when its section had no line with that text before the update. The highest
-// block holding only new lines of one section fades in with a slight rise and a
-// blur clearing, its lines one after another; a later update picks each motion
-// up where it was (a negative delay), so nothing already there plays again. A
-// new line's keywords sweep in once it has settled, and the skeleton where the
-// text appears fades out under it.
-const REVEAL_MS = 500;
-const STAGGER_MS = 45;
+// when its section had fewer lines with that text before the update, or when it
+// sits in an entry that just appeared. The highest block holding only new lines
+// of one section fades in with a slight rise and a blur clearing, its lines
+// rising one after another; a later update picks each motion up where it was (a
+// negative delay), so nothing already there plays again. A block never grows
+// into the page's layout (the container, a column). A new line's keywords sweep
+// in once it has settled, and the skeleton where the text appears fades out
+// under it. The line being edited stays out of all of it.
 const STAGGER_STEPS = 16; // later lines come in with the last step
-const SWEEP_MS = 600;
-const revealing = new Map(); // line key -> { start, settle } of each line still moving
+const revealing = new Map(); // line key -> { start, settle, block, own } of each line still moving
 const blocks = new Map(); // block key -> start of each block still fading in
 let skeletonMoved = -Infinity; // when the skeleton last moved down under new text
+let skeletonAnchor = null; // the lines above the skeleton when it was last drawn
+let skeletonEpoch = 0; // when the skeleton first showed, for the phase of its pulse
+let settleTimer = null;
+// The page's layout, which a block never grows into (a column without one of these
+// names is found by its parent laying out a row).
+const LAYOUT = ".cv-container, main, aside, .cv-main, .main-content, [class*='column'], [class*='sidebar']";
+const MOTIONS = ["curri-reveal", "curri-reveal-line", "curri-sweep"];
+
+// The page's own motions in ms (StyleGenerator's PAGE_MOTION), from the CSS variables its
+// styles set; without them nothing reveals.
+function pageMotion() {
+  const style = getComputedStyle(document.documentElement);
+  const ms = (name) => parseFloat(style.getPropertyValue("--curri-" + name)) || 0;
+  return { reveal: ms("reveal"), stagger: ms("stagger"), sweep: ms("sweep"), pulse: ms("pulse") };
+}
 
 // The lines in `root`, and `root` itself when it is one (a block can be a single line).
 function leafLines(root) {
@@ -1012,19 +1049,45 @@ function leafLines(root) {
   return candidates.filter((element) => !element.querySelector("[data-path]") && element.textContent.trim());
 }
 
-function lineKey(line) {
-  return sectionKey(line.getAttribute("data-path")) + "\u0001" + line.textContent.trim();
+// Each line's key: its section, its text, and which time that text comes up in the
+// section (two entries can hold the same line).
+function lineKeys(lines) {
+  const seen = new Map();
+  const keys = new Map();
+  lines.forEach((line) => {
+    const text = sectionKey(line.getAttribute("data-path")) + "\u0001" + line.textContent.trim();
+    const count = seen.get(text) || 0;
+    seen.set(text, count + 1);
+    keys.set(line, text + "\u0003" + count);
+  });
+  return keys;
 }
 
-function blockKey(element) {
-  return leafLines(element).map(lineKey).join("\u0002");
+// The lines that take part in the reveal: not the one being edited.
+function revealLines(content, editPath) {
+  return leafLines(content).filter(
+    (line) => line.contentEditable !== "true" && (!editPath || line.getAttribute("data-path") !== editPath)
+  );
 }
 
 // What the page says before an update, to tell what Curri just wrote (null: nothing reveals).
 function revealBefore(content) {
-  if (!writing || prefersReducedMotion()) return null;
-  const skeletons = Array.from(content.querySelectorAll(".curri-skeleton")).map((block) => block.getBoundingClientRect());
-  return { lines: new Set(leafLines(content).map(lineKey)), skeletons: skeletons };
+  if (!writing || prefersReducedMotion() || pageMotion().reveal <= 0) return null;
+  const items = Array.from(content.querySelectorAll("[data-deletable-item][data-path]"), (item) =>
+    item.getAttribute("data-path")
+  );
+  return {
+    lines: new Set(lineKeys(revealLines(content, null)).values()),
+    items: new Set(items),
+    skeletons: skeletonRects(),
+  };
+}
+
+// The template's own animation on an element: it is left to run, never replaced by ours.
+function ownMotion(element) {
+  if (MOTIONS.some((name) => element.classList.contains(name))) return false;
+  const name = getComputedStyle(element).animationName;
+  return !!name && name !== "none";
 }
 
 function animate(element, className, delay) {
@@ -1032,74 +1095,141 @@ function animate(element, className, delay) {
   element.style.animationDelay = Math.round(delay) + "ms";
 }
 
-// Starts the motion of what is new since `earlier` and picks up what is still moving.
-// Returns the lines whose keywords sweep in, with when each sweep starts.
-function reveal(earlier, content) {
+// Starts the motion of what is new since `earlier` and picks up what is still moving,
+// leaving out the line at `editPath`. Returns the lines whose keywords sweep in, with
+// when each sweep starts.
+function reveal(earlier, content, editPath) {
   const sweeps = new Map();
   if (!earlier) return sweeps;
+  const motion = pageMotion();
   const now = performance.now();
-  revealing.forEach((line, key) => {
-    if (now > line.settle + SWEEP_MS) revealing.delete(key);
+  revealing.forEach((entry, key) => {
+    if (now > entry.settle + motion.sweep) revealing.delete(key);
   });
   blocks.forEach((start, key) => {
-    if (now > start + REVEAL_MS) blocks.delete(key);
+    if (now > start + motion.reveal) blocks.delete(key);
   });
 
-  const lines = leafLines(content);
-  const fresh = new Set(lines.filter((line) => !earlier.lines.has(lineKey(line))));
-  const onlyFresh = (element, section) =>
-    leafLines(element).every((line) => fresh.has(line) && sectionKey(line.getAttribute("data-path")) === section);
+  const lines = revealLines(content, editPath);
+  const keys = lineKeys(lines);
+  // Each element's lines, block key, whether a block can grow into it, and whether it
+  // animates on its own, worked out once per update.
+  const linesOf = new Map();
+  const keyOf = new Map();
+  const growable = new Map();
+  const animated = new Map();
+  const leaves = (element) => {
+    if (!linesOf.has(element)) linesOf.set(element, leafLines(element).filter((line) => keys.has(line)));
+    return linesOf.get(element);
+  };
+  const blockKey = (element) => {
+    if (!keyOf.has(element)) keyOf.set(element, leaves(element).map((line) => keys.get(line)).join("\u0002"));
+    return keyOf.get(element);
+  };
+  const busy = (element) => {
+    if (!animated.has(element)) animated.set(element, ownMotion(element));
+    return animated.get(element);
+  };
+  const canGrowInto = (element) => {
+    if (!element || element === content) return false;
+    if (!growable.has(element)) growable.set(element, !busy(element) && !isLayout(element));
+    return growable.get(element);
+  };
+  const every = (element, test) => {
+    for (const line of leaves(element)) if (!test(line)) return false;
+    return true;
+  };
+
+  const newItem = (line) => {
+    const item = line.closest("[data-deletable-item][data-path]");
+    return !!item && content.contains(item) && !earlier.items.has(item.getAttribute("data-path"));
+  };
+  const fresh = new Set(lines.filter((line) => !earlier.lines.has(keys.get(line)) || newItem(line)));
+  const sectionOf = (line) => sectionKey(line.getAttribute("data-path"));
   // Each block starts with its first line's place in the page; its lines follow it one by one.
   let step = 0;
   const targets = new Map(); // block -> { start, lines }
   fresh.forEach((line) => {
-    const section = sectionKey(line.getAttribute("data-path"));
+    const section = sectionOf(line);
     let block = line;
-    while (block.parentElement && block.parentElement !== content && onlyFresh(block.parentElement, section)) {
+    while (
+      canGrowInto(block.parentElement) &&
+      every(block.parentElement, (other) => fresh.has(other) && sectionOf(other) === section)
+    ) {
       block = block.parentElement;
     }
     let target = targets.get(block);
     if (!target) {
-      target = { start: now + Math.min(step, STAGGER_STEPS) * STAGGER_MS, lines: 0 };
+      target = { start: now + Math.min(step, STAGGER_STEPS) * motion.stagger, lines: 0 };
       targets.set(block, target);
       blocks.set(blockKey(block), target.start);
     }
-    const start = target.start + Math.min(target.lines++, STAGGER_STEPS) * STAGGER_MS;
-    revealing.set(lineKey(line), { start: start, settle: start + REVEAL_MS });
+    const start = target.start + Math.min(target.lines++, STAGGER_STEPS) * motion.stagger;
+    revealing.set(keys.get(line), { start: start, settle: start + motion.reveal, block: target.start, own: block === line });
     step++;
   });
 
   // The blocks still fading in (this update's and earlier ones'), then the lines inside them.
-  // Wrappers holding the same lines are one block: only the outermost fades.
+  // Wrappers holding the same lines are one block: only the outermost fades. A line whose
+  // block changed under it (a line joined it) fades on from that block's start, with the
+  // highest wrapper of lines from the same block.
   const faded = new Set();
   lines.forEach((line) => {
-    if (!revealing.has(lineKey(line))) return;
+    const entry = revealing.get(keys.get(line));
+    if (!entry) return;
     let block = null;
     let start;
-    for (let element = line; element && element !== content; element = element.parentElement) {
+    for (let element = line; element; element = canGrowInto(element.parentElement) ? element.parentElement : null) {
       const blockStart = blocks.get(blockKey(element));
       if (blockStart !== undefined) {
         block = element;
         start = blockStart;
       }
     }
-    if (block && !faded.has(block)) {
+    if (!block && entry.block + motion.reveal > now) {
+      block = line;
+      start = entry.block;
+      const sameBlock = (other) => {
+        const otherEntry = revealing.get(keys.get(other));
+        return !!otherEntry && otherEntry.block === entry.block;
+      };
+      while (canGrowInto(block.parentElement) && every(block.parentElement, sameBlock)) block = block.parentElement;
+      blocks.set(blockKey(block), start);
+    }
+    if (block && !faded.has(block) && !busy(block)) {
       faded.add(block);
       animate(block, "curri-reveal", start - now);
     }
   });
+  let settled = now;
   lines.forEach((line) => {
-    const entry = revealing.get(lineKey(line));
+    const entry = revealing.get(keys.get(line));
     if (!entry) return;
-    if (entry.settle > now && !faded.has(line)) animate(line, "curri-reveal-line", entry.start - now);
+    if (entry.settle > now && !entry.own && !busy(line)) {
+      // A line fading on as its own block keeps its own rise too: both motions, both delays.
+      const delay = Math.round(entry.start - now) + "ms";
+      line.style.animationDelay = faded.has(line) ? line.style.animationDelay + ", " + delay : delay;
+      line.classList.add("curri-reveal-line");
+    }
+    settled = Math.max(settled, entry.settle);
     sweeps.set(line, entry.settle);
   });
 
-  if (targets.size > 0) {
-    skeletonMoved = now;
-    fadeOutSkeletons(earlier.skeletons);
+  // The pages were laid out with lines still rising: once the last one settles, again.
+  if (settled > now) {
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(schedulePaginate, settled - now);
   }
   return sweeps;
+}
+
+// Whether a block may not grow into `element`: the container, or a column of the page.
+function isLayout(element) {
+  if (element.matches(LAYOUT)) return true;
+  const parent = element.parentElement;
+  if (!parent || !element.querySelector("section, .cv-section")) return false;
+  const style = getComputedStyle(parent);
+  return style.display.endsWith("grid") || (style.display.endsWith("flex") && !style.flexDirection.startsWith("column"));
 }
 
 // The skeleton blocks where the new text appears fade out over it.
@@ -1119,7 +1249,8 @@ function fadeOutSkeletons(rects) {
   });
 }
 
-// A motion that ended leaves the element as it was (no class, no delay); a faded skeleton goes.
+// A motion that ended leaves the element as it was (no class, no delay); a faded skeleton
+// goes. An element with two motions keeps the other one, with its delay.
 function endMotion(event) {
   const element = event.target;
   if (!(element instanceof Element)) return;
@@ -1127,12 +1258,12 @@ function endMotion(event) {
     element.remove();
     return;
   }
-  const className = { "curri-reveal": "curri-reveal", "curri-reveal-line": "curri-reveal-line", "curri-sweep": "curri-sweep" }[
-    event.animationName
-  ];
+  const className = MOTIONS.find((name) => name === event.animationName);
   if (!className || !element.classList.contains(className)) return;
+  const delays = element.style.animationDelay.split(",");
+  const both = element.classList.contains("curri-reveal") && element.classList.contains("curri-reveal-line");
   element.classList.remove(className);
-  element.style.animationDelay = "";
+  element.style.animationDelay = both && delays.length > 1 ? delays[className === "curri-reveal" ? 1 : 0].trim() : "";
 }
 
 // The posting's keywords, marked in the CV's text; those in the lines of `sweeps` sweep in

@@ -6,7 +6,8 @@
  */
 import fs from "fs";
 import path from "path";
-import { StyleGenerator } from "@/components/dashboard/preview/StyleGenerator";
+import { PAGE_MOTION, StyleGenerator } from "@/components/dashboard/preview/StyleGenerator";
+import { createTokens } from "@/styles/tokens";
 
 const source = fs.readFileSync(path.join(process.cwd(), "public", "iframe-controller.js"), "utf8");
 
@@ -426,6 +427,14 @@ describe("while Curri writes the CV", () => {
     `<p data-editable data-path="${key}">${text}</p></section>`;
   const CV = (sections: string) => `<div class="cv-container">${sections}</div>`;
 
+  // The page's motions, as its styles set them.
+  beforeEach(() =>
+    Object.entries(PAGE_MOTION).forEach(([name, ms]) =>
+      document.documentElement.style.setProperty(`--curri-${name}`, `${ms}ms`)
+    )
+  );
+  afterEach(() => document.documentElement.removeAttribute("style"));
+
   it("the sections still to come shimmer after the last one, and a click says Curri is writing", () => {
     page(CV(SECTION("summary", "Frontend developer")));
     send("WRITING", { active: true, keywords: [] });
@@ -621,16 +630,197 @@ describe("while Curri writes the CV", () => {
         [true, "0ms, 0ms"],
       ]);
 
-      // The same content again: nothing new, so no new fade; the moved skeleton keeps fading in.
+      // The same content again: nothing new, so no new fade; the moved skeleton keeps fading in,
+      // and its pulse keeps its phase.
       jest.advanceTimersByTime(100);
       page(CV(SECTION("summary", "Frontend developer") + SECTION("experience", "Built apps")));
       expect(ghosts()).toHaveLength(2);
-      expect(document.querySelector<HTMLElement>(".curri-skeleton")!.style.animationDelay).toBe("-100ms, 0ms");
+      expect(document.querySelector<HTMLElement>(".curri-skeleton")!.style.animationDelay).toBe("-100ms, -100ms");
 
       motionEnds(ghosts()[0], "curri-ghost-out");
       expect(ghosts()).toHaveLength(1);
+
+      // When Curri stops, the skeleton fades out where it stood instead of vanishing.
       send("WRITING", { active: false, keywords: [] });
+      expect(document.querySelectorAll(".curri-skeleton")).toHaveLength(0);
+      expect(ghosts()).toHaveLength(3);
+      ghosts().forEach((ghost) => motionEnds(ghost, "curri-ghost-out"));
       expect(ghosts()).toHaveLength(0);
+    });
+
+    it("the skeleton doesn't fade in again when the lines above it did not change, and its pulse keeps its phase", () => {
+      document.body.innerHTML = '<div class="a4-page"><div class="a4-content"><div id="cv-content"></div></div></div>';
+      const COLUMNS = (main: string) =>
+        CV(`<main class="right-column">${main}</main><aside class="left-column">${SECTION("skills", "React")}</aside>`);
+      page(COLUMNS(SECTION("summary", "Frontend developer")));
+      send("WRITING", { active: true, keywords: [] });
+
+      // New text in the other column: the skeleton, under the skills, stays where it was.
+      jest.advanceTimersByTime(300);
+      page(COLUMNS(SECTION("summary", "Frontend developer") + SECTION("experience", "Built apps")));
+      expect(reveals(document.querySelectorAll("section")[1])).toBe(true);
+      expect(document.querySelectorAll(".curri-skeleton-ghost, .curri-skeleton-in")).toHaveLength(0);
+      const skeleton = document.querySelector<HTMLElement>(".curri-skeleton")!;
+      expect(skeleton.parentElement!.tagName).toBe("ASIDE");
+      expect(skeleton.style.animationDelay).toBe("-300ms");
+    });
+
+    it("a block that gains a line mid-fade keeps fading from its start, its lines from their own", () => {
+      const ITEMS = (...positions: string[]) =>
+        CV(
+          SECTION("summary", "Frontend developer") +
+            '<section class="cv-section"><h2 data-path="section_metadata.experience.title">Experience</h2>' +
+            positions.map((position, index) => ENTRY(index, position)).join("") +
+            "</section>"
+        );
+      page(CV(SECTION("summary", "Frontend developer")));
+      send("WRITING", { active: true, keywords: [] });
+      page(ITEMS("Engineer"));
+      const section = () => document.querySelectorAll<HTMLElement>("section")[1];
+      expect(reveals(section())).toBe(true);
+
+      jest.advanceTimersByTime(100);
+      page(ITEMS("Engineer", "Lead"));
+      const [first, second] = document.querySelectorAll<HTMLElement>(".item");
+      const heading = line("section_metadata.experience.title");
+      // The section changed, so it doesn't fade; what it held goes on from the section's start.
+      expect(reveals(section())).toBe(false);
+      expect(reveals(first)).toBe(true);
+      expect(first.style.animationDelay).toBe("-100ms");
+      expect(lineDelays(first)).toEqual(["-55ms", "-10ms"]);
+      expect([reveals(heading), heading.classList.contains("curri-reveal-line")]).toEqual([true, true]);
+      expect(heading.style.animationDelay).toBe("-100ms, -100ms");
+      // The new entry fades in alone, from now.
+      expect(reveals(second)).toBe(true);
+      expect(second.style.animationDelay).toBe("0ms");
+      expect(lineDelays(second)).toEqual(["0ms", "45ms"]);
+
+      // The heading's fade ends first; its rise goes on with its own delay.
+      motionEnds(heading, "curri-reveal");
+      expect([reveals(heading), heading.classList.contains("curri-reveal-line")]).toEqual([false, true]);
+      expect(heading.style.animationDelay).toBe("-100ms");
+
+      // A later update finds the regrouped blocks as they are.
+      jest.advanceTimersByTime(50);
+      page(ITEMS("Engineer", "Lead"));
+      expect(document.querySelectorAll<HTMLElement>(".item")[0].style.animationDelay).toBe("-150ms");
+    });
+
+    it("a block never grows into the page's layout: the container or a column", () => {
+      page(CV('<aside class="left-column"><div class="photo">Photo</div></aside><main class="right-column"></main>'));
+      send("WRITING", { active: true, keywords: [] });
+
+      page(
+        CV(
+          `<aside class="left-column"><div class="photo">Photo</div>${SECTION("skills", "React")}</aside>` +
+            '<main class="right-column"></main>'
+        )
+      );
+
+      expect(reveals(document.querySelector(".cv-container")!)).toBe(false);
+      expect(reveals(document.querySelector("aside")!)).toBe(false);
+      expect(reveals(document.querySelector("section")!)).toBe(true);
+    });
+
+    it("a line whose text is already in its section is new when it comes up once more", () => {
+      page(EXPERIENCE("Engineer"));
+      send("WRITING", { active: true, keywords: [] });
+
+      page(EXPERIENCE("Engineer", "Engineer"));
+
+      const [first, second] = document.querySelectorAll(".item");
+      expect(reveals(first)).toBe(false);
+      expect(reveals(second)).toBe(true);
+      expect(lineDelays(second)).toEqual(["0ms", "45ms"]);
+    });
+
+    it("every line of an entry that just appeared is new, even one whose text the page held", () => {
+      const ITEM = (index: number, company: string) =>
+        `<div class="item" data-deletable-item data-path="experience.${index}">` +
+        `<p data-path="experience.${index}.company">${company}</p></div>`;
+      const HEAD = '<h2 data-path="section_metadata.experience.title">Experience</h2>';
+      page(CV(`<section class="cv-section">${HEAD}${ITEM(0, "Acme")}</section>`));
+      send("WRITING", { active: true, keywords: [] });
+
+      page(CV(`<section class="cv-section">${HEAD}${ITEM(0, "Globex")}${ITEM(1, "Acme")}</section>`));
+
+      const [first, second] = document.querySelectorAll(".item");
+      expect(reveals(first)).toBe(true);
+      expect(reveals(second)).toBe(true);
+    });
+
+    it("the line being edited stays out of the reveal", () => {
+      page(CV(SECTION("summary", "Frontend developer")));
+      send("EDIT_MODE_TOGGLE", { elementId: "summary", enabled: true });
+      line("summary").textContent = "Frontend developer and designer";
+      send("WRITING", { active: true, keywords: [] });
+
+      page(CV(SECTION("summary", "Frontend developer") + SECTION("experience", "Built apps")));
+      jest.advanceTimersByTime(100);
+      page(CV(SECTION("summary", "Frontend developer") + SECTION("experience", "Built apps")));
+
+      expect(line("summary").contentEditable).toBe("true");
+      expect(line("summary").textContent).toBe("Frontend developer and designer");
+      expect(line("summary").className).not.toMatch(/curri-reveal/);
+      expect(reveals(document.querySelector("section")!)).toBe(false);
+      expect(reveals(document.querySelectorAll("section")[1])).toBe(true);
+    });
+
+    it("the pages are laid out again once the last line settles", async () => {
+      document.body.innerHTML = '<div class="a4-page"><div class="a4-content"><div id="cv-content"></div></div></div>';
+      // The layout the page asked for when it opened, before the fake timers.
+      jest.useRealTimers();
+      await nextFrame();
+      jest.useFakeTimers();
+      page(CV(SECTION("summary", "Frontend developer")));
+      send("WRITING", { active: true, keywords: [] });
+      page(CV(SECTION("summary", "Frontend developer") + SECTION("experience", "Built apps")));
+      // A layout leaves the container spanning the sheets; this one is wiped to see the next.
+      const container = document.querySelector<HTMLElement>(".cv-container")!;
+      jest.advanceTimersByTime(20);
+      expect(container.style.minHeight).not.toBe("");
+      container.style.minHeight = "";
+
+      // The second line starts 45ms in and settles 500ms later.
+      jest.advanceTimersByTime(520);
+      expect(container.style.minHeight).toBe("");
+      jest.advanceTimersByTime(30);
+      expect(container.style.minHeight).not.toBe("");
+    });
+
+    it("an element with its own animation keeps it: its lines reveal instead", () => {
+      const style = document.createElement("style");
+      style.textContent = ".item { animation-name: template-in; }";
+      document.head.appendChild(style);
+      try {
+        page(EXPERIENCE("Engineer"));
+        send("WRITING", { active: true, keywords: [] });
+        page(EXPERIENCE("Engineer", "Lead"));
+
+        const second = document.querySelectorAll(".item")[1];
+        expect(reveals(second)).toBe(false);
+        expect(second.getAttribute("style")).toBeNull();
+        expect([...second.querySelectorAll(".curri-reveal")]).toHaveLength(2);
+      } finally {
+        style.remove();
+      }
+    });
+    it("the page's styles time the motions from PAGE_MOTION, and a line rises without a blur of its own", () => {
+      const tokens = createTokens("light");
+      const page = StyleGenerator.generatePageBreakCSS(true, {
+        paper: tokens.paper,
+        motion: tokens.motion,
+        canvas: "#eee",
+        canvasMuted: "#666",
+        accent: "#00f",
+        shadow: "none",
+      });
+      Object.entries(PAGE_MOTION).forEach(([name, ms]) => expect(page).toContain(`--curri-${name}: ${ms}ms;`));
+      const css = StyleGenerator.generateInlineEditCSS(true);
+      expect(css).toMatch(/animation: curri-reveal var\(--curri-reveal\)/);
+      expect(css).not.toMatch(/animation: curri-[\w-]+ \d+ms/);
+      const lineRise = css.slice(css.indexOf("@keyframes curri-reveal-line"));
+      expect(lineRise.slice(0, lineRise.indexOf("}"))).not.toMatch(/blur/);
     });
 
     it("under reduced motion nothing moves: the text and its marks are there at once", () => {
