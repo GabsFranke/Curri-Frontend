@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import CollectionLayout from "../CollectionLayout";
@@ -62,6 +62,37 @@ describe("DocumentLayout", () => {
     expect(nav.querySelectorAll("a")).toHaveLength(2);
     expect(screen.getByRole("link", { name: /Experience/ })).toHaveAttribute("href", "#experience");
     expect(screen.getByRole("link", { name: /Experience/ })).toHaveTextContent("2");
+  });
+
+  it("marks the section in view, starting with the first, and the one followed", () => {
+    renderUi(
+      <DocumentLayout outline={[{ id: "experience", label: "Experience" }, { id: "skills", label: "Skills" }]}>
+        <section id="experience" tabIndex={-1}>Experience</section>
+        <section id="skills" tabIndex={-1}>Skills</section>
+      </DocumentLayout>
+    );
+
+    expect(screen.getByRole("link", { name: "Experience" })).toHaveAttribute("aria-current", "location");
+    fireEvent.click(screen.getByRole("link", { name: "Skills" }));
+    expect(screen.getByRole("link", { name: "Skills" })).toHaveAttribute("aria-current", "location");
+    expect(screen.getByRole("link", { name: "Experience" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("offers the outline as a select for narrow widths, which moves focus to the section chosen", () => {
+    renderUi(
+      <DocumentLayout outline={[{ id: "experience", label: "Experience", count: 2 }, { id: "skills", label: "Skills" }]}>
+        <section id="experience" tabIndex={-1}>Experience</section>
+        <section id="skills" tabIndex={-1}>Skills</section>
+      </DocumentLayout>
+    );
+
+    // Hidden here: jsdom has no container width, so the wide outline shows.
+    const select = screen.getByRole("combobox", { name: "Outline", hidden: true });
+    expect(Array.from((select as HTMLSelectElement).options).map((option) => option.textContent)).toEqual(["Experience (2)", "Skills"]);
+    fireEvent.change(select, { target: { value: "skills" } });
+
+    expect(screen.getByText("Skills", { selector: "section" })).toHaveFocus();
+    expect(select).toHaveValue("skills");
   });
 });
 
