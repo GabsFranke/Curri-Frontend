@@ -28,7 +28,10 @@ const TRANSACTIONS = [
   transaction({ id: "t4", amount_cents: "500", balance_after_cents: "500", type: "ADJUSTMENT", description: null, metadata: null }),
 ];
 
-const NAMES: Record<string, string> = { "GLM-5.1": "GLM", "claude-sonnet-5-5": "Sonnet 5.5" };
+const MODELS = [
+  { id: "GLM-5.1", name: "GLM" },
+  { id: "claude-sonnet-5-5", name: "Sonnet 5.5" },
+];
 
 const renderReceipt = (props: Partial<UsageReceiptProps> = {}) =>
   render(
@@ -41,19 +44,25 @@ const renderReceipt = (props: Partial<UsageReceiptProps> = {}) =>
         rowsPerPage={10}
         onPageChange={jest.fn()}
         onRowsPerPageChange={jest.fn()}
-        getModelName={(id) => NAMES[id]}
+        models={MODELS}
         {...props}
       />
     </ThemeProvider>
   );
 
 describe("formatLineAmount", () => {
-  it("shows a cost in dollars and cents, a credit with a plus, and a cost under a cent as <$0.01", () => {
-    expect(formatLineAmount(-46.21)).toBe("$0.46");
-    expect(formatLineAmount(-154.9)).toBe("$1.55");
-    expect(formatLineAmount(1000)).toBe("+$10.00");
-    expect(formatLineAmount(-0.096)).toBe("<$0.01");
-    expect(formatLineAmount(0)).toBe("$0.00");
+  it("shows usage in dollars and cents, a credit with a plus, and usage under a cent as <$0.01", () => {
+    expect(formatLineAmount(-46.21, "DEDUCTION")).toBe("$0.46");
+    expect(formatLineAmount(-154.9, "DEDUCTION")).toBe("$1.55");
+    expect(formatLineAmount(1000, "PURCHASE")).toBe("+$10.00");
+    expect(formatLineAmount(-0.096, "DEDUCTION")).toBe("<$0.01");
+    expect(formatLineAmount(0, "DEDUCTION")).toBe("$0.00");
+  });
+
+  it("shows a refund and an adjustment that take money out with a minus", () => {
+    expect(formatLineAmount(-1000, "REFUND")).toBe("-$10.00");
+    expect(formatLineAmount(-1100, "ADJUSTMENT")).toBe("-$11.00");
+    expect(formatLineAmount(500, "ADJUSTMENT")).toBe("+$5.00");
   });
 });
 
@@ -73,6 +82,41 @@ describe("UsageReceipt", () => {
     expect(lines[2]).toHaveTextContent("Purchase");
   });
 
+  it("says what each amount is to screen readers", () => {
+    renderReceipt();
+
+    const lines = within(screen.getByRole("list", { name: "Transactions" })).getAllByRole("listitem");
+    expect(lines[0]).toHaveTextContent("$0.46 cost");
+    expect(lines[2]).toHaveTextContent("+$10.00 credit");
+  });
+
+  it("prints a refund as money taken out of the balance, not received", () => {
+    renderReceipt({
+      transactions: [
+        transaction({ id: "r1", amount_cents: "-1000.0000", balance_after_cents: "482.3700", type: "REFUND", description: "Refund processed", metadata: null }),
+      ],
+    });
+
+    const [line] = within(screen.getByRole("list", { name: "Transactions" })).getAllByRole("listitem");
+    expect(line).toHaveTextContent("Refund processed-$10.00 removed from balance");
+    expect(line).toHaveTextContent("Refund");
+    expect(line).not.toHaveTextContent("+$10.00");
+  });
+
+  it("names every kind in plain words", () => {
+    renderReceipt({
+      transactions: [
+        transaction({ id: "w1", amount_cents: "500", balance_after_cents: "500", type: "PROMOTIONAL_CREDIT", description: "Welcome bonus", metadata: null }),
+        transaction({ id: "s1", amount_cents: "1100", balance_after_cents: "1600", type: "SUBSCRIPTION_CREDIT", description: "Monthly credits", metadata: null }),
+      ],
+    });
+
+    const lines = within(screen.getByRole("list", { name: "Transactions" })).getAllByRole("listitem");
+    expect(lines[0]).toHaveTextContent("Promotional credit");
+    expect(lines[0]).not.toHaveTextContent("PROMOTIONAL_CREDIT");
+    expect(lines[1]).toHaveTextContent("Subscription");
+  });
+
   it("names a line without a description by its kind", () => {
     renderReceipt();
 
@@ -81,9 +125,27 @@ describe("UsageReceipt", () => {
   });
 
   it("shows a model id it has no name for as it is", () => {
-    renderReceipt({ getModelName: () => undefined });
+    renderReceipt({ models: [] });
 
     expect(screen.getAllByText(/GLM-5\.1/).length).toBeGreaterThan(0);
+  });
+
+  it("names a model whose id differs only in case, and leaves out an unknown one", () => {
+    renderReceipt({
+      transactions: [
+        transaction({ id: "c1", metadata: { modelName: "glm-5.1" } }),
+        transaction({ id: "c2", metadata: { modelName: "unknown" } }),
+        transaction({ id: "c3", metadata: { modelName: "unknown,claude-sonnet-5-5" } }),
+      ],
+    });
+
+    const lines = within(screen.getByRole("list", { name: "Transactions" })).getAllByRole("listitem");
+    expect(lines[0]).toHaveTextContent("Usage · GLM");
+    expect(lines[0]).not.toHaveTextContent("glm-5.1");
+    expect(lines[1]).not.toHaveTextContent(/unknown/i);
+    expect(lines[1]).toHaveTextContent(/Usage\s*balance/);
+    expect(lines[2]).toHaveTextContent("Usage · Sonnet 5.5");
+    expect(lines[2]).not.toHaveTextContent(/unknown/i);
   });
 
   it("shows one page of lines", () => {
@@ -103,11 +165,13 @@ describe("UsageReceipt", () => {
     expect(onCategoryChange).toHaveBeenCalledWith("DEDUCTION");
   });
 
-  it("says when there is nothing yet", () => {
+  it("says when there is nothing yet, with one way to add credit", () => {
     renderReceipt({ transactions: [] });
 
-    expect(screen.getByText("No transactions yet")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "No transactions yet" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add credit" })).toHaveAttribute("href", "#add-credit");
     expect(screen.queryByRole("list", { name: "Transactions" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("usage-receipt")).not.toBeInTheDocument();
   });
 
   it("shows loading and errors", () => {

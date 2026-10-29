@@ -214,7 +214,7 @@ describe("ScoreMatchesDialog", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Score 3 jobs" }));
 
-    // The server's required amount is its estimate: written like one; the balance stays exact.
+    // The server's required amount is its estimate: written like one; the balance reads like every balance.
     expect(await screen.findByText("Required about $1.50, available $0.50, short by about $1.00.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Add balance" })).toHaveAttribute("href", "/dashboard/billing");
     expect(screen.getByRole("button", { name: "Score 3 jobs" })).toBeDisabled();
@@ -426,7 +426,7 @@ describe("ScoreMatchesDialog", () => {
     renderDialog();
 
     expect(await screen.findByText("Your available balance covers 2 jobs.")).toBeInTheDocument();
-    // Amounts from the estimate read like one; the available balance is exact.
+    // Amounts from the estimate read like one; the available balance reads like every balance.
     expect(screen.getByText("Required about $0.05, available $0.03, short by about $0.02.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Score 3 jobs" })).toBeDisabled();
   });

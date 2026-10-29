@@ -25,7 +25,8 @@ import UserProfileMenu from "@/components/common/UserProfileMenu";
 import { useBillingStore } from "@/store/billingStore";
 import { NEW_CV_PATH } from "@/components/dashboard/cv-management/cvRoutes";
 import CurriMark from "./CurriMark";
-import { SECTION_LABELS, SHELL_PATHS, formatCredit, getShellRoute, type ShellSection } from "./shellRoutes";
+import { formatCredit } from "@/lib/formatters";
+import { SECTION_LABELS, SHELL_PATHS, getShellRoute, type ShellSection } from "./shellRoutes";
 
 export const NAV_WIDTH = 232;
 export const NAV_COLLAPSED_WIDTH = 64;

@@ -1,4 +1,4 @@
-import { formatCredit, getShellRoute } from "../shellRoutes";
+import { getShellRoute } from "../shellRoutes";
 
 describe("getShellRoute", () => {
   it.each([
@@ -45,13 +45,5 @@ describe("getShellRoute", () => {
     expect(getShellRoute("/dashboard/elsewhere")).toEqual(
       expect.objectContaining({ section: null, isWorkspace: false })
     );
-  });
-});
-
-describe("formatCredit", () => {
-  it("shows dollars and cents", () => {
-    expect(formatCredit(482)).toBe("$4.82");
-    expect(formatCredit(0)).toBe("$0.00");
-    expect(formatCredit(123456)).toBe("$1,234.56");
   });
 });

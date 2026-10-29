@@ -53,4 +53,16 @@ describe("AccountDeletion", () => {
     expect(screen.queryByRole("group", { name: "Delete account" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Delete my account" })).toBeInTheDocument();
   });
+
+  it("focuses the confirmation field, closes on Escape and puts focus back on the button", () => {
+    renderDeletion();
+    fireEvent.click(screen.getByRole("button", { name: "Delete my account" }));
+
+    const field = screen.getByLabelText(/to confirm/);
+    expect(field).toHaveFocus();
+    fireEvent.keyDown(field, { key: "Escape" });
+
+    expect(screen.queryByRole("group", { name: "Delete account" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete my account" })).toHaveFocus();
+  });
 });

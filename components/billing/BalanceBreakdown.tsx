@@ -13,7 +13,7 @@ import {
   Refresh as RefreshIcon,
   Info as InfoIcon,
 } from "@mui/icons-material";
-import { formatCurrency } from "@/lib/formatters";
+import { formatCredit } from "@/lib/formatters";
 
 interface BalanceBreakdownProps {
   /**
@@ -115,7 +115,7 @@ export const BalanceBreakdown: React.FC<BalanceBreakdownProps> = ({
           fontWeight={700}
           sx={{ letterSpacing: "-0.02em", mt: 0.5 }}
         >
-          {formatCurrency(totalBalanceCents)}
+          {formatCredit(totalBalanceCents)}
         </Typography>
       </Box>
 
@@ -158,7 +158,7 @@ export const BalanceBreakdown: React.FC<BalanceBreakdownProps> = ({
               fontWeight={700}
               color={hasSubscriptionCredits ? "info.dark" : "text.secondary"}
             >
-              {formatCurrency(subscriptionBalanceCents)}
+              {formatCredit(subscriptionBalanceCents)}
             </Typography>
           </Box>
         </Box>
@@ -204,7 +204,7 @@ export const BalanceBreakdown: React.FC<BalanceBreakdownProps> = ({
               fontWeight={700}
               color={hasPurchasedCredits ? "success.dark" : "text.secondary"}
             >
-              {formatCurrency(purchasedBalanceCents)}
+              {formatCredit(purchasedBalanceCents)}
             </Typography>
           </Box>
         </Box>

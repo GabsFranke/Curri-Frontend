@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Button, Alert } from '@mui/material';
 import DownloadIcon from '@mui/icons-material/Download';
 import { useApiClient } from '@/hooks/useApiClient';
-import { SettingRow } from './SettingsSection';
+import { SettingRow } from '@/components/ui/SettingsSection';
 
 export default function DataExport() {
   const { exportUserData } = useApiClient();

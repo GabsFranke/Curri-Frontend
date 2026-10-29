@@ -60,7 +60,8 @@ export type TransactionType =
   | 'DEDUCTION'
   | 'REFUND'
   | 'SUBSCRIPTION_CREDIT'
-  | 'ADJUSTMENT';
+  | 'ADJUSTMENT'
+  | 'PROMOTIONAL_CREDIT';
 
 /**
  * Transaction category for filtering

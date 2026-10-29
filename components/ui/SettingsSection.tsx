@@ -53,41 +53,6 @@ export default function SettingsSection({ id, title, description, actions, child
   );
 }
 
-export interface InlineConfirmProps {
-  /** The question it asks, as its accessible name: "Cancel Subscription?". */
-  label: string;
-  /** What will happen. */
-  children: ReactNode;
-  /** The action, then the way out. */
-  actions: ReactNode;
-  /** A destructive action gets the error tint. */
-  tone?: "default" | "error";
-}
-
-/** A confirmation in place of a dialog: what will happen, then the action and the way out. */
-export function InlineConfirm({ label, children, actions, tone = "default" }: InlineConfirmProps) {
-  return (
-    <Box
-      role="group"
-      aria-label={label}
-      sx={(theme) => ({
-        display: "flex",
-        flexDirection: "column",
-        gap: 1.5,
-        p: 2,
-        minWidth: 0,
-        borderRadius: `${theme.tokens.radius.md}px`,
-        border: 1,
-        borderColor: tone === "error" ? theme.palette.error.line : "divider",
-        bgcolor: tone === "error" ? theme.palette.error.soft : "background.default",
-      })}
-    >
-      {children}
-      <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>{actions}</Box>
-    </Box>
-  );
-}
-
 export interface SettingRowProps {
   title: ReactNode;
   description?: ReactNode;

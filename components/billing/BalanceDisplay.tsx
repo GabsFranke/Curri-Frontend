@@ -15,8 +15,7 @@ import type {
   Subscription,
   SubscriptionTierConfig,
 } from "@/types/billing.types";
-import { formatCurrency, formatShortDate } from "@/lib/formatters";
-import { formatCredit } from "@/components/dashboard/shell/shellRoutes";
+import { formatCredit, formatCurrency, formatShortDate } from "@/lib/formatters";
 
 interface BalanceDisplayProps {
   /**

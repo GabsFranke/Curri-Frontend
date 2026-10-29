@@ -8,7 +8,7 @@ import {
   Error as ErrorIcon,
 } from "@mui/icons-material";
 import type { Subscription } from "@/types/billing.types";
-import { formatShortDate } from "@/lib/formatters";
+import { formatCredit, formatShortDate } from "@/lib/formatters";
 
 interface PaymentStatusAlertsProps {
   /**
@@ -119,7 +119,6 @@ export const PaymentStatusAlerts: React.FC<PaymentStatusAlertsProps> = ({
         Your subscription will end on{" "}
         {formatShortDate(subscription.current_period_end)} (
         {daysUntilEnd > 0 ? `${daysUntilEnd} days remaining` : "ending today"}).
-        You&apos;ll retain access until then.
       </Alert>
     );
   }
@@ -139,7 +138,7 @@ export const PaymentStatusAlerts: React.FC<PaymentStatusAlertsProps> = ({
         sx={{ mb: 1.5 }}
       >
         <AlertTitle sx={{ fontWeight: 700 }}>Low Balance</AlertTitle>
-        Your balance is running low (${(balanceCents / 100).toFixed(2)}).
+        Your balance is running low ({formatCredit(balanceCents)}).
         Consider purchasing more credits to avoid service interruption.
       </Alert>
     );

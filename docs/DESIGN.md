@@ -64,6 +64,8 @@ Use Typography variants (`h3` for a page title, `h6` for a panel title, `body2` 
 | `RequirementChip` | One job requirement marked met, partial or missing, with an optional note |
 | `StatusDot` | A status in a meta row: Draft, Ready, Finalized, Archived, and the application stages |
 | `EmptyState` | A list or panel with nothing in it: icon, title, one sentence, one action |
+| `SettingsSection`, `SettingRow` | A panel of the Settings and Billing pages (title, one sentence, its controls) and one setting inside it, its control on the right |
+| `InlineConfirm` | A confirm in place of a dialog, under the control that opened it: focuses its first field or action, closes on Escape, puts focus back on that control and announces changes politely |
 
 ## Page patterns
 

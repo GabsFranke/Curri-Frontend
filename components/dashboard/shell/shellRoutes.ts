@@ -80,7 +80,3 @@ export function getShellRoute(pathname: string): ShellRoute {
   }
   return { key: pathname, section: null, isWorkspace: false, entityId: null };
 }
-
-/** Credit as dollars and cents, like `$4.82`. */
-export const formatCredit = (cents: number): string =>
-  (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });

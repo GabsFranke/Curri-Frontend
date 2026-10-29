@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -11,10 +11,10 @@ import RefreshIcon from "@mui/icons-material/Refresh";
 import WarningIcon from "@mui/icons-material/WarningAmber";
 import type { Theme } from "@mui/material/styles";
 import type { Subscription, SubscriptionStatus, SubscriptionTierConfig } from "@/types/billing.types";
-import { formatShortDate } from "@/lib/formatters";
+import { formatCredit, formatShortDate } from "@/lib/formatters";
 import logger from "@/lib/logger";
-import { formatCredit } from "@/components/dashboard/shell/shellRoutes";
-import SettingsSection, { InlineConfirm } from "@/components/dashboard/settings/SettingsSection";
+import SettingsSection from "@/components/ui/SettingsSection";
+import InlineConfirm from "@/components/ui/InlineConfirm";
 import { useBillingStore } from "@/store/billingStore";
 import { useBillingActions } from "@/hooks/useBillingActions";
 import { useSnackbar } from "@/hooks/useSnackbar";
@@ -102,6 +102,7 @@ export function BalancePanel({
   const { cancelSubscription, reactivateSubscription, getManagementUrl, isLoading: isActionLoading } = useBillingActions();
   const { showSnackbar } = useSnackbar();
   const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const cancelButtonRef = useRef<HTMLButtonElement>(null);
 
   const handleCancel = async () => {
     try {
@@ -167,7 +168,7 @@ export function BalancePanel({
         </Typography>
         {isLowBalance && (
           <Tooltip title="Low balance">
-            <WarningIcon aria-label="Low balance" sx={{ color: "warning.text" }} />
+            <WarningIcon titleAccess="Low balance" sx={{ color: "warning.text" }} />
           </Tooltip>
         )}
       </Box>
@@ -193,9 +194,11 @@ export function BalancePanel({
         </Box>
 
         {!subscription ? (
-          <Typography variant="body2" color="text.secondary">
-            {tierConfig?.description || "Purchase credits or subscribe to unlock premium features"}
-          </Typography>
+          tierConfig?.description && (
+            <Typography variant="body2" color="text.secondary">
+              {tierConfig.description}
+            </Typography>
+          )
         ) : (
           <Box sx={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
             <Figure label="Monthly credits" value={formatCredit(tierConfig?.monthlyCreditsCents ?? 0)} />
@@ -231,7 +234,13 @@ export function BalancePanel({
               </Button>
             )}
             {canCancel && (
-              <Button variant="outlined" size="small" color="error" onClick={() => setConfirmingCancel(true)}>
+              <Button
+                ref={cancelButtonRef}
+                variant="outlined"
+                size="small"
+                color="error"
+                onClick={() => setConfirmingCancel(true)}
+              >
                 Cancel plan
               </Button>
             )}
@@ -242,6 +251,8 @@ export function BalancePanel({
           <InlineConfirm
             label="Cancel subscription?"
             tone="error"
+            onClose={() => !isActionLoading && setConfirmingCancel(false)}
+            returnFocusRef={cancelButtonRef}
             actions={
               <>
                 <Button variant="outlined" size="small" color="error" onClick={handleCancel} disabled={isActionLoading}>
@@ -254,8 +265,7 @@ export function BalancePanel({
             }
           >
             <Typography variant="body2">
-              Are you sure you want to cancel your subscription? You will continue to have access until the end of
-              your current billing period, and you will retain your remaining balance.
+              Are you sure you want to cancel your subscription? You will retain your remaining balance.
             </Typography>
           </InlineConfirm>
         )}

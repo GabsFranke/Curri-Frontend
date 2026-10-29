@@ -3,7 +3,7 @@
 import React from "react";
 import { Box, Switch, Typography } from "@mui/material";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
-import { SettingRow } from "./SettingsSection";
+import { SettingRow } from "@/components/ui/SettingsSection";
 
 const FEATURES = [
   "Compare any two profile versions",

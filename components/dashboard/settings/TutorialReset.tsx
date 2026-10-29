@@ -4,7 +4,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Button, Typography, Alert } from "@mui/material";
 import { RestartAlt as RestartIcon } from "@mui/icons-material";
 import { useTutorialStore } from "@/store/tutorial/tutorialStore";
-import { InlineConfirm, SettingRow } from "./SettingsSection";
+import { SettingRow } from "@/components/ui/SettingsSection";
+import InlineConfirm from "@/components/ui/InlineConfirm";
 
 /** Which confirmation is open under the row. */
 type Confirming = "tour" | "reset" | null;
@@ -15,6 +16,8 @@ const TutorialReset = () => {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tourButtonRef = useRef<HTMLButtonElement>(null);
+  const resetButtonRef = useRef<HTMLButtonElement>(null);
 
   const { resetTutorial, startTour, currentStep } = useTutorialStore();
 
@@ -26,6 +29,9 @@ const TutorialReset = () => {
   );
 
   const open = (which: Exclude<Confirming, null>) => {
+    // A reset's pending close would otherwise close the confirmation opened now.
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    closeTimer.current = null;
     setConfirming(which);
     setError(null);
     setSuccess(false);
@@ -81,6 +87,7 @@ const TutorialReset = () => {
       control={
         <>
           <Button
+            ref={tourButtonRef}
             variant="outlined"
             startIcon={<RestartIcon />}
             onClick={() => open("tour")}
@@ -90,6 +97,7 @@ const TutorialReset = () => {
             Restart tour
           </Button>
           <Button
+            ref={resetButtonRef}
             variant="outlined"
             startIcon={<RestartIcon />}
             onClick={() => open("reset")}
@@ -104,6 +112,8 @@ const TutorialReset = () => {
       {confirming === "tour" && (
         <InlineConfirm
           label="Restart interactive tour?"
+          onClose={close}
+          returnFocusRef={tourButtonRef}
           actions={
             <>
               <Button onClick={handleRestartTour} variant="outlined" size="small" startIcon={<RestartIcon />}>
@@ -127,6 +137,8 @@ const TutorialReset = () => {
       {confirming === "reset" && (
         <InlineConfirm
           label="Reset tutorial?"
+          onClose={() => !isResetting && close()}
+          returnFocusRef={resetButtonRef}
           actions={
             <>
               <Button

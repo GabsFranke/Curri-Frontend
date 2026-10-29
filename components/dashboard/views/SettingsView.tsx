@@ -4,7 +4,7 @@ import React from "react";
 import Box from "@mui/material/Box";
 import PageHeader from "@/components/ui/PageHeader";
 import Page from "@/components/ui/patterns/Page";
-import SettingsSection from "../settings/SettingsSection";
+import SettingsSection from "@/components/ui/SettingsSection";
 import ThemePicker from "../settings/ThemePicker";
 import ModelChoice from "../settings/ModelChoice";
 import AdvancedModeToggle from "../settings/AdvancedModeToggle";

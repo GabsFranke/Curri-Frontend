@@ -2,7 +2,7 @@ import React from 'react';
 import { Box, Typography, Button, useTheme, useMediaQuery } from '@mui/material';
 import AccountBalanceWalletIcon from '@mui/icons-material/AccountBalanceWallet';
 import { useRouter } from 'next/navigation';
-import { formatCurrency } from '@/lib/formatters';
+import { formatCredit } from '@/lib/formatters';
 
 interface CreditCheckStepProps {
   creditBalance: number;
@@ -69,7 +69,7 @@ const CreditCheckStep: React.FC<CreditCheckStepProps> = ({
         }}
       >
         {hasCredits 
-          ? `You have ${formatCurrency(creditBalance)} available for AI-powered CV creation and PDF generation. Need more? You can add credits anytime.`
+          ? `You have ${formatCredit(creditBalance)} available for AI-powered CV creation and PDF generation. Need more? You can add credits anytime.`
           : "Credits power your AI assistant and PDF generation. Get started with our flexible pricing plans."
         }
       </Typography>
@@ -86,7 +86,7 @@ const CreditCheckStep: React.FC<CreditCheckStepProps> = ({
           }}
         >
           <Typography variant="body2" color="success.main" sx={{ fontWeight: 500 }}>
-            ✓ {formatCurrency(creditBalance)} available
+            ✓ {formatCredit(creditBalance)} available
           </Typography>
         </Box>
       ) : null}

@@ -12,7 +12,7 @@ import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import AccountBalanceWalletIcon from "@mui/icons-material/AccountBalanceWallet";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
 import { SxProps, Theme, useTheme } from "@mui/material/styles";
-import { formatCredit } from "@/components/dashboard/shell/shellRoutes";
+import { formatCredit } from "@/lib/formatters";
 import { useBillingStore } from "@/store/billingStore";
 
 interface CompactBalanceDisplayProps {

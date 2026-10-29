@@ -69,7 +69,16 @@ describe("BalancePanel", () => {
     expect(screen.getByTestId("billing-balance")).toHaveTextContent("$14.82");
     expect(screen.getByText("$3.00")).toBeInTheDocument();
     expect(screen.getByText("$11.82")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Low balance")).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Low balance" })).not.toBeInTheDocument();
+  });
+
+  it("rounds the balance down, and shows one under a cent as <$0.01", () => {
+    const { unmount } = renderPanel({ balanceCents: 999.8086 });
+    expect(screen.getByTestId("billing-balance")).toHaveTextContent("$9.99");
+    unmount();
+
+    renderPanel({ balanceCents: 0.5 });
+    expect(screen.getByTestId("billing-balance")).toHaveTextContent("<$0.01");
   });
 
   it("shows the free plan with its description", () => {
@@ -80,10 +89,17 @@ describe("BalancePanel", () => {
     expect(screen.queryByRole("button", { name: "Cancel plan" })).not.toBeInTheDocument();
   });
 
+  it("says nothing of locked features when the free plan has no description", () => {
+    renderPanel({ tierConfig: null });
+
+    expect(screen.getByText("Free plan")).toBeInTheDocument();
+    expect(screen.queryByText(/unlock/i)).not.toBeInTheDocument();
+  });
+
   it("warns under the low balance threshold", () => {
     renderPanel({ balanceCents: 300 });
 
-    expect(screen.getByLabelText("Low balance")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Low balance" })).toBeInTheDocument();
   });
 
   it("refreshes from the refresh button", () => {
@@ -131,7 +147,19 @@ describe("BalancePanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Keep subscription" }));
 
     expect(cancelSubscription).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Cancel plan" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel plan" })).toHaveFocus();
+  });
+
+  it("closes the confirmation on Escape", () => {
+    renderPanel({ subscription: subscription(), tierConfig: TIER });
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel plan" }));
+    const confirm = screen.getByRole("group", { name: "Cancel subscription?" });
+    expect(within(confirm).getByRole("button", { name: "Cancel subscription" })).toHaveFocus();
+    fireEvent.keyDown(confirm, { key: "Escape" });
+
+    expect(confirm).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel plan" })).toHaveFocus();
   });
 
   it("offers to reactivate a plan that ends at the period end", async () => {

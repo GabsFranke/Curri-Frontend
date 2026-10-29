@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Box,
   Button,
@@ -10,7 +10,8 @@ import {
 } from '@mui/material';
 import DeleteForeverIcon from '@mui/icons-material/DeleteForever';
 import { useApiClient } from '@/hooks/useApiClient';
-import { InlineConfirm, SettingRow } from './SettingsSection';
+import { SettingRow } from '@/components/ui/SettingsSection';
+import InlineConfirm from '@/components/ui/InlineConfirm';
 
 export default function AccountDeletion() {
   const { deleteUserAccount } = useApiClient();
@@ -18,6 +19,7 @@ export default function AccountDeletion() {
   const [confirmText, setConfirmText] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const handleOpen = () => setOpen(true);
   const handleClose = () => {
@@ -54,6 +56,7 @@ export default function AccountDeletion() {
       control={
         !open && (
           <Button
+            ref={triggerRef}
             variant="outlined"
             color="error"
             size="small"
@@ -69,6 +72,8 @@ export default function AccountDeletion() {
         <InlineConfirm
           label="Delete account"
           tone="error"
+          onClose={() => !loading && handleClose()}
+          returnFocusRef={triggerRef}
           actions={
             <>
               <Button

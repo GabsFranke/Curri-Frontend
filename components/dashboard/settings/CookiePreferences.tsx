@@ -9,7 +9,7 @@ import {
   Alert,
 } from '@mui/material';
 import CookieIcon from '@mui/icons-material/Cookie';
-import { SettingRow } from './SettingsSection';
+import { SettingRow } from '@/components/ui/SettingsSection';
 
 interface CookiePreferences {
   necessary: boolean;

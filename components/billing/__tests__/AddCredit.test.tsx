@@ -7,14 +7,20 @@ import { AddCredit, type AddCreditProps } from "../AddCredit";
 
 const subscribeToPlan = jest.fn();
 const purchaseCredits = jest.fn();
+const fetchBalance = jest.fn();
+const fetchSubscription = jest.fn();
+const mutate = jest.fn();
 const billingState: { subscription: Subscription | null } = { subscription: null };
 const listeners: Record<string, (data?: unknown) => void> = {};
 
 jest.mock("@/store/billingStore", () => ({
   useBillingStore: Object.assign(
     (selector: (state: typeof billingState) => unknown) => selector(billingState),
-    { getState: () => ({ fetchBalance: jest.fn(), fetchSubscription: jest.fn() }) }
+    { getState: () => ({ fetchBalance, fetchSubscription }) }
   ),
+}));
+jest.mock("swr", () => ({
+  mutate: (...args: unknown[]) => mutate(...args),
 }));
 jest.mock("@/hooks/useBillingActions", () => ({
   useBillingActions: () => ({ subscribeToPlan, purchaseCredits, isLoading: false }),
@@ -48,6 +54,7 @@ const renderAddCredit = (props: AddCreditProps = {}) =>
 describe("AddCredit", () => {
   beforeEach(() => {
     billingState.subscription = null;
+    jest.clearAllMocks();
   });
 
   it("shows each plan's price, credits and bonus in dollars and cents", () => {
@@ -104,21 +111,40 @@ describe("AddCredit", () => {
     await waitFor(() => expect(onPurchaseError).toHaveBeenCalledWith(new Error("Checkout unavailable")));
   });
 
-  it("reports the checkout's success and errors", async () => {
-    jest.useFakeTimers();
-    const onPurchaseSuccess = jest.fn();
+  it("reports the checkout's errors", () => {
     const onPurchaseError = jest.fn();
-    renderAddCredit({ onPurchaseSuccess, onPurchaseError });
+    renderAddCredit({ onPurchaseError });
 
     act(() => listeners["Checkout.Error"]({ message: "Card declined" }));
-    expect(onPurchaseError).toHaveBeenCalledWith(new Error("Checkout failed: Card declined"));
 
-    await act(async () => {
-      listeners["Checkout.Success"]();
-      // The balance and lists refresh after the webhook has had time to land.
-      await jest.runOnlyPendingTimersAsync();
-    });
-    expect(onPurchaseSuccess).toHaveBeenCalledTimes(1);
-    jest.useRealTimers();
+    expect(onPurchaseError).toHaveBeenCalledWith(new Error("Checkout failed: Card declined"));
+  });
+
+  it("reports a checkout's success, then refreshes the balance, the plan and every list once the webhook has landed", async () => {
+    jest.useFakeTimers();
+    try {
+      fetchBalance.mockResolvedValue(undefined);
+      fetchSubscription.mockResolvedValue(undefined);
+      const onPurchaseSuccess = jest.fn();
+      renderAddCredit({ onPurchaseSuccess });
+
+      await act(async () => {
+        listeners["Checkout.Success"]();
+      });
+      expect(onPurchaseSuccess).toHaveBeenCalledTimes(1);
+      expect(fetchBalance).not.toHaveBeenCalled();
+
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(2000);
+      });
+      expect(fetchBalance).toHaveBeenCalledTimes(1);
+      expect(fetchSubscription).toHaveBeenCalledTimes(1);
+      expect(mutate).toHaveBeenCalledTimes(1);
+      // Every SWR key, the transactions included.
+      const matchesKey = mutate.mock.calls[0][0] as (key: unknown) => boolean;
+      expect(matchesKey("transactions")).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

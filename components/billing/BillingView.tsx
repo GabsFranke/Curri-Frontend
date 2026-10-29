@@ -51,7 +51,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
   } = useBillingStore();
 
   const { getManagementUrl, isLoading: isActionLoading } = useBillingActions();
-  const { getModelById } = useModelConfig();
+  const { models } = useModelConfig();
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -223,7 +223,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
             rowsPerPage={rowsPerPage}
             onPageChange={handlePageChange}
             onRowsPerPageChange={handleRowsPerPageChange}
-            getModelName={(modelId) => getModelById(modelId)?.name}
+            models={models}
           />
         </Box>
       </Box>

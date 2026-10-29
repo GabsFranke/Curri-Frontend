@@ -30,6 +30,18 @@ export const formatCurrency = (
 };
 
 /**
+ * A balance in dollars and cents, like `$4.82`: rounded down to the cent,
+ * never up, and "<$0.01" when it is above zero but under a cent.
+ * @param cents - Balance in cents (may include fractional cents up to 4 decimal places)
+ */
+export const formatCredit = (cents: number): string => {
+  // To the backend's four decimals first, so float noise (482.99999) never drops a whole cent.
+  const exact = Math.round(cents * 10000) / 10000;
+  if (exact > 0 && exact < 1) return "<$0.01";
+  return (Math.floor(exact) / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
+};
+
+/**
  * Formats amount in cents to USD currency string without $ symbol
  * @param amountCents - Amount in cents
  * @returns Formatted number string (e.g., "10.50")

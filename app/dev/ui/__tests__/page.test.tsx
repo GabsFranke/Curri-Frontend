@@ -33,12 +33,15 @@ describe("DevUiGallery", () => {
     );
 
     expect(screen.getByRole("heading", { level: 1, name: "Curri UI" })).toBeInTheDocument();
-    for (const section of ["Tokens", "PageHeader", "Toolbar", "EmptyState", "CollectionLayout", "WorkspaceLayout and Inspector", "DocumentLayout", "FlowLayout"]) {
+    for (const section of ["Tokens", "PageHeader", "Toolbar", "EmptyState", "SettingsSection, SettingRow, InlineConfirm", "CollectionLayout", "WorkspaceLayout and Inspector", "DocumentLayout", "FlowLayout"]) {
       expect(screen.getByRole("heading", { name: section })).toBeInTheDocument();
     }
     expect(screen.getAllByRole("img", { name: "86% Strong match" }).length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Frontend Developer" }));
     expect(screen.getByRole("region", { name: "Bulk actions" })).toHaveTextContent("1 selected");
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete my account" }));
+    expect(screen.getByRole("group", { name: "Delete account" })).toBeInTheDocument();
   });
 });

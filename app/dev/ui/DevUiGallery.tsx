@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import MenuItem from "@mui/material/MenuItem";
@@ -16,11 +16,13 @@ import AddToChatButton from "@/components/ui/AddToChatButton";
 import EmptyState from "@/components/ui/EmptyState";
 import EntityCard from "@/components/ui/EntityCard";
 import EntityMenu from "@/components/ui/EntityMenu";
+import InlineConfirm from "@/components/ui/InlineConfirm";
 import InlineEditable from "@/components/ui/InlineEditable";
 import Inspector, { InspectorGroup } from "@/components/ui/Inspector";
 import MatchRing from "@/components/ui/MatchRing";
 import PageHeader from "@/components/ui/PageHeader";
 import RequirementChip, { type RequirementStatus } from "@/components/ui/RequirementChip";
+import SettingsSection, { SettingRow } from "@/components/ui/SettingsSection";
 import StatusDot, { type EntityStatus } from "@/components/ui/StatusDot";
 import Suggestion from "@/components/ui/Suggestion";
 import Toolbar from "@/components/ui/Toolbar";
@@ -145,6 +147,59 @@ function CvCard({ cv, selected, onSelectedChange }: { cv: SampleCv; selected?: b
       }
       tags={cv.tags}
     />
+  );
+}
+
+/** A Settings panel: two rows, the second confirming in place. */
+function SettingsSample() {
+  const [confirming, setConfirming] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  return (
+    <SettingsSection id="dev-ui-privacy" title="Privacy and data" description="Manage your personal data and account.">
+      <Box>
+        <SettingRow
+          title="Export your data"
+          description="Download all your data including profile, CVs, and chat history in JSON format (GDPR compliance)."
+          control={
+            <Button variant="outlined" size="small">
+              Export data
+            </Button>
+          }
+        />
+        <SettingRow
+          title="Delete account"
+          description="Permanently delete your account and all associated data. This action cannot be undone."
+          control={
+            !confirming && (
+              <Button ref={triggerRef} variant="outlined" color="error" size="small" onClick={() => setConfirming(true)}>
+                Delete my account
+              </Button>
+            )
+          }
+        >
+          {confirming && (
+            <InlineConfirm
+              label="Delete account"
+              tone="error"
+              onClose={() => setConfirming(false)}
+              returnFocusRef={triggerRef}
+              actions={
+                <>
+                  <Button color="error" variant="outlined" size="small" onClick={() => setConfirming(false)}>
+                    Delete account
+                  </Button>
+                  <Button size="small" onClick={() => setConfirming(false)}>
+                    Cancel
+                  </Button>
+                </>
+              }
+            >
+              <Typography variant="body2">This action is permanent and cannot be undone!</Typography>
+            </InlineConfirm>
+          )}
+        </SettingRow>
+      </Box>
+    </SettingsSection>
   );
 }
 
@@ -310,6 +365,10 @@ export default function DevUiGallery() {
             action={{ label: "New CV", onClick: () => undefined }}
           />
         </Frame>
+      </Section>
+
+      <Section title="SettingsSection, SettingRow, InlineConfirm">
+        <SettingsSample />
       </Section>
 
       <Section title="CollectionLayout">
