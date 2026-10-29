@@ -79,6 +79,8 @@ export interface JobCardProps {
    * of the card under `overlay`.
    */
   header?: React.ReactNode;
+  /** The title's element: `h3` by default; a repeated copy of a card (a marquee's loop) uses a non-heading one. */
+  titleComponent?: React.ElementType;
   sx?: SxProps<Theme>;
 }
 
@@ -155,6 +157,7 @@ export default function JobCard({
   now,
   overlay,
   header,
+  titleComponent = "h3",
   sx,
 }: JobCardProps) {
   const titleId = useId();
@@ -235,7 +238,7 @@ export default function JobCard({
             <Box sx={{ minWidth: 0 }}>
               <Typography
                 id={titleId}
-                component="h3"
+                component={titleComponent}
                 variant="subtitle1"
                 sx={{ fontWeight: 600, lineHeight: 1.3, overflowWrap: "anywhere" }}
               >

@@ -36,7 +36,7 @@ describe("HomePageClient", () => {
     expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
     for (const name of [
       "From your old CV to a sent application.",
-      "368,000 open jobs, updated daily.",
+      "368,000 open jobs.",
       "Pay for the CVs you make.",
       "Questions people ask first.",
       "Your next application, tailored.",
