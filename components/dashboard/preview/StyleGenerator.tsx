@@ -3,7 +3,7 @@ import { StyleVariables } from "@/types/style.types";
 import type { DesignTokens } from "@/styles/tokens";
 
 /** The gap between two sheets while page breaks show, in CSS px of the page. */
-export const PAGE_GAP_PX = 28;
+export const PAGE_GAP_PX = 60;
 
 /** What the page's sheets and overlays take from the app's theme. */
 export interface PageTheme {

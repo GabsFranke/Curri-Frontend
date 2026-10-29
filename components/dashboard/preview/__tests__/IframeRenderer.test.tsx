@@ -49,7 +49,7 @@ describe("IframeRenderer", () => {
       const theme = createAppTheme();
 
       let styles = lastStyles(postMessage);
-      expect(styles["page-break-styles"]).toContain("--curri-page-gap: 28px;");
+      expect(styles["page-break-styles"]).toContain("--curri-page-gap: 60px;");
       expect(styles["page-break-styles"]).toContain(`--curri-paper: ${theme.tokens.paper.bg};`);
       expect(styles["page-break-styles"]).toContain(`--curri-hover: ${theme.tokens.paper.hover};`);
       expect(styles["page-break-styles"]).toContain(`--curri-accent: ${theme.palette.primary.main};`);
