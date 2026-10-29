@@ -146,7 +146,17 @@ describe("DocumentLayout", () => {
       delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
     });
 
-    it("scrolls smoothly to the section, focuses it, puts it in the address and lights its heading for a moment", () => {
+    /** Scroll events from the page while it scrolls for this long, then its scroll end. */
+    const scrollFor = (ms: number) => {
+      for (let at = 0; at < ms; at += 50) {
+        act(() => {
+          document.dispatchEvent(new Event("scroll"));
+          jest.advanceTimersByTime(50);
+        });
+      }
+    };
+
+    it("scrolls smoothly to the section, focuses it, puts it in the address and lights its heading once there", () => {
       renderDocument();
 
       const link = screen.getByRole("link", { name: "Skills" });
@@ -160,10 +170,47 @@ describe("DocumentLayout", () => {
       expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
       expect(skills).toHaveFocus();
       expect(window.location.hash).toBe("#skills");
-      expect(skills).toHaveAttribute("data-flash");
-
-      jest.advanceTimersByTime(1200);
       expect(skills).not.toHaveAttribute("data-flash");
+
+      act(() => {
+        document.body.dispatchEvent(new Event("scrollend"));
+      });
+      expect(skills).toHaveAttribute("data-flash");
+      act(() => {
+        jest.advanceTimersByTime(1200);
+      });
+      expect(skills).not.toHaveAttribute("data-flash");
+    });
+
+    it("lights the heading when a long scroll ends, even in a browser without scroll end events", () => {
+      renderDocument();
+
+      fireEvent.click(screen.getByRole("link", { name: "Skills" }));
+      const skills = screen.getByRole("region", { name: "skills" });
+      scrollFor(2000);
+      expect(skills).not.toHaveAttribute("data-flash");
+      expect(screen.getByRole("link", { name: "Skills" })).toHaveAttribute("aria-current", "location");
+
+      // No scroll event for a moment: the scroll is over.
+      act(() => {
+        jest.advanceTimersByTime(150);
+      });
+      expect(skills).toHaveAttribute("data-flash");
+      act(() => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(skills).toHaveAttribute("data-flash");
+    });
+
+    it("lights the heading at once when the section is already in place and nothing scrolls", () => {
+      renderDocument();
+
+      fireEvent.click(screen.getByRole("link", { name: "Experience" }));
+      act(() => {
+        jest.advanceTimersByTime(150);
+      });
+
+      expect(screen.getByRole("region", { name: "experience" })).toHaveAttribute("data-flash");
     });
 
     it("jumps without smooth scrolling when reduced motion is asked for", () => {
@@ -196,13 +243,20 @@ describe("DocumentLayout", () => {
       expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute("aria-current", "location");
     });
 
-    it("lets the marked link follow the page again after a second when no scroll end comes", () => {
+    it("lets the marked link follow the page again when a scroll stops with no scroll end, or after 3 seconds", () => {
       renderDocument();
 
       fireEvent.click(screen.getByRole("link", { name: "Skills" }));
+      scrollFor(500);
       act(() => {
-        jest.advanceTimersByTime(1000);
+        jest.advanceTimersByTime(150);
       });
+      placeSections({ experience: -400, projects: 100, skills: 600 });
+      act(() => observe());
+      expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute("aria-current", "location");
+
+      fireEvent.click(screen.getByRole("link", { name: "Skills" }));
+      scrollFor(3000);
       placeSections({ experience: -400, projects: 100, skills: 600 });
       act(() => observe());
 
@@ -215,6 +269,9 @@ describe("DocumentLayout", () => {
       fireEvent.change(screen.getByRole("combobox", { name: "Outline", hidden: true }), { target: { value: "projects" } });
 
       expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
+      act(() => {
+        document.body.dispatchEvent(new Event("scrollend"));
+      });
       expect(screen.getByRole("region", { name: "projects" })).toHaveAttribute("data-flash");
     });
 

@@ -19,15 +19,17 @@ export interface DocumentLayoutProps {
   outline: DocumentOutlineItem[];
   /**
    * The document's sections; each needs the id its outline link points to, and `tabIndex={-1}` so following the link
-   * focuses it. The element marked `data-section-heading` inside a section (its heading row) lights up when the section
-   * is followed from the outline.
+   * focuses it. The element marked `data-section-heading` inside a section (its heading row, or the top of a section
+   * shown without one) lights up when the section is followed from the outline.
    */
   children: ReactNode;
 }
 
-/** How long a section followed from the outline stays marked current while the page scrolls to it, at most. */
-const HOLD_MS = 1000;
-/** How long the followed section's heading row stays lit. */
+/** A scroll has ended once no scroll event comes for this long (or none starts), for browsers without `scrollend`. */
+const QUIET_MS = 150;
+/** How long a scroll to a followed section may take, at most, before it counts as ended. */
+const SETTLE_MS = 3000;
+/** How long the followed section's heading row stays lit, from the end of the scroll. */
 const FLASH_MS = 1200;
 
 const FLASH_SHADOW =
@@ -45,9 +47,37 @@ const prefersReducedMotion = () =>
   typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
+ * Calls `done` once the page's scroll ends: on `scrollend`, once no scroll
+ * event has come for a moment (or none started), or after SETTLE_MS at most.
+ * Returns a function that cancels it. `scroll` and `scrollend` do not bubble:
+ * caught on their way down, they come from whichever element scrolls the page.
+ */
+function afterScroll(done: () => void): () => void {
+  const finish = () => {
+    cancel();
+    done();
+  };
+  let quiet = window.setTimeout(finish, QUIET_MS);
+  const onScroll = () => {
+    window.clearTimeout(quiet);
+    quiet = window.setTimeout(finish, QUIET_MS);
+  };
+  const cap = window.setTimeout(finish, SETTLE_MS);
+  const cancel = () => {
+    window.clearTimeout(quiet);
+    window.clearTimeout(cap);
+    document.removeEventListener("scroll", onScroll, true);
+    document.removeEventListener("scrollend", finish, true);
+  };
+  document.addEventListener("scroll", onScroll, true);
+  document.addEventListener("scrollend", finish, true);
+  return cancel;
+}
+
+/**
  * The section in view: the last one whose top has scrolled past the top third
  * of the screen. `hold` marks a section current until the scroll to it ends
- * (or a second passes), so the sections passed on the way do not flicker by.
+ * (see {@link afterScroll}), so the sections passed on the way do not flicker by.
  */
 function useCurrentSection(ids: string[]) {
   const [current, setCurrent] = useState<string | undefined>(ids[0]);
@@ -80,16 +110,15 @@ function useCurrentSection(ids: string[]) {
     releaseRef.current?.();
     setCurrent(id);
     heldRef.current = true;
-    // `scrollend` does not bubble: caught on its way down, it comes from whichever element scrolls the page.
-    const release = () => {
+    const cancel = afterScroll(() => {
       heldRef.current = false;
-      window.clearTimeout(timer);
-      document.removeEventListener("scrollend", release, true);
+      releaseRef.current = null;
+    });
+    releaseRef.current = () => {
+      cancel();
+      heldRef.current = false;
       releaseRef.current = null;
     };
-    const timer = window.setTimeout(release, HOLD_MS);
-    document.addEventListener("scrollend", release, true);
-    releaseRef.current = release;
   }, []);
 
   return [current, hold] as const;
@@ -99,35 +128,25 @@ function useCurrentSection(ids: string[]) {
  * A long page read and edited in place (the profile): a sticky outline on the
  * left and one document column up to 820px. The outline marks the section in
  * view. Following a link (or choosing in the select) scrolls smoothly to the
- * section, focuses it and briefly lights its heading row, and the link stays
- * marked while the page scrolls there. Below 1000px of container width the
+ * section and focuses it, the link stays marked while the page scrolls there,
+ * and the section's heading row lights briefly once the scroll ends. Below 1000px of container width the
  * outline becomes a select above the document, which takes the full width.
  */
 export default function DocumentLayout({ header, outline, children }: DocumentLayoutProps) {
   const [current, hold] = useCurrentSection(outline.map((item) => item.id));
   const flashRef = useRef<{ section: HTMLElement; timer: number } | null>(null);
+  // Cancels the wait for the scroll's end that starts the light.
+  const pendingRef = useRef<(() => void) | null>(null);
 
   useEffect(
     () => () => {
+      pendingRef.current?.();
       if (flashRef.current) window.clearTimeout(flashRef.current.timer);
     },
     []
   );
 
-  const go = (id: string) => {
-    const section = document.getElementById(id);
-    if (!section) return;
-    hold(id);
-    section.scrollIntoView?.({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
-    section.focus({ preventScroll: true });
-    window.history.replaceState(window.history.state, "", `#${id}`);
-    // Following again before the light fades starts it over (the reflow restarts the animation).
-    const previous = flashRef.current;
-    if (previous) {
-      window.clearTimeout(previous.timer);
-      previous.section.removeAttribute("data-flash");
-      void section.offsetWidth;
-    }
+  const lightUp = (section: HTMLElement) => {
     section.setAttribute("data-flash", "");
     flashRef.current = {
       section,
@@ -136,6 +155,29 @@ export default function DocumentLayout({ header, outline, children }: DocumentLa
         flashRef.current = null;
       }, FLASH_MS),
     };
+  };
+
+  const go = (id: string) => {
+    const section = document.getElementById(id);
+    if (!section) return;
+    hold(id);
+    section.scrollIntoView?.({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+    section.focus({ preventScroll: true });
+    window.history.replaceState(window.history.state, "", `#${id}`);
+    // Following again before the light fades puts it out; the new one lights once its scroll ends, so a long scroll
+    // does not use it up on the way (the reflow restarts the animation on the same section).
+    pendingRef.current?.();
+    const previous = flashRef.current;
+    if (previous) {
+      window.clearTimeout(previous.timer);
+      previous.section.removeAttribute("data-flash");
+      flashRef.current = null;
+    }
+    pendingRef.current = afterScroll(() => {
+      pendingRef.current = null;
+      void section.offsetWidth;
+      lightUp(section);
+    });
   };
 
   const follow = (event: MouseEvent<HTMLAnchorElement>, id: string) => {
