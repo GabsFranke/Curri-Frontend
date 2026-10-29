@@ -40,6 +40,7 @@ describe("DevUiGallery", () => {
     // The public site's primitives.
     expect(screen.getByRole("heading", { level: 2, name: "Pricing Pay for the CVs you make." })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Questions people ask first." })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Estimate · first month" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Your next application, tailored." })).toBeInTheDocument();
 
     // The DocumentLayout sample's outline follows a link to its section.

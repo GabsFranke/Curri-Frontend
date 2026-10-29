@@ -3,7 +3,7 @@
 import type { KeyboardEvent } from "react";
 import Box from "@mui/material/Box";
 import { alpha } from "@mui/material/styles";
-import { focusRing } from "@/components/public";
+import { focusRing } from "./constants";
 
 export interface SegmentedOption<T extends string> {
   value: T;

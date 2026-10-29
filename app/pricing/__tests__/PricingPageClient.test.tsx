@@ -226,6 +226,22 @@ describe("PricingPageClient", () => {
     expect(screen.getByText(/about \$1\.56 per CV, \$1\.00 per profile import/)).toBeInTheDocument();
   });
 
+  it("estimates a first month under the plans with the page's model, linking up to the plans", () => {
+    renderPage();
+
+    const section = screen.getByRole("region", { name: "What will my CVs cost?" });
+    const estimate = within(section).getByRole("group", { name: "What will my CVs cost?" });
+    // One model control on the page: the estimate follows it.
+    expect(within(estimate).queryByRole("radiogroup")).not.toBeInTheDocument();
+    expect(within(estimate).getByText("6 CVs with GLM, covered by your $5 credit")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("radio", { name: "Claude Sonnet" }));
+
+    expect(within(estimate).getByText("6 CVs with Claude Sonnet, $5.36 past your $5 credit")).toBeInTheDocument();
+    expect(within(estimate).getByRole("link", { name: "See the plans" })).toHaveAttribute("href", "#plans");
+    expect(document.getElementById("plans")).toContainElement(card("Monthly"));
+  });
+
   it("renders the plans from the constants while billing config loads", () => {
     mockBillingLoaded = false;
 

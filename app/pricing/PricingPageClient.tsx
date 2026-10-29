@@ -9,6 +9,7 @@ import Typography from "@mui/material/Typography";
 import CheckIcon from "@mui/icons-material/Check";
 import { FAQStructuredData } from "@/components/common/StructuredData";
 import {
+  CostEstimate,
   CtaBand,
   DisplayTitle,
   FaqList,
@@ -17,13 +18,13 @@ import {
   PublicSection,
   SectionHead,
   START_FREE_HREF,
+  Segmented,
 } from "@/components/public";
 import { subscribeToLemonSqueezyEvent } from "@/lib/lemon-squeezy";
 import logger from "@/lib/logger";
 import { MODEL_PRICES, SIGNUP_CREDIT, formatMoney, type PricedModel } from "@/lib/pricing";
 import { FAQS, INCLUDED } from "./content";
 import PlanCards from "./PlanCards";
-import Segmented from "./Segmented";
 
 const MODEL_OPTIONS = (Object.keys(MODEL_PRICES) as PricedModel[]).map((key) => ({
   value: key,
@@ -149,6 +150,22 @@ export default function PricingPageClient() {
           isAuthLoading={isAuthLoading}
           onError={showError}
         />
+
+        <Box
+          component="section"
+          aria-labelledby="estimate-title"
+          sx={{ display: "flex", flexDirection: "column", gap: 2, mt: 7, maxWidth: 960, [NARROW]: { mt: 5 } }}
+        >
+          <Typography
+            id="estimate-title"
+            variant="h4"
+            component="h2"
+            sx={(theme) => ({ fontFamily: theme.tokens.font.display, fontWeight: 600, letterSpacing: "-0.02em" })}
+          >
+            What will my CVs cost?
+          </Typography>
+          <CostEstimate model={model} plansHref="#plans" labelledBy="estimate-title" />
+        </Box>
       </PublicSection>
 
       <PublicSection alt labelledBy="included-title">

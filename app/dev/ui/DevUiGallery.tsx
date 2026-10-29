@@ -33,7 +33,7 @@ import CollectionLayout from "@/components/ui/patterns/CollectionLayout";
 import DocumentLayout from "@/components/ui/patterns/DocumentLayout";
 import FlowLayout from "@/components/ui/patterns/FlowLayout";
 import WorkspaceLayout from "@/components/ui/patterns/WorkspaceLayout";
-import { CtaBand, DisplayTitle, Eyebrow, FaqList, Lede, Logo, LogoMark, PublicContainer, PublicSection, SectionHead } from "@/components/public";
+import { CostEstimate, CtaBand, DisplayTitle, Eyebrow, FaqList, Lede, Logo, LogoMark, PublicContainer, PublicSection, SectionHead } from "@/components/public";
 
 /* Sample data: Maya Patel, the demo user. */
 interface SampleCv {
@@ -405,7 +405,7 @@ export default function DevUiGallery() {
         <ControlRowsSample />
       </Section>
 
-      <Section title="Public site: PublicSection, SectionHead, DisplayTitle, Eyebrow, Lede, FaqList, CtaBand, Logo">
+      <Section title="Public site: PublicSection, SectionHead, DisplayTitle, Eyebrow, Lede, FaqList, CtaBand, Logo, Segmented, CostEstimate">
         <Frame>
           <PublicContainer sx={{ display: "flex", alignItems: "center", gap: 2, py: 2 }}>
             <Logo />
@@ -418,6 +418,9 @@ export default function DevUiGallery() {
                 Pay for the CVs you make.
               </DisplayTitle>
               <Lede>Every account gets every feature. You buy credits, and each CV uses some of them.</Lede>
+            </Box>
+            <Box sx={{ maxWidth: 440 }}>
+              <CostEstimate />
             </Box>
           </PublicSection>
           <PublicSection alt labelledBy="dev-ui-public-faq" sx={{ py: 4 }}>

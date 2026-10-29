@@ -5,13 +5,12 @@ import { useRouter } from "next/navigation";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
-import { NARROW, START_FREE_HREF } from "@/components/public";
+import { NARROW, START_FREE_HREF, Segmented } from "@/components/public";
 import { useBillingActions } from "@/hooks/useBillingActions";
 import { useBillingConfig } from "@/hooks/useBillingConfig";
 import { useBillingStore } from "@/store/billingStore";
 import { MONTHLY_PLAN, SIGNUP_CREDIT, TOP_UP_AMOUNTS, cvsFor, formatMoney, type PricedModel } from "@/lib/pricing";
 import logger from "@/lib/logger";
-import Segmented from "./Segmented";
 
 export interface PlanCardsProps {
   model: PricedModel;
@@ -128,6 +127,7 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
 
   return (
     <Box
+      id="plans"
       sx={{
         display: "grid",
         gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
