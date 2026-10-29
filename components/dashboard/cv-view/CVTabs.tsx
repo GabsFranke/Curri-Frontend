@@ -59,6 +59,9 @@ const CVTabs: React.FC = () => {
   // - false if neither (shouldn't happen)
   const currentTabValue = isGalleryView ? "gallery" : focusedCvId || false;
 
+  // A row with All CVs alone switches to nothing: it shows once a CV has a tab.
+  if (openCvIds.length === 0) return null;
+
   return (
     <>
       <Box

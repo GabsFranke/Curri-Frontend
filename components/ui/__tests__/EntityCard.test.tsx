@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import EntityCard from "../EntityCard";
@@ -33,6 +33,51 @@ describe("EntityCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open Frontend Developer" }));
 
     expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens from the title too, with the click's modifier keys", () => {
+    const onOpen = jest.fn();
+    renderUi(<EntityCard title="Frontend Developer" thumbnail={<div>page</div>} onOpen={onOpen} />);
+
+    const title = within(screen.getByRole("heading", { name: "Frontend Developer" })).getByRole("button", {
+      name: "Frontend Developer",
+    });
+    fireEvent.click(title, { shiftKey: true });
+
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpen.mock.calls[0][0].shiftKey).toBe(true);
+  });
+
+  it("rings the thumbnail in the primary colour when the keyboard focuses it", () => {
+    const theme = createAppTheme();
+    render(
+      <ThemeProvider theme={theme}>
+        <EntityCard title="Frontend Developer" thumbnail={<div>page</div>} onOpen={jest.fn()} />
+      </ThemeProvider>
+    );
+    const thumbnail = screen.getByRole("button", { name: "Open Frontend Developer" });
+
+    act(() => thumbnail.focus());
+
+    expect(thumbnail).toHaveClass("Mui-focusVisible");
+    // The rule its emotion class has for keyboard focus (jsdom does not expand the outline shorthand).
+    const classes = Array.from(thumbnail.classList).filter((name) => name.startsWith("css-"));
+    const ring = Array.from(document.styleSheets)
+      .flatMap((sheet) => Array.from(sheet.cssRules))
+      .filter((rule): rule is CSSStyleRule => rule instanceof CSSStyleRule)
+      .find((rule) => rule.selectorText.includes(".Mui-focusVisible") && classes.some((name) => rule.selectorText.includes(`.${name}`)));
+    expect(ring?.style.outline).toBe("2px solid");
+    expect(ring?.style.getPropertyValue("outline-color")).toBe(theme.palette.primary.main);
+    expect(ring?.style.getPropertyValue("outline-offset")).toBe("-2px");
+  });
+
+  it("shows tags up to maxTags, then +N whose tooltip lists the rest", async () => {
+    renderUi(<EntityCard title="Frontend Developer" tags={["Senior", "Senior", "react", "remote", "urgent"]} maxTags={3} />);
+
+    const tags = within(screen.getByRole("list", { name: "Tags" })).getAllByRole("listitem");
+    expect(tags.map((tag) => tag.textContent)).toEqual(["Senior", "Senior", "react", "+2 more tags"]);
+    fireEvent.mouseOver(tags[3]);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("remote, urgent");
   });
 
   it("has no checkbox unless selection is on", () => {

@@ -233,7 +233,7 @@ describe("CVGalleryView", () => {
       const menu = openTileMenu("Latest two");
       fireEvent.click(within(menu).getByRole("menuitem", { name: "Delete" }));
       // Confirmed in the menu: no dialog.
-      expect(within(menu).getByRole("group", { name: "Delete this CV?" })).toBeInTheDocument();
+      expect(within(menu).getByRole("group", { name: 'Delete "Latest two"?' })).toBeInTheDocument();
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
       fireEvent.keyDown(menu, { key: "a", ctrlKey: true });
@@ -263,47 +263,66 @@ describe("CVGalleryView", () => {
     });
   });
 
-  it("asks before deleting, listing five names and how many more, and says their applications stay", async () => {
-    // Two of the seven CVs were sent: three applications in all.
-    const many = Array.from({ length: 7 }, (_, i) =>
-      cv(`c${i + 1}`, `CV number ${i + 1}`, { updated_at: daysAgo(1), application_count: i < 2 ? i + 1 : 0 })
-    );
-    await renderGallery(many);
+  it("asks in the bar before deleting, saying their applications stay, with no dialog", async () => {
+    // Two of the three CVs were sent: three applications in all.
+    const sent = [
+      cv("c1", "CV number 1", { updated_at: daysAgo(1), application_count: 1 }),
+      cv("c2", "CV number 2", { updated_at: daysAgo(1), application_count: 2 }),
+      cv("c3", "CV number 3", { updated_at: daysAgo(1) }),
+    ];
+    await renderGallery(sent);
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Select all in Latest" }));
     fireEvent.click(within(bulkBar() as HTMLElement).getByRole("button", { name: "Delete" }));
 
-    const dialog = await screen.findByRole("dialog", { name: "Delete 7 CVs?" });
-    for (let i = 1; i <= 5; i += 1) expect(within(dialog).getByText(`CV number ${i}`)).toBeInTheDocument();
-    expect(within(dialog).queryByText("CV number 6")).not.toBeInTheDocument();
-    expect(within(dialog).getByText("and 2 more")).toBeInTheDocument();
-    expect(
-      within(dialog).getByText(/Their 3 applications stay on the Applications page, without a CV\./)
-    ).toBeInTheDocument();
-    expect(within(dialog).getByText(/can't undo this/)).toBeInTheDocument();
+    const confirm = within(bulkBar() as HTMLElement).getByRole("group", { name: "Delete 3 CVs?" });
+    expect(confirm).toHaveAccessibleDescription(
+      "Their 3 applications stay on the Applications page, without a CV. You can't undo this."
+    );
+    expect(within(confirm).getByRole("button", { name: "Keep" })).toHaveFocus();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
-    // Keys in the dialog are not the gallery's: Esc closes the dialog, the selection stays.
-    fireEvent.keyDown(dialog, { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(within(bulkBar() as HTMLElement).getByText("7 selected")).toBeInTheDocument();
+    // Esc in the confirm closes only the confirm: the selection stays, focus back on Delete.
+    fireEvent.keyDown(within(confirm).getByRole("button", { name: "Keep" }), { key: "Escape" });
+    expect(within(bulkBar() as HTMLElement).queryByRole("group")).not.toBeInTheDocument();
+    expect(within(bulkBar() as HTMLElement).getByText("3 selected")).toBeInTheDocument();
+    expect(within(bulkBar() as HTMLElement).getByRole("button", { name: "Delete" })).toHaveFocus();
+    expect(mockApi.bulkCvAction).not.toHaveBeenCalled();
 
     fireEvent.click(within(bulkBar() as HTMLElement).getByRole("button", { name: "Delete" }));
-    const again = await screen.findByRole("dialog", { name: "Delete 7 CVs?" });
     await act(async () => {
-      fireEvent.click(within(again).getByRole("button", { name: "Delete" }));
+      fireEvent.click(
+        within(within(bulkBar() as HTMLElement).getByRole("group")).getByRole("button", { name: "Delete" })
+      );
     });
 
     expect(mockApi.bulkCvAction).toHaveBeenCalledTimes(1);
     expect(mockApi.bulkCvAction).toHaveBeenCalledWith(
       "delete",
-      many.map((item) => item.id),
+      sent.map((item) => item.id),
       undefined
     );
     await waitFor(() => expect(bulkBar()).not.toBeInTheDocument());
-    // The dialog and the bar are gone: the focus is back on the gallery, not the page.
+    // The bar is gone: the focus is back on the gallery, not the page.
     await waitFor(() =>
       expect(document.activeElement).toContainElement(screen.getByRole("textbox", { name: "Search CVs" }))
     );
+  });
+
+  it("says when there are no CVs yet, with one way to make one", async () => {
+    mockFetcherCvs.mockResolvedValue([]);
+    render(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+        <CVGalleryView />
+      </SWRConfig>
+    );
+
+    expect(await screen.findByRole("heading", { name: "No CVs yet" })).toBeInTheDocument();
+    expect(screen.queryByText("No CVs Found")).not.toBeInTheDocument();
+    const links = screen.getAllByRole("link", { name: "New CV" });
+    // The header's New CV and the empty state's one action.
+    expect(links).toHaveLength(2);
+    links.forEach((link) => expect(link).toHaveAttribute("href", "/dashboard/my-cvs/new"));
   });
 
   describe("while a bulk action runs", () => {
@@ -327,18 +346,17 @@ describe("CVGalleryView", () => {
       await waitFor(() => expect(bulkBar()).not.toBeInTheDocument());
     });
 
-    it("says Deleting... with a spinner on the delete dialog's button", async () => {
+    it("shows a confirmed delete running on the bar, whose buttons wait", async () => {
       await renderGallery();
       fireEvent.click(screen.getByRole("checkbox", { name: "Select all in Latest" }));
       fireEvent.click(within(bulkBar() as HTMLElement).getByRole("button", { name: "Delete" }));
-      const dialog = await screen.findByRole("dialog", { name: "Delete 2 CVs?" });
 
-      fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+      fireEvent.click(within(within(bulkBar() as HTMLElement).getByRole("group")).getByRole("button", { name: "Delete" }));
 
-      expect(within(dialog).getByRole("button", { name: "Deleting..." })).toBeDisabled();
-      expect(within(dialog).getByRole("progressbar")).toBeInTheDocument();
+      expect(bulkBar()).toHaveAttribute("aria-busy", "true");
+      expect(within(bulkBar() as HTMLElement).getByRole("button", { name: "Delete" })).toBeDisabled();
       await act(async () => finish());
-      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await waitFor(() => expect(bulkBar()).not.toBeInTheDocument());
     });
   });
 
@@ -442,18 +460,71 @@ describe("CVGalleryView", () => {
         cv("f1", "Finalized one", {
           status: CvStatus.FINALIZED,
           application_count: 3,
-          tags: ["remote", "react", "urgent"],
+          tags: ["remote", "react", "urgent", "go"],
         }),
       ]);
       const card = screen.getByRole("article", { name: "Finalized one" });
       expect(within(card).getByRole("button", { name: "Open Finalized one" })).toBeInTheDocument();
       expect(within(card).getByText("Finalized").querySelector("[data-status]")).toHaveAttribute("data-status", "Finalized");
-      expect(within(card).getByLabelText("3 applications")).toBeInTheDocument();
-      expect(within(within(card).getByRole("list", { name: "Tags" })).getAllByRole("listitem").map((tag) => tag.textContent)).toEqual([
-        "remote",
-        "react",
-        "+1",
-      ]);
+      // The count is read with its word, from text rather than a label on a plain span.
+      const count = within(card).getByText("3").parentElement as HTMLElement;
+      expect(count).toHaveTextContent(/^3 applications$/);
+      expect(count).not.toHaveAttribute("aria-label");
+      const tags = within(within(card).getByRole("list", { name: "Tags" })).getAllByRole("listitem");
+      expect(tags.map((tag) => tag.textContent)).toEqual(["remote", "react", "+2 more tags"]);
+      // The "+N" lists the hidden tags.
+      fireEvent.mouseOver(tags[2]);
+      expect(await screen.findByRole("tooltip")).toHaveTextContent("urgent, go");
+      expect(tags[2]).toHaveAttribute("tabindex", "0");
+    });
+
+    it("opens the CV from its name too", async () => {
+      await renderGallery();
+      const card = screen.getByRole("article", { name: "Latest one" });
+
+      fireEvent.click(within(card).getByRole("button", { name: "Latest one" }));
+
+      expect(mockPush).toHaveBeenCalledWith(cvPath("l1"));
+    });
+
+    it("selects a range with Shift on a page, as with the checkboxes", async () => {
+      await renderGallery();
+
+      fireEvent.click(tile("Latest one"), { shiftKey: true });
+      expect(mockPush).not.toHaveBeenCalled();
+      expect(within(bulkBar() as HTMLElement).getByText("1 selected")).toBeInTheDocument();
+
+      fireEvent.click(tile("Old one"), { shiftKey: true });
+      expect(within(bulkBar() as HTMLElement).getByText("4 selected")).toBeInTheDocument();
+      expect(screen.getByRole("checkbox", { name: "Select Month one" })).toBeChecked();
+      expect(mockPush).not.toHaveBeenCalled();
+    });
+
+    it("draws a CV without a thumbnail as a page with its job title and company", async () => {
+      await renderGallery([cv("p1", "Plain one", { job_title: "Platform Engineer", company_name: "Acme" })]);
+      const page = within(screen.getByRole("article", { name: "Plain one" })).getByRole("button", { name: "Open Plain one" });
+
+      expect(page.querySelector('[data-text="Platform Engineer"]')).toBeInTheDocument();
+      expect(page.querySelector('[data-text="Acme"]')).toBeInTheDocument();
+    });
+
+    it("says a CV is open in a tab", async () => {
+      useCvViewStore.setState({ openCvIds: ["l1"] });
+      await renderGallery();
+
+      expect(within(screen.getByRole("article", { name: "Latest one" })).getByRole("img", { name: "Open in a tab" })).toBeInTheDocument();
+      expect(within(screen.getByRole("article", { name: "Latest two" })).queryByRole("img", { name: "Open in a tab" })).not.toBeInTheDocument();
+    });
+
+    it("names the CV and its applications in the inline delete confirm", async () => {
+      await renderGallery([cv("s1", "Sent one", { application_count: 2 })]);
+
+      const menu = menuOf("Sent one");
+      fireEvent.click(within(menu).getByRole("menuitem", { name: "Delete" }));
+
+      expect(within(menu).getByRole("group", { name: 'Delete "Sent one"?' })).toHaveAccessibleDescription(
+        "Its 2 applications stay on the Applications page, without the CV. You can't undo this."
+      );
     });
 
     it("adds the CV to the chat from its button and from its menu", async () => {
@@ -461,7 +532,7 @@ describe("CVGalleryView", () => {
       await renderGallery();
       const card = screen.getByRole("article", { name: "Latest one" });
 
-      fireEvent.click(within(card).getByRole("button", { name: "Add to chat" }));
+      fireEvent.click(within(card).getByRole("button", { name: "Add Latest one to chat" }));
       expect(useChatContextStore.getState().activeContext).toMatchObject({
         id: "cv-l1",
         type: "cv",
@@ -494,11 +565,35 @@ describe("CVGalleryView", () => {
       expect(mockPush).toHaveBeenCalledWith(cvPath("l1"));
     });
 
+    it("downloads an archived CV's PDF, which archiving keeps", async () => {
+      useCVManagementStore.setState({
+        gallery: { ...defaultGalleryState, filters: { ...defaultGalleryState.filters, status: [CvStatus.ARCHIVED] } },
+      });
+      mockApi.getCvDownloadUrl.mockResolvedValue({ data: { downloadUrl: "https://files.example/cv.pdf?sig=1" } });
+      await renderGallery([
+        cv("a1", "Archived one", { status: CvStatus.ARCHIVED, pdf_storage_location_key: "pdfs/a1.pdf" }),
+        cv("a2", "Archived bare", { status: CvStatus.ARCHIVED }),
+      ]);
+
+      // Without a stored PDF there is nothing to download.
+      expect(within(menuOf("Archived bare")).getByRole("menuitem", { name: "Download PDF" })).toHaveAttribute(
+        "aria-disabled",
+        "true"
+      );
+      fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+
+      const download = within(menuOf("Archived one")).getByRole("menuitem", { name: "Download PDF" });
+      expect(download).not.toHaveAttribute("aria-disabled");
+      fireEvent.click(download);
+      await waitFor(() => expect(mockApi.getCvDownloadUrl).toHaveBeenCalledWith("a1"));
+    });
+
     it("downloads a finalized CV's PDF and duplicates and archives from the menu", async () => {
       mockApi.getCvDownloadUrl.mockResolvedValue({ data: { downloadUrl: "https://files.example/cv.pdf?sig=1" } });
       mockApi.duplicateCv.mockResolvedValue({});
       mockApi.archiveCv.mockResolvedValue({});
-      await renderGallery([cv("f1", "Finalized one", { status: CvStatus.FINALIZED })]);
+      await renderGallery([cv("f1", "Finalized one", { status: CvStatus.FINALIZED, pdf_storage_location_key: "pdfs/f1.pdf" })]);
 
       fireEvent.click(within(menuOf("Finalized one")).getByRole("menuitem", { name: "Download PDF" }));
       await waitFor(() => expect(mockApi.getCvDownloadUrl).toHaveBeenCalledWith("f1"));
@@ -515,7 +610,7 @@ describe("CVGalleryView", () => {
 
       const menu = menuOf("Latest one");
       fireEvent.click(within(menu).getByRole("menuitem", { name: "Delete" }));
-      const confirm = within(menu).getByRole("group", { name: "Delete this CV?" });
+      const confirm = within(menu).getByRole("group", { name: 'Delete "Latest one"?' });
       fireEvent.click(within(confirm).getByRole("menuitem", { name: "Keep" }));
       await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
       expect(mockApi.deleteCv).not.toHaveBeenCalled();
@@ -529,7 +624,7 @@ describe("CVGalleryView", () => {
       fireEvent.click(within(menu).getByRole("menuitem", { name: "Delete" }));
       expect(mockApi.deleteCv).not.toHaveBeenCalled();
       fireEvent.click(
-        within(within(menu).getByRole("group", { name: "Delete this CV?" })).getByRole("menuitem", { name: "Delete" })
+        within(within(menu).getByRole("group", { name: 'Delete "Latest one"?' })).getByRole("menuitem", { name: "Delete" })
       );
       await waitFor(() => expect(mockApi.deleteCv).toHaveBeenCalledWith("l1"));
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

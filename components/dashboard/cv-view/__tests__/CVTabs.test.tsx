@@ -39,6 +39,15 @@ describe("CVTabs", () => {
     expect(screen.queryByRole("tab", { name: "Applications" })).not.toBeInTheDocument();
   });
 
+  it("shows no tab row while no CV has a tab", () => {
+    (usePathname as jest.Mock).mockReturnValue(MY_CVS_PATH);
+    useCvViewStore.setState({ openCvIds: [], tabHistory: [] });
+    render(<CVTabs />);
+
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "All CVs" })).not.toBeInTheDocument();
+  });
+
   it("goes back to All CVs from a CV tab", () => {
     (usePathname as jest.Mock).mockReturnValue(cvPath("cv-1"));
     render(<CVTabs />);

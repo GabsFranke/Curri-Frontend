@@ -11,6 +11,7 @@ import {
   FileDownloadOutlined as DownloadIcon,
   OpenInNew as OpenIcon,
   SendOutlined as ApplicationsIcon,
+  TabOutlined as OpenTabIcon,
   UnarchiveOutlined as RestoreIcon,
 } from "@mui/icons-material";
 import AddToChatButton, { useAddToChat } from "@/components/ui/AddToChatButton";
@@ -18,8 +19,9 @@ import EntityCard from "@/components/ui/EntityCard";
 import EntityMenu, { type EntityMenuAction } from "@/components/ui/EntityMenu";
 import StatusDot, { type EntityStatus } from "@/components/ui/StatusDot";
 import type { ChatContextInput } from "@/store/chatContextStore";
+import { useCvViewStore } from "@/store/cvViewStore";
 import { CvMetadata, CvStatus } from "../cv-view/types/cv.types";
-import { formatDate } from "../cv-management/cvCardShared";
+import { applicationsStayNote, formatDate } from "../cv-management/cvCardShared";
 import { STATUS_LABELS, cvRoleLabel, cvSeniorityLabel } from "./groupCvs";
 import CVPagePreview from "./CVPagePreview";
 
@@ -80,21 +82,34 @@ export function cvChatItem(cv: CvMetadata): ChatContextInput {
   };
 }
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+// Sizes are px strings: a bare 1 in sx is 100%.
+const visuallyHidden = {
+  position: "absolute",
+  width: "1px",
+  height: "1px",
+  margin: "-1px",
+  padding: 0,
+  border: 0,
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  whiteSpace: "nowrap",
+} as const;
 
 /**
  * CVGalleryCard Component
  *
  * One tile of the All CVs gallery (`EntityCard`): the CV's first page, the
  * name with Add to chat, the favorite toggle and the menu (Open, Add to
- * chat, Download PDF once finalized, Duplicate, Applications, Archive or
+ * chat, Download PDF once its PDF exists, Duplicate, Applications, Archive or
  * Restore, and Delete with its inline confirm), then the status, the last
- * update and the applications sent with it, then the target seniority, the
- * role and the tags. A click on the page opens the CV, or, while selecting
- * (or with Shift, Ctrl or Cmd), selects it.
+ * update, the applications sent with it and whether it is open in a tab,
+ * then the target seniority, the role and the tags. A click on the page or
+ * the name opens the CV, or, while selecting (or with Shift, Ctrl or Cmd),
+ * selects it.
  */
 const CVGalleryCard: React.FC<CVGalleryCardProps> = ({ cv, position, selected, selecting, actions }) => {
   const addToChat = useAddToChat();
+  const isOpen = useCvViewStore((state) => state.openCvIds.includes(cv.id));
   const name = cv.cv_name || "Untitled CV";
   const isArchived = cv.status === CvStatus.ARCHIVED;
   const tags = cv.tags ?? [];
@@ -102,13 +117,11 @@ const CVGalleryCard: React.FC<CVGalleryCardProps> = ({ cv, position, selected, s
   const chatItem = cvChatItem(cv);
   const favorite = Boolean(cv.is_favorite);
   const favoriteLabel = favorite ? "Remove from favorites" : "Add to favorites";
+  // A finalized CV has its PDF, and archiving keeps it.
+  const hasPdf =
+    Boolean(cv.pdf_storage_location_key) && (cv.status === CvStatus.FINALIZED || cv.status === CvStatus.ARCHIVED);
 
-  const cardTags = [
-    cvSeniorityLabel(cv),
-    cvRoleLabel(cv),
-    ...tags.slice(0, MAX_TAGS),
-    tags.length > MAX_TAGS ? `+${tags.length - MAX_TAGS}` : null,
-  ].filter((tag): tag is string => Boolean(tag));
+  const facts = [cvSeniorityLabel(cv), cvRoleLabel(cv)].filter((fact): fact is string => Boolean(fact));
 
   const menuActions: EntityMenuAction[] = [
     { label: "Open", icon: <OpenIcon fontSize="small" />, onClick: () => actions.onOpen(cv.id) },
@@ -117,8 +130,7 @@ const CVGalleryCard: React.FC<CVGalleryCardProps> = ({ cv, position, selected, s
       label: "Download PDF",
       icon: <DownloadIcon fontSize="small" />,
       onClick: () => actions.onDownload(cv.id),
-      // Only a finalized CV has a PDF.
-      disabled: cv.status !== CvStatus.FINALIZED,
+      disabled: !hasPdf,
     },
     { label: "Duplicate", icon: <DuplicateIcon fontSize="small" />, onClick: () => actions.onDuplicate(cv.id) },
     { label: "Applications", icon: <ApplicationsIcon fontSize="small" />, onClick: () => actions.onApplications(cv.id) },
@@ -133,7 +145,7 @@ const CVGalleryCard: React.FC<CVGalleryCardProps> = ({ cv, position, selected, s
       thumbnail={
         <CVPagePreview
           cv={cv}
-          size="small"
+          size="page"
           sx={(theme) => ({ width: 148, flex: "none", boxShadow: theme.tokens.shadow.md, pointerEvents: "none" })}
         />
       }
@@ -148,7 +160,7 @@ const CVGalleryCard: React.FC<CVGalleryCardProps> = ({ cv, position, selected, s
       onSelectedChange={(_selected, range) => actions.onSelectClick(cv.id, range, position)}
       actions={
         <>
-          <AddToChatButton item={chatItem} />
+          <AddToChatButton item={chatItem} label={chatItem.label} />
           <Tooltip title={favoriteLabel}>
             <IconButton
               size="small"
@@ -162,26 +174,42 @@ const CVGalleryCard: React.FC<CVGalleryCardProps> = ({ cv, position, selected, s
           </Tooltip>
         </>
       }
-      menu={<EntityMenu actions={menuActions} entityName="CV" onDelete={() => actions.onDelete(cv.id)} label={`More for ${name}`} />}
+      menu={
+        <EntityMenu
+          actions={menuActions}
+          entityName="CV"
+          onDelete={() => actions.onDelete(cv.id)}
+          confirmQuestion={`Delete "${name}"?`}
+          confirmNote={`${applicationsStayNote(applicationCount)} You can't undo this.`.trim()}
+          label={`More for ${name}`}
+        />
+      }
       meta={
         <>
           {cv.status && <StatusDot status={STATUS_DOT[cv.status]} label={STATUS_LABELS[cv.status] ?? cv.status} />}
           <span>{formatDate(cv.updated_at)}</span>
           {applicationCount > 0 && (
-            <Box
-              component="span"
-              aria-label={plural(applicationCount, "application")}
-              sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}
-            >
-              <ApplicationsIcon aria-hidden sx={(theme) => ({ fontSize: theme.typography.pxToRem(13) })} />
-              <Box component="span" aria-hidden sx={(theme) => ({ fontFamily: theme.tokens.font.mono })}>
+            <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
+              <ApplicationsIcon aria-hidden sx={(theme) => ({ fontSize: theme.typography.body2.fontSize })} />
+              <Box component="span" sx={(theme) => ({ fontFamily: theme.tokens.font.mono })}>
                 {applicationCount}
+              </Box>
+              <Box component="span" sx={visuallyHidden}>
+                {applicationCount === 1 ? " application" : " applications"}
               </Box>
             </Box>
           )}
+          {isOpen && (
+            <Tooltip title="Open in a tab">
+              <Box component="span" role="img" tabIndex={0} aria-label="Open in a tab" sx={{ display: "inline-flex", ml: "auto" }}>
+                <OpenTabIcon sx={(theme) => ({ fontSize: theme.typography.body2.fontSize, color: "primary.text" })} />
+              </Box>
+            </Tooltip>
+          )}
         </>
       }
-      tags={cardTags}
+      tags={[...facts, ...tags]}
+      maxTags={facts.length + MAX_TAGS}
     />
   );
 };

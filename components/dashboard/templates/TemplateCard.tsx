@@ -80,7 +80,7 @@ const TemplateCard: React.FC<TemplateCardProps> = ({ template, onOpen, onDuplica
         </Box>
       }
       onOpen={() => onOpen(template.id)}
-      actions={<AddToChatButton item={chatItem} />}
+      actions={<AddToChatButton item={chatItem} label={chatItem.label} />}
       menu={
         <EntityMenu
           actions={menuActions}

@@ -108,6 +108,55 @@ describe("EntityMenu", () => {
     expect(screen.queryByText("Delete this template?")).not.toBeInTheDocument();
   });
 
+  it("says on its trigger whether the menu is open, and which menu it controls", () => {
+    renderUi(<EntityMenu entityName="CV" actions={[{ label: "Open", onClick: jest.fn() }]} />);
+    const trigger = screen.getByRole("button", { name: "More actions" });
+
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(trigger).not.toHaveAttribute("aria-controls");
+    open();
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    expect(document.getElementById(trigger.getAttribute("aria-controls") ?? "")).toContainElement(screen.getByRole("menu"));
+    expect(screen.getByRole("menu", { name: "More actions" })).toBeInTheDocument();
+  });
+
+  it("shows its groups first, each under its heading, then the actions and Delete", () => {
+    const onMove = jest.fn();
+    renderUi(
+      <EntityMenu
+        entityName="application"
+        groups={[{ heading: "Move to", actions: [{ label: "Offer", onClick: onMove }] }]}
+        actions={[{ label: "Open", onClick: jest.fn() }]}
+        onDelete={jest.fn()}
+      />
+    );
+
+    open();
+    expect(within(screen.getByRole("menu")).getByText("Move to")).toBeInTheDocument();
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Offer", "Open", "Delete"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Offer" }));
+    expect(onMove).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks its own question with a note under it when given them", () => {
+    renderUi(
+      <EntityMenu
+        entityName="CV"
+        actions={[]}
+        onDelete={jest.fn()}
+        confirmQuestion='Delete "Frontend CV"?'
+        confirmNote="You can't undo this."
+      />
+    );
+
+    open();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+
+    const group = screen.getByRole("group", { name: 'Delete "Frontend CV"?' });
+    expect(group).toHaveAccessibleDescription("You can't undo this.");
+    expect(within(group).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Delete", "Keep"]);
+  });
+
   it("has no Delete without onDelete", () => {
     renderUi(<EntityMenu entityName="CV" actions={[{ label: "Open", onClick: jest.fn() }]} />);
 

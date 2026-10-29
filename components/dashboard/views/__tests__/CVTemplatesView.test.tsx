@@ -87,7 +87,7 @@ describe("CVTemplatesView", () => {
   it("adds a template to the chat", () => {
     renderGallery();
 
-    fireEvent.click(within(card("Classic")).getByRole("button", { name: "Add to chat" }));
+    fireEvent.click(within(card("Classic")).getByRole("button", { name: "Add Classic to chat" }));
     expect(useChatContextStore.getState().activeContext).toEqual(
       expect.objectContaining({ id: "template-tpl-curri", type: "template", label: "Classic" })
     );

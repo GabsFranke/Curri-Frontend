@@ -11,6 +11,8 @@ export interface AddToChatButtonProps {
   /** The entity as chat context: a CV, job, template or profile entry. */
   item: ChatContextInput;
   size?: "small" | "medium";
+  /** The entity's name for the button's accessible name ("Add Stripe to chat"), so each card's button reads apart. */
+  label?: string;
 }
 
 /** What Add to chat does, for a menu item too: makes the entity the chat's context, opens the chat, says so. */
@@ -26,14 +28,14 @@ export function useAddToChat() {
 }
 
 /** Makes the entity the chat's context, opens the chat, and says so in a snackbar. */
-export default function AddToChatButton({ item, size = "small" }: AddToChatButtonProps) {
+export default function AddToChatButton({ item, size = "small", label }: AddToChatButtonProps) {
   const addToChat = useAddToChat();
 
   return (
     <Tooltip title="Add to chat">
       <IconButton
         size={size}
-        aria-label="Add to chat"
+        aria-label={label ? `Add ${label} to chat` : "Add to chat"}
         onClick={(event) => {
           event.stopPropagation();
           addToChat(item);

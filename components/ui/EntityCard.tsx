@@ -4,17 +4,22 @@ import type { ChangeEvent, MouseEvent, ReactNode } from "react";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
 import Checkbox from "@mui/material/Checkbox";
+import Link from "@mui/material/Link";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
+import type { Theme } from "@mui/material/styles";
 
 export interface EntityCardProps {
   title: string;
   /** The preview on top (a CV's first page, a template). */
   thumbnail?: ReactNode;
-  /** Opens the entity, from the thumbnail (the click's modifier keys let a collection select instead). */
+  /** Opens the entity, from the thumbnail or the title (the click's modifier keys let a collection select instead). */
   onOpen?: (event: MouseEvent<HTMLElement>) => void;
   /** One row under the title: status, date, counts. */
   meta?: ReactNode;
   tags?: string[];
+  /** Tags shown before "+N", whose tooltip lists the rest; every tag without it. */
+  maxTags?: number;
   /** Icon buttons next to the title (Add to chat, favorite). */
   actions?: ReactNode;
   /** The EntityMenu, after the actions. */
@@ -29,6 +34,34 @@ export interface EntityCardProps {
 const isShiftChange = (event: ChangeEvent<HTMLInputElement>) =>
   "shiftKey" in event.nativeEvent && Boolean((event.nativeEvent as globalThis.MouseEvent).shiftKey);
 
+/** Keyboard focus on an open target: the 2px accent ring, drawn inside so the card never clips it. */
+const focusRingSx = { outline: "2px solid", outlineColor: "primary.main", outlineOffset: "-2px" } as const;
+
+const tagSx = (theme: Theme) => ({
+  typography: "caption",
+  fontWeight: 400,
+  px: 1,
+  py: 0.25,
+  borderRadius: `${theme.tokens.radius.pill}px`,
+  border: 1,
+  borderColor: "divider",
+  bgcolor: "background.alternate",
+  color: "text.secondary",
+});
+
+// Sizes are px strings: a bare 1 in sx is 100%.
+const visuallyHidden = {
+  position: "absolute",
+  width: "1px",
+  height: "1px",
+  margin: "-1px",
+  padding: 0,
+  border: 0,
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  whiteSpace: "nowrap",
+} as const;
+
 /** A card in a collection: thumbnail, title with its actions and menu, a meta row, and tags. */
 export default function EntityCard({
   title,
@@ -36,12 +69,15 @@ export default function EntityCard({
   onOpen,
   meta,
   tags,
+  maxTags,
   actions,
   menu,
   selected,
   onSelectedChange,
 }: EntityCardProps) {
   const selectable = selected !== undefined;
+  const shownTags = maxTags === undefined ? (tags ?? []) : (tags ?? []).slice(0, maxTags);
+  const hiddenTags = maxTags === undefined ? [] : (tags ?? []).slice(maxTags);
 
   return (
     <Box
@@ -96,6 +132,8 @@ export default function EntityCard({
             borderColor: "divider",
             bgcolor: "background.default",
             cursor: onOpen ? "pointer" : "default",
+            // ButtonBase removes the outline: keyboard focus shows the ring instead.
+            "&.Mui-focusVisible": focusRingSx,
           })}
         >
           {thumbnail}
@@ -108,7 +146,26 @@ export default function EntityCard({
             component="h3"
             sx={{ flex: 1, minWidth: 0, fontWeight: 600, lineHeight: 1.3, pt: 0.5, overflowWrap: "anywhere" }}
           >
-            {title}
+            {onOpen ? (
+              <Link
+                component="button"
+                type="button"
+                underline="hover"
+                onClick={onOpen}
+                sx={(theme) => ({
+                  color: "inherit",
+                  font: "inherit",
+                  textAlign: "left",
+                  verticalAlign: "baseline",
+                  borderRadius: `${theme.tokens.radius.sm}px`,
+                  "&:focus-visible": { ...focusRingSx, outlineOffset: "2px" },
+                })}
+              >
+                {title}
+              </Link>
+            ) : (
+              title
+            )}
           </Typography>
           {actions}
           {menu}
@@ -118,27 +175,28 @@ export default function EntityCard({
             {meta}
           </Box>
         )}
-        {tags && tags.length > 0 && (
+        {(shownTags.length > 0 || hiddenTags.length > 0) && (
           <Box component="ul" aria-label="Tags" sx={{ display: "flex", gap: 0.625, flexWrap: "wrap", listStyle: "none", m: 0, p: 0 }}>
-            {tags.map((tag) => (
-              <Box
-                component="li"
-                key={tag}
-                sx={{
-                  typography: "caption",
-                  fontWeight: 400,
-                  px: 1,
-                  py: 0.25,
-                  borderRadius: "999px",
-                  border: 1,
-                  borderColor: "divider",
-                  bgcolor: "background.alternate",
-                  color: "text.secondary",
-                }}
-              >
+            {shownTags.map((tag, index) => (
+              // A tag can repeat another one's text (a seniority and a tag both "Senior").
+              <Box component="li" key={`${index}:${tag}`} sx={tagSx}>
                 {tag}
               </Box>
             ))}
+            {hiddenTags.length > 0 && (
+              <Tooltip title={hiddenTags.join(", ")} describeChild>
+                <Box
+                  component="li"
+                  tabIndex={0}
+                  sx={(theme) => ({ ...tagSx(theme), "&:focus-visible": { ...focusRingSx, outlineOffset: "2px" } })}
+                >
+                  {`+${hiddenTags.length}`}
+                  <Box component="span" sx={visuallyHidden}>
+                    {` more ${hiddenTags.length === 1 ? "tag" : "tags"}`}
+                  </Box>
+                </Box>
+              </Tooltip>
+            )}
           </Box>
         )}
       </Box>

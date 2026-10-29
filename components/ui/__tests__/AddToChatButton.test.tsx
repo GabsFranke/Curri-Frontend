@@ -33,6 +33,12 @@ describe("AddToChatButton", () => {
     expect(screen.getByRole("button", { name: "Add to chat" })).toBeInTheDocument();
   });
 
+  it("names the entity when given its label, so each card's button reads apart", () => {
+    renderUi(<AddToChatButton item={ITEM} label="Stripe" />);
+
+    expect(screen.getByRole("button", { name: "Add Stripe to chat" })).toBeInTheDocument();
+  });
+
   it("adds the item to the chat context, opens the chat and says so", () => {
     renderUi(<AddToChatButton item={ITEM} />);
 

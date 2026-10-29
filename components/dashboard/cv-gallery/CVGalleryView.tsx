@@ -5,10 +5,11 @@ import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import { Alert, Box, Button, Link, Skeleton } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
+import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
+import EmptyState from "@/components/ui/EmptyState";
 import PageHeader from "@/components/ui/PageHeader";
 import CollectionLayout from "@/components/ui/patterns/CollectionLayout";
 import { CvMetadata, CvStatus } from "../cv-view/types/cv.types";
-import CVListEmpty from "../cv-management/CVListEmpty";
 import { useCVTags } from "../cv-management/hooks/useCVTags";
 import { CVSearchField, useCVFiltering } from "../cv-management/hooks/useCVFiltering";
 import { NEW_CV_PATH, applicationsPath, cvPath } from "../cv-management/cvRoutes";
@@ -21,7 +22,7 @@ import { useBulkCvActions } from "./useBulkCvActions";
 import CVGalleryToolbar from "./CVGalleryToolbar";
 import CVGalleryGroup, { GALLERY_CARD_MIN_WIDTH, GALLERY_GRID_SX } from "./CVGalleryGroup";
 import CVGalleryCard, { CVGalleryCardActions } from "./CVGalleryCard";
-import CVBulkActionBar, { CVBulkDeleteDialog, galleryBottomPadding } from "./CVBulkActionBar";
+import CVBulkActionBar, { galleryBottomPadding } from "./CVBulkActionBar";
 import CVTagsDialog, { TagsMode } from "./CVTagsDialog";
 
 /** The gallery's search also matches the job title and company (the panel: the name only). */
@@ -53,7 +54,6 @@ const CVGalleryView: React.FC = () => {
   const { duplicateCv, archiveCv, deleteCv, toggleFavorite, downloadCv } = useCvActions();
   const { availableTags } = useCVTags(cvs);
 
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [tagsDialogOpen, setTagsDialogOpen] = useState(false);
 
   const { filteredAndSortedCvs } = useCVFiltering({
@@ -112,8 +112,8 @@ const CVGalleryView: React.FC = () => {
   const { run: runBulk, running } = useBulkCvActions({ onSucceeded: deselect });
 
   // A finished action can take the focused control with it (the bar once
-  // nothing is selected, a dialog, a tile): the focus then comes back here
-  // instead of falling to the page.
+  // nothing is selected, the bar's delete confirm, the tags dialog, a tile):
+  // the focus then comes back here instead of falling to the page.
   const containerRef = useRef<HTMLDivElement>(null);
   const [refocusPending, setRefocusPending] = useState(false);
   const run: typeof runBulk = async (...args) => {
@@ -122,11 +122,11 @@ const CVGalleryView: React.FC = () => {
     return result;
   };
   useEffect(() => {
-    if (!refocusPending || deleteDialogOpen || tagsDialogOpen) return;
+    if (!refocusPending || tagsDialogOpen) return;
     setRefocusPending(false);
     const container = containerRef.current;
     if (container && !container.contains(document.activeElement)) container.focus();
-  }, [refocusPending, deleteDialogOpen, tagsDialogOpen]);
+  }, [refocusPending, tagsDialogOpen]);
 
   const selectedCvs = useMemo(
     () => (cvs ?? []).filter((cv) => selectedIds.has(cv.id)),
@@ -172,16 +172,11 @@ const CVGalleryView: React.FC = () => {
     if (result) setTagsDialogOpen(false);
   };
 
-  const handleDeleteConfirm = async () => {
-    await run("delete", allSelectedIds());
-    setDeleteDialogOpen(false);
-  };
-
   // Esc and Ctrl/Cmd+A, for keys pressed in the gallery itself: not in a
   // field, and not in a dialog or menu (those render outside this box).
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
-    if (deleteDialogOpen || tagsDialogOpen || running) return;
+    if (tagsDialogOpen || running) return;
     if (!event.currentTarget.contains(target) || isEditableTarget(target)) return;
     if (event.key === "Escape" && selecting) {
       event.preventDefault();
@@ -234,7 +229,20 @@ const CVGalleryView: React.FC = () => {
     if (groups.length === 0) {
       return (
         <Box sx={fullRowSx}>
-          <CVListEmpty hasActiveFilters={(cvs?.length ?? 0) > 0} />
+          {(cvs?.length ?? 0) > 0 ? (
+            <EmptyState
+              icon={<DescriptionOutlinedIcon />}
+              title="No CVs match these filters"
+              description="Try adjusting your filters."
+            />
+          ) : (
+            <EmptyState
+              icon={<DescriptionOutlinedIcon />}
+              title="No CVs yet"
+              description="Create your first CV to get started."
+              action={{ label: "New CV", href: NEW_CV_PATH }}
+            />
+          )}
         </Box>
       );
     }
@@ -340,17 +348,9 @@ const CVGalleryView: React.FC = () => {
           onTags={() => setTagsDialogOpen(true)}
           onArchive={() => void run("archive", idsWhere((cv) => cv.status !== CvStatus.ARCHIVED))}
           onRestore={() => void run("restore", idsWhere((cv) => cv.status === CvStatus.ARCHIVED))}
-          onDelete={() => setDeleteDialogOpen(true)}
+          onDelete={() => void run("delete", allSelectedIds())}
         />
       )}
-
-      <CVBulkDeleteDialog
-        open={deleteDialogOpen}
-        cvs={selectedCvs}
-        running={running}
-        onCancel={() => setDeleteDialogOpen(false)}
-        onConfirm={handleDeleteConfirm}
-      />
 
       <CVTagsDialog
         open={tagsDialogOpen}
