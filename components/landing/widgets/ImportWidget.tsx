@@ -30,6 +30,8 @@ const importSx = (theme: Theme) => {
   const { radius, font, motion } = theme.tokens;
   return {
     ...widgetFrameSx(theme),
+    display: "flex",
+    flexDirection: "column",
     [REDUCED_MOTION]: { "& *": { animation: "none !important", transition: "none !important" } },
     "& .pdf": {
       display: "flex",
@@ -45,13 +47,14 @@ const importSx = (theme: Theme) => {
       "& b": { display: "block", fontWeight: 600 },
       "& span": { color: "text.secondary", fontFamily: font.mono, fontSize: rem(11) },
     },
-    "& dl": { m: "14px 0 0", display: "grid", gap: 1 },
+    "& dl": { m: "14px 0 0", display: "grid", gap: "6px" },
     "& dl > div": {
       display: "grid",
       gridTemplateColumns: "72px minmax(0, 1fr)",
       gap: "10px",
       alignItems: "center",
       fontSize: rem(13),
+      lineHeight: 1.35,
     },
     "& dt": { color: "text.secondary", fontSize: rem(12) },
     "& dd": {
@@ -83,10 +86,8 @@ const importSx = (theme: Theme) => {
       "&.pop": { animation: `${pop} 300ms ease-out` },
     },
     "& .foot": {
-      position: "absolute",
-      left: 16,
-      right: 16,
-      bottom: 14,
+      mt: "auto",
+      pt: 1,
       fontFamily: font.mono,
       fontSize: rem(11.5),
       color: "text.secondary",

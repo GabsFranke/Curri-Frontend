@@ -46,9 +46,12 @@ const diffSx = (theme: Theme) => {
   const line2 = strongLine(theme);
   return {
     ...widgetFrameSx(theme),
+    display: "flex",
+    flexDirection: "column",
     [REDUCED_MOTION]: { "& *": { animation: "none !important" } },
     "& [role=tablist]": {
       display: "inline-flex",
+      alignSelf: "flex-start",
       gap: "2px",
       p: "3px",
       borderRadius: `${radius.md}px`,
@@ -94,10 +97,8 @@ const diffSx = (theme: Theme) => {
       px: "2px",
     },
     "& .meta": {
-      position: "absolute",
-      left: 16,
-      right: 16,
-      bottom: 14,
+      mt: "auto",
+      pt: 1,
       display: "flex",
       flexWrap: "wrap",
       gap: "6px",
