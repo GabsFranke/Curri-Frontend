@@ -6,6 +6,7 @@ import type { ApplicationStage, ApplicationStatus } from "../../cv-management/ty
 import JobSearchSummary, {
   SUMMARY_CHART_HEIGHT,
   SUMMARY_CHART_MIN_HEIGHT,
+  SUMMARY_COLLAPSED_KEY,
   type JobSearchSummaryProps,
 } from "../summary/JobSearchSummary";
 
@@ -44,6 +45,7 @@ const renderSummary = (props: Partial<JobSearchSummaryProps> = {}) => {
 const node = (name: RegExp | string) => screen.getByRole("button", { name });
 
 beforeEach(() => {
+  window.localStorage.clear();
   // jsdom lays nothing out: the chart's container is 800px wide.
   jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
 });
@@ -59,8 +61,6 @@ describe("JobSearchSummary", () => {
 
     expect(screen.getByRole("heading", { level: 2, name: "Job search summary" })).toBeInTheDocument();
     expect(panel).not.toHaveTextContent("Applications sent with");
-    // No collapse: the title is the only control named after the panel.
-    expect(screen.queryByRole("button", { name: "Job search summary" })).not.toBeInTheDocument();
 
     rerender(
       <JobSearchSummary
@@ -242,5 +242,48 @@ describe("JobSearchSummary", () => {
     expect(screen.getByText("No applications match these filters.")).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Job search summary" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Table" })).not.toBeInTheDocument();
+  });
+
+  it("collapses to its header from a small button there, and stays collapsed for this viewer", () => {
+    const { unmount } = renderSummary();
+    const panel = screen.getByRole("region", { name: "Job search summary" });
+    const collapse = within(panel).getByRole("button", { name: "Job search summary" });
+    expect(collapse).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("heading", { level: 2 }).parentElement).toContainElement(collapse);
+    expect(panel).not.toHaveStyle({ alignSelf: "start" });
+
+    fireEvent.click(collapse);
+
+    expect(collapse).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("group", { name: "Job search summary" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Table" })).not.toBeInTheDocument();
+    // As tall as its header, not as the row it shares with Needs attention.
+    expect(panel).toHaveStyle({ alignSelf: "start" });
+    expect(window.localStorage.getItem(SUMMARY_COLLAPSED_KEY)).toBe("1");
+
+    unmount();
+    renderSummary();
+    expect(screen.getByRole("button", { name: "Job search summary" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("group", { name: "Job search summary" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Job search summary" }));
+    expect(screen.getByRole("group", { name: "Job search summary" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Table" })).toBeInTheDocument();
+    expect(window.localStorage.getItem(SUMMARY_COLLAPSED_KEY)).toBe("0");
+  });
+
+  it("still collapses when storage is blocked", () => {
+    jest.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("SecurityError");
+    });
+    jest.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("SecurityError");
+    });
+    renderSummary();
+
+    fireEvent.click(screen.getByRole("button", { name: "Job search summary" }));
+
+    expect(screen.getByRole("button", { name: "Job search summary" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("group", { name: "Job search summary" })).not.toBeInTheDocument();
   });
 });

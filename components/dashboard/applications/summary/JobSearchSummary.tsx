@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useId, useLayoutEffect, useMemo, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useMemo, useState } from "react";
 import {
   Box,
+  IconButton,
   Table,
   TableBody,
   TableCell,
@@ -15,6 +16,7 @@ import {
 } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import type { Theme } from "@mui/material/styles";
+import { ExpandMore as ExpandMoreIcon } from "@mui/icons-material";
 import type { Application } from "@/lib/api/applications";
 import { panelSx } from "../attention/NeedsAttentionCard";
 import {
@@ -34,6 +36,9 @@ import {
 export const SUMMARY_CHART_HEIGHT = 250;
 /** Least height of the chart: a small flow (a few applications) is as tall as it needs, but not less. */
 export const SUMMARY_CHART_MIN_HEIGHT = 140;
+
+/** localStorage key of the collapsed summary, per viewer ("1" when collapsed). */
+export const SUMMARY_COLLAPSED_KEY = "curri_applications_summary_collapsed";
 
 /** Width of a node's bar. */
 const NODE_WIDTH = 8;
@@ -130,6 +135,22 @@ function useMeasuredWidth(element: HTMLElement | null): number {
   return width;
 }
 
+const readCollapsed = (): boolean => {
+  try {
+    return window.localStorage.getItem(SUMMARY_COLLAPSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+
+const writeCollapsed = (collapsed: boolean) => {
+  try {
+    window.localStorage.setItem(SUMMARY_COLLAPSED_KEY, collapsed ? "1" : "0");
+  } catch {
+    // Storage blocked: the summary still collapses, only for this visit.
+  }
+};
+
 const isFocusVisible = (element: Element) => {
   try {
     return element.matches(":focus-visible");
@@ -143,8 +164,9 @@ const isFocusVisible = (element: Element) => {
  *
  * Where the user's applications went, as a flow from all applications to
  * each outcome (`buildJobSearchFlow`), in the page's summary panel with a
- * Chart / Table segment; the caption says what the applications are while a
- * filter narrows them.
+ * Chart / Table segment and a collapse button (collapsed is remembered per
+ * viewer, and keeps only the header); the caption says what the applications
+ * are while a filter narrows them.
  *
  * Chart: one 8px bar per outcome, its height proportional to its count,
  * labelled on its right (the outcome, then its count in mono); translucent
@@ -169,11 +191,21 @@ export default function JobSearchSummary({
 }: JobSearchSummaryProps) {
   const theme = useTheme();
   const titleId = useId();
+  const contentId = useId();
+  const [collapsed, setCollapsed] = useState(false);
   const [view, setView] = useState<SummaryView>("chart");
   const [contentElement, setContentElement] = useState<HTMLDivElement | null>(null);
   const [hoveredId, setHoveredId] = useState<FlowNodeId | null>(null);
   const [focusedId, setFocusedId] = useState<FlowNodeId | null>(null);
   const width = useMeasuredWidth(contentElement);
+
+  // Read after mount: the server renders it expanded.
+  useEffect(() => setCollapsed(readCollapsed()), []);
+
+  const toggleCollapsed = () => {
+    setCollapsed(!collapsed);
+    writeCollapsed(!collapsed);
+  };
 
   const flow = useMemo(() => buildJobSearchFlow(applications), [applications]);
   const total = flow.find((node) => node.parentId === null)?.count ?? 0;
@@ -396,7 +428,12 @@ export default function JobSearchSummary({
   );
 
   return (
-    <Box component="section" aria-labelledby={titleId} sx={[panelSx, { display: "flex", flexDirection: "column" }]}>
+    <Box
+      component="section"
+      aria-labelledby={titleId}
+      // Collapsed, the panel is as tall as its header, not as its row.
+      sx={[panelSx, { display: "flex", flexDirection: "column", alignSelf: collapsed ? "start" : undefined }]}
+    >
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, minHeight: 32 }}>
         <Typography
           id={titleId}
@@ -406,7 +443,7 @@ export default function JobSearchSummary({
         >
           Job search summary
         </Typography>
-        {hasData && chartFits && (
+        {!collapsed && hasData && chartFits && (
           <ToggleButtonGroup
             exclusive
             size="small"
@@ -445,6 +482,25 @@ export default function JobSearchSummary({
             <ToggleButton value="table">Table</ToggleButton>
           </ToggleButtonGroup>
         )}
+        <Tooltip title={collapsed ? "Expand" : "Collapse"} describeChild>
+          <IconButton
+            size="small"
+            aria-label="Job search summary"
+            aria-expanded={!collapsed}
+            aria-controls={contentId}
+            onClick={toggleCollapsed}
+            sx={{ color: "text.secondary", flexShrink: 0, mr: -0.5 }}
+          >
+            <ExpandMoreIcon
+              fontSize="small"
+              sx={{
+                transition: `transform ${fade}`,
+                transform: collapsed ? "rotate(-90deg)" : "none",
+                "@media (prefers-reduced-motion: reduce)": { transition: "none" },
+              }}
+            />
+          </IconButton>
+        </Tooltip>
       </Box>
       {caption && (
         <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
@@ -452,31 +508,37 @@ export default function JobSearchSummary({
         </Typography>
       )}
 
-      <Box ref={setContentElement} sx={{ mt: 1.5, flex: 1, display: "flex", flexDirection: "column", justifyContent: "center" }}>
-        {!hasData ? (
-          <Typography variant="body2" color="text.secondary">
-            {emptyMessage}
-          </Typography>
-        ) : view === "table" || !chartFits ? (
-          table
-        ) : (
-          <Box
-            sx={{
-              height: chartHeight,
-              "& .flow-node": { cursor: "pointer", outline: "none" },
-              "& .flow-node-bar, & .flow-node-label": { transition: `opacity ${fade}` },
-              "& .flow-node-ring": { transition: `stroke-opacity ${fade}` },
-              "& .flow-link": { transition: `fill-opacity ${fade}` },
-              "& .flow-node:focus-visible .flow-node-ring": { stroke: theme.palette.primary.main, strokeOpacity: 1 },
-              "@media (prefers-reduced-motion: reduce)": {
-                "& .flow-node-bar, & .flow-node-label, & .flow-node-ring, & .flow-link": { transition: "none" },
-              },
-            }}
-          >
-            {chart}
-          </Box>
-        )}
-      </Box>
+      {!collapsed && (
+        <Box
+          ref={setContentElement}
+          id={contentId}
+          sx={{ mt: 1.5, flex: 1, display: "flex", flexDirection: "column", justifyContent: "center" }}
+        >
+          {!hasData ? (
+            <Typography variant="body2" color="text.secondary">
+              {emptyMessage}
+            </Typography>
+          ) : view === "table" || !chartFits ? (
+            table
+          ) : (
+            <Box
+              sx={{
+                height: chartHeight,
+                "& .flow-node": { cursor: "pointer", outline: "none" },
+                "& .flow-node-bar, & .flow-node-label": { transition: `opacity ${fade}` },
+                "& .flow-node-ring": { transition: `stroke-opacity ${fade}` },
+                "& .flow-link": { transition: `fill-opacity ${fade}` },
+                "& .flow-node:focus-visible .flow-node-ring": { stroke: theme.palette.primary.main, strokeOpacity: 1 },
+                "@media (prefers-reduced-motion: reduce)": {
+                  "& .flow-node-bar, & .flow-node-label, & .flow-node-ring, & .flow-link": { transition: "none" },
+                },
+              }}
+            >
+              {chart}
+            </Box>
+          )}
+        </Box>
+      )}
     </Box>
   );
 }
