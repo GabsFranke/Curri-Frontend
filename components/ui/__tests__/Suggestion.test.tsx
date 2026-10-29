@@ -20,6 +20,13 @@ describe("Suggestion", () => {
     expect(screen.getByText("Curri suggests leading with the result")).toBeInTheDocument();
   });
 
+  it("tells screen readers which text is current and which is suggested", () => {
+    const { container } = renderUi(<Suggestion before={BEFORE} after={AFTER} onAccept={jest.fn()} onUndo={jest.fn()} />);
+
+    expect(container.querySelector("del")).toHaveTextContent(`Current text: ${BEFORE}`);
+    expect(container.querySelector("ins")).toHaveTextContent(`Suggested: ${AFTER}`);
+  });
+
   it("calls onAccept on Accept", () => {
     const onAccept = jest.fn();
     const onUndo = jest.fn();

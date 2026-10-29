@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, type MouseEvent, type ReactNode } from "react";
+import { useId, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
+import type { Theme } from "@mui/material/styles";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 
 export interface EntityMenuAction {
@@ -27,6 +27,37 @@ export interface EntityMenuProps {
   label?: string;
 }
 
+const confirmItemSx = (theme: Theme) => ({
+  typography: "body2",
+  minHeight: "auto",
+  px: 1,
+  py: 0.5,
+  borderRadius: `${theme.tokens.radius.sm}px`,
+});
+
+/**
+ * MUI's MenuList moves focus between its direct children only, so the arrow
+ * keys would skip Delete and Keep inside the confirm group. While the confirm
+ * shows, Up, Down, Home and End move through every item in order instead.
+ */
+const moveThroughAllItems = (event: KeyboardEvent<HTMLElement>) => {
+  const moves: Record<string, (index: number, count: number) => number> = {
+    ArrowDown: (index, count) => (index + 1) % count,
+    ArrowUp: (index, count) => (index <= 0 ? count : index) - 1,
+    Home: () => 0,
+    End: (_index, count) => count - 1,
+  };
+  const move = moves[event.key];
+  if (!move) return;
+  const items = Array.from(
+    event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')
+  );
+  if (items.length === 0) return;
+  event.preventDefault();
+  event.stopPropagation();
+  items[move(items.indexOf(document.activeElement as HTMLElement), items.length)].focus();
+};
+
 /**
  * The one menu every entity uses: its actions, then Delete. Delete turns
  * into "Delete this X? Delete / Keep" inside the menu; there is no dialog.
@@ -34,11 +65,9 @@ export interface EntityMenuProps {
 export default function EntityMenu({ actions, entityName, onDelete, label = "More actions" }: EntityMenuProps) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const questionId = useId();
 
-  const close = () => {
-    setAnchor(null);
-    setConfirming(false);
-  };
+  const close = () => setAnchor(null);
 
   return (
     <>
@@ -63,6 +92,9 @@ export default function EntityMenu({ actions, entityName, onDelete, label = "Mor
         anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
         transformOrigin={{ vertical: "top", horizontal: "right" }}
         slotProps={{
+          // The confirm turns back into Delete once the menu has finished closing, not while it animates out.
+          transition: { onExited: () => setConfirming(false) },
+          list: confirming ? { onKeyDownCapture: moveThroughAllItems } : undefined,
           paper: {
             sx: (theme) => ({
               minWidth: 200,
@@ -97,26 +129,26 @@ export default function EntityMenu({ actions, entityName, onDelete, label = "Mor
         {onDelete && confirming && (
           <Box
             component="li"
-            role="none"
-            sx={{ display: "flex", alignItems: "center", gap: 0.75, px: 1.5, py: 0.75, color: "text.secondary", typography: "body2" }}
+            role="group"
+            aria-labelledby={questionId}
+            sx={{ display: "flex", alignItems: "center", gap: 0.5, px: 1.5, py: 0.5 }}
           >
-            <Box component="span" sx={{ mr: "auto" }}>
+            <Box component="span" id={questionId} sx={{ mr: "auto", color: "text.secondary", typography: "body2" }}>
               Delete this {entityName}?
             </Box>
-            <Button
-              size="small"
-              variant="outlined"
-              color="error"
+            <MenuItem
+              component="div"
               onClick={() => {
                 close();
                 onDelete();
               }}
+              sx={(theme) => ({ ...confirmItemSx(theme), color: "error.text" })}
             >
               Delete
-            </Button>
-            <Button size="small" color="inherit" autoFocus onClick={close}>
+            </MenuItem>
+            <MenuItem component="div" autoFocus onClick={close} sx={confirmItemSx}>
               Keep
-            </Button>
+            </MenuItem>
           </Box>
         )}
       </Menu>

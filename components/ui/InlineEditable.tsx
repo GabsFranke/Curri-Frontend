@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import Box from "@mui/material/Box";
 import InputBase from "@mui/material/InputBase";
 import type { TypographyProps } from "@mui/material/Typography";
@@ -23,7 +23,9 @@ export interface InlineEditableProps {
 /**
  * Text edited in place: click it (or press Enter on it) to edit, Enter or
  * leaving the field saves, Escape puts the old text back. No Edit button and
- * no dialog.
+ * no dialog. After Enter or Escape focus goes back to the text. The saved
+ * text shows until the parent passes a new `value`, so it does not flick back
+ * while the parent saves.
  */
 export default function InlineEditable({
   value,
@@ -36,13 +38,25 @@ export default function InlineEditable({
 }: InlineEditableProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
+  // The text last saved and the value it replaced: shown until the value prop changes.
+  const [saved, setSaved] = useState<{ text: string; over: string } | null>(null);
+  const shown = saved && saved.over === value ? saved.text : value;
   // Set when Enter or Escape already ended the edit, so the blur that follows does nothing.
   const endedRef = useRef(false);
+  // Set when Enter or Escape ended the edit, so focus goes back to the text (not after a click elsewhere).
+  const refocusRef = useRef(false);
+  const displayRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (editing || !refocusRef.current) return;
+    refocusRef.current = false;
+    displayRef.current?.focus();
+  }, [editing]);
 
   const start = () => {
     if (disabled) return;
     endedRef.current = false;
-    setDraft(value);
+    setDraft(shown);
     setEditing(true);
   };
 
@@ -50,17 +64,22 @@ export default function InlineEditable({
     if (endedRef.current) return;
     endedRef.current = true;
     setEditing(false);
-    if (save && draft !== value) onSave(draft);
+    if (save && draft !== shown) {
+      setSaved({ text: draft, over: value });
+      onSave(draft);
+    }
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      finish(false);
-    } else if (event.key === "Enter" && !(multiline && event.shiftKey)) {
-      event.preventDefault();
-      finish(true);
-    }
+    // Enter or Escape while an IME is composing belongs to the IME.
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    const save = event.key === "Enter" && !(multiline && event.shiftKey);
+    if (event.key !== "Escape" && !save) return;
+    event.preventDefault();
+    // A dialog or drawer around the field must not close on these keys (MUI's Modal ignores defaultPrevented).
+    event.stopPropagation();
+    refocusRef.current = true;
+    finish(save);
   };
 
   if (editing) {
@@ -92,9 +111,10 @@ export default function InlineEditable({
 
   return (
     <Box
+      ref={displayRef}
       role="button"
       tabIndex={disabled ? -1 : 0}
-      aria-label={`${label}: ${value || placeholder || "empty"}. Click to edit`}
+      aria-label={`${label}: ${shown || placeholder || "empty"}. Click to edit`}
       aria-disabled={disabled || undefined}
       onClick={start}
       onKeyDown={(event) => {
@@ -109,14 +129,16 @@ export default function InlineEditable({
         mx: -0.5,
         borderRadius: `${theme.tokens.radius.sm / 2}px`,
         cursor: disabled ? "default" : "text",
+        // Empty with no placeholder, it keeps one line's height so it can still be clicked.
+        minHeight: "1lh",
         whiteSpace: multiline ? "pre-wrap" : undefined,
-        color: value ? "inherit" : "text.secondary",
+        color: shown ? "inherit" : "text.secondary",
         transition: `box-shadow ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
         "&:hover": disabled ? undefined : { boxShadow: `0 0 0 2px ${theme.palette.divider}` },
         "&:focus-visible": { outline: "none", boxShadow: `0 0 0 2px ${theme.palette.primary.main}` },
       })}
     >
-      {value || placeholder}
+      {shown || placeholder}
     </Box>
   );
 }

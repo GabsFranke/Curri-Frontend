@@ -15,11 +15,11 @@ Each theme is one main colour, its tint, greys and status colours. There is no s
 | Role | Use it for |
 |------|-----------|
 | `primary.main` | The one primary button, focus rings, selected borders, progress |
-| `primary.contrastText` | Text and icons on `primary.main` (dark on amber) |
+| `primary.contrastText` | Text and icons on `primary.main` (dark on amber). Every colour's `contrastText` reads at 4.5:1 on its `main`: the theme keeps the palette's value when it does, otherwise white or black |
 | `getFilledShade(primary)` | The second shade of a filled control (gradient end, hover): `light` or `dark`, whichever `contrastText` reads on. Never put `contrastText` on `primary.dark` directly |
 | `primary.soft` | Tint fill: selected chips, the active nav item, soft buttons, inserted text |
 | `primary.line` | The border that goes with `primary.soft` |
-| `primary.text` | The accent as text (links, counts, costs, labels); reads at 4.5:1 on both backgrounds |
+| `primary.text` | The accent as text (links, counts, costs, labels); reads at 4.5:1 on both backgrounds, on its own `soft` fill and on a focused menu item (dark Paper is lighter by elevation) |
 | `success`, `warning`, `error`, `info` | Status only; each has `.soft`, `.line` and `.text` like primary |
 | `text.primary`, `text.secondary` | Body text and muted text |
 | `background.default` | The page, canvases, thumbnails |
@@ -27,7 +27,7 @@ Each theme is one main colour, its tint, greys and status colours. There is no s
 | `background.alternate` | Hover fills, tags |
 | `divider` | Every hairline border |
 
-`styles/__tests__/themeContrast.test.ts` checks every theme in the registry: button text on the main colour, both text greys and every `.text` shade on both backgrounds.
+`styles/__tests__/themeContrast.test.ts` checks every theme in the registry: button text on the main colour, every colour's `contrastText` on its `main`, both text greys on both backgrounds, and every `.text` shade on both backgrounds, its soft fill and a focused menu item.
 
 ### Type roles
 

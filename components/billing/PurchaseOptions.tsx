@@ -469,8 +469,11 @@ export const PurchaseOptions: React.FC<PurchaseOptionsProps> = ({
                             size="small"
                             sx={{
                               height: 24,
-                              bgcolor: "success.main",
-                              color: "success.contrastText",
+                              // The soft treatment: success.text reads on its soft fill in every theme (themeContrast.test.ts).
+                              bgcolor: "success.soft",
+                              color: "success.text",
+                              border: 1,
+                              borderColor: "success.line",
                               fontWeight: 600,
                               fontSize: "0.75rem",
                             }}

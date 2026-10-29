@@ -23,4 +23,11 @@ describe("RequirementChip", () => {
 
     expect(screen.getByText(/you have 1\.5/)).toBeInTheDocument();
   });
+
+  it("keeps its screen-reader label 1px wide, so it never widens the page", () => {
+    renderUi(<RequirementChip label="React and TypeScript" status="met" />);
+
+    // A bare `width: 1` in sx means 100%: the hidden label was as wide as the viewport and /dev/ui scrolled sideways.
+    expect(screen.getByText("Met:")).toHaveStyle({ position: "absolute", width: "1px", height: "1px" });
+  });
 });

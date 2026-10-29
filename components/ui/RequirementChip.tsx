@@ -47,10 +47,15 @@ const markSx = (status: RequirementStatus) => (theme: Theme) => {
   return { ...base, border: `1.5px solid ${theme.palette.text.secondary}` };
 };
 
+// Sizes are px strings: a bare 1 in sx is 100%, which made each hidden label as wide as the
+// viewport and gave /dev/ui (and any page with these chips) a horizontal scroll.
 const visuallyHidden = {
   position: "absolute",
-  width: 1,
-  height: 1,
+  width: "1px",
+  height: "1px",
+  margin: "-1px",
+  padding: 0,
+  border: 0,
   overflow: "hidden",
   clip: "rect(0 0 0 0)",
   whiteSpace: "nowrap",

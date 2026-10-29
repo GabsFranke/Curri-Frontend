@@ -20,7 +20,7 @@ export default function PageHeader({ title, description, actions }: PageHeaderPr
       sx={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 2, flexWrap: "wrap" }}
     >
       <Box sx={{ minWidth: 0 }}>
-        <Typography variant="h3" component="h1" sx={{ textWrap: "balance" }}>
+        <Typography variant="h3" component="h1" sx={{ textWrap: "balance", overflowWrap: "anywhere" }}>
           {title}
         </Typography>
         {description && (

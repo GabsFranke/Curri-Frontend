@@ -1,6 +1,6 @@
 import { createTheme, responsiveFontSizes, Theme } from "@mui/material/styles";
 import { getThemeConfig, getDefaultTheme, DEFAULT_THEME_ID } from "./themes/registry";
-import { getFilledShade, getReadableText, getTint } from "./themes/tint";
+import { getFilledShade, getReadableContrastText, getReadableText, getTint } from "./themes/tint";
 import type { ThemeVariant } from "./themes/types";
 import { createTokens } from "./tokens";
 
@@ -81,10 +81,11 @@ const getDesignTokens = (variant: ThemeVariant) => {
   const { mode } = themeConfig.metadata;
   const { primary, success, warning, error, info, background } = themeConfig.palette;
   const tokens = createTokens(mode);
-  // Each colour carries its tint (soft fill and line) and a text shade that
-  // reads on both backgrounds; see styles/mui.d.ts.
+  // Each colour carries its tint (soft fill and line), a text shade that
+  // reads on every surface and a label that reads on main; see styles/mui.d.ts.
   const withRoles = (color: typeof primary) => ({
     ...color,
+    contrastText: getReadableContrastText(color),
     ...getTint(color, mode),
     text: getReadableText(color, background, mode),
   });

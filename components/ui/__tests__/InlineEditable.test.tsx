@@ -86,6 +86,73 @@ describe("InlineEditable", () => {
     expect(screen.getByRole("textbox", { name: "CV name" })).toBeInTheDocument();
   });
 
+  it("returns focus to the text after Enter and after Escape", () => {
+    renderUi(<InlineEditable label="CV name" value="Frontend Developer" onSave={jest.fn()} />);
+
+    fireEvent.keyDown(startEditing(), { key: "Enter" });
+    expect(screen.getByRole("button", { name: /CV name/ })).toHaveFocus();
+
+    fireEvent.keyDown(startEditing(), { key: "Escape" });
+    expect(screen.getByRole("button", { name: /CV name/ })).toHaveFocus();
+  });
+
+  it("leaves focus alone when the edit ends by clicking elsewhere", () => {
+    renderUi(<InlineEditable label="CV name" value="Frontend Developer" onSave={jest.fn()} />);
+
+    fireEvent.blur(startEditing());
+
+    expect(screen.getByRole("button", { name: /CV name/ })).not.toHaveFocus();
+  });
+
+  it("keeps Enter and Escape from reaching a dialog around it", () => {
+    const onParentKeyDown = jest.fn();
+    renderUi(
+      <div onKeyDown={onParentKeyDown}>
+        <InlineEditable label="CV name" value="Frontend Developer" onSave={jest.fn()} />
+      </div>
+    );
+
+    fireEvent.keyDown(startEditing(), { key: "Escape" });
+    fireEvent.keyDown(startEditing(), { key: "Enter" });
+
+    expect(onParentKeyDown).not.toHaveBeenCalled();
+  });
+
+  it("ignores Enter while an IME is composing", () => {
+    const onSave = jest.fn();
+    renderUi(<InlineEditable label="CV name" value="Frontend Developer" onSave={onSave} />);
+
+    const input = startEditing();
+    fireEvent.change(input, { target: { value: "Frontend 開発者" } });
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByRole("textbox", { name: "CV name" })).toBeInTheDocument();
+  });
+
+  it("shows the saved text until the value changes, with no flick back while the parent saves", () => {
+    const { rerender } = renderUi(<InlineEditable label="CV name" value="Frontend Developer" onSave={jest.fn()} />);
+
+    const input = startEditing();
+    fireEvent.change(input, { target: { value: "Frontend Engineer" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(screen.getByText("Frontend Engineer")).toBeInTheDocument();
+
+    rerender(
+      <ThemeProvider theme={createAppTheme()}>
+        <InlineEditable label="CV name" value="Lead Engineer" onSave={jest.fn()} />
+      </ThemeProvider>
+    );
+    expect(screen.getByText("Lead Engineer")).toBeInTheDocument();
+  });
+
+  it("keeps one line's height when empty, so it can still be clicked", () => {
+    renderUi(<InlineEditable label="CV name" value="" onSave={jest.fn()} />);
+
+    expect(screen.getByRole("button", { name: "CV name: empty. Click to edit" })).toHaveStyle({ minHeight: "1lh" });
+  });
+
   it("does not edit when disabled", () => {
     renderUi(<InlineEditable label="CV name" value="Frontend Developer" onSave={jest.fn()} disabled />);
 

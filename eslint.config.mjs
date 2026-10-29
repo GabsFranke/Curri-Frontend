@@ -76,7 +76,8 @@ const eslintConfig = defineConfig([
           message: 'Use a theme palette colour (or alpha() of one) instead of an rgb or hsl colour in sx or style.',
         },
         {
-          selector: `${SX} Property > Literal.value[value=/${NAMED_COLOR}/i]`,
+          // A value, or either branch of a ternary or && / || on it.
+          selector: `${SX} Property > Literal.value[value=/${NAMED_COLOR}/i], ${SX} Property > :matches(ConditionalExpression, LogicalExpression) > Literal[value=/${NAMED_COLOR}/i]`,
           message: 'Use a theme palette colour instead of a named colour in sx or style.',
         },
         {

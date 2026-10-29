@@ -15,6 +15,19 @@ export interface SuggestionProps {
   onUndo: () => void;
 }
 
+// Read by screen readers, which do not announce del and ins on their own.
+const visuallyHidden = {
+  border: 0,
+  clip: "rect(0 0 0 0)",
+  height: "1px",
+  width: "1px",
+  margin: "-1px",
+  overflow: "hidden",
+  padding: 0,
+  position: "absolute",
+  whiteSpace: "nowrap",
+} as const;
+
 /** A change Curri suggests, as a tracked change: old text struck out, new text inserted, Accept or Undo. */
 export default function Suggestion({ before, after, reason, onAccept, onUndo }: SuggestionProps) {
   return (
@@ -31,7 +44,18 @@ export default function Suggestion({ before, after, reason, onAccept, onUndo }: 
           },
         })}
       >
-        <del>{before}</del> <ins>{after}</ins>
+        <del>
+          <Box component="span" sx={visuallyHidden}>
+            Current text:{" "}
+          </Box>
+          {before}
+        </del>{" "}
+        <ins>
+          <Box component="span" sx={visuallyHidden}>
+            Suggested:{" "}
+          </Box>
+          {after}
+        </ins>
       </Box>
       <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, flexWrap: "wrap", mt: 0.75, color: "text.secondary", typography: "caption" }}>
         {reason && <span>{reason}</span>}
