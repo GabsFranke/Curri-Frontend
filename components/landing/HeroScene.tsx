@@ -5,7 +5,7 @@ import Box from "@mui/material/Box";
 import { alpha, keyframes, type Theme } from "@mui/material/styles";
 import { BASE_CV, SAMPLE_JOBS, keysOf, toSegments, type SampleCv } from "./heroData";
 import { REDUCED_MOTION, animate, createLoop, ignoreStop, inBlur, usePrefersReducedMotion, watchVisibility, type Loop } from "./motion";
-import { CV_SERIF } from "./paper";
+import { cvPaperSx } from "./paper";
 
 type LineKey = "title" | "summary" | "b0" | "b1" | "b2" | "skills";
 /** The CV lines with keywords, rewritten one by one. */
@@ -270,56 +270,13 @@ const sceneSx = (theme: Theme) => {
     },
     "& .scanline.scanning": { animation: `${scanSweep} 1.3s ease-in-out` },
     "& .cvp": {
+      ...cvPaperSx(theme),
       position: "absolute",
       right: 0,
       top: 0,
       width: "min(350px, 62%)",
       transform: "translateZ(30px) rotateY(-6deg)",
-      bgcolor: paper.bg,
-      color: paper.ink,
-      borderRadius: `${radius.sm}px`,
-      boxShadow: shadow.lg,
-      border: `1px solid ${paper.line}`,
-      fontFamily: CV_SERIF,
-      fontSize: rem(11.6),
-      lineHeight: 1.5,
-      p: "22px 22px 24px",
       [stacked]: { position: "relative", right: "auto", top: "auto", width: "100%", transform: "none", minHeight: 380, order: 2 },
-      "& .cv-name": { fontSize: rem(21), fontWeight: 600, letterSpacing: "-0.01em", lineHeight: 1.15 },
-      "& .cv-title": {
-        fontFamily: font.body,
-        fontWeight: 500,
-        fontSize: rem(10.5),
-        lineHeight: 1.4,
-        letterSpacing: "0.15em",
-        textTransform: "uppercase",
-        color: paper.muted,
-        mt: "3px",
-      },
-      "& .cv-contact": { fontFamily: font.body, fontSize: rem(11), lineHeight: 1.4, color: paper.muted, mt: "6px" },
-      "& h4": {
-        fontFamily: font.body,
-        fontWeight: 600,
-        fontSize: rem(10),
-        lineHeight: 1,
-        letterSpacing: "0.15em",
-        textTransform: "uppercase",
-        m: "13px 0 6px",
-        pb: "5px",
-        borderBottom: `1px solid ${paper.line}`,
-        color: paper.ink,
-      },
-      "& p": { m: 0 },
-      "& ul": { m: "4px 0 8px", pl: "16px" },
-      "& li": { my: "2px" },
-      "& .cv-role": {
-        display: "flex",
-        justifyContent: "space-between",
-        gap: "12px",
-        fontSize: rem(12),
-        mt: "6px",
-        "& span": { fontFamily: font.body, fontSize: rem(11), lineHeight: 1.6, color: paper.muted, whiteSpace: "nowrap" },
-      },
       "& .m": {
         backgroundImage: `linear-gradient(${paper.mark}, ${paper.mark})`,
         backgroundRepeat: "no-repeat",

@@ -5,6 +5,7 @@ import { OrganizationStructuredData, WebsiteStructuredData } from "@/components/
 import HeroSection from "@/components/landing/HeroSection";
 import HomeFaq from "@/components/landing/HomeFaq";
 import JobsStrip from "@/components/landing/JobsStrip";
+import LiveSample from "@/components/landing/LiveSample";
 import PricingSection from "@/components/landing/PricingSection";
 import StepsSection from "@/components/landing/StepsSection";
 import WaitlistSection from "@/components/landing/WaitlistSection";
@@ -19,7 +20,7 @@ export interface HomePageClientProps {
   newestJobs?: FeedItem[];
 }
 
-/** The home page: hero, how it works, the job board, pricing, FAQ and the closing call to action. */
+/** The home page: hero, a sample session, how it works, the job board, pricing, FAQ and the closing call to action. */
 export default function HomePageClient({ boardStats = null, newestJobs = [] }: HomePageClientProps) {
   const { enabled: waitlistEnabled } = useWaitlistEnabled();
 
@@ -28,7 +29,7 @@ export default function HomePageClient({ boardStats = null, newestJobs = [] }: H
       <WebsiteStructuredData />
       <OrganizationStructuredData />
       <HeroSection boardStats={boardStats} />
-      {/* LIVE SAMPLE SLOT (Phase 6 part B): the live app sample section goes here. */}
+      <LiveSample />
       <StepsSection />
       <JobsStrip jobs={boardStats?.jobs ?? null} items={newestJobs} />
       <PricingSection />
