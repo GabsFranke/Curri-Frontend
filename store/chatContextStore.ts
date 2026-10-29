@@ -16,6 +16,20 @@ export interface ChatContextItem {
 /** A context item before it is added; the store stamps the time. */
 export type ChatContextInput = Omit<ChatContextItem, "timestamp">;
 
+/** A template as chat context (its Add to chat buttons, `addTemplateToContext`). */
+export function templateChatItem(template: { id: string; name: string; description?: string }): ChatContextInput {
+  return {
+    id: `template-${template.id}`,
+    type: "template",
+    data: {
+      templateId: template.id,
+      templateName: template.name,
+      templateDescription: template.description,
+    },
+    label: template.name,
+  };
+}
+
 export interface ChatContextState {
   // Active context item to be sent with next message (single item only)
   activeContext: ChatContextItem | null;
@@ -96,20 +110,8 @@ export const useChatContextStore = create<ChatContextState>((set, get) => ({
   },
 
   addTemplateToContext: (template) => {
-    const contextItem: ChatContextItem = {
-      id: `template-${template.id}`,
-      type: "template",
-      data: {
-        templateId: template.id,
-        templateName: template.name,
-        templateDescription: template.description,
-      },
-      label: template.name,
-      timestamp: Date.now(),
-    };
-
     // Replace any existing context with this template context
-    set({ activeContext: contextItem });
+    set({ activeContext: { ...templateChatItem(template), timestamp: Date.now() } });
   },
 
   addJobToContext: (jobData) => {

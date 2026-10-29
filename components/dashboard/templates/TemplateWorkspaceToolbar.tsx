@@ -1,57 +1,203 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
+import Typography from "@mui/material/Typography";
+import UndoIcon from "@mui/icons-material/Undo";
+import RedoIcon from "@mui/icons-material/Redo";
+import RestartAltIcon from "@mui/icons-material/RestartAlt";
 import ZoomInIcon from "@mui/icons-material/ZoomIn";
 import ZoomOutIcon from "@mui/icons-material/ZoomOut";
 import AddToChatButton from "@/components/ui/AddToChatButton";
 import EntityMenu from "@/components/ui/EntityMenu";
 import InlineEditable from "@/components/ui/InlineEditable";
+import { templateChatItem } from "@/store/chatContextStore";
+import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
+import { selectCanRedo, selectCanReset, selectCanUndo } from "@/store/documentEditingStore/selectors";
 import { useTemplatePreviewStore, useTemplatePreviewStoreInstance } from "@/store/templatePreview/TemplatePreviewProvider";
 import { selectZoom } from "@/store/templatePreview/selectors";
 import { ZOOM_LEVELS } from "@/store/cvPreview/types";
 import type { Template } from "@/types/style.types";
-import { isCurriTemplate, templateChatItem } from "./TemplateCard";
+
+/** Where the template's changes are: on their way, saved, or not saved (with Retry). */
+export type SaveStatus = "idle" | "saving" | "saved" | "failed";
 
 export interface TemplateWorkspaceToolbarProps {
   template: Template;
+  /** One of Curri's templates: the name is plain text and there is no Delete. */
+  curri: boolean;
+  /** The editing store document the history buttons follow. */
+  historyId: string;
+  saveStatus: SaveStatus;
+  /** The first change's copy is on its way: Duplicate waits for it. */
+  copying: boolean;
   /** Renames the template; resolves false when the name was not saved. */
   onRename: (name: string) => Promise<boolean>;
+  onUndo: () => void;
+  onRedo: () => void;
+  onReset: () => void;
+  /** Sends the changes that were not saved again. */
+  onRetry: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
 }
 
-/** The template canvas toolbar: the name, zoom, then Add to chat and the template's menu. */
-export default function TemplateWorkspaceToolbar({ template, onRename, onDuplicate, onDelete }: TemplateWorkspaceToolbarProps) {
+const divider = <Box sx={{ width: "1px", alignSelf: "stretch", bgcolor: "divider", mx: 0.5 }} />;
+
+/** The template canvas toolbar: the name, history, zoom, then the save status, Add to chat and the template's menu. */
+export default function TemplateWorkspaceToolbar({
+  template,
+  curri,
+  historyId,
+  saveStatus,
+  copying,
+  onRename,
+  onUndo,
+  onRedo,
+  onReset,
+  onRetry,
+  onDuplicate,
+  onDelete,
+}: TemplateWorkspaceToolbarProps) {
   // A name that was not saved goes back to the saved one (the field shows what was typed until then).
   const [nameVersion, setNameVersion] = useState(0);
+  const nameRef = useRef<HTMLDivElement>(null);
+  const refocusName = useRef(false);
+  const [confirmingReset, setConfirmingReset] = useState(false);
+  const resetRef = useRef<HTMLButtonElement>(null);
+  const wasConfirmingReset = useRef(false);
+
   const zoom = useTemplatePreviewStore(selectZoom);
   const { zoomIn, zoomOut, resetZoom } = useTemplatePreviewStoreInstance().getState();
-  const curri = isCurriTemplate(template);
   const zoomIndex = ZOOM_LEVELS.indexOf(zoom);
+
+  const canUndo = useDocumentEditingStore(selectCanUndo(historyId));
+  const canRedo = useDocumentEditingStore(selectCanRedo(historyId));
+  const canReset = useDocumentEditingStore(selectCanReset(historyId));
+
+  const handleUndo = useCallback(() => {
+    if (canUndo) onUndo();
+  }, [canUndo, onUndo]);
+  const handleRedo = useCallback(() => {
+    if (canRedo) onRedo();
+  }, [canRedo, onRedo]);
+
+  // Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y, outside text fields.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target?.isContentEditable) return;
+      if (!(event.ctrlKey || event.metaKey)) return;
+      const key = event.key.toLowerCase();
+      if (key === "z") {
+        event.preventDefault();
+        if (event.shiftKey) handleRedo();
+        else handleUndo();
+      } else if (key === "y") {
+        event.preventDefault();
+        handleRedo();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [handleUndo, handleRedo]);
+
+  // Keep or Escape on the reset confirm puts the focus back on Reset.
+  useEffect(() => {
+    if (!confirmingReset && wasConfirmingReset.current) resetRef.current?.focus();
+    wasConfirmingReset.current = confirmingReset;
+  }, [confirmingReset]);
+
+  // After a rename that was not saved the field starts over; the focus stays on it.
+  useEffect(() => {
+    if (!refocusName.current) return;
+    refocusName.current = false;
+    nameRef.current?.querySelector<HTMLElement>('[role="button"]')?.focus();
+  }, [nameVersion]);
+
+  const saveName = (name: string) =>
+    void onRename(name).then((saved) => {
+      if (saved) return;
+      refocusName.current = Boolean(nameRef.current?.contains(document.activeElement));
+      setNameVersion((version) => version + 1);
+    });
 
   return (
     <>
-      <Box sx={{ minWidth: 0, maxWidth: "18rem" }}>
-        <InlineEditable
-          key={nameVersion}
-          value={template.name}
-          label="Template name"
-          variant="body2"
-          // A Curri template is renamed once it is your copy.
-          disabled={curri}
-          onSave={(name) =>
-            void onRename(name).then((saved) => {
-              if (!saved) setNameVersion((version) => version + 1);
-            })
-          }
-        />
+      <Box ref={nameRef} sx={{ minWidth: 0, maxWidth: "18rem" }}>
+        {curri ? (
+          <Tooltip title="You can rename it once it's your copy." describeChild>
+            <Typography variant="body2" noWrap>
+              {template.name}
+            </Typography>
+          </Tooltip>
+        ) : (
+          <InlineEditable key={nameVersion} value={template.name} label="Template name" variant="body2" onSave={saveName} />
+        )}
       </Box>
 
-      <Box sx={{ width: "1px", alignSelf: "stretch", bgcolor: "divider", mx: 0.5 }} />
+      {divider}
+
+      <Tooltip title="Undo (Ctrl+Z)">
+        <span>
+          <IconButton size="small" aria-label="Undo" onClick={handleUndo} disabled={!canUndo}>
+            <UndoIcon fontSize="small" />
+          </IconButton>
+        </span>
+      </Tooltip>
+      <Tooltip title="Redo (Ctrl+Y)">
+        <span>
+          <IconButton size="small" aria-label="Redo" onClick={handleRedo} disabled={!canRedo}>
+            <RedoIcon fontSize="small" />
+          </IconButton>
+        </span>
+      </Tooltip>
+      {confirmingReset ? (
+        <Box
+          role="group"
+          aria-label="Reset all changes"
+          onKeyDown={(event) => {
+            if (event.key !== "Escape") return;
+            event.preventDefault();
+            setConfirmingReset(false);
+          }}
+          sx={{ display: "flex", alignItems: "center", gap: 0.5 }}
+        >
+          <Typography variant="caption">Reset all changes?</Typography>
+          <Button
+            size="small"
+            color="error"
+            onClick={() => {
+              onReset();
+              setConfirmingReset(false);
+            }}
+          >
+            Reset
+          </Button>
+          <Button size="small" color="inherit" autoFocus onClick={() => setConfirmingReset(false)}>
+            Keep
+          </Button>
+        </Box>
+      ) : (
+        <Tooltip title="Reset all changes">
+          <span>
+            <IconButton
+              ref={resetRef}
+              size="small"
+              aria-label="Reset all changes"
+              onClick={() => setConfirmingReset(true)}
+              disabled={!canReset}
+            >
+              <RestartAltIcon fontSize="small" />
+            </IconButton>
+          </span>
+        </Tooltip>
+      )}
+
+      {divider}
 
       <Tooltip title="Zoom out">
         <span>
@@ -81,11 +227,22 @@ export default function TemplateWorkspaceToolbar({ template, onRename, onDuplica
 
       <Box sx={{ flex: 1 }} />
 
-      <AddToChatButton item={templateChatItem(template)} />
+      <Typography role="status" variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
+        {saveStatus === "saving" && "Saving..."}
+        {saveStatus === "saved" && "Saved"}
+        {saveStatus === "failed" && "Not saved"}
+      </Typography>
+      {saveStatus === "failed" && (
+        <Button size="small" color="inherit" onClick={onRetry}>
+          Retry
+        </Button>
+      )}
+
+      <AddToChatButton item={templateChatItem(template)} label={template.name} />
       <EntityMenu
         entityName="template"
         label={`More for ${template.name}`}
-        actions={[{ label: "Duplicate", onClick: onDuplicate }]}
+        actions={[{ label: "Duplicate", onClick: onDuplicate, disabled: copying }]}
         onDelete={curri ? undefined : onDelete}
       />
     </>

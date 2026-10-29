@@ -116,8 +116,8 @@ export const useApiClient = () => {
       fetchTemplates: () => callApiWrapper(apiClient.fetchTemplates),
       fetchTemplateById: (templateId: string) =>
         callApiWrapper(apiClient.fetchTemplateById, templateId),
-      updateTemplate: (templateId: string, data: Record<string, unknown>) =>
-        callApiWrapper(apiClient.updateTemplate, templateId, data),
+      updateTemplate: (templateId: string, data: Record<string, unknown>, options?: { keepalive?: boolean }) =>
+        callApiWrapper(apiClient.updateTemplate, templateId, data, options),
       deleteTemplate: (templateId: string) =>
         callApiWrapper(apiClient.deleteTemplate, templateId),
       duplicateTemplate: (templateId: string, data?: { name?: string }) =>

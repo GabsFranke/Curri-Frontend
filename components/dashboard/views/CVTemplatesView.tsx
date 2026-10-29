@@ -2,14 +2,21 @@
 
 import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useUser } from "@auth0/nextjs-auth0";
 import { Alert, Box, Button, Skeleton } from "@mui/material";
 import { DashboardOutlined as TemplatesIcon } from "@mui/icons-material";
+import { visuallyHidden } from "@mui/utils";
 import PageHeader from "@/components/ui/PageHeader";
 import Toolbar from "@/components/ui/Toolbar";
 import EmptyState from "@/components/ui/EmptyState";
 import CollectionLayout from "@/components/ui/patterns/CollectionLayout";
-import { GALLERY_CARD_MIN_WIDTH } from "@/components/dashboard/cv-gallery/CVGalleryGroup";
-import TemplateCard, { isCurriTemplate, templatePath } from "@/components/dashboard/templates/TemplateCard";
+import {
+  GALLERY_CARD_MIN_WIDTH,
+  GALLERY_GRID_SX,
+  GALLERY_SKELETON_HEIGHT,
+} from "@/components/dashboard/cv-gallery/CVGalleryGroup";
+import TemplateCard from "@/components/dashboard/templates/TemplateCard";
+import { isCurriTemplate, templatePath } from "@/components/dashboard/templates/templateUtils";
 import { useTemplates } from "@/hooks/useTemplates";
 import { useTemplateActions } from "@/hooks/useTemplateActions";
 import type { Template } from "@/types/style.types";
@@ -36,7 +43,11 @@ const plural = (count: number) => `${count} ${count === 1 ? "template" : "templa
  */
 const CVTemplatesView: React.FC = () => {
   const router = useRouter();
-  const { templates, isLoading, error, mutate } = useTemplates();
+  // Curri's or the user's is decided by owner, so the cards wait for the user.
+  const { user, isLoading: userLoading } = useUser();
+  const userId = user?.sub ?? null;
+  const { templates, total, isLoading: templatesLoading, error, mutate } = useTemplates();
+  const isLoading = templatesLoading || userLoading;
   const { duplicateTemplate, deleteTemplate } = useTemplateActions();
   const [query, setQuery] = useState("");
   const [owner, setOwner] = useState<OwnerFilter>("all");
@@ -45,41 +56,50 @@ const CVTemplatesView: React.FC = () => {
     const search = query.trim().toLowerCase();
     return templates.filter(
       (template) =>
-        (owner === "all" || (owner === "curri") === isCurriTemplate(template)) &&
+        (owner === "all" || (owner === "curri") === isCurriTemplate(template, userId)) &&
         (!search ||
           template.name.toLowerCase().includes(search) ||
           Boolean(template.description?.toLowerCase().includes(search)))
     );
-  }, [templates, query, owner]);
+  }, [templates, query, owner, userId]);
 
   const filtered = query.trim() !== "" || owner !== "all";
   // A failed refresh keeps the templates already loaded.
   const failed = Boolean(error) && templates.length === 0;
+  // The API's total counts templates past the first page too.
+  const count = Math.max(total ?? 0, templates.length);
 
   // The actions report their own failures in a snackbar.
   const handleDuplicate = (templateId: string) => void duplicateTemplate(templateId).catch(() => undefined);
-  const handleDelete = (template: Template) => void deleteTemplate(template.id, template).catch(() => undefined);
+  const handleDelete = (template: Template) => void deleteTemplate(template.id).catch(() => undefined);
 
   const renderContent = () => {
     if (isLoading) {
-      return Array.from({ length: 8 }, (_, i) => (
-        <Box
-          key={i}
-          aria-hidden
-          sx={(theme) => ({
-            border: 1,
-            borderColor: "divider",
-            borderRadius: `${theme.tokens.radius.lg}px`,
-            overflow: "hidden",
-          })}
-        >
-          <Skeleton variant="rectangular" height={210} />
-          <Box sx={{ p: 1.5 }}>
-            <Skeleton variant="text" width="70%" />
-            <Skeleton variant="text" width="30%" />
+      return (
+        <Box role="status" aria-busy sx={{ ...fullRowSx, ...GALLERY_GRID_SX }}>
+          <Box component="span" sx={visuallyHidden}>
+            Loading templates
           </Box>
+          {Array.from({ length: 8 }, (_, i) => (
+            <Box
+              key={i}
+              aria-hidden
+              sx={(theme) => ({
+                border: 1,
+                borderColor: "divider",
+                borderRadius: `${theme.tokens.radius.lg}px`,
+                overflow: "hidden",
+              })}
+            >
+              <Skeleton variant="rectangular" height={GALLERY_SKELETON_HEIGHT} />
+              <Box sx={{ p: 1.5 }}>
+                <Skeleton variant="text" width="70%" />
+                <Skeleton variant="text" width="30%" />
+              </Box>
+            </Box>
+          ))}
         </Box>
-      ));
+      );
     }
     if (failed) {
       return (
@@ -122,6 +142,7 @@ const CVTemplatesView: React.FC = () => {
       <TemplateCard
         key={template.id}
         template={template}
+        curri={isCurriTemplate(template, userId)}
         onOpen={(templateId) => router.push(templatePath(templateId))}
         onDuplicate={handleDuplicate}
         onDelete={handleDelete}
@@ -138,10 +159,12 @@ const CVTemplatesView: React.FC = () => {
             title="Templates"
             description={
               !isLoading &&
-              !failed &&
-              (shown.length === templates.length
-                ? plural(templates.length)
-                : `Showing ${shown.length} of ${plural(templates.length)}`)
+              !failed && (
+                // Announces the count as the search and the filter change it.
+                <Box component="span" role="status">
+                  {shown.length === count ? plural(count) : `Showing ${shown.length} of ${plural(count)}`}
+                </Box>
+              )
             }
           />
         }

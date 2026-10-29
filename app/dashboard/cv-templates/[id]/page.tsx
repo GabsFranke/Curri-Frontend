@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useEffect, use } from "react";
+import { usePathname } from "next/navigation";
 import { useActiveDocumentStore } from "@/store/activeDocumentStore";
+import { getShellRoute } from "@/components/dashboard/shell/shellRoutes";
 import TemplateWorkspace from "@/components/dashboard/templates/TemplateWorkspace";
 
 interface PageProps {
@@ -12,17 +14,19 @@ interface PageProps {
 
 const TemplateIdPage: React.FC<PageProps> = ({ params }) => {
   const resolvedParams = use(params);
+  // After a Curri template's first change the workspace goes on with the copy and
+  // only the address changes (history.replaceState), so the address names the
+  // template; the route params keep the id the page was first opened with.
+  const id = getShellRoute(usePathname()).entityId ?? resolvedParams.id;
   const { setActiveDocument } = useActiveDocumentStore();
 
   useEffect(() => {
-    const { id } = resolvedParams;
     if (id) {
       setActiveDocument(id, "template");
     }
-  }, [resolvedParams, setActiveDocument]);
+  }, [id, setActiveDocument]);
 
-  // Keyed by the id: a template's copy opens as a fresh workspace.
-  return resolvedParams.id ? <TemplateWorkspace key={resolvedParams.id} templateId={resolvedParams.id} /> : null;
+  return id ? <TemplateWorkspace templateId={id} /> : null;
 };
 
 export default TemplateIdPage;

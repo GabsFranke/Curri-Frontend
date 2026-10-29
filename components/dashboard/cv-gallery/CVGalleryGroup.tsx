@@ -9,6 +9,12 @@ import type { CvGroup } from "./groupCvs";
 /** The narrowest card before the grid drops a column (the collection's). */
 export const GALLERY_CARD_MIN_WIDTH = 220;
 
+/** Width of the page preview on a gallery card (a CV's first page, a template). */
+export const GALLERY_THUMBNAIL_WIDTH = 148;
+
+/** Height of the preview's placeholder on a loading gallery card. */
+export const GALLERY_SKELETON_HEIGHT = 210;
+
 /** Card columns as the collection lays them out; empty columns keep every card the same size. */
 export const GALLERY_GRID_SX = {
   display: "grid",

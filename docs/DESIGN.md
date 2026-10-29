@@ -54,7 +54,7 @@ Use Typography variants (`h3` for a page title, `h6` for a panel title, `body2` 
 |-----------|-----------|
 | `PageHeader` | The title row of every page: title, one sentence, the page's actions |
 | `Toolbar` | Search plus one group of filter chips (single choice, `aria-pressed`) above a collection |
-| `EntityCard` | A CV, template or other entity in a grid: thumbnail, title, meta, tags, actions, menu, optional selection |
+| `EntityCard` | A CV, template or other entity in a grid: thumbnail, title, meta, tags, actions, menu, optional selection, and an optional `href` that makes the thumbnail and title links (a new tab works) |
 | `EntityMenu` | The menu on every entity: its actions, then Delete with an inline confirm |
 | `AddToChatButton` | The Add to chat icon button; takes a `ChatContextInput` (cv, job, template, profile) |
 | `Inspector`, `InspectorGroup` | The side panel of a workspace: tabs, a scrolling body, collapsible groups with a count |

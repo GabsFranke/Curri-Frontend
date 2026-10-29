@@ -1,6 +1,7 @@
 "use client";
 
 import type { ChangeEvent, MouseEvent, ReactNode } from "react";
+import NextLink from "next/link";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
 import Checkbox from "@mui/material/Checkbox";
@@ -15,6 +16,8 @@ export interface EntityCardProps {
   thumbnail?: ReactNode;
   /** Opens the entity, from the thumbnail or the title (the click's modifier keys let a collection select instead). */
   onOpen?: (event: MouseEvent<HTMLElement>) => void;
+  /** Where the entity opens: the thumbnail and the title become links (a new tab, a copied address). */
+  href?: string;
   /** One row under the title: status, date, counts. */
   meta?: ReactNode;
   tags?: string[];
@@ -67,6 +70,7 @@ export default function EntityCard({
   title,
   thumbnail,
   onOpen,
+  href,
   meta,
   tags,
   maxTags,
@@ -76,6 +80,10 @@ export default function EntityCard({
   onSelectedChange,
 }: EntityCardProps) {
   const selectable = selected !== undefined;
+  const opens = Boolean(onOpen || href);
+  // A link when the card has an address; a button otherwise.
+  const thumbnailTarget = href ? { component: NextLink, href } : { component: "div" as const };
+  const titleTarget = href ? { component: NextLink, href } : { component: "button" as const, type: "button" as const };
   const shownTags = maxTags === undefined ? (tags ?? []) : (tags ?? []).slice(0, maxTags);
   const hiddenTags = maxTags === undefined ? [] : (tags ?? []).slice(maxTags);
 
@@ -116,10 +124,10 @@ export default function EntityCard({
       )}
       {thumbnail && (
         <ButtonBase
-          component="div"
+          {...thumbnailTarget}
           onClick={onOpen}
-          disabled={!onOpen}
-          aria-label={onOpen ? `Open ${title}` : undefined}
+          disabled={!opens}
+          aria-label={opens ? `Open ${title}` : undefined}
           sx={(theme) => ({
             display: "flex",
             justifyContent: "center",
@@ -131,7 +139,7 @@ export default function EntityCard({
             borderBottom: 1,
             borderColor: "divider",
             bgcolor: "background.default",
-            cursor: onOpen ? "pointer" : "default",
+            cursor: opens ? "pointer" : "default",
             // ButtonBase removes the outline: keyboard focus shows the ring instead.
             "&.Mui-focusVisible": focusRingSx,
           })}
@@ -146,10 +154,9 @@ export default function EntityCard({
             component="h3"
             sx={{ flex: 1, minWidth: 0, fontWeight: 600, lineHeight: 1.3, pt: 0.5, overflowWrap: "anywhere" }}
           >
-            {onOpen ? (
+            {opens ? (
               <Link
-                component="button"
-                type="button"
+                {...titleTarget}
                 underline="hover"
                 onClick={onOpen}
                 sx={(theme) => ({

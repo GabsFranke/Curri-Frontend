@@ -35,6 +35,14 @@ describe("EntityCard", () => {
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
+  it("is a link from the thumbnail and the title when it has an address", () => {
+    renderUi(<EntityCard title="Classic" thumbnail={<div>page</div>} href="/dashboard/cv-templates/tpl-1" />);
+
+    expect(screen.getByRole("link", { name: "Open Classic" })).toHaveAttribute("href", "/dashboard/cv-templates/tpl-1");
+    const title = within(screen.getByRole("heading", { name: "Classic" })).getByRole("link", { name: "Classic" });
+    expect(title).toHaveAttribute("href", "/dashboard/cv-templates/tpl-1");
+  });
+
   it("opens from the title too, with the click's modifier keys", () => {
     const onOpen = jest.fn();
     renderUi(<EntityCard title="Frontend Developer" thumbnail={<div>page</div>} onOpen={onOpen} />);

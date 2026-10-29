@@ -178,7 +178,7 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  bgcolor: "grey.50",
+                  bgcolor: theme.tokens.paper.bg,
                   zIndex: 1,
                 }}
               >
@@ -220,7 +220,7 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
               height: "100%",
             }}
           >
-            <ImageIcon sx={{ fontSize: 40, opacity: 0.3 }} />
+            <ImageIcon sx={{ fontSize: theme.typography.h1.fontSize, opacity: 0.3 }} />
             <Typography variant="caption" color="text.disabled">
               {imageError ? "Preview unavailable" : "Generating preview..."}
             </Typography>

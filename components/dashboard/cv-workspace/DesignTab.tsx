@@ -58,6 +58,9 @@ interface CvDesignProps {
   onChange: (updates: Partial<CvWithTemplate>) => void;
   /** Saves the CV (after Save as my template switches it to the new template). */
   onSave: () => Promise<void>;
+  styles?: never;
+  onStylesChange?: never;
+  note?: never;
 }
 
 /** Styling a set of styles directly (a template's own): the variables only. */
@@ -67,6 +70,9 @@ interface StylesDesignProps {
   onStylesChange: (styles: StyleVariables) => void;
   /** The line on top: what the changes apply to. */
   note: string;
+  cv?: never;
+  onChange?: never;
+  onSave?: never;
 }
 
 export type DesignTabProps = CvDesignProps | StylesDesignProps;
@@ -78,7 +84,7 @@ export type DesignTabProps = CvDesignProps | StylesDesignProps;
  * a template of their own.
  */
 export default function DesignTab(props: DesignTabProps) {
-  const cvProps = "cv" in props ? props : null;
+  const cvProps = props.cv ? props : null;
   const cv = cvProps?.cv ?? null;
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState(false);
@@ -88,7 +94,7 @@ export default function DesignTab(props: DesignTabProps) {
   const { duplicateTemplate, updateTemplate } = useApiClient();
   const { showSnackbar } = useSnackbar();
 
-  const givenStyles = "styles" in props ? props.styles : null;
+  const givenStyles = props.styles ?? null;
   const templateStyles = cv?.template?.style_variables;
   const overrides = cv?.style_overrides;
   const styles = useMemo(
@@ -97,7 +103,7 @@ export default function DesignTab(props: DesignTabProps) {
   );
   const { debouncedPathUpdate } = useDebouncedStyleChange(
     (next: Partial<StyleVariables>) =>
-      "cv" in props ? props.onChange({ style_overrides: next }) : props.onStylesChange(next as StyleVariables),
+      props.cv ? props.onChange({ style_overrides: next }) : props.onStylesChange(next as StyleVariables),
     50,
     styles
   );
@@ -153,7 +159,7 @@ export default function DesignTab(props: DesignTabProps) {
   return (
     <>
       <Typography variant="caption" color="text.secondary">
-        {"note" in props
+        {props.note !== undefined
           ? props.note
           : `Styling this CV, based on ${templateName}. Changes stay on this CV until you save them as a template.`}
       </Typography>

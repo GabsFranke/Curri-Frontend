@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { mutate } from "swr";
+import isEqual from "lodash/isEqual";
+import { useUser } from "@auth0/nextjs-auth0";
 import Box from "@mui/material/Box";
 import Skeleton from "@mui/material/Skeleton";
 import { useTheme } from "@mui/material/styles";
@@ -12,27 +14,31 @@ import Inspector from "@/components/ui/Inspector";
 import WorkspaceLayout from "@/components/ui/patterns/WorkspaceLayout";
 import LivePreview from "@/components/dashboard/preview/LivePreview";
 import DesignTab from "@/components/dashboard/cv-workspace/DesignTab";
-import { useTemplateData } from "@/hooks/useTemplateData";
+import { SHELL_PATHS } from "@/components/dashboard/shell/shellRoutes";
+import { templateKey, useTemplateData } from "@/hooks/useTemplateData";
+import { revalidateTemplateLists } from "@/hooks/useTemplates";
 import { useTemplateActions } from "@/hooks/useTemplateActions";
 import { useApiClient } from "@/hooks/useApiClient";
 import { useSnackbar } from "@/hooks/useSnackbar";
+import { templateChatItem, useChatContextStore } from "@/store/chatContextStore";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
 import { selectDocument } from "@/store/documentEditingStore/selectors";
 import type { DocumentData } from "@/store/documentEditingStore/types";
 import { TemplatePreviewProvider } from "@/store/templatePreview/TemplatePreviewProvider";
 import type { StyleVariables, Template } from "@/types/style.types";
-import TemplateWorkspaceToolbar from "./TemplateWorkspaceToolbar";
-import { TEMPLATES_PATH, isCurriTemplate, templatePath } from "./TemplateCard";
+import TemplateInfoTab, { type TemplateDetails } from "./TemplateInfoTab";
+import TemplateWorkspaceToolbar, { type SaveStatus } from "./TemplateWorkspaceToolbar";
+import { isCurriTemplate, serverMessage, templatePath } from "./templateUtils";
 
-const TABS = [{ value: "design", label: "Design" }];
+const TABS = [
+  { value: "design", label: "Design" },
+  { value: "info", label: "Info" },
+];
 
 /** How long after the last change the template saves. */
 const SAVE_DELAY_MS = 800;
 
-const templateKey = (templateId: string) => `/api/v1/templates/${templateId}`;
-
-/** Refreshes the template lists (the gallery, the CV Design tab's picker) without emptying them first. */
-const revalidateTemplateLists = () => mutate((key) => typeof key === "string" && key.startsWith("/api/v1/templates?"));
+const SAVE_FAILED = "Could not save your change to the template. Try again.";
 
 /** Updates the cached template (the toolbar, the breadcrumb, a later visit) without fetching it again. */
 const patchCachedTemplate = (templateId: string, changes: Partial<Template>) =>
@@ -40,131 +46,248 @@ const patchCachedTemplate = (templateId: string, changes: Partial<Template>) =>
     revalidate: false,
   });
 
-/** The server's reason for a failed request, when it gave one. */
-const serverMessage = (error: unknown) => {
-  const message = (error as { response?: { data?: { message?: unknown } } })?.response?.data?.message;
-  return typeof message === "string" ? message : null;
-};
+/** The styles the editing store holds for the workspace now. */
+const storedStyles = (docId: string) =>
+  (useDocumentEditingStore.getState().getDocumentState(docId)?.current as Template | undefined)?.style_variables;
 
 export interface TemplateWorkspaceProps {
   templateId: string;
 }
 
 /**
- * The template workspace: the Design tab beside the template's preview. The
- * user's own templates save shortly after each change. A Curri template is
- * shared, so the first change makes the user's own copy, opens it and goes on
- * there.
+ * The template workspace: the Design and Info tabs beside the template's
+ * preview. Changes to the user's own template save shortly after each one,
+ * one request at a time. A Curri template is shared, so the first change
+ * makes the user's own copy and the workspace goes on with it in place
+ * (same editor, history and zoom; the address becomes the copy's).
  */
 const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => {
   const theme = useTheme();
   const router = useRouter();
+  const { user, isLoading: userLoading } = useUser();
+  const userId = user?.sub ?? null;
   const { showSnackbar } = useSnackbar();
   const { duplicateTemplate, updateTemplate } = useApiClient();
   const templateActions = useTemplateActions();
 
-  // The template as saved (name, owner), and the copy being edited (styles) in the editing store.
-  const { template, error } = useTemplateData(templateId);
-  const doc = useDocumentEditingStore(selectDocument(templateId)) as Template | null;
-  const styleRevision = useDocumentEditingStore((state) => state.documents.get(templateId)?.styleRevision ?? 0);
+  // The editing store and the preview keep the id the workspace opened with;
+  // after a Curri template's first change the template edited is the copy.
+  const [docId] = useState(templateId);
+  const [activeId, setActiveId] = useState(templateId);
+  const [tab, setTab] = useState("design");
+  const [copying, setCopying] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
 
-  // Load the template into the editing store once fetched.
-  useEffect(() => {
-    const store = useDocumentEditingStore.getState();
-    if (template && !store.getDocumentState(templateId)) {
-      store.initializeDocument(templateId, template as unknown as DocumentData, "template");
-    }
-  }, [templateId, template]);
+  // The template as saved (name, owner, details), and the styles being edited in the editing store.
+  const { template, error } = useTemplateData(activeId);
+  const doc = useDocumentEditingStore(selectDocument(docId)) as Template | null;
+  const styleRevision = useDocumentEditingStore((state) => state.documents.get(docId)?.styleRevision ?? 0);
+  const curri = template ? isCurriTemplate(template, userId) : false;
 
-  // ---- Saving the user's own template ----
-
-  const pendingStylesRef = useRef<StyleVariables | null>(null);
-  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const saveStyles = useCallback(async () => {
-    saveTimerRef.current = null;
-    const styles = pendingStylesRef.current;
-    pendingStylesRef.current = null;
-    if (!styles) return;
-    try {
-      await updateTemplate(templateId, { style_variables: styles });
-      void patchCachedTemplate(templateId, { style_variables: styles });
-    } catch {
-      showSnackbar("Could not save your change to the template. Try again.", "error");
-    }
-  }, [templateId, updateTemplate, showSnackbar]);
-
-  // On leave, a change still waiting is saved, then the template leaves the editing store.
-  const saveStylesRef = useRef(saveStyles);
-  saveStylesRef.current = saveStyles;
-  useEffect(() => {
-    const timers = saveTimerRef;
-    return () => {
-      if (timers.current) {
-        clearTimeout(timers.current);
-        void saveStylesRef.current();
-      }
-      useDocumentEditingStore.getState().cleanupDocument(templateId);
-    };
-  }, [templateId]);
-
-  // ---- The first change to a Curri template makes the user's copy ----
-
+  const mountedRef = useRef(false);
+  /** Where the styles save: the user's own template, or the copy once made (null before that). */
+  const targetRef = useRef<string | null>(null);
+  /**
+   * Styles not saved yet: waiting for the delay, the copy or a retry. Kept
+   * here, not only in the editing store, which empties when the workspace closes.
+   */
+  const pendingRef = useRef<StyleVariables | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** The tail of the save queue: one save at a time. Never rejects. */
+  const queueRef = useRef<Promise<void>>(Promise.resolve());
+  const savingRef = useRef(false);
   const copyingRef = useRef(false);
-  const currentStyles = () =>
-    (useDocumentEditingStore.getState().getDocumentState(templateId)?.current as Template | undefined)?.style_variables;
 
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  // The user's own template saves to itself; a Curri template only once it is copied.
+  useEffect(() => {
+    if (template && !userLoading && !isCurriTemplate(template, userId)) targetRef.current = template.id;
+  }, [template, userId, userLoading]);
+
+  // Load the template into the editing store. When it changes elsewhere (the
+  // chat, another tab), show the new one unless a change of ours is on its way.
+  useEffect(() => {
+    if (!template) return;
+    const store = useDocumentEditingStore.getState();
+    const state = store.getDocumentState(docId);
+    if (!state) {
+      store.initializeDocument(docId, template as unknown as DocumentData, "template");
+    } else if (
+      !pendingRef.current &&
+      !savingRef.current &&
+      !copyingRef.current &&
+      !isEqual((state.current as Template).style_variables, template.style_variables)
+    ) {
+      store.refreshDocument(docId, template as unknown as DocumentData);
+    }
+  }, [docId, template]);
+
+  // ---- Saving the styles ----
+
+  const clearTimer = () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = null;
+  };
+
+  /** Queues the save of the pending styles; resolves once they are saved, rejects when the save fails. */
+  const save = (keepalive = false): Promise<void> => {
+    clearTimer();
+    const task = queueRef.current.then(async () => {
+      const styles = pendingRef.current;
+      const id = targetRef.current;
+      if (!styles || !id) return;
+      pendingRef.current = null;
+      savingRef.current = true;
+      setSaveStatus("saving");
+      try {
+        if (keepalive) await updateTemplate(id, { style_variables: styles }, { keepalive });
+        else await updateTemplate(id, { style_variables: styles });
+      } catch (saveError) {
+        // Kept for the next change, Retry or the next flush, unless newer styles replaced them.
+        if (!pendingRef.current) pendingRef.current = styles;
+        setSaveStatus("failed");
+        throw saveError;
+      } finally {
+        savingRef.current = false;
+      }
+      // Only the newest styles go into the cache; newer ones still waiting write it when they save.
+      if (!pendingRef.current) {
+        setSaveStatus("saved");
+        void patchCachedTemplate(id, { style_variables: styles });
+      }
+      // The CV Design tab's template picker applies a template's styles from the lists.
+      void revalidateTemplateLists();
+    });
+    queueRef.current = task.catch(() => undefined);
+    return task;
+  };
+  // Timers, listeners and the copy call the latest one (the API client changes once the user loads).
+  const saveRef = useRef(save);
+  saveRef.current = save;
+
+  const reportSaveFailure = () => {
+    if (mountedRef.current) showSnackbar(SAVE_FAILED, "error");
+  };
+
+  const scheduleSave = () => {
+    clearTimer();
+    setSaveStatus("saving");
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      saveRef.current().catch(reportSaveFailure);
+    }, SAVE_DELAY_MS);
+  };
+
+  // Changes still waiting are sent when the page is hidden or unloads (keepalive),
+  // and when the workspace closes; then the template leaves the editing store.
+  // While the copy is on its way nothing can be sent: the copy saves them itself.
+  useEffect(() => {
+    const sendNow = () => {
+      if (pendingRef.current && targetRef.current) saveRef.current(true).catch(() => undefined);
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") sendNow();
+    };
+    window.addEventListener("pagehide", sendNow);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.removeEventListener("pagehide", sendNow);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      if (pendingRef.current) saveRef.current().catch(() => undefined);
+      useDocumentEditingStore.getState().cleanupDocument(docId);
+    };
+  }, [docId]);
+
+  /**
+   * The first change to a Curri template: duplicate it, then save the changes
+   * (all of them, made before or during the copy) on the copy and go on there.
+   * Once the workspace has closed, the changes are still saved, quietly.
+   */
   const makeCopy = async (source: Template) => {
     copyingRef.current = true;
-    let copy: Template | null = null;
+    setCopying(true);
+    setSaveStatus("saving");
+    let copy: Template;
     try {
       const response = await duplicateTemplate(source.id, { name: `${source.name} (mine)` });
       copy = ((response as { data?: Template })?.data ?? response) as Template;
-      // Changes made while the copy was on its way go with it.
-      let styles: StyleVariables | undefined;
-      do {
-        styles = currentStyles();
-        await updateTemplate(copy.id, { style_variables: styles });
-      } while (currentStyles() !== styles);
-      await mutate(templateKey(copy.id), { ...copy, style_variables: styles }, { revalidate: false });
-      showSnackbar(`This is now your copy: "${copy.name}".`, "success");
     } catch {
-      showSnackbar(
-        copy
-          ? "Made your copy, but your change was not saved. Try again."
-          : "Could not make your copy of the template. Try again.",
-        "error"
-      );
-    }
-    if (!copy) {
       copyingRef.current = false;
+      setCopying(false);
+      setSaveStatus("failed");
+      if (mountedRef.current) showSnackbar("Could not make your copy of the template. Try again.", "error");
       return;
     }
+    targetRef.current = copy.id;
+    copyingRef.current = false;
+    setCopying(false);
+    // The copy opens with the changed styles; they stay pending until saved, so a failed save is retried.
+    await mutate(
+      templateKey(copy.id),
+      { ...copy, style_variables: pendingRef.current ?? copy.style_variables },
+      { revalidate: false }
+    );
     void revalidateTemplateLists();
-    router.replace(templatePath(copy.id));
+    if (mountedRef.current) {
+      setActiveId(copy.id);
+      // Not router.replace: the route is keyed by the id, so it would mount a fresh workspace.
+      window.history.replaceState(null, "", templatePath(copy.id));
+      const chat = useChatContextStore.getState();
+      if (chat.activeContext?.id === templateChatItem(source).id) chat.addToContext(templateChatItem(copy));
+    }
+    try {
+      await saveRef.current();
+      if (mountedRef.current) showSnackbar(`This is now your copy: "${copy.name}".`, "success");
+    } catch {
+      if (mountedRef.current) showSnackbar("Made your copy, but your change was not saved. Try again.", "error");
+    }
+  };
+
+  /** The styles changed (a change, undo, redo or reset): save them shortly, or make the copy first. */
+  const queueStyles = (styles: StyleVariables) => {
+    pendingRef.current = styles;
+    if (targetRef.current) scheduleSave();
+    else if (!copyingRef.current && template) void makeCopy(template);
   };
 
   const handleStylesChange = (styles: StyleVariables) => {
-    if (!template) return;
-    useDocumentEditingStore.getState().updateDocument(templateId, { style_variables: styles });
-    if (isCurriTemplate(template)) {
-      if (!copyingRef.current) void makeCopy(template);
-      return;
-    }
-    pendingStylesRef.current = styles;
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = setTimeout(() => void saveStyles(), SAVE_DELAY_MS);
+    useDocumentEditingStore.getState().updateDocument(docId, { style_variables: styles });
+    queueStyles(styles);
   };
 
-  // ---- The toolbar's actions ----
+  /** Undo, redo or reset in the editing store; the styles it lands on save like any change. */
+  const runHistory = (action: (id: string) => void) => {
+    const before = storedStyles(docId);
+    action(docId);
+    const after = storedStyles(docId);
+    if (!after || after === before) return;
+    useDocumentEditingStore.getState().bumpStyleRevision(docId);
+    queueStyles(after);
+  };
+
+  const retrySave = () => {
+    if (targetRef.current) saveRef.current().catch(reportSaveFailure);
+    else if (template && pendingRef.current && !copyingRef.current) void makeCopy(template);
+  };
+
+  // ---- The name, the details and the menu ----
 
   const rename = async (name: string) => {
     const next = name.trim();
-    if (!next) return false;
+    if (!next) {
+      showSnackbar("The name can't be empty.", "error");
+      return false;
+    }
     if (next === template?.name) return true;
     try {
-      await updateTemplate(templateId, { name: next });
-      await patchCachedTemplate(templateId, { name: next });
+      await updateTemplate(activeId, { name: next });
+      await patchCachedTemplate(activeId, { name: next });
       void revalidateTemplateLists();
       return true;
     } catch (renameError) {
@@ -173,26 +296,50 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
     }
   };
 
+  /** The description or the style tags: shown at once, put back if the save fails. */
+  const saveDetails = async (changes: TemplateDetails) => {
+    const previous = Object.fromEntries(
+      Object.keys(changes).map((key) => [key, template?.[key as keyof TemplateDetails]])
+    ) as TemplateDetails;
+    void patchCachedTemplate(activeId, changes);
+    try {
+      await updateTemplate(activeId, changes);
+      void revalidateTemplateLists();
+    } catch (detailsError) {
+      void patchCachedTemplate(activeId, previous);
+      showSnackbar(serverMessage(detailsError) ?? SAVE_FAILED, "error");
+    }
+  };
+
+  // A change still waiting is saved first, so the duplicate has it.
+  const duplicate = () => {
+    saveRef.current().then(() => templateActions.duplicateTemplate(activeId).catch(() => undefined), reportSaveFailure);
+  };
+
   const remove = () => {
-    if (!template) return;
-    // A deleted template has nothing left to save.
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = null;
-    pendingStylesRef.current = null;
-    // The action reports its own failure.
-    templateActions.deleteTemplate(templateId, template).catch(() => undefined);
+    // A deleted template has nothing left to save; if the delete fails, the change saves after all.
+    clearTimer();
+    const held = pendingRef.current;
+    pendingRef.current = null;
+    if (held) setSaveStatus("idle");
+    // After a save in flight, so it cannot land on the deleted template. The action reports its own failure.
+    void queueRef.current.then(() =>
+      templateActions.deleteTemplate(activeId).catch(() => {
+        if (held && !pendingRef.current) queueStyles(held);
+      })
+    );
   };
 
   // The canvas around the page follows the theme.
   const canvasCss = useMemo(() => `body{background:${theme.palette.background.default};}`, [theme]);
 
-  if (!template) {
-    return error ? (
+  if (!template || userLoading) {
+    return error && !template ? (
       <EmptyState
         icon={<DashboardOutlinedIcon />}
         title="Template not found"
         description="The template you're looking for doesn't exist or may have been deleted."
-        action={{ label: "Back to templates", onClick: () => router.push(TEMPLATES_PATH) }}
+        action={{ label: "Back to templates", onClick: () => router.push(SHELL_PATHS.templates) }}
       />
     ) : (
       <Box sx={{ p: 2 }}>
@@ -201,25 +348,39 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
     );
   }
 
-  const note = isCurriTemplate(template)
+  const note = curri
     ? `${template.name} is a Curri template. Your first change makes your own copy.`
     : `Editing ${template.name}. Changes save as you go.`;
 
   return (
-    <TemplatePreviewProvider config={{ storeId: `template-workspace-${templateId}` }}>
+    <TemplatePreviewProvider config={{ storeId: `template-workspace-${docId}` }}>
       <WorkspaceLayout
         inspector={
-          <Inspector tabs={TABS} value="design" onChange={() => undefined} label="Template inspector">
-            {doc?.style_variables && (
-              <DesignTab styles={doc.style_variables} onStylesChange={handleStylesChange} note={note} />
-            )}
+          <Inspector tabs={TABS} value={tab} onChange={setTab} label="Template inspector">
+            {/* Both tabs stay mounted, so open groups and the variable search survive a switch. */}
+            <Box sx={{ display: tab === "design" ? "contents" : "none" }}>
+              {doc?.style_variables && (
+                <DesignTab styles={doc.style_variables} onStylesChange={handleStylesChange} note={note} />
+              )}
+            </Box>
+            <Box sx={{ display: tab === "info" ? "contents" : "none" }}>
+              <TemplateInfoTab template={template} curri={curri} onSave={(changes) => void saveDetails(changes)} />
+            </Box>
           </Inspector>
         }
         toolbar={
           <TemplateWorkspaceToolbar
             template={template}
+            curri={curri}
+            historyId={docId}
+            saveStatus={saveStatus}
+            copying={copying}
             onRename={rename}
-            onDuplicate={() => void templateActions.duplicateTemplate(templateId).catch(() => undefined)}
+            onUndo={() => runHistory(useDocumentEditingStore.getState().undo)}
+            onRedo={() => runHistory(useDocumentEditingStore.getState().redo)}
+            onReset={() => runHistory(useDocumentEditingStore.getState().reset)}
+            onRetry={retrySave}
+            onDuplicate={duplicate}
             onDelete={remove}
           />
         }
