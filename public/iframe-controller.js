@@ -1005,10 +1005,11 @@ const revealing = new Map(); // line key -> { start, settle } of each line still
 const blocks = new Map(); // block key -> start of each block still fading in
 let skeletonMoved = -Infinity; // when the skeleton last moved down under new text
 
+// The lines in `root`, and `root` itself when it is one (a block can be a single line).
 function leafLines(root) {
-  return Array.from(root.querySelectorAll("[data-path]")).filter(
-    (element) => !element.querySelector("[data-path]") && element.textContent.trim()
-  );
+  const candidates = Array.from(root.querySelectorAll("[data-path]"));
+  if (root.hasAttribute("data-path")) candidates.unshift(root);
+  return candidates.filter((element) => !element.querySelector("[data-path]") && element.textContent.trim());
 }
 
 function lineKey(line) {
@@ -1069,15 +1070,22 @@ function reveal(earlier, content) {
   });
 
   // The blocks still fading in (this update's and earlier ones'), then the lines inside them.
+  // Wrappers holding the same lines are one block: only the outermost fades.
   const faded = new Set();
   lines.forEach((line) => {
     if (!revealing.has(lineKey(line))) return;
+    let block = null;
+    let start;
     for (let element = line; element && element !== content; element = element.parentElement) {
-      const start = blocks.get(blockKey(element));
-      if (start !== undefined && !faded.has(element)) {
-        faded.add(element);
-        animate(element, "curri-reveal", start - now);
+      const blockStart = blocks.get(blockKey(element));
+      if (blockStart !== undefined) {
+        block = element;
+        start = blockStart;
       }
+    }
+    if (block && !faded.has(block)) {
+      faded.add(block);
+      animate(block, "curri-reveal", start - now);
     }
   });
   lines.forEach((line) => {

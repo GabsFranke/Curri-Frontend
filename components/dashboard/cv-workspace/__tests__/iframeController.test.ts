@@ -526,6 +526,41 @@ describe("while Curri writes the CV", () => {
       expect(lineDelays(second)).toEqual(["0ms", "45ms"]);
     });
 
+    it("in a template without section wrappers, a line that is its own block keeps its own timing", () => {
+      const HEAD = (key: string) => `<h2 data-path="section_metadata.${key}.title">${key}</h2>`;
+      const TEXT = (key: string, text: string) => `<p data-path="${key}">${text}</p>`;
+      page(CV(HEAD("summary")));
+      send("WRITING", { active: true, keywords: [] });
+      page(CV(HEAD("summary") + TEXT("summary", "Frontend developer")));
+      expect(line("summary").style.animationDelay).toBe("0ms");
+
+      jest.advanceTimersByTime(100);
+      page(CV(HEAD("summary") + TEXT("summary", "Frontend developer") + HEAD("experience")));
+
+      // Still fading in from its own start, not restarted with the new heading.
+      expect(reveals(line("summary"))).toBe(true);
+      expect(line("summary").style.animationDelay).toBe("-100ms");
+      expect(line("section_metadata.experience.title").style.animationDelay).toBe("0ms");
+      expect(reveals(line("section_metadata.summary.title"))).toBe(false);
+    });
+
+    it("wrappers holding the same new lines fade once, as the outermost", () => {
+      page(CV(SECTION("summary", "Frontend developer")));
+      send("WRITING", { active: true, keywords: [] });
+
+      page(
+        CV(
+          SECTION("summary", "Frontend developer") +
+            `<div class="outer"><div class="inner">${SECTION("experience", "Built apps")}</div></div>`
+        )
+      );
+
+      expect([...document.querySelectorAll(".curri-reveal")].map((element) => element.className)).toEqual([
+        "outer curri-reveal",
+      ]);
+      expect(lineDelays(document.querySelector(".outer")!)).toEqual(["0ms", "45ms"]);
+    });
+
     it("a new line's keywords sweep in once it settles; the marks already there are drawn at once", () => {
       page(CV(SECTION("summary", "React developer")));
       send("WRITING", { active: true, keywords: ["React", "TypeScript"] });
