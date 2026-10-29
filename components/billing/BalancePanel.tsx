@@ -265,7 +265,7 @@ export function BalancePanel({
             }
           >
             <Typography variant="body2">
-              Are you sure you want to cancel your subscription? You will retain your remaining balance.
+              Cancel your subscription? Its remaining credits are removed when you cancel. Credits you bought stay.
             </Typography>
           </InlineConfirm>
         )}
