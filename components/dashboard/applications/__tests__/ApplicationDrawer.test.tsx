@@ -1,10 +1,17 @@
 import React from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
 import { useRouter } from "next/navigation";
 import type { Application, ApplicationDetail } from "@/lib/api/applications";
 import { CvStatus, type CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
 import { useApplication } from "@/hooks/useApplication";
+import { createAppTheme } from "@/styles/theme";
 import ApplicationDrawer, { type ApplicationDrawerProps } from "../ApplicationDrawer";
+
+const appTheme = createAppTheme();
+const ThemeWrapper = ({ children }: { children: React.ReactNode }) => (
+  <ThemeProvider theme={appTheme}>{children}</ThemeProvider>
+);
 
 jest.mock("next/navigation", () => ({ useRouter: jest.fn() }));
 jest.mock("@/hooks/useApplication", () => ({ useApplication: jest.fn() }));
@@ -60,7 +67,7 @@ const renderDrawer = (props: Partial<ApplicationDrawerProps> = {}) => {
     onDelete: jest.fn(),
     ...props,
   };
-  const view = render(<ApplicationDrawer {...allProps} />);
+  const view = render(<ApplicationDrawer {...allProps} />, { wrapper: ThemeWrapper });
   const rerender = (changes: Partial<ApplicationDrawerProps>) =>
     view.rerender(<ApplicationDrawer {...allProps} {...changes} />);
   return { ...allProps, rerender };
@@ -281,11 +288,55 @@ describe("ApplicationDrawer", () => {
     expect(within(drawer()).getByRole("combobox", { name: "Priority" })).toHaveTextContent("Not set");
   });
 
-  it("asks the page to delete it", () => {
-    const { onDelete } = renderDrawer();
+  it("asks in place before deleting it, with no dialog, then deletes it", async () => {
+    const onDelete = jest.fn().mockResolvedValue(true);
+    renderDrawer({ onDelete });
 
     fireEvent.click(within(drawer()).getByRole("button", { name: "Delete application" }));
+    const confirm = within(drawer()).getByRole("group", { name: "Delete the application to Stripe?" });
+    expect(confirm).toHaveTextContent("Its history goes with it. You can't undo this.");
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(within(confirm).getByRole("button", { name: "Delete" })).toHaveFocus();
+    expect(onDelete).not.toHaveBeenCalled();
+
+    fireEvent.click(within(confirm).getByRole("button", { name: "Delete" }));
 
     expect(onDelete).toHaveBeenCalledWith(application);
+    await waitFor(() => expect(within(drawer()).queryByRole("group", { name: /^Delete the application/ })).not.toBeInTheDocument());
+  });
+
+  it("keeps it on Keep or Escape, focus back on Delete application", () => {
+    const { onDelete } = renderDrawer();
+    const deleteButton = within(drawer()).getByRole("button", { name: "Delete application" });
+
+    fireEvent.click(deleteButton);
+    fireEvent.click(within(drawer()).getByRole("button", { name: "Keep" }));
+    expect(within(drawer()).queryByRole("group", { name: /^Delete the application/ })).not.toBeInTheDocument();
+    expect(deleteButton).toHaveFocus();
+
+    fireEvent.click(deleteButton);
+    fireEvent.keyDown(within(drawer()).getByRole("button", { name: "Delete" }), { key: "Escape" });
+    expect(within(drawer()).queryByRole("group", { name: /^Delete the application/ })).not.toBeInTheDocument();
+    expect(deleteButton).toHaveFocus();
+    expect(onDelete).not.toHaveBeenCalled();
+  });
+
+  it("keeps the confirm open, focus on Delete, while the delete is on its way and when it fails", async () => {
+    let finish: (deleted: boolean) => void = () => undefined;
+    const onDelete = jest.fn(() => new Promise<boolean>((resolve) => (finish = resolve)));
+    renderDrawer({ onDelete });
+
+    fireEvent.click(within(drawer()).getByRole("button", { name: "Delete application" }));
+    const deleteButton = within(drawer()).getByRole("button", { name: "Delete" });
+    fireEvent.click(deleteButton);
+    expect(deleteButton).toHaveAttribute("aria-disabled", "true");
+    expect(deleteButton).toHaveFocus();
+    fireEvent.click(deleteButton);
+    expect(onDelete).toHaveBeenCalledTimes(1);
+
+    await act(async () => finish(false));
+
+    expect(within(drawer()).getByRole("group", { name: "Delete the application to Stripe?" })).toBeInTheDocument();
+    expect(deleteButton).not.toHaveAttribute("aria-disabled");
   });
 });

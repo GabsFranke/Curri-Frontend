@@ -34,6 +34,7 @@ import { cvPath } from "../cv-management/cvRoutes";
 import { ApplicationPriorities, type ApplicationPriority, type ApplicationStatus } from "../cv-management/types";
 import { useApplication } from "@/hooks/useApplication";
 import { useSnackbar } from "@/hooks/useSnackbar";
+import InlineConfirm from "@/components/ui/InlineConfirm";
 import { APPLICATION_STATUS_LABELS, APPLICATION_STATUS_ORDER, statusDotColor } from "./applicationStatus";
 import { calendarDay } from "./applicationDates";
 
@@ -246,8 +247,8 @@ export interface ApplicationDrawerProps {
   onMove: (id: string, status: ApplicationStatus) => void;
   /** Saves fields; rejects when it could not (the field then shows its saved value). */
   onUpdate: (id: string, request: UpdateApplicationRequest) => Promise<unknown>;
-  /** Asks to delete it (the page confirms). */
-  onDelete: (application: Application) => void;
+  /** Deletes it once the drawer's inline confirm says so; resolves to whether it was deleted. */
+  onDelete: (application: Application) => Promise<boolean>;
 }
 
 /**
@@ -258,7 +259,7 @@ export interface ApplicationDrawerProps {
  * on the board at once) and priority; its dates, job fields and notes, each
  * saved on its own (text fields as the CV's job details: click, edit, Enter);
  * the CV it was sent with (or none), with that CV's page and Open CV; its
- * history of status changes; Delete. Opened from a card, the URL keeps it
+ * history of status changes; Delete, confirmed in place. Opened from a card, the URL keeps it
  * (`?application=<id>`), so Back closes it.
  */
 export default function ApplicationDrawer({
@@ -285,6 +286,20 @@ export default function ApplicationDrawer({
 
   // Deleted elsewhere, or never the user's: nothing to show.
   const missing = applicationId !== null && !current && Boolean(error);
+
+  // Delete asks inline, under its button; the confirm belongs to the application it was opened for.
+  const deleteButtonRef = useRef<HTMLButtonElement>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const confirmingDelete = Boolean(shown) && confirmDeleteId === shown?.id;
+
+  const confirmDelete = async () => {
+    if (!shown || deleting) return;
+    setDeleting(true);
+    const deleted = await onDelete(shown);
+    setDeleting(false);
+    if (deleted) setConfirmDeleteId(null);
+  };
 
   const save = async (request: UpdateApplicationRequest, what: string) => {
     if (!shown) return;
@@ -579,13 +594,44 @@ export default function ApplicationDrawer({
 
             <Box sx={{ pt: 1, borderTop: 1, borderColor: "divider" }}>
               <Button
+                ref={deleteButtonRef}
                 color="error"
                 startIcon={<DeleteIcon />}
-                onClick={() => onDelete(shown)}
+                onClick={() => setConfirmDeleteId(shown.id)}
                 sx={{ mt: 1.5, ml: -1 }}
               >
                 Delete application
               </Button>
+              {confirmingDelete && (
+                <Box sx={{ mt: 1 }}>
+                  <InlineConfirm
+                    label={`Delete the application to ${shown.company_name}?`}
+                    tone="error"
+                    onClose={() => !deleting && setConfirmDeleteId(null)}
+                    returnFocusRef={deleteButtonRef}
+                    actions={
+                      <>
+                        <Button
+                          variant="outlined"
+                          size="small"
+                          color="error"
+                          onClick={() => void confirmDelete()}
+                          // Not disabled, so focus stays on it while the delete is on its way.
+                          aria-disabled={deleting || undefined}
+                          startIcon={deleting ? <CircularProgress size={14} color="inherit" /> : undefined}
+                        >
+                          Delete
+                        </Button>
+                        <Button size="small" color="inherit" onClick={() => setConfirmDeleteId(null)} disabled={deleting}>
+                          Keep
+                        </Button>
+                      </>
+                    }
+                  >
+                    <Typography variant="body2">Its history goes with it. You can&apos;t undo this.</Typography>
+                  </InlineConfirm>
+                </Box>
+              )}
             </Box>
           </Box>
         </LocalizationProvider>

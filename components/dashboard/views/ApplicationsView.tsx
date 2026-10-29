@@ -4,7 +4,6 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Box, Button, Skeleton } from "@mui/material";
 import { Add as AddIcon, SendOutlined as SendIcon } from "@mui/icons-material";
-import JobsDialog from "@/components/jobs/JobsDialog";
 import EmptyState from "@/components/ui/EmptyState";
 import PageHeader from "@/components/ui/PageHeader";
 import Page from "@/components/ui/patterns/Page";
@@ -147,9 +146,6 @@ const ApplicationsView: React.FC = () => {
   const [chartFilter, setChartFilter] = useState<FlowNodeId | null>(null);
   const [listSort, setListSort] = useState(DEFAULT_LIST_SORT);
   const [addOpen, setAddOpen] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<Application | null>(null);
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const [bulkRunning, setBulkRunning] = useState(false);
   /** The rows a bulk move on its way includes. */
   const [bulkMoveIds, setBulkMoveIds] = useState<ReadonlySet<string>>(NO_IDS);
@@ -285,19 +281,6 @@ const ApplicationsView: React.FC = () => {
       showSnackbar("Could not delete the application. Please try again.", "error");
       return false;
     }
-  };
-
-  /** The drawer's Delete asks in a dialog (a board card's menu confirms inline). */
-  const askToDelete = (application: Application) => {
-    setDeleteTarget(application);
-    setDeleteOpen(true);
-  };
-
-  const confirmDelete = async () => {
-    if (!deleteTarget) return;
-    setDeleting(true);
-    if (await deleteApplication(deleteTarget)) setDeleteOpen(false);
-    setDeleting(false);
   };
 
   /** One bulk action on the selected rows: the ones it was done to leave the selection, the failed ones stay for a retry. */
@@ -542,7 +525,7 @@ const ApplicationsView: React.FC = () => {
         onClose={closeApplication}
         onMove={(id, status) => void moveApplication(id, status)}
         onUpdate={update}
-        onDelete={askToDelete}
+        onDelete={deleteApplication}
       />
 
       <AddApplicationDialog
@@ -552,25 +535,6 @@ const ApplicationsView: React.FC = () => {
         // Only a CV that is there: a deleted one would make the save fail.
         defaultCvId={filteredCvInList ? filteredCvId : null}
         onCreate={create}
-      />
-
-      <JobsDialog
-        open={deleteOpen}
-        onClose={() => setDeleteOpen(false)}
-        busy={deleting}
-        maxWidth="xs"
-        title={`Delete the application to ${deleteTarget?.company_name ?? ""}?`}
-        subtitle="Its history goes with it. You can't undo this."
-        actions={
-          <>
-            <Button onClick={() => setDeleteOpen(false)} disabled={deleting}>
-              Cancel
-            </Button>
-            <Button color="error" variant="contained" onClick={() => void confirmDelete()} disabled={deleting}>
-              Delete
-            </Button>
-          </>
-        }
       />
     </Box>
   );
