@@ -226,7 +226,8 @@ describe("JobFilterBar", () => {
     renderBar({ remote: true });
     const closed = screen.getByRole("button", { name: "Filters, 1 active" });
     expect(closed).toHaveAttribute("aria-expanded", "false");
-    expect(closed).toHaveAttribute("aria-controls", "filters-panel");
+    // The closed panel is not mounted: nothing to point at.
+    expect(closed).not.toHaveAttribute("aria-controls");
     expect(closed).not.toHaveAttribute("aria-haspopup");
   });
 
@@ -234,6 +235,7 @@ describe("JobFilterBar", () => {
     const props = renderBar({}, "all", true);
     const open = screen.getByRole("button", { name: "Filters" });
     expect(open).toHaveAttribute("aria-expanded", "true");
+    expect(open).toHaveAttribute("aria-controls", "filters-panel");
     fireEvent.click(open);
     expect(props.onToggleFilters).toHaveBeenCalledTimes(1);
   });
@@ -552,8 +554,12 @@ describe("JobFiltersPanel", () => {
     );
     const ui = (next: PanelOptions = {}) => (
       <>
-        {/* The toolbar's Filters button, which the panel gives focus back to. */}
-        <button type="button" aria-controls="filters-panel" aria-expanded={next.open ?? props.open}>
+        {/* The toolbar's Filters button, which the panel gives focus back to; it points at the panel while open. */}
+        <button
+          type="button"
+          aria-controls={(next.open ?? props.open) ? "filters-panel" : undefined}
+          aria-expanded={next.open ?? props.open}
+        >
           Filters
         </button>
         <JobFiltersPanel {...props} {...next}>
@@ -575,7 +581,8 @@ describe("JobFiltersPanel", () => {
     return summary.parentElement as HTMLDetailsElement;
   };
   const summaryOf = (title: string) => groupOf(title).querySelector("summary") as HTMLElement;
-  const chip = (name: string | RegExp) => screen.getByRole("button", { name });
+  /** A chip of a single-choice row (date posted, years). */
+  const radio = (name: string | RegExp) => screen.getByRole("radio", { name });
   /** The last filters the panel applied (after its pause). */
   const applied = (props: Omit<PanelProps, "children">, expected: JobSearchFilters) =>
     waitFor(() => expect(props.onFiltersChange).toHaveBeenLastCalledWith(expected), SLOW);
@@ -601,6 +608,25 @@ describe("JobFiltersPanel", () => {
     expect(screen.queryByRole("button", { name: /^Show / })).not.toBeInTheDocument();
   });
 
+  it("lays its groups flat with a divider between them, not as cards inside its border", () => {
+    renderPanel();
+    const wrappers = Array.from(document.querySelectorAll("#filters-panel details")).map(
+      (details) => details.parentElement as HTMLElement
+    );
+    expect(wrappers).toHaveLength(5);
+    expect(wrappers[0]).toHaveStyle({ borderTopWidth: "0px" });
+    for (const wrapper of wrappers.slice(1)) expect(wrapper).toHaveStyle({ borderTopWidth: "1px" });
+  });
+
+  it("comes before the results in the DOM, so Tab reaches it without the job cards, and still sits on their right", () => {
+    renderPanel();
+    const region = screen.getByRole("region", { name: "Filters" });
+    const results = screen.getByText("Job list");
+    expect(region.compareDocumentPosition(results) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The slot around the panel is ordered after the results.
+    expect(region.parentElement).toHaveStyle({ order: "1" });
+  });
+
   it("counts the active values of each group and opens the groups that have any", () => {
     renderPanel({ filters: { titleExcludes: ["Senior", "Lead"], remote: true, sources: ["fixture"] } });
     expect(summaryOf("Role")).toHaveTextContent(/^Role2$/);
@@ -619,7 +645,7 @@ describe("JobFiltersPanel", () => {
     expect(screen.getByRole("status")).toHaveTextContent("1234 matching jobs");
 
     // A change waits: the old count stays (dimmed) and nothing is announced until the new list counts it.
-    fireEvent.click(chip("Past week"));
+    fireEvent.click(radio("Past week"));
     expect(screen.getByRole("status")).toHaveTextContent("");
     expect(count()).toHaveTextContent(/^1,234 jobs$/);
     await applied(props, { datePosted: "week" });
@@ -629,6 +655,13 @@ describe("JobFiltersPanel", () => {
     rerender({ filters: { datePosted: "week" }, total: 1 });
     expect(count()).toHaveTextContent(/^1 job$/);
     expect(screen.getByRole("status")).toHaveTextContent("1 matching job");
+  });
+
+  it("says the count is of the newest jobs when the board cut its list", () => {
+    renderPanel({ total: 45, newestOf: 1987 });
+    const count = screen.getByRole("heading", { name: "Filters" }).nextElementSibling;
+    expect(count).toHaveTextContent(/^45 jobsof the newest 1,987$/);
+    expect(screen.getByRole("status")).toHaveTextContent("45 matching jobs of the newest 1,987");
   });
 
   it("applies changes as they are made, once per pause, with no staged copy", async () => {
@@ -655,8 +688,8 @@ describe("JobFiltersPanel", () => {
 
   it("chooses one date window with chips, Last 2 months by default", async () => {
     const { props } = renderPanel();
-    const dates = within(screen.getByRole("group", { name: "Date posted" }));
-    expect(dates.getAllByRole("button").map((button) => button.textContent)).toEqual([
+    const dates = within(screen.getByRole("radiogroup", { name: "Date posted" }));
+    expect(dates.getAllByRole("radio").map((button) => button.textContent)).toEqual([
       "Past 24 hours",
       "Past 3 days",
       "Past week",
@@ -665,18 +698,44 @@ describe("JobFiltersPanel", () => {
       "Last 2 months",
       "Any time",
     ]);
-    expect(dates.getByRole("button", { name: "Last 2 months (default)" })).toHaveAttribute("aria-pressed", "true");
+    expect(dates.getByRole("radio", { name: "Last 2 months (default)" })).toHaveAttribute("aria-checked", "true");
+    expect(dates.getByRole("radio", { name: "Past week" })).not.toHaveAttribute("aria-pressed");
     expect(screen.getByText("A time window leaves out jobs without a posted date.")).toBeInTheDocument();
 
-    fireEvent.click(dates.getByRole("button", { name: "Past week" }));
-    expect(dates.getByRole("button", { name: "Past week" })).toHaveAttribute("aria-pressed", "true");
-    expect(dates.getByRole("button", { name: "Last 2 months (default)" })).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(dates.getByRole("radio", { name: "Past week" }));
+    expect(dates.getByRole("radio", { name: "Past week" })).toHaveAttribute("aria-checked", "true");
+    expect(dates.getByRole("radio", { name: "Last 2 months (default)" })).toHaveAttribute("aria-checked", "false");
     await applied(props, { datePosted: "week" });
 
-    fireEvent.click(dates.getByRole("button", { name: "Any time" }));
+    fireEvent.click(dates.getByRole("radio", { name: "Any time" }));
     await applied(props, { datePosted: "any" });
-    fireEvent.click(dates.getByRole("button", { name: "Last 2 months (default)" }));
+    fireEvent.click(dates.getByRole("radio", { name: "Last 2 months (default)" }));
     await applied(props, {});
+  });
+
+  it("moves a single choice with the arrow keys, one tab stop per row", async () => {
+    const { props } = renderPanel();
+    const dates = within(screen.getByRole("radiogroup", { name: "Date posted" }));
+    const tabStops = () => dates.getAllByRole("radio").filter((button) => button.tabIndex === 0);
+    expect(tabStops()).toEqual([dates.getByRole("radio", { name: "Last 2 months (default)" })]);
+
+    fireEvent.keyDown(dates.getByRole("radio", { name: "Last 2 months (default)" }), { key: "ArrowRight" });
+    expect(dates.getByRole("radio", { name: "Any time" })).toHaveAttribute("aria-checked", "true");
+    expect(dates.getByRole("radio", { name: "Any time" })).toHaveFocus();
+    expect(tabStops()).toEqual([dates.getByRole("radio", { name: "Any time" })]);
+    // It wraps around, both ways.
+    fireEvent.keyDown(dates.getByRole("radio", { name: "Any time" }), { key: "ArrowDown" });
+    expect(dates.getByRole("radio", { name: "Past 24 hours" })).toHaveFocus();
+    fireEvent.keyDown(dates.getByRole("radio", { name: "Past 24 hours" }), { key: "ArrowLeft" });
+    fireEvent.keyDown(dates.getByRole("radio", { name: "Any time" }), { key: "ArrowUp" });
+    expect(dates.getByRole("radio", { name: "Last 2 months (default)" })).toHaveFocus();
+    fireEvent.keyDown(dates.getByRole("radio", { name: "Last 2 months (default)" }), { key: "ArrowLeft" });
+    expect(dates.getByRole("radio", { name: "Past month" })).toHaveAttribute("aria-checked", "true");
+    await applied(props, { datePosted: "month" });
+
+    // Other keys are left alone.
+    fireEvent.keyDown(dates.getByRole("radio", { name: "Past month" }), { key: "a" });
+    expect(dates.getByRole("radio", { name: "Past month" })).toHaveAttribute("aria-checked", "true");
   });
 
   it("chooses the workplace with a segmented control that shows each count", async () => {
@@ -726,8 +785,8 @@ describe("JobFiltersPanel", () => {
 
   it("caps the years of experience with chips, keeping a value from the URL that is not offered", async () => {
     const { props } = renderPanel({ filters: { maxYearsExperience: 6 } });
-    const years = within(screen.getByRole("group", { name: "Years of experience, at most" }));
-    expect(years.getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([
+    const years = within(screen.getByRole("radiogroup", { name: "Years of experience, at most" }));
+    expect(years.getAllByRole("radio").map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([
       "Any",
       "No experience required",
       "Up to 1 year",
@@ -739,15 +798,16 @@ describe("JobFiltersPanel", () => {
       "Up to 7 years",
       "Up to 10 years",
     ]);
-    expect(years.getByRole("button", { name: "Up to 6 years" })).toHaveAttribute("aria-pressed", "true");
-    expect(years.getByRole("button", { name: "Up to 2 years" })).toHaveTextContent(/^2$/);
+    expect(years.getByRole("radio", { name: "Up to 6 years" })).toHaveAttribute("aria-checked", "true");
+    expect(years.getByRole("radio", { name: "Up to 2 years" })).toHaveTextContent(/^2$/);
     expect(screen.getByText("Jobs that don't say how many years they require are kept.")).toBeInTheDocument();
 
-    fireEvent.click(years.getByRole("button", { name: "Up to 2 years" }));
+    fireEvent.click(years.getByRole("radio", { name: "Up to 2 years" }));
     await applied(props, { maxYearsExperience: 2 });
-    fireEvent.click(years.getByRole("button", { name: "No experience required" }));
+    fireEvent.click(years.getByRole("radio", { name: "No experience required" }));
     await applied(props, { maxYearsExperience: 0 });
-    fireEvent.click(years.getByRole("button", { name: "Any" }));
+    fireEvent.keyDown(years.getByRole("radio", { name: "No experience required" }), { key: "ArrowLeft" });
+    expect(years.getByRole("radio", { name: "Any" })).toHaveFocus();
     await applied(props, {});
   });
 
@@ -1059,19 +1119,38 @@ describe("JobFiltersPanel", () => {
     });
   });
 
-  it("shows filters changed elsewhere (a toolbar chip, Back) once nothing waits", async () => {
+  it("shows filters changed elsewhere (a toolbar chip, Back)", async () => {
     const { props, rerender } = renderPanel({ filters: { remote: true, datePosted: "week" } });
-    expect(chip("Past week")).toHaveAttribute("aria-pressed", "true");
+    expect(radio("Past week")).toHaveAttribute("aria-checked", "true");
 
     rerender({ filters: { datePosted: "day" } });
-    expect(chip("Past 24 hours")).toHaveAttribute("aria-pressed", "true");
+    expect(radio("Past 24 hours")).toHaveAttribute("aria-checked", "true");
     expect(summaryOf("Location")).toHaveTextContent(/^Location$/);
 
-    // A change of its own waits: filters applied meanwhile do not undo it.
-    fireEvent.click(chip("Past month"));
+    // A change of its own waits: filters applied meanwhile do not undo it, and it does not undo them.
+    fireEvent.click(radio("Past month"));
     rerender({ filters: { datePosted: "day", hideStale: true } });
-    expect(chip("Past month")).toHaveAttribute("aria-pressed", "true");
-    await applied(props, { datePosted: "month" });
+    expect(radio("Past month")).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("switch", { name: "Hide jobs that may be closed" })).toBeChecked();
+    await applied(props, { datePosted: "month", hideStale: true });
+  });
+
+  it("keeps a toolbar chip's x made while a change of its own waits", async () => {
+    jest.useFakeTimers();
+    try {
+      const { props, rerender } = renderPanel({ filters: { remote: true, seniorities: ["senior"], datePosted: "week" } });
+      fireEvent.click(screen.getByRole("switch", { name: "Hide jobs that may be closed" }));
+      // The toolbar removes Remote and the seniority before the panel's pause ends.
+      rerender({ filters: { datePosted: "week" } });
+      expect(summaryOf("Location")).toHaveTextContent(/^Location$/);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(FILTER_APPLY_DEBOUNCE_MS);
+      });
+      expect(props.onFiltersChange).toHaveBeenCalledTimes(1);
+      expect(props.onFiltersChange).toHaveBeenCalledWith({ datePosted: "week", hideStale: true });
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("clears every value at once, then focuses its title; Clear all is off without values", async () => {
@@ -1086,9 +1165,9 @@ describe("JobFiltersPanel", () => {
 
   it("applies a change still waiting when it closes, and gives focus back to the Filters button", async () => {
     const { props, rerender } = renderPanel();
-    fireEvent.click(chip("Past week"));
+    fireEvent.click(radio("Past week"));
     expect(props.onFiltersChange).not.toHaveBeenCalled();
-    act(() => chip("Past week").focus());
+    act(() => radio("Past week").focus());
 
     fireEvent.click(panel().getByRole("button", { name: "Close filters" }));
     expect(props.onClose).toHaveBeenCalledTimes(1);
@@ -1109,7 +1188,7 @@ describe("JobFiltersPanel", () => {
     fireEvent.keyDown(open, { key: "Escape" });
     expect(props.onClose).not.toHaveBeenCalled();
 
-    fireEvent.keyDown(chip("Past week"), { key: "Escape" });
+    fireEvent.keyDown(radio("Past week"), { key: "Escape" });
     expect(props.onClose).toHaveBeenCalledTimes(1);
   });
 
@@ -1234,14 +1313,14 @@ describe("JobFiltersPanel", () => {
       expect(screen.queryByRole("region", { name: "Filters" })).not.toBeInTheDocument();
       expect(within(sheet).getByRole("button", { name: "Show 42 jobs" })).toBeInTheDocument();
 
-      fireEvent.click(within(sheet).getByRole("button", { name: "Past week" }));
+      fireEvent.click(within(sheet).getByRole("radio", { name: "Past week" }));
       // The count waits for the new list.
       expect(within(sheet).getByRole("button", { name: "Show jobs" })).toBeInTheDocument();
       await applied(props, { datePosted: "week" });
       rerender({ filters: { datePosted: "week" }, total: 7 });
       expect(within(sheet).getByRole("button", { name: "Show 7 jobs" })).toBeInTheDocument();
 
-      fireEvent.click(within(sheet).getByRole("button", { name: "Past month" }));
+      fireEvent.click(within(sheet).getByRole("radio", { name: "Past month" }));
       fireEvent.click(within(sheet).getByRole("button", { name: "Show jobs" }));
       // Applied at once, not after the pause.
       expect(props.onFiltersChange).toHaveBeenLastCalledWith({ datePosted: "month" });

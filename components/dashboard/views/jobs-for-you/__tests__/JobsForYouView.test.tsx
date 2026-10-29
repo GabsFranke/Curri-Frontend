@@ -1576,6 +1576,8 @@ describe("JobsForYouView: inbox", () => {
 
     const filtersButton = screen.getByRole("button", { name: "Filters" });
     expect(filtersButton).toHaveAttribute("aria-expanded", "false");
+    // The closed panel is not mounted: the button points at nothing.
+    expect(filtersButton).not.toHaveAttribute("aria-controls");
     fireEvent.click(filtersButton);
     const panel = await screen.findByRole("region", { name: "Filters" });
     expect(filtersButton).toHaveAttribute("aria-expanded", "true");
@@ -1632,11 +1634,14 @@ describe("JobsForYouView: inbox", () => {
     fireEvent.click(filtersButton);
     await waitFor(() => expect(screen.queryByRole("region", { name: "Filters" })).not.toBeInTheDocument(), AFTER_DIALOG);
     expect(filtersButton).toHaveAttribute("aria-expanded", "false");
+    expect(filtersButton).not.toHaveAttribute("aria-controls");
     fireEvent.click(screen.getByRole("button", { name: "Remote" }));
     const reopened = await screen.findByRole("region", { name: "Filters" });
     const location = within(reopened).getByText("Location").closest("summary") as HTMLElement;
     await waitFor(() => expect(location).toHaveFocus());
     fireEvent.click(within(reopened).getByRole("button", { name: "Close filters" }));
+    // Focus goes back to the Filters button, though it no longer points at the closing panel.
+    expect(filtersButton).toHaveFocus();
     await waitFor(() => expect(screen.queryByRole("region", { name: "Filters" })).not.toBeInTheDocument(), AFTER_DIALOG);
     expect(mockCurrentSearch()).toBe("remote=true&notTitle=Lead");
   });

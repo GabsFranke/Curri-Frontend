@@ -229,7 +229,7 @@ describe("JobsResults with a stub data context", () => {
     expect(screen.getByRole("button", { name: "Filters" })).toHaveAttribute("aria-expanded", "true");
     await waitFor(() => expect(data.getFeedFacets).toHaveBeenCalledWith("all", SEARCH));
     await waitFor(() => expect(data.getSalaryOptions).toHaveBeenCalledWith(expect.objectContaining({ where: "AR" })));
-    fireEvent.click(within(panel).getByRole("button", { name: "Past week" }));
+    fireEvent.click(within(panel).getByRole("radio", { name: "Past week" }));
     await waitFor(() => expect(mockHistory[mockHistory.length - 1]).toBe("posted=week"));
     await waitFor(() =>
       expect(data.getFeed).toHaveBeenCalledWith(expect.objectContaining({ ...SEARCH, view: "all", datePosted: "week" }))

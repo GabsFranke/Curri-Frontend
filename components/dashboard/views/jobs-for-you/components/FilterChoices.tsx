@@ -26,17 +26,22 @@ export interface ChoiceChipProps {
   name?: string;
   /** The label is a number: it is set in mono. */
   numeric?: boolean;
+  /** A radio of `ChoiceChipRadios` (`aria-checked`, its tab stop set by the group) instead of a toggle. */
+  radio?: { tabIndex: number };
 }
 
 /**
  * One choice of a filter: a round chip (`aria-pressed`), on the accent's tint
  * (`primary.soft`) when chosen, with its job count in mono.
  */
-export function ChoiceChip({ label, count, selected, onClick, name, numeric = false }: ChoiceChipProps) {
+export function ChoiceChip({ label, count, selected, onClick, name, numeric = false, radio }: ChoiceChipProps) {
   const accessibleName = countedName(name ?? label, count);
   return (
     <ButtonBase
-      aria-pressed={selected}
+      role={radio ? "radio" : undefined}
+      aria-checked={radio ? selected : undefined}
+      aria-pressed={radio ? undefined : selected}
+      tabIndex={radio?.tabIndex}
       aria-label={accessibleName === label ? undefined : accessibleName}
       onClick={onClick}
       sx={(theme) => ({
@@ -67,6 +72,62 @@ export function ChoiceChip({ label, count, selected, onClick, name, numeric = fa
         </Box>
       )}
     </ButtonBase>
+  );
+}
+
+export interface ChipRadioOption<T> {
+  value: T;
+  label: string;
+  /** Accessible name when the visible label is short. */
+  name?: string;
+  numeric?: boolean;
+}
+
+export interface ChoiceChipRadiosProps<T> {
+  options: ReadonlyArray<ChipRadioOption<T>>;
+  value: T;
+  onChange: (value: T) => void;
+  /** Id of the visible label of the group. */
+  labelledBy: string;
+}
+
+const ARROW_STEPS: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+
+/**
+ * A single choice as a row of chips: a radiogroup with one tab stop, where the
+ * arrow keys move the choice (like the public `Segmented`).
+ */
+export function ChoiceChipRadios<T>({ options, value, onChange, labelledBy }: ChoiceChipRadiosProps<T>) {
+  const index = options.findIndex((option) => option.value === value);
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    const step = ARROW_STEPS[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const next = (Math.max(index, 0) + step + options.length) % options.length;
+    onChange(options[next].value);
+    event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
+  };
+
+  return (
+    <Box
+      role="radiogroup"
+      aria-labelledby={labelledBy}
+      onKeyDown={handleKeyDown}
+      sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}
+    >
+      {options.map((option, i) => (
+        <ChoiceChip
+          key={String(option.value)}
+          label={option.label}
+          name={option.name}
+          numeric={option.numeric}
+          selected={i === index}
+          onClick={() => onChange(option.value)}
+          radio={{ tabIndex: i === index || (index === -1 && i === 0) ? 0 : -1 }}
+        />
+      ))}
+    </Box>
   );
 }
 

@@ -42,7 +42,7 @@ import {
 import { EXCHANGE_RATES_CREDIT } from "@/lib/jobs/jobUtils";
 import type { DatePosted, FeedFacets, JobSearchFilters, SalaryFilterPeriod } from "@/types/jobs.types";
 import CountryPicker from "./CountryPicker";
-import { ChoiceChip, SegmentedChoice, countedName } from "./FilterChoices";
+import { ChoiceChip, ChoiceChipRadios, SegmentedChoice, countedName } from "./FilterChoices";
 import FilterTermInput from "./FilterTermInput";
 import { LockedTooltip } from "./LockedControls";
 import SalaryAmountInput from "./SalaryAmountInput";
@@ -96,6 +96,8 @@ export interface JobFiltersPanelProps {
   facets?: FeedFacets;
   /** Jobs the list holds for the applied filters; null while they load. */
   total: number | null;
+  /** The list counts within the board's newest N jobs (the public board's cap): the count says "of the newest N". */
+  newestOf?: number;
   /** A toolbar chip's category: its group opens and scrolls into view, and its heading is marked briefly. */
   reveal?: FiltersReveal | null;
   /** The public board's search: the salary options are for its Location. */
@@ -166,25 +168,31 @@ export default function JobFiltersPanel({ children, open, onClose, onExited, id,
   const side = open && !phone;
   const exitMs = reducedMotion ? 0 : theme.tokens.motion.slow;
 
-  /** The side panel is mounted (open, or still closing). */
+  /** The side panel is still closing. */
   const [present, setPresent] = useState(side);
+  /**
+   * The side panel is mounted (open, or still closing). It mounts in the same
+   * render as the open state, so the Filters button never points at a missing id.
+   */
+  const mounted = side || present;
   /** The side panel is at its open position (one frame after it mounts, so the opening slides). */
   const [shown, setShown] = useState(side);
   const [frame, setFrame] = useState<StickyFrame>({ top: PANEL_INSET });
   const onExitedRef = useRef(onExited);
   onExitedRef.current = onExited;
+  /** The Filters button, found while it points at the open panel (it stops once the panel closes). */
+  const openerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (side) {
       setPresent(true);
+      openerRef.current = document.querySelector<HTMLElement>(`[aria-controls="${id}"]`);
       return;
     }
     setShown(false);
     if (!present) return;
     // Focus inside the closing panel goes back to the button that opened it.
-    if (panelRef.current?.contains(document.activeElement)) {
-      document.querySelector<HTMLElement>(`[aria-controls="${id}"]`)?.focus();
-    }
+    if (panelRef.current?.contains(document.activeElement)) openerRef.current?.focus();
     const timer = setTimeout(() => {
       setPresent(false);
       onExitedRef.current?.();
@@ -195,7 +203,7 @@ export default function JobFiltersPanel({ children, open, onClose, onExited, id,
   }, [side]);
 
   useLayoutEffect(() => {
-    if (!present || !side || shown) return;
+    if (!side || shown) return;
     const panel = panelRef.current;
     if (panel) {
       setFrame(measureStickyFrame(panel));
@@ -203,16 +211,16 @@ export default function JobFiltersPanel({ children, open, onClose, onExited, id,
       panel.getBoundingClientRect();
     }
     setShown(true);
-  }, [present, side, shown]);
+  }, [side, shown]);
 
   useEffect(() => {
-    if (!present) return;
+    if (!mounted) return;
     const remeasure = () => {
       if (panelRef.current) setFrame(measureStickyFrame(panelRef.current));
     };
     window.addEventListener("resize", remeasure);
     return () => window.removeEventListener("resize", remeasure);
-  }, [present]);
+  }, [mounted]);
 
   const slot = PANEL_WIDTH + PANEL_GAP;
   const motion = (properties: string[]) =>
@@ -220,12 +228,13 @@ export default function JobFiltersPanel({ children, open, onClose, onExited, id,
 
   return (
     <Box ref={rowRef} sx={{ display: "flex", alignItems: "flex-start", minWidth: 0 }}>
-      <Box sx={{ flex: "1 1 auto", minWidth: 0 }}>{children}</Box>
-
-      {present && (
-        // The slot: docked, it widens and the results narrow; floating, it lies over their right side.
+      {mounted && (
+        // The slot: docked, it widens and the results narrow; floating, it lies over their right side. It comes
+        // before the results in the DOM, so Tab reaches the panel without going through every job card, and
+        // `order` keeps it on their right.
         <Box
           sx={{
+            order: 1,
             flex: "none",
             alignSelf: "stretch",
             display: "flex",
@@ -282,6 +291,8 @@ export default function JobFiltersPanel({ children, open, onClose, onExited, id,
         </Box>
       )}
 
+      <Box sx={{ flex: "1 1 auto", minWidth: 0 }}>{children}</Box>
+
       {phone && (
         <Drawer
           anchor="bottom"
@@ -314,7 +325,10 @@ export default function JobFiltersPanel({ children, open, onClose, onExited, id,
 }
 
 interface FiltersBodyProps
-  extends Pick<JobFiltersPanelProps, "filters" | "onFiltersChange" | "facets" | "total" | "reveal" | "boardSearch"> {
+  extends Pick<
+    JobFiltersPanelProps,
+    "filters" | "onFiltersChange" | "facets" | "total" | "newestOf" | "reveal" | "boardSearch"
+  > {
   titleId: string;
   onClose: () => void;
   /** The phone sheet: a footer with "Show N jobs". */
@@ -332,6 +346,23 @@ function toggle<T extends string>(allowed: readonly T[], list: readonly T[] | un
   return allowed.filter((item) => set.has(item));
 }
 
+/**
+ * The panel's changes from `base` (the applied filters they started from),
+ * moved onto `applied`: a field the panel changed keeps its value, every
+ * other field takes the applied one.
+ */
+function rebaseFilters(draft: JobSearchFilters, base: JobSearchFilters, applied: JobSearchFilters): JobSearchFilters {
+  const keys = new Set([...Object.keys(draft), ...Object.keys(base), ...Object.keys(applied)]) as Set<
+    keyof JobSearchFilters
+  >;
+  const next: Record<string, unknown> = {};
+  for (const key of keys) {
+    const changed = JSON.stringify(draft[key]) !== JSON.stringify(base[key]);
+    next[key] = changed ? draft[key] : applied[key];
+  }
+  return normalizeFilters(next as JobSearchFilters);
+}
+
 const jobsLabel = (count: number) => `${count.toLocaleString("en-US")} ${count === 1 ? "job" : "jobs"}`;
 
 /**
@@ -346,6 +377,7 @@ function FiltersBody({
   onFiltersChange,
   facets,
   total,
+  newestOf,
   reveal = null,
   boardSearch,
   titleId,
@@ -399,13 +431,17 @@ function FiltersBody({
   // A change still waiting applies when the panel goes.
   useEffect(() => flush, [flush]);
 
-  // Filters changed elsewhere (a toolbar chip's x, Back) show here, unless a change of ours waits.
+  /** The applied filters the panel's changes start from. */
+  const baseRef = useRef(draft);
+  // Filters changed elsewhere (a toolbar chip's x, Back) show here; a change of ours still waiting is
+  // moved onto them, so it neither undoes them nor is lost.
   const appliedKey = JSON.stringify(normalizeFilters(filters));
   useEffect(() => {
-    if (timerRef.current !== null) return;
     const applied = JSON.parse(appliedKey) as JobSearchFilters;
-    latestRef.current = applied;
-    setDraft(applied);
+    const next = timerRef.current === null ? applied : rebaseFilters(latestRef.current, baseRef.current, applied);
+    baseRef.current = applied;
+    latestRef.current = next;
+    setDraft(next);
   }, [appliedKey]);
 
   /** Shows `next` and applies it after the pause. */
@@ -474,15 +510,29 @@ function FiltersBody({
     </Typography>
   );
 
-  /** A part of a group: a small mono label over its controls, and an optional caption. */
-  const field = (key: string, label: string, control: React.ReactNode, note?: React.ReactNode) => {
+  /**
+   * A part of a group: a small mono label over its controls, and an optional
+   * caption. A control given as a function gets the label's id and names
+   * itself with it (a radio group) instead of sitting in a named group.
+   */
+  const field = (
+    key: string,
+    label: string,
+    control: React.ReactNode | ((labelId: string) => React.ReactNode),
+    note?: React.ReactNode
+  ) => {
     const labelId = `${idPrefix}-${key}`;
+    const namesItself = typeof control === "function";
     return (
-      <Box role="group" aria-labelledby={labelId} sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+      <Box
+        role={namesItself ? undefined : "group"}
+        aria-labelledby={namesItself ? undefined : labelId}
+        sx={{ display: "flex", flexDirection: "column", gap: 1 }}
+      >
         <Typography id={labelId} component="h3" sx={fieldLabelSx}>
           {label}
         </Typography>
-        {control}
+        {namesItself ? control(labelId) : control}
         {note && caption(note)}
       </Box>
     );
@@ -530,28 +580,17 @@ function FiltersBody({
             {field(
               "date",
               "Date posted",
-              chipRow(
-                <>
-                  {DATE_WINDOWS.map((value) => (
-                    <ChoiceChip
-                      key={value}
-                      label={DATE_POSTED_LABELS[value]}
-                      selected={draft.datePosted === value}
-                      onClick={() => update({ datePosted: value })}
-                    />
-                  ))}
-                  <ChoiceChip
-                    label="Last 2 months"
-                    name="Last 2 months (default)"
-                    selected={draft.datePosted === undefined}
-                    onClick={() => update({ datePosted: undefined })}
-                  />
-                  <ChoiceChip
-                    label={DATE_POSTED_LABELS.any}
-                    selected={draft.datePosted === "any"}
-                    onClick={() => update({ datePosted: "any" })}
-                  />
-                </>
+              (labelId) => (
+                <ChoiceChipRadios<DatePosted | undefined>
+                  labelledBy={labelId}
+                  value={draft.datePosted}
+                  onChange={(value) => update({ datePosted: value })}
+                  options={[
+                    ...DATE_WINDOWS.map((value) => ({ value, label: DATE_POSTED_LABELS[value] })),
+                    { value: undefined, label: "Last 2 months", name: "Last 2 months (default)" },
+                    { value: "any", label: DATE_POSTED_LABELS.any },
+                  ]}
+                />
               ),
               "A time window leaves out jobs without a posted date."
             )}
@@ -652,24 +691,21 @@ function FiltersBody({
             {field(
               "years",
               "Years of experience, at most",
-              chipRow(
-                <>
-                  <ChoiceChip
-                    label="Any"
-                    selected={years === undefined}
-                    onClick={() => update({ maxYearsExperience: undefined })}
-                  />
-                  {yearOptions.map((value) => (
-                    <ChoiceChip
-                      key={value}
-                      label={value === 0 ? "None" : String(value)}
-                      name={value === 0 ? "No experience required" : `Up to ${value} ${value === 1 ? "year" : "years"}`}
-                      numeric={value > 0}
-                      selected={years === value}
-                      onClick={() => update({ maxYearsExperience: value })}
-                    />
-                  ))}
-                </>
+              (labelId) => (
+                <ChoiceChipRadios<number | undefined>
+                  labelledBy={labelId}
+                  value={years}
+                  onChange={(value) => update({ maxYearsExperience: value })}
+                  options={[
+                    { value: undefined, label: "Any" },
+                    ...yearOptions.map((value) => ({
+                      value,
+                      label: value === 0 ? "None" : String(value),
+                      name: value === 0 ? "No experience required" : `Up to ${value} ${value === 1 ? "year" : "years"}`,
+                      numeric: value > 0,
+                    })),
+                  ]}
+                />
               ),
               "Jobs that don't say how many years they require are kept."
             )}
@@ -856,12 +892,25 @@ function FiltersBody({
                 {shownTotal.toLocaleString("en-US")}
               </Box>
               {` ${shownTotal === 1 ? "job" : "jobs"}`}
+              {/* A capped board says so under the count, so it never reads as the whole board. */}
+              {newestOf !== undefined && (
+                <Box component="span" sx={{ display: "block", typography: "caption", lineHeight: 1.3 }}>
+                  {"of the newest "}
+                  <Box component="span" sx={{ fontFamily: theme.tokens.font.mono }}>
+                    {newestOf.toLocaleString("en-US")}
+                  </Box>
+                </Box>
+              )}
             </>
           )}
         </Typography>
         {/* The count is announced once it settles. */}
         <Box role="status" sx={visuallyHiddenSx}>
-          {settled ? `${total} matching ${total === 1 ? "job" : "jobs"}` : ""}
+          {settled
+            ? `${total} matching ${total === 1 ? "job" : "jobs"}${
+                newestOf !== undefined ? ` of the newest ${newestOf.toLocaleString("en-US")}` : ""
+              }`
+            : ""}
         </Box>
         <Button size="small" onClick={clearAll} disabled={activeCount === 0} sx={{ ml: "auto", flexShrink: 0 }}>
           Clear all
@@ -879,10 +928,8 @@ function FiltersBody({
             minHeight: 0,
             overflowY: "auto",
             overscrollBehavior: "contain",
-            p: 1.5,
             display: "flex",
             flexDirection: "column",
-            gap: 1.25,
             // The inputs inside, restyled for the panel: filled fields and chips on the accent's tint.
             "& .MuiOutlinedInput-root": {
               bgcolor: "background.default",
@@ -902,7 +949,7 @@ function FiltersBody({
           thinScrollbarSx,
         ]}
       >
-        {FILTER_GROUPS.map((group) => {
+        {FILTER_GROUPS.map((group, index) => {
           const count = countGroupValues(draft, group.id);
           const marked = highlighted === group.id;
           return (
@@ -914,8 +961,17 @@ function FiltersBody({
               }}
               data-highlighted={marked || undefined}
               sx={(groupTheme) => ({
-                // The heading a toolbar chip opened the panel at is marked for a moment.
+                // The groups lie flat in the panel, a divider between them, not cards inside its border.
+                borderTop: index > 0 ? 1 : 0,
+                borderColor: "divider",
+                "& > details": { border: 0, borderRadius: 0, bgcolor: "transparent" },
+                "& > details > div": { px: 2, pb: 2 },
                 "& > details > summary": {
+                  px: 2,
+                  py: 1.5,
+                  borderRadius: 0,
+                  "&:focus-visible": { outlineOffset: -2 },
+                  // The heading a toolbar chip opened the panel at is marked for a moment.
                   bgcolor: marked ? groupTheme.palette.primary.soft : "transparent",
                   boxShadow: marked ? `inset 0 0 0 1px ${groupTheme.palette.primary.line}` : "none",
                   transition: `background-color ${groupTheme.tokens.motion.slow}ms ${groupTheme.tokens.motion.easing}, box-shadow ${groupTheme.tokens.motion.slow}ms ${groupTheme.tokens.motion.easing}`,

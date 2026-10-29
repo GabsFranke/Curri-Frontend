@@ -37,7 +37,7 @@ export interface JobFilterBarProps {
   onToggleFilters: () => void;
   /** The filters panel is open (the Filters button's `aria-expanded`). */
   filtersOpen: boolean;
-  /** Id of the filters panel (the Filters button's `aria-controls`). */
+  /** Id of the filters panel: the Filters button's `aria-controls` while the panel is open (mounted). */
   filtersPanelId?: string;
   sort: FeedSort;
   onSortChange: (sort: FeedSort) => void;
@@ -177,7 +177,7 @@ export default function JobFilterBar({
           disabled={disabled}
           startIcon={<TuneIcon />}
           aria-expanded={filtersOpen}
-          aria-controls={filtersPanelId}
+          aria-controls={filtersOpen ? filtersPanelId : undefined}
           aria-label={count > 0 ? `Filters, ${count} active` : "Filters"}
           sx={(theme) => ({
             ...toolbarButtonSx,
@@ -277,6 +277,8 @@ export default function JobFilterBar({
             <Button
               size="small"
               onClick={() => {
+                // Focus goes to the group in the panel, not back to the chip.
+                focusChipOnCloseRef.current = false;
                 closePopover();
                 onOpenFilters(shownGroup.category);
               }}

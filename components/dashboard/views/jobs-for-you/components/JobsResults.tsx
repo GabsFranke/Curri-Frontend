@@ -28,7 +28,7 @@ import type { FeedItem } from "@/types/jobs.types";
 import type { JobsResults as JobsResultsData } from "../hooks/useJobsResults";
 import type { useJobsUrlState } from "../hooks/useJobsUrlState";
 import { feedKey, useFeedFacets } from "../hooks/useJobsFeed";
-import ActionBar, { cappedTotalLabel } from "./ActionBar";
+import ActionBar, { BOARD_BASE_CAP, cappedTotalLabel } from "./ActionBar";
 import JobDetailDrawer from "./JobDetailDrawer";
 import JobFilterBar from "./JobFilterBar";
 import JobFiltersPanel, { type FiltersReveal } from "./JobFiltersPanel";
@@ -407,6 +407,7 @@ export default function JobsResults({
       onFiltersChange={setFilters}
       facets={facets}
       total={feed.dataIsCurrent ? feed.total : null}
+      newestOf={board && baseCapped ? (board.baseTotal ?? BOARD_BASE_CAP) : undefined}
       reveal={filtersPanel.reveal}
       boardSearch={boardSearch}
     >
