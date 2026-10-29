@@ -82,14 +82,16 @@ const UserMessage: React.FC<UserMessageProps> = ({
     }
   }, [attachment, attachmentUrl, loadingUrl, getAttachmentUrl]);
 
-  // Cleanup blob URLs only on unmount
+  // Cleanup blob URLs only on unmount. An optimistic attachment (no storage
+  // key yet) keeps its blob: a chat switch remounts the same message with it.
+  const keepBlob = !attachment?.storageKey;
   useEffect(() => {
     return () => {
-      if (attachmentUrl && attachmentUrl.startsWith("blob:")) {
+      if (!keepBlob && attachmentUrl && attachmentUrl.startsWith("blob:")) {
         URL.revokeObjectURL(attachmentUrl);
       }
     };
-  }, [attachmentUrl]);
+  }, [attachmentUrl, keepBlob]);
 
   const getFileIcon = () => {
     if (!attachment) return null;
