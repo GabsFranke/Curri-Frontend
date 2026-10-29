@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
+import type { InvokeAgentContextItem, InvokeAgentPayloadContext } from "@/lib/api/agent";
 
 /**
  * Chat Context Types
@@ -16,6 +17,15 @@ export interface ChatContextItem {
 /** A context item before it is added; the store stamps the time. */
 export type ChatContextInput = Omit<ChatContextItem, "timestamp">;
 
+/** What the chat calls each context type, on its chips and under a sent message. */
+export const CONTEXT_TYPE_LABELS: Record<ChatContextItem["type"], string> = {
+  cv: "CV",
+  job: "Job",
+  template: "Template",
+  profile: "Profile",
+  line: "CV line",
+};
+
 /** A template as chat context (its Add to chat buttons, `addTemplateToContext`). */
 export function templateChatItem(template: { id: string; name: string; description?: string }): ChatContextInput {
   return {
@@ -30,12 +40,30 @@ export function templateChatItem(template: { id: string; name: string; descripti
   };
 }
 
+/** A short stable key for text, so the same job or line added twice is one item. */
+function textKey(text: string): string {
+  let hash = 5381;
+  for (let i = 0; i < text.length; i++) hash = ((hash << 5) + hash + text.charCodeAt(i)) | 0;
+  return (hash >>> 0).toString(36);
+}
+
+/** The items as the agent's invoke context: each item's data with its type and label. */
+export function toInvokeContext(items: ChatContextItem[]): InvokeAgentPayloadContext | undefined {
+  if (items.length === 0) return undefined;
+  return {
+    items: items.map((item): InvokeAgentContextItem => ({ ...item.data, type: item.type, label: item.label })),
+  };
+}
+
 export interface ChatContextState {
-  // Active context item to be sent with next message (single item only)
+  /** Every item the next message carries, in the order added. */
+  items: ChatContextItem[];
+
+  /** The latest item, or null without any (for callers that read one item). */
   activeContext: ChatContextItem | null;
 
-  // Last sent context (for display purposes only)
-  lastSentContext: ChatContextItem | null;
+  /** The items the last message carried. */
+  lastSentItems: ChatContextItem[];
 
   /**
    * A message another part of the app asked the chat to send (Rewrite with
@@ -44,7 +72,7 @@ export interface ChatContextState {
   pendingMessage: string | null;
 
   // Actions
-  /** Any entity (Add to chat buttons build the item themselves). */
+  /** Any entity (Add to chat buttons build the item themselves). The same id again replaces it, as the latest item. */
   addToContext: (item: ChatContextInput) => void;
   addCvToContext: (cv: CvMetadata) => void;
   addTemplateToContext: (template: {
@@ -58,8 +86,13 @@ export interface ChatContextState {
     jobDescription: string;
     jobPostUrl?: string;
   }) => void;
-  /** One line of a CV, for the CV workspace's Add to chat on a line. */
+  /** One line of a CV, for the CV workspace's Add to chat on a line. It sits next to its CV, never replacing it. */
   addLineToContext: (line: { cvId: string; cvName: string; lineText: string }) => void;
+  /** Takes one item out. */
+  removeFromContext: (id: string) => void;
+  /** Puts `item` where the item `id` is, when that item is in the list (a template replaced by its copy). */
+  replaceInContext: (id: string, item: ChatContextInput) => void;
+  /** Takes every item out. */
   clearActiveContext: () => void;
   /** Asks the focused chat to send `text` as the user's next message. */
   requestMessage: (text: string) => void;
@@ -69,106 +102,112 @@ export interface ChatContextState {
   reset: () => void;
 }
 
+/** The state for a new list: the list and its latest item. */
+const withItems = (items: ChatContextItem[]) => ({
+  items,
+  activeContext: items[items.length - 1] ?? null,
+});
+
 /**
  * Chat Context Management Store
  *
- * Manages a single context item that should be sent with chat messages.
- * Only one context item can be active at a time. Setting a new context
- * replaces the previous one. Context is automatically cleared after being
- * sent to prevent duplicate context in subsequent messages.
+ * Holds the items the next chat message carries: several at once (a CV, a
+ * line of it, a job...). Adding an item that is already there moves it to
+ * the end. The list is cleared once a message carries it.
  */
-export const useChatContextStore = create<ChatContextState>((set, get) => ({
-  activeContext: null,
-  lastSentContext: null,
-  pendingMessage: null,
+export const useChatContextStore = create<ChatContextState>((set, get) => {
+  const add = (item: ChatContextInput) => {
+    const stamped: ChatContextItem = { ...item, timestamp: Date.now() };
+    set(withItems([...get().items.filter((existing) => existing.id !== item.id), stamped]));
+  };
 
-  addToContext: (item) => {
-    // Replace any existing context with this item
-    set({ activeContext: { ...item, timestamp: Date.now() } });
-  },
+  return {
+    items: [],
+    activeContext: null,
+    lastSentItems: [],
+    pendingMessage: null,
 
-  addCvToContext: (cv: CvMetadata) => {
-    const contextItem: ChatContextItem = {
-      id: `cv-${cv.id}`,
-      type: "cv",
-      data: {
-        cvId: cv.id,
-        cvName: cv.cv_name,
-        jobTitle: cv.job_title,
-        companyName: cv.company_name,
-        jobDescription: cv.job_description,
-        jobPostUrl: cv.job_post_url,
-        templateId: cv.template_id,
-        status: cv.status,
-      },
-      label: cv.cv_name || "Untitled CV",
-      timestamp: Date.now(),
-    };
+    addToContext: add,
 
-    // Replace any existing context with this CV context
-    set({ activeContext: contextItem });
-  },
+    addCvToContext: (cv: CvMetadata) => {
+      add({
+        id: `cv-${cv.id}`,
+        type: "cv",
+        data: {
+          cvId: cv.id,
+          cvName: cv.cv_name,
+          jobTitle: cv.job_title,
+          companyName: cv.company_name,
+          jobDescription: cv.job_description,
+          jobPostUrl: cv.job_post_url,
+          templateId: cv.template_id,
+          status: cv.status,
+        },
+        label: cv.cv_name || "Untitled CV",
+      });
+    },
 
-  addTemplateToContext: (template) => {
-    // Replace any existing context with this template context
-    set({ activeContext: { ...templateChatItem(template), timestamp: Date.now() } });
-  },
+    addTemplateToContext: (template) => {
+      add(templateChatItem(template));
+    },
 
-  addJobToContext: (jobData) => {
-    const contextItem: ChatContextItem = {
-      id: `job-${Date.now()}`,
-      type: "job",
-      data: jobData,
-      label: jobData.jobTitle || jobData.companyName || "Job Opportunity",
-      timestamp: Date.now(),
-    };
+    addJobToContext: (jobData) => {
+      const key = jobData.jobPostUrl || [jobData.jobTitle, jobData.companyName, jobData.jobDescription].join("|");
+      add({
+        id: `job-${textKey(key)}`,
+        type: "job",
+        data: jobData,
+        label: jobData.jobTitle || jobData.companyName || "Job Opportunity",
+      });
+    },
 
-    // Replace any existing context with this job context
-    set({ activeContext: contextItem });
-  },
-
-  addLineToContext: ({ cvId, cvName, lineText }) => {
-    set({
-      activeContext: {
-        id: `line-${cvId}-${Date.now()}`,
+    addLineToContext: ({ cvId, cvName, lineText }) => {
+      add({
+        id: `line-${cvId}-${textKey(lineText)}`,
         type: "line",
         // `type` tells the agent this is one line, not the whole CV.
         data: { type: "line", cvId, cvName, lineText },
         label: lineText,
-        timestamp: Date.now(),
-      },
-    });
-  },
+      });
+    },
 
-  clearActiveContext: () => {
-    set({ activeContext: null });
-  },
+    removeFromContext: (id) => {
+      set(withItems(get().items.filter((item) => item.id !== id)));
+    },
 
-  requestMessage: (text) => {
-    set({ pendingMessage: text });
-  },
+    replaceInContext: (id, item) => {
+      const { items } = get();
+      if (!items.some((existing) => existing.id === id)) return;
+      const stamped: ChatContextItem = { ...item, timestamp: Date.now() };
+      set(
+        withItems(
+          items
+            .filter((existing) => existing.id !== item.id || existing.id === id)
+            .map((existing) => (existing.id === id ? stamped : existing))
+        )
+      );
+    },
 
-  consumePendingMessage: () => {
-    const { pendingMessage } = get();
-    set({ pendingMessage: null });
-    return pendingMessage;
-  },
+    clearActiveContext: () => {
+      set(withItems([]));
+    },
 
-  markContextAsSent: () => {
-    const { activeContext } = get();
+    requestMessage: (text) => {
+      set({ pendingMessage: text });
+    },
 
-    // Store the last sent context for display
-    set({
-      lastSentContext: activeContext,
-      activeContext: null, // Clear active context after marking as sent
-    });
-  },
+    consumePendingMessage: () => {
+      const { pendingMessage } = get();
+      set({ pendingMessage: null });
+      return pendingMessage;
+    },
 
-  reset: () => {
-    set({
-      activeContext: null,
-      lastSentContext: null,
-      pendingMessage: null,
-    });
-  },
-}));
+    markContextAsSent: () => {
+      set({ lastSentItems: get().items, ...withItems([]) });
+    },
+
+    reset: () => {
+      set({ ...withItems([]), lastSentItems: [], pendingMessage: null });
+    },
+  };
+});

@@ -80,6 +80,14 @@ export interface InvokeAgentPayloadContext {
   /** "line": the context is one line of the CV (`lineText`), not the whole CV. */
   type?: "line";
   lineText?: string;
+  /** Every item the user added to the chat; the backend also sets the fields above from it. */
+  items?: InvokeAgentContextItem[];
+}
+
+/** One chat context item as the backend reads it: its type, its label and its data fields. */
+export interface InvokeAgentContextItem extends Record<string, unknown> {
+  type: "cv" | "job" | "template" | "profile" | "line";
+  label: string;
 }
 
 export interface InvokeAgentPayload {

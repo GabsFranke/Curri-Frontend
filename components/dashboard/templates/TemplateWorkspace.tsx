@@ -238,8 +238,8 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
       setActiveId(copy.id);
       // Not router.replace: the route is keyed by the id, so it would mount a fresh workspace.
       window.history.replaceState(null, "", templatePath(copy.id));
-      const chat = useChatContextStore.getState();
-      if (chat.activeContext?.id === templateChatItem(source).id) chat.addToContext(templateChatItem(copy));
+      // A chip for the template now stands for the copy.
+      useChatContextStore.getState().replaceInContext(templateChatItem(source).id, templateChatItem(copy));
     }
     try {
       await saveRef.current();

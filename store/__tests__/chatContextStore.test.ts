@@ -1,5 +1,5 @@
 import { renderHook, act } from "@testing-library/react";
-import { useChatContextStore } from "../chatContextStore";
+import { templateChatItem, toInvokeContext, useChatContextStore } from "../chatContextStore";
 import {
   CvMetadata,
   CvStatus,
@@ -45,7 +45,7 @@ describe("chatContextStore", () => {
       );
     });
 
-    it("should replace existing context when adding new CV", () => {
+    it("keeps both CVs, the latest as the active context", () => {
       const { result } = renderHook(() => useChatContextStore());
 
       const mockCv1: CvMetadata = {
@@ -73,7 +73,7 @@ describe("chatContextStore", () => {
         result.current.addCvToContext(mockCv2);
       });
 
-      expect(result.current.activeContext).not.toBeNull();
+      expect(result.current.items.map((item) => item.id)).toEqual(["cv-cv-123", "cv-cv-456"]);
       expect(result.current.activeContext?.label).toBe("CV Version 2");
       expect(result.current.activeContext?.data.cvId).toBe("cv-456");
     });
@@ -136,7 +136,7 @@ describe("chatContextStore", () => {
       expect(result.current.activeContext?.label).toBe("Tech Corp");
     });
 
-    it("should replace existing context when adding new job", () => {
+    it("keeps both jobs, the latest as the active context", () => {
       const { result } = renderHook(() => useChatContextStore());
 
       act(() => {
@@ -150,7 +150,7 @@ describe("chatContextStore", () => {
         });
       });
 
-      expect(result.current.activeContext).not.toBeNull();
+      expect(result.current.items.map((item) => item.label)).toEqual(["Job 1", "Job 2"]);
       expect(result.current.activeContext?.label).toBe("Job 2");
     });
   });
@@ -233,7 +233,7 @@ describe("chatContextStore", () => {
   });
 
   describe("markContextAsSent", () => {
-    it("should move active context to lastSentContext and clear active", () => {
+    it("moves the items to lastSentItems and clears them", () => {
       const { result } = renderHook(() => useChatContextStore());
 
       act(() => {
@@ -250,7 +250,8 @@ describe("chatContextStore", () => {
       });
 
       expect(result.current.activeContext).toBeNull();
-      expect(result.current.lastSentContext).toEqual(activeItem);
+      expect(result.current.items).toEqual([]);
+      expect(result.current.lastSentItems).toEqual([activeItem]);
     });
 
     it("should handle empty active context", () => {
@@ -261,7 +262,7 @@ describe("chatContextStore", () => {
       });
 
       expect(result.current.activeContext).toBeNull();
-      expect(result.current.lastSentContext).toBeNull();
+      expect(result.current.lastSentItems).toEqual([]);
     });
   });
 
@@ -278,14 +279,100 @@ describe("chatContextStore", () => {
       });
 
       expect(result.current.activeContext).toBeNull();
-      expect(result.current.lastSentContext).not.toBeNull();
+      expect(result.current.lastSentItems).toHaveLength(1);
 
       act(() => {
         result.current.reset();
       });
 
       expect(result.current.activeContext).toBeNull();
-      expect(result.current.lastSentContext).toBeNull();
+      expect(result.current.lastSentItems).toEqual([]);
+    });
+  });
+
+  describe("several items", () => {
+    const line = { cvId: "cv-1", cvName: "Frontend Developer", lineText: "Cut page load time by 40%" };
+    const cv = {
+      id: "cv-1",
+      auth0_user_id: "user-1",
+      cv_name: "Frontend Developer",
+      template_id: "template-1",
+      status: CvStatus.DRAFT,
+      created_at: new Date(),
+      updated_at: new Date(),
+    } as CvMetadata;
+
+    it("keeps a CV line next to its CV instead of replacing it", () => {
+      const { result } = renderHook(() => useChatContextStore());
+
+      act(() => {
+        result.current.addCvToContext(cv);
+        result.current.addLineToContext(line);
+      });
+
+      expect(result.current.items.map((item) => item.type)).toEqual(["cv", "line"]);
+      expect(result.current.activeContext?.type).toBe("line");
+    });
+
+    it("adds the same item once, moving it to the end", () => {
+      const { result } = renderHook(() => useChatContextStore());
+
+      act(() => {
+        result.current.addLineToContext(line);
+        result.current.addCvToContext(cv);
+        result.current.addLineToContext(line);
+        result.current.addJobToContext({ jobTitle: "Designer", jobDescription: "Design things." });
+        result.current.addJobToContext({ jobTitle: "Designer", jobDescription: "Design things." });
+      });
+
+      expect(result.current.items.map((item) => item.type)).toEqual(["cv", "line", "job"]);
+    });
+
+    it("removes one item and keeps the others", () => {
+      const { result } = renderHook(() => useChatContextStore());
+
+      act(() => {
+        result.current.addCvToContext(cv);
+        result.current.addLineToContext(line);
+      });
+      act(() => result.current.removeFromContext("cv-cv-1"));
+
+      expect(result.current.items.map((item) => item.type)).toEqual(["line"]);
+      expect(result.current.activeContext?.type).toBe("line");
+    });
+
+    it("replaces an item in place, and only when it is there", () => {
+      const { result } = renderHook(() => useChatContextStore());
+      const source = templateChatItem({ id: "tpl-1", name: "Curri" });
+      const copy = templateChatItem({ id: "tpl-2", name: "Curri (copy)" });
+
+      act(() => result.current.replaceInContext(source.id, copy));
+      expect(result.current.items).toEqual([]);
+
+      act(() => {
+        result.current.addToContext(source);
+        result.current.addCvToContext(cv);
+      });
+      act(() => result.current.replaceInContext(source.id, copy));
+
+      expect(result.current.items.map((item) => item.id)).toEqual(["template-tpl-2", "cv-cv-1"]);
+    });
+
+    it("sends every item with its type and label", () => {
+      const { result } = renderHook(() => useChatContextStore());
+
+      act(() => {
+        result.current.addCvToContext(cv);
+        result.current.addLineToContext(line);
+      });
+
+      expect(toInvokeContext(result.current.items)).toEqual({
+        items: [
+          expect.objectContaining({ type: "cv", label: "Frontend Developer", cvId: "cv-1" }),
+          { type: "line", label: "Cut page load time by 40%", cvId: "cv-1", cvName: "Frontend Developer", lineText: "Cut page load time by 40%" },
+        ],
+      });
+      expect(toInvokeContext([])).toBeUndefined();
     });
   });
 });
