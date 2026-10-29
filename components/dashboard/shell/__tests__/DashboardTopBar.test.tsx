@@ -1,10 +1,11 @@
 import React from "react";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { SWRConfig } from "swr";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useChatStore } from "@/store/chatStore";
+import { useCvViewStore } from "@/store/cvViewStore";
 import { useUiStore } from "@/store/uiStore";
 import DashboardTopBar from "../DashboardTopBar";
 
@@ -51,15 +52,40 @@ describe("DashboardTopBar", () => {
     renderBar();
 
     expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent("Jobs");
-    expect(screen.getByText("Jobs")).toHaveAttribute("aria-current", "page");
+    expect(screen.getByText("Jobs").closest("li")).toHaveAttribute("aria-current", "page");
   });
 
   it("shows the section and the CV name in a CV workspace", async () => {
     mockPathname = "/dashboard/my-cvs/cv-1";
     renderBar();
 
-    expect(await screen.findByText("Frontend Developer")).toHaveAttribute("aria-current", "page");
+    const name = await screen.findByText("Frontend Developer");
+    expect(name.closest("li")).toHaveAttribute("aria-current", "page");
+    expect(name).not.toHaveAttribute("aria-current");
     expect(screen.getByRole("link", { name: "CVs" })).toHaveAttribute("href", "/dashboard/my-cvs");
+  });
+
+  it("keeps the CV crumb's focus ring clear of the crumb's clipping", async () => {
+    mockPathname = "/dashboard/my-cvs/cv-1";
+    renderBar();
+
+    const crumb = (await screen.findByRole("button", { name: "Frontend Developer" })).closest("li") as HTMLElement;
+    expect(getComputedStyle(crumb).overflow).not.toBe("hidden");
+    expect(getComputedStyle(within(crumb).getByText("Frontend Developer")).overflow).toBe("hidden");
+  });
+
+  it("makes the CVs gallery's crumb a menu of the open CVs while any is open", async () => {
+    mockPathname = "/dashboard/my-cvs";
+    useCvViewStore.setState({ openCvIds: [], tabHistory: [] });
+    const view = renderBar();
+    expect(screen.getByText("CVs").closest("li")).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("button", { name: "CVs" })).not.toBeInTheDocument();
+    view.unmount();
+
+    useCvViewStore.setState({ openCvIds: ["cv-1"], tabHistory: ["cv-1"] });
+    renderBar();
+    fireEvent.click(await screen.findByRole("button", { name: "CVs" }));
+    expect(await screen.findByRole("menuitem", { name: "Frontend Developer" })).toBeInTheDocument();
   });
 
   it("makes the CV crumb a menu of the open CVs in a CV workspace", async () => {
@@ -76,7 +102,7 @@ describe("DashboardTopBar", () => {
     mockPathname = "/dashboard/my-cvs/new";
     renderBar();
 
-    expect(screen.getByText("New CV")).toHaveAttribute("aria-current", "page");
+    expect(screen.getByText("New CV").closest("li")).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "CVs" })).toHaveAttribute("href", "/dashboard/my-cvs");
   });
 

@@ -44,6 +44,8 @@ interface Crumb {
   href?: string;
   /** A CV workspace's crumb: its menu switches between the open CVs. */
   cvId?: string;
+  /** The CVs gallery's crumb: a menu of the open CVs while any is open. */
+  openCvs?: boolean;
 }
 
 /** The name of the CV or template a workspace edits (null until it loads). */
@@ -65,7 +67,8 @@ function useCrumbs(): Crumb[] {
   if (!route.section) return [];
   const section = { label: SECTION_LABELS[route.section], href: SHELL_PATHS[route.section] };
   if (route.pageLabel) return [section, { label: route.pageLabel }];
-  if (!route.isWorkspace || !name) return [{ label: section.label }];
+  if (!route.isWorkspace) return [{ label: section.label, openCvs: route.section === "cvs" }];
+  if (!name) return [{ label: section.label }];
   return [section, { label: name, cvId: route.section === "cvs" ? (route.entityId ?? undefined) : undefined }];
 }
 
@@ -80,17 +83,28 @@ function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
       >
         {crumbs.map((crumb, index) => {
           const last = index === crumbs.length - 1;
+          const menu = last && (crumb.cvId || crumb.openCvs);
           return (
-            <Box component="li" key={index} sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
+            <Box
+              component="li"
+              key={index}
+              aria-current={last ? "page" : undefined}
+              // A menu crumb ellipsizes its own label, so its focus ring is not clipped here.
+              sx={
+                menu
+                  ? { minWidth: 0, display: "flex", alignItems: "center" }
+                  : { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }
+              }
+            >
               {index > 0 && (
-                <Box component="span" aria-hidden="true" sx={{ px: 0.75 }}>
+                <Box component="span" aria-hidden="true" sx={{ px: 0.75, flexShrink: 0 }}>
                   /
                 </Box>
               )}
-              {last && crumb.cvId ? (
+              {menu ? (
                 <CVSwitcherMenu cvId={crumb.cvId} label={crumb.label} />
               ) : last ? (
-                <Box component="span" aria-current="page" sx={{ color: "text.primary", fontWeight: 500 }}>
+                <Box component="span" sx={{ color: "text.primary", fontWeight: 500 }}>
                   {crumb.label}
                 </Box>
               ) : (
