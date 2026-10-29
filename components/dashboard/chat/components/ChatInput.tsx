@@ -106,7 +106,15 @@ function ChatOptions({ disabled, sessionId, selectedModelGroup, onModelGroupChan
           <CurrentIcon fontSize="small" />
         </IconButton>
       </Tooltip>
-      <Popper open={open} anchorEl={anchorRef.current} placement="top-end" sx={(theme) => ({ zIndex: theme.zIndex.modal })}>
+      {/* In place, not portalled, so the phone sheet's focus trap keeps it; fixed, so the panel's overflow never clips it. */}
+      <Popper
+        open={open}
+        anchorEl={anchorRef.current}
+        placement="top-end"
+        disablePortal
+        popperOptions={{ strategy: "fixed" }}
+        sx={(theme) => ({ zIndex: theme.zIndex.modal })}
+      >
         <ClickAwayListener onClickAway={(event) => {
           if (anchorRef.current?.contains(event.target as Node)) return;
           setOpen(false);
@@ -141,6 +149,16 @@ function ChatOptions({ disabled, sessionId, selectedModelGroup, onModelGroupChan
               <Box
                 role="radiogroup"
                 aria-label="Answer with"
+                onKeyDown={(event: React.KeyboardEvent<HTMLElement>) => {
+                  // Arrow keys move the choice, as in Segmented.
+                  const step = ({ ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 } as Record<string, number>)[event.key];
+                  if (!step || disabled) return;
+                  event.preventDefault();
+                  const index = MODEL_GROUPS.findIndex((group) => group.value === selectedModelGroup);
+                  const next = (Math.max(index, 0) + step + MODEL_GROUPS.length) % MODEL_GROUPS.length;
+                  onModelGroupChange(MODEL_GROUPS[next].value);
+                  event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
+                }}
                 sx={(theme) => ({ display: "flex", gap: 0.25, p: 0.375, borderRadius: `${theme.tokens.radius.sm + 3}px`, border: 1, borderColor: "divider", bgcolor: "background.default" })}
               >
                 {MODEL_GROUPS.map(({ value, label, hint, Icon }) => {
@@ -152,6 +170,7 @@ function ChatOptions({ disabled, sessionId, selectedModelGroup, onModelGroupChan
                       type="button"
                       role="radio"
                       aria-checked={checked}
+                      tabIndex={checked ? 0 : -1}
                       title={hint}
                       disabled={disabled}
                       autoFocus={checked}
@@ -368,7 +387,8 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
 
     // Handle paste events
     const handlePaste = (event: React.ClipboardEvent) => {
-      if (!allowFileAttachment) return;
+      // Like Attach and drop: no new file while Curri works.
+      if (!allowFileAttachment || disabled || isSending) return;
 
       const items = event.clipboardData?.items;
       if (!items) return;
@@ -407,7 +427,8 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
       e.preventDefault();
       e.stopPropagation();
 
-      dragCounterRef.current--;
+      // Never below 0: a drag that entered while Curri worked was not counted.
+      dragCounterRef.current = Math.max(0, dragCounterRef.current - 1);
       if (dragCounterRef.current === 0) {
         setIsDragging(false);
       }

@@ -109,6 +109,73 @@ describe("ChatInput", () => {
     expect(screen.getByRole("button", { name: "Chat options (Fast)" })).toHaveFocus();
   });
 
+  it("keeps the options menu in place, not portalled, so the phone sheet's focus trap keeps it", () => {
+    renderWithTheme(<ChatInput {...defaultProps} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Chat options (Fast)" }));
+    expect(screen.getByTestId("composer")).toContainElement(screen.getByRole("group", { name: "Chat options" }));
+  });
+
+  it("moves the Fast or Quality choice with the arrow keys (one tab stop, on the checked radio)", () => {
+    const { rerender } = renderWithTheme(<ChatInput {...defaultProps} />);
+    fireEvent.click(screen.getByRole("button", { name: "Chat options (Fast)" }));
+    // Mounting syncs the group from the saved settings; only the keys count here.
+    defaultProps.onModelGroupChange.mockClear();
+    const fast = screen.getByRole("radio", { name: "Fast" });
+    const quality = screen.getByRole("radio", { name: "Quality" });
+    expect(fast).toHaveAttribute("tabindex", "0");
+    expect(quality).toHaveAttribute("tabindex", "-1");
+
+    fireEvent.keyDown(fast, { key: "ArrowRight" });
+    expect(defaultProps.onModelGroupChange).toHaveBeenCalledTimes(1);
+    expect(defaultProps.onModelGroupChange).toHaveBeenLastCalledWith("quality");
+    expect(quality).toHaveFocus();
+
+    rerender(<ThemeProvider theme={theme}><ChatInput {...defaultProps} selectedModelGroup="quality" /></ThemeProvider>);
+    expect(quality).toHaveAttribute("tabindex", "0");
+    expect(fast).toHaveAttribute("tabindex", "-1");
+    fireEvent.keyDown(quality, { key: "ArrowUp" });
+    expect(defaultProps.onModelGroupChange).toHaveBeenCalledTimes(2);
+    expect(defaultProps.onModelGroupChange).toHaveBeenLastCalledWith("fast");
+    expect(fast).toHaveFocus();
+  });
+
+  it("leaves the choice alone on arrow keys while Curri works", () => {
+    renderWithTheme(<ChatInput {...defaultProps} isSending />);
+    fireEvent.click(screen.getByRole("button", { name: "Chat options (Fast)" }));
+    defaultProps.onModelGroupChange.mockClear();
+
+    fireEvent.keyDown(screen.getByRole("radio", { name: "Fast" }), { key: "ArrowDown" });
+    expect(defaultProps.onModelGroupChange).not.toHaveBeenCalled();
+  });
+
+  it("attaches a pasted image while idle, never while Curri works", () => {
+    const file = new File(["img"], "pasted.png", { type: "image/png" });
+    const clipboardData = { items: [{ type: "image/png", getAsFile: () => file }] };
+    const { rerender } = renderWithTheme(<ChatInput {...defaultProps} isSending />);
+
+    fireEvent.paste(screen.getByLabelText("Message Curri"), { clipboardData });
+    expect(screen.queryByText("pasted.png")).not.toBeInTheDocument();
+
+    rerender(<ThemeProvider theme={theme}><ChatInput {...defaultProps} /></ThemeProvider>);
+    fireEvent.paste(screen.getByLabelText("Message Curri"), { clipboardData });
+    expect(screen.getByText("pasted.png")).toBeInTheDocument();
+  });
+
+  it("hides the drop hint on leave after a drag that passed while Curri worked", () => {
+    const file = new File(["img"], "photo.png", { type: "image/png" });
+    const dataTransfer = { items: [file], files: [file] };
+    const { rerender } = renderWithTheme(<ChatInput {...defaultProps} isSending />);
+    fireEvent.dragEnter(screen.getByTestId("composer"), { dataTransfer });
+    fireEvent.dragLeave(screen.getByTestId("composer"), { dataTransfer });
+
+    rerender(<ThemeProvider theme={theme}><ChatInput {...defaultProps} /></ThemeProvider>);
+    fireEvent.dragEnter(screen.getByTestId("composer"), { dataTransfer });
+    expect(screen.getByText("Drop file here")).toBeInTheDocument();
+    fireEvent.dragLeave(screen.getByTestId("composer"), { dataTransfer });
+    expect(screen.queryByText("Drop file here")).not.toBeInTheDocument();
+  });
+
   it("shows the agent and model pickers in the menu in advanced mode only", () => {
     useUserSettingsStore.setState({ advancedMode: true });
     try {

@@ -309,6 +309,8 @@ export const AgentSelector: React.FC<AgentSelectorProps> = ({ disabled = false, 
           },
           { name: "offset", options: { offset: [0, 8] } },
         ]}
+        // Inside the options menu, not portalled, so the phone sheet's focus trap keeps it.
+        disablePortal
         sx={{ zIndex: 1300 }}
       >
         <Paper
