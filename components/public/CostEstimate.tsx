@@ -76,11 +76,11 @@ export default function CostEstimate({ model: pageModel, plansHref = "/pricing",
     : `${cvCount(cvs)} with ${prices.label}, ${formatMoney(estimate.due)} past your ${credit} credit`;
 
   const lines = [
-    ...(withImport ? [{ label: "Profile import", amount: estimate.importCost }] : []),
-    { label: `${cvCount(cvs)} × ${formatMoney(prices.cv)}`, amount: estimate.cvsCost },
-    { label: "Sign-up credit", amount: -estimate.credit },
-    { label: "Due", amount: estimate.due, strong: true },
-    { label: "Credit left", amount: estimate.left },
+    ...(withImport ? [{ id: "import", label: "Profile import", amount: estimate.importCost }] : []),
+    { id: "cvs", label: `${cvCount(cvs)} × ${formatMoney(prices.cv)}`, amount: estimate.cvsCost },
+    { id: "credit", label: "Sign-up credit", amount: -estimate.credit },
+    { id: "due", label: "Due", amount: estimate.due, strong: true },
+    { id: "left", label: "Credit left", amount: estimate.left },
   ];
 
   return (
@@ -237,7 +237,7 @@ export default function CostEstimate({ model: pageModel, plansHref = "/pricing",
             </Box>
             <tbody>
               {lines.map((line) => (
-                <tr key={line.label} data-strong={line.strong || undefined}>
+                <tr key={line.id} data-strong={line.strong || undefined}>
                   <th scope="row">{line.label}</th>
                   <td>
                     <Changing value={formatMoney(line.amount)} />

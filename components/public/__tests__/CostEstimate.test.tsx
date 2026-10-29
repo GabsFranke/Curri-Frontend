@@ -142,6 +142,14 @@ describe("CostEstimate", () => {
     expect(total()).toHaveClass("in");
   });
 
+  it("cross-fades the CVs line's amount when the count changes its label", () => {
+    renderCard();
+
+    fireEvent.change(screen.getByRole("slider", { name: "CVs this month" }), { target: { value: "7" } });
+
+    expect(within(screen.getByRole("table")).getByText("$3.22")).toHaveClass("in");
+  });
+
   it("calls itself an estimate", () => {
     renderCard();
 
