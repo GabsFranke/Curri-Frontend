@@ -191,9 +191,11 @@ describe("ApplicationsBoard", () => {
     afterEach(() => jest.useRealTimers());
 
     const ringed = (company: string) => titleOf(company).closest("article")?.getAttribute("data-fresh") === "true";
+    // The board remembers what it has shown for as long as the page is loaded: each test's new card has its own id.
+    const justMade = (id: string) => makeApplication({ id, created_at: new Date().toISOString() });
 
     it("gets an accent ring for 2.5 seconds when just made, an older one none", () => {
-      renderBoard([makeApplication({ created_at: new Date().toISOString() }), makeApplication({ id: "a2", company_name: "Linear" })]);
+      renderBoard([justMade("new-1"), makeApplication({ id: "a2", company_name: "Linear" })]);
 
       expect(ringed("Stripe")).toBe(true);
       expect(ringed("Linear")).toBe(false);
@@ -206,11 +208,27 @@ describe("ApplicationsBoard", () => {
       const old = makeApplication({ id: "a2", company_name: "Linear" });
       const { rerender } = render(<ApplicationsBoard applications={[old]} {...actions} />);
 
-      const added = makeApplication({ created_at: new Date().toISOString() });
+      const added = justMade("new-2");
       rerender(<ApplicationsBoard applications={[added, { ...old, status: "INTERVIEWING", stage: "INTERVIEWING" }]} {...actions} />);
 
       expect(ringed("Stripe")).toBe(true);
       expect(ringed("Linear")).toBe(false);
+    });
+
+    it("does not ring its cards again when the board goes and comes back (Board, List, Board)", () => {
+      const applications = [justMade("new-3")];
+      const board = () => render(<ApplicationsBoard applications={applications} onMove={jest.fn()} onOpen={jest.fn()} onDelete={jest.fn()} />);
+      const first = board();
+      expect(ringed("Stripe")).toBe(true);
+
+      // Back while its ring would still show, and after.
+      first.unmount();
+      const second = board();
+      expect(ringed("Stripe")).toBe(false);
+      second.unmount();
+      act(() => jest.advanceTimersByTime(FRESH_RING_MS));
+      board();
+      expect(ringed("Stripe")).toBe(false);
     });
   });
 

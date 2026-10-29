@@ -105,12 +105,18 @@ const NEW_WITHIN_MS = 2 * 60 * 1000;
 const NO_IDS: ReadonlySet<string> = new Set();
 
 /**
+ * The applications the board has shown since the page loaded. Kept outside
+ * the board, so one that unmounts and comes back (Board, List, Board) does
+ * not ring its recent cards again.
+ */
+const seenIds = new Set<string>();
+
+/**
  * The applications new to the board: each one shown for the first time and
  * made in the last two minutes, for `FRESH_RING_MS`. A card that moves
- * columns, or one a filter brings back, is not new.
+ * columns, or one a filter or the board coming back brings back, is not new.
  */
 function useFreshIds(applications: readonly Application[]): ReadonlySet<string> {
-  const seen = useRef(new Set<string>());
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const [fresh, setFresh] = useState<ReadonlySet<string>>(NO_IDS);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
@@ -118,8 +124,8 @@ function useFreshIds(applications: readonly Application[]): ReadonlySet<string> 
     const now = Date.now();
     const added: string[] = [];
     for (const application of applications) {
-      if (seen.current.has(application.id)) continue;
-      seen.current.add(application.id);
+      if (seenIds.has(application.id)) continue;
+      seenIds.add(application.id);
       if (now - Date.parse(application.created_at) < NEW_WITHIN_MS) added.push(application.id);
     }
     if (added.length === 0) return;
