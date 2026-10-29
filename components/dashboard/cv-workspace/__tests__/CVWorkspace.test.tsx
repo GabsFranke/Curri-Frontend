@@ -250,7 +250,7 @@ describe("CVWorkspace", () => {
     spyOnPage();
 
     clickLine("experience.0.highlights.0");
-    fireEvent.click(screen.getByRole("button", { name }));
+    fireEvent.click(within(lineToolbar()!).getByRole("button", { name }));
     act(() => previewProps.onEditSave?.("experience.0.highlights.0", "Built dashboards"));
 
     expect(mockShowSnackbar).toHaveBeenCalledTimes(1);

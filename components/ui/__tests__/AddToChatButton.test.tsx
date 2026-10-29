@@ -14,7 +14,7 @@ jest.mock("@/store/uiStore", () => ({
 
 const mockAddToContext = jest.fn(() => true);
 jest.mock("@/store/chatContextStore", () => ({
-  MAX_CONTEXT_ITEMS: 20,
+  ...jest.requireActual("@/store/chatContextStore"),
   useChatContextStore: (selector: (state: unknown) => unknown) => selector({ addToContext: mockAddToContext }),
 }));
 
