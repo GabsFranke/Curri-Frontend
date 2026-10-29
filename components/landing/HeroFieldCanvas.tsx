@@ -9,7 +9,10 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { BufferAttribute, BufferGeometry, Color, ShaderMaterial } from "three";
 import { decomposeColor, recomposeColor, useTheme } from "@mui/material/styles";
-import { FIELD_LOOK, buildFieldPoints } from "./fieldPoints";
+import { FIELD_LOOK, type FieldPoints as FieldPointsData } from "./fieldPoints";
+
+/** The field renders about 30 frames a second: its motion is slow, and the hero should not spend a 60 or 120Hz budget. */
+const FRAME_MS = 1000 / 30;
 
 const VERTEX_SHADER = /* glsl */ `
 attribute float aLife;
@@ -73,29 +76,28 @@ interface FieldColors {
 }
 
 export interface HeroFieldCanvasProps {
-  count: number;
-  ageHistogram?: number[];
+  /** The points, built by `HeroField`. */
+  points: FieldPointsData;
   /** The pointer over the hero, -0.5 to 0.5 on each axis, for the camera's parallax. */
   pointer: RefObject<{ x: number; y: number }>;
-  /** One still frame, no loop. */
-  still: boolean;
+  /** Called when the browser takes the WebGL context away; the field then shows its fallback. */
+  onContextLost: () => void;
 }
 
-function FieldPoints({ count, ageHistogram, pointer, still, colors }: HeroFieldCanvasProps & { colors: FieldColors }) {
+function FieldPoints({ points, pointer, colors }: Pick<HeroFieldCanvasProps, "points" | "pointer"> & { colors: FieldColors }) {
   const camera = useThree((state) => state.camera);
   const dpr = useThree((state) => state.viewport.dpr);
   const invalidate = useThree((state) => state.invalidate);
   const parallax = useRef({ x: 0, y: 0 });
 
   const geometry = useMemo(() => {
-    const points = buildFieldPoints(count, ageHistogram);
     const built = new BufferGeometry();
     built.setAttribute("position", new BufferAttribute(points.position, 3));
     built.setAttribute("aLife", new BufferAttribute(points.life, 1));
     built.setAttribute("aPhase", new BufferAttribute(points.phase, 1));
     built.setAttribute("aSel", new BufferAttribute(points.select, 1));
     return built;
-  }, [count, ageHistogram]);
+  }, [points]);
 
   const material = useMemo(
     () =>
@@ -127,18 +129,17 @@ function FieldPoints({ count, ageHistogram, pointer, still, colors }: HeroFieldC
     material.uniforms.uJob.value.set(colors.job);
     material.uniforms.uAccent.value.set(colors.accent);
     material.uniforms.uPx.value = dpr;
-    if (still) {
-      material.uniforms.uTime.value = FIELD_LOOK.stillTime;
-      material.uniforms.uSpeed.value = 0;
-    }
     invalidate();
-  }, [material, colors, dpr, still, invalidate]);
+  }, [material, colors, dpr, invalidate]);
 
   useFrame((_, delta) => {
-    if (!still) material.uniforms.uTime.value += Math.min(delta, 0.1);
+    const step = Math.min(delta, 0.1);
+    material.uniforms.uTime.value += step;
+    // Eases toward the pointer at the same pace at any frame rate: 4% of the way per 60th of a second.
+    const ease = 1 - Math.pow(0.96, step * 60);
     const target = pointer.current;
-    parallax.current.x += (target.x * 0.9 - parallax.current.x) * 0.04;
-    parallax.current.y += (target.y * 0.4 - parallax.current.y) * 0.04;
+    parallax.current.x += (target.x * 0.9 - parallax.current.x) * ease;
+    parallax.current.y += (target.y * 0.4 - parallax.current.y) * ease;
     camera.position.set(parallax.current.x, 2.6 - parallax.current.y, 9.5);
     camera.lookAt(0, -0.2, -1);
   });
@@ -146,12 +147,44 @@ function FieldPoints({ count, ageHistogram, pointer, still, colors }: HeroFieldC
   return <points geometry={geometry} material={material} frustumCulled={false} />;
 }
 
+/** Asks for a frame about 30 times a second while `running`; the canvas renders on demand only. */
+function FrameCap({ running }: { running: boolean }) {
+  const invalidate = useThree((state) => state.invalidate);
+  useEffect(() => {
+    if (!running) return;
+    let frame = 0;
+    let last = -Infinity;
+    const tick = (now: number) => {
+      // A few ms of slack, so a 60Hz screen renders every second frame, not every third.
+      if (now - last >= FRAME_MS - 4) {
+        last = now;
+        invalidate();
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [running, invalidate]);
+  return null;
+}
+
+/** Reports a lost WebGL context. Removed before the canvas unmounts, whose own context release is no loss. */
+function ContextLossWatch({ onLost }: { onLost: () => void }) {
+  const gl = useThree((state) => state.gl);
+  useEffect(() => {
+    const canvas = gl.domElement;
+    canvas.addEventListener("webglcontextlost", onLost);
+    return () => canvas.removeEventListener("webglcontextlost", onLost);
+  }, [gl, onLost]);
+  return null;
+}
+
 /**
  * One draw call: a single points object over a BufferGeometry and the
- * field's ShaderMaterial. Runs only while it is on screen and the tab is
- * shown; `still` renders one frame and no loop.
+ * field's ShaderMaterial, rendered on demand about 30 times a second, only
+ * while it is on screen and the tab is shown.
  */
-export default function HeroFieldCanvas(props: HeroFieldCanvasProps) {
+export default function HeroFieldCanvas({ points, pointer, onContextLost }: HeroFieldCanvasProps) {
   const theme = useTheme();
   const hostRef = useRef<HTMLDivElement>(null);
   const [onScreen, setOnScreen] = useState(true);
@@ -182,19 +215,19 @@ export default function HeroFieldCanvas(props: HeroFieldCanvasProps) {
     };
   }, []);
 
-  const frameloop = props.still ? "demand" : onScreen && tabShown ? "always" : "never";
-
   return (
     <div ref={hostRef} style={{ position: "absolute", inset: 0 }}>
       <Canvas
         flat
         dpr={[1, 2]}
-        frameloop={frameloop}
-        gl={{ antialias: true, alpha: true, powerPreference: "low-power" }}
+        frameloop="demand"
+        gl={{ antialias: false, alpha: true, powerPreference: "low-power" }}
         camera={{ fov: 38, near: 0.1, far: 100, position: [0, 2.6, 9.5] }}
         style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
       >
-        <FieldPoints {...props} colors={colors} />
+        <FieldPoints points={points} pointer={pointer} colors={colors} />
+        <FrameCap running={onScreen && tabShown} />
+        <ContextLossWatch onLost={onContextLost} />
       </Canvas>
     </div>
   );

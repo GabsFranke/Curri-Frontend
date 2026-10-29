@@ -11,9 +11,13 @@ export const FIELD_MAX_POINTS = 500_000;
 export const FIELD_NARROW_WIDTH = 700;
 /** Days of age a point lives through at most. */
 const MAX_AGE_DAYS = 60;
+/** The field's seed, so it looks the same on every visit. */
+const SEED = 20261028;
+/** Points `buildFieldPointsAsync` builds between yields to the browser (a few milliseconds of work). */
+const BUILD_CHUNK = 25_000;
 
-/** The shader's look: point size, alpha, days of age per second, the share that flashes amber, the still frame's time. */
-export const FIELD_LOOK = { size: 1.05, alpha: 0.36, speed: 1 / 8, highlight: 0.035, stillTime: 30 } as const;
+/** The shader's look: point size, alpha, days of age per second, the share that flashes amber. */
+export const FIELD_LOOK = { size: 1.05, alpha: 0.36, speed: 1 / 8, highlight: 0.035 } as const;
 
 /** How many points to draw for `jobs` open jobs at `viewportWidth`. */
 export function fieldPointCount(jobs: number | null | undefined, viewportWidth: number): number {
@@ -65,13 +69,8 @@ function dayAt(sums: number[], target: number): number {
   return low;
 }
 
-/**
- * `count` points. With an age histogram (index d = open jobs d days old)
- * each point starts at an age drawn from it, plus a random part of a day,
- * and lives at least that long; without one (or with no jobs in it) ages
- * and lifetimes are uniform, as in the prototype.
- */
-export function buildFieldPoints(count: number, ageHistogram?: number[], seed = 20261028): FieldPoints {
+/** Builds the points, pausing (yielding) after every `chunk` of them when `chunk` is above 0. */
+function* pointsBuilder(count: number, ageHistogram: number[] | undefined, seed: number, chunk: number): Generator<void, FieldPoints> {
   const random = seededRandom(seed);
   const sums = cumulative(ageHistogram);
   const position = new Float32Array(count * 3);
@@ -90,6 +89,35 @@ export function buildFieldPoints(count: number, ageHistogram?: number[], seed = 
       phase[i] = random();
     }
     select[i] = random();
+    if (chunk > 0 && (i + 1) % chunk === 0) yield;
   }
   return { position, life, phase, select };
+}
+
+/**
+ * `count` points. With an age histogram (index d = open jobs d days old)
+ * each point starts at an age drawn from it, plus a random part of a day,
+ * and lives at least that long; without one (or with no jobs in it) ages
+ * and lifetimes are uniform, as in the prototype.
+ */
+export function buildFieldPoints(count: number, ageHistogram?: number[], seed = SEED): FieldPoints {
+  const builder = pointsBuilder(count, ageHistogram, seed, 0);
+  let step = builder.next();
+  while (!step.done) step = builder.next();
+  return step.value;
+}
+
+/**
+ * The same points as `buildFieldPoints`, built a chunk at a time with a
+ * yield to the browser between chunks, so half a million points never hold
+ * the main thread for long.
+ */
+export async function buildFieldPointsAsync(count: number, ageHistogram?: number[], seed = SEED): Promise<FieldPoints> {
+  const builder = pointsBuilder(count, ageHistogram, seed, BUILD_CHUNK);
+  let step = builder.next();
+  while (!step.done) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    step = builder.next();
+  }
+  return step.value;
 }

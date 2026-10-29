@@ -1,24 +1,27 @@
 "use client";
 
-import { Component, useEffect, useState, type ComponentType, type ReactNode, type RefObject } from "react";
+import { Component, useCallback, useEffect, useState, type ComponentType, type ReactNode, type RefObject } from "react";
 import Box from "@mui/material/Box";
 import { alpha } from "@mui/material/styles";
 import type { HeroFieldCanvasProps } from "./HeroFieldCanvas";
-import { fieldPointCount } from "./fieldPoints";
-import { usePrefersReducedMotion } from "./motion";
+import { buildFieldPointsAsync, fieldPointCount, type FieldPoints } from "./fieldPoints";
+import { REDUCED_MOTION_QUERY, usePrefersReducedMotion } from "./motion";
 
 /** True when the browser can create a WebGL context (never in jsdom, which has no WebGLRenderingContext). */
 function supportsWebGL(): boolean {
   if (typeof window === "undefined" || typeof window.WebGLRenderingContext === "undefined") return false;
   try {
     const canvas = document.createElement("canvas");
-    return Boolean(canvas.getContext("webgl2") ?? canvas.getContext("webgl"));
+    const gl = canvas.getContext("webgl2") ?? canvas.getContext("webgl");
+    // Release the probe's context at once: a page may hold only a few live ones.
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return Boolean(gl);
   } catch {
     return false;
   }
 }
 
-/** Shows the static fallback if the WebGL canvas fails after loading (a lost or refused context). */
+/** Shows the static fallback if the WebGL canvas throws after loading (a refused context). */
 class FieldBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
 
@@ -57,36 +60,40 @@ export interface HeroFieldProps {
 
 /**
  * The WebGL field behind the hero, client only. The canvas module (and
- * three.js with it) is imported only after a WebGL check passes; without
- * WebGL a quiet dotted gradient shows instead.
+ * three.js with it) is imported, and the points built in chunks, only after
+ * a WebGL check passes and only without reduced motion. With reduced motion,
+ * without WebGL or after the context is lost, a quiet dotted gradient shows
+ * instead; turning reduced motion off loads (or brings back) the moving field.
  */
 export default function HeroField({ jobs, ageHistogram, pointer }: HeroFieldProps) {
   const still = usePrefersReducedMotion();
-  const [mode, setMode] = useState<"pending" | "fallback" | "webgl">("pending");
-  const [FieldCanvas, setFieldCanvas] = useState<ComponentType<HeroFieldCanvasProps> | null>(null);
-  const [count, setCount] = useState(0);
+  const [field, setField] = useState<{ Canvas: ComponentType<HeroFieldCanvasProps>; points: FieldPoints } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const handleContextLost = useCallback(() => setFailed(true), []);
 
   useEffect(() => {
+    // While hydrating, `still` is still the server's false: ask the browser too, so reduced motion never loads three.js.
+    if (still || failed || field || window.matchMedia?.(REDUCED_MOTION_QUERY).matches) return;
     if (!supportsWebGL()) {
-      setMode("fallback");
+      setFailed(true);
       return;
     }
     let cancelled = false;
-    setCount(fieldPointCount(jobs, window.innerWidth));
-    import("./HeroFieldCanvas").then(
-      (module) => {
-        if (cancelled) return;
-        setFieldCanvas(() => module.default);
-        setMode("webgl");
+    Promise.all([
+      import("./HeroFieldCanvas"),
+      buildFieldPointsAsync(fieldPointCount(jobs, window.innerWidth), ageHistogram),
+    ]).then(
+      ([module, points]) => {
+        if (!cancelled) setField({ Canvas: module.default, points });
       },
       () => {
-        if (!cancelled) setMode("fallback");
+        if (!cancelled) setFailed(true);
       }
     );
     return () => {
       cancelled = true;
     };
-  }, [jobs]);
+  }, [still, failed, field, jobs, ageHistogram]);
 
   return (
     <Box
@@ -97,11 +104,14 @@ export default function HeroField({ jobs, ageHistogram, pointer }: HeroFieldProp
         return { position: "absolute", inset: 0, zIndex: -1, pointerEvents: "none", maskImage: mask, WebkitMaskImage: mask };
       }}
     >
-      {mode === "fallback" && <StaticField />}
-      {mode === "webgl" && FieldCanvas && (
-        <FieldBoundary fallback={<StaticField />}>
-          <FieldCanvas count={count} ageHistogram={ageHistogram} pointer={pointer} still={still} />
-        </FieldBoundary>
+      {still || failed ? (
+        <StaticField />
+      ) : (
+        field && (
+          <FieldBoundary fallback={<StaticField />}>
+            <field.Canvas points={field.points} pointer={pointer} onContextLost={handleContextLost} />
+          </FieldBoundary>
+        )
       )}
     </Box>
   );

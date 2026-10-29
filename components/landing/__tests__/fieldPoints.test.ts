@@ -1,4 +1,4 @@
-import { FIELD_FALLBACK_JOBS, FIELD_MAX_POINTS, buildFieldPoints, fieldPointCount } from "../fieldPoints";
+import { FIELD_FALLBACK_JOBS, FIELD_MAX_POINTS, buildFieldPoints, buildFieldPointsAsync, fieldPointCount } from "../fieldPoints";
 
 describe("fieldPointCount", () => {
   it("draws one point per open job on wide screens and a quarter on phones", () => {
@@ -39,5 +39,19 @@ describe("buildFieldPoints", () => {
     expect(points.position).toHaveLength(3000);
     expect(Array.from(points.life).every((life) => life >= 5 && life <= 60)).toBe(true);
     expect(Array.from(points.phase).every((phase) => phase >= 0 && phase < 1)).toBe(true);
+  });
+});
+
+describe("buildFieldPointsAsync", () => {
+  it("builds the same points as buildFieldPoints, a chunk at a time", async () => {
+    const histogram = Array.from({ length: 60 }, (_, day) => 60 - day);
+
+    const chunked = await buildFieldPointsAsync(60_000, histogram);
+    const whole = buildFieldPoints(60_000, histogram);
+
+    expect(chunked.position).toEqual(whole.position);
+    expect(chunked.life).toEqual(whole.life);
+    expect(chunked.phase).toEqual(whole.phase);
+    expect(chunked.select).toEqual(whole.select);
   });
 });
