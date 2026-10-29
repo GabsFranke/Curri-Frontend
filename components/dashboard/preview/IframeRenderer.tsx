@@ -338,22 +338,25 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
         }}
       />
 
-      {/* Floating Save Changes Button */}
+      {/* Floating Save Changes Button: not primary, the page's toolbar has the one primary action */}
       {isDirty && (
         <Fab
-          color="primary"
           onClick={handleSaveChanges}
           disabled={isSaving}
-          sx={{
+          sx={(theme) => ({
             position: "absolute",
             bottom: 24,
             right: 24,
             zIndex: 1000,
-            boxShadow: 3,
+            color: "text.primary",
+            bgcolor: "background.paper",
+            border: 1,
+            borderColor: "divider",
+            boxShadow: theme.tokens.shadow.lg,
             "&:hover": {
-              boxShadow: 6,
+              bgcolor: "background.alternate",
             },
-          }}
+          })}
           aria-label="Save changes"
         >
           <SaveIcon />
