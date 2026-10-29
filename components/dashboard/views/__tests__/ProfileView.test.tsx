@@ -5,16 +5,19 @@ import { createAppTheme } from "@/styles/theme";
 import ProfileView from "../ProfileView";
 
 let mockGaps: Array<{ text: string; kind: "must" | "nice"; count: number; jobs: [] }> = [];
+let mockGapsError: Error | undefined;
 
 jest.mock("@auth0/nextjs-auth0", () => ({ useUser: () => ({ user: { name: "Maya Patel" }, isLoading: false }) }));
 jest.mock("@/components/dashboard/profile/ProfilePdfImportButton", () => ({
   __esModule: true,
   default: () => <button type="button">Import from a PDF</button>,
 }));
-jest.mock("@/components/dashboard/profile/document/useSavedGaps", () => ({ useSavedGaps: () => ({ gaps: mockGaps }) }));
+jest.mock("@/components/dashboard/profile/document/useSavedGaps", () => ({
+  useSavedGaps: () => ({ gaps: mockGaps, error: mockGapsError, retry: jest.fn() }),
+}));
 jest.mock("@/components/dashboard/profile/document/GapsPanel", () => ({
   __esModule: true,
-  default: ({ id }: { id: string }) => <section id={id} aria-label="Gaps" />,
+  default: ({ id, error }: { id: string; error?: Error }) => <section id={id} aria-label="Gaps">{error?.message}</section>,
 }));
 // Each section stands in with its id and reports two entries.
 jest.mock("@/components/dashboard/profile/document/ProfileSection", () => ({
@@ -42,6 +45,7 @@ const renderView = () =>
 describe("ProfileView", () => {
   beforeEach(() => {
     mockGaps = [];
+    mockGapsError = undefined;
   });
 
   it("shows the profile as one document with an outline of its sections and their counts", () => {
@@ -73,5 +77,12 @@ describe("ProfileView", () => {
     expect(screen.getByRole("region", { name: "Gaps" })).toBeInTheDocument();
     const gapsLink = screen.getAllByRole("link").find((link) => link.getAttribute("href") === "#profile-gaps");
     expect(gapsLink).toHaveTextContent("Gaps1");
+  });
+
+  it("keeps the gaps panel, with its error, when the gaps did not load", () => {
+    mockGapsError = new Error("Network Error");
+    renderView();
+
+    expect(screen.getByRole("region", { name: "Gaps" })).toHaveTextContent("Network Error");
   });
 });

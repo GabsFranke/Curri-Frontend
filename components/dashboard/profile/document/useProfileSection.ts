@@ -11,6 +11,9 @@ import { cleanItemData } from "./profileMetadata";
 
 export type ProfileData = Record<string, unknown>;
 
+/** A change to an entry, applied to its latest data: the data of the saves still waiting their turn included. */
+export type ProfileChange = (current: ProfileData) => ProfileData;
+
 /** One entry of a section: its current version, Curri's pending versions of it and its history. */
 export interface ProfileEntryState {
   canonicalId: string;
@@ -19,6 +22,53 @@ export interface ProfileEntryState {
   drafts: ProfileItem<ProfileData>[];
   /** Every version of the entry, newest last as the server sends them. */
   versions: ItemVersion<ProfileData>[];
+}
+
+// One item per user: the backend saves these by section, whatever the canonical ID.
+const SINGLE_SECTIONS = new Set(["ABOUT_ME", "SKILLS_SUMMARY"]);
+
+/** The saves of one item, in line. */
+interface SaveLine {
+  /** The last save in line. */
+  tail: Promise<unknown>;
+  /** The item as the server has it after the saves done so far: each save applies its change to it. */
+  saved: ProfileData;
+  /** The item with every change in line applied: what the page shows and the next change applies to. */
+  pending: ProfileData;
+}
+
+/**
+ * Save lines by item, shared by every component over the same section
+ * (About Me's entry and the Details list save one item). An item's saves run
+ * one after another, so two of its versions never race for one version
+ * number, and each builds on the one before.
+ */
+const saveLines = new Map<string, SaveLine>();
+/**
+ * An item a save created, by the key of its save line: its canonical ID, so
+ * later saves update it, and the data last saved, which a save made before
+ * the page shows the item builds on.
+ */
+const createdItems = new Map<string, { id: string; data: ProfileData }>();
+
+// A stable order, whatever the server's (it sends the latest version first, so an edited entry would jump to
+// the top): display order, then start date (latest first), then the order the server sent.
+function sortEntries(entries: ProfileEntryState[]): ProfileEntryState[] {
+  const keys = entries.map((entry, index) => {
+    const data = (entry.active ?? entry.drafts[0])?.data ?? {};
+    return {
+      entry,
+      index,
+      order: typeof data.display_order === "number" ? data.display_order : Infinity,
+      start: typeof data.start_date === "string" ? data.start_date : "",
+    };
+  });
+  keys.sort((a, b) => {
+    if (a.order !== b.order) return a.order < b.order ? -1 : 1;
+    if (a.start !== b.start) return a.start > b.start ? -1 : 1;
+    return a.index - b.index;
+  });
+  return keys.map((key) => key.entry);
 }
 
 /**
@@ -30,6 +80,12 @@ export interface ProfileEntryState {
 export function useProfileSection(sectionType: string) {
   const { active, drafts, isLoading, error, mutate } = useSection<ProfileData>(sectionType, true);
   const { showSnackbar } = useSnackbar();
+
+  const lineKey = useCallback(
+    (canonicalId: string | undefined, newKey?: string) =>
+      SINGLE_SECTIONS.has(sectionType) ? sectionType : (canonicalId ?? newKey ?? sectionType),
+    [sectionType]
+  );
 
   // Drafts share the canonical ID of the entry they change.
   const canonicalIds = useMemo(
@@ -54,13 +110,15 @@ export function useProfileSection(sectionType: string) {
       return entry;
     };
     active.forEach((item) => {
-      entryFor(item.version.canonical_id).active = item;
+      // While saves are in line, the entry shows the data they will save.
+      const line = saveLines.get(lineKey(item.version.canonical_id));
+      entryFor(item.version.canonical_id).active = line ? { ...item, data: line.pending } : item;
     });
     drafts.forEach((item) => {
       entryFor(item.version.canonical_id).drafts.push(item);
     });
-    return Array.from(byId.values());
-  }, [active, drafts, histories]);
+    return sortEntries(Array.from(byId.values()));
+  }, [active, drafts, histories, lineKey]);
 
   const createItem = useVersionStore((state) => state.createItem);
   const updateActiveItem = useVersionStore((state) => state.updateActiveItem);
@@ -76,28 +134,66 @@ export function useProfileSection(sectionType: string) {
     [mutate]
   );
 
-  /** Saves an entry as a new version, or creates it (a single section with nothing saved yet). */
+  /**
+   * Saves a change to an entry as a new version, after the entry's earlier
+   * saves; resolves to its canonical ID. With no entry it creates one: a
+   * single section with nothing saved yet, or a new list entry, which
+   * `newKey` names until it has an ID. The change shows at once (in the
+   * section data every component reads), and each save applies its change
+   * to what the server has, so a failed save is not repeated by the next.
+   */
   const save = useCallback(
-    async (entry: ProfileEntryState | null, data: ProfileData) => {
-      const clean = cleanItemData(data);
-      if (entry?.active) {
-        await updateActiveItem(sectionType, entry.canonicalId, clean);
-      } else {
-        await createItem(sectionType, clean, "USER");
+    async (entry: ProfileEntryState | null, change: ProfileChange, newKey?: string): Promise<string> => {
+      const key = lineKey(entry?.canonicalId, newKey);
+      let line = saveLines.get(key);
+      if (!line) {
+        const current = (entry?.active?.data ?? createdItems.get(key)?.data ?? {}) as ProfileData;
+        line = { tail: Promise.resolve(), saved: current, pending: current };
+        saveLines.set(key, line);
       }
-      await refresh(entry?.canonicalId);
-    },
-    [sectionType, updateActiveItem, createItem, refresh]
-  );
+      const own = line;
+      own.pending = cleanItemData(change(own.pending), sectionType);
+      const shownId = entry?.active ? entry.canonicalId : createdItems.get(key)?.id;
+      if (shownId) {
+        void mutate(
+          (current) =>
+            current && {
+              ...current,
+              active: current.active.map((item) => (item.version.canonical_id === shownId ? { ...item, data: own.pending } : item)),
+            },
+          { revalidate: false }
+        );
+      }
 
-  /** Adds an entry and resolves to its canonical ID. */
-  const create = useCallback(
-    async (data: ProfileData) => {
-      const item = await createItem(sectionType, cleanItemData(data), "USER");
-      await refresh();
-      return item.version.canonical_id;
+      const run = async () => {
+        const next = cleanItemData(change(own.saved), sectionType);
+        let id = entry?.active ? entry.canonicalId : createdItems.get(key)?.id;
+        if (id) {
+          await updateActiveItem(sectionType, id, next);
+        } else {
+          id = (await createItem(sectionType, next, "USER")).version.canonical_id;
+          // Saves made once the new entry shows under its own ID wait in this line too.
+          saveLines.set(lineKey(id), own);
+        }
+        if (!entry?.active) createdItems.set(key, { id, data: next });
+        own.saved = next;
+        return id;
+      };
+      const job = own.tail.then(run, run);
+      own.tail = job;
+      try {
+        return await job;
+      } finally {
+        // The last save in line: the page shows the server's data again.
+        if (own.tail === job) {
+          saveLines.forEach((other, otherKey) => {
+            if (other === own) saveLines.delete(otherKey);
+          });
+          await refresh(entry?.canonicalId ?? createdItems.get(key)?.id);
+        }
+      }
     },
-    [sectionType, createItem, refresh]
+    [lineKey, sectionType, mutate, updateActiveItem, createItem, refresh]
   );
 
   const remove = useCallback(
@@ -128,6 +224,20 @@ export function useProfileSection(sectionType: string) {
       await refresh(entry.canonicalId);
     },
     [rejectDraft, refresh]
+  );
+
+  /**
+   * Changes one of Curri's versions in place before it is settled (one of its
+   * changes undone), and accepts it with `accept`: what is left of it once
+   * every other change is accepted.
+   */
+  const reviseDraft = useCallback(
+    async (entry: ProfileEntryState, draft: ProfileItem<ProfileData>, data: ProfileData, accept = false) => {
+      await versionApi.updateDraft(draft.version.id, cleanItemData(data, sectionType), true);
+      if (accept) await acceptDraft(draft.version.id);
+      await refresh(entry.canonicalId);
+    },
+    [sectionType, acceptDraft, refresh]
   );
 
   /** Makes an earlier version current again (as a new version). */
@@ -168,10 +278,10 @@ export function useProfileSection(sectionType: string) {
     error: error as Error | undefined,
     refresh,
     save,
-    create,
     remove,
     accept,
     undo,
+    reviseDraft,
     restore,
     acceptAll: () => settleAll("accept"),
     undoAll: () => settleAll("undo"),

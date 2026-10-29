@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
 import IconButton from "@mui/material/IconButton";
@@ -10,19 +10,10 @@ import InlineEditable from "@/components/ui/InlineEditable";
 import InlineAdd from "./InlineAdd";
 import { METADATA_LIMITS } from "./profileMetadata";
 
-export interface EvidenceValue {
-  skills: string[];
-  metric?: string;
-}
+/** A save's outcome: false when it failed, so the editor that made it keeps the text. */
+export type SaveResult = void | Promise<boolean>;
 
-export interface EvidenceChipsProps {
-  value: EvidenceValue;
-  /** The whole evidence of the highlight after a change; a blank skill or metric is left out. */
-  onChange: (value: EvidenceValue) => void;
-  /** The highlight, for the chips' accessible names. */
-  highlightLabel: string;
-  disabled?: boolean;
-}
+const failed = (result: SaveResult) => Promise.resolve(result).then((ok) => ok === false);
 
 const chipSx = (tone: "skill" | "metric") => (theme: Theme) => ({
   display: "inline-flex",
@@ -32,7 +23,7 @@ const chipSx = (tone: "skill" | "metric") => (theme: Theme) => ({
   maxWidth: "100%",
   pl: 0.75,
   pr: 0.25,
-  borderRadius: "999px",
+  borderRadius: `${theme.tokens.radius.pill}px`,
   border: 1,
   typography: "caption",
   ...(tone === "metric"
@@ -43,7 +34,7 @@ const chipSx = (tone: "skill" | "metric") => (theme: Theme) => ({
 const addSx = (theme: Theme) => ({
   minHeight: 22,
   px: 1,
-  borderRadius: "999px",
+  borderRadius: `${theme.tokens.radius.pill}px`,
   border: `1px dashed ${theme.palette.divider}`,
   typography: "caption",
   color: "text.secondary",
@@ -76,86 +67,241 @@ function Chip({
   );
 }
 
+export interface ChipListProps {
+  items: string[];
+  /** Every item after a change; a blank one is left out. */
+  onChange: (items: string[]) => SaveResult;
+  /** The list's accessible name, e.g. "Evidence for Highlight 1". */
+  label: string;
+  /** What one item is, for the chips' accessible names: "Skill" makes "Skill 2 for Highlight 1". */
+  itemName: string;
+  /** What the chips belong to, for accessible names: "Highlight 1", or "Remove React from Highlight 1". */
+  owner: string;
+  /** The add button's text and accessible name, e.g. "+ skill" and "Add a skill to Highlight 1". */
+  addText: string;
+  addLabel: string;
+  /** The new chip's field: its accessible name and placeholder. */
+  newLabel: string;
+  newPlaceholder: string;
+  maxItems?: number;
+  maxLength?: number;
+  disabled?: boolean;
+  /** Chips before the items (the metric). */
+  lead?: ReactNode;
+  /** Add buttons before this list's own (+ metric). */
+  actions?: ReactNode;
+}
+
 /**
- * The evidence under one highlight: the number it proves (a metric chip in
- * the accent) and the skills it shows, each edited in place, removed with
- * its x, and added with "+ metric" and "+ skill".
+ * Words as chips (a highlight's skills, an entry's technologies), each
+ * edited in place, removed with its x, and added at the end. Focus moves to
+ * the next chip after a remove and back to the add button after an add.
  */
-export default function EvidenceChips({ value, onChange, highlightLabel, disabled = false }: EvidenceChipsProps) {
-  const [adding, setAdding] = useState<"skill" | "metric" | null>(null);
-  const { skills, metric } = value;
+export function ChipList({
+  items,
+  onChange,
+  label,
+  itemName,
+  owner,
+  addText,
+  addLabel,
+  newLabel,
+  newPlaceholder,
+  maxItems,
+  maxLength,
+  disabled = false,
+  lead,
+  actions,
+}: ChipListProps) {
+  // The new chip's field: closed (null), or open with its text (a rejected add opens again with it).
+  const [adding, setAdding] = useState<string | null>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
+  // After a remove: the position whose chip takes focus (or the add button when none is left).
+  const focusAt = useRef<number | null>(null);
 
-  const setSkills = (next: string[]) => onChange({ skills: next.filter((skill) => skill.trim() !== ""), metric });
-  const setMetric = (next: string) => onChange({ skills, metric: next.trim() || undefined });
+  useEffect(() => {
+    if (focusAt.current === null) return;
+    const chips = listRef.current?.querySelectorAll<HTMLElement>("[data-chip-remove]") ?? [];
+    const target = chips[Math.min(focusAt.current, chips.length - 1)] ?? addRef.current;
+    focusAt.current = null;
+    target?.focus();
+  }, [items]);
 
-  if (disabled && skills.length === 0 && !metric) return null;
+  const set = (next: string[]) => onChange(next.filter((item) => item.trim() !== ""));
+  const full = maxItems !== undefined && items.length >= maxItems;
 
   return (
     <Box
       component="ul"
-      aria-label={`Evidence for ${highlightLabel}`}
-      sx={{ listStyle: "none", m: 0, p: 0, mt: 0.625, display: "flex", flexWrap: "wrap", gap: 0.625, alignItems: "center" }}
+      ref={listRef}
+      aria-label={label}
+      sx={{ listStyle: "none", m: 0, p: 0, display: "flex", flexWrap: "wrap", gap: 0.625, alignItems: "center" }}
     >
-      {metric && (
-        <Chip tone="metric" removeLabel={`Remove ${metric}`} onRemove={() => setMetric("")} disabled={disabled}>
-          <InlineEditable
-            value={metric}
-            onSave={setMetric}
-            label={`Metric for ${highlightLabel}`}
-            variant="caption"
-            disabled={disabled}
-          />
-        </Chip>
-      )}
-      {skills.map((skill, index) => (
-        <Chip
-          key={`${skill}-${index}`}
-          tone="skill"
-          removeLabel={`Remove ${skill}`}
-          onRemove={() => setSkills(skills.filter((_, other) => other !== index))}
-          disabled={disabled}
-        >
-          <InlineEditable
-            value={skill}
-            onSave={(next) => setSkills(skills.map((other, position) => (position === index ? next : other)))}
-            label={`Skill for ${highlightLabel}`}
-            variant="caption"
-            disabled={disabled}
-          />
-        </Chip>
+      {lead}
+      {items.map((item, index) => (
+        <Box component="li" key={`${item}-${index}`} sx={chipSx("skill")}>
+          <Box sx={{ minWidth: 0 }}>
+            <InlineEditable
+              value={item}
+              onSave={(next) => set(items.map((other, position) => (position === index ? next : other)))}
+              label={`${itemName} ${index + 1} for ${owner}`}
+              variant="caption"
+              maxLength={maxLength}
+              disabled={disabled}
+            />
+          </Box>
+          {!disabled && (
+            <IconButton
+              size="small"
+              data-chip-remove
+              aria-label={`Remove ${item} from ${owner}`}
+              onClick={() => {
+                focusAt.current = index;
+                void set(items.filter((_, other) => other !== index));
+              }}
+              sx={{ p: 0.25, color: "inherit" }}
+            >
+              <CloseIcon fontSize="inherit" />
+            </IconButton>
+          )}
+        </Box>
       ))}
-      {!disabled && adding && (
-        <Box component="li" sx={(theme) => ({ ...chipSx(adding)(theme), pr: 1, minWidth: 120 })}>
+      {adding !== null && (
+        <Box component="li" sx={(theme) => ({ ...chipSx("skill")(theme), pr: 1, minWidth: 120 })}>
           <InlineAdd
-            label={adding === "skill" ? `New skill for ${highlightLabel}` : `Metric for ${highlightLabel}`}
-            placeholder={adding === "skill" ? "Skill" : "Metric"}
+            label={newLabel}
+            placeholder={newPlaceholder}
             variant="caption"
-            maxLength={adding === "skill" ? METADATA_LIMITS.skillLength : METADATA_LIMITS.metricLength}
+            maxLength={maxLength}
+            initialValue={adding}
+            returnFocusRef={addRef}
+            disabled={disabled}
             onAdd={(text) => {
               setAdding(null);
-              if (adding === "skill") setSkills([...skills, text]);
-              else setMetric(text);
+              void failed(set([...items, text])).then((no) => no && setAdding(text));
             }}
             onCancel={() => setAdding(null)}
           />
         </Box>
       )}
-      {!disabled && !adding && (
+      {!disabled && adding === null && (
         <>
-          {!metric && (
+          {actions}
+          {!full && (
             <Box component="li">
-              <ButtonBase sx={addSx} onClick={() => setAdding("metric")} aria-label={`Add a metric to ${highlightLabel}`}>
-                + metric
+              <ButtonBase ref={addRef} sx={addSx} onClick={() => setAdding("")} aria-label={addLabel}>
+                {addText}
               </ButtonBase>
             </Box>
           )}
-          <Box component="li">
-            <ButtonBase sx={addSx} onClick={() => setAdding("skill")} aria-label={`Add a skill to ${highlightLabel}`}>
-              + skill
-            </ButtonBase>
-          </Box>
         </>
       )}
+    </Box>
+  );
+}
+
+export interface EvidenceValue {
+  skills: string[];
+  metric?: string;
+}
+
+export interface EvidenceChipsProps {
+  value: EvidenceValue;
+  /** The whole evidence of the highlight after a change; a blank skill or metric is left out. */
+  onChange: (value: EvidenceValue) => SaveResult;
+  /** The highlight, for the chips' accessible names. */
+  highlightLabel: string;
+  disabled?: boolean;
+}
+
+/**
+ * The evidence under one highlight: the number it proves (a metric chip in
+ * the accent) and the skills it shows, each edited in place, removed with
+ * its x, and added with "+ metric" and "+ skill", up to the backend's limits.
+ */
+export default function EvidenceChips({ value, onChange, highlightLabel, disabled = false }: EvidenceChipsProps) {
+  const [addingMetric, setAddingMetric] = useState<string | null>(null);
+  const metricRef = useRef<HTMLButtonElement>(null);
+  // Set when the metric is removed with its x: focus goes to "+ metric" once it shows.
+  const focusMetricAdd = useRef(false);
+  const { skills, metric } = value;
+
+  useEffect(() => {
+    if (!focusMetricAdd.current || metric) return;
+    focusMetricAdd.current = false;
+    metricRef.current?.focus();
+  }, [metric]);
+
+  const setMetric = (next: string) => onChange({ skills, metric: next.trim() || undefined });
+
+  if (disabled && skills.length === 0 && !metric && addingMetric === null) return null;
+
+  const lead = metric ? (
+    <Chip
+      tone="metric"
+      removeLabel={`Remove ${metric} from ${highlightLabel}`}
+      onRemove={() => {
+        focusMetricAdd.current = true;
+        void setMetric("");
+      }}
+      disabled={disabled}
+    >
+      <InlineEditable
+        value={metric}
+        onSave={setMetric}
+        label={`Metric for ${highlightLabel}`}
+        variant="caption"
+        maxLength={METADATA_LIMITS.metricLength}
+        disabled={disabled}
+      />
+    </Chip>
+  ) : addingMetric !== null ? (
+    <Box component="li" sx={(theme) => ({ ...chipSx("metric")(theme), pr: 1, minWidth: 120 })}>
+      <InlineAdd
+        label={`Metric for ${highlightLabel}`}
+        placeholder="Metric"
+        variant="caption"
+        maxLength={METADATA_LIMITS.metricLength}
+        initialValue={addingMetric}
+        returnFocusRef={metricRef}
+        disabled={disabled}
+        onAdd={(text) => {
+          setAddingMetric(null);
+          void failed(setMetric(text)).then((no) => no && setAddingMetric(text));
+        }}
+        onCancel={() => setAddingMetric(null)}
+      />
+    </Box>
+  ) : null;
+
+  return (
+    <Box sx={{ mt: 0.625 }}>
+      <ChipList
+        items={skills}
+        onChange={(next) => onChange({ skills: next, metric })}
+        label={`Evidence for ${highlightLabel}`}
+        itemName="Skill"
+        owner={highlightLabel}
+        addText="+ skill"
+        addLabel={`Add a skill to ${highlightLabel}`}
+        newLabel={`New skill for ${highlightLabel}`}
+        newPlaceholder="Skill"
+        maxItems={METADATA_LIMITS.evidenceSkills}
+        maxLength={METADATA_LIMITS.skillLength}
+        disabled={disabled}
+        lead={lead}
+        actions={
+          !metric &&
+          addingMetric === null && (
+            <Box component="li">
+              <ButtonBase ref={metricRef} sx={addSx} onClick={() => setAddingMetric("")} aria-label={`Add a metric to ${highlightLabel}`}>
+                + metric
+              </ButtonBase>
+            </Box>
+          )
+        }
+      />
     </Box>
   );
 }

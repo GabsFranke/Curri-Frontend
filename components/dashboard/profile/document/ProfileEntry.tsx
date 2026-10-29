@@ -15,24 +15,27 @@ import { useAskCurri } from "@/hooks/useAskCurri";
 import { validateField } from "@/lib/validation/fieldDefinitionToZod";
 import { useChatContextStore, type ChatContextInput } from "@/store/chatContextStore";
 import type { FieldDefinition, ProfileItem, SectionSchema } from "@/types/profile-schema.types";
+import EntryFacts from "./EntryFacts";
 import EntryHighlights, { type HighlightsValue } from "./EntryHighlights";
 import EntryHistory from "./EntryHistory";
 import EntrySuggestions from "./EntrySuggestions";
 import InlineDate from "./InlineDate";
 import InlineError from "./InlineError";
 import KeyValueList, { type KeyValueRow } from "./KeyValueList";
-import { entryLabel, entryLayout, fieldText } from "./profileEntryFields";
-import { readEvidence, readMetadata, withMetadata } from "./profileMetadata";
-import type { ProfileData, ProfileEntryState, ProfileSectionState } from "./useProfileSection";
+import { entryLabel, entryLayout, entryName, fieldText, ownMetadataKeys } from "./profileEntryFields";
+import { hasUnreadableMetadata, readEvidence, readMetadata, withMetadata } from "./profileMetadata";
+import type { ProfileChange, ProfileData, ProfileEntryState, ProfileSectionState } from "./useProfileSection";
 
 export interface ProfileEntryProps {
   schema: SectionSchema;
   sectionType: string;
-  /** Null for a single section (About Me, Skills Summary) with nothing saved yet: the first edit creates it. */
+  /** Null for an entry with nothing saved yet (a single section, or a new list entry): the first save creates it. */
   entry: ProfileEntryState | null;
-  section: Pick<ProfileSectionState, "save" | "remove" | "accept" | "undo" | "restore">;
+  section: Pick<ProfileSectionState, "save" | "remove" | "accept" | "undo" | "reviseDraft" | "restore">;
   /** A new entry: start editing its name at once. */
   autoEdit?: boolean;
+  /** A new list entry with nothing saved yet: Escape on its name takes it away. */
+  onDiscard?: () => void;
 }
 
 // An empty value of these types is stored as null: the schema rejects an empty URL, date, email or phone.
@@ -42,30 +45,39 @@ const errorText = (err: unknown) => (err instanceof Error && err.message ? err.m
 
 const asString = (value: unknown) => (typeof value === "string" ? value : value == null ? "" : String(value));
 
+/** Visually hidden but still read by screen readers and reached with Tab (focus shows it). */
+const quiet = {
+  position: "absolute",
+  width: "1px",
+  height: "1px",
+  margin: "-1px",
+  padding: 0,
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  whiteSpace: "nowrap",
+  border: 0,
+} as const;
+
 /**
  * One entry of the profile, read and edited where it is shown: its name and
- * the line under it, its paragraphs, its highlights with their evidence, and
- * About Me's links. Add to chat and the entry menu (Improve with Curri,
- * History, Delete) sit beside the name. Curri's pending versions show as
- * tracked changes above the entry's text, which waits until they are
- * accepted or undone. A save the server rejects shows its message here.
+ * the line under it, its paragraphs, its highlights with their evidence,
+ * About Me's links and its other facts. Add to chat and the entry menu
+ * (Improve with Curri, History, Delete) sit beside the name. Curri's pending
+ * versions show as tracked changes above the entry's text, which waits until
+ * they are accepted or undone. A save the server rejects shows its message
+ * here, and the field that made it keeps the rejected text.
  */
-export default function ProfileEntry({ schema, sectionType, entry, section, autoEdit = false }: ProfileEntryProps) {
+export default function ProfileEntry({ schema, sectionType, entry, section, autoEdit = false, onDiscard }: ProfileEntryProps) {
   const layout = entryLayout(schema);
   const isAbout = schema.id === "aboutMe";
   const proposed = !entry?.active && (entry?.drafts.length ?? 0) > 0;
-  const saved = (entry?.active?.data ?? entry?.drafts[0]?.data ?? {}) as ProfileData;
+  const data = (entry?.active?.data ?? entry?.drafts[0]?.data ?? {}) as ProfileData;
 
-  // The data just saved, shown until the server answers.
-  const [pending, setPending] = useState<ProfileData | null>(null);
-  const data = pending ?? saved;
   const [error, setError] = useState<string | null>(null);
-  // Bumped when a save fails, so the fields show the stored text again instead of the rejected one.
-  const [resetKey, setResetKey] = useState(0);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
-  const rootRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLElement>(null);
 
   const addToContext = useChatContextStore((state) => state.addToContext);
   const addToChat = useAddToChat();
@@ -73,6 +85,8 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
 
   const readOnly = (entry?.drafts.length ?? 0) > 0;
   const label = entryLabel(schema, data);
+  // Control names carry the entry's, so each is unique on the page.
+  const named = (text: string) => `${text} in ${label}`;
   const chatItem: ChatContextInput = {
     id: `profile-${entry?.canonicalId ?? schema.id}`,
     type: "profile",
@@ -87,11 +101,6 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
     title?.click();
   }, [autoEdit]);
 
-  const fail = (message: string) => {
-    setError(message);
-    setResetKey((key) => key + 1);
-  };
-
   /** Runs one version action (accept, undo, restore, delete) at a time; a failure shows inline. */
   const run = async (action: () => Promise<unknown>) => {
     if (busyRef.current) return;
@@ -101,63 +110,90 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
     try {
       await action();
     } catch (err) {
-      fail(errorText(err));
+      setError(errorText(err));
     } finally {
       busyRef.current = false;
       setBusy(false);
     }
   };
 
-  /** Saves the entry. An edit made while a save runs builds on the data being saved, so the earlier change is kept. */
-  const commit = async (next: ProfileData) => {
+  /** Shows why a change was not saved; resolves false, so the editor that made it keeps the text. */
+  const refuse = (message: string) => {
+    setError(message);
+    return Promise.resolve(false);
+  };
+
+  /** Saves a change after the entry's earlier saves; resolves whether it was saved. */
+  const commit = async (change: ProfileChange): Promise<boolean> => {
+    // Curri's version arrived meanwhile: a save now would take its version number.
+    if (readOnly) return refuse("Not saved: accept or undo the suggestion above first.");
     setError(null);
-    setPending(next);
     try {
-      await section.save(entry, next);
+      await section.save(entry, change);
+      return true;
     } catch (err) {
-      fail(errorText(err));
-    } finally {
-      setPending((current) => (current === next ? null : current));
+      setError(errorText(err));
+      return false;
     }
   };
 
   const saveField = (field: FieldDefinition, raw: unknown) => {
     const value = raw === "" && NULL_WHEN_EMPTY.has(field.type) ? null : raw;
     const check = validateField(field, value);
-    if (!check.success) return fail(check.error);
-    void commit({ ...data, [field.key]: value });
+    if (!check.success) return refuse(check.error);
+    return commit((current) => ({ ...current, [field.key]: value }));
   };
 
-  const saveHighlights = (field: FieldDefinition, { highlights, evidence }: HighlightsValue) => {
-    const check = validateField(field, highlights);
-    if (!check.success) return fail(check.error);
-    const metadata = readMetadata(data);
-    const nextMetadata = evidence.length > 0 || metadata.evidence !== undefined ? { ...metadata, evidence } : metadata;
-    void commit(withMetadata({ ...data, [field.key]: highlights }, nextMetadata));
+  const highlights = layout.highlights && Array.isArray(data[layout.highlights.key]) ? (data[layout.highlights.key] as string[]) : [];
+
+  const saveHighlights = (field: FieldDefinition, { highlights: next, evidence }: HighlightsValue) => {
+    // Only a highlight typed or added is checked, so one saved earlier that breaks a rule blocks nothing else.
+    const typed = next.filter((text) => !highlights.includes(text));
+    if (typed.length > 0) {
+      const check = validateField(field, typed);
+      if (!check.success) return refuse(check.error);
+    }
+    return commit((current) => {
+      const metadata = readMetadata(current);
+      // Evidence of another shape is left as stored.
+      const writeEvidence = Array.isArray(metadata.evidence) || (metadata.evidence === undefined && evidence.length > 0);
+      return withMetadata({ ...current, [field.key]: next }, writeEvidence ? { ...metadata, evidence } : metadata);
+    });
   };
 
   const saveLinks = (field: FieldDefinition, rows: KeyValueRow[]) => {
     const links = rows
-      .map((row) => ({ key: row.key.trim(), value: row.value.trim() }))
+      .map((row) => ({ key: asString(row.key).trim(), value: asString(row.value).trim() }))
       .filter((row) => row.key !== "" && row.value !== "");
-    saveField(field, links);
+    return saveField(field, links);
   };
+
+  const ownKeys = ownMetadataKeys(schema);
+  const saveFacts = (facts: Record<string, unknown>) =>
+    commit((current) => {
+      const metadata = readMetadata(current);
+      const own = Object.fromEntries(Object.entries(metadata).filter(([key]) => ownKeys.includes(key)));
+      return withMetadata(current, { ...own, ...facts });
+    });
 
   const improve = () => {
     addToContext(chatItem);
+    const name = entryName(schema, data);
     askCurri(
-      label === schema.title
+      schema.type !== "list"
         ? `Improve the ${schema.title} section of my profile`
-        : `Improve the ${schema.title} entry "${label}" in my profile`
+        : name
+          ? `Improve the ${schema.title} entry "${name}" in my profile`
+          : `Improve this ${schema.title} entry in my profile`
     );
   };
 
   const textField = (field: FieldDefinition, variant: "h3" | "h6" | "body1" | "body2", multiline = false) => (
     <InlineEditable
-      key={`${field.key}-${resetKey}`}
       value={asString(data[field.key])}
       onSave={(value) => saveField(field, value)}
-      label={field.label}
+      onCancel={field === layout.title && !entry ? onDiscard : undefined}
+      label={named(field.label)}
       placeholder={field.label}
       variant={variant}
       multiline={multiline}
@@ -167,11 +203,11 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
 
   const dateField = (field: FieldDefinition) => (
     <InlineDate
-      key={`${field.key}-${resetKey}`}
       value={asString(data[field.key])}
       display={fieldText(field, data[field.key]) || (field.format ? field.format(data[field.key]) : "")}
       onSave={(value) => saveField(field, value)}
-      label={field.label}
+      label={named(field.label)}
+      clearable={!field.required}
       disabled={readOnly}
     />
   );
@@ -189,7 +225,7 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
             href={value}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label={`Open ${field.label}`}
+            aria-label={named(`Open ${field.label}`)}
             sx={{ color: "text.secondary", p: 0.25 }}
           >
             <OpenInNewIcon fontSize="inherit" />
@@ -229,32 +265,46 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
   // An entry with no name (Skills Summary) leads with its first paragraph, beside the actions.
   const leadField = !layout.title && !layout.subtitle && metaItems.length === 0 && !proposed ? layout.body[0] : undefined;
 
-  const highlights = layout.highlights && Array.isArray(data[layout.highlights.key]) ? (data[layout.highlights.key] as string[]) : [];
-  const links = layout.links && Array.isArray(data[layout.links.key]) ? (data[layout.links.key] as KeyValueRow[]) : [];
+  const links =
+    layout.links && Array.isArray(data[layout.links.key])
+      ? (data[layout.links.key] as unknown[]).map((link) => {
+          const { key, value } = (link ?? {}) as { key?: unknown; value?: unknown };
+          return { key: asString(key), value: asString(value) };
+        })
+      : [];
+  const metadata = readMetadata(data);
+  const facts = Object.fromEntries(Object.entries(metadata).filter(([key]) => !ownKeys.includes(key)));
+  const restoreDisabledReason = readOnly ? "Accept or undo the suggestion above to restore a version." : undefined;
 
   return (
     <Box
       ref={rootRef}
       component="article"
       aria-label={label}
+      // Focus lands here when the entry before it is deleted.
+      tabIndex={-1}
       sx={(theme) => ({
+        // Holds the empty fields that are only visually hidden.
+        position: "relative",
         display: "flex",
         flexDirection: "column",
         gap: 1,
         px: 1.75,
         py: 1.5,
-        borderRadius: `${theme.tokens.radius.lg - 2}px`,
+        borderRadius: `${theme.tokens.radius.lg}px`,
         border: 1,
         borderColor: isAbout ? "divider" : "transparent",
         bgcolor: isAbout ? "background.paper" : "transparent",
         transition: `border-color ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}, background-color ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
         "&:hover": { borderColor: "divider", bgcolor: "background.paper" },
+        "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
         "& .entry-actions": { opacity: 0 },
         "&:hover .entry-actions, &:focus-within .entry-actions": { opacity: 1 },
         "@media (hover: none)": { "& .entry-actions": { opacity: 1 } },
         // A list entry shows its empty fields (as their names, to click and fill) only while pointed at or edited.
+        // They stay in the page for screen readers and Tab, which shows them.
         ...(schema.type === "list" && {
-          "@media (hover: hover)": { "&:not(:hover):not(:focus-within) .entry-empty": { display: "none" } },
+          "@media (hover: hover)": { "&:not(:hover):not(:focus-within) .entry-empty": quiet },
         }),
       })}
     >
@@ -316,7 +366,7 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
               transition: `opacity ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
             })}
           >
-            <AddToChatButton item={chatItem} />
+            <AddToChatButton item={chatItem} label={label} />
             <EntityMenu
               entityName="entry"
               label={`More for ${label}`}
@@ -340,11 +390,17 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
 
       {historyOpen && entry && (
         <EntryHistory
+          schema={schema}
+          label={label}
           versions={entry.versions}
           currentVersionId={entry.active?.version.id}
           busy={busy}
+          restoreDisabledReason={restoreDisabledReason}
           onRestore={(versionId) => void run(() => section.restore(entry, versionId))}
-          onClose={() => setHistoryOpen(false)}
+          onClose={() => {
+            setHistoryOpen(false);
+            rootRef.current?.querySelector<HTMLElement>('.entry-actions [aria-haspopup="menu"]')?.focus();
+          }}
         />
       )}
 
@@ -355,6 +411,7 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
           drafts={entry.drafts}
           onAccept={(draft: ProfileItem<ProfileData>) => void run(() => section.accept(entry, draft))}
           onUndo={(draft: ProfileItem<ProfileData>) => void run(() => section.undo(entry, draft))}
+          onRevise={(draft, next, accept) => void run(() => section.reviseDraft(entry, draft, next, accept))}
         />
       )}
 
@@ -369,25 +426,29 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
             ))}
           {layout.highlights && (
             <EntryHighlights
-              key={`highlights-${resetKey}`}
               highlights={highlights}
-              evidence={layout.hasMetadata ? readEvidence(readMetadata(data)) : []}
+              // The stored evidence always, so a section that does not show it still keeps it.
+              evidence={readEvidence(metadata)}
               showEvidence={layout.hasMetadata}
               onChange={(value) => saveHighlights(layout.highlights!, value)}
+              ownerLabel={label}
               disabled={readOnly}
             />
           )}
           {layout.links && (
             <KeyValueList
-              key={`links-${resetKey}`}
               rows={links}
               onChange={(rows) => saveLinks(layout.links!, rows)}
               rowName="Link"
+              owner={label}
               keyPlaceholder="Label"
               valuePlaceholder="https://"
               addLabel="Add a link"
               disabled={readOnly}
             />
+          )}
+          {!hasUnreadableMetadata(data) && (
+            <EntryFacts facts={facts} onChange={saveFacts} owner={label} canAdd={layout.hasMetadata} disabled={readOnly} />
           )}
         </>
       )}

@@ -4,7 +4,8 @@
  * - `evidence`: per highlight, the skills it shows and the number it proves,
  *   pointing at the highlight by its index in `data.highlights`
  * - `details` (About Me only): short key and value rows
- * Every other metadata key is kept as it is.
+ * Every other metadata key is kept as it is, and metadata of a shape the page
+ * cannot read is never written over.
  */
 
 export interface HighlightEvidence {
@@ -19,10 +20,12 @@ export interface ProfileDetail {
   value: string;
 }
 
-/** The backend's limits, used as input lengths so a save is not rejected for them. */
+/** The backend's limits, used as input lengths and list sizes so a save is not rejected for them. */
 export const METADATA_LIMITS = {
+  evidenceSkills: 20,
   skillLength: 80,
   metricLength: 80,
+  details: 20,
   detailKeyLength: 50,
   detailValueLength: 200,
 } as const;
@@ -30,32 +33,81 @@ export const METADATA_LIMITS = {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** The item's metadata, or an empty object when it has none. */
-export function readMetadata(data: unknown): Record<string, unknown> {
-  return isRecord(data) && isRecord(data.metadata) ? data.metadata : {};
+/**
+ * The stored metadata read the way the backend reads it on save
+ * (`parseItemDataMetadata`): the legacy list form `[{ key, value }]` becomes
+ * an object, and legacy `{ "0": { key, value } }` entries become flat keys.
+ * Null when there is none; undefined when it has any other shape.
+ */
+function parseMetadata(data: unknown): Record<string, unknown> | null | undefined {
+  if (!isRecord(data) || data.metadata === undefined || data.metadata === null) return null;
+  let metadata: unknown = data.metadata;
+  if (Array.isArray(metadata) && metadata.every((entry) => isRecord(entry) && typeof entry.key === "string")) {
+    metadata = Object.fromEntries((metadata as Array<{ key: string; value: unknown }>).map((entry) => [entry.key, entry.value]));
+  }
+  if (!isRecord(metadata)) return undefined;
+  const flat: Record<string, unknown> = {};
+  for (const key in metadata) {
+    const value = metadata[key];
+    if (/^\d+$/.test(key) && isRecord(value) && "key" in value && "value" in value) {
+      flat[String(value.key)] = value.value;
+    } else {
+      flat[key] = value;
+    }
+  }
+  return flat;
 }
 
-/** The evidence entries as stored, skipping any that are not shaped like one. */
+/** The item's metadata as an object, or an empty object when it has none or has a shape the page cannot read. */
+export function readMetadata(data: unknown): Record<string, unknown> {
+  return parseMetadata(data) ?? {};
+}
+
+/** The item's metadata has a shape the page cannot read: it is kept exactly as stored. */
+export function hasUnreadableMetadata(data: unknown): boolean {
+  return parseMetadata(data) === undefined;
+}
+
+/**
+ * One entry per highlight: a highlight with several entries gets the union
+ * of their skills (the first spelling of a repeat) and the first metric.
+ */
+function mergeEvidence(evidence: HighlightEvidence[]): HighlightEvidence[] {
+  const byHighlight = new Map<number, HighlightEvidence>();
+  for (const entry of evidence) {
+    const first = byHighlight.get(entry.highlight);
+    if (!first) {
+      byHighlight.set(entry.highlight, { ...entry, skills: [...entry.skills] });
+      continue;
+    }
+    for (const skill of entry.skills) {
+      if (!first.skills.some((other) => other.trim().toLowerCase() === skill.trim().toLowerCase())) first.skills.push(skill);
+    }
+    if (!first.metric?.trim() && entry.metric?.trim()) first.metric = entry.metric;
+  }
+  return Array.from(byHighlight.values());
+}
+
+/** The evidence as stored, one entry per highlight (see {@link mergeEvidence}), skipping any that are not shaped like one. */
 export function readEvidence(metadata: Record<string, unknown>): HighlightEvidence[] {
   if (!Array.isArray(metadata.evidence)) return [];
-  return metadata.evidence.filter(isRecord).flatMap((entry) => {
-    if (typeof entry.highlight !== "number" || !Number.isInteger(entry.highlight)) return [];
-    const skills = Array.isArray(entry.skills)
-      ? entry.skills.filter((skill): skill is string => typeof skill === "string")
-      : [];
-    return [{ highlight: entry.highlight, skills, ...(typeof entry.metric === "string" ? { metric: entry.metric } : {}) }];
-  });
+  return mergeEvidence(
+    metadata.evidence.filter(isRecord).flatMap((entry) => {
+      if (typeof entry.highlight !== "number" || !Number.isInteger(entry.highlight)) return [];
+      const skills = Array.isArray(entry.skills)
+        ? entry.skills.filter((skill): skill is string => typeof skill === "string")
+        : [];
+      return [{ highlight: entry.highlight, skills, ...(typeof entry.metric === "string" ? { metric: entry.metric } : {}) }];
+    })
+  );
 }
 
-/** The details rows as stored, skipping any that are not shaped like one. */
+const asText = (value: unknown) => (typeof value === "string" ? value : typeof value === "number" || typeof value === "boolean" ? String(value) : "");
+
+/** The details rows as stored (a number or a yes/no as its text), skipping any that are not shaped like one. */
 export function readDetails(metadata: Record<string, unknown>): ProfileDetail[] {
   if (!Array.isArray(metadata.details)) return [];
-  return metadata.details
-    .filter(isRecord)
-    .map((row) => ({
-      key: typeof row.key === "string" ? row.key : "",
-      value: typeof row.value === "string" ? row.value : "",
-    }));
+  return metadata.details.filter(isRecord).map((row) => ({ key: asText(row.key), value: asText(row.value) }));
 }
 
 /** Trimmed rows; a row without a key or without a value is dropped (the backend rejects blank rows). */
@@ -66,21 +118,19 @@ export function cleanDetails(details: ProfileDetail[]): ProfileDetail[] {
 }
 
 /**
- * Evidence the backend accepts: skills trimmed with blanks and repeats
- * dropped, a blank metric dropped, and only entries that point at an
- * existing highlight and still show a skill or a metric. One entry per
- * highlight, the first one kept.
+ * Evidence the backend accepts: one entry per highlight (repeats merged,
+ * see {@link mergeEvidence}), skills trimmed with blanks and repeats dropped,
+ * a blank metric dropped, and only entries that point at an existing
+ * highlight and still show a skill or a metric.
  */
 export function cleanEvidence(evidence: HighlightEvidence[], highlightCount: number): HighlightEvidence[] {
-  const seen = new Set<number>();
-  return evidence.flatMap((entry) => {
-    if (entry.highlight < 0 || entry.highlight >= highlightCount || seen.has(entry.highlight)) return [];
+  return mergeEvidence(evidence).flatMap((entry) => {
+    if (entry.highlight < 0 || entry.highlight >= highlightCount) return [];
     const skills = entry.skills
       .map((skill) => skill.trim())
       .filter((skill, index, all) => skill !== "" && all.findIndex((other) => other.toLowerCase() === skill.toLowerCase()) === index);
     const metric = entry.metric?.trim();
     if (skills.length === 0 && !metric) return [];
-    seen.add(entry.highlight);
     return [{ highlight: entry.highlight, skills, ...(metric ? { metric } : {}) }];
   });
 }
@@ -126,9 +176,11 @@ export function evidenceAfterMove(evidence: HighlightEvidence[], from: number, t
 /**
  * `data` with its metadata replaced by `metadata`. Data that had no metadata
  * gets none when `metadata` is empty, so editing a highlight does not add an
- * empty metadata object.
+ * empty metadata object. Data whose metadata the page cannot read keeps it
+ * as it is.
  */
 export function withMetadata<T>(data: T, metadata: Record<string, unknown>): T {
+  if (hasUnreadableMetadata(data)) return data;
   const hadMetadata = isRecord(data) && data.metadata !== undefined && data.metadata !== null;
   const empty = Object.values(metadata).every((value) => value === undefined || (Array.isArray(value) && value.length === 0));
   if (!hadMetadata && empty) return data;
@@ -136,18 +188,19 @@ export function withMetadata<T>(data: T, metadata: Record<string, unknown>): T {
 }
 
 /**
- * The item's data ready to save: `metadata.evidence` and `metadata.details`
- * cleaned (see {@link cleanEvidence} and {@link cleanDetails}), every other
- * metadata key as it was.
+ * The item's data ready to save: a `metadata.evidence` list cleaned (see
+ * {@link cleanEvidence}), About Me's `metadata.details` list cleaned (see
+ * {@link cleanDetails}), and everything else as it was, a value of another
+ * shape included.
  */
-export function cleanItemData<T>(data: T): T {
+export function cleanItemData<T>(data: T, sectionType?: string): T {
   if (!isRecord(data) || !isRecord(data.metadata)) return data;
   const metadata: Record<string, unknown> = { ...data.metadata };
-  if (metadata.evidence !== undefined) {
+  if (Array.isArray(metadata.evidence)) {
     const highlightCount = Array.isArray(data.highlights) ? data.highlights.length : 0;
     metadata.evidence = cleanEvidence(readEvidence(metadata), highlightCount);
   }
-  if (metadata.details !== undefined) {
+  if (sectionType === "ABOUT_ME" && Array.isArray(metadata.details)) {
     metadata.details = cleanDetails(readDetails(metadata));
   }
   return { ...data, metadata } as T;

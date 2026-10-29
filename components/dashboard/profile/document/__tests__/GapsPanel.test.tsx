@@ -16,10 +16,10 @@ const gap = (text: string, kind: SavedGap["kind"], count: number): SavedGap => (
   jobs: Array.from({ length: count }, (_, index) => ({ postingId: `p-${text}-${index}`, title: `Role ${index + 1}`, company: `Company ${index + 1}` })),
 });
 
-const renderPanel = (gaps: SavedGap[]) =>
+const renderPanel = (gaps: SavedGap[], props: Partial<React.ComponentProps<typeof GapsPanel>> = {}) =>
   render(
     <ThemeProvider theme={createAppTheme()}>
-      <GapsPanel gaps={gaps} id="profile-gaps" />
+      <GapsPanel gaps={gaps} id="profile-gaps" {...props} />
     </ThemeProvider>
   );
 
@@ -49,12 +49,31 @@ describe("GapsPanel", () => {
     );
   });
 
-  it("shows the first five and the rest on request", () => {
+  it("says where the gaps come from: the stored scores of the saved jobs", () => {
+    renderPanel([gap("Node.js", "must", 1)]);
+
+    expect(screen.getByRole("heading", { name: "Missing in your saved job scores" })).toBeInTheDocument();
+  });
+
+  it("shows the first five and the rest on request, saying whether the rest is shown", () => {
     renderPanel(Array.from({ length: 7 }, (_, index) => gap(`Requirement ${index + 1}`, "nice", 1)));
 
     const list = screen.getByRole("list");
     expect(within(list).getAllByRole("listitem")).toHaveLength(5);
-    fireEvent.click(screen.getByRole("button", { name: "Show all 7" }));
+    const toggle = screen.getByRole("button", { name: "Show all 7" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveAttribute("aria-controls", list.id);
+    fireEvent.click(toggle);
     expect(within(list).getAllByRole("listitem")).toHaveLength(7);
+    expect(screen.getByRole("button", { name: "Show fewer" })).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("shows a line with Retry when the gaps did not load", () => {
+    const onRetry = jest.fn();
+    renderPanel([], { error: new Error("Network Error"), onRetry });
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Could not load the gaps: Network Error");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(onRetry).toHaveBeenCalled();
   });
 });

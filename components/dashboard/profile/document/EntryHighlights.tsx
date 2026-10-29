@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import AddIcon from "@mui/icons-material/Add";
@@ -9,7 +9,7 @@ import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import EntityMenu from "@/components/ui/EntityMenu";
 import InlineEditable from "@/components/ui/InlineEditable";
 import InlineAdd from "./InlineAdd";
-import EvidenceChips from "./EvidenceChips";
+import EvidenceChips, { type SaveResult } from "./EvidenceChips";
 import {
   evidenceAfterDelete,
   evidenceAfterMove,
@@ -25,11 +25,14 @@ export interface HighlightsValue {
 
 export interface EntryHighlightsProps {
   highlights: string[];
+  /** The stored evidence, kept through every change even where it is not shown. */
   evidence: HighlightEvidence[];
   /** Show the evidence chips under each highlight (sections that keep facts in metadata). */
   showEvidence: boolean;
   /** The highlights and their evidence after a change; evidence follows its highlight when one is deleted or moved. */
-  onChange: (value: HighlightsValue) => void;
+  onChange: (value: HighlightsValue) => SaveResult;
+  /** The entry, added to the controls' accessible names: "Highlight 1 in Frontend Developer, Bloom Health". */
+  ownerLabel?: string;
   disabled?: boolean;
 }
 
@@ -43,10 +46,32 @@ const move = <T,>(list: T[], from: number, to: number): T[] => {
 /**
  * An entry's highlights as bullets, each edited in place, with the evidence
  * chips under it. Each highlight's menu moves it up or down and deletes it
- * (with the inline confirm); "Add a highlight" adds one at the end.
+ * (with the inline confirm); "Add a highlight" adds one at the end. After a
+ * delete focus moves to the next highlight; after an add, back to the button.
  */
-export default function EntryHighlights({ highlights, evidence, showEvidence, onChange, disabled = false }: EntryHighlightsProps) {
-  const [adding, setAdding] = useState(false);
+export default function EntryHighlights({
+  highlights,
+  evidence,
+  showEvidence,
+  onChange,
+  ownerLabel,
+  disabled = false,
+}: EntryHighlightsProps) {
+  // The new highlight's field: closed (null), or open with its text (a rejected add opens again with it).
+  const [adding, setAdding] = useState<string | null>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
+  // After a delete: the position whose highlight takes focus (or the add button when none is left).
+  const focusAt = useRef<number | null>(null);
+  const name = (text: string) => (ownerLabel ? `${text} in ${ownerLabel}` : text);
+
+  useEffect(() => {
+    if (focusAt.current === null) return;
+    const items = listRef.current?.querySelectorAll<HTMLElement>(":scope > li > div > [role='button']") ?? [];
+    const target = items[Math.min(focusAt.current, items.length - 1)] ?? addRef.current;
+    focusAt.current = null;
+    target?.focus();
+  }, [highlights]);
 
   const remove = (index: number) =>
     onChange({ highlights: highlights.filter((_, other) => other !== index), evidence: evidenceAfterDelete(evidence, index) });
@@ -57,15 +82,15 @@ export default function EntryHighlights({ highlights, evidence, showEvidence, on
   const edit = (index: number, text: string) => {
     // Cleared text deletes the highlight.
     if (text.trim() === "") return remove(index);
-    onChange({ highlights: highlights.map((other, position) => (position === index ? text : other)), evidence });
+    return onChange({ highlights: highlights.map((other, position) => (position === index ? text : other)), evidence });
   };
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
       {highlights.length > 0 && (
-        <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0, display: "flex", flexDirection: "column", gap: 1 }}>
+        <Box component="ul" ref={listRef} sx={{ listStyle: "none", m: 0, p: 0, display: "flex", flexDirection: "column", gap: 1 }}>
           {highlights.map((highlight, index) => {
-            const label = `Highlight ${index + 1}`;
+            const label = name(`Highlight ${index + 1}`);
             const own = evidenceFor(evidence, index);
             return (
               <Box
@@ -107,15 +132,18 @@ export default function EntryHighlights({ highlights, evidence, showEvidence, on
                       entityName="highlight"
                       label={`More for ${label}`}
                       actions={[
-                        { label: "Move up", icon: <ArrowUpwardIcon fontSize="small" />, onClick: () => moveTo(index, index - 1), disabled: index === 0 },
+                        { label: "Move up", icon: <ArrowUpwardIcon fontSize="small" />, onClick: () => void moveTo(index, index - 1), disabled: index === 0 },
                         {
                           label: "Move down",
                           icon: <ArrowDownwardIcon fontSize="small" />,
-                          onClick: () => moveTo(index, index + 1),
+                          onClick: () => void moveTo(index, index + 1),
                           disabled: index === highlights.length - 1,
                         },
                       ]}
-                      onDelete={() => remove(index)}
+                      onDelete={() => {
+                        focusAt.current = index;
+                        void remove(index);
+                      }}
                     />
                   </Box>
                 )}
@@ -124,28 +152,33 @@ export default function EntryHighlights({ highlights, evidence, showEvidence, on
           })}
         </Box>
       )}
-      {!disabled && adding && (
+      {adding !== null && (
         <Box sx={{ display: "grid", gridTemplateColumns: "12px minmax(0, 1fr)", columnGap: 1 }}>
           <span />
           <InlineAdd
-            label="New highlight"
+            label={name("New highlight")}
             placeholder="New highlight"
             multiline
+            initialValue={adding}
+            returnFocusRef={addRef}
+            disabled={disabled}
             onAdd={(text) => {
-              setAdding(false);
-              onChange({ highlights: [...highlights, text], evidence });
+              setAdding(null);
+              void Promise.resolve(onChange({ highlights: [...highlights, text], evidence })).then((ok) => ok === false && setAdding(text));
             }}
-            onCancel={() => setAdding(false)}
+            onCancel={() => setAdding(null)}
           />
         </Box>
       )}
-      {!disabled && !adding && (
+      {!disabled && adding === null && (
         <Button
+          ref={addRef}
           size="small"
           variant="text"
           color="inherit"
           startIcon={<AddIcon />}
-          onClick={() => setAdding(true)}
+          onClick={() => setAdding("")}
+          aria-label={name("Add a highlight")}
           sx={{ alignSelf: "flex-start", color: "text.secondary" }}
         >
           Add a highlight

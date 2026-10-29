@@ -17,6 +17,7 @@ jest.mock("@/hooks/useVersionHistory", () => ({
 jest.mock("@/lib/api/version", () => ({
   resolveConflict: jest.fn().mockResolvedValue({}),
   revertToVersion: jest.fn().mockResolvedValue({}),
+  updateDraft: jest.fn().mockResolvedValue({}),
   bulkPromoteDrafts: jest.fn().mockResolvedValue({ results: [], errors: [] }),
   bulkDeleteDrafts: jest.fn().mockResolvedValue({ successCount: 0, errors: [] }),
 }));
@@ -39,6 +40,17 @@ const item = (id: string, canonicalId: string, status: "ACTIVE" | "DRAFT", data:
   return { version, data };
 };
 
+/** A promise the test settles by hand. */
+const deferred = <T = unknown>() => {
+  let resolve: (value: T) => void = () => {};
+  let reject: (error: Error) => void = () => {};
+  const promise = new Promise<T>((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
+  return { promise, resolve, reject };
+};
+
 const store = {
   createItem: jest.fn(),
   updateActiveItem: jest.fn(),
@@ -54,6 +66,7 @@ beforeEach(() => {
   mockSectionData.drafts = [];
   store.createItem.mockResolvedValue(item("new", "experience-new", "ACTIVE"));
   store.updateActiveItem.mockResolvedValue({});
+  store.acceptDraft.mockResolvedValue({});
   useVersionStore.setState(store);
 });
 
@@ -71,36 +84,175 @@ describe("useProfileSection", () => {
     ]);
   });
 
+  it("orders entries by display order, then latest start date, then the server's order, so an edit does not move one", () => {
+    mockSectionData.active = [
+      // The server sends the latest version first: this one was just edited.
+      item("a1", "experience-old", "ACTIVE", { start_date: "2019-01-01" }),
+      item("a2", "experience-none", "ACTIVE", {}),
+      item("a3", "experience-new", "ACTIVE", { start_date: "2024-05-01" }),
+      item("a4", "experience-pinned", "ACTIVE", { start_date: "2010-01-01", display_order: 0 }),
+      item("a5", "experience-blank", "ACTIVE", {}),
+    ];
+
+    const { result } = renderHook(() => useProfileSection("EXPERIENCE"));
+
+    expect(result.current.entries.map((entry) => entry.canonicalId)).toEqual([
+      "experience-pinned",
+      "experience-new",
+      "experience-old",
+      "experience-none",
+      "experience-blank",
+    ]);
+  });
+
   it("saves a new version with blank details, empty metrics and stale evidence cleaned out", async () => {
-    mockSectionData.active = [item("a1", "experience-1", "ACTIVE")];
+    mockSectionData.active = [item("a1", "experience-clean", "ACTIVE")];
     const { result } = renderHook(() => useProfileSection("EXPERIENCE"));
 
     await act(() =>
-      result.current.save(result.current.entries[0], {
+      result.current.save(result.current.entries[0], () => ({
         highlights: ["Shipped the app"],
         metadata: {
           evidence: [
             { highlight: 0, skills: ["React", ""], metric: "" },
             { highlight: 4, skills: ["Old"] },
           ],
+          // Details are About Me's: anywhere else they are kept as they are.
           details: [{ key: "Notice period", value: "" }],
         },
-      })
+      }))
     );
 
-    expect(store.updateActiveItem).toHaveBeenCalledWith("EXPERIENCE", "experience-1", {
+    expect(store.updateActiveItem).toHaveBeenCalledWith("EXPERIENCE", "experience-clean", {
       highlights: ["Shipped the app"],
-      metadata: { evidence: [{ highlight: 0, skills: ["React"] }], details: [] },
+      metadata: { evidence: [{ highlight: 0, skills: ["React"] }], details: [{ key: "Notice period", value: "" }] },
     });
     expect(mockMutate).toHaveBeenCalled();
   });
 
-  it("creates the item of a single section that has none yet", async () => {
-    const { result } = renderHook(() => useProfileSection("ABOUT_ME"));
+  it("shows a save at once in the section data, before the server answers", async () => {
+    mockSectionData.active = [item("a1", "experience-show", "ACTIVE", { job_title: "Dev" })];
+    const { result } = renderHook(() => useProfileSection("EXPERIENCE"));
 
-    await act(() => result.current.save(null, { name: "Maya" }));
+    await act(() => result.current.save(result.current.entries[0], (current) => ({ ...current, job_title: "Lead" })));
 
-    expect(store.createItem).toHaveBeenCalledWith("ABOUT_ME", { name: "Maya" }, "USER");
+    const [update, options] = mockMutate.mock.calls[0];
+    expect(options).toEqual({ revalidate: false });
+    expect(update({ active: mockSectionData.active, drafts: [] }).active[0].data).toEqual({ job_title: "Lead" });
+  });
+
+  it("runs two quick saves one after another, the second on top of the first", async () => {
+    mockSectionData.active = [item("a1", "experience-quick", "ACTIVE", { job_title: "Dev", location: "Remote" })];
+    const first = deferred();
+    store.updateActiveItem.mockReturnValueOnce(first.promise);
+    const { result } = renderHook(() => useProfileSection("EXPERIENCE"));
+    const entry = result.current.entries[0];
+
+    let one: Promise<string> = Promise.resolve("");
+    let two: Promise<string> = Promise.resolve("");
+    act(() => {
+      one = result.current.save(entry, (current) => ({ ...current, job_title: "Lead" }));
+      two = result.current.save(entry, (current) => ({ ...current, location: "Berlin" }));
+    });
+    // The second waits for the first, so the two never race for one version number.
+    await act(async () => {});
+    expect(store.updateActiveItem).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      first.resolve({});
+      await one;
+      await two;
+    });
+    expect(store.updateActiveItem).toHaveBeenCalledTimes(2);
+    expect(store.updateActiveItem.mock.calls[1][2]).toEqual({ job_title: "Lead", location: "Berlin" });
+    // The page shows the server's data again once, after the last save.
+    expect(mockMutate.mock.calls.filter((call) => call.length === 0)).toHaveLength(1);
+  });
+
+  it("shares the line between components over the same item: About Me's entry and the Details list", async () => {
+    const about = { name: "Maya", description: "Old", metadata: { details: [{ key: "Visa", value: "EU" }] } };
+    mockSectionData.active = [item("a1", "about_me-1", "ACTIVE", about)];
+    const first = deferred();
+    store.updateActiveItem.mockReturnValueOnce(first.promise);
+    const entryHook = renderHook(() => useProfileSection("ABOUT_ME"));
+    const detailsHook = renderHook(() => useProfileSection("ABOUT_ME"));
+
+    let one: Promise<string> = Promise.resolve("");
+    let two: Promise<string> = Promise.resolve("");
+    act(() => {
+      one = entryHook.result.current.save(entryHook.result.current.entries[0], (current) => ({ ...current, description: "New" }));
+      two = detailsHook.result.current.save(detailsHook.result.current.entries[0], (current) => ({ ...current, metadata: { details: [] } }));
+    });
+    await act(async () => {
+      first.resolve({});
+      await one;
+      await two;
+    });
+
+    expect(store.updateActiveItem).toHaveBeenCalledTimes(2);
+    expect(store.updateActiveItem.mock.calls[1][2]).toEqual({ name: "Maya", description: "New", metadata: { details: [] } });
+  });
+
+  it("does not repeat a failed save's change in the next one", async () => {
+    mockSectionData.active = [item("a1", "experience-fail", "ACTIVE", { job_title: "Dev", location: "Remote" })];
+    const first = deferred();
+    store.updateActiveItem.mockReturnValueOnce(first.promise);
+    const { result } = renderHook(() => useProfileSection("EXPERIENCE"));
+    const entry = result.current.entries[0];
+
+    let one: Promise<string> = Promise.resolve("");
+    let two: Promise<string> = Promise.resolve("");
+    act(() => {
+      one = result.current.save(entry, (current) => ({ ...current, job_title: "x".repeat(500) }));
+      two = result.current.save(entry, (current) => ({ ...current, location: "Berlin" }));
+    });
+    await act(async () => {
+      first.reject(new Error("Too long"));
+      await expect(one).rejects.toThrow("Too long");
+      await two;
+    });
+
+    expect(store.updateActiveItem.mock.calls[1][2]).toEqual({ job_title: "Dev", location: "Berlin" });
+  });
+
+  it("creates the item of a single section that has none yet, and updates it from then on", async () => {
+    const created = deferred();
+    store.createItem.mockReturnValueOnce(created.promise);
+    const { result } = renderHook(() => useProfileSection("SKILLS_SUMMARY"));
+
+    let one: Promise<string> = Promise.resolve("");
+    let two: Promise<string> = Promise.resolve("");
+    act(() => {
+      one = result.current.save(null, () => ({ description: "Builds web apps" }));
+      two = result.current.save(null, (current) => ({ ...current, highlights: ["React and TypeScript"] }));
+    });
+    await act(async () => {
+      created.resolve(item("s1", "skills_summary-1", "ACTIVE"));
+      await one;
+      await two;
+    });
+
+    expect(store.createItem).toHaveBeenCalledTimes(1);
+    expect(store.createItem).toHaveBeenCalledWith("SKILLS_SUMMARY", { description: "Builds web apps" }, "USER");
+    expect(store.updateActiveItem).toHaveBeenCalledWith("SKILLS_SUMMARY", "skills_summary-1", {
+      description: "Builds web apps",
+      highlights: ["React and TypeScript"],
+    });
+  });
+
+  it("creates a new list entry on its first save and resolves to its canonical ID", async () => {
+    store.createItem.mockResolvedValueOnce(item("n1", "experience-made", "ACTIVE"));
+    const { result } = renderHook(() => useProfileSection("EXPERIENCE"));
+
+    let id = "";
+    await act(async () => {
+      id = await result.current.save(null, () => ({ job_title: "Dev" }), "new-1");
+    });
+    await act(() => result.current.save(null, (current) => ({ ...current, company_name: "Acme" }), "new-1"));
+
+    expect(id).toBe("experience-made");
+    expect(store.createItem).toHaveBeenCalledTimes(1);
+    expect(store.updateActiveItem).toHaveBeenCalledWith("EXPERIENCE", "experience-made", { job_title: "Dev", company_name: "Acme" });
   });
 
   it("accepts a single draft with the store and settles a conflict for the chosen draft", async () => {
@@ -118,6 +270,20 @@ describe("useProfileSection", () => {
 
     await act(() => result.current.accept(conflict, conflict.drafts[1]));
     expect(versionApi.resolveConflict).toHaveBeenCalledWith("experience-2", "d3");
+  });
+
+  it("revises a draft in place with one change undone, and accepts what is left when asked", async () => {
+    mockSectionData.active = [item("a1", "experience-1", "ACTIVE")];
+    mockSectionData.drafts = [item("d1", "experience-1", "DRAFT")];
+    const { result } = renderHook(() => useProfileSection("EXPERIENCE"));
+    const [entry] = result.current.entries;
+
+    await act(() => result.current.reviseDraft(entry, entry.drafts[0], { job_title: "Dev" }));
+    expect(versionApi.updateDraft).toHaveBeenCalledWith("d1", { job_title: "Dev" }, true);
+    expect(store.acceptDraft).not.toHaveBeenCalled();
+
+    await act(() => result.current.reviseDraft(entry, entry.drafts[0], { job_title: "Dev" }, true));
+    expect(store.acceptDraft).toHaveBeenCalledWith("d1");
   });
 
   it("restores an earlier version through the revert endpoint", async () => {

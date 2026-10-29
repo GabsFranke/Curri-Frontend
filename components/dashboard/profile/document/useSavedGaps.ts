@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback } from "react";
 import useSWR from "swr";
 import { axiosInstance } from "@/lib/api/client";
 import { JOBS_DASHBOARD_API } from "@/lib/api/jobs";
@@ -26,11 +27,16 @@ export const SAVED_GAPS_KEY = `${JOBS_DASHBOARD_API}/saved/gaps`;
 
 const EMPTY: SavedGap[] = [];
 
-/** The requirements of the user's saved jobs their profile does not meet, must-haves first (the server's order). */
+/**
+ * The requirements of the user's saved jobs their profile does not meet,
+ * must-haves first (the server's order), from the stored match scores: a
+ * profile save does not change them, scoring a job again does.
+ */
 export function useSavedGaps() {
-  const { data, error, isLoading } = useSWR<SavedGap[]>(SAVED_GAPS_KEY, async (path: string) => {
+  const { data, error, isLoading, mutate } = useSWR<SavedGap[]>(SAVED_GAPS_KEY, async (path: string) => {
     const response = await axiosInstance.get<SavedGap[]>(path);
     return response.data;
   });
-  return { gaps: data ?? EMPTY, error: error as Error | undefined, isLoading };
+  const retry = useCallback(() => void mutate(), [mutate]);
+  return { gaps: data ?? EMPTY, error: error as Error | undefined, isLoading, retry };
 }

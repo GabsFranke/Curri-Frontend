@@ -77,7 +77,9 @@ const DETAILS_ID = "profile-details";
 
 const ProfileView: React.FC = () => {
   const { user: auth0User, isLoading: isAuthLoading } = useUser();
-  const { gaps } = useSavedGaps();
+  const { gaps, error: gapsError, retry: retryGaps } = useSavedGaps();
+  // The panel shows while there are gaps, and says so when they did not load.
+  const showGaps = gaps.length > 0 || Boolean(gapsError);
   const addToChat = useAddToChat();
   // Entry counts each section reports, for the outline.
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -95,7 +97,7 @@ const ProfileView: React.FC = () => {
 
   const outline: DocumentOutlineItem[] = [
     { id: ABOUT.id, label: ABOUT.label },
-    ...(gaps.length > 0 ? [{ id: GAPS_ID, label: "Gaps", count: gaps.length }] : []),
+    ...(showGaps ? [{ id: GAPS_ID, label: "Gaps", count: gaps.length }] : []),
     ...SECTIONS.map((section) => ({ id: section.id, label: section.label, count: counts[section.id] })),
     { id: DETAILS_ID, label: "Details", count: counts[DETAILS_ID] },
   ];
@@ -145,7 +147,7 @@ const ProfileView: React.FC = () => {
         outline={outline}
       >
         <ProfileSection sectionType={ABOUT.sectionType} schema={ABOUT.schema} id={ABOUT.id} hideHeading />
-        {gaps.length > 0 && <GapsPanel gaps={gaps} id={GAPS_ID} />}
+        {showGaps && <GapsPanel gaps={gaps} id={GAPS_ID} error={gapsError} onRetry={retryGaps} />}
         {SECTIONS.map((section) => (
           <ProfileSection
             key={section.sectionType}

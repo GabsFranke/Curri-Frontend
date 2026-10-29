@@ -4,7 +4,10 @@ import {
   cleanItemData,
   evidenceAfterDelete,
   evidenceAfterMove,
+  hasUnreadableMetadata,
+  readDetails,
   readEvidence,
+  readMetadata,
   setEvidenceFor,
   withMetadata,
 } from "../profileMetadata";
@@ -87,6 +90,57 @@ describe("profileMetadata", () => {
     ).toEqual([{ highlight: 0, skills: ["A"] }]);
   });
 
+  it("merges repeated evidence of one highlight: every skill once, and the first metric", () => {
+    expect(
+      cleanEvidence(
+        [
+          { highlight: 0, skills: ["Go"] },
+          { highlight: 0, skills: ["go", "Kafka"], metric: "2x" },
+          { highlight: 0, skills: [], metric: "3x" },
+        ],
+        1
+      )
+    ).toEqual([{ highlight: 0, skills: ["Go", "Kafka"], metric: "2x" }]);
+    expect(readEvidence({ evidence: [{ highlight: 1, skills: ["A"] }, { highlight: 1, skills: ["B"] }] })).toEqual([
+      { highlight: 1, skills: ["A", "B"] },
+    ]);
+  });
+
+  it("reads the legacy list form [{ key, value }] as an object, as the backend does", () => {
+    const data = { metadata: [{ key: "team_size", value: 4 }, { key: "technologies", value: ["Go"] }] };
+    expect(readMetadata(data)).toEqual({ team_size: 4, technologies: ["Go"] });
+    expect(hasUnreadableMetadata(data)).toBe(false);
+    expect(withMetadata(data, { ...readMetadata(data), evidence: [{ highlight: 0, skills: ["Go"] }] })).toEqual({
+      metadata: { team_size: 4, technologies: ["Go"], evidence: [{ highlight: 0, skills: ["Go"] }] },
+    });
+  });
+
+  it("reads legacy { \"0\": { key, value } } entries as flat keys, as the backend does", () => {
+    expect(readMetadata({ metadata: { "0": { key: "gpa", value: "3.9" }, team_size: 2 } })).toEqual({ gpa: "3.9", team_size: 2 });
+  });
+
+  it("never writes over metadata of another shape", () => {
+    for (const metadata of ["free text", 42, [{ value: "no key" }]]) {
+      const data = { highlights: ["A"], metadata };
+      expect(hasUnreadableMetadata(data)).toBe(true);
+      expect(readMetadata(data)).toEqual({});
+      expect(withMetadata(data, { evidence: [{ highlight: 0, skills: ["X"] }] })).toBe(data);
+      expect(cleanItemData(data, "ABOUT_ME")).toBe(data);
+    }
+  });
+
+  it("leaves evidence and details of another shape alone, and cleans details only for About Me", () => {
+    const odd = { highlights: [], metadata: { evidence: { 0: "x" }, details: "Visa: EU" } };
+    expect(cleanItemData(odd, "ABOUT_ME")).toEqual(odd);
+    const details = { metadata: { details: [{ key: "Visa", value: "" }] } };
+    expect(cleanItemData(details, "EXPERIENCE")).toEqual(details);
+    expect(cleanItemData(details, "ABOUT_ME")).toEqual({ metadata: { details: [] } });
+  });
+
+  it("reads a detail's number as its text instead of dropping it", () => {
+    expect(readDetails({ details: [{ key: "Notice period (days)", value: 30 }] })).toEqual([{ key: "Notice period (days)", value: "30" }]);
+  });
+
   it("cleans evidence and details on save and keeps every other metadata key", () => {
     const data = {
       highlights: ["Built the app"],
@@ -102,7 +156,7 @@ describe("profileMetadata", () => {
         ],
       },
     };
-    expect(cleanItemData(data)).toEqual({
+    expect(cleanItemData(data, "ABOUT_ME")).toEqual({
       highlights: ["Built the app"],
       metadata: {
         team_size: 4,
