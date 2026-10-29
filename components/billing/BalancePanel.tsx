@@ -265,7 +265,7 @@ export function BalancePanel({
             }
           >
             <Typography variant="body2">
-              Cancel your subscription? Its remaining credits are removed when you cancel. Credits you bought stay.
+              Cancel your subscription? You keep the plan and its credits until the end of the period you paid for. Credits you bought stay.
             </Typography>
           </InlineConfirm>
         )}

@@ -29,7 +29,7 @@ export const FAQS: FaqItem[] = [
   {
     question: "Can I cancel my subscription?",
     answer:
-      "Yes, any time. Cancelling removes your remaining subscription credits at once. Credits you bought once stay in your account.",
+      "Yes, any time. You keep the plan and its credits until the end of the period you paid for; when it ends without renewing, its remaining credits end with it. Credits you bought once stay in your account.",
   },
   {
     question: "Are all features included?",
