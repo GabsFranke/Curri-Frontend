@@ -79,9 +79,10 @@ const diffSx = (theme: Theme) => {
       lineHeight: 1.55,
       minHeight: "5.2em",
       borderRadius: `${radius.sm}px`,
-      animation: `${inBlur} 500ms ease-out`,
       "&:focus-visible": focusRing(theme),
     },
+    // The text, not the focusable panel, is replaced on each step, so focus stays on the panel.
+    "& .diff": { display: "block", animation: `${inBlur} 500ms ease-out` },
     "& del": {
       color: "error.text",
       bgcolor: "error.soft",
@@ -121,7 +122,8 @@ const diffSx = (theme: Theme) => {
 /**
  * Step 2: one CV line before and after tailoring, its edits shown as
  * tracked changes, in three keyboard-accessible tabs. It steps through
- * the tabs on its own while in view, until the visitor picks one.
+ * the tabs on its own while in view and neither hovered nor focused,
+ * until the visitor picks one.
  */
 export default function DiffWidget() {
   const reduced = usePrefersReducedMotion();
@@ -138,7 +140,8 @@ export default function DiffWidget() {
     const unwatch = watchVisibility(root, 0.15, (next) => {
       visible = next;
     });
-    const loop = createLoop(() => visible);
+    // Held while the pointer is over it or focus is in it, so nothing moves under the visitor.
+    const loop = createLoop(() => visible && !root.matches(":hover, :focus-within"));
     const run = async () => {
       for (let step = 0; ; step += 1) {
         await loop.wait(3000);
@@ -193,10 +196,12 @@ export default function DiffWidget() {
           </button>
         ))}
       </div>
-      <p key={view} role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${view}`} tabIndex={0}>
-        {DIFF[view].map(([kind, text], index) =>
-          kind === "text" ? <span key={index}>{text}</span> : kind === "del" ? <del key={index}>{text}</del> : <ins key={index}>{text}</ins>
-        )}
+      <p role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${view}`} tabIndex={0}>
+        <span key={view} className="diff">
+          {DIFF[view].map(([kind, text], index) =>
+            kind === "text" ? <span key={index}>{text}</span> : kind === "del" ? <del key={index}>{text}</del> : <ins key={index}>{text}</ins>
+          )}
+        </span>
       </p>
       <div className="meta">
         <span>Matched</span>
