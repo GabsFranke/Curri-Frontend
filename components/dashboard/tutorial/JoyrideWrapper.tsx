@@ -70,18 +70,6 @@ const TourWrapper: React.FC<TourWrapperProps> = ({
             }) as ((positionProps: { top: number; right: number; bottom: number; left: number; width: number; height: number }) => [number, number]),
       },
       {
-        selector: '[data-panel-button="cv-generator"]',
-        content: 'CV Generator: Create tailored CVs for specific job applications using AI.',
-        position: 'right',
-        mutationObservables: ['.panel-container', '[data-panel-button="cv-generator"]'],
-        resizeObservables: ['.panel-container', '[data-panel-button="cv-generator"]'],
-        stepInteraction: false,
-        action: (elem) => {
-          const button = elem as HTMLElement;
-          button?.click();
-        },
-      },
-      {
         selector: '[data-panel-button="cv-lists"]',
         content: 'CV List: View and manage all your generated CVs in one place.',
         position: 'right',

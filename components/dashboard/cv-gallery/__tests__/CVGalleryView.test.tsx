@@ -98,6 +98,14 @@ describe("CVGalleryView", () => {
     expect(within(group("Older")).getByText("Old one")).toBeInTheDocument();
   });
 
+  it("offers New CV in the header, a link to the New CV page", async () => {
+    await renderGallery();
+
+    const newCv = screen.getByRole("link", { name: "New CV" });
+    expect(newCv).toHaveAttribute("href", "/dashboard/my-cvs/new");
+    expect(newCv.closest("header")).toHaveTextContent("My CVs");
+  });
+
   it("hides archived CVs until Show asks for them", async () => {
     await renderGallery();
 

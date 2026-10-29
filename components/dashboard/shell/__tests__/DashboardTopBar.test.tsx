@@ -62,6 +62,14 @@ describe("DashboardTopBar", () => {
     expect(screen.getByRole("link", { name: "CVs" })).toHaveAttribute("href", "/dashboard/my-cvs");
   });
 
+  it("shows CVs and New CV on the New CV page", () => {
+    mockPathname = "/dashboard/my-cvs/new";
+    renderBar();
+
+    expect(screen.getByText("New CV")).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "CVs" })).toHaveAttribute("href", "/dashboard/my-cvs");
+  });
+
   it("toggles the chat", () => {
     renderBar();
 

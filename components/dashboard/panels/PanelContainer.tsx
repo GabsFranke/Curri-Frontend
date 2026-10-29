@@ -5,22 +5,12 @@ import { Box } from "@mui/material";
 import { PanelConfig } from "./types/panel.types";
 import PanelDrawer from "./PanelDrawer";
 import PanelButtonStrip from "./PanelButtonStrip";
-import CVGeneratorPanel from "./panels/CVGeneratorPanel";
 import CVListPanel from "./panels/CVListPanel";
 import CVTemplatesPanel from "./panels/CVTemplatesPanel";
 import FormatPaintIcon from "@mui/icons-material/FormatPaint";
-import PostAddIcon from "@mui/icons-material/PostAdd";
 import FormatListBulletedIcon from "@mui/icons-material/FormatListBulleted";
 
 const panelConfigs: PanelConfig[] = [
-  {
-    id: "cv-generator",
-    title: "CV Generator",
-    icon: PostAddIcon,
-    component: CVGeneratorPanel,
-    buttonText: "Generator",
-    width: 400,
-  },
   {
     id: "cv-lists",
     title: "CV List",

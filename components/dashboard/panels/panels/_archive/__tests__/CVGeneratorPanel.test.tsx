@@ -1,6 +1,6 @@
 import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
-import CVGeneratorPanel from "../panels/CVGeneratorPanel";
+import CVGeneratorPanel from "../CVGeneratorPanel";
 
 const mockSetChatDrawerOpen = jest.fn();
 const mockCreateSession = jest.fn();

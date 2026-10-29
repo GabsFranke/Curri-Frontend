@@ -61,6 +61,7 @@ function useCrumbs(): Crumb[] {
   const name = useWorkspaceName(route);
   if (!route.section) return [];
   const section = { label: SECTION_LABELS[route.section], href: SHELL_PATHS[route.section] };
+  if (route.pageLabel) return [section, { label: route.pageLabel }];
   return route.isWorkspace && name ? [section, { label: name }] : [{ label: section.label }];
 }
 

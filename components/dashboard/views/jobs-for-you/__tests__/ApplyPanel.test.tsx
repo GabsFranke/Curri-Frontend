@@ -9,11 +9,12 @@ import { fetcherCvs } from "@/lib/swrFetchers";
 import { APPLICATIONS_KEY } from "@/hooks/useApplications";
 import { SAVED_JOBS_KEY } from "@/hooks/useSavedJobs";
 
+const mockPush = jest.fn();
 jest.mock("next/navigation", () => ({
-  useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn(), prefetch: jest.fn() }),
+  useRouter: () => ({ push: mockPush, replace: jest.fn(), back: jest.fn(), prefetch: jest.fn() }),
 }));
 
-// The panel mounts an MUI select (and the Tailor dialog) in jsdom; a full parallel run is slower.
+// The panel mounts an MUI select in jsdom; a full parallel run is slower.
 jest.setTimeout(15_000);
 
 jest.mock("@/lib/api/jobs", () => ({ tailorPosting: jest.fn(), markApplied: jest.fn() }));
@@ -532,7 +533,7 @@ describe("ApplyPanel", () => {
     const tailor = await within(panel()).findByRole("button", { name: "Tailor a CV for this job" });
     expect(within(panel()).queryByRole("combobox")).not.toBeInTheDocument();
     fireEvent.click(tailor);
-    expect(await screen.findByRole("dialog", { name: "Tailor your CV" })).toBeInTheDocument();
+    expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/new?postingId=posting-1");
     expect(mockCreateApplication).not.toHaveBeenCalled();
     expect(mockMarkApplied).not.toHaveBeenCalled();
   });

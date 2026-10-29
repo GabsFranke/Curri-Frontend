@@ -23,7 +23,7 @@ import TuneIcon from "@mui/icons-material/Tune";
 import ThemeSelector from "@/components/common/ThemeSelector";
 import UserProfileMenu from "@/components/common/UserProfileMenu";
 import { useBillingStore } from "@/store/billingStore";
-import { usePanelStore } from "@/store/panelStore";
+import { NEW_CV_PATH } from "@/components/dashboard/cv-management/cvRoutes";
 import CurriMark from "./CurriMark";
 import { SECTION_LABELS, SHELL_PATHS, formatCredit, getShellRoute, type ShellSection } from "./shellRoutes";
 
@@ -159,7 +159,6 @@ function CreditBalance({ collapsed }: { collapsed: boolean }) {
 export default function DashboardNav({ collapsed }: { collapsed: boolean }) {
   const pathname = usePathname() ?? "";
   const { section: activeSection } = getShellRoute(pathname);
-  const setActivePanel = usePanelStore((state) => state.setActivePanel);
 
   const item = (section: ShellSection) => (
     <NavItem key={section} section={section} active={activeSection === section} collapsed={collapsed} />
@@ -214,7 +213,8 @@ export default function DashboardNav({ collapsed }: { collapsed: boolean }) {
 
       <NavTooltip title="New CV" show={collapsed}>
         <ButtonBase
-          onClick={() => setActivePanel("cv-generator")}
+          component={Link}
+          href={NEW_CV_PATH}
           sx={(theme) => ({
             ...rowSx(theme, collapsed),
             mt: 0.25,

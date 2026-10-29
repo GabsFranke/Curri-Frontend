@@ -34,8 +34,8 @@ import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useChatContextStore } from "@/store/chatContextStore";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
 import type { Template } from "@/types/style.types";
-import { usePostingDescription } from "../hooks/usePostingDescription";
-import { CollapsedFullDescriptionField, SAVE_DESCRIPTION_FAILED, fullDescriptionError } from "./FullDescriptionField";
+import { usePostingDescription } from "../../hooks/usePostingDescription";
+import { CollapsedFullDescriptionField, SAVE_DESCRIPTION_FAILED, fullDescriptionError } from "../FullDescriptionField";
 
 const CV_NAME_MAX_LENGTH = 120;
 

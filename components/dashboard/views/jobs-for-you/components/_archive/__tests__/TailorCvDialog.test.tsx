@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import useSWR, { SWRConfig } from "swr";
 import { SAVED_JOBS_KEY } from "@/hooks/useSavedJobs";
 import type { FeedItem, JobState, TailorCvResponse } from "@/types/jobs.types";
-import TailorCvDialog from "../components/TailorCvDialog";
+import TailorCvDialog from "../TailorCvDialog";
 import { putPostingDescription, tailorPosting } from "@/lib/api/jobs";
 import { fetcherCvs } from "@/lib/swrFetchers";
 

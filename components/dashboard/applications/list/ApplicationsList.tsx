@@ -20,7 +20,7 @@ import {
 import type { Application } from "@/lib/api/applications";
 import type { ApplicationStatus } from "../../cv-management/types";
 import { thinScrollbarSx } from "@/components/jobs/JobsDialog";
-import { JOBS_SELECT_MENU_PROPS } from "../../views/jobs-for-you/components/TailorCvDialog";
+import { JOBS_SELECT_MENU_PROPS } from "../../views/jobs-for-you/components/cvOptions";
 import { StatusDot } from "../ApplicationDrawer";
 import { APPLICATION_STATUS_LABELS, APPLICATION_STATUS_ORDER } from "../applicationStatus";
 import { followUpOf, formatDay } from "../applicationDates";

@@ -39,10 +39,17 @@ export interface ShellRoute {
   isWorkspace: boolean;
   /** The CV or template a workspace edits. */
   entityId: string | null;
+  /** The name of a plain page under a section (`New CV`), for the breadcrumb. */
+  pageLabel?: string;
 }
 
 /** Sections whose `/<id>` pages are workspaces. */
 const WORKSPACE_SECTIONS: ShellSection[] = ["cvs", "templates"];
+
+/** Pages under a workspace section that are plain pages, not workspaces, with their names. */
+const PLAIN_PAGES: Partial<Record<ShellSection, ReadonlyMap<string, string>>> = {
+  cvs: new Map([["new", "New CV"]]),
+};
 
 /**
  * Where a dashboard path sits in the shell. Sections match regardless of case,
@@ -57,6 +64,11 @@ export function getShellRoute(pathname: string): ShellRoute {
     }
     if (lowerPath.startsWith(`${base}/`)) {
       const id = pathname.slice(base.length + 1).split("/")[0];
+      const page = id.toLowerCase();
+      const pageLabel = PLAIN_PAGES[section]?.get(page);
+      if (pageLabel) {
+        return { key: `${section}-${page}`, section, isWorkspace: false, entityId: null, pageLabel };
+      }
       const isWorkspace = WORKSPACE_SECTIONS.includes(section) && id !== "";
       return {
         key: isWorkspace ? `${section}-workspace` : section,

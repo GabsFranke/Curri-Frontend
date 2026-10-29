@@ -11,7 +11,7 @@ import {
 } from "@mui/icons-material";
 import type { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
 import FilterPill from "../views/jobs-for-you/components/FilterPill";
-import { getCvLabel } from "../views/jobs-for-you/components/TailorCvDialog";
+import { getCvLabel } from "../views/jobs-for-you/components/cvOptions";
 import { ChoiceItem, MenuButton } from "../cv-gallery/CVGalleryToolbar";
 import { NO_CV_FILTER } from "../cv-management/cvRoutes";
 import { flowNodeFullLabel, type FlowNodeId } from "./summary/jobSearchFlow";

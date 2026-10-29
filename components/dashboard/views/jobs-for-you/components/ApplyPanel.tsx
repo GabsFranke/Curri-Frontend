@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useId, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useSWRConfig } from "swr";
 import { Box, Button, CircularProgress, IconButton, Link, MenuItem, TextField, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
@@ -16,11 +17,8 @@ import { SAVED_JOBS_KEY } from "@/hooks/useSavedJobs";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { revalidateJobMarks } from "../hooks/useJobsFeed";
 import type { FeedItem, JobState } from "@/types/jobs.types";
-import TailorCvDialog, {
-  JOBS_SELECT_MENU_PROPS,
-  getCvLabel,
-  getPreferredCvId,
-} from "./TailorCvDialog";
+import { newCvPath } from "@/components/dashboard/cv-management/cvRoutes";
+import { JOBS_SELECT_MENU_PROPS, getCvLabel, getPreferredCvId } from "./cvOptions";
 
 /** How long "Marked as applied" shows before the panel closes. */
 export const APPLIED_NOTICE_MS = 1500;
@@ -87,7 +85,7 @@ const MARK_FAILED = "Could not mark this job as applied. Please try again.";
  * application is, and the feeds and the job's details load again (the job
  * is applied on the server). Errors show inline; success shows "Marked as
  * applied" for a moment, then the panel closes. Without CVs it offers
- * "Tailor a CV for this job".
+ * "Tailor a CV for this job", which opens the New CV page for the job.
  *
  * Not modal: with `autoFocus` focus moves into the panel and Tab goes
  * through its controls; Escape, "Not yet" and the close button close it (the
@@ -114,6 +112,7 @@ export default function ApplyPanel({
   onCloseRef.current = onClose;
   const onAutoFocusedRef = useRef(onAutoFocused);
   onAutoFocusedRef.current = onAutoFocused;
+  const router = useRouter();
   const { mutate } = useSWRConfig();
   const { showSnackbar } = useSnackbar();
   const { data: cvs, error: cvsError, isLoading } = useCvList();
@@ -123,7 +122,6 @@ export default function ApplyPanel({
   const [recordedCvId, setRecordedCvId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [appliedHere, setAppliedHere] = useState(false);
-  const [tailorOpen, setTailorOpen] = useState(false);
 
   // Once an application exists, a retry only marks the job applied: never a second application.
   const applied = alreadyApplied || appliedHere;
@@ -283,7 +281,7 @@ export default function ApplyPanel({
               component="button"
               type="button"
               variant="body2"
-              onClick={() => setTailorOpen(true)}
+              onClick={() => router.push(newCvPath(item.postingId))}
               sx={{ alignSelf: "flex-start" }}
             >
               Tailor a CV for this job
@@ -350,13 +348,6 @@ export default function ApplyPanel({
           </>
         )}
       </Box>
-
-      <TailorCvDialog
-        open={tailorOpen}
-        item={item}
-        forceNew={item.state.tailoredCvId !== null}
-        onClose={() => setTailorOpen(false)}
-      />
     </Box>
   );
 }

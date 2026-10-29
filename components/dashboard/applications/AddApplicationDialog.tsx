@@ -6,7 +6,7 @@ import JobsDialog, { useDialogMount } from "@/components/jobs/JobsDialog";
 import type { Application, CreateApplicationRequest } from "@/lib/api/applications";
 import type { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
 import ApplicationForm from "../cv-management/ApplicationForm";
-import { JOBS_SELECT_MENU_PROPS, getCvLabel } from "../views/jobs-for-you/components/TailorCvDialog";
+import { JOBS_SELECT_MENU_PROPS, getCvLabel } from "../views/jobs-for-you/components/cvOptions";
 import { useSnackbar } from "@/hooks/useSnackbar";
 
 /** The "Sent with" select's value for no CV. */

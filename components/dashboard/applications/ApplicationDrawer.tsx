@@ -27,7 +27,7 @@ import { format } from "date-fns";
 import type { Application, ApplicationEvent, UpdateApplicationRequest } from "@/lib/api/applications";
 import type { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
 import { jobsPaperSx, thinScrollbarSx } from "@/components/jobs/JobsDialog";
-import { JOBS_SELECT_MENU_PROPS, getCvLabel } from "../views/jobs-for-you/components/TailorCvDialog";
+import { JOBS_SELECT_MENU_PROPS, getCvLabel } from "../views/jobs-for-you/components/cvOptions";
 import CVPagePreview from "../cv-gallery/CVPagePreview";
 import EditableField from "../cv-management/EditableField";
 import { cvPath } from "../cv-management/cvRoutes";

@@ -1,15 +1,17 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import { Alert, Box, Button, Link, Skeleton } from "@mui/material";
+import AddIcon from "@mui/icons-material/Add";
 import PageHeader from "@/components/ui/PageHeader";
 import CollectionLayout from "@/components/ui/patterns/CollectionLayout";
 import { CvMetadata, CvStatus } from "../cv-view/types/cv.types";
 import CVListEmpty from "../cv-management/CVListEmpty";
 import { useCVTags } from "../cv-management/hooks/useCVTags";
 import { CVSearchField, useCVFiltering } from "../cv-management/hooks/useCVFiltering";
-import { applicationsPath, cvPath } from "../cv-management/cvRoutes";
+import { NEW_CV_PATH, applicationsPath, cvPath } from "../cv-management/cvRoutes";
 import { useCvList } from "@/hooks/useCvList";
 import { useCvActions } from "@/hooks/useCvActions";
 import { useCVManagementStore } from "@/store/cvManagementStore";
@@ -313,6 +315,11 @@ const CVGalleryView: React.FC = () => {
                     )}
                   </>
                 )
+              }
+              actions={
+                <Button component={NextLink} href={NEW_CV_PATH} variant="contained" startIcon={<AddIcon />}>
+                  New CV
+                </Button>
               }
             />
           }

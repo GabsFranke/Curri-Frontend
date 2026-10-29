@@ -625,6 +625,7 @@ export type JobsErrorCode =
   | 'CV_NOT_FOUND'             // 404: tailor onto a cvId that is not the user's
   | 'ACCOUNT_NOT_FOUND'        // 404: no account row for the signed-in user
   | 'DESCRIPTION_TOO_SHORT'    // 422: the card's Score of a job that only has a short description (FeedItem.scorable false)
+  | 'MANUAL_POSTINGS_LIMIT'    // 409: details.maxPostings; the user keeps that many pasted jobs and this text is not one of them
   | 'PROFILE_EMPTY';           // 422: a score with no filled profile section (a score compares the job with the profile), or a suggestion with nothing described and nothing in the profile to suggest from
 
 // ==================== ERROR ENVELOPE (v1 contract 3.2, unchanged) ====================
@@ -754,3 +755,15 @@ export interface SalaryOptions {
 
 /** `PUT postings/:postingId/description`: trimmed, control characters removed, 200..12000 chars. */
 export interface PutPostingDescriptionRequest { text: string; }
+
+/**
+ * `POST postings/manual`: a job the user pasted on the New CV page. Strings are
+ * trimmed and stripped of control characters; description 200..12000 chars,
+ * title and company at most 300, url at most 2048 (kept only when http(s)).
+ */
+export interface ScoreManualPostingRequest {
+  title?: string;
+  company?: string;
+  description: string;
+  url?: string;
+}

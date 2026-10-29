@@ -752,6 +752,7 @@ const JOBS_ERROR_CODES: Record<JobsErrorCode, true> = {
   ESTIMATE_CHANGED: true,
   RUN_NOT_CANCELLABLE: true,
   DESCRIPTION_TOO_SHORT: true,
+  MANUAL_POSTINGS_LIMIT: true,
   PROFILE_EMPTY: true,
 };
 

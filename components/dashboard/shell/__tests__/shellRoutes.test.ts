@@ -23,6 +23,24 @@ describe("getShellRoute", () => {
     );
   });
 
+  it("treats New CV as a plain page of CVs, not a workspace with the id new", () => {
+    for (const pathname of ["/dashboard/my-cvs/new", "/dashboard/My-CVs/New"]) {
+      expect(getShellRoute(pathname)).toEqual({
+        key: "cvs-new",
+        section: "cvs",
+        isWorkspace: false,
+        entityId: null,
+        pageLabel: "New CV",
+      });
+    }
+    expect(getShellRoute("/dashboard/my-cvs/newer")).toEqual(
+      expect.objectContaining({ key: "cvs-workspace", isWorkspace: true, entityId: "newer" })
+    );
+    expect(getShellRoute("/dashboard/cv-templates/new")).toEqual(
+      expect.objectContaining({ key: "templates-workspace", isWorkspace: true, entityId: "new" })
+    );
+  });
+
   it("puts a page outside the sections in none", () => {
     expect(getShellRoute("/dashboard/elsewhere")).toEqual(
       expect.objectContaining({ section: null, isWorkspace: false })

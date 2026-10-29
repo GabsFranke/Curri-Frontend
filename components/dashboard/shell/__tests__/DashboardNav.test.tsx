@@ -3,7 +3,6 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import { useBillingStore } from "@/store/billingStore";
-import { usePanelStore } from "@/store/panelStore";
 import DashboardNav from "../DashboardNav";
 
 let mockPathname = "/dashboard/my-cvs";
@@ -28,7 +27,6 @@ const mockFetchBalance = jest.fn();
 beforeEach(() => {
   mockPathname = "/dashboard/my-cvs";
   useBillingStore.setState({ balanceCents: 482, fetchBalance: mockFetchBalance });
-  usePanelStore.setState({ activePanel: null });
 });
 
 describe("DashboardNav", () => {
@@ -41,6 +39,7 @@ describe("DashboardNav", () => {
 
     expect(links).toEqual([
       ["Curri home", "/"],
+      ["New CV", "/dashboard/my-cvs/new"],
       ["Jobs", "/dashboard/jobs-for-you"],
       ["CVs", "/dashboard/my-cvs"],
       ["Applications", "/dashboard/applications"],
@@ -69,12 +68,10 @@ describe("DashboardNav", () => {
     expect(mockFetchBalance).toHaveBeenCalled();
   });
 
-  it("opens the CV Generator panel from New CV", () => {
+  it("links New CV to the New CV page", () => {
     renderNav();
 
-    fireEvent.click(screen.getByRole("button", { name: "New CV" }));
-
-    expect(usePanelStore.getState().activePanel).toBe("cv-generator");
+    expect(screen.getByRole("link", { name: "New CV" })).toHaveAttribute("href", "/dashboard/my-cvs/new");
   });
 
   it("keeps the theme selector", () => {
@@ -90,7 +87,7 @@ describe("DashboardNav", () => {
       for (const name of ["Jobs", "CVs", "Applications", "Profile", "Templates", "Billing", "Settings"]) {
         expect(screen.getByRole("link", { name })).toBeInTheDocument();
       }
-      expect(screen.getByRole("button", { name: "New CV" })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "New CV" })).toBeInTheDocument();
       expect(screen.queryByRole("link", { name: "Top up" })).not.toBeInTheDocument();
       expect(screen.getByTestId("nav-credit")).toHaveTextContent("$4.82");
     });

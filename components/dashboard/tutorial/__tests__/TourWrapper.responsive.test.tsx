@@ -125,8 +125,9 @@ describe('TourWrapper - Responsive Configuration', () => {
       (useMediaQuery as jest.Mock).mockReturnValue(false);
     });
 
-    // The Style Editor step went away: a CV's style is its workspace's Design tab.
-    it('should configure onboarding tour with 7 steps', () => {
+    // The Style Editor step went away (a CV's style is its workspace's Design tab), and
+    // the CV Generator step with its panel (New CV is a page, linked from the nav).
+    it('should configure onboarding tour with 6 steps', () => {
       const { container } = render(
         <TestWrapper>
           <TourWrapper {...defaultProps} tour="onboarding" />
@@ -135,7 +136,7 @@ describe('TourWrapper - Responsive Configuration', () => {
 
       const tourProvider = container.querySelector('[data-testid="tour-provider"]');
       const steps = JSON.parse(tourProvider?.getAttribute('data-steps') || '[]');
-      expect(steps).toHaveLength(7);
+      expect(steps).toHaveLength(6);
     });
 
     it('should target correct elements in onboarding tour', () => {
@@ -152,6 +153,8 @@ describe('TourWrapper - Responsive Configuration', () => {
       expect(steps[1].selector).toBe('.chat-panel');
       expect(steps[2].selector).toBe('.main-content-area');
       expect(steps[3].selector).toBe('.panel-button-strip');
+      expect(steps[4].selector).toBe('[data-panel-button="cv-lists"]');
+      expect(steps[5].selector).toBe('[data-panel-button="cv-templates"]');
     });
   });
 
