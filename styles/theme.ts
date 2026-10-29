@@ -76,6 +76,15 @@ export const commonStyles = {
   },
 };
 
+/**
+ * The outline a button shows under keyboard focus (MUI's `Mui-focusVisible`,
+ * never on a mouse click): the 2px primary ring of `focusRing`, drawn close.
+ */
+const keyboardFocusRing = (theme: Theme) => ({
+  outline: `2px solid ${theme.palette.primary.main}`,
+  outlineOffset: 2,
+});
+
 const getDesignTokens = (variant: ThemeVariant) => {
   const themeConfig = getThemeConfig(variant) || getDefaultTheme();
   const { mode } = themeConfig.metadata;
@@ -172,6 +181,7 @@ const getDesignTokens = (variant: ThemeVariant) => {
             fontWeight: 500,
             textTransform: "none" as const,
             transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
+            "&.Mui-focusVisible": keyboardFocusRing(theme),
           }),
           // The label only ever sits on main and the shade it reads on (getFilledShade).
           containedPrimary: ({ theme }: { theme: Theme }) => ({
@@ -263,6 +273,7 @@ const getDesignTokens = (variant: ThemeVariant) => {
               backgroundColor: theme.palette.action.hover,
               transform: "scale(1.05)",
             },
+            "&.Mui-focusVisible": keyboardFocusRing(theme),
           }),
           sizeSmall: {
             padding: 6,

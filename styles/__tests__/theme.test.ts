@@ -111,3 +111,26 @@ describe("design tokens", () => {
     expect(typography.h4.fontFamily).toBe(tokens.font.body);
   });
 });
+
+describe("keyboard focus on buttons", () => {
+  /** The root override of `component` in `theme`, applied to it. */
+  const root = (theme: Theme, component: "MuiButton" | "MuiIconButton") => {
+    const override = theme.components?.[component]?.styleOverrides?.root;
+    if (typeof override !== "function") throw new Error(`${component} root is not a function override`);
+    return override({ theme } as never) as Record<string, unknown>;
+  };
+
+  it.each([
+    ["dark", "MuiButton"],
+    ["dark", "MuiIconButton"],
+    ["light", "MuiButton"],
+    ["light", "MuiIconButton"],
+  ] as const)("draws the primary ring on a keyboard-focused button (%s, %s)", (variant, component) => {
+    const theme = createAppTheme(variant);
+
+    expect(root(theme, component)["&.Mui-focusVisible"]).toEqual({
+      outline: `2px solid ${theme.palette.primary.main}`,
+      outlineOffset: 2,
+    });
+  });
+});
