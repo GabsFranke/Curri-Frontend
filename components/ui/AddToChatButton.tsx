@@ -13,11 +13,21 @@ export interface AddToChatButtonProps {
   size?: "small" | "medium";
 }
 
-/** Makes the entity the chat's context, opens the chat, and says so in a snackbar. */
-export default function AddToChatButton({ item, size = "small" }: AddToChatButtonProps) {
+/** What Add to chat does, for a menu item too: makes the entity the chat's context, opens the chat, says so. */
+export function useAddToChat() {
   const addToContext = useChatContextStore((state) => state.addToContext);
   const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
   const { showSnackbar } = useSnackbar();
+  return (item: ChatContextInput) => {
+    addToContext(item);
+    setChatDrawerOpen(true);
+    showSnackbar(`Added "${item.label}" to chat context`, "success");
+  };
+}
+
+/** Makes the entity the chat's context, opens the chat, and says so in a snackbar. */
+export default function AddToChatButton({ item, size = "small" }: AddToChatButtonProps) {
+  const addToChat = useAddToChat();
 
   return (
     <Tooltip title="Add to chat">
@@ -26,9 +36,7 @@ export default function AddToChatButton({ item, size = "small" }: AddToChatButto
         aria-label="Add to chat"
         onClick={(event) => {
           event.stopPropagation();
-          addToContext(item);
-          setChatDrawerOpen(true);
-          showSnackbar(`Added "${item.label}" to chat context`, "success");
+          addToChat(item);
         }}
         sx={{ color: "text.secondary" }}
       >

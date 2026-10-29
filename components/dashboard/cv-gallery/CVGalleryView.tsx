@@ -2,7 +2,9 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Box, Button, Link, Skeleton, Typography } from "@mui/material";
+import { Alert, Box, Button, Link, Skeleton } from "@mui/material";
+import PageHeader from "@/components/ui/PageHeader";
+import CollectionLayout from "@/components/ui/patterns/CollectionLayout";
 import { CvMetadata, CvStatus } from "../cv-view/types/cv.types";
 import CVListEmpty from "../cv-management/CVListEmpty";
 import { useCVTags } from "../cv-management/hooks/useCVTags";
@@ -11,12 +13,11 @@ import { applicationsPath, cvPath } from "../cv-management/cvRoutes";
 import { useCvList } from "@/hooks/useCvList";
 import { useCvActions } from "@/hooks/useCvActions";
 import { useCVManagementStore } from "@/store/cvManagementStore";
-import { useCvViewStore } from "@/store/cvViewStore";
 import { groupCvs } from "./groupCvs";
 import { isEditableTarget, useSelection } from "@/hooks/useSelection";
 import { useBulkCvActions } from "./useBulkCvActions";
 import CVGalleryToolbar from "./CVGalleryToolbar";
-import CVGalleryGroup, { GALLERY_GRID_SX } from "./CVGalleryGroup";
+import CVGalleryGroup, { GALLERY_CARD_MIN_WIDTH, GALLERY_GRID_SX } from "./CVGalleryGroup";
 import CVGalleryCard, { CVGalleryCardActions } from "./CVGalleryCard";
 import CVBulkActionBar, { CVBulkDeleteDialog, galleryBottomPadding } from "./CVBulkActionBar";
 import CVTagsDialog, { TagsMode } from "./CVTagsDialog";
@@ -24,13 +25,17 @@ import CVTagsDialog, { TagsMode } from "./CVTagsDialog";
 /** The gallery's search also matches the job title and company (the panel: the name only). */
 const GALLERY_SEARCH_FIELDS: readonly CVSearchField[] = ["cv_name", "job_title", "company_name"];
 
+/** Spans every column of the collection's grid (a group, a message). */
+const fullRowSx = { gridColumn: "1 / -1", minWidth: 0 } as const;
+
 /**
  * CVGalleryView Component
  *
- * The All CVs tab of My CVs: every CV as a tile, in collapsible groups
- * (Latest first by default), with search, filters, sort, group by and
- * multi-select bulk actions. Archived CVs stay hidden unless the status
- * filter asks for them.
+ * The All CVs page of My CVs (`CollectionLayout`): every CV as a card
+ * (`CVGalleryCard`), in collapsible groups (Latest first by default), with
+ * search, filters, sort, group by and multi-select bulk actions. Archived
+ * CVs stay hidden unless the status filter asks for them. A card's Delete
+ * is confirmed inline in its menu.
  *
  * Selection: click a tile's checkbox (or Shift / Ctrl / Cmd click a tile);
  * while anything is selected a click toggles, Shift+click adds a range,
@@ -43,8 +48,7 @@ const CVGalleryView: React.FC = () => {
   const setSelectedCv = useCVManagementStore((state) => state.setSelectedCv);
   const setStatusFilter = useCVManagementStore((state) => state.setGalleryStatusFilter);
   const toggleGroupCollapsed = useCVManagementStore((state) => state.toggleGalleryGroupCollapsed);
-  const openCvIds = useCvViewStore((state) => state.openCvIds);
-  const { duplicateCv, archiveCv, deleteCv, toggleFavorite } = useCvActions();
+  const { duplicateCv, archiveCv, deleteCv, toggleFavorite, downloadCv } = useCvActions();
   const { availableTags } = useCVTags(cvs);
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -154,6 +158,7 @@ const CVGalleryView: React.FC = () => {
     },
     onApplications: (cvId) => router.push(applicationsPath(cvId)),
     onFavoriteToggle: handleFavoriteToggle,
+    onDownload: (cvId) => void downloadCv(cvId),
     onDuplicate: (cvId) => void duplicateCv(cvId),
     onArchive: (cvId) => void archiveCv(cvId),
     onRestore: (cvId) => void run("restore", [cvId]),
@@ -188,10 +193,18 @@ const CVGalleryView: React.FC = () => {
   const renderContent = () => {
     if (isLoading && !cvs) {
       return (
-        <Box sx={GALLERY_GRID_SX}>
+        <Box aria-busy sx={{ ...fullRowSx, ...GALLERY_GRID_SX }}>
           {Array.from({ length: 8 }, (_, i) => (
-            <Box key={i} sx={{ border: 1, borderColor: "divider", borderRadius: 1, overflow: "hidden" }}>
-              <Skeleton variant="rectangular" sx={{ aspectRatio: "5 / 4", height: "auto" }} />
+            <Box
+              key={i}
+              sx={(theme) => ({
+                border: 1,
+                borderColor: "divider",
+                borderRadius: `${theme.tokens.radius.lg}px`,
+                overflow: "hidden",
+              })}
+            >
+              <Skeleton variant="rectangular" height={210} />
               <Box sx={{ p: 1.5 }}>
                 <Skeleton variant="text" width="80%" />
                 <Skeleton variant="text" width="45%" />
@@ -205,6 +218,7 @@ const CVGalleryView: React.FC = () => {
       return (
         <Alert
           severity="error"
+          sx={fullRowSx}
           action={
             <Button color="inherit" size="small" onClick={() => mutate()} sx={{ fontWeight: 600 }}>
               Retry
@@ -216,7 +230,11 @@ const CVGalleryView: React.FC = () => {
       );
     }
     if (groups.length === 0) {
-      return <CVListEmpty hasActiveFilters={(cvs?.length ?? 0) > 0} />;
+      return (
+        <Box sx={fullRowSx}>
+          <CVListEmpty hasActiveFilters={(cvs?.length ?? 0) > 0} />
+        </Box>
+      );
     }
     return groups.map((group) => (
       <CVGalleryGroup
@@ -234,7 +252,6 @@ const CVGalleryView: React.FC = () => {
             position={(groupOffsets.get(group.key) ?? 0) + index}
             selected={selectedIds.has(cv.id)}
             selecting={selecting}
-            isOpen={openCvIds.includes(cv.id)}
             actions={cardActions}
           />
         )}
@@ -248,8 +265,6 @@ const CVGalleryView: React.FC = () => {
     shownCvs.length === baseCount
       ? `${baseCount} ${baseCount === 1 ? "CV" : "CVs"}`
       : `Showing ${shownCvs.length} of ${baseCount} CVs`;
-  /** The page column, as on Jobs For You. */
-  const columnSx = { maxWidth: 1400, mx: "auto", width: "100%" } as const;
 
   return (
     <Box
@@ -266,44 +281,45 @@ const CVGalleryView: React.FC = () => {
         outline: "none",
       }}
     >
-      <Box sx={{ px: { xs: 2, sm: 3 }, pt: { xs: 2, sm: 3 }, pb: 2 }}>
-        <Box sx={{ ...columnSx, display: "flex", flexDirection: "column", gap: 2 }}>
-          <Box sx={{ display: "flex", alignItems: "baseline", flexWrap: "wrap", columnGap: 1.5, rowGap: 0.5 }}>
-            <Typography variant="h5" component="h1" sx={{ fontWeight: 600 }}>
-              My CVs
-            </Typography>
-            {cvs && (
-              <Typography variant="body2" color="text.secondary">
-                {countText}
-              </Typography>
-            )}
-            {hiddenArchivedCount > 0 && (
-              <Link
-                component="button"
-                variant="body2"
-                onClick={() => setStatusFilter([CvStatus.ARCHIVED])}
-                sx={{ verticalAlign: "baseline" }}
-              >
-                Show {hiddenArchivedCount} archived
-              </Link>
-            )}
-          </Box>
-          <CVGalleryToolbar gallery={gallery} availableTags={availableTags} />
-        </Box>
-      </Box>
-
       <Box
         sx={{
           flex: 1,
           overflow: "auto",
-          px: { xs: 2, sm: 3 },
-          pt: 1,
-          // Below md the bottom navigation, below lg the chat button cover the page's bottom;
-          // while selecting, the floating selection bar too.
+          // While selecting, the floating selection bar covers the bottom: the last row stays clear of it.
           pb: galleryBottomPadding(selecting),
         }}
       >
-        <Box sx={columnSx}>{renderContent()}</Box>
+        <CollectionLayout
+          minCardWidth={GALLERY_CARD_MIN_WIDTH}
+          header={
+            <PageHeader
+              title="My CVs"
+              description={
+                cvs && (
+                  <>
+                    {countText}
+                    {hiddenArchivedCount > 0 && (
+                      <>
+                        {" · "}
+                        <Link
+                          component="button"
+                          variant="body2"
+                          onClick={() => setStatusFilter([CvStatus.ARCHIVED])}
+                          sx={{ verticalAlign: "baseline" }}
+                        >
+                          Show {hiddenArchivedCount} archived
+                        </Link>
+                      </>
+                    )}
+                  </>
+                )
+              }
+            />
+          }
+          toolbar={<CVGalleryToolbar gallery={gallery} availableTags={availableTags} />}
+        >
+          {renderContent()}
+        </CollectionLayout>
       </Box>
 
       {selecting && (

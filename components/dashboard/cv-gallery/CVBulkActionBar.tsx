@@ -31,39 +31,16 @@ import {
 } from "@mui/icons-material";
 import { CvMetadata, CvStatus } from "../cv-view/types/cv.types";
 import { applicationsStayNote } from "../cv-management/cvCardShared";
-import { bottomNavHeight } from "@/styles/theme";
 
 /**
- * The dashboard's fixed controls over the bottom of the page
- * (app/dashboard/layout.tsx): below md the bottom navigation
- * (`bottomNavHeight`); below lg the 56px chat button, 16px from the right
- * and 16px above the navigation (phones) or the bottom (tablets).
+ * Extra bottom padding while the selection bar floats over the page, so it
+ * never hides the last row. The shell's `main` already keeps the page clear
+ * of the bottom navigation on phones.
  */
-const CHAT_FAB_SIZE = 56;
-const CHAT_FAB_INSET = 16;
-/** Room the chat button takes from the right edge, with a gap. */
-export const CHAT_FAB_CLEARANCE = CHAT_FAB_INSET + CHAT_FAB_SIZE + 16;
-/** Extra bottom padding while the selection bar floats over the gallery, so it never hides the last row. */
 export const SELECTION_BAR_CLEARANCE = 88;
 
-/** Bottom padding (px per breakpoint) that keeps the last row clear of the navigation and the chat button. */
-const BOTTOM_PADDING_PX = {
-  xs: bottomNavHeight + CHAT_FAB_INSET + CHAT_FAB_SIZE + 8,
-  sm: CHAT_FAB_INSET + CHAT_FAB_SIZE + 8,
-  lg: 16,
-} as const;
-
-/** The gallery's bottom padding, with room for the selection bar while `selecting`. */
-export const galleryBottomPadding = (selecting: boolean) =>
-  Object.fromEntries(
-    Object.entries(BOTTOM_PADDING_PX).map(([breakpoint, px]) => [
-      breakpoint,
-      `${px + (selecting ? SELECTION_BAR_CLEARANCE : 0)}px`,
-    ])
-  );
-
-/** The gallery's bottom padding when nothing is selected (also used by the Applications page). */
-export const GALLERY_BOTTOM_PADDING = galleryBottomPadding(false);
+/** The gallery's bottom padding: none of its own, and room for the selection bar while `selecting`. */
+export const galleryBottomPadding = (selecting: boolean) => (selecting ? `${SELECTION_BAR_CLEARANCE}px` : 0);
 
 interface CVBulkActionBarProps {
   selectedCvs: CvMetadata[];
@@ -159,10 +136,9 @@ export interface BulkActionBarProps {
 /**
  * BulkActionBar Component
  *
- * A selection bar, floating over the bottom of its page (the nearest
- * positioned box) while items are selected: Clear (the cross), the count,
- * Select all when offered, then the actions. It keeps clear of the
- * dashboard's bottom navigation and chat button.
+ * A selection bar, floating centered 12px above the bottom of its page
+ * (the nearest positioned box, the content area) while items are selected:
+ * Clear (the cross), the count, Select all when offered, then the actions.
  */
 export function BulkActionBar({ label, count, disabled, busy = false, onClear, onSelectAll, children }: BulkActionBarProps) {
   return (
@@ -170,8 +146,8 @@ export function BulkActionBar({ label, count, disabled, busy = false, onClear, o
       sx={{
         position: "absolute",
         left: { xs: 8, sm: 16 },
-        right: { xs: `${CHAT_FAB_CLEARANCE}px`, lg: 16 },
-        bottom: { xs: `${bottomNavHeight + 12}px`, md: 20 },
+        right: { xs: 8, sm: 16 },
+        bottom: 12,
         display: "flex",
         justifyContent: "center",
         pointerEvents: "none",
@@ -195,10 +171,12 @@ export function BulkActionBar({ label, count, disabled, busy = false, onClear, o
           pl: 0.5,
           pr: 1,
           py: 0.5,
-          borderRadius: "16px",
+          borderRadius: (theme) => `${theme.tokens.radius.lg}px`,
           border: 1,
           borderColor: "divider",
+          bgcolor: "background.paper",
           backgroundImage: "none",
+          boxShadow: (theme) => theme.tokens.shadow.lg,
         }}
       >
         <Tooltip title="Clear selection">

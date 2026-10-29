@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { ChangeEvent, MouseEvent, ReactNode } from "react";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
 import Checkbox from "@mui/material/Checkbox";
@@ -10,8 +10,8 @@ export interface EntityCardProps {
   title: string;
   /** The preview on top (a CV's first page, a template). */
   thumbnail?: ReactNode;
-  /** Opens the entity, from the thumbnail. */
-  onOpen?: () => void;
+  /** Opens the entity, from the thumbnail (the click's modifier keys let a collection select instead). */
+  onOpen?: (event: MouseEvent<HTMLElement>) => void;
   /** One row under the title: status, date, counts. */
   meta?: ReactNode;
   tags?: string[];
@@ -21,8 +21,13 @@ export interface EntityCardProps {
   menu?: ReactNode;
   /** Shows the selection checkbox when set. */
   selected?: boolean;
-  onSelectedChange?: (selected: boolean) => void;
+  /** The checkbox changed; `range` when it was Shift-clicked (a collection selects a range). */
+  onSelectedChange?: (selected: boolean, range: boolean) => void;
 }
+
+/** A checkbox change comes from a click (or Space): Shift on it asks for a range. */
+const isShiftChange = (event: ChangeEvent<HTMLInputElement>) =>
+  "shiftKey" in event.nativeEvent && Boolean((event.nativeEvent as globalThis.MouseEvent).shiftKey);
 
 /** A card in a collection: thumbnail, title with its actions and menu, a meta row, and tags. */
 export default function EntityCard({
@@ -59,7 +64,7 @@ export default function EntityCard({
         <Checkbox
           size="small"
           checked={selected}
-          onChange={(event) => onSelectedChange?.(event.target.checked)}
+          onChange={(event) => onSelectedChange?.(event.target.checked, isShiftChange(event))}
           inputProps={{ "aria-label": `Select ${title}` }}
           sx={(theme) => ({
             position: "absolute",

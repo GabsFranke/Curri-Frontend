@@ -1,5 +1,7 @@
 import React from "react";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import { SWRConfig } from "swr";
 import { useRouter, usePathname } from "next/navigation";
 import CVGalleryView from "../CVGalleryView";
@@ -8,6 +10,15 @@ import { APPLICATIONS_PATH, MY_CVS_PATH, cvPath } from "../../cv-management/cvRo
 import { fetcherCvs } from "@/lib/swrFetchers";
 import { defaultGalleryState, useCVManagementStore } from "@/store/cvManagementStore";
 import { useCvViewStore } from "@/store/cvViewStore";
+import { useChatContextStore } from "@/store/chatContextStore";
+
+/** The app theme (its tokens) around every render, as in the app. */
+const appTheme = createAppTheme();
+const ThemeWrapper = ({ children }: { children: React.ReactNode }) => (
+  <ThemeProvider theme={appTheme}>{children}</ThemeProvider>
+);
+const render = (ui: React.ReactElement, options?: Parameters<typeof rtlRender>[1]) =>
+  rtlRender(ui, { wrapper: ThemeWrapper, ...options });
 
 jest.mock("next/navigation", () => ({ useRouter: jest.fn(), usePathname: jest.fn() }));
 jest.mock("@/lib/swrFetchers", () => ({ fetcherCvs: jest.fn() }));
@@ -20,6 +31,7 @@ const mockApi = {
   archiveCv: jest.fn(),
   duplicateCv: jest.fn(),
   updateCvMetadata: jest.fn(),
+  getCvDownloadUrl: jest.fn(),
 };
 jest.mock("@/hooks/useApiClient", () => ({ useApiClient: () => mockApi }));
 
@@ -59,7 +71,7 @@ const renderGallery = async (cvs: CvMetadata[] = CVS, shownName = cvs[0].cv_name
 };
 
 const group = (label: string) => screen.getByRole("region", { name: label });
-const tile = (name: string) => screen.getByText(name).closest("button") as HTMLElement;
+const tile = (name: string) => screen.getByRole("button", { name: `Open ${name}` });
 const bulkBar = () => screen.queryByRole("toolbar", { name: "Selected CVs" });
 
 beforeEach(() => {
@@ -100,8 +112,8 @@ describe("CVGalleryView", () => {
   it("shows a CV's applications: the Applications page filtered to it", async () => {
     await renderGallery();
 
-    const card = screen.getByText("Latest one").closest(".MuiCard-root") as HTMLElement;
-    fireEvent.click(within(card).getByRole("button", { name: "More" }));
+    const card = screen.getByText("Latest one").closest("article") as HTMLElement;
+    fireEvent.click(within(card).getByRole("button", { name: /^More for / }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Applications" }));
 
     expect(mockPush).toHaveBeenCalledWith(`${APPLICATIONS_PATH}?cv=l1`);
@@ -191,8 +203,8 @@ describe("CVGalleryView", () => {
     };
 
     const openTileMenu = (name: string) => {
-      const card = screen.getByText(name).closest(".MuiCard-root") as HTMLElement;
-      fireEvent.click(within(card).getByRole("button", { name: "More" }));
+      const card = screen.getByText(name).closest("article") as HTMLElement;
+      fireEvent.click(within(card).getByRole("button", { name: /^More for / }));
       return screen.getByRole("menu");
     };
 
@@ -208,17 +220,19 @@ describe("CVGalleryView", () => {
       expect(selectedCount()).toBe("1 selected");
     });
 
-    it("in a tile's delete confirmation", async () => {
+    it("in a tile's inline delete confirmation", async () => {
       await selectOne();
-      fireEvent.click(within(openTileMenu("Latest two")).getByRole("menuitem", { name: "Delete" }));
-      const dialog = await screen.findByRole("dialog");
-      expect(within(dialog).getByText("Confirm Deletion")).toBeInTheDocument();
+      const menu = openTileMenu("Latest two");
+      fireEvent.click(within(menu).getByRole("menuitem", { name: "Delete" }));
+      // Confirmed in the menu: no dialog.
+      expect(within(menu).getByRole("group", { name: "Delete this CV?" })).toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
-      fireEvent.keyDown(dialog, { key: "a", ctrlKey: true });
+      fireEvent.keyDown(menu, { key: "a", ctrlKey: true });
       expect(selectedCount()).toBe("1 selected");
 
-      fireEvent.keyDown(dialog, { key: "Escape" });
-      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      fireEvent.keyDown(menu, { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
       expect(selectedCount()).toBe("1 selected");
       expect(mockApi.deleteCv).not.toHaveBeenCalled();
     });
@@ -380,7 +394,7 @@ describe("CVGalleryView", () => {
       cv("n1", "Plain CV"),
     ]);
 
-    const tileOf = (name: string) => screen.getByText(name).closest(".MuiCard-root") as HTMLElement;
+    const tileOf = (name: string) => screen.getByText(name).closest("article") as HTMLElement;
     expect(within(tileOf("Senior CV")).getByText("Senior")).toBeInTheDocument();
     expect(within(tileOf("Senior CV")).getByText("DevOps and platform")).toBeInTheDocument();
     expect(within(tileOf("Plain CV")).queryByText("Senior")).not.toBeInTheDocument();
@@ -404,14 +418,124 @@ describe("CVGalleryView", () => {
     );
   });
 
+  describe("a card", () => {
+    const menuOf = (name: string) => {
+      const card = screen.getByRole("article", { name });
+      fireEvent.click(within(card).getByRole("button", { name: `More for ${name}` }));
+      return screen.getByRole("menu");
+    };
+    const menuLabels = (menu: HTMLElement) =>
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent);
+
+    it("shows the first page, the status, the date, the applications sent and the tags", async () => {
+      await renderGallery([
+        cv("f1", "Finalized one", {
+          status: CvStatus.FINALIZED,
+          application_count: 3,
+          tags: ["remote", "react", "urgent"],
+        }),
+      ]);
+      const card = screen.getByRole("article", { name: "Finalized one" });
+      expect(within(card).getByRole("button", { name: "Open Finalized one" })).toBeInTheDocument();
+      expect(within(card).getByText("Finalized").querySelector("[data-status]")).toHaveAttribute("data-status", "Finalized");
+      expect(within(card).getByLabelText("3 applications")).toBeInTheDocument();
+      expect(within(within(card).getByRole("list", { name: "Tags" })).getAllByRole("listitem").map((tag) => tag.textContent)).toEqual([
+        "remote",
+        "react",
+        "+1",
+      ]);
+    });
+
+    it("adds the CV to the chat from its button and from its menu", async () => {
+      useChatContextStore.getState().reset();
+      await renderGallery();
+      const card = screen.getByRole("article", { name: "Latest one" });
+
+      fireEvent.click(within(card).getByRole("button", { name: "Add to chat" }));
+      expect(useChatContextStore.getState().activeContext).toMatchObject({
+        id: "cv-l1",
+        type: "cv",
+        label: "Latest one",
+        data: { cvId: "l1" },
+      });
+      expect(mockPush).not.toHaveBeenCalled();
+
+      useChatContextStore.getState().reset();
+      fireEvent.click(within(menuOf("Latest one")).getByRole("menuitem", { name: "Add to chat" }));
+      expect(useChatContextStore.getState().activeContext).toMatchObject({ id: "cv-l1", type: "cv" });
+    });
+
+    it("has the standard menu: Open, Add to chat, Download PDF, Duplicate, Applications, Archive, then Delete", async () => {
+      await renderGallery();
+      const menu = menuOf("Latest one");
+      expect(menuLabels(menu)).toEqual([
+        "Open",
+        "Add to chat",
+        "Download PDF",
+        "Duplicate",
+        "Applications",
+        "Archive",
+        "Delete",
+      ]);
+      // A draft has no PDF yet.
+      expect(within(menu).getByRole("menuitem", { name: "Download PDF" })).toHaveAttribute("aria-disabled", "true");
+
+      fireEvent.click(within(menu).getByRole("menuitem", { name: "Open" }));
+      expect(mockPush).toHaveBeenCalledWith(cvPath("l1"));
+    });
+
+    it("downloads a finalized CV's PDF and duplicates and archives from the menu", async () => {
+      mockApi.getCvDownloadUrl.mockResolvedValue({ data: { downloadUrl: "https://files.example/cv.pdf?sig=1" } });
+      mockApi.duplicateCv.mockResolvedValue({});
+      mockApi.archiveCv.mockResolvedValue({});
+      await renderGallery([cv("f1", "Finalized one", { status: CvStatus.FINALIZED })]);
+
+      fireEvent.click(within(menuOf("Finalized one")).getByRole("menuitem", { name: "Download PDF" }));
+      await waitFor(() => expect(mockApi.getCvDownloadUrl).toHaveBeenCalledWith("f1"));
+
+      fireEvent.click(within(menuOf("Finalized one")).getByRole("menuitem", { name: "Duplicate" }));
+      await waitFor(() => expect(mockApi.duplicateCv).toHaveBeenCalledWith("f1"));
+
+      fireEvent.click(within(menuOf("Finalized one")).getByRole("menuitem", { name: "Archive" }));
+      await waitFor(() => expect(mockApi.archiveCv).toHaveBeenCalledWith("f1"));
+    });
+
+    it("keeps the CV when the inline confirm says Keep", async () => {
+      await renderGallery();
+
+      const menu = menuOf("Latest one");
+      fireEvent.click(within(menu).getByRole("menuitem", { name: "Delete" }));
+      const confirm = within(menu).getByRole("group", { name: "Delete this CV?" });
+      fireEvent.click(within(confirm).getByRole("menuitem", { name: "Keep" }));
+      await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+      expect(mockApi.deleteCv).not.toHaveBeenCalled();
+    });
+
+    it("deletes only after the inline confirm, with no dialog", async () => {
+      mockApi.deleteCv.mockResolvedValue({});
+      await renderGallery();
+
+      const menu = menuOf("Latest one");
+      fireEvent.click(within(menu).getByRole("menuitem", { name: "Delete" }));
+      expect(mockApi.deleteCv).not.toHaveBeenCalled();
+      fireEvent.click(
+        within(within(menu).getByRole("group", { name: "Delete this CV?" })).getByRole("menuitem", { name: "Delete" })
+      );
+      await waitFor(() => expect(mockApi.deleteCv).toHaveBeenCalledWith("l1"));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+  });
+
   it("restores an archived CV from its menu with one bulk call", async () => {
     useCVManagementStore.setState({
       gallery: { ...defaultGalleryState, filters: { ...defaultGalleryState.filters, status: [CvStatus.ARCHIVED] } },
     });
     await renderGallery([cv("ar", "Archived one", { status: CvStatus.ARCHIVED })]);
 
-    const card = screen.getByText("Archived one").closest(".MuiCard-root") as HTMLElement;
-    fireEvent.click(within(card).getByRole("button", { name: "More" }));
+    const card = screen.getByText("Archived one").closest("article") as HTMLElement;
+    fireEvent.click(within(card).getByRole("button", { name: /^More for / }));
     const menu = screen.getByRole("menu");
     expect(within(menu).queryByRole("menuitem", { name: "Archive" })).not.toBeInTheDocument();
     await act(async () => {

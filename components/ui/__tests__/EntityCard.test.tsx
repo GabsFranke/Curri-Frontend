@@ -48,7 +48,20 @@ describe("EntityCard", () => {
     const checkbox = screen.getByRole("checkbox", { name: "Select Frontend Developer" });
     expect(checkbox).not.toBeChecked();
     fireEvent.click(checkbox);
+    expect(onSelectedChange).toHaveBeenLastCalledWith(true, false);
 
-    expect(onSelectedChange).toHaveBeenCalledWith(true);
+    // Shift on the click asks for a range.
+    fireEvent.click(checkbox, { shiftKey: true });
+    expect(onSelectedChange).toHaveBeenLastCalledWith(true, true);
+  });
+
+  it("hands the click to onOpen, with its modifier keys", () => {
+    const onOpen = jest.fn();
+    renderUi(<EntityCard title="Frontend Developer" thumbnail={<span />} onOpen={onOpen} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Open Frontend Developer" }), { metaKey: true });
+
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpen.mock.calls[0][0].metaKey).toBe(true);
   });
 });
