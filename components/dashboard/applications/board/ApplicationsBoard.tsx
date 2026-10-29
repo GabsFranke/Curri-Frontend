@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Box, CircularProgress, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
+import { format } from "date-fns";
 import {
   DndContext,
   DragOverlay,
@@ -25,13 +26,15 @@ import type { Application, SavedJob } from "@/lib/api/applications";
 import type { PendingApplication } from "@/hooks/useApplications";
 import type { ApplicationStatus } from "../../cv-management/types";
 import { statusDotColor } from "../applicationStatus";
+import { calendarDay } from "../applicationDates";
+import { attentionOf } from "../attention/needsAttention";
 import ApplicationBoardCard, {
   ApplicationCardFace,
   CARD_ATTR,
   CARD_TITLE_ATTR,
   type ApplicationDragData,
 } from "./ApplicationBoardCard";
-import ColumnShell, { ColumnDot } from "./ColumnShell";
+import ColumnShell, { ColumnDot, columnSurface } from "./ColumnShell";
 import SavedColumn, {
   SAVED_CARD_ATTR,
   SavedJobCardFace,
@@ -93,6 +96,50 @@ const byAttribute = (root: HTMLElement, attribute: string, value: string) =>
     (element) => element.getAttribute(attribute) === value
   );
 
+/** How long a new card's accent ring shows. */
+export const FRESH_RING_MS = 2500;
+
+/** An application this recent the first time the board shows it is new (just added here, or from a CV a moment ago). */
+const NEW_WITHIN_MS = 2 * 60 * 1000;
+
+const NO_IDS: ReadonlySet<string> = new Set();
+
+/**
+ * The applications new to the board: each one shown for the first time and
+ * made in the last two minutes, for `FRESH_RING_MS`. A card that moves
+ * columns, or one a filter brings back, is not new.
+ */
+function useFreshIds(applications: readonly Application[]): ReadonlySet<string> {
+  const seen = useRef(new Set<string>());
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(NO_IDS);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  useEffect(() => {
+    const now = Date.now();
+    const added: string[] = [];
+    for (const application of applications) {
+      if (seen.current.has(application.id)) continue;
+      seen.current.add(application.id);
+      if (now - Date.parse(application.created_at) < NEW_WITHIN_MS) added.push(application.id);
+    }
+    if (added.length === 0) return;
+    setFresh((current) => new Set([...current, ...added]));
+    timers.current.push(
+      setTimeout(
+        () => setFresh((current) => new Set([...current].filter((id) => !added.includes(id)))),
+        FRESH_RING_MS
+      )
+    );
+  }, [applications]);
+  return fresh;
+}
+
+/** Today, as a calendar day; a new day once the date changes. */
+function useToday(): Date {
+  const key = format(new Date(), "yyyy-MM-dd");
+  return useMemo(() => calendarDay(key), [key]);
+}
+
 /** The column's dot: its status colour, grey for Closed (its cards say how each ended). */
 const columnDotColor = (column: BoardColumn) => (column.id === "CLOSED" ? "text.disabled" : statusDotColor(column.id));
 
@@ -103,12 +150,20 @@ interface CardActions {
   onDelete: (application: Application) => void;
 }
 
+/** What the cards show beside the application: today (for their flags) and the new ones. */
+interface CardContext {
+  today: Date;
+  fresh: ReadonlySet<string>;
+}
+
 /** A column's cards: the saved jobs on their way to it first (dimmed, not draggable), then its applications. */
 function ColumnCards({
   applications,
   pending,
+  today,
+  fresh,
   ...actions
-}: { applications: Application[]; pending: PendingApplication[] } & CardActions) {
+}: { applications: Application[]; pending: PendingApplication[] } & CardActions & CardContext) {
   return (
     <>
       {pending.map((card) => (
@@ -120,9 +175,7 @@ function ColumnCards({
             {...{ [PENDING_ATTR]: card.posting_id }}
             more={
               // Where the card's "More" button will be, as large.
-              <Box
-                sx={{ width: 30, height: 30, mt: -0.5, mr: -0.75, flexShrink: 0, display: "grid", placeItems: "center" }}
-              >
+              <Box sx={{ width: 26, height: 26, mr: -0.5, flexShrink: 0, display: "grid", placeItems: "center" }}>
                 <CircularProgress size={14} aria-label={`Adding ${card.company_name}`} sx={{ color: "text.secondary" }} />
               </Box>
             }
@@ -131,14 +184,19 @@ function ColumnCards({
       ))}
       {applications.map((application) => (
         <li key={application.id}>
-          <ApplicationBoardCard application={application} {...actions} />
+          <ApplicationBoardCard
+            application={application}
+            flag={attentionOf(application, today)}
+            fresh={fresh.has(application.id)}
+            {...actions}
+          />
         </li>
       ))}
     </>
   );
 }
 
-interface ColumnProps extends CardActions {
+interface ColumnProps extends CardActions, CardContext {
   column: BoardColumn;
   applications: Application[];
   pending: PendingApplication[];
@@ -182,7 +240,7 @@ function ClosedTarget({ status, current }: { status: ApplicationStatus; current:
         gap: 0.25,
         pt: 1.5,
         px: 1,
-        borderRadius: 1,
+        borderRadius: `${theme.tokens.radius.md}px`,
         border: "1px dashed",
         borderColor: active ? "primary.main" : "text.disabled",
         borderStyle: active ? "solid" : "dashed",
@@ -228,15 +286,12 @@ function ClosedColumn({ column, applications, pending, draggedFrom, ...actions }
               inset: 0,
               // Over the cards' own controls (their "More" buttons sit above the card).
               zIndex: 2,
-              px: 1,
-              pb: 1,
               display: "flex",
               flexDirection: "column",
               gap: 1,
               // The column's own surface, opaque: the cards under it do not show through.
               bgcolor: "background.default",
-              backgroundImage: `linear-gradient(${theme.palette.action.hover}, ${theme.palette.action.hover})`,
-              borderRadius: "0 0 4px 4px",
+              backgroundImage: `linear-gradient(${columnSurface(theme)}, ${columnSurface(theme)})`,
             })}
           >
             {column.targets.map((status) => (
@@ -271,11 +326,13 @@ const NO_PENDING: Record<BoardColumnId, PendingApplication[]> = { APPLIED: [], I
  *
  * The applications as a board: Applied, Interviewing, Offer and Closed, each
  * with its count and its cards newest first, after the Saved column of jobs
- * saved in Jobs For You (when `saved` is given; it folds to a narrow rail).
- * Columns share the width, never under 176px (the folded Saved column and
- * the four others fit beside the chat on a 1440px screen; narrower, the
- * board scrolls sideways), and scroll inside a board at most as tall as the
- * viewport.
+ * saved in Jobs For You (when `saved` is given; open at first, it folds to
+ * a narrow rail). Columns share the width, never under 176px (the folded
+ * Saved column and the four others fit beside the chat on a 1440px screen;
+ * narrower, the board scrolls sideways), and are as tall as the tallest one:
+ * the page scrolls, not the columns. A card shows when its application needs
+ * attention, and a new one (made in the last two minutes, shown for the
+ * first time) has an accent ring for 2.5 seconds.
  *
  * A card moves by drag and drop (`onMove` with the new status; on its own
  * column nothing happens): with the mouse once it moved 6px (a click opens
@@ -320,6 +377,8 @@ export default function ApplicationsBoard({ applications, saved, onMove, onOpen,
   /** Where a card carried by keyboard is: the arrow keys move it, collisions follow it. */
   const keyboardTarget = useRef<BoardTarget | null>(null);
   const columns = useMemo(() => groupByColumn(applications), [applications]);
+  const today = useToday();
+  const fresh = useFreshIds(applications);
   const savedPending = saved?.pending;
   const pending = useMemo(() => {
     if (!savedPending?.length) return NO_PENDING;
@@ -535,7 +594,7 @@ export default function ApplicationsBoard({ applications, saved, onMove, onOpen,
   };
 
   // A card calls onMove from its menu only (a drop calls it above).
-  const actions = { onMove: moveFromMenu, onOpen, onDelete };
+  const actions = { onMove: moveFromMenu, onOpen, onDelete, today, fresh };
 
   return (
     <DndContext
@@ -551,10 +610,9 @@ export default function ApplicationsBoard({ applications, saved, onMove, onOpen,
         sx={{
           display: "flex",
           gap: 1.5,
-          minHeight: 320,
-          maxHeight: "calc(100vh - 48px)",
+          minHeight: 280,
           overflowX: "auto",
-          pb: 0.5,
+          pb: 0.75,
         }}
       >
         {saved && (
@@ -588,7 +646,7 @@ export default function ApplicationsBoard({ applications, saved, onMove, onOpen,
           "savedJob" in dragged ? (
             <SavedJobCardFace job={dragged.savedJob} lifted />
           ) : (
-            <ApplicationCardFace application={dragged.application} lifted />
+            <ApplicationCardFace application={dragged.application} flag={attentionOf(dragged.application, today)} lifted />
           )
         ) : null}
       </DragOverlay>

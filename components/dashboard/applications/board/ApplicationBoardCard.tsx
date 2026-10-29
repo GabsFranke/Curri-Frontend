@@ -7,18 +7,17 @@ import {
   AddCommentOutlined as AddToChatIcon,
   CalendarTodayOutlined as DateIcon,
   DescriptionOutlined as CvIcon,
-  EventOutlined as FollowUpIcon,
   OpenInFull as OpenIcon,
 } from "@mui/icons-material";
 import { useDraggable } from "@dnd-kit/core";
 import type { Application } from "@/lib/api/applications";
 import type { ApplicationStatus } from "../../cv-management/types";
-import CompanyAvatar from "@/components/jobs/CompanyAvatar";
 import AddToChatButton, { useAddToChat } from "@/components/ui/AddToChatButton";
 import EntityMenu from "@/components/ui/EntityMenu";
 import type { ChatContextInput } from "@/store/chatContextStore";
-import { getStatusColor, statusChipSx, statusDotColor } from "../applicationStatus";
-import { followUpOf, formatDay } from "../applicationDates";
+import { statusDotColor } from "../applicationStatus";
+import { formatDay } from "../applicationDates";
+import { attentionText, type AttentionItem } from "../attention/needsAttention";
 import { DROP_TARGETS, closedOutcome, dropTargetLabel } from "./boardColumns";
 
 /** Marks a card (`data-application-card="<id>"`) and its title, where focus goes back to. */
@@ -57,14 +56,15 @@ const stopDrag = (event: React.SyntheticEvent) => event.stopPropagation();
  * Around a control on a draggable card (Add to chat, the menu), above its
  * stretched title: pressing it (mouse, touch or a key) never starts a drag.
  */
-export function NoDrag({ children, sx }: { children: React.ReactNode; sx?: SxProps<Theme> }) {
+export function NoDrag({ children, sx, className }: { children: React.ReactNode; sx?: SxProps<Theme>; className?: string }) {
   return (
     <Box
       component="span"
+      className={className}
       onMouseDown={stopDrag}
       onTouchStart={stopDrag}
       onKeyDown={stopDrag}
-      sx={[{ ...aboveTitleSx, display: "inline-flex", mt: -0.5 }, ...(Array.isArray(sx) ? sx : [sx])]}
+      sx={[{ ...aboveTitleSx, display: "inline-flex" }, ...(Array.isArray(sx) ? sx : [sx])]}
     >
       {children}
     </Box>
@@ -105,27 +105,91 @@ export function CardLine({ icon, children, color }: { icon?: React.ReactNode; ch
   );
 }
 
+/** A card's role line: one line, a little smaller than body text, as the prototype's cards. */
+export const cardRoleSx = (theme: Theme) => ({ ...ellipsisSx, lineHeight: 1.35, fontSize: theme.typography.pxToRem(13) });
+
+/** The class of a card's "More" button: shown on hover or focus (always on touch screens). */
+export const CARD_MORE_CLASS = "board-card-more";
+
+/** A card's own icon buttons are 26px. */
+const CARD_BUTTON = 26;
+
+/** The company's first letter on a small tile (22px), as the prototype's cards and rows draw it. */
+export function CompanyTile({ name }: { name: string }) {
+  const letter = Array.from(name.trim())[0]?.toLocaleUpperCase() ?? "";
+  return (
+    <Box
+      component="span"
+      aria-hidden
+      sx={(theme) => ({
+        width: 22,
+        height: 22,
+        flexShrink: 0,
+        display: "grid",
+        placeItems: "center",
+        borderRadius: `${theme.tokens.radius.sm}px`,
+        border: 1,
+        borderColor: "divider",
+        bgcolor: "background.alternate",
+        typography: "caption",
+        fontFamily: theme.tokens.font.display,
+        fontWeight: 650,
+        lineHeight: 1,
+        color: "text.primary",
+      })}
+    >
+      {letter}
+    </Box>
+  );
+}
+
 /**
  * A board card's surface: outlined on the paper, its border the accent line
- * on hover. `lifted`: the copy under the pointer while dragged;
- * `placeholder`: the faded copy left in its column; `pending`: dimmed while
- * the server makes it.
+ * on hover, its "More" button folded away until hover or focus. `lifted`:
+ * the copy under the pointer while dragged; `placeholder`: the faded copy
+ * left in its column; `pending`: dimmed while the server makes it; `fresh`:
+ * just added, an accent ring that fades.
  */
 export const boardCardSx =
-  ({ lifted = false, placeholder = false, pending = false }) =>
+  ({ lifted = false, placeholder = false, pending = false, fresh = false }) =>
   (theme: Theme) => ({
     position: "relative",
     p: 1.25,
     display: "flex",
     flexDirection: "column",
-    gap: 0.5,
+    gap: 0.75,
+    minWidth: 0,
     borderRadius: `${theme.tokens.radius.md}px`,
     borderColor: "divider",
     bgcolor: "background.paper",
-    transition: ["border-color", "box-shadow", "opacity"]
-      .map((property) => `${property} ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`)
+    cursor: pending ? "default" : "grab",
+    boxShadow: fresh ? `0 0 0 2px ${theme.palette.primary.main}` : "none",
+    transition: [
+      ["border-color", theme.tokens.motion.fast],
+      ["opacity", theme.tokens.motion.fast],
+      ["box-shadow", theme.tokens.motion.slow],
+    ]
+      .map(([property, ms]) => `${property} ${ms}ms ${theme.tokens.motion.easing}`)
       .join(", "),
-    ...(!pending && { "&:hover": { borderColor: theme.palette.primary.line, boxShadow: theme.tokens.shadow.sm } }),
+    "& .MuiIconButton-root": { width: CARD_BUTTON, height: CARD_BUTTON },
+    // Folded away, the slot also gives back the gap before it.
+    [`& .${CARD_MORE_CLASS}`]: {
+      width: 0,
+      ml: -1,
+      opacity: 0,
+      overflow: "hidden",
+      flexShrink: 0,
+      transition: ["width", "margin", "opacity"]
+        .map((property) => `${property} ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`)
+        .join(", "),
+    },
+    [`&:hover .${CARD_MORE_CLASS}, &:focus-within .${CARD_MORE_CLASS}, & .${CARD_MORE_CLASS}:has([aria-expanded="true"])`]: {
+      width: CARD_BUTTON,
+      ml: 0,
+      opacity: 1,
+    },
+    "@media (hover: none)": { [`& .${CARD_MORE_CLASS}`]: { width: CARD_BUTTON, ml: 0, opacity: 1 } },
+    ...(!pending && { "&:hover": { borderColor: theme.palette.primary.line } }),
     ...(lifted && { borderColor: "primary.main", boxShadow: theme.tokens.shadow.lg, cursor: "grabbing" }),
     ...(placeholder && { opacity: 0.4 }),
     // Focus may rest on a pending card (a saved job moved by keyboard).
@@ -133,7 +197,7 @@ export const boardCardSx =
     "@media (prefers-reduced-motion: reduce)": { transition: "none" },
   });
 
-/** A board card's title (h3): the company, two lines at most. */
+/** A board card's title (h3): the company, on one line. */
 export function CardTitle({
   id,
   children,
@@ -148,8 +212,9 @@ export function CardTitle({
     <Typography
       id={id}
       component="h3"
-      variant="subtitle2"
-      sx={{ flex: 1, minWidth: 0, fontWeight: 600, lineHeight: 1.35, overflowWrap: "anywhere" }}
+      variant="body2"
+      title={children}
+      sx={(theme) => ({ ...ellipsisSx, flex: 1, fontWeight: 600, lineHeight: 1.35, fontSize: theme.typography.pxToRem(13) })}
     >
       {titleProps ? (
         <Link
@@ -157,13 +222,7 @@ export function CardTitle({
           type="button"
           underline="hover"
           {...titleProps}
-          sx={{
-            ...stretchedTitleSx,
-            display: "-webkit-box",
-            WebkitLineClamp: 2,
-            WebkitBoxOrient: "vertical",
-            overflow: "hidden",
-          }}
+          sx={{ ...stretchedTitleSx, ...ellipsisSx, display: "block", maxWidth: "100%" }}
         >
           {children}
         </Link>
@@ -176,6 +235,10 @@ export function CardTitle({
 
 interface ApplicationCardFaceProps extends React.HTMLAttributes<HTMLDivElement> {
   application: ApplicationCardFields;
+  /** Why it needs attention today (an open application's flag), or null. */
+  flag?: AttentionItem | null;
+  /** Just added: an accent ring for a moment. */
+  fresh?: boolean;
   /** Props of the title button: the card's click target and its drag handle for the keyboard. */
   titleProps?: React.ComponentPropsWithRef<"button">;
   /** The "More" button, beside the title. */
@@ -190,23 +253,35 @@ interface ApplicationCardFaceProps extends React.HTMLAttributes<HTMLDivElement> 
   pending?: boolean;
 }
 
+/** A flag's colour: a late follow-up in the error colour, one due today in the warning colour, no reply muted. */
+const FLAG_COLORS: Record<AttentionItem["reason"], string> = {
+  "follow-up-late": "error.text",
+  "follow-up-today": "warning.text",
+  "no-reply": "text.secondary",
+};
+
 /**
  * ApplicationCardFace Component
  *
- * What a card shows: the company's initials and name as the title (Add to
- * chat and "More" beside it), the role, then caption lines (the CV it was
- * sent with, the date applied), the follow-up flag while open (late in the
- * error colour) and, once closed, a soft status chip saying how it ended.
- * The title stretches its click target over the card.
+ * What a card shows, compact: the company's tile and name on one line (Add
+ * to chat and "More" at its end), the role, then caption lines: the CV it
+ * was sent with and the day applied (an upcoming follow-up's day instead),
+ * the flag when it needs attention (a follow-up due or late, no reply) and,
+ * once closed, how it ended in italics. The title stretches its click
+ * target over the card.
  */
 export const ApplicationCardFace = forwardRef<HTMLDivElement, ApplicationCardFaceProps>(function ApplicationCardFace(
-  { application, titleProps, more, chat, lifted = false, placeholder = false, pending = false, ...rootProps },
+  { application, flag = null, fresh = false, titleProps, more, chat, lifted = false, placeholder = false, pending = false, ...rootProps },
   ref
 ) {
   const titleId = useId();
   const outcome = closedOutcome(application);
-  const followUp =
-    application.follow_up_date && !outcome ? followUpOf(application.follow_up_date) : null;
+  // An upcoming follow-up takes the date's place; a due or late one is the flag, under the day applied.
+  const followUpFlagged = flag?.reason === "follow-up-late" || flag?.reason === "follow-up-today";
+  const dateText =
+    application.follow_up_date && !outcome && !followUpFlagged
+      ? `Follow-up ${formatDay(application.follow_up_date)}`
+      : `Applied ${formatDay(application.application_date)}`;
 
   return (
     <Card
@@ -216,15 +291,12 @@ export const ApplicationCardFace = forwardRef<HTMLDivElement, ApplicationCardFac
       aria-labelledby={lifted ? undefined : titleId}
       aria-hidden={lifted || undefined}
       aria-busy={pending || undefined}
+      data-fresh={fresh || undefined}
       {...rootProps}
-      sx={boardCardSx({ lifted, placeholder, pending })}
+      sx={boardCardSx({ lifted, placeholder, pending, fresh })}
     >
-      <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>
-        <CompanyAvatar
-          name={application.company_name}
-          size={22}
-          sx={(theme) => ({ mt: 0.125, borderRadius: `${theme.tokens.radius.sm}px` })}
-        />
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
+        <CompanyTile name={application.company_name} />
         <CardTitle id={titleId} titleProps={lifted || pending ? undefined : (titleProps ?? {})}>
           {application.company_name}
         </CardTitle>
@@ -233,38 +305,17 @@ export const ApplicationCardFace = forwardRef<HTMLDivElement, ApplicationCardFac
       </Box>
 
       {application.job_title && (
-        <Typography variant="body2" title={application.job_title} sx={{ ...ellipsisSx, lineHeight: 1.35 }}>
+        <Typography variant="body2" title={application.job_title} sx={cardRoleSx}>
           {application.job_title}
         </Typography>
       )}
       {application.cv && <CardLine icon={<CvIcon />}>{application.cv.cv_name || "Untitled CV"}</CardLine>}
-      <CardLine icon={<DateIcon />}>{`Applied ${formatDay(application.application_date)}`}</CardLine>
-      {followUp && (
-        <CardLine icon={<FollowUpIcon />} color={followUp.overdue ? "error.text" : "warning.text"}>
-          {followUp.text}
-        </CardLine>
-      )}
+      <CardLine icon={<DateIcon />}>{dateText}</CardLine>
+      {flag && !outcome && <CardLine color={FLAG_COLORS[flag.reason]}>{attentionText(flag)}</CardLine>}
       {outcome && (
-        // The soft status chip, as a tag that wraps: an outcome is longer than a narrow card.
-        <Box
-          component="span"
-          sx={[
-            statusChipSx(getStatusColor(application.status)),
-            {
-              alignSelf: "flex-start",
-              maxWidth: "100%",
-              mt: 0.75,
-              px: 0.75,
-              py: 0.25,
-              borderRadius: 1,
-              typography: "caption",
-              fontWeight: 600,
-              lineHeight: 1.4,
-            },
-          ]}
-        >
+        <Typography variant="caption" color="text.secondary" sx={{ fontStyle: "italic", lineHeight: 1.4 }}>
           {outcome}
-        </Box>
+        </Typography>
       )}
     </Card>
   );
@@ -317,6 +368,10 @@ export interface ApplicationBoardCardProps {
   onMove: (id: string, status: ApplicationStatus) => void;
   /** Deletes the application (its menu has confirmed it). */
   onDelete: (application: Application) => void;
+  /** Why it needs attention today, or null. */
+  flag?: AttentionItem | null;
+  /** Just added: an accent ring for a moment. */
+  fresh?: boolean;
 }
 
 /**
@@ -325,11 +380,18 @@ export interface ApplicationBoardCardProps {
  * A card of the applications board. A click (or Enter) on it opens the
  * application; it is dragged with the pointer from anywhere on it, or picked
  * up with Space on its title for the keyboard. Add to chat makes its job
- * ("Role at Company") the chat's context. The "More" menu (`EntityMenu`)
- * moves it without dragging: Move to (every other status), then Open, Add
- * to chat, and Delete confirmed inline.
+ * ("Role at Company") the chat's context. The "More" menu (`EntityMenu`,
+ * shown on hover or focus) moves it without dragging: Move to (every other
+ * status), then Open, Add to chat, and Delete confirmed inline.
  */
-export default function ApplicationBoardCard({ application, onOpen, onMove, onDelete }: ApplicationBoardCardProps) {
+export default function ApplicationBoardCard({
+  application,
+  onOpen,
+  onMove,
+  onDelete,
+  flag = null,
+  fresh = false,
+}: ApplicationBoardCardProps) {
   const addToChat = useAddToChat();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
     id: application.id,
@@ -343,6 +405,8 @@ export default function ApplicationBoardCard({ application, onOpen, onMove, onDe
     <ApplicationCardFace
       ref={setNodeRef}
       application={application}
+      flag={flag}
+      fresh={fresh}
       placeholder={isDragging}
       {...listeners}
       {...{ [CARD_ATTR]: application.id }}
@@ -359,7 +423,7 @@ export default function ApplicationBoardCard({ application, onOpen, onMove, onDe
       }
       more={
         // The menu renders in a portal, but its events still bubble here: none of them starts a drag.
-        <NoDrag sx={{ mr: -0.75 }}>
+        <NoDrag className={CARD_MORE_CLASS} sx={{ mr: -0.5 }}>
           <EntityMenu
             label={`More for ${company}`}
             entityName="application"

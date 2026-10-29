@@ -25,8 +25,8 @@ export interface AttentionItem {
 /** Late follow-ups first, then those due today, then no reply. */
 const RANK: Record<AttentionReason, number> = { "follow-up-late": 0, "follow-up-today": 1, "no-reply": 2 };
 
-/** Why an application needs attention today, or null. */
-function attentionOf(application: Application, today: Date): AttentionItem | null {
+/** Why an application needs attention today, or null (a board card's flag). */
+export function attentionOf(application: Application, today: Date): AttentionItem | null {
   if (!isOpenStatus(application.status)) return null;
   const followUpIn = application.follow_up_date
     ? differenceInCalendarDays(calendarDay(application.follow_up_date), today)

@@ -24,11 +24,17 @@ import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import dayjs, { type Dayjs } from "dayjs";
 import { format } from "date-fns";
-import type { Application, ApplicationEvent, UpdateApplicationRequest } from "@/lib/api/applications";
+import type {
+  Application,
+  ApplicationEvent,
+  CreateApplicationRequest,
+  UpdateApplicationRequest,
+} from "@/lib/api/applications";
 import type { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
-import { jobsPaperSx, thinScrollbarSx } from "@/components/jobs/JobsDialog";
+import { thinScrollbarSx } from "@/components/jobs/JobsDialog";
 import { JOBS_SELECT_MENU_PROPS, getCvLabel } from "../views/jobs-for-you/components/cvOptions";
 import CVPagePreview from "../cv-gallery/CVPagePreview";
+import ApplicationForm from "../cv-management/ApplicationForm";
 import EditableField from "../cv-management/EditableField";
 import { cvPath } from "../cv-management/cvRoutes";
 import { ApplicationPriorities, type ApplicationPriority, type ApplicationStatus } from "../cv-management/types";
@@ -37,8 +43,17 @@ import { useSnackbar } from "@/hooks/useSnackbar";
 import InlineConfirm from "@/components/ui/InlineConfirm";
 import { APPLICATION_STATUS_LABELS, APPLICATION_STATUS_ORDER, statusDotColor } from "./applicationStatus";
 import { calendarDay } from "./applicationDates";
+import { CompanyTile } from "./board/ApplicationBoardCard";
 
-const gutterX = { xs: 2, sm: 3 } as const;
+const gutterX = { xs: 2, sm: 2.5 } as const;
+
+/** The panel's header, as tall as the top bar and the chat panel's header. */
+export const DRAWER_HEADER_HEIGHT = 56;
+
+/** How wide the panel is from the small breakpoint up (the whole width on a phone). */
+export const DRAWER_WIDTH = 520;
+
+const ellipsisSx = { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } as const;
 
 const PRIORITY_LABELS: Record<ApplicationPriority, string> = {
   [ApplicationPriorities.HIGH]: "High",
@@ -136,6 +151,7 @@ function DayField({ label, value, required = false, onSave }: DayFieldProps) {
 
   return (
     <Box
+      sx={{ minWidth: 0 }}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) commit(draft);
       }}
@@ -235,6 +251,157 @@ function History({ applicationId }: { applicationId: string }) {
   );
 }
 
+/** The panel's 56px header: what it shows (an optional tile, a title and a muted line) and Close. */
+function PanelHeader({
+  titleId,
+  title,
+  subtitle,
+  tile,
+  closeLabel,
+  onClose,
+}: {
+  titleId?: string;
+  title: string;
+  subtitle?: string;
+  tile?: React.ReactNode;
+  closeLabel: string;
+  onClose: () => void;
+}) {
+  return (
+    <Box
+      sx={{
+        display: "flex",
+        alignItems: "center",
+        gap: 1.25,
+        height: DRAWER_HEADER_HEIGHT,
+        flexShrink: 0,
+        pl: 2,
+        pr: 1,
+        borderBottom: 1,
+        borderColor: "divider",
+      }}
+    >
+      {tile}
+      <Box sx={{ flex: 1, minWidth: 0, display: "flex", alignItems: "baseline", gap: 0.75 }}>
+        <Typography id={titleId} component="h2" variant="body1" title={title} sx={{ ...ellipsisSx, fontWeight: 600, flexShrink: 0, maxWidth: "70%" }}>
+          {title}
+        </Typography>
+        {subtitle && (
+          <Typography variant="body2" color="text.secondary" title={subtitle} sx={ellipsisSx}>
+            {subtitle}
+          </Typography>
+        )}
+      </Box>
+      <IconButton onClick={onClose} aria-label={closeLabel} size="small" sx={{ color: "text.secondary" }}>
+        <CloseIcon fontSize="small" />
+      </IconButton>
+    </Box>
+  );
+}
+
+/** The "Sent with" select's value for no CV. */
+const NO_CV = "";
+
+/**
+ * The empty panel of Add application: the application's fields
+ * (`ApplicationForm`) and the CV it was sent with (the page's CV filter
+ * picks it at first; its job fills the form), with Cancel and Add
+ * application at the foot. On success a snackbar names the company and
+ * `onCreated` gets the application; on failure it stays and says so.
+ */
+function AddApplicationPanel({
+  titleId,
+  cvs,
+  defaultCvId,
+  onCreate,
+  onCreated,
+  onClose,
+}: {
+  titleId: string;
+  cvs: readonly CvMetadata[] | undefined;
+  defaultCvId: string | null;
+  onCreate: (request: CreateApplicationRequest) => Promise<Application>;
+  onCreated: (application: Application) => void;
+  onClose: () => void;
+}) {
+  const formId = useId();
+  const { showSnackbar } = useSnackbar();
+  const [busy, setBusy] = useState(false);
+  const [cvId, setCvId] = useState(defaultCvId ?? NO_CV);
+  const defaultCv = defaultCvId ? cvs?.find((cv) => cv.id === defaultCvId) : undefined;
+
+  const submit = async (data: CreateApplicationRequest) => {
+    setBusy(true);
+    try {
+      const created = await onCreate({ ...data, ...(cvId ? { cv_id: cvId } : {}) });
+      showSnackbar(`Added ${data.company_name}`, "success");
+      onCreated(created);
+    } catch {
+      showSnackbar("Could not add the application. Please try again.", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <PanelHeader titleId={titleId} title="Add application" closeLabel="Close Add application" onClose={onClose} />
+      <Box sx={[{ flex: 1, minHeight: 0, overflowY: "auto", px: gutterX, pt: 2.5, pb: 3 }, thinScrollbarSx]}>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5 }}>
+          A job you applied to, and how it is going.
+        </Typography>
+        <ApplicationForm
+          id={formId}
+          onSubmit={(data) => void submit(data)}
+          // Sent with the filtered CV: its job fills the form, as it did on the CV's own page.
+          initialData={{
+            company_name: defaultCv?.company_name,
+            job_title: defaultCv?.job_title,
+            application_url: defaultCv?.job_post_url,
+          }}
+        >
+          <TextField
+            select
+            fullWidth
+            label="Sent with"
+            value={cvId}
+            onChange={(event) => setCvId(event.target.value)}
+            helperText="The CV you applied with, if any"
+            // "No CV" is a choice of its own: it shows, under the label.
+            slotProps={EMPTY_CHOICE_SLOT_PROPS}
+          >
+            <MenuItem value={NO_CV}>No CV</MenuItem>
+            {(cvs ?? []).map((cv) => (
+              <MenuItem key={cv.id} value={cv.id}>
+                {getCvLabel(cv)}
+              </MenuItem>
+            ))}
+          </TextField>
+        </ApplicationForm>
+      </Box>
+      <Box
+        sx={{
+          display: "flex",
+          justifyContent: "flex-end",
+          gap: 1,
+          flexShrink: 0,
+          px: gutterX,
+          py: 1.5,
+          borderTop: 1,
+          borderColor: "divider",
+        }}
+      >
+        <Button color="inherit" onClick={onClose} disabled={busy}>
+          Cancel
+        </Button>
+        <Button type="submit" form={formId} variant="contained" disabled={busy}>
+          {busy ? "Adding..." : "Add application"}
+        </Button>
+      </Box>
+    </>
+  );
+}
+
 export interface ApplicationDrawerProps {
   /** The application shown (the URL's `application`), or null when closed. */
   applicationId: string | null;
@@ -249,18 +416,33 @@ export interface ApplicationDrawerProps {
   onUpdate: (id: string, request: UpdateApplicationRequest) => Promise<unknown>;
   /** Deletes it once the drawer's inline confirm says so; resolves to whether it was deleted. */
   onDelete: (application: Application) => Promise<boolean>;
+  /** The empty Add application panel is open (an open application takes its place). */
+  adding?: boolean;
+  /** "Sent with" starts on this CV (the page's CV filter), else on No CV. */
+  defaultCvId?: string | null;
+  /** Saves a new application (`POST /applications`); rejects when it could not. */
+  onCreate?: (request: CreateApplicationRequest) => Promise<Application>;
+  /** A new application was saved: the page opens it here. */
+  onCreated?: (application: Application) => void;
+  /** Closes the Add application panel. */
+  onCancelAdd?: () => void;
 }
+
+const rejectCreate = () => Promise.reject(new Error("Adding is not available here"));
 
 /**
  * ApplicationDrawer Component
  *
- * One application, in a drawer on the right (the width of the Jobs For You
- * job drawer): the company and job title with its status (a change moves it
- * on the board at once) and priority; its dates, job fields and notes, each
- * saved on its own (text fields as the CV's job details: click, edit, Enter);
- * the CV it was sent with (or none), with that CV's page and Open CV; its
- * history of status changes; Delete, confirmed in place. Opened from a card, the URL keeps it
- * (`?application=<id>`), so Back closes it.
+ * One application, in a panel on the right (520px, the whole width on a
+ * phone) that slides over the page without dimming it: a 56px header with
+ * the company's tile, the company and the job title, and Close; then its
+ * status (a change moves it on the board at once) and priority; its dates,
+ * job fields and notes, each saved on its own (text fields as the CV's job
+ * details: click, edit, Enter); the CV it was sent with (or none), with that
+ * CV's page and Open CV; its history of status changes; Delete, confirmed in
+ * place. Opened from a card, the URL keeps it (`?application=<id>`), so Back
+ * closes it. With `adding` and no application open, the panel is the empty
+ * Add application form instead (`AddApplicationPanel`).
  */
 export default function ApplicationDrawer({
   applicationId,
@@ -270,9 +452,20 @@ export default function ApplicationDrawer({
   onMove,
   onUpdate,
   onDelete,
+  adding = false,
+  defaultCvId = null,
+  onCreate = rejectCreate,
+  onCreated,
+  onCancelAdd,
 }: ApplicationDrawerProps) {
   const router = useRouter();
   const titleId = useId();
+  // An open application takes the place of the add form; closing, the panel keeps what it showed.
+  const modeRef = useRef<"add" | "application">("application");
+  if (applicationId !== null) modeRef.current = "application";
+  else if (adding) modeRef.current = "add";
+  const mode = modeRef.current;
+  const open = applicationId !== null || adding;
   const { showSnackbar } = useSnackbar();
   const { application: detail, error } = useApplication(applicationId);
   const current = application ?? detail;
@@ -336,7 +529,8 @@ export default function ApplicationDrawer({
   const close = () => {
     const active = document.activeElement;
     if (active instanceof HTMLElement) active.blur();
-    onClose();
+    if (mode === "add") onCancelAdd?.();
+    else onClose();
   };
 
   const sentWith = shown?.cv_metadata_id ? cvs?.find((cv) => cv.id === shown.cv_metadata_id) : undefined;
@@ -349,34 +543,45 @@ export default function ApplicationDrawer({
   return (
     <Drawer
       anchor="right"
-      open={applicationId !== null}
+      open={open}
       onClose={close}
-      // The page puts focus back on the application's card, wherever it is now.
+      // The page puts focus back on the application's card (or Add application), wherever it is now.
       disableRestoreFocus
       slotProps={{
+        // A panel over the page, which stays in view: a click beside it closes it.
+        backdrop: { invisible: true },
         paper: {
           role: "dialog",
-          "aria-labelledby": shown ? titleId : undefined,
-          "aria-label": shown ? undefined : "Application details",
-          sx: {
-            ...jobsPaperSx,
-            border: 0,
-            borderLeft: 1,
-            borderRadius: 0,
-            width: { xs: "100%", sm: 640 },
+          "aria-labelledby": mode === "add" || shown ? titleId : undefined,
+          "aria-label": mode === "add" || shown ? undefined : "Application details",
+          sx: (theme) => ({
+            display: "flex",
+            flexDirection: "column",
+            width: { xs: "100%", sm: DRAWER_WIDTH },
             maxWidth: "100%",
-          },
+            bgcolor: "background.default",
+            backgroundImage: "none",
+            borderLeft: 1,
+            borderColor: "divider",
+            borderRadius: 0,
+            boxShadow: theme.tokens.shadow.lg,
+          }),
         },
       }}
     >
-      {!shown ? (
+      {mode === "add" ? (
+        <AddApplicationPanel
+          titleId={titleId}
+          cvs={cvs}
+          defaultCvId={defaultCvId}
+          onCreate={onCreate}
+          onCreated={(created) => onCreated?.(created)}
+          onClose={close}
+        />
+      ) : !shown ? (
         <>
-          <Box sx={{ display: "flex", justifyContent: "flex-end", px: 1, pt: 1 }}>
-            <IconButton onClick={close} aria-label="Close application details">
-              <CloseIcon />
-            </IconButton>
-          </Box>
-          <Box sx={{ px: gutterX, pb: 4 }}>
+          <PanelHeader title="Application" closeLabel="Close application details" onClose={close} />
+          <Box sx={{ px: gutterX, py: 3 }}>
             {missing ? (
               <Alert severity="info">This application no longer exists. It may have been deleted.</Alert>
             ) : (
@@ -389,27 +594,17 @@ export default function ApplicationDrawer({
       ) : (
         // Keyed by application: a field being edited never carries its text to another one.
         <LocalizationProvider key={shown.id} dateAdapter={AdapterDayjs}>
-          {/* Company, job title and the close button; status and priority under them. */}
-          <Box sx={{ px: gutterX, pt: 2, pb: 2, borderBottom: 1, borderColor: "divider", flexShrink: 0 }}>
-            <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>
-              <Box sx={{ flex: 1, minWidth: 0, pt: 0.5 }}>
-                <Typography
-                  id={titleId}
-                  variant="h6"
-                  component="h2"
-                  sx={{ fontWeight: 600, lineHeight: 1.3, overflowWrap: "anywhere" }}
-                >
-                  {shown.company_name}
-                </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
-                  {shown.job_title || "No job title"}
-                </Typography>
-              </Box>
-              <IconButton onClick={close} aria-label="Close application details" sx={{ mr: -1 }}>
-                <CloseIcon />
-              </IconButton>
-            </Box>
-            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5, mt: 2 }}>
+          {/* The 56px header: tile, company, job title and Close; status and priority under it. */}
+          <PanelHeader
+            titleId={titleId}
+            title={shown.company_name}
+            subtitle={shown.job_title || "No job title"}
+            tile={<CompanyTile name={shown.company_name} />}
+            closeLabel="Close application details"
+            onClose={close}
+          />
+          <Box sx={{ px: gutterX, py: 2, borderBottom: 1, borderColor: "divider", flexShrink: 0 }}>
+            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5 }}>
               <TextField
                 select
                 size="small"
@@ -470,7 +665,7 @@ export default function ApplicationDrawer({
             ]}
           >
             <Section title="Details">
-              <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2, mb: 1.5 }}>
+              <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" }, gap: 2, mb: 1.5 }}>
                 <DayField
                   label="Applied on"
                   value={shown.application_date}
@@ -483,7 +678,7 @@ export default function ApplicationDrawer({
                   onSave={(day) => save({ follow_up_date: day }, "follow-up date")}
                 />
               </Box>
-              <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, columnGap: 2, mx: -0.5 }}>
+              <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" }, columnGap: 2, mx: -0.5 }}>
                 <EditableField
                   label="Company"
                   value={shown.company_name}

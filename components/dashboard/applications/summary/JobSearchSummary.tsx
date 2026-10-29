@@ -1,10 +1,8 @@
 "use client";
 
-import React, { useEffect, useId, useLayoutEffect, useMemo, useState } from "react";
+import React, { useId, useLayoutEffect, useMemo, useState } from "react";
 import {
   Box,
-  Card,
-  IconButton,
   Table,
   TableBody,
   TableCell,
@@ -15,10 +13,10 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { alpha, useTheme } from "@mui/material/styles";
+import { useTheme } from "@mui/material/styles";
 import type { Theme } from "@mui/material/styles";
-import { ExpandMore as ExpandMoreIcon } from "@mui/icons-material";
 import type { Application } from "@/lib/api/applications";
+import { panelSx } from "../attention/NeedsAttentionCard";
 import {
   buildJobSearchFlow,
   type FlowNodeId,
@@ -33,17 +31,16 @@ import {
 } from "./jobSearchFlowLayout";
 
 /** Most height of the chart (the SVG), labels included: a flow that fills the plot. */
-export const SUMMARY_CHART_HEIGHT = 280;
+export const SUMMARY_CHART_HEIGHT = 250;
 /** Least height of the chart: a small flow (a few applications) is as tall as it needs, but not less. */
 export const SUMMARY_CHART_MIN_HEIGHT = 140;
 
-/** localStorage key of the collapsed summary, per viewer ("1" when collapsed). */
-export const SUMMARY_COLLAPSED_KEY = "curri_applications_summary_collapsed";
-
+/** Width of a node's bar. */
+const NODE_WIDTH = 8;
 /** Link washes: at rest, on the hovered or selected path, and off it. */
-const LINK_ALPHA = { rest: 0.24, strong: 0.5, dim: 0.08 } as const;
+const LINK_OPACITY = { rest: 0.38, strong: 0.62, dim: 0.1 } as const;
 /** Opacity of the bars and of the labels off the hovered or selected path (labels stay readable). */
-const DIM_OPACITY = { bar: 0.3, label: 0.55 } as const;
+const DIM_OPACITY = { bar: 0.3, label: 0.5 } as const;
 const LABEL_FONT_SIZE = 12;
 /** The smallest hit area of a node, around its bar. */
 const MIN_HIT = 24;
@@ -57,8 +54,8 @@ export interface JobSearchSummaryProps {
   selectedNodeId: FlowNodeId | null;
   /** A node was chosen as the board filter; null clears the filter (the selected node again, or Applications). */
   onSelectNode: (id: FlowNodeId | null) => void;
-  /** What the applications are, under the title: "All your applications", "Applications sent with Main CV". */
-  caption: string;
+  /** What the applications are, under the title, while a filter narrows them ("Applications sent with Main CV"). */
+  caption?: string;
   /** The line shown instead of the chart when there are no applications. */
   emptyMessage?: string;
 }
@@ -133,22 +130,6 @@ function useMeasuredWidth(element: HTMLElement | null): number {
   return width;
 }
 
-const readCollapsed = (): boolean => {
-  try {
-    return window.localStorage.getItem(SUMMARY_COLLAPSED_KEY) === "1";
-  } catch {
-    return false;
-  }
-};
-
-const writeCollapsed = (collapsed: boolean) => {
-  try {
-    window.localStorage.setItem(SUMMARY_COLLAPSED_KEY, collapsed ? "1" : "0");
-  } catch {
-    // Storage blocked: the summary still collapses, only for this visit.
-  }
-};
-
 const isFocusVisible = (element: Element) => {
   try {
     return element.matches(":focus-visible");
@@ -161,12 +142,14 @@ const isFocusVisible = (element: Element) => {
  * JobSearchSummary Component
  *
  * Where the user's applications went, as a flow from all applications to
- * each outcome (`buildJobSearchFlow`), in an outlined card with a Chart /
- * Table toggle and a collapse button (collapsed is remembered per viewer).
+ * each outcome (`buildJobSearchFlow`), in the page's summary panel with a
+ * Chart / Table segment; the caption says what the applications are while a
+ * filter narrows them.
  *
- * Chart: one bar per outcome, its height proportional to its count, labelled
- * on its right (outcome in secondary text, count in primary); bands in the
- * outcome's colour carry each split. Hovering a node or a band, or focusing
+ * Chart: one 8px bar per outcome, its height proportional to its count,
+ * labelled on its right (the outcome, then its count in mono); translucent
+ * bands in the outcome's colour carry each split, and every highlight and
+ * dim fades. Hovering a node or a band, or focusing
  * a node, shows a tooltip (count, outcome, share of all, and from the second
  * split on the share of its parent) and keeps that node's path (where its
  * applications came from and went) strong while the rest dims; the selected
@@ -186,21 +169,11 @@ export default function JobSearchSummary({
 }: JobSearchSummaryProps) {
   const theme = useTheme();
   const titleId = useId();
-  const contentId = useId();
-  const [collapsed, setCollapsed] = useState(false);
   const [view, setView] = useState<SummaryView>("chart");
   const [contentElement, setContentElement] = useState<HTMLDivElement | null>(null);
   const [hoveredId, setHoveredId] = useState<FlowNodeId | null>(null);
   const [focusedId, setFocusedId] = useState<FlowNodeId | null>(null);
   const width = useMeasuredWidth(contentElement);
-
-  // Read after mount: the server renders it expanded.
-  useEffect(() => setCollapsed(readCollapsed()), []);
-
-  const toggleCollapsed = () => {
-    setCollapsed(!collapsed);
-    writeCollapsed(!collapsed);
-  };
 
   const flow = useMemo(() => buildJobSearchFlow(applications), [applications]);
   const total = flow.find((node) => node.parentId === null)?.count ?? 0;
@@ -217,7 +190,7 @@ export default function JobSearchSummary({
     return childrenOf(null).flatMap(walk);
   }, [flow]);
   const layout = useMemo(
-    () => (width > 0 ? layoutJobSearchFlow(flow, { width, height: SUMMARY_CHART_HEIGHT }) : null),
+    () => (width > 0 ? layoutJobSearchFlow(flow, { width, height: SUMMARY_CHART_HEIGHT, nodeWidth: NODE_WIDTH }) : null),
     [flow, width]
   );
   // Too narrow for the chart's labels: the table instead.
@@ -246,13 +219,14 @@ export default function JobSearchSummary({
   };
 
   const surface = theme.palette.background.paper;
+  const fade = `${theme.tokens.motion.base}ms ${theme.tokens.motion.easing}`;
   const hasData = total > 0;
 
   const renderLink = (link: FlowLinkLayout) => {
     const target = facts.get(link.target);
     if (!target) return null;
     const color = toneColor(theme, target.node.tone);
-    const strength = !onPath ? LINK_ALPHA.rest : onPath.has(link.target) ? LINK_ALPHA.strong : LINK_ALPHA.dim;
+    const strength = !onPath ? LINK_OPACITY.rest : onPath.has(link.target) ? LINK_OPACITY.strong : LINK_OPACITY.dim;
     return (
       <Tooltip
         key={`${link.source}-${link.target}`}
@@ -262,7 +236,8 @@ export default function JobSearchSummary({
       >
         <path
           d={link.path}
-          fill={alpha(color, strength)}
+          fill={color}
+          fillOpacity={strength}
           onMouseEnter={() => setHoveredId(link.target)}
           onMouseLeave={() => setHoveredId(null)}
           className="flow-link"
@@ -324,7 +299,9 @@ export default function JobSearchSummary({
             rx={4}
             fill="none"
             strokeWidth={2}
-            stroke={selected ? theme.palette.text.primary : "none"}
+            stroke={theme.palette.text.primary}
+            strokeOpacity={selected ? 1 : 0}
+            data-selected={selected || undefined}
           />
           <rect
             className="flow-node-bar"
@@ -349,8 +326,10 @@ export default function JobSearchSummary({
               strokeLinejoin="round"
               paintOrder="stroke"
             >
-              <tspan fill={theme.palette.text.secondary}>{node.label}</tspan>
-              <tspan dx={5} fill={theme.palette.text.primary} fontWeight={600} fontFamily={theme.tokens.font.mono}>
+              <tspan fill={theme.palette.text.primary} fontWeight={500}>
+                {node.label}
+              </tspan>
+              <tspan dx={5} fill={theme.palette.text.secondary} fontWeight={500} fontFamily={theme.tokens.font.mono}>
                 {count}
               </tspan>
             </text>
@@ -376,7 +355,14 @@ export default function JobSearchSummary({
   );
 
   const table = (
-    <Table size="small" aria-labelledby={titleId}>
+    <Table
+      size="small"
+      aria-labelledby={titleId}
+      sx={{
+        "& .MuiTableCell-root": { px: 0.5, py: 0.875, borderColor: "divider" },
+        "& .MuiTableCell-head": { typography: "caption", fontWeight: 600, color: "text.secondary" },
+      }}
+    >
       <TableHead>
         <TableRow>
           <TableCell>Outcome</TableCell>
@@ -387,8 +373,8 @@ export default function JobSearchSummary({
       <TableBody>
         {treeOrder.map((node) => (
           <TableRow key={node.id} selected={node.id === selectedNodeId}>
-            <TableCell sx={{ pl: 2 + node.column * 2 }}>
-              <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 1 }}>
+            <TableCell>
+              <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 1, pl: node.column * 2 }}>
                 <Box
                   component="span"
                   aria-hidden
@@ -410,22 +396,17 @@ export default function JobSearchSummary({
   );
 
   return (
-    <Card
-      variant="outlined"
-      component="section"
-      aria-labelledby={titleId}
-      sx={{ p: 2, borderRadius: `${theme.tokens.radius.lg}px`, bgcolor: "background.paper" }}
-    >
-      <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography id={titleId} component="h2" variant="subtitle1" sx={{ fontWeight: 600, lineHeight: 1.4 }}>
-            Job search summary
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
-            {caption}
-          </Typography>
-        </Box>
-        {!collapsed && hasData && chartFits && (
+    <Box component="section" aria-labelledby={titleId} sx={[panelSx, { display: "flex", flexDirection: "column" }]}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1, minHeight: 32 }}>
+        <Typography
+          id={titleId}
+          component="h2"
+          variant="subtitle1"
+          sx={{ flex: 1, minWidth: 0, fontWeight: 600, lineHeight: 1.4 }}
+        >
+          Job search summary
+        </Typography>
+        {hasData && chartFits && (
           <ToggleButtonGroup
             exclusive
             size="small"
@@ -442,6 +423,7 @@ export default function JobSearchSummary({
               bgcolor: "background.default",
               "& .MuiToggleButton-root": {
                 textTransform: "none",
+                minHeight: 28,
                 px: 1.25,
                 py: 0.25,
                 border: 0,
@@ -450,9 +432,10 @@ export default function JobSearchSummary({
                 fontWeight: 500,
                 // The chosen view reads strongest (the theme's default action colour is brighter than its text in some dark themes).
                 color: "text.secondary",
-                "&.Mui-selected": {
+                transition: `background-color ${fade}, color ${fade}`,
+                "&.Mui-selected, &.Mui-selected:hover": {
                   color: "text.primary",
-                  bgcolor: "background.paper",
+                  bgcolor: "background.alternate",
                   boxShadow: `0 0 0 1px ${theme.palette.divider}`,
                 },
               },
@@ -462,49 +445,38 @@ export default function JobSearchSummary({
             <ToggleButton value="table">Table</ToggleButton>
           </ToggleButtonGroup>
         )}
-        <Tooltip title={collapsed ? "Expand" : "Collapse"} describeChild>
-          <IconButton
-            size="small"
-            aria-label="Job search summary"
-            aria-expanded={!collapsed}
-            aria-controls={contentId}
-            onClick={toggleCollapsed}
-            sx={{ color: "text.secondary", flexShrink: 0 }}
-          >
-            <ExpandMoreIcon
-              fontSize="small"
-              sx={{ transition: "transform 0.2s ease-in-out", transform: collapsed ? "rotate(-90deg)" : "none" }}
-            />
-          </IconButton>
-        </Tooltip>
       </Box>
-
-      {!collapsed && (
-        <Box ref={setContentElement} id={contentId} sx={{ mt: 2 }}>
-          {!hasData ? (
-            <Typography variant="body2" color="text.secondary">
-              {emptyMessage}
-            </Typography>
-          ) : view === "table" || !chartFits ? (
-            table
-          ) : (
-            <Box
-              sx={{
-                height: chartHeight,
-                "& .flow-node": { cursor: "pointer", outline: "none" },
-                "& .flow-node-bar, & .flow-node-label": { transition: `opacity ${theme.tokens.motion.fast}ms ease` },
-                "& .flow-link": { transition: `fill ${theme.tokens.motion.fast}ms ease` },
-                "& .flow-node:focus-visible .flow-node-ring": { stroke: theme.palette.primary.main },
-                "@media (prefers-reduced-motion: reduce)": {
-                  "& .flow-node-bar, & .flow-node-label, & .flow-link": { transition: "none" },
-                },
-              }}
-            >
-              {chart}
-            </Box>
-          )}
-        </Box>
+      {caption && (
+        <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
+          {caption}
+        </Typography>
       )}
-    </Card>
+
+      <Box ref={setContentElement} sx={{ mt: 1.5, flex: 1, display: "flex", flexDirection: "column", justifyContent: "center" }}>
+        {!hasData ? (
+          <Typography variant="body2" color="text.secondary">
+            {emptyMessage}
+          </Typography>
+        ) : view === "table" || !chartFits ? (
+          table
+        ) : (
+          <Box
+            sx={{
+              height: chartHeight,
+              "& .flow-node": { cursor: "pointer", outline: "none" },
+              "& .flow-node-bar, & .flow-node-label": { transition: `opacity ${fade}` },
+              "& .flow-node-ring": { transition: `stroke-opacity ${fade}` },
+              "& .flow-link": { transition: `fill-opacity ${fade}` },
+              "& .flow-node:focus-visible .flow-node-ring": { stroke: theme.palette.primary.main, strokeOpacity: 1 },
+              "@media (prefers-reduced-motion: reduce)": {
+                "& .flow-node-bar, & .flow-node-label, & .flow-node-ring, & .flow-link": { transition: "none" },
+              },
+            }}
+          >
+            {chart}
+          </Box>
+        )}
+      </Box>
+    </Box>
   );
 }

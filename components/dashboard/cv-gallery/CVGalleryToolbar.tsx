@@ -21,6 +21,7 @@ import {
   Tune as TuneIcon,
 } from "@mui/icons-material";
 import Toolbar from "@/components/ui/Toolbar";
+import type { SxProps, Theme } from "@mui/material/styles";
 import { CvStatus } from "../cv-view/types/cv.types";
 import { GalleryGroupBy, SortField, SortFields, SortOrder } from "../cv-management/types";
 import { CVGalleryState, useCVManagementStore } from "@/store/cvManagementStore";
@@ -75,10 +76,12 @@ export interface MenuButtonProps {
   icon: React.ReactNode;
   menuLabel: string;
   children: (close: () => void) => React.ReactNode;
+  /** On the button, after the toolbar button's own style. */
+  sx?: SxProps<Theme>;
 }
 
 /** An outlined toolbar button (as on Jobs For You) that opens a menu. */
-export function MenuButton({ label, value, icon, menuLabel, children }: MenuButtonProps) {
+export function MenuButton({ label, value, icon, menuLabel, children, sx }: MenuButtonProps) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const menuId = useId();
   const close = () => setAnchor(null);
@@ -93,7 +96,7 @@ export function MenuButton({ label, value, icon, menuLabel, children }: MenuButt
         aria-expanded={Boolean(anchor)}
         aria-controls={anchor ? menuId : undefined}
         onClick={(event) => setAnchor(event.currentTarget)}
-        sx={toolbarButtonSx}
+        sx={[toolbarButtonSx, ...(Array.isArray(sx) ? sx : [sx])]}
       >
         {/* One span: the Button is a flex box, and two children would read as two items. */}
         <span>
@@ -128,18 +131,25 @@ export function ChoiceItem({ checked, label, onClick }: { checked: boolean; labe
   );
 }
 
-/** A filter value that toggles: filled while it filters, outlined otherwise. */
+/** A choice that toggles: the accent's soft tint while chosen (as the status chips), outlined otherwise. */
 function ToggleChip({ label, selected, onClick }: { label: string; selected: boolean; onClick: () => void }) {
   return (
     <Chip
       size="small"
       label={label}
       clickable
-      color={selected ? "primary" : "default"}
-      variant={selected ? "filled" : "outlined"}
+      variant="outlined"
       aria-pressed={selected}
       onClick={onClick}
-      sx={{ maxWidth: "100%" }}
+      sx={(theme) => ({
+        maxWidth: "100%",
+        color: selected ? "text.primary" : "text.secondary",
+        ...(selected && {
+          bgcolor: theme.palette.primary.soft,
+          borderColor: theme.palette.primary.line,
+          "&&:hover": { bgcolor: theme.palette.primary.soft },
+        }),
+      })}
     />
   );
 }

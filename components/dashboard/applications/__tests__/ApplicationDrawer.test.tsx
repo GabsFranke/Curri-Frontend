@@ -339,4 +339,78 @@ describe("ApplicationDrawer", () => {
     expect(within(drawer()).getByRole("group", { name: "Delete the application to Stripe?" })).toBeInTheDocument();
     expect(deleteButton).not.toHaveAttribute("aria-disabled");
   });
+  it("is a panel on the right with a 56px header: the company's tile, the company, the job title and Close", () => {
+    const { onClose } = renderDrawer();
+
+    const header = within(drawer()).getByRole("heading", { level: 2, name: "Stripe" }).parentElement?.parentElement as HTMLElement;
+    expect(header).toHaveStyle({ height: "56px" });
+    expect(header).toHaveTextContent("SStripeFrontend Engineer");
+    expect(document.querySelector(".MuiBackdrop-root")).toHaveClass("MuiBackdrop-invisible");
+    fireEvent.click(within(header).getByRole("button", { name: "Close application details" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  describe("adding", () => {
+    const renderAdding = (props: Partial<ApplicationDrawerProps> = {}) =>
+      renderDrawer({
+        applicationId: null,
+        application: undefined,
+        adding: true,
+        onCreate: jest.fn().mockResolvedValue({ ...application, id: "new", company_name: "Linear" }),
+        onCreated: jest.fn(),
+        onCancelAdd: jest.fn(),
+        ...props,
+      });
+    const panel = () => screen.getByRole("dialog", { name: "Add application" });
+
+    it("opens empty, with Sent with on the page's CV and that CV's job filled in", () => {
+      renderAdding({ defaultCvId: null });
+      expect(within(panel()).getByRole("textbox", { name: "Company" })).toHaveValue("");
+      expect(within(panel()).getByRole("combobox", { name: "Sent with" })).toHaveTextContent("No CV");
+    });
+
+    it("adds the application sent with the CV chosen, then hands it to the page", async () => {
+      const { onCreate, onCreated } = renderAdding();
+      fireEvent.change(within(panel()).getByRole("textbox", { name: "Company" }), { target: { value: "Linear" } });
+      fireEvent.mouseDown(within(panel()).getByRole("combobox", { name: "Sent with" }));
+      fireEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: "Backend CV" }));
+
+      await act(async () => {
+        fireEvent.click(within(panel()).getByRole("button", { name: "Add application" }));
+      });
+
+      expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ company_name: "Linear", cv_id: "cv-2" }));
+      expect(mockShowSnackbar).toHaveBeenCalledWith("Added Linear", "success");
+      expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ id: "new" }));
+    });
+
+    it("asks for a company before adding", async () => {
+      const { onCreate } = renderAdding();
+
+      await act(async () => {
+        fireEvent.click(within(panel()).getByRole("button", { name: "Add application" }));
+      });
+
+      expect(onCreate).not.toHaveBeenCalled();
+      expect(within(panel()).getByText("Company name is required")).toBeInTheDocument();
+    });
+
+    it("cancels from its foot or its header", () => {
+      const { onCancelAdd, onClose } = renderAdding();
+
+      fireEvent.click(within(panel()).getByRole("button", { name: "Cancel" }));
+      fireEvent.click(within(panel()).getByRole("button", { name: "Close Add application" }));
+
+      expect(onCancelAdd).toHaveBeenCalledTimes(2);
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it("gives its place to the application once one is open", () => {
+      const { rerender } = renderAdding();
+      rerender({ applicationId: "a1", application });
+
+      expect(screen.queryByRole("dialog", { name: "Add application" })).not.toBeInTheDocument();
+      expect(drawer()).toBeInTheDocument();
+    });
+  });
 });

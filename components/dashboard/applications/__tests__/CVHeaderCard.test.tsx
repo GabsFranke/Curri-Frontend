@@ -53,6 +53,18 @@ beforeEach(() => {
 });
 
 describe("CVHeaderCard", () => {
+  it("is a one-line banner: the name, status and job, then Job details, Open CV and the PDF action on the same row", async () => {
+    await renderCard();
+
+    const banner = screen.getByRole("region", { name: "The CV this page shows" });
+    const row = screen.getByRole("button", { name: "Edit CV name" }).closest("section > div") as HTMLElement;
+    expect(banner).toContainElement(row);
+    for (const name of ["Job details", "Open CV", "Finalize PDF"]) {
+      expect(row).toContainElement(screen.getByRole("button", { name }));
+    }
+    expect(row).toContainElement(screen.getByText("Junior Frontend Developer at Talent Journey"));
+  });
+
   it("shows the CV's name, status and job, and opens the CV", async () => {
     await renderCard();
 

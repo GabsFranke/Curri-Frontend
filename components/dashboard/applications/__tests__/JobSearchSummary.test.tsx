@@ -6,7 +6,6 @@ import type { ApplicationStage, ApplicationStatus } from "../../cv-management/ty
 import JobSearchSummary, {
   SUMMARY_CHART_HEIGHT,
   SUMMARY_CHART_MIN_HEIGHT,
-  SUMMARY_COLLAPSED_KEY,
   type JobSearchSummaryProps,
 } from "../summary/JobSearchSummary";
 
@@ -37,7 +36,6 @@ const renderSummary = (props: Partial<JobSearchSummaryProps> = {}) => {
     applications: APPLICATIONS,
     selectedNodeId: null,
     onSelectNode: jest.fn(),
-    caption: "All your applications",
     ...props,
   };
   return { ...allProps, ...render(<JobSearchSummary {...allProps} />) };
@@ -46,7 +44,6 @@ const renderSummary = (props: Partial<JobSearchSummaryProps> = {}) => {
 const node = (name: RegExp | string) => screen.getByRole("button", { name });
 
 beforeEach(() => {
-  window.localStorage.clear();
   // jsdom lays nothing out: the chart's container is 800px wide.
   jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
 });
@@ -56,11 +53,54 @@ afterEach(() => {
 });
 
 describe("JobSearchSummary", () => {
-  it("titles the card and says what is in it", () => {
-    renderSummary({ caption: "Applications sent with Main CV" });
+  it("titles the panel and says what is in it only while a filter narrows it", () => {
+    const { rerender } = renderSummary();
+    const panel = screen.getByRole("region", { name: "Job search summary" });
 
     expect(screen.getByRole("heading", { level: 2, name: "Job search summary" })).toBeInTheDocument();
+    expect(panel).not.toHaveTextContent("Applications sent with");
+    // No collapse: the title is the only control named after the panel.
+    expect(screen.queryByRole("button", { name: "Job search summary" })).not.toBeInTheDocument();
+
+    rerender(
+      <JobSearchSummary
+        applications={APPLICATIONS}
+        selectedNodeId={null}
+        onSelectNode={jest.fn()}
+        caption="Applications sent with Main CV"
+      />
+    );
     expect(screen.getByText("Applications sent with Main CV")).toBeInTheDocument();
+  });
+
+  it("draws 8px bars, translucent links in their outcome's colour, and each count in mono after its label", () => {
+    renderSummary();
+
+    const offers = screen.getByTestId("flow-node-offers");
+    expect(offers.querySelector(".flow-node-bar")).toHaveAttribute("width", "8");
+    expect(screen.getByTestId("flow-link-offers")).toHaveAttribute("fill-opacity", "0.38");
+    const [label, count] = Array.from(offers.querySelectorAll("tspan"));
+    expect(label).toHaveTextContent("Offers");
+    expect(count).toHaveTextContent("3");
+    expect(count.getAttribute("font-family")).toBe(appTheme.tokens.font.mono);
+  });
+
+  it("strengthens the hovered path's links and fades the rest", () => {
+    renderSummary();
+
+    fireEvent.mouseEnter(screen.getByTestId("flow-link-interviews"));
+
+    expect(screen.getByTestId("flow-link-interviews")).toHaveAttribute("fill-opacity", "0.62");
+    expect(screen.getByTestId("flow-link-no-reply")).toHaveAttribute("fill-opacity", "0.1");
+    fireEvent.mouseLeave(screen.getByTestId("flow-link-interviews"));
+    expect(screen.getByTestId("flow-link-no-reply")).toHaveAttribute("fill-opacity", "0.38");
+  });
+
+  it("rings the selected node by fading its ring in", () => {
+    renderSummary({ selectedNodeId: "offers" });
+
+    expect(screen.getByTestId("flow-node-offers").querySelector(".flow-node-ring")).toHaveAttribute("stroke-opacity", "1");
+    expect(screen.getByTestId("flow-node-interviews").querySelector(".flow-node-ring")).toHaveAttribute("stroke-opacity", "0");
   });
 
   it("labels each node with its outcome and count", () => {
@@ -202,36 +242,5 @@ describe("JobSearchSummary", () => {
     expect(screen.getByText("No applications match these filters.")).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Job search summary" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Table" })).not.toBeInTheDocument();
-  });
-
-  it("collapses, and stays collapsed for this viewer", () => {
-    const { unmount } = renderSummary();
-    const collapse = screen.getByRole("button", { name: "Job search summary" });
-    expect(collapse).toHaveAttribute("aria-expanded", "true");
-
-    fireEvent.click(collapse);
-
-    expect(collapse).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByRole("group", { name: "Job search summary" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Table" })).not.toBeInTheDocument();
-    expect(window.localStorage.getItem(SUMMARY_COLLAPSED_KEY)).toBe("1");
-
-    unmount();
-    renderSummary();
-    expect(screen.getByRole("button", { name: "Job search summary" })).toHaveAttribute("aria-expanded", "false");
-  });
-
-  it("still collapses when storage is blocked", () => {
-    jest.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
-      throw new Error("SecurityError");
-    });
-    jest.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new Error("SecurityError");
-    });
-    renderSummary();
-
-    fireEvent.click(screen.getByRole("button", { name: "Job search summary" }));
-
-    expect(screen.getByRole("button", { name: "Job search summary" })).toHaveAttribute("aria-expanded", "false");
   });
 });

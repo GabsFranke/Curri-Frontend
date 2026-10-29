@@ -4,7 +4,8 @@ import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import type { Application, SavedJob } from "@/lib/api/applications";
 import type { PendingApplication } from "@/hooks/useApplications";
-import ApplicationsBoard, { type BoardSaved } from "../board/ApplicationsBoard";
+import ApplicationsBoard, { FRESH_RING_MS, type BoardSaved } from "../board/ApplicationsBoard";
+import { CARD_MORE_CLASS } from "../board/ApplicationBoardCard";
 import { useChatContextStore } from "@/store/chatContextStore";
 import { SAVED_COLLAPSED_KEY } from "../board/SavedColumn";
 
@@ -146,12 +147,71 @@ describe("ApplicationsBoard", () => {
     expect(within(column(/^Offer/)).getByText("No applications")).toBeInTheDocument();
   });
 
-  it("shows the CV a card was sent with, and how a closed one ended", () => {
+  it("shows the CV a card was sent with, and how a closed one ended, in italics", () => {
     renderBoard();
 
     expect(within(column(/^Interviewing/)).getByText("Frontend CV")).toBeInTheDocument();
-    expect(within(column(/^Closed/)).getByText("Rejected after interviews")).toBeInTheDocument();
+    expect(within(column(/^Closed/)).getByText("Rejected after interviews")).toHaveStyle({ fontStyle: "italic" });
     expect(within(column(/^Applied/)).getAllByText(/^Applied Oct 15/)).toHaveLength(1);
+  });
+
+  it("writes the company on one line beside its tile, with Add to chat, and keeps More for hover or focus", () => {
+    renderBoard([makeApplication()]);
+    const card = titleOf("Stripe").closest("article") as HTMLElement;
+
+    expect(within(card).getByRole("heading", { level: 3, name: "Stripe" })).toHaveStyle({ whiteSpace: "nowrap" });
+    expect(card.querySelector('[aria-hidden="true"]')).toHaveTextContent("S");
+    expect(within(card).getByRole("button", { name: "Add Frontend Engineer at Stripe to chat" })).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "More for Stripe" }).closest(`.${CARD_MORE_CLASS}`)).not.toBeNull();
+  });
+
+  it("puts an upcoming follow-up's day in the date's place, and flags no reply", () => {
+    const soon = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
+    const day = soon.toISOString().slice(0, 10);
+    renderBoard([
+      makeApplication({ follow_up_date: day }),
+      makeApplication({
+        id: "a2",
+        company_name: "Linear",
+        application_date: "2026-01-02T00:00:00.000Z",
+        updated_at: "2026-01-02T09:00:00.000Z",
+      }),
+    ]);
+
+    const stripe = titleOf("Stripe").closest("article") as HTMLElement;
+    expect(within(stripe).getByText(/^Follow-up [A-Z][a-z]{2} \d{1,2}/)).toBeInTheDocument();
+    expect(within(stripe).queryByText(/^Applied /)).not.toBeInTheDocument();
+    const linear = titleOf("Linear").closest("article") as HTMLElement;
+    expect(within(linear).getByText(/^Applied /)).toBeInTheDocument();
+    expect(within(linear).getByText(/^No reply in \d+ days$/)).toBeInTheDocument();
+  });
+
+  describe("a new card", () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    const ringed = (company: string) => titleOf(company).closest("article")?.getAttribute("data-fresh") === "true";
+
+    it("gets an accent ring for 2.5 seconds when just made, an older one none", () => {
+      renderBoard([makeApplication({ created_at: new Date().toISOString() }), makeApplication({ id: "a2", company_name: "Linear" })]);
+
+      expect(ringed("Stripe")).toBe(true);
+      expect(ringed("Linear")).toBe(false);
+      act(() => jest.advanceTimersByTime(FRESH_RING_MS));
+      expect(ringed("Stripe")).toBe(false);
+    });
+
+    it("rings a card added while the board shows, not one that only moved columns", () => {
+      const actions = { onMove: jest.fn(), onOpen: jest.fn(), onDelete: jest.fn() };
+      const old = makeApplication({ id: "a2", company_name: "Linear" });
+      const { rerender } = render(<ApplicationsBoard applications={[old]} {...actions} />);
+
+      const added = makeApplication({ created_at: new Date().toISOString() });
+      rerender(<ApplicationsBoard applications={[added, { ...old, status: "INTERVIEWING", stage: "INTERVIEWING" }]} {...actions} />);
+
+      expect(ringed("Stripe")).toBe(true);
+      expect(ringed("Linear")).toBe(false);
+    });
   });
 
   it("opens an application from its card and from its menu", () => {
@@ -344,7 +404,7 @@ describe("ApplicationsBoard with saved jobs", () => {
   });
 
   beforeEach(() => {
-    // The viewer opened the column (it starts folded).
+    // The viewer kept the column open (it starts open).
     window.localStorage.setItem(SAVED_COLLAPSED_KEY, "0");
   });
 
@@ -405,16 +465,17 @@ describe("ApplicationsBoard with saved jobs", () => {
     expect(window.localStorage.getItem(SAVED_COLLAPSED_KEY)).toBe("0");
   });
 
-  it("starts folded until the viewer opens it, with saved jobs too, its count on the rail", () => {
+  it("starts open until the viewer folds it, its count then on the rail", () => {
     window.localStorage.clear();
-    const { rerender } = renderSavedBoard({ jobs: [], total: 0, loading: true });
-    expect(screen.getByRole("button", { name: "Show saved jobs" })).toBeInTheDocument();
+    renderSavedBoard();
 
-    rerender({ loading: false, jobs: [NOTION, RAMP], total: 2 });
-    expect(screen.getByRole("button", { name: "Show saved jobs" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Hide saved jobs" })).toBeInTheDocument();
+    expect(within(column(/^Saved/)).getAllByRole("article")).toHaveLength(2);
+    expect(screen.getAllByRole("heading", { level: 2 })[0]).toHaveTextContent("Saved 2");
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide saved jobs" }));
     expect(within(column(/^Saved/)).queryByRole("article")).not.toBeInTheDocument();
     expect(column(/^Saved/)).toHaveTextContent("2");
-    expect(screen.getAllByRole("heading", { level: 2 })[0]).toHaveTextContent("Saved");
   });
 
   it("says where saved jobs come from when there are none", () => {
@@ -562,7 +623,7 @@ describe("ApplicationsBoard with saved jobs", () => {
   });
 
   it("marks a failed load on the folded rail, announced, with a retry", () => {
-    window.localStorage.clear();
+    window.localStorage.setItem(SAVED_COLLAPSED_KEY, "1");
     const { saved } = renderSavedBoard({ jobs: [], total: 0, loading: true, failed: true });
 
     expect(screen.getByRole("button", { name: "Show saved jobs" })).toBeInTheDocument();

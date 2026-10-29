@@ -134,13 +134,25 @@ afterEach(() => {
 });
 
 describe("ApplicationsView", () => {
-  it("shows every application, the summary and the board, without a CV card", () => {
+  it("shows every application, the summary and the board, without a CV card or a caption", () => {
     renderView();
 
     expect(screen.getByRole("heading", { level: 1, name: "Applications" })).toBeInTheDocument();
-    expect(screen.getByText("All your applications")).toBeInTheDocument();
+    expect(screen.queryByText("All your applications")).not.toBeInTheDocument();
     expect(boardCompanies()).toEqual(["Stripe", "Linear", "Vercel"]);
     expect(screen.queryByTestId("cv-header")).not.toBeInTheDocument();
+  });
+
+  it("puts the slim toolbar right above the board, after the two panels", () => {
+    renderView();
+
+    const top = screen.getByRole("region", { name: "Job search summary" }).closest("[data-applications-top]") as HTMLElement;
+    const search = screen.getByRole("textbox", { name: "Search applications" });
+    const board = screen.getByRole("region", { name: /^Applied/ });
+    expect(top.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(search.compareDocumentPosition(board) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^CV/ })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Show the applications as" })).toBeInTheDocument();
   });
 
   it("puts Needs attention next to the summary, with the board below them at full width", () => {
@@ -157,14 +169,13 @@ describe("ApplicationsView", () => {
     expect(row.compareDocumentPosition(board) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("gives the summary the whole row when nothing needs attention", () => {
+  it("keeps Needs attention in the grid when nothing needs it, saying so", () => {
     renderView();
 
-    expect(screen.queryByRole("region", { name: "Needs attention" })).not.toBeInTheDocument();
-    const summarySlot = screen.getByRole("region", { name: "Job search summary" }).parentElement as HTMLElement;
-    // The empty attention slot collapses (`:empty`), so the summary's slot fills the row.
-    const attentionSlot = summarySlot.previousElementSibling as HTMLElement;
-    expect(attentionSlot).toBeEmptyDOMElement();
+    const attention = screen.getByRole("region", { name: "Needs attention" });
+    expect(attention).toHaveTextContent("Nothing needs you right now.");
+    const grid = attention.parentElement as HTMLElement;
+    expect(Array.from(grid.children)).toEqual([attention, screen.getByRole("region", { name: "Job search summary" })]);
   });
 
   it("filters the chart and the board to the CV in the URL, and shows that CV's card", () => {
@@ -384,7 +395,7 @@ describe("ApplicationsView", () => {
       expect(screen.getByRole("button", { name: "List" })).toHaveAttribute("aria-pressed", "true");
       expect(listCompanies()).toEqual(["Stripe", "Linear", "Vercel"]);
       expect(screen.queryByRole("region", { name: /^Applied/ })).not.toBeInTheDocument();
-      expect(screen.getByText("All your applications")).toBeInTheDocument();
+      expect(screen.getByRole("region", { name: "Job search summary" })).toBeInTheDocument();
     });
 
     it("follows the toolbar's filters and the chart's", () => {
@@ -648,7 +659,8 @@ describe("ApplicationsView", () => {
     expect(router.push).toHaveBeenCalledWith(`${PATH}?application=a4`, { scroll: false });
 
     fireEvent.change(screen.getByRole("textbox", { name: "Search applications" }), { target: { value: "linear" } });
-    expect(screen.queryByRole("region", { name: "Needs attention" })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Needs attention" })).toHaveTextContent("Nothing needs you right now.");
+    expect(screen.getByText('All your applications, matching "linear"')).toBeInTheDocument();
   });
 
   describe("with saved jobs", () => {
@@ -680,15 +692,17 @@ describe("ApplicationsView", () => {
     });
 
     beforeEach(() => {
-      // The viewer opened the Saved column (it starts folded).
+      // The viewer kept the Saved column open (it starts open).
       window.localStorage.setItem(SAVED_COLLAPSED_KEY, "0");
     });
 
-    it("starts the Saved column folded, with its count", () => {
+    it("starts the Saved column open, with its count, and folds it on request", () => {
       window.localStorage.clear();
       renderView("", {}, SAVED);
 
-      expect(screen.getByRole("button", { name: "Show saved jobs" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Hide saved jobs" })).toBeInTheDocument();
+      expect(savedCompanies()).toEqual(["Notion", "Ramp"]);
+      fireEvent.click(screen.getByRole("button", { name: "Hide saved jobs" }));
       expect(savedColumn()).toHaveTextContent("2");
       expect(within(savedColumn() as HTMLElement).queryByRole("article")).not.toBeInTheDocument();
     });
@@ -699,7 +713,7 @@ describe("ApplicationsView", () => {
       expect(savedCompanies()).toEqual(["Notion", "Ramp"]);
       expect(boardCompanies()).toEqual(["Notion", "Ramp", "Stripe", "Linear", "Vercel"]);
       expect(screen.getByRole("button", { name: /^Applications: 3 applications/ })).toBeInTheDocument();
-      expect(screen.queryByRole("region", { name: "Needs attention" })).not.toBeInTheDocument();
+      expect(screen.getByRole("region", { name: "Needs attention" })).not.toHaveTextContent(/Notion|Ramp/);
       view.unmount();
 
       renderView("view=list", {}, SAVED);
@@ -781,8 +795,8 @@ describe("ApplicationsView", () => {
     });
 
     it("shows the board before the first application while the saved jobs load, or with a retry when they failed", () => {
-      // As the viewer finds it: the Saved column folded.
-      window.localStorage.clear();
+      // Folded by the viewer: the rail says it.
+      window.localStorage.setItem(SAVED_COLLAPSED_KEY, "1");
       const view = renderView("", { applications: [] }, { savedJobs: [], isLoading: true });
       expect(savedColumn()).toBeInTheDocument();
       expect(screen.queryByText("No applications yet")).not.toBeInTheDocument();
@@ -843,11 +857,9 @@ describe("ApplicationsView", () => {
     });
     const card = () => screen.queryByRole("region", { name: "Needs attention" });
 
-    it("puts focus on the page's title, without scrolling, when its last item is done", () => {
+    it("keeps focus on its own title when its last item is done, and says nothing needs you now", () => {
       const moveApplication = jest.fn().mockResolvedValue(true);
       const view = renderView("", { applications: [...APPLICATIONS, figma], moveApplication });
-      const heading = screen.getByRole("heading", { level: 1, name: "Applications" });
-      const focus = jest.spyOn(heading, "focus");
 
       fireEvent.click(within(card() as HTMLElement).getByRole("button", { name: "Mark rejected" }));
       expect(moveApplication).toHaveBeenCalledWith(figma.id, "REJECTED");
@@ -858,9 +870,8 @@ describe("ApplicationsView", () => {
       });
       view.rerender(<ApplicationsView />);
 
-      expect(card()).not.toBeInTheDocument();
-      expect(heading).toHaveFocus();
-      expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+      expect(card()).toHaveTextContent("Nothing needs you right now.");
+      expect(within(card() as HTMLElement).getByRole("heading", { name: "Needs attention" })).toHaveFocus();
     });
 
     it("puts focus back on an item's Open, without scrolling, when the drawer it opened closes", () => {
@@ -891,5 +902,57 @@ describe("ApplicationsView", () => {
     expect(screen.queryByRole("region", { name: /^Applied/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getAllByRole("button", { name: "Add application" })[1]);
     expect(screen.getByRole("dialog", { name: "Add application" })).toBeInTheDocument();
+  });
+
+  describe("Add application", () => {
+    const addButton = () => screen.getAllByRole("button", { name: "Add application" })[0];
+
+    it("opens the drawer's empty form, not a modal, and adds the application, then shows it there", async () => {
+      const created = makeApplication({ id: uuid("a9"), company_name: "Ramp" });
+      const create = jest.fn().mockResolvedValue(created);
+      renderView("", { create });
+
+      fireEvent.click(addButton());
+
+      const panel = screen.getByRole("dialog", { name: "Add application" });
+      // A panel on the right over the page: it does not dim it.
+      expect(document.querySelector(".MuiBackdrop-root")).toHaveClass("MuiBackdrop-invisible");
+      expect(within(panel).getByRole("textbox", { name: "Company" })).toHaveValue("");
+      expect(within(panel).getByRole("combobox", { name: "Sent with" })).toHaveTextContent("No CV");
+
+      fireEvent.change(within(panel).getByRole("textbox", { name: "Company" }), { target: { value: "Ramp" } });
+      await act(async () => {
+        fireEvent.click(within(panel).getByRole("button", { name: "Add application" }));
+      });
+
+      expect(create).toHaveBeenCalledWith(expect.objectContaining({ company_name: "Ramp", status: "APPLIED" }));
+      expect(mockShowSnackbar).toHaveBeenCalledWith("Added Ramp", "success");
+      expect(router.push).toHaveBeenCalledWith(`${PATH}?application=${created.id}`, { scroll: false });
+    });
+
+    it("stays open and says so when the application could not be added", async () => {
+      const create = jest.fn().mockRejectedValue(new Error("500"));
+      renderView("", { create });
+      fireEvent.click(addButton());
+      const panel = screen.getByRole("dialog", { name: "Add application" });
+
+      fireEvent.change(within(panel).getByRole("textbox", { name: "Company" }), { target: { value: "Ramp" } });
+      await act(async () => {
+        fireEvent.click(within(panel).getByRole("button", { name: "Add application" }));
+      });
+
+      expect(mockShowSnackbar).toHaveBeenCalledWith("Could not add the application. Please try again.", "error");
+      expect(screen.getByRole("dialog", { name: "Add application" })).toBeInTheDocument();
+    });
+
+    it("closes on Cancel with focus back on Add application", async () => {
+      renderView();
+      fireEvent.click(addButton());
+
+      fireEvent.click(within(screen.getByRole("dialog", { name: "Add application" })).getByRole("button", { name: "Cancel" }));
+
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add application" })).not.toBeInTheDocument());
+      expect(addButton()).toHaveFocus();
+    });
   });
 });

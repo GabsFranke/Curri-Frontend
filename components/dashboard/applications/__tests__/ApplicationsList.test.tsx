@@ -1,5 +1,7 @@
 import React from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import type { Application } from "@/lib/api/applications";
 import ApplicationsList, { type ApplicationsListProps } from "../list/ApplicationsList";
 import { DEFAULT_LIST_SORT } from "../list/listSort";
@@ -41,6 +43,8 @@ const APPLICATIONS = [
   makeApplication({ id: "a3", company_name: "Vercel", status: "REJECTED", stage: "INTERVIEWING", follow_up_date: "2020-01-01T00:00:00.000Z" }),
 ];
 
+const appTheme = createAppTheme();
+
 const renderList = (props: Partial<ApplicationsListProps> = {}) => {
   const handlers = {
     onSortChange: jest.fn(),
@@ -50,13 +54,15 @@ const renderList = (props: Partial<ApplicationsListProps> = {}) => {
     onOpen: jest.fn(),
   };
   render(
-    <ApplicationsList
-      applications={APPLICATIONS}
-      sort={DEFAULT_LIST_SORT}
-      selectedIds={new Set()}
-      {...handlers}
-      {...props}
-    />
+    <ThemeProvider theme={appTheme}>
+      <ApplicationsList
+        applications={APPLICATIONS}
+        sort={DEFAULT_LIST_SORT}
+        selectedIds={new Set()}
+        {...handlers}
+        {...props}
+      />
+    </ThemeProvider>
   );
   return handlers;
 };

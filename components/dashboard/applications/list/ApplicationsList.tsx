@@ -3,7 +3,6 @@
 import React from "react";
 import {
   Box,
-  Card,
   Checkbox,
   Link,
   MenuItem,
@@ -25,7 +24,7 @@ import { JOBS_SELECT_MENU_PROPS } from "../../views/jobs-for-you/components/cvOp
 import { StatusDot } from "../ApplicationDrawer";
 import { APPLICATION_STATUS_LABELS, APPLICATION_STATUS_ORDER } from "../applicationStatus";
 import { followUpOf, formatDay } from "../applicationDates";
-import { CARD_ATTR, CARD_TITLE_ATTR, NoDrag, applicationChatItem } from "../board/ApplicationBoardCard";
+import { CARD_ATTR, CARD_TITLE_ATTR, CompanyTile, NoDrag, applicationChatItem } from "../board/ApplicationBoardCard";
 import { closedOutcome } from "../board/boardColumns";
 import { nextListSort, shownFollowUpDate, type ListSort, type ListSortKey } from "./listSort";
 
@@ -115,7 +114,8 @@ function ApplicationRow({
         />
       </TableCell>
       <TableCell>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <CompanyTile name={company} />
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Link
               component="button"
@@ -141,7 +141,7 @@ function ApplicationRow({
               </Typography>
             )}
           </Box>
-          <NoDrag sx={{ mt: 0 }}>
+          <NoDrag>
             <AddToChatButton item={chatItem} label={chatItem.label} />
           </NoDrag>
         </Box>
@@ -209,8 +209,8 @@ function ApplicationRow({
  * the day applied, the follow-up while open, and the source. Company,
  * Status, Applied and Follow-up sort; the header's checkbox selects every
  * row shown. A row's checkbox and status are named with its company and
- * job title; its status waits while a bulk move includes it. As tall as
- * the board at most, its header stays in view.
+ * job title; its status waits while a bulk move includes it. In an
+ * outlined panel as tall as the window at most, its header stays in view.
  */
 export default function ApplicationsList({
   applications,
@@ -228,7 +228,15 @@ export default function ApplicationsList({
   const header = { sort, onSortChange };
 
   return (
-    <Card variant="outlined">
+    <Box
+      sx={(theme) => ({
+        border: 1,
+        borderColor: "divider",
+        borderRadius: `${theme.tokens.radius.lg}px`,
+        bgcolor: "background.paper",
+        overflow: "hidden",
+      })}
+    >
       <TableContainer sx={[{ maxHeight: "calc(100vh - 48px)" }, thinScrollbarSx]}>
         <Table
           size="small"
@@ -239,10 +247,15 @@ export default function ApplicationsList({
             // Company takes what the other columns leave, never under 120px (784 = 120 + the other six).
             minWidth: 784,
             // Narrow gutters, so seven columns fit beside the chat.
-            "& .MuiTableCell-root": { px: 1 },
             "& .MuiTableCell-root:last-of-type": { pr: 2 },
+            "& .MuiTableCell-root": { px: 1, borderColor: "divider" },
             "& .MuiTableCell-root.MuiTableCell-paddingCheckbox": { width: 48, pl: 1.5, pr: 1 },
-            "& .MuiTableCell-stickyHeader": { bgcolor: "background.paper", fontWeight: 600 },
+            "& .MuiTableCell-stickyHeader": {
+              bgcolor: "background.paper",
+              typography: "caption",
+              fontWeight: 600,
+              color: "text.secondary",
+            },
           }}
         >
           <TableHead>
@@ -288,6 +301,6 @@ export default function ApplicationsList({
           </TableBody>
         </Table>
       </TableContainer>
-    </Card>
+    </Box>
   );
 }

@@ -1,24 +1,37 @@
 "use client";
 
 import React, { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Box, Button, Card, Typography } from "@mui/material";
-import {
-  EventOutlined as FollowUpIcon,
-  HourglassEmptyOutlined as NoReplyIcon,
-  NotificationsActiveOutlined as AttentionIcon,
-} from "@mui/icons-material";
+import { Box, Button, Typography } from "@mui/material";
+import type { Theme } from "@mui/material/styles";
+import { CalendarTodayOutlined as FlagIcon } from "@mui/icons-material";
 import { addDays, format } from "date-fns";
 import type { Application, UpdateApplicationRequest } from "@/lib/api/applications";
 import { ApplicationStatuses, type ApplicationStatus } from "../../cv-management/types";
 import { CountBadge } from "../../views/jobs-for-you/components/FilterPill";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { calendarDay } from "../applicationDates";
-import { attentionText, needsAttention, type AttentionItem } from "./needsAttention";
+import { attentionText, needsAttention, type AttentionItem, type AttentionReason } from "./needsAttention";
 
 /** Items shown before "Show all". */
 const SHOWN = 5;
 
-const ellipsisSx = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } as const;
+/** The top of the Applications page's two panels: outlined, on the paper. */
+export const panelSx = (theme: Theme) => ({
+  minWidth: 0,
+  px: 2,
+  py: 1.75,
+  border: 1,
+  borderColor: "divider",
+  borderRadius: `${theme.tokens.radius.lg}px`,
+  bgcolor: "background.paper",
+});
+
+/** A flag's colour: a late follow-up in the error colour, one due today in the warning colour, no reply muted. */
+const FLAG_COLORS: Record<AttentionReason, string> = {
+  "follow-up-late": "error.text",
+  "follow-up-today": "warning.text",
+  "no-reply": "text.secondary",
+};
 
 interface ItemActions {
   /** A follow-up date was asked for (null clears it); resolves once saved or failed. */
@@ -39,7 +52,6 @@ function AttentionRow({
   const textId = useId();
   const [saving, setSaving] = useState(false);
   const { application, reason } = item;
-  const late = reason === "follow-up-late";
 
   const followUp = async (day: string | null) => {
     onDone();
@@ -48,15 +60,16 @@ function AttentionRow({
     setSaving(false);
   };
 
-  /** A primary action changes the application (and waits while its follow-up saves); the other opens it. */
-  const action = (label: string, onClick: (event: React.MouseEvent<HTMLElement>) => void, primary = false) => (
+  /** An action that changes the application (and waits while its follow-up saves); Open, outlined, opens it. */
+  const action = (label: string, onClick: (event: React.MouseEvent<HTMLElement>) => void, changes = false) => (
     <Button
       size="small"
-      color={primary ? "primary" : "inherit"}
+      variant={changes ? "text" : "outlined"}
+      color="inherit"
       onClick={onClick}
-      disabled={primary && saving}
+      disabled={changes && saving}
       aria-describedby={textId}
-      sx={{ whiteSpace: "nowrap", minWidth: 0, px: 1, ...(primary ? {} : { color: "text.secondary" }) }}
+      sx={{ whiteSpace: "nowrap", minWidth: 0, px: 1.25, height: 30, fontWeight: 600, ...(changes ? {} : { borderColor: "divider" }) }}
     >
       {label}
     </Button>
@@ -69,16 +82,16 @@ function AttentionRow({
         display: "flex",
         alignItems: "center",
         flexWrap: "wrap",
-        columnGap: 1.5,
-        rowGap: 0.5,
-        px: 2,
-        py: 0.75,
+        columnGap: 1.25,
+        rowGap: 0.75,
+        py: 1.25,
         borderTop: 1,
         borderColor: "divider",
+        "&:first-of-type": { borderTop: 0, pt: 0.5 },
       }}
     >
-      <Box id={textId} sx={{ flex: "1 1 220px", minWidth: 0 }}>
-        <Typography variant="body2" sx={ellipsisSx} title={application.job_title ?? undefined}>
+      <Box id={textId} sx={{ flex: "1 1 200px", minWidth: 0 }}>
+        <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>
           <Box component="span" sx={{ fontWeight: 600 }}>
             {application.company_name}
           </Box>
@@ -92,16 +105,17 @@ function AttentionRow({
           sx={(theme) => ({
             display: "flex",
             alignItems: "center",
-            gap: 0.5,
-            color: late ? "error.text" : "text.secondary",
+            gap: 0.625,
+            mt: 0.25,
+            color: FLAG_COLORS[reason],
             "& .MuiSvgIcon-root": { fontSize: theme.typography.body2.fontSize },
           })}
         >
-          {reason === "no-reply" ? <NoReplyIcon aria-hidden /> : <FollowUpIcon aria-hidden />}
+          <FlagIcon aria-hidden />
           {attentionText(item)}
         </Typography>
       </Box>
-      <Box sx={{ display: "flex", flexShrink: 0, ml: "auto", gap: 0.25 }}>
+      <Box sx={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", flexShrink: 0, ml: "auto", gap: 0.5 }}>
         {reason === "no-reply" ? (
           <>
             {action("Mark rejected", () => {
@@ -129,9 +143,9 @@ export interface NeedsAttentionCardProps {
   /** Opens the application; `opener` is the item's Open button, where focus goes back. */
   onOpen: (id: string, opener: HTMLElement) => void;
   /**
-   * The card goes away (nothing needs attention any more) while focus is in
-   * it, e.g. on its title after its last item was done: put focus somewhere
-   * on the page (its title), without scrolling.
+   * The panel goes away (the page shows no applications any more) while
+   * focus is in it: put focus somewhere on the page (its title), without
+   * scrolling.
    */
   onFocusLeave?: () => void;
   /** The day it is ("YYYY-MM-DD"); today by default. */
@@ -141,21 +155,23 @@ export interface NeedsAttentionCardProps {
 /**
  * NeedsAttentionCard Component
  *
- * A compact card of the applications that need attention today
- * (`needsAttention`), shown only when there is one: each with its company,
- * job title and why, in words (a late follow-up also in the error colour),
- * and what to do about it. A follow-up due or late: Done (clears the
- * follow-up date) and Open. No reply for three weeks (and no change for a
- * week, so a follow-up just done does not bring it back at once): Mark
- * rejected, Follow up in a week (sets the follow-up date, which takes it
- * off the card) and Open. Five show, then "Show all (N)". An item done leaves focus on the
- * card's title; when the card goes with focus in it, `onFocusLeave` places it.
+ * The Applications page's panel of what needs attention today
+ * (`needsAttention`), always shown: "Nothing needs you right now" when
+ * nothing does. Each row has the company in bold and the job title muted,
+ * why in words on a flag line (a late follow-up in the error colour, one due
+ * today in the warning colour, no reply muted) and what to do about it. A
+ * follow-up due or late: Done (clears the follow-up date) and Open. No reply
+ * for three weeks (and no change for a week, so a follow-up just done does
+ * not bring it back at once): Mark rejected, Follow up in a week (sets the
+ * follow-up date, which takes it off the panel) and Open. Five show, then
+ * "Show all (N)". An item done leaves focus on the panel's title; when the
+ * panel goes with focus in it, `onFocusLeave` places it.
  */
 export default function NeedsAttentionCard({ applications, today: todayProp, ...props }: NeedsAttentionCardProps) {
   const todayKey = todayProp ?? format(new Date(), "yyyy-MM-dd");
   const today = useMemo(() => calendarDay(todayKey), [todayKey]);
   const items = useMemo(() => needsAttention(applications, today), [applications, today]);
-  return items.length === 0 ? null : <AttentionCard items={items} today={today} {...props} />;
+  return <AttentionCard items={items} today={today} {...props} />;
 }
 
 function AttentionCard({
@@ -168,7 +184,7 @@ function AttentionCard({
 }: { items: AttentionItem[]; today: Date } & Omit<NeedsAttentionCardProps, "applications" | "today">) {
   const titleId = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const cardRef = useRef<HTMLElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   const { showSnackbar } = useSnackbar();
   const [expanded, setExpanded] = useState(false);
   const onFocusLeaveRef = useRef(onFocusLeave);
@@ -198,15 +214,8 @@ function AttentionCard({
   const shown = expanded ? items : items.slice(0, SHOWN);
 
   return (
-    <Card
-      ref={cardRef}
-      variant="outlined"
-      component="section"
-      aria-labelledby={titleId}
-      sx={(theme) => ({ borderRadius: `${theme.tokens.radius.lg}px`, bgcolor: "background.paper" })}
-    >
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 2, pt: 1.5, pb: 1 }}>
-        <AttentionIcon aria-hidden fontSize="small" sx={{ color: "warning.text" }} />
+    <Box ref={cardRef} component="section" aria-labelledby={titleId} sx={panelSx}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1, minHeight: 32 }}>
         <Typography
           ref={titleRef}
           id={titleId}
@@ -217,29 +226,35 @@ function AttentionCard({
         >
           Needs attention
         </Typography>
-        <CountBadge count={items.length} />
+        {items.length > 0 && <CountBadge count={items.length} />}
       </Box>
-      <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
-        {shown.map((item) => (
-          <AttentionRow
-            key={item.application.id}
-            item={item}
-            today={today}
-            onFollowUp={onFollowUp}
-            onMove={onMove}
-            onOpen={onOpen}
-            // The item leaves the card once done: focus stays on the card.
-            onDone={() => titleRef.current?.focus()}
-          />
-        ))}
-      </Box>
+      {items.length === 0 ? (
+        <Typography variant="body2" color="text.secondary">
+          Nothing needs you right now.
+        </Typography>
+      ) : (
+        <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
+          {shown.map((item) => (
+            <AttentionRow
+              key={item.application.id}
+              item={item}
+              today={today}
+              onFollowUp={onFollowUp}
+              onMove={onMove}
+              onOpen={onOpen}
+              // The item leaves the card once done: focus stays on the card.
+              onDone={() => titleRef.current?.focus()}
+            />
+          ))}
+        </Box>
+      )}
       {items.length > SHOWN && (
-        <Box sx={{ px: 1, py: 0.5, borderTop: 1, borderColor: "divider" }}>
-          <Button size="small" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>
+        <Box sx={{ pt: 0.75, borderTop: 1, borderColor: "divider" }}>
+          <Button size="small" onClick={() => setExpanded(!expanded)} aria-expanded={expanded} sx={{ ml: -0.75 }}>
             {expanded ? "Show fewer" : `Show all (${items.length})`}
           </Button>
         </Box>
       )}
-    </Card>
+    </Box>
   );
 }

@@ -64,6 +64,12 @@ const renderCard = (applications: Application[], onUpdate = jest.fn().mockResolv
   return { ...handlers, rerender };
 };
 
+const renderCardWithUnmount = (applications: Application[]) => {
+  const handlers = { onUpdate: jest.fn().mockResolvedValue(undefined), onMove: jest.fn(), onOpen: jest.fn(), onFocusLeave: jest.fn() };
+  const view = render(<NeedsAttentionCard applications={applications} today={TODAY} {...handlers} />);
+  return { ...handlers, unmount: view.unmount };
+};
+
 const title = () => screen.getByRole("heading", { name: "Needs attention" });
 
 const itemOf = (company: string) => screen.getByText(company).closest("li") as HTMLElement;
@@ -73,10 +79,26 @@ beforeEach(() => {
 });
 
 describe("NeedsAttentionCard", () => {
-  it("shows nothing when nothing needs attention", () => {
+  it("stays when nothing needs attention, and says so", () => {
     renderCard([VERCEL]);
 
-    expect(screen.queryByRole("region", { name: "Needs attention" })).not.toBeInTheDocument();
+    const panel = screen.getByRole("region", { name: "Needs attention" });
+    expect(panel).toHaveTextContent("Nothing needs you right now.");
+    expect(within(panel).queryByRole("list")).not.toBeInTheDocument();
+    expect(within(panel).queryByText("0")).not.toBeInTheDocument();
+  });
+
+  it("writes each row's company in bold, its job title muted and its flag under them with a calendar", () => {
+    renderCard([STRIPE, LINEAR]);
+
+    const late = itemOf("Stripe");
+    expect(within(late).getByText("Stripe")).toHaveStyle({ fontWeight: 600 });
+    expect(within(late).getByText("· Frontend Engineer")).toBeInTheDocument();
+    const flag = within(late).getByText("Follow-up 2 days late");
+    expect(flag.querySelector("svg")).toBeInTheDocument();
+    expect(within(late).getByRole("button", { name: "Done" })).toBeInTheDocument();
+    expect(within(late).getByRole("button", { name: "Open" })).toBeInTheDocument();
+    expect(within(itemOf("Linear")).getByText(/^No reply in 30 days$/).querySelector("svg")).toBeInTheDocument();
   });
 
   it("lists each application that needs attention with its job title and why, the most urgent first", () => {
@@ -114,24 +136,34 @@ describe("NeedsAttentionCard", () => {
     expect(onFocusLeave).not.toHaveBeenCalled();
   });
 
-  it("hands focus on when the card goes with focus in it, after its last item", () => {
+  it("keeps focus on its title after its last item, and says nothing needs you now", () => {
     const { rerender, onFocusLeave } = renderCard([LINEAR]);
 
     fireEvent.click(within(itemOf("Linear")).getByRole("button", { name: "Mark rejected" }));
     expect(title()).toHaveFocus();
     rerender([{ ...LINEAR, status: "REJECTED" }]);
 
-    expect(screen.queryByRole("region", { name: "Needs attention" })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Needs attention" })).toHaveTextContent("Nothing needs you right now.");
+    expect(title()).toHaveFocus();
+    expect(onFocusLeave).not.toHaveBeenCalled();
+  });
+
+  it("hands focus on when the panel goes with focus in it", () => {
+    const { onFocusLeave, unmount } = renderCardWithUnmount([LINEAR]);
+    title().focus();
+
+    unmount();
+
     expect(onFocusLeave).toHaveBeenCalledTimes(1);
   });
 
-  it("leaves focus alone when the card goes while focus is elsewhere", () => {
+  it("leaves focus alone when the panel goes while focus is elsewhere", () => {
     const outside = document.createElement("button");
     document.body.appendChild(outside);
-    const { rerender, onFocusLeave } = renderCard([LINEAR]);
+    const { onFocusLeave, unmount } = renderCardWithUnmount([LINEAR]);
     outside.focus();
 
-    rerender([{ ...LINEAR, status: "REJECTED" }]);
+    unmount();
 
     expect(onFocusLeave).not.toHaveBeenCalled();
     expect(outside).toHaveFocus();
