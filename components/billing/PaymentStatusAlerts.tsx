@@ -59,13 +59,13 @@ export const PaymentStatusAlerts: React.FC<PaymentStatusAlertsProps> = ({
               disabled={isLoading}
               sx={{ fontWeight: 600 }}
             >
-              Update Payment
+              Update payment
             </Button>
           )
         }
         sx={{ mb: 1.5 }}
       >
-        <AlertTitle sx={{ fontWeight: 700 }}>Payment Past Due</AlertTitle>
+        <AlertTitle sx={{ fontWeight: 600 }}>Payment past due</AlertTitle>
         Your subscription payment has failed. Please update your payment method
         immediately to avoid service interruption.
       </Alert>
@@ -91,7 +91,7 @@ export const PaymentStatusAlerts: React.FC<PaymentStatusAlertsProps> = ({
           variant="outlined"
           sx={{ mb: 1.5 }}
         >
-          <AlertTitle sx={{ fontWeight: 700 }}>Trial Ending Soon</AlertTitle>
+          <AlertTitle sx={{ fontWeight: 600 }}>Trial ending soon</AlertTitle>
           Your trial ends on {formatShortDate(subscription.trial_ends_at)} (
           {daysUntilEnd} {daysUntilEnd === 1 ? "day" : "days"} remaining).
           Ensure your payment method is set up to continue service.
@@ -115,7 +115,7 @@ export const PaymentStatusAlerts: React.FC<PaymentStatusAlertsProps> = ({
         variant="outlined"
         sx={{ mb: 1.5 }}
       >
-        <AlertTitle sx={{ fontWeight: 700 }}>Subscription Ending</AlertTitle>
+        <AlertTitle sx={{ fontWeight: 600 }}>Subscription ending</AlertTitle>
         Your subscription will end on{" "}
         {formatShortDate(subscription.current_period_end)} (
         {daysUntilEnd > 0 ? `${daysUntilEnd} days remaining` : "ending today"}).
@@ -137,7 +137,7 @@ export const PaymentStatusAlerts: React.FC<PaymentStatusAlertsProps> = ({
         variant="outlined"
         sx={{ mb: 1.5 }}
       >
-        <AlertTitle sx={{ fontWeight: 700 }}>Low Balance</AlertTitle>
+        <AlertTitle sx={{ fontWeight: 600 }}>Low balance</AlertTitle>
         Your balance is running low ({formatCredit(balanceCents)}).
         Consider purchasing more credits to avoid service interruption.
       </Alert>
@@ -154,7 +154,7 @@ export const PaymentStatusAlerts: React.FC<PaymentStatusAlertsProps> = ({
         variant="outlined"
         sx={{ mb: 1.5 }}
       >
-        <AlertTitle sx={{ fontWeight: 700 }}>No Credits Available</AlertTitle>
+        <AlertTitle sx={{ fontWeight: 600 }}>No credits available</AlertTitle>
         Your balance is empty. Purchase credits or subscribe to continue using
         AI features and PDF generation.
       </Alert>
@@ -178,14 +178,14 @@ export const PaymentStatusAlerts: React.FC<PaymentStatusAlertsProps> = ({
               disabled={isLoading}
               sx={{ fontWeight: 600 }}
             >
-              Complete Setup
+              Complete setup
             </Button>
           )
         }
         sx={{ mb: 1.5 }}
       >
-        <AlertTitle sx={{ fontWeight: 700 }}>
-          Subscription Incomplete
+        <AlertTitle sx={{ fontWeight: 600 }}>
+          Subscription incomplete
         </AlertTitle>
         Your subscription setup is incomplete. Please complete the payment setup
         to activate your subscription.

@@ -134,20 +134,16 @@ const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
           <>
             {isLowBalance && (
               <Tooltip title="Low balance">
-                <WarningAmberIcon
-                  sx={{
-                    fontSize: 16,
-                    color: "warning.main",
-                  }}
-                />
+                <WarningAmberIcon fontSize="inherit" sx={{ color: "warning.main" }} />
               </Tooltip>
             )}
             <Typography
               variant="body2"
-              sx={{
+              sx={(theme) => ({
+                fontFamily: theme.tokens.font.mono,
                 fontWeight: 500,
-                color: isLowBalance ? "warning.main" : "text.primary",
-              }}
+                color: isLowBalance ? "warning.text" : "text.primary",
+              })}
             >
               {formatBalance(balanceCents)}
             </Typography>
@@ -158,7 +154,7 @@ const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
                 disabled={isLoading}
                 sx={{ p: 0.25 }}
               >
-                <RefreshIcon sx={{ fontSize: 16 }} />
+                <RefreshIcon fontSize="inherit" />
               </IconButton>
             )}
           </>
@@ -205,21 +201,16 @@ const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
             <Box sx={{ display: "flex", alignItems: "baseline", gap: 1 }}>
               <Typography
                 variant="h3"
-                sx={{
-                  fontWeight: 700,
-                  color: isLowBalance ? "warning.main" : "primary.main",
-                }}
+                sx={(theme) => ({
+                  fontFamily: theme.tokens.font.mono,
+                  color: isLowBalance ? "warning.text" : "primary.text",
+                })}
               >
                 {formatBalance(balanceCents)}
               </Typography>
               {isLowBalance && (
                 <Tooltip title="Low balance - consider adding funds">
-                  <WarningAmberIcon
-                    sx={{
-                      fontSize: 24,
-                      color: "warning.main",
-                    }}
-                  />
+                  <WarningAmberIcon fontSize="medium" sx={{ color: "warning.main" }} />
                 </Tooltip>
               )}
             </Box>
@@ -255,16 +246,11 @@ const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
             alignItems: "center",
             gap: 1.5,
             p: 1.5,
-            borderRadius: 1,
-            bgcolor: "action.hover",
+            borderRadius: (theme) => `${theme.tokens.radius.md}px`,
+            bgcolor: "background.alternate",
           }}
         >
-          <CardMembershipIcon
-            sx={{
-              fontSize: 20,
-              color: "primary.main",
-            }}
-          />
+          <CardMembershipIcon fontSize="small" sx={{ color: "primary.main" }} />
           <Box sx={{ flex: 1 }}>
             <Typography
               variant="caption"

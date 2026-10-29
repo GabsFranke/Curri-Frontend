@@ -110,13 +110,7 @@ const CompactBalanceDisplay: React.FC<CompactBalanceDisplayProps> = memo(({
               ...sx,
             }}
           >
-            <AccountBalanceWalletIcon
-              sx={{
-                fontSize: 18,
-                color: "text.secondary",
-              }}
-              aria-hidden="true"
-            />
+            <AccountBalanceWalletIcon fontSize="small" sx={{ color: "text.secondary" }} aria-hidden="true" />
             <CircularProgress size={14} thickness={4} aria-label="Loading" />
           </Box>
         </Fade>
@@ -147,19 +141,12 @@ const CompactBalanceDisplay: React.FC<CompactBalanceDisplayProps> = memo(({
               ...sx,
             }}
           >
-            <ErrorOutlineIcon
-              sx={{
-                fontSize: 18,
-                color: "error.main",
-              }}
-              aria-hidden="true"
-            />
+            <ErrorOutlineIcon fontSize="small" sx={{ color: "error.main" }} aria-hidden="true" />
             <Typography
               variant="body2"
               sx={{
                 fontWeight: 500,
-                color: "error.main",
-                fontSize: "0.875rem",
+                color: "error.text",
               }}
             >
               Error
@@ -184,7 +171,7 @@ const CompactBalanceDisplay: React.FC<CompactBalanceDisplayProps> = memo(({
                 },
               }}
             >
-              <RefreshIcon sx={{ fontSize: 16 }} aria-hidden="true" />
+              <RefreshIcon fontSize="inherit" aria-hidden="true" />
             </IconButton>
           </Box>
         </Fade>
@@ -214,8 +201,8 @@ const CompactBalanceDisplay: React.FC<CompactBalanceDisplayProps> = memo(({
           {isLowBalance && (
             <Fade in={isLowBalance} timeout={200}>
               <WarningAmberIcon
+                fontSize="small"
                 sx={{
-                  fontSize: 18,
                   color: "warning.main",
                   animation: "pulse 2s ease-in-out infinite",
                   "@keyframes pulse": {
@@ -228,8 +215,8 @@ const CompactBalanceDisplay: React.FC<CompactBalanceDisplayProps> = memo(({
             </Fade>
           )}
           <AccountBalanceWalletIcon
+            fontSize="small"
             sx={{
-              fontSize: 18,
               color: isLowBalance ? "warning.main" : "text.secondary",
               transition: theme.transitions.create(["color"], {
                 duration: theme.transitions.duration.short,
@@ -240,9 +227,9 @@ const CompactBalanceDisplay: React.FC<CompactBalanceDisplayProps> = memo(({
           <Typography
             variant="body2"
             sx={{
+              fontFamily: theme.tokens.font.mono,
               fontWeight: 600,
-              color: isLowBalance ? "warning.main" : "text.primary",
-              fontSize: "0.875rem",
+              color: isLowBalance ? "warning.text" : "text.primary",
               whiteSpace: "nowrap",
               transition: theme.transitions.create(["color"], {
                 duration: theme.transitions.duration.short,
@@ -272,7 +259,7 @@ const CompactBalanceDisplay: React.FC<CompactBalanceDisplayProps> = memo(({
                 },
               }}
             >
-              <RefreshIcon sx={{ fontSize: 16 }} aria-hidden="true" />
+              <RefreshIcon fontSize="inherit" aria-hidden="true" />
             </IconButton>
           )}
         </Box>
