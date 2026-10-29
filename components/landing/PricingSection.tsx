@@ -4,7 +4,15 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import Box from "@mui/material/Box";
 import { alpha, type Theme } from "@mui/material/styles";
 import { DisplayTitle, Eyebrow, Lede, LogoMark, PublicSection, focusRing } from "@/components/public";
-import { MODEL_PRICES, MONTHLY_PLAN, SIGNUP_CREDIT, estimateMonth, formatMoney, type PricedModel } from "@/lib/pricing";
+import {
+  MODEL_PRICES,
+  MONTHLY_PLAN,
+  SIGNUP_CREDIT,
+  TOP_UP_AMOUNTS,
+  estimateMonth,
+  formatMoney,
+  type PricedModel,
+} from "@/lib/pricing";
 import { animate, usePrefersReducedMotion } from "./motion";
 import { strongLine } from "./widgets/frame";
 
@@ -12,10 +20,13 @@ const MODELS = Object.keys(MODEL_PRICES) as PricedModel[];
 const MIN_CVS = 1;
 const MAX_CVS = 30;
 
+/** "$10 or $100": the top-up amounts in words. */
+const topUpAmounts = TOP_UP_AMOUNTS.map((amount) => `$${amount}`).join(" or ");
+
 const PLANS = [
   { name: "Free", text: `$${SIGNUP_CREDIT} credit when you sign up`, price: "$0" },
   { name: "Monthly", text: `$${MONTHLY_PLAN.credits} in credits each month, cancel any time`, price: `$${MONTHLY_PLAN.price}/mo` },
-  { name: "One-time", text: "Top up any amount; these credits never expire", price: "Any" },
+  { name: "One-time", text: `Top up ${topUpAmounts}; these credits never expire`, price: `From $${TOP_UP_AMOUNTS[0]}` },
 ];
 
 const controlLabelSx = (theme: Theme) =>
@@ -271,7 +282,7 @@ export default function PricingSection() {
               boxShadow: `inset 0 -4px 8px ${theme.palette.background.default}`,
             })}
           />
-          <Box ref={receiptRef} aria-live="polite" data-testid="pricing-receipt" sx={receiptSx}>
+          <Box ref={receiptRef} data-testid="pricing-receipt" sx={receiptSx}>
             <div className="brand">
               <LogoMark size="sm" />
               CURRI

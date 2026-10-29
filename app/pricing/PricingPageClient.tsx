@@ -49,13 +49,14 @@ export default function PricingPageClient() {
   const router = useRouter();
   const [model, setModel] = useState<PricedModel>("glm");
   const [preselectedPriceId, setPreselectedPriceId] = useState<string>();
-  const [showSuccess, setShowSuccess] = useState(false);
+  /** A payment that went through: from the URL, or from the checkout overlay, which then goes on to the dashboard. */
+  const [success, setSuccess] = useState<"url" | "checkout" | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const applySearchParams = useCallback((searchParams: Pick<URLSearchParams, "get">) => {
     setPreselectedPriceId(searchParams.get("priceId") || undefined);
     if (searchParams.get("success") === "true") {
-      setShowSuccess(true);
+      setSuccess("url");
       logger.info("[Pricing] Payment successful");
     }
     if (searchParams.get("error") === "true") {
@@ -66,7 +67,7 @@ export default function PricingPageClient() {
   }, []);
 
   const showError = useCallback((message: string) => {
-    setShowSuccess(false);
+    setSuccess(null);
     setErrorMessage(message);
   }, []);
 
@@ -76,7 +77,7 @@ export default function PricingPageClient() {
     const unsubscribeSuccess = subscribeToLemonSqueezyEvent("Checkout.Success", () => {
       logger.info("[Pricing] Checkout completed");
       setErrorMessage(null);
-      setShowSuccess(true);
+      setSuccess("checkout");
       redirect = setTimeout(() => router.push("/dashboard"), 2000);
     });
     const unsubscribeError = subscribeToLemonSqueezyEvent("Checkout.Error", (data: unknown) => {
@@ -137,9 +138,9 @@ export default function PricingPageClient() {
             {errorMessage}
           </Alert>
         )}
-        {showSuccess && (
-          <Alert severity="success" onClose={() => setShowSuccess(false)} sx={{ mb: 3 }}>
-            Payment successful! Redirecting to dashboard...
+        {success && (
+          <Alert severity="success" onClose={() => setSuccess(null)} sx={{ mb: 3 }}>
+            {success === "checkout" ? "Payment successful! Redirecting to dashboard..." : "Payment successful."}
           </Alert>
         )}
 

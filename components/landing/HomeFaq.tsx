@@ -1,13 +1,13 @@
 import Box from "@mui/material/Box";
 import { FaqList, PublicSection, SectionHead, type FaqItem } from "@/components/public";
 import { FAQStructuredData } from "@/components/common/StructuredData";
+import { MONTHLY_PLAN } from "@/lib/pricing";
 
 /** The home page's questions, shown word for word and given to `FAQStructuredData`. */
 export const HOME_FAQ: FaqItem[] = [
   {
     question: "Do I need a subscription?",
-    answer:
-      "No. One-time credits never expire. A subscription adds 10% in bonus credits each month and refills automatically.",
+    answer: `No. One-time credits never expire. A subscription adds its credits each time it renews; the monthly plan adds $${MONTHLY_PLAN.credits} for $${MONTHLY_PLAN.price}.`,
   },
   {
     question: "What's the difference between Claude and GLM?",

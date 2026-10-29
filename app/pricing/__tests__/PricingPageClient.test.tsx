@@ -1,11 +1,12 @@
 /**
- * The pricing page: plans above the fold priced for the chosen model, buying
- * through the billing hooks, the payment result from the URL and the checkout,
- * and an FAQ whose JSON-LD matches what the page shows.
+ * The pricing page: plans above the fold priced for the chosen model (every
+ * subscription tier the billing config sells), buying through the billing
+ * hooks, a subscriber's plan shown as active, the payment result from the URL
+ * and the checkout, and an FAQ whose JSON-LD matches what the page shows.
  */
 
 import React from "react";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import PricingPageClient from "../PricingPageClient";
@@ -39,16 +40,36 @@ const MONTHLY_TIER = {
   billingIntervalMonths: 1,
   totalPrice: 10,
 };
+const QUARTERLY_TIER = {
+  ...MONTHLY_TIER,
+  tier: "STANDARD",
+  variantId: "variant-quarterly",
+  totalCreditsCents: 3500,
+  billingIntervalMonths: 3,
+  totalPrice: 30,
+};
+const YEARLY_TIER = {
+  ...MONTHLY_TIER,
+  tier: "PREMIUM",
+  variantId: "variant-yearly",
+  totalCreditsCents: 15000,
+  billingIntervalMonths: 12,
+  totalPrice: 120,
+};
+// Out of order, as a config may list them: the card's amounts go smallest first.
 const TOP_UPS = [
-  { amountCents: 500, label: "$5", variantId: "variant-5" },
+  { amountCents: 10000, label: "$100", variantId: "variant-100" },
   { amountCents: 1000, label: "$10", variantId: "variant-10" },
-  { amountCents: 2500, label: "$25", variantId: "variant-25" },
 ];
 let mockBillingLoaded = true;
 jest.mock("@/hooks/useBillingConfig", () => ({
   useBillingConfig: () =>
     mockBillingLoaded
-      ? { config: { fundingOptions: TOP_UPS, lowBalanceThresholdCents: 100 }, tiers: [MONTHLY_TIER], isLoading: false }
+      ? {
+          config: { fundingOptions: TOP_UPS, lowBalanceThresholdCents: 100 },
+          tiers: [MONTHLY_TIER, QUARTERLY_TIER, YEARLY_TIER],
+          isLoading: false,
+        }
       : { config: null, tiers: [], isLoading: true },
 }));
 
@@ -63,8 +84,10 @@ jest.mock("@/hooks/useBillingActions", () => ({
 }));
 
 let mockSubscription: { tier: string } | null = null;
+const mockFetchSubscription = jest.fn(() => Promise.resolve());
 jest.mock("@/store/billingStore", () => ({
-  useBillingStore: (select: (state: { subscription: unknown }) => unknown) => select({ subscription: mockSubscription }),
+  useBillingStore: (select: (state: { subscription: unknown; fetchSubscription: () => Promise<void> }) => unknown) =>
+    select({ subscription: mockSubscription, fetchSubscription: mockFetchSubscription }),
 }));
 
 const mockCheckoutHandlers: Record<string, (data?: unknown) => void> = {};
@@ -108,12 +131,43 @@ describe("PricingPageClient", () => {
     expect(card("One-time")).toBeInTheDocument();
   });
 
+  it("shows every subscription tier the billing config sells", () => {
+    renderPage();
+
+    expect(screen.getAllByRole("article").map((article) => article.getAttribute("aria-labelledby"))).toEqual([
+      "plan-free-title",
+      "plan-basic-title",
+      "plan-standard-title",
+      "plan-premium-title",
+      "plan-one-time-title",
+    ]);
+    expect(within(card("Quarterly")).getByText("$30.00")).toBeInTheDocument();
+    expect(within(card("Quarterly")).getByText("/quarter")).toBeInTheDocument();
+    expect(within(card("Quarterly")).getByText("$35.00 in credits each quarter, cancel any time")).toBeInTheDocument();
+    expect(within(card("Yearly")).getByText("$120.00")).toBeInTheDocument();
+    expect(within(card("Yearly")).getByText("/year")).toBeInTheDocument();
+    expect(within(card("Yearly")).getByText("$150.00 in credits each year, cancel any time")).toBeInTheDocument();
+  });
+
+  it("prices one-time credits from the configured amounts, never as any amount", () => {
+    const { container } = renderPage();
+
+    expect(within(card("One-time")).getByText("From $10.00")).toBeInTheDocument();
+    expect(
+      within(card("One-time"))
+        .getAllByRole("radio")
+        .map((radio) => radio.textContent)
+    ).toEqual(["$10.00", "$100.00"]);
+    expect(container).not.toHaveTextContent(/any amount/i);
+  });
+
   it("shows the URL's payment success", () => {
     mockSearch = "success=true";
 
     renderPage();
 
-    expect(screen.getByText("Payment successful! Redirecting to dashboard...")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(/^Payment successful\.$/);
+    expect(screen.queryByText(/Redirecting/)).not.toBeInTheDocument();
   });
 
   it("shows the URL's payment error", () => {
@@ -125,21 +179,26 @@ describe("PricingPageClient", () => {
   });
 
   it("preselects the URL's top-up amount and marks its card", () => {
-    mockSearch = "priceId=variant-25";
+    mockSearch = "priceId=variant-100";
 
     renderPage();
 
-    expect(within(card("One-time")).getByRole("radio", { name: "$25.00" })).toHaveAttribute("aria-checked", "true");
+    expect(within(card("One-time")).getByRole("radio", { name: "$100.00" })).toHaveAttribute("aria-checked", "true");
     expect(card("One-time")).toHaveAttribute("data-preselected", "true");
     expect(card("Monthly")).toHaveAttribute("data-preselected", "false");
   });
 
-  it("marks the monthly card when the URL names its variant", () => {
-    mockSearch = "priceId=variant-monthly";
+  it.each([
+    ["Monthly", "variant-monthly"],
+    ["Quarterly", "variant-quarterly"],
+    ["Yearly", "variant-yearly"],
+  ])("marks the %s card when the URL names its variant", (name, variantId) => {
+    mockSearch = `priceId=${variantId}`;
 
     renderPage();
 
-    expect(card("Monthly")).toHaveAttribute("data-preselected", "true");
+    expect(card(name)).toHaveAttribute("data-preselected", "true");
+    expect(card("One-time")).toHaveAttribute("data-preselected", "false");
     expect(within(card("One-time")).getByRole("radio", { name: "$10.00" })).toHaveAttribute("aria-checked", "true");
   });
 
@@ -147,17 +206,23 @@ describe("PricingPageClient", () => {
     renderPage();
 
     expect(screen.getByRole("radio", { name: "GLM" })).toHaveAttribute("aria-checked", "true");
-    expect(within(card("Free")).getByText("about 10 CVs")).toBeInTheDocument();
+    // $5.00 less the $0.30 import, at $0.46 a CV.
+    expect(within(card("Free")).getByText("about 10 CVs after your profile import")).toBeInTheDocument();
     expect(within(card("Monthly")).getByText("about 23 CVs a month")).toBeInTheDocument();
+    expect(within(card("Quarterly")).getByText("about 76 CVs a quarter")).toBeInTheDocument();
     expect(within(card("One-time")).getByText("about 21 CVs per $10.00")).toBeInTheDocument();
     expect(screen.getByText(/about \$0\.46 per CV, \$0\.30 per profile import/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("radio", { name: "Claude Sonnet" }));
 
     expect(screen.getByRole("radio", { name: "Claude Sonnet" })).toHaveAttribute("aria-checked", "true");
-    expect(within(card("Free")).getByText("about 3 CVs")).toBeInTheDocument();
+    // $5.00 less the $1.00 import, at $1.56 a CV.
+    expect(within(card("Free")).getByText("about 2 CVs after your profile import")).toBeInTheDocument();
     expect(within(card("Monthly")).getByText("about 7 CVs a month")).toBeInTheDocument();
     expect(within(card("One-time")).getByText("about 6 CVs per $10.00")).toBeInTheDocument();
+
+    fireEvent.click(within(card("One-time")).getByRole("radio", { name: "$100.00" }));
+    expect(within(card("One-time")).getByText("about 64 CVs per $100.00")).toBeInTheDocument();
     expect(screen.getByText(/about \$1\.56 per CV, \$1\.00 per profile import/)).toBeInTheDocument();
   });
 
@@ -166,8 +231,10 @@ describe("PricingPageClient", () => {
 
     renderPage();
 
+    expect(screen.getAllByRole("article")).toHaveLength(3);
     expect(within(card("Monthly")).getByText("$10.00")).toBeInTheDocument();
     expect(within(card("Monthly")).getByText("$11.00 in credits each month, cancel any time")).toBeInTheDocument();
+    expect(within(card("One-time")).getByText("From $10.00")).toBeInTheDocument();
     expect(within(card("One-time")).getByRole("button", { name: "Buy credits" })).toBeEnabled();
   });
 
@@ -184,19 +251,32 @@ describe("PricingPageClient", () => {
       `/auth/login?returnTo=${encodeURIComponent("/pricing?priceId=variant-monthly")}`
     );
 
-    fireEvent.click(within(card("One-time")).getByRole("radio", { name: "$25.00" }));
-    fireEvent.click(within(card("One-time")).getByRole("button", { name: "Buy $25.00" }));
-    expect(mockPush).toHaveBeenLastCalledWith(`/auth/login?returnTo=${encodeURIComponent("/pricing?priceId=variant-25")}`);
+    fireEvent.click(within(card("Yearly")).getByRole("button", { name: "Subscribe" }));
+    expect(mockPush).toHaveBeenLastCalledWith(
+      `/auth/login?returnTo=${encodeURIComponent("/pricing?priceId=variant-yearly")}`
+    );
+
+    fireEvent.click(within(card("One-time")).getByRole("radio", { name: "$100.00" }));
+    fireEvent.click(within(card("One-time")).getByRole("button", { name: "Buy $100.00" }));
+    expect(mockPush).toHaveBeenLastCalledWith(`/auth/login?returnTo=${encodeURIComponent("/pricing?priceId=variant-100")}`);
     expect(mockSubscribeToPlan).not.toHaveBeenCalled();
     expect(mockPurchaseCredits).not.toHaveBeenCalled();
+    expect(mockFetchSubscription).not.toHaveBeenCalled();
   });
 
-  it("buys through the billing actions when signed in", () => {
+  it("buys through the billing actions when signed in, once the subscription is known", async () => {
     mockUser = { sub: "auth0|1" };
+    let finishCheck = () => {};
+    mockFetchSubscription.mockImplementationOnce(() => new Promise<void>((resolve) => (finishCheck = resolve)));
 
     renderPage();
 
+    expect(mockFetchSubscription).toHaveBeenCalledTimes(1);
     expect(within(card("Free")).getByText("Given at sign-up")).toBeInTheDocument();
+    // A subscriber pressing Subscribe would start a second subscription.
+    expect(within(card("Monthly")).getByRole("button", { name: "Subscribe" })).toBeDisabled();
+
+    await act(async () => finishCheck());
     fireEvent.click(within(card("Monthly")).getByRole("button", { name: "Subscribe" }));
     expect(mockSubscribeToPlan).toHaveBeenCalledWith("variant-monthly", "BASIC");
 
@@ -205,21 +285,28 @@ describe("PricingPageClient", () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
-  it("shows the active plan to its subscriber", () => {
+  it("shows the active plan to its subscriber, with Upgrade and Switch plan on the others", async () => {
     mockUser = { sub: "auth0|1" };
-    mockSubscription = { tier: "BASIC" };
+    mockSubscription = { tier: "STANDARD" };
 
     renderPage();
 
-    expect(within(card("Monthly")).getByText("Active plan")).toBeInTheDocument();
-    expect(within(card("Monthly")).queryByRole("button", { name: "Subscribe" })).not.toBeInTheDocument();
+    expect(within(card("Quarterly")).getByText("Active plan")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Subscribe" })).not.toBeInTheDocument();
+    const upgrade = within(card("Yearly")).getByRole("button", { name: "Upgrade" });
+    await waitFor(() => expect(upgrade).toBeEnabled());
+    fireEvent.click(upgrade);
+    expect(mockSubscribeToPlan).toHaveBeenLastCalledWith("variant-yearly", "PREMIUM");
+    fireEvent.click(within(card("Monthly")).getByRole("button", { name: "Switch plan" }));
+    expect(mockSubscribeToPlan).toHaveBeenLastCalledWith("variant-monthly", "BASIC");
+    // No primary Subscribe for someone who already has a plan.
+    expect(screen.getAllByRole("article").flatMap((plan) => [...plan.querySelectorAll(".MuiButton-contained")])).toHaveLength(0);
   });
 
   it("has one contained button among the plans: Monthly's", () => {
     renderPage();
 
-    const plans = [card("Free"), card("Monthly"), card("One-time")];
-    const contained = plans.flatMap((plan) => [...plan.querySelectorAll(".MuiButton-contained")]);
+    const contained = screen.getAllByRole("article").flatMap((plan) => [...plan.querySelectorAll(".MuiButton-contained")]);
     expect(contained).toHaveLength(1);
     expect(within(card("Monthly")).getByRole("button", { name: "Subscribe" })).toHaveClass("MuiButton-contained");
   });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -9,12 +9,9 @@ import { NARROW, START_FREE_HREF } from "@/components/public";
 import { useBillingActions } from "@/hooks/useBillingActions";
 import { useBillingConfig } from "@/hooks/useBillingConfig";
 import { useBillingStore } from "@/store/billingStore";
-import { MONTHLY_PLAN, SIGNUP_CREDIT, cvsFor, formatMoney, type PricedModel } from "@/lib/pricing";
+import { MONTHLY_PLAN, SIGNUP_CREDIT, TOP_UP_AMOUNTS, cvsFor, formatMoney, type PricedModel } from "@/lib/pricing";
 import logger from "@/lib/logger";
 import Segmented from "./Segmented";
-
-/** The credit the one-time card counts CVs against. */
-const PER_TOP_UP = 10;
 
 export interface PlanCardsProps {
   model: PricedModel;
@@ -25,28 +22,74 @@ export interface PlanCardsProps {
   onError: (message: string) => void;
 }
 
+/** A subscription plan as a card shows it, from a billing tier or the monthly constants. */
+interface Plan {
+  /** The tier's name (BASIC, ...); none for the constants' card before the tiers load. */
+  tier?: string;
+  variantId?: string;
+  months: number;
+  price: number;
+  credits: number;
+}
+
+/** "Monthly", "/mo", "month" for a billing interval in months. */
+function interval(months: number): { name: string; per: string; period: string } {
+  if (months === 1) return { name: "Monthly", per: "/mo", period: "month" };
+  if (months === 3) return { name: "Quarterly", per: "/quarter", period: "quarter" };
+  if (months === 12) return { name: "Yearly", per: "/year", period: "year" };
+  return { name: `Every ${months} months`, per: `/${months} mo`, period: `${months} months` };
+}
+
 /** Log in, then come back to this page with the variant chosen. */
 const loginHref = (variantId?: string) =>
   `/auth/login?returnTo=${encodeURIComponent(variantId ? `/pricing?priceId=${variantId}` : "/pricing")}`;
 
-/** Free, Monthly and One-time, side by side: what each costs and how many CVs it makes with `model`. */
+/**
+ * Free, every subscription plan the billing config sells and One-time, side
+ * by side: what each costs and how many CVs it makes with `model`. A
+ * subscriber sees their plan as active and can switch to another.
+ */
 export default function PlanCards({ model, preselectedPriceId, isAuthenticated, isAuthLoading, onError }: PlanCardsProps) {
   const router = useRouter();
   const subscription = useBillingStore((state) => state.subscription);
+  const fetchSubscription = useBillingStore((state) => state.fetchSubscription);
   const { subscribeToPlan, purchaseCredits, isLoading: isBuying } = useBillingActions();
   // Public endpoints. The cards render from the constants until (or unless) these load.
   const { config, tiers } = useBillingConfig({ enabled: true });
 
-  const monthlyTier = tiers.find((tier) => tier.billingIntervalMonths === 1) ?? null;
-  const monthlyPrice = monthlyTier ? monthlyTier.totalPrice : MONTHLY_PLAN.price;
-  const monthlyCredits = monthlyTier ? monthlyTier.totalCreditsCents / 100 : MONTHLY_PLAN.credits;
-  const isSubscriber = !!monthlyTier && subscription?.tier === monthlyTier.tier;
+  // A subscriber who pressed Subscribe would start a second subscription, so
+  // the plan buttons wait until the current subscription is known.
+  const [subscriptionChecked, setSubscriptionChecked] = useState(false);
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let active = true;
+    fetchSubscription().finally(() => {
+      if (active) setSubscriptionChecked(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, fetchSubscription]);
+
+  const plans: Plan[] =
+    tiers.length > 0
+      ? tiers.map((tier) => ({
+          tier: tier.tier,
+          variantId: tier.variantId,
+          months: tier.billingIntervalMonths,
+          price: tier.totalPrice,
+          credits: tier.totalCreditsCents / 100,
+        }))
+      : [{ months: 1, price: MONTHLY_PLAN.price, credits: MONTHLY_PLAN.credits }];
+  const currentIndex = subscription ? plans.findIndex((plan) => plan.tier === subscription.tier) : -1;
 
   const topUps = config?.fundingOptions ?? [];
+  const sortedTopUps = [...topUps].sort((a, b) => a.amountCents - b.amountCents);
   const preselectedTopUp = topUps.find((option) => option.variantId === preselectedPriceId);
-  const defaultTopUp = preselectedTopUp ?? topUps.find((option) => option.amountCents === PER_TOP_UP * 100) ?? topUps[0];
   const [chosenTopUp, setChosenTopUp] = useState<string>();
-  const topUp = topUps.find((option) => option.variantId === chosenTopUp) ?? defaultTopUp;
+  const topUp = topUps.find((option) => option.variantId === chosenTopUp) ?? preselectedTopUp ?? sortedTopUps[0];
+  const smallestTopUp = sortedTopUps.length > 0 ? sortedTopUps[0].amountCents / 100 : TOP_UP_AMOUNTS[0];
+  const topUpDollars = topUp ? topUp.amountCents / 100 : smallestTopUp;
 
   const buy = async (variantId: string, tier?: string) => {
     if (!isAuthenticated) {
@@ -63,12 +106,31 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
   };
 
   const busy = isBuying || isAuthLoading;
+  const planBusy = busy || (isAuthenticated && !subscriptionChecked);
+
+  const planAction = (plan: Plan, index: number) => {
+    if (index === currentIndex) return <QuietLabel>Active plan</QuietLabel>;
+    const label = currentIndex === -1 ? "Subscribe" : currentIndex < index ? "Upgrade" : "Switch plan";
+    return (
+      <Button
+        // The one primary button: the first plan's Subscribe, for visitors and accounts without a plan.
+        variant={currentIndex === -1 && index === 0 ? "contained" : "outlined"}
+        size="large"
+        fullWidth
+        // Without the tiers there is nothing to subscribe to yet; visitors can still log in.
+        disabled={planBusy || (isAuthenticated && !plan.variantId)}
+        onClick={() => (plan.variantId ? buy(plan.variantId, plan.tier) : router.push(loginHref()))}
+      >
+        {label}
+      </Button>
+    );
+  };
 
   return (
     <Box
       sx={{
         display: "grid",
-        gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+        gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
         gap: 2,
         [NARROW]: { gridTemplateColumns: "minmax(0, 1fr)" },
       }}
@@ -78,7 +140,7 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
         name="Free"
         price={formatMoney(0)}
         text={`${formatMoney(SIGNUP_CREDIT)} credit when you sign up`}
-        cvs={`about ${cvsFor(SIGNUP_CREDIT, model)} CVs`}
+        cvs={`about ${cvsFor(SIGNUP_CREDIT, model, true)} CVs after your profile import`}
         action={
           isAuthenticated ? (
             <QuietLabel>Given at sign-up</QuietLabel>
@@ -89,37 +151,28 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
           )
         }
       />
-      <PlanCard
-        id="plan-monthly"
-        name="Monthly"
-        price={formatMoney(monthlyPrice)}
-        per="/mo"
-        text={`${formatMoney(monthlyCredits)} in credits each month, cancel any time`}
-        cvs={`about ${cvsFor(monthlyCredits, model)} CVs a month`}
-        preselected={!!monthlyTier && monthlyTier.variantId === preselectedPriceId}
-        action={
-          isSubscriber ? (
-            <QuietLabel>Active plan</QuietLabel>
-          ) : (
-            <Button
-              variant="contained"
-              size="large"
-              fullWidth
-              // Without the tiers there is nothing to subscribe to yet; visitors can still log in.
-              disabled={busy || (isAuthenticated && !monthlyTier)}
-              onClick={() => (monthlyTier ? buy(monthlyTier.variantId, monthlyTier.tier) : router.push(loginHref()))}
-            >
-              Subscribe
-            </Button>
-          )
-        }
-      />
+      {plans.map((plan, index) => {
+        const { name, per, period } = interval(plan.months);
+        return (
+          <PlanCard
+            key={plan.tier ?? "monthly"}
+            id={`plan-${(plan.tier ?? "monthly").toLowerCase()}`}
+            name={name}
+            price={formatMoney(plan.price)}
+            per={per}
+            text={`${formatMoney(plan.credits)} in credits each ${period}, cancel any time`}
+            cvs={`about ${cvsFor(plan.credits, model)} CVs a ${period}`}
+            preselected={!!plan.variantId && plan.variantId === preselectedPriceId}
+            action={planAction(plan, index)}
+          />
+        );
+      })}
       <PlanCard
         id="plan-one-time"
         name="One-time"
-        price="Any amount"
-        text="Top up any amount; these credits never expire"
-        cvs={`about ${cvsFor(PER_TOP_UP, model)} CVs per ${formatMoney(PER_TOP_UP)}`}
+        price={`From ${formatMoney(smallestTopUp)}`}
+        text="Buy credits once; they never expire"
+        cvs={`about ${cvsFor(topUpDollars, model)} CVs per ${formatMoney(topUpDollars)}`}
         preselected={!!preselectedTopUp}
         action={
           <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
@@ -138,7 +191,7 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
                   mono
                   value={topUp?.variantId}
                   onChange={setChosenTopUp}
-                  options={topUps.map((option) => ({ value: option.variantId, label: formatMoney(option.amountCents / 100) }))}
+                  options={sortedTopUps.map((option) => ({ value: option.variantId, label: formatMoney(option.amountCents / 100) }))}
                 />
               </>
             )}
@@ -180,7 +233,7 @@ function PlanCard({ id, name, price, per, text, cvs, preselected = false, action
         display: "flex",
         flexDirection: "column",
         gap: 1,
-        p: 3,
+        p: 2.5,
         minWidth: 0,
         borderRadius: `${theme.tokens.radius.lg}px`,
         bgcolor: "background.paper",
@@ -191,9 +244,9 @@ function PlanCard({ id, name, price, per, text, cvs, preselected = false, action
       <Typography id={titleId} variant="h6" component="h2" sx={{ fontWeight: 600 }}>
         {name}
       </Typography>
-      <Box sx={{ display: "flex", alignItems: "baseline", gap: 0.5 }}>
+      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 0.5 }}>
         <Typography
-          variant="h3"
+          variant="h4"
           component="p"
           sx={(theme) => ({ fontFamily: theme.tokens.font.mono, fontWeight: 500, letterSpacing: "-0.02em" })}
         >

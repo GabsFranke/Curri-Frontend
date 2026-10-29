@@ -3,7 +3,7 @@
  * worked out by hand from the per-CV and import prices.
  */
 
-import { cvsFor, estimateMonth, formatMoney, MODEL_PRICES, MONTHLY_PLAN, SIGNUP_CREDIT } from "../pricing";
+import { cvsFor, estimateMonth, formatMoney, MODEL_PRICES, MONTHLY_PLAN, SIGNUP_CREDIT, TOP_UP_AMOUNTS } from "../pricing";
 
 describe("pricing constants", () => {
   it("prices a CV and a profile import per model", () => {
@@ -14,6 +14,10 @@ describe("pricing constants", () => {
   it("gives $5 on sign-up and $11 of credit a month for $10", () => {
     expect(SIGNUP_CREDIT).toBe(5);
     expect(MONTHLY_PLAN).toEqual({ price: 10, credits: 11 });
+  });
+
+  it("sells one-time top-ups of $10 and $100", () => {
+    expect(TOP_UP_AMOUNTS).toEqual([10, 100]);
   });
 });
 

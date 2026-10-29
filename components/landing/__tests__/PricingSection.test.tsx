@@ -74,5 +74,15 @@ describe("PricingSection", () => {
     expect(screen.getByText("$5 credit when you sign up")).toBeInTheDocument();
     expect(screen.getByText("$11 in credits each month, cancel any time")).toBeInTheDocument();
     expect(screen.getByText("$10/mo")).toBeInTheDocument();
+    // Top-ups are fixed amounts, not any amount.
+    expect(screen.getByText("Top up $10 or $100; these credits never expire")).toBeInTheDocument();
+    expect(screen.getByText("From $10")).toBeInTheDocument();
+    expect(screen.queryByText(/any amount/i)).not.toBeInTheDocument();
+  });
+
+  it("does not re-announce the whole receipt on every slider step", () => {
+    renderPricing();
+
+    expect(screen.getByTestId("pricing-receipt")).not.toHaveAttribute("aria-live");
   });
 });

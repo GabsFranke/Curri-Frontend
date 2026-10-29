@@ -17,6 +17,13 @@ export const SIGNUP_CREDIT = 5;
 /** The monthly plan: what it costs and the credit it adds each month, in dollars. */
 export const MONTHLY_PLAN = { price: 10, credits: 11 } as const;
 
+/**
+ * The fixed one-time top-ups Lemon Squeezy sells, in dollars, smallest first.
+ * The pricing page reads the live amounts from the billing config and falls
+ * back to these; the server-rendered home page always shows these.
+ */
+export const TOP_UP_AMOUNTS = [10, 100] as const;
+
 export interface MonthEstimate {
   importCost: number;
   cvsCost: number;

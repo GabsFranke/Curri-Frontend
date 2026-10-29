@@ -15,7 +15,7 @@ export const FAQS: FaqItem[] = [
   {
     question: "Do I need a subscription?",
     answer:
-      "No. You can buy credits once and use them whenever you like. A subscription adds bonus credits and refills them every month.",
+      "No. You can buy credits once and use them whenever you like. A subscription adds its credits each time it renews.",
   },
   {
     question: "Do one-time credits expire?",
@@ -24,11 +24,12 @@ export const FAQS: FaqItem[] = [
   {
     question: "What about subscription credits?",
     answer:
-      "They renew every month. Unused subscription credits don't roll over, and each month starts with a fresh amount.",
+      "Each renewal adds your plan's credits to what you have left, so unused subscription credits carry over while the plan is active.",
   },
   {
     question: "Can I cancel my subscription?",
-    answer: "Yes, any time. Your plan stays active until the end of the month you've paid for.",
+    answer:
+      "Yes, any time. Cancelling removes your remaining subscription credits at once. Credits you bought once stay in your account.",
   },
   {
     question: "Are all features included?",
@@ -36,7 +37,7 @@ export const FAQS: FaqItem[] = [
   },
   {
     question: "What if I run out of credits?",
-    answer: "Buy more with a one-time top-up or start a monthly plan. Credits are added as soon as the payment goes through.",
+    answer: "Buy more with a one-time top-up or start a subscription. Credits are added as soon as the payment goes through.",
   },
   {
     question: "What's the difference between Claude and GLM?",
