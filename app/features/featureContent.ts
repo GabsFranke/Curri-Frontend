@@ -212,7 +212,7 @@ export const atsOptimizationContent: FeatureContent = {
     },
     {
       question: "Do I need a new CV for each job?",
-      answer: `For the best match, yes. Each tailored CV comes from your one profile, so another one takes a few minutes and costs about ${formatMoney(glm.cv)} with ${glm.label}.`,
+      answer: `For the best match, yes. Each tailored CV comes from your one profile, and another one costs about ${formatMoney(glm.cv)} with ${glm.label}.`,
     },
   ],
   ctaTitle: "Tailor your next application.",
@@ -227,7 +227,7 @@ export const professionalTemplatesContent: FeatureContent = {
   steps: [
     {
       title: "Pick a template",
-      text: "Browse the gallery and preview each template with your own content.",
+      text: "Browse the gallery and preview each template on a sample CV.",
     },
     {
       title: "Adjust the design",
@@ -339,7 +339,7 @@ export const careerCoachingContent: FeatureContent = {
     },
     {
       question: "What does a coaching chat cost?",
-      answer: "Chat messages are paid from your credit by usage, at the price of the model you choose in settings. The pricing page lists current rates.",
+      answer: "Chat messages are paid from your credit by usage, at the price of the model you choose in settings.",
     },
   ],
   ctaTitle: "Ask your first question.",

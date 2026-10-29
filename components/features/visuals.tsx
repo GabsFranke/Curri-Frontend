@@ -13,7 +13,7 @@ import type { Theme } from "@mui/material/styles";
 
 const monoCaption = (theme: Theme) => ({ fontFamily: theme.tokens.font.mono, lineHeight: 1.3 });
 
-/** The panel the visual sits in. */
+/** The panel the visual sits in; the feature page gives it the hero visuals' height and shadow. */
 function Frame({ label, children }: { label: string; children: ReactNode }) {
   return (
     <Box
@@ -24,12 +24,10 @@ function Frame({ label, children }: { label: string; children: ReactNode }) {
         flexDirection: "column",
         justifyContent: "space-between",
         gap: 2,
-        minHeight: 300,
         p: 3,
         bgcolor: "background.paper",
         border: `1px solid ${theme.palette.divider}`,
         borderRadius: `${theme.tokens.radius.lg}px`,
-        boxShadow: theme.tokens.shadow.lg,
         overflow: "hidden",
       })}
     >

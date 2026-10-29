@@ -5,7 +5,18 @@
 
 import { allFeatureContent, overviewContent } from "../featureContent";
 
-const BANNED = [/95%/, /thousands of/i, /traditional builders/i, /\d+% of/, /\d[\d,]*\+? (users|job seekers|customers)/i];
+const BANNED = [
+  /95%/,
+  /thousands of/i,
+  /traditional builders/i,
+  /\d+% of/,
+  /\d[\d,]*\+? (users|job seekers|customers)/i,
+  // Unverifiable or untrue: no timing is measured, template previews use a sample CV,
+  // and the pricing page lists no chat rates.
+  /few minutes/i,
+  /with your own content/i,
+  /pricing page lists/i,
+];
 const DASHES = new RegExp("[\u2013\u2014]");
 
 describe("feature page content", () => {

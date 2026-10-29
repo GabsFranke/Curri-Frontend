@@ -265,7 +265,8 @@ export default function FeaturePage({ content, visual, relatedPosts }: FeaturePa
               {MICRO}
             </Typography>
           </Box>
-          <Box sx={{ minWidth: 0 }}>{visual}</Box>
+          {/* Every hero visual (a step widget or the templates visual) in the same frame: at least 300px, the large shadow. */}
+          <Box sx={(theme) => ({ minWidth: 0, "& > *": { minHeight: 300, boxShadow: theme.tokens.shadow.lg } })}>{visual}</Box>
         </Box>
       </PublicSection>
 
