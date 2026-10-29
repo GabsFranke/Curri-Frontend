@@ -5,7 +5,7 @@ export const CV_SERIF = 'Georgia, "Times New Roman", serif';
 
 /**
  * A sample CV page: the paper colours, the template's serif, and its parts
- * (`.cv-name`, `.cv-title`, `.cv-contact`, `h4` section titles, `.cv-role`
+ * (`.cv-name`, `.cv-title`, `.cv-contact`, section titles as `.cv-h` or `h4`, `.cv-role`
  * rows, paragraphs and bullets). The hero scene and the sample session draw
  * Maya Patel's CV with it.
  */
@@ -34,7 +34,7 @@ export const cvPaperSx = (theme: Theme) => {
       mt: "3px",
     },
     "& .cv-contact": { fontFamily: font.body, fontSize: rem(11), lineHeight: 1.4, color: paper.muted, mt: "6px" },
-    "& h4": {
+    "& .cv-h, & h4": {
       fontFamily: font.body,
       fontWeight: 600,
       fontSize: rem(10),

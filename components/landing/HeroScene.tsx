@@ -106,7 +106,8 @@ function fly(loop: Loop, els: SceneElements, from: Element, to: Element): Promis
   );
 }
 
-async function heroCycle(loop: Loop, update: Update, els: SceneElements, job: number) {
+/** One job, from its posting to the CV fully covered; `crossfade` fades out the job before it first. */
+async function heroCycle(loop: Loop, update: Update, els: SceneElements, job: number, crossfade: boolean) {
   const w = (ms: number) => loop.wait(ms);
   const rewrite = async (line: LineKey) => {
     update({ out: line });
@@ -116,8 +117,11 @@ async function heroCycle(loop: Loop, update: Update, els: SceneElements, job: nu
     update({ entering: null });
   };
 
-  update({ swap: true });
-  await w(260);
+  if (crossfade) {
+    update({ swap: true });
+    // Real time, not the loop's: the fade always finishes, even when the scene leaves the view mid-swap.
+    await new Promise((resolve) => setTimeout(resolve, 260));
+  }
   update(startState(job));
   await w(800);
   update((state) => ({ scan: state.scan + 1 }));
@@ -148,8 +152,9 @@ async function heroCycle(loop: Loop, update: Update, els: SceneElements, job: nu
 
 async function runHero(loop: Loop, update: Update, els: SceneElements) {
   await loop.wait(1500);
-  for (let job = 0; ; job = (job + 1) % SAMPLE_JOBS.length) {
-    await heroCycle(loop, update, els, job);
+  // The first job is on screen from the first paint, so the first cycle does not fade into it.
+  for (let job = 0, cycle = 0; ; job = (job + 1) % SAMPLE_JOBS.length, cycle += 1) {
+    await heroCycle(loop, update, els, job, cycle > 0);
   }
 }
 
@@ -456,9 +461,10 @@ export default function HeroScene({ stageRef }: HeroSceneProps) {
               {renderLine("title", "div", "cv-title")}
               <div className="cv-contact">Brooklyn, NY · mayapatel.dev</div>
             </header>
-            <h4>Summary</h4>
+            {/* Section titles are not headings: the whole scene is hidden from assistive tech. */}
+            <div className="cv-h">Summary</div>
             {renderLine("summary", "p")}
-            <h4>Experience</h4>
+            <div className="cv-h">Experience</div>
             <div className="cv-role">
               <div>
                 <b>Digital Studio Co</b>
@@ -470,7 +476,7 @@ export default function HeroScene({ stageRef }: HeroSceneProps) {
               {renderLine("b1", "li")}
               {renderLine("b2", "li")}
             </ul>
-            <h4>Skills</h4>
+            <div className="cv-h">Skills</div>
             {renderLine("skills", "p")}
           </article>
         </div>
