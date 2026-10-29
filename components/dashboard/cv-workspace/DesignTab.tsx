@@ -220,6 +220,28 @@ function PartLabel({ children }: { children: ReactNode }) {
   );
 }
 
+/** A page in miniature, for a template whose preview image is not ready yet: a name and three sections in lines. */
+function MiniPage() {
+  const bar = (width: string, color: "ink" | "muted" | "line", height = 2) => (
+    <Box component="i" sx={(theme) => ({ display: "block", width, height, borderRadius: "1px", bgcolor: theme.tokens.paper[color] })} />
+  );
+  return (
+    <Box sx={{ height: "100%", px: 1, pt: 0.875, display: "flex", flexDirection: "column", gap: "3px" }}>
+      <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "2px", mb: "3px" }}>
+        {bar("44%", "ink", 4)}
+        {bar("28%", "muted")}
+      </Box>
+      {[0, 1, 2].map((section) => (
+        <Box key={section} sx={{ display: "flex", flexDirection: "column", gap: "2px", mb: "2px" }}>
+          {bar("26%", "ink")}
+          {bar("90%", "line")}
+          {bar("74%", "line")}
+        </Box>
+      ))}
+    </Box>
+  );
+}
+
 /** One row of All variables: its name and a small mono field, applied on Enter or when it loses focus. */
 function VariableRow({ leaf, onChange }: { leaf: StyleLeaf; onChange: (value: Primitive) => void }) {
   const apply = (text: string) => {
@@ -533,7 +555,11 @@ export default function DesignTab(props: DesignTabProps) {
                       "& .MuiTypography-root": { display: "none" },
                     })}
                   >
-                    <TemplateThumbnail template={template} variant="image" />
+                    {template.thumbnailUrl || template.preview_image_url ? (
+                      <TemplateThumbnail template={template} variant="image" />
+                    ) : (
+                      <MiniPage />
+                    )}
                   </Box>
                   <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {template.name}
