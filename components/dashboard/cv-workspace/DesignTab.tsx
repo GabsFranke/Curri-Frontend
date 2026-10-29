@@ -51,7 +51,8 @@ function leaves(node: unknown, base: string): StyleLeaf[] {
   });
 }
 
-export interface DesignTabProps {
+/** Styling a CV: changes go to its overrides, with the template picker, Save as my template and Reset. */
+interface CvDesignProps {
   cv: CvWithTemplate;
   /** Applies changes to this CV (style overrides, template). */
   onChange: (updates: Partial<CvWithTemplate>) => void;
@@ -59,30 +60,48 @@ export interface DesignTabProps {
   onSave: () => Promise<void>;
 }
 
+/** Styling a set of styles directly (a template's own): the variables only. */
+interface StylesDesignProps {
+  styles: StyleVariables;
+  /** Called with every variable after a change. */
+  onStylesChange: (styles: StyleVariables) => void;
+  /** The line on top: what the changes apply to. */
+  note: string;
+}
+
+export type DesignTabProps = CvDesignProps | StylesDesignProps;
+
 /**
- * The CV's look: the template, the common variables by group, and every
- * variable in a searchable list. Edits apply to this CV only, whatever the
- * template, until the user saves them as a template of their own.
+ * The look of a CV or a template: the common variables by group and every
+ * variable in a searchable list. For a CV, also the template, and edits
+ * apply to this CV only, whatever the template, until the user saves them as
+ * a template of their own.
  */
-export default function DesignTab({ cv, onChange, onSave }: DesignTabProps) {
+export default function DesignTab(props: DesignTabProps) {
+  const cvProps = "cv" in props ? props : null;
+  const cv = cvProps?.cv ?? null;
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState(false);
-  const { templates = [] } = useTemplates({}, true);
+  const { templates = [] } = useTemplates({}, cv !== null);
   const { duplicateTemplate, updateTemplate } = useApiClient();
   const { showSnackbar } = useSnackbar();
 
+  const givenStyles = "styles" in props ? props.styles : null;
+  const templateStyles = cv?.template?.style_variables;
+  const overrides = cv?.style_overrides;
   const styles = useMemo(
-    () => getEffectiveStyles(cv.template?.style_variables, cv.style_overrides),
-    [cv.template?.style_variables, cv.style_overrides]
+    () => givenStyles ?? getEffectiveStyles(templateStyles, overrides),
+    [givenStyles, templateStyles, overrides]
   );
   const { debouncedPathUpdate } = useDebouncedStyleChange(
-    (next: Partial<StyleVariables>) => onChange({ style_overrides: next }),
+    (next: Partial<StyleVariables>) =>
+      "cv" in props ? props.onChange({ style_overrides: next }) : props.onStylesChange(next as StyleVariables),
     50,
     styles
   );
 
   const all = useMemo(() => GROUPS.flatMap((group) => leaves(styles[group.key], group.key)), [styles]);
-  const templateName = cv.template?.name ?? templates.find((item) => item.id === cv.template_id)?.name ?? "the template";
+  const templateName = cv?.template?.name ?? templates.find((item) => item.id === cv?.template_id)?.name ?? "the template";
   const filtered = query.trim()
     ? all.filter((leaf) => `${leaf.label} ${leaf.path}`.toLowerCase().includes(query.trim().toLowerCase()))
     : all;
@@ -99,18 +118,18 @@ export default function DesignTab({ cv, onChange, onSave }: DesignTabProps) {
   const switchTemplate = (templateId: string) => {
     const template = templates.find((item) => item.id === templateId);
     if (!template) return;
-    onChange({ template_id: template.id, template, style_overrides: {} });
+    cvProps?.onChange({ template_id: template.id, template, style_overrides: {} });
   };
 
   const saveAsTemplate = async () => {
-    if (!cv.template_id) return;
+    if (!cvProps?.cv.template_id) return;
     setSaving(true);
     try {
-      const response = await duplicateTemplate(cv.template_id, { name: `${templateName} (mine)` });
+      const response = await duplicateTemplate(cvProps.cv.template_id, { name: `${templateName} (mine)` });
       const copy = ((response as { data?: Template })?.data ?? response) as Template;
       await updateTemplate(copy.id, { style_variables: styles });
-      onChange({ template_id: copy.id, template: { ...copy, style_variables: styles }, style_overrides: {} });
-      await onSave();
+      cvProps.onChange({ template_id: copy.id, template: { ...copy, style_variables: styles }, style_overrides: {} });
+      await cvProps.onSave();
       mutate((key) => typeof key === "string" && key.includes("/api/v1/templates"), undefined, { revalidate: true });
       showSnackbar(`Saved as "${copy.name}". This CV now uses it.`, "success");
     } catch {
@@ -123,22 +142,26 @@ export default function DesignTab({ cv, onChange, onSave }: DesignTabProps) {
   return (
     <>
       <Typography variant="caption" color="text.secondary">
-        Styling this CV, based on {templateName}. Changes stay on this CV until you save them as a template.
+        {"note" in props
+          ? props.note
+          : `Styling this CV, based on ${templateName}. Changes stay on this CV until you save them as a template.`}
       </Typography>
 
-      <TextField
-        select
-        size="small"
-        label="Template"
-        value={templates.some((item) => item.id === cv.template_id) ? cv.template_id : ""}
-        onChange={(event) => switchTemplate(event.target.value)}
-      >
-        {templates.map((template) => (
-          <MenuItem key={template.id} value={template.id}>
-            {template.name}
-          </MenuItem>
-        ))}
-      </TextField>
+      {cv && (
+        <TextField
+          select
+          size="small"
+          label="Template"
+          value={templates.some((item) => item.id === cv.template_id) ? cv.template_id : ""}
+          onChange={(event) => switchTemplate(event.target.value)}
+        >
+          {templates.map((template) => (
+            <MenuItem key={template.id} value={template.id}>
+              {template.name}
+            </MenuItem>
+          ))}
+        </TextField>
+      )}
 
       {GROUPS.map((group) => {
         const inGroup = all.filter((leaf) => leaf.path.startsWith(`${group.key}.`));
@@ -166,14 +189,16 @@ export default function DesignTab({ cv, onChange, onSave }: DesignTabProps) {
         )}
       </InspectorGroup>
 
-      <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
-        <Button size="small" variant="outlined" onClick={saveAsTemplate} disabled={saving || !cv.template_id}>
-          {saving ? "Saving..." : "Save as my template"}
-        </Button>
-        <Button size="small" variant="text" color="inherit" onClick={() => onChange({ style_overrides: {} })}>
-          Reset
-        </Button>
-      </Box>
+      {cvProps && (
+        <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+          <Button size="small" variant="outlined" onClick={saveAsTemplate} disabled={saving || !cvProps.cv.template_id}>
+            {saving ? "Saving..." : "Save as my template"}
+          </Button>
+          <Button size="small" variant="text" color="inherit" onClick={() => cvProps.onChange({ style_overrides: {} })}>
+            Reset
+          </Button>
+        </Box>
+      )}
     </>
   );
 }

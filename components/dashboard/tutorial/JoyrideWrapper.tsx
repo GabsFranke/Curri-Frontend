@@ -62,7 +62,7 @@ const TourWrapper: React.FC<TourWrapperProps> = ({
       },
       {
         selector: isMobile ? '.panel-container' : '.panel-button-strip',
-        content: 'These side panels are your persistent toolkit - always accessible for managing CVs, browsing templates, and customizing styles. Let\'s explore each one!',
+        content: 'These side panels are your persistent toolkit - always accessible for managing CVs and browsing templates. Let\'s explore each one!',
         position: isMobile 
           ? 'top' 
           : ((positionProps: { top: number; right: number; bottom: number; left: number; width: number; height: number }) => {

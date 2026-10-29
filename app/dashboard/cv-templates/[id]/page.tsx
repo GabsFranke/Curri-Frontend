@@ -2,7 +2,7 @@
 
 import React, { useEffect, use } from "react";
 import { useActiveDocumentStore } from "@/store/activeDocumentStore";
-import CVTemplatesView from "@/components/dashboard/views/CVTemplatesView";
+import TemplateWorkspace from "@/components/dashboard/templates/TemplateWorkspace";
 
 interface PageProps {
   params: Promise<{
@@ -21,7 +21,8 @@ const TemplateIdPage: React.FC<PageProps> = ({ params }) => {
     }
   }, [resolvedParams, setActiveDocument]);
 
-  return <CVTemplatesView />;
+  // Keyed by the id: a template's copy opens as a fresh workspace.
+  return resolvedParams.id ? <TemplateWorkspace key={resolvedParams.id} templateId={resolvedParams.id} /> : null;
 };
 
 export default TemplateIdPage;

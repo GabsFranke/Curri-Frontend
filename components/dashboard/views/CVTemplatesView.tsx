@@ -1,248 +1,164 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
-import {
-  Box,
-  Typography,
-  Paper,
-  Chip,
-  useTheme,
-  CircularProgress,
-  Alert,
-  Button,
-} from "@mui/material";
-import { TemplatePreviewProvider } from "@/store/templatePreview/TemplatePreviewProvider";
-import TemplatePreview from "@/components/dashboard/templates/TemplatePreview";
-import useTemplateData from "@/hooks/useTemplateData";
-import { useTemplateStyles } from "@/hooks/useTemplates";
-import { useTemplateViewStore } from "@/store/templateViewStore";
+import React, { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Alert, Box, Button, Skeleton } from "@mui/material";
+import { DashboardOutlined as TemplatesIcon } from "@mui/icons-material";
+import PageHeader from "@/components/ui/PageHeader";
+import Toolbar from "@/components/ui/Toolbar";
+import EmptyState from "@/components/ui/EmptyState";
+import CollectionLayout from "@/components/ui/patterns/CollectionLayout";
+import { GALLERY_CARD_MIN_WIDTH } from "@/components/dashboard/cv-gallery/CVGalleryGroup";
+import TemplateCard, { isCurriTemplate, templatePath } from "@/components/dashboard/templates/TemplateCard";
+import { useTemplates } from "@/hooks/useTemplates";
+import { useTemplateActions } from "@/hooks/useTemplateActions";
+import type { Template } from "@/types/style.types";
+
+type OwnerFilter = "all" | "yours" | "curri";
+
+const OWNER_OPTIONS: { value: OwnerFilter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "yours", label: "Yours" },
+  { value: "curri", label: "Curri" },
+];
+
+/** Spans every column of the collection's grid (a message, the skeletons). */
+const fullRowSx = { gridColumn: "1 / -1", minWidth: 0 } as const;
+
+const plural = (count: number) => `${count} ${count === 1 ? "template" : "templates"}`;
 
 /**
- * CVTemplatesView - The orchestrator component for template preview
+ * CVTemplatesView Component
  *
- * This view is responsible for:
- * - Reading the template ID from the URL parameter
- * - Providing the TemplatePreviewProvider context
- * - Rendering the live template preview
- * - Handling empty states when no template is selected
- *
- * The actual template selection happens in the Templates panel,
- * this view only focuses on displaying the preview.
+ * The Templates page (`CollectionLayout`): every template the user can use,
+ * Curri's and their own, as cards (`TemplateCard`), with a search and an
+ * owner filter. A card opens the template workspace.
  */
 const CVTemplatesView: React.FC = () => {
-  const theme = useTheme();
-  const params = useParams();
   const router = useRouter();
-  const [urlTemplateId, setUrlTemplateId] = useState<string | null>(null);
+  const { templates, isLoading, error, mutate } = useTemplates();
+  const { duplicateTemplate, deleteTemplate } = useTemplateActions();
+  const [query, setQuery] = useState("");
+  const [owner, setOwner] = useState<OwnerFilter>("all");
 
-  // Extract template ID from URL parameters
-  useEffect(() => {
-    const templateId = params.id as string;
-    if (templateId) {
-      setUrlTemplateId(templateId);
+  const shown = useMemo(() => {
+    const search = query.trim().toLowerCase();
+    return templates.filter(
+      (template) =>
+        (owner === "all" || (owner === "curri") === isCurriTemplate(template)) &&
+        (!search ||
+          template.name.toLowerCase().includes(search) ||
+          Boolean(template.description?.toLowerCase().includes(search)))
+    );
+  }, [templates, query, owner]);
+
+  const filtered = query.trim() !== "" || owner !== "all";
+  // A failed refresh keeps the templates already loaded.
+  const failed = Boolean(error) && templates.length === 0;
+
+  // The actions report their own failures in a snackbar.
+  const handleDuplicate = (templateId: string) => void duplicateTemplate(templateId).catch(() => undefined);
+  const handleDelete = (template: Template) => void deleteTemplate(template.id, template).catch(() => undefined);
+
+  const renderContent = () => {
+    if (isLoading) {
+      return Array.from({ length: 8 }, (_, i) => (
+        <Box
+          key={i}
+          aria-hidden
+          sx={(theme) => ({
+            border: 1,
+            borderColor: "divider",
+            borderRadius: `${theme.tokens.radius.lg}px`,
+            overflow: "hidden",
+          })}
+        >
+          <Skeleton variant="rectangular" height={210} />
+          <Box sx={{ p: 1.5 }}>
+            <Skeleton variant="text" width="70%" />
+            <Skeleton variant="text" width="30%" />
+          </Box>
+        </Box>
+      ));
     }
-  }, [params.id]);
-
-  // Use URL template ID as the primary source
-  const templateId = urlTemplateId;
-
-  // Only fetch template data if we're not in the process of deleting a template
-  const { isDeletingTemplate } = useTemplateViewStore();
-  const shouldFetchTemplate = templateId && !isDeletingTemplate;
-  const { template, isLoading, error } = useTemplateData(
-    shouldFetchTemplate ? templateId : null
-  );
-  const { styles: allStyles } = useTemplateStyles();
+    if (failed) {
+      return (
+        <Alert
+          severity="error"
+          sx={fullRowSx}
+          action={
+            <Button color="inherit" size="small" onClick={() => mutate()} sx={{ fontWeight: 600 }}>
+              Retry
+            </Button>
+          }
+        >
+          Failed to load templates. Please try again.
+        </Alert>
+      );
+    }
+    if (shown.length === 0) {
+      return (
+        <Box sx={fullRowSx}>
+          <EmptyState
+            icon={<TemplatesIcon />}
+            title="No templates found"
+            description={filtered ? "Try adjusting your search or filters." : "No templates available."}
+            action={
+              filtered
+                ? {
+                    label: "Clear filters",
+                    onClick: () => {
+                      setQuery("");
+                      setOwner("all");
+                    },
+                  }
+                : undefined
+            }
+          />
+        </Box>
+      );
+    }
+    return shown.map((template) => (
+      <TemplateCard
+        key={template.id}
+        template={template}
+        onOpen={(templateId) => router.push(templatePath(templateId))}
+        onDuplicate={handleDuplicate}
+        onDelete={handleDelete}
+      />
+    ));
+  };
 
   return (
-    <Box
-      component="main"
-      sx={{ display: "flex", flexDirection: "column", flexGrow: 1 }}
-    >
-      {template && (
-        <Paper
-          elevation={0}
-          sx={{
-            p: 1,
-            py: 1.25,
-            borderBottom: `1px solid ${theme.palette.divider}`,
-            backgroundColor: theme.palette.background.paper,
-            borderRadius: 0,
-          }}
-        >
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
+    <Box sx={{ height: "100%", overflow: "auto", bgcolor: "background.default" }}>
+      <CollectionLayout
+        minCardWidth={GALLERY_CARD_MIN_WIDTH}
+        header={
+          <PageHeader
+            title="Templates"
+            description={
+              !isLoading &&
+              !failed &&
+              (shown.length === templates.length
+                ? plural(templates.length)
+                : `Showing ${shown.length} of ${plural(templates.length)}`)
+            }
+          />
+        }
+        toolbar={
+          <Toolbar
+            search={{ value: query, onChange: setQuery, placeholder: "Search templates", label: "Search templates" }}
+            filters={{
+              label: "Owner",
+              options: OWNER_OPTIONS,
+              value: owner,
+              onChange: (value) => setOwner(value as OwnerFilter),
             }}
-          >
-            <Typography variant="h5" sx={{ fontWeight: 600 }}>
-              {template.name}
-            </Typography>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-              {template.is_public && (
-                <Chip
-                  label="Public"
-                  size="small"
-                  color="primary"
-                  variant="outlined"
-                />
-              )}
-              {allStyles &&
-              template.styleIds &&
-              template.styleIds.length > 0 ? (
-                // Find the styles that match the template's styleIds
-                allStyles
-                  .filter((style) => template.styleIds?.includes(style.id))
-                  .map((style) => (
-                    <Chip
-                      key={style.id}
-                      label={style.name}
-                      size="small"
-                      variant="outlined"
-                    />
-                  ))
-              ) : (
-                // Fallback to showing count if we can't load individual styles
-                <Chip
-                  label={`${template.styleIds?.length || 0} styles`}
-                  size="small"
-                  variant="outlined"
-                />
-              )}
-            </Box>
-          </Box>
-        </Paper>
-      )}
-
-      {isLoading ? (
-        <Box
-          sx={{
-            display: "flex",
-            justifyContent: "center",
-            alignItems: "center",
-            height: "50vh",
-          }}
-        >
-          <CircularProgress />
-          <Typography variant="body1" sx={{ ml: 2 }}>
-            Loading template...
-          </Typography>
-        </Box>
-      ) : error ? (
-        // Error state when template fails to load (e.g., deleted template)
-        <Box
-          sx={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            height: "100%",
-            gap: 3,
-            p: 3,
-          }}
-        >
-          <Box
-            sx={{
-              width: 120,
-              height: 120,
-              borderRadius: 2,
-              backgroundColor: "grey.100",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Typography variant="h4" color="text.disabled">
-              ❌
-            </Typography>
-          </Box>
-
-          <Box textAlign="center" maxWidth={400}>
-            <Typography variant="h6" color="text.secondary" gutterBottom>
-              Template Not Found
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              The template you&apos;re looking for doesn&apos;t exist or may
-              have been deleted.
-            </Typography>
-          </Box>
-
-          <Alert severity="warning" sx={{ maxWidth: 500 }}>
-            <Typography variant="body2">
-              <strong>Template ID:</strong> {templateId}
-            </Typography>
-          </Alert>
-
-          <Button
-            variant="contained"
-            onClick={() => router.push("/dashboard/cv-templates")}
-            sx={{ mt: 2 }}
-          >
-            Back to Templates
-          </Button>
-        </Box>
-      ) : templateId ? (
-        // Wrap the template preview with the provider for scoped state
-        <TemplatePreviewProvider
-          config={{
-            storeId: `template-preview-${templateId}`,
-            initialZoom: 1,
-            initialShowToolbar: true,
-          }}
-        >
-          <TemplatePreview templateId={templateId} showLoading={true} />
-        </TemplatePreviewProvider>
-      ) : (
-        // Empty state when no template is selected
-        <Box
-          sx={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            height: "100%",
-            gap: 3,
-          }}
-        >
-          <Box
-            sx={{
-              width: 120,
-              height: 120,
-              borderRadius: 2,
-              backgroundColor: "grey.100",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Typography variant="h4" color="text.disabled">
-              📄
-            </Typography>
-          </Box>
-
-          <Box textAlign="center" maxWidth={400}>
-            <Typography variant="h6" color="text.secondary" gutterBottom>
-              No Template Selected
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Open the Templates panel and select a template to edit. The live
-              preview will appear here, updating in real-time as you make
-              changes.
-            </Typography>
-          </Box>
-
-          <Alert severity="info" sx={{ maxWidth: 500 }}>
-            <Typography variant="body2">
-              <strong>Getting Started:</strong> Click the Templates icon in the
-              panel strip to browse available templates, then click
-              &quot;Edit&quot; on any template to start editing.
-            </Typography>
-          </Alert>
-        </Box>
-      )}
+          />
+        }
+      >
+        {renderContent()}
+      </CollectionLayout>
     </Box>
   );
 };

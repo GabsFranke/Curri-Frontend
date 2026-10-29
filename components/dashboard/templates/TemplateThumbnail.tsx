@@ -38,6 +38,8 @@ interface TemplateThumbnailProps {
   onDelete?: (template: Template) => void;
   onApply?: (template: Template) => void;
   isActionEnabled?: boolean;
+  /** `image`: the preview alone, for a card that shows the name and actions itself (the Templates gallery). */
+  variant?: "card" | "image";
 }
 
 // Fixed dimensions for consistent layout
@@ -56,6 +58,7 @@ const arePropsEqual = (
     prevProps.showActions === nextProps.showActions &&
     prevProps.size === nextProps.size &&
     prevProps.isActionEnabled === nextProps.isActionEnabled &&
+    prevProps.variant === nextProps.variant &&
     prevProps.onSelect === nextProps.onSelect &&
     prevProps.onOpen === nextProps.onOpen &&
     prevProps.onDuplicate === nextProps.onDuplicate &&
@@ -76,6 +79,7 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
     onDelete,
     onApply,
     isActionEnabled = false,
+    variant = "card",
   }) => {
     const theme = useTheme();
     const [imageLoading, setImageLoading] = useState(true);
@@ -151,6 +155,82 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
       showSnackbar(`Added "${template.name}" to chat context`, "success");
     };
 
+    // The page preview: the image, a spinner while it loads, or a note when there is none.
+    const preview = (
+      <Box
+        sx={{
+          position: "relative",
+          width: "100%",
+          height: "100%",
+          overflow: "hidden",
+        }}
+      >
+        {hasPreviewImage && !imageError ? (
+          <>
+            {(imageLoading || isFetchingUrl) && (
+              <Box
+                sx={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  width: "100%",
+                  height: "100%",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  bgcolor: "grey.50",
+                  zIndex: 1,
+                }}
+              >
+                <CircularProgress size={24} />
+              </Box>
+            )}
+            <CardMedia
+              component="img"
+              image={previewImageUrl}
+              alt={`${template.name} template preview`}
+              onLoad={handleImageLoad}
+              onError={handleImageError}
+              loading="lazy"
+              sx={{
+                width: "100%",
+                height: "100%",
+                objectFit: "cover",
+                opacity: imageLoading ? 0 : 1,
+                // High-quality downscaling for 2x retina images
+                imageRendering: "auto", // Let browser use best algorithm
+                transition: "opacity 0.2s ease-in-out",
+                // Force hardware acceleration for smooth rendering
+                transform: "translateZ(0)",
+                willChange: "opacity",
+              }}
+            />
+          </>
+        ) : (
+          <Box
+            sx={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 1,
+              color: "text.disabled",
+              p: 2,
+              textAlign: "center",
+              height: "100%",
+            }}
+          >
+            <ImageIcon sx={{ fontSize: 40, opacity: 0.3 }} />
+            <Typography variant="caption" color="text.disabled">
+              {imageError ? "Preview unavailable" : "Generating preview..."}
+            </Typography>
+          </Box>
+        )}
+      </Box>
+    );
+
+    if (variant === "image") return preview;
+
     return (
       <Card
         sx={{
@@ -180,77 +260,7 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
         }}
         onClick={handleSelect}
       >
-        {/* Template Preview Image */}
-        <Box
-          sx={{
-            position: "relative",
-            width: "100%",
-            height: "100%",
-            overflow: "hidden",
-          }}
-        >
-          {hasPreviewImage && !imageError ? (
-            <>
-              {(imageLoading || isFetchingUrl) && (
-                <Box
-                  sx={{
-                    position: "absolute",
-                    top: 0,
-                    left: 0,
-                    width: "100%",
-                    height: "100%",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    bgcolor: "grey.50",
-                    zIndex: 1,
-                  }}
-                >
-                  <CircularProgress size={24} />
-                </Box>
-              )}
-              <CardMedia
-                component="img"
-                image={previewImageUrl}
-                alt={`${template.name} template preview`}
-                onLoad={handleImageLoad}
-                onError={handleImageError}
-                loading="lazy"
-                sx={{
-                  width: "100%",
-                  height: "100%",
-                  objectFit: "cover",
-                  opacity: imageLoading ? 0 : 1,
-                  // High-quality downscaling for 2x retina images
-                  imageRendering: "auto", // Let browser use best algorithm
-                  transition: "opacity 0.2s ease-in-out",
-                  // Force hardware acceleration for smooth rendering
-                  transform: "translateZ(0)",
-                  willChange: "opacity",
-                }}
-              />
-            </>
-          ) : (
-            <Box
-              sx={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 1,
-                color: "text.disabled",
-                p: 2,
-                textAlign: "center",
-                height: "100%",
-              }}
-            >
-              <ImageIcon sx={{ fontSize: 40, opacity: 0.3 }} />
-              <Typography variant="caption" color="text.disabled">
-                {imageError ? "Preview unavailable" : "Generating preview..."}
-              </Typography>
-            </Box>
-          )}
-        </Box>
+        {preview}
 
         {/* Template Info Overlay - Slides up on hover */}
         <Box

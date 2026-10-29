@@ -26,6 +26,4 @@ export type { LivePreviewProps, PreviewContent } from "../preview/LivePreview";
 // Re-export preview types from preview module
 export type { ZoomLevel } from "../preview";
 
-export type { TemplatePreviewProps } from "../templates/TemplatePreview";
-
 export { DEFAULT_STYLE_VARIABLES } from "@/types/style.types";
