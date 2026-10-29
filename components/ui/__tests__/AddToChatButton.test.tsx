@@ -12,8 +12,9 @@ jest.mock("@/store/uiStore", () => ({
   useUiStore: (selector: (state: unknown) => unknown) => selector({ setChatDrawerOpen: mockSetChatDrawerOpen }),
 }));
 
-const mockAddToContext = jest.fn();
+const mockAddToContext = jest.fn(() => true);
 jest.mock("@/store/chatContextStore", () => ({
+  MAX_CONTEXT_ITEMS: 20,
   useChatContextStore: (selector: (state: unknown) => unknown) => selector({ addToContext: mockAddToContext }),
 }));
 
@@ -50,6 +51,17 @@ describe("AddToChatButton", () => {
       'Added "Junior Frontend Engineer at Bloom Health Tech" to chat context',
       "success"
     );
+  });
+
+  it("says so when the chat already holds 20 items", () => {
+    mockShowSnackbar.mockClear();
+    mockAddToContext.mockReturnValueOnce(false);
+    renderUi(<AddToChatButton item={ITEM} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Add to chat" }));
+
+    expect(mockShowSnackbar).toHaveBeenCalledWith("The chat holds up to 20 items. Remove one to add another.", "warning");
+    expect(mockShowSnackbar).not.toHaveBeenCalledWith(expect.stringContaining("Added"), "success");
   });
 
   it("does not open the card it sits on", () => {

@@ -4,7 +4,7 @@ import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import AddCommentOutlinedIcon from "@mui/icons-material/AddCommentOutlined";
 import { useSnackbar } from "@/hooks/useSnackbar";
-import { useChatContextStore, type ChatContextInput } from "@/store/chatContextStore";
+import { MAX_CONTEXT_ITEMS, useChatContextStore, type ChatContextInput } from "@/store/chatContextStore";
 import { useUiStore } from "@/store/uiStore";
 
 export interface AddToChatButtonProps {
@@ -15,15 +15,19 @@ export interface AddToChatButtonProps {
   label?: string;
 }
 
-/** What Add to chat does, for a menu item too: makes the entity the chat's context, opens the chat, says so. */
+/** What Add to chat does, for a menu item too: makes the entity the chat's context, opens the chat, says so (or that the chat is full). */
 export function useAddToChat() {
   const addToContext = useChatContextStore((state) => state.addToContext);
   const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
   const { showSnackbar } = useSnackbar();
   return (item: ChatContextInput) => {
-    addToContext(item);
+    const added = addToContext(item);
     setChatDrawerOpen(true);
-    showSnackbar(`Added "${item.label}" to chat context`, "success");
+    if (added) {
+      showSnackbar(`Added "${item.label}" to chat context`, "success");
+    } else {
+      showSnackbar(`The chat holds up to ${MAX_CONTEXT_ITEMS} items. Remove one to add another.`, "warning");
+    }
   };
 }
 

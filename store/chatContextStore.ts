@@ -17,6 +17,9 @@ export interface ChatContextItem {
 /** A context item before it is added; the store stamps the time. */
 export type ChatContextInput = Omit<ChatContextItem, "timestamp">;
 
+/** The most items one message carries (the backend takes 20 too). */
+export const MAX_CONTEXT_ITEMS = 20;
+
 /** What the chat calls each context type, on its chips and under a sent message. */
 export const CONTEXT_TYPE_LABELS: Record<ChatContextItem["type"], string> = {
   cv: "CV",
@@ -72,22 +75,26 @@ export interface ChatContextState {
   pendingMessage: string | null;
 
   // Actions
-  /** Any entity (Add to chat buttons build the item themselves). The same id again replaces it, as the latest item. */
-  addToContext: (item: ChatContextInput) => void;
-  addCvToContext: (cv: CvMetadata) => void;
+  /**
+   * Any entity (Add to chat buttons build the item themselves). The same id
+   * again replaces it, as the latest item. Returns false, adding nothing,
+   * when a new item would go past MAX_CONTEXT_ITEMS; so do the add* calls.
+   */
+  addToContext: (item: ChatContextInput) => boolean;
+  addCvToContext: (cv: CvMetadata) => boolean;
   addTemplateToContext: (template: {
     id: string;
     name: string;
     description?: string;
-  }) => void;
+  }) => boolean;
   addJobToContext: (jobData: {
     jobTitle?: string;
     companyName?: string;
     jobDescription: string;
     jobPostUrl?: string;
-  }) => void;
+  }) => boolean;
   /** One line of a CV, for the CV workspace's Add to chat on a line. It sits next to its CV, never replacing it. */
-  addLineToContext: (line: { cvId: string; cvName: string; lineText: string }) => void;
+  addLineToContext: (line: { cvId: string; cvName: string; lineText: string }) => boolean;
   /** Takes one item out. */
   removeFromContext: (id: string) => void;
   /** Puts `item` where the item `id` is, when that item is in the list (a template replaced by its copy). */
@@ -117,8 +124,11 @@ const withItems = (items: ChatContextItem[]) => ({
  */
 export const useChatContextStore = create<ChatContextState>((set, get) => {
   const add = (item: ChatContextInput) => {
+    const rest = get().items.filter((existing) => existing.id !== item.id);
+    if (rest.length >= MAX_CONTEXT_ITEMS) return false;
     const stamped: ChatContextItem = { ...item, timestamp: Date.now() };
-    set(withItems([...get().items.filter((existing) => existing.id !== item.id), stamped]));
+    set(withItems([...rest, stamped]));
+    return true;
   };
 
   return {
@@ -130,7 +140,7 @@ export const useChatContextStore = create<ChatContextState>((set, get) => {
     addToContext: add,
 
     addCvToContext: (cv: CvMetadata) => {
-      add({
+      return add({
         id: `cv-${cv.id}`,
         type: "cv",
         data: {
@@ -148,12 +158,12 @@ export const useChatContextStore = create<ChatContextState>((set, get) => {
     },
 
     addTemplateToContext: (template) => {
-      add(templateChatItem(template));
+      return add(templateChatItem(template));
     },
 
     addJobToContext: (jobData) => {
       const key = jobData.jobPostUrl || [jobData.jobTitle, jobData.companyName, jobData.jobDescription].join("|");
-      add({
+      return add({
         id: `job-${textKey(key)}`,
         type: "job",
         data: jobData,
@@ -162,7 +172,7 @@ export const useChatContextStore = create<ChatContextState>((set, get) => {
     },
 
     addLineToContext: ({ cvId, cvName, lineText }) => {
-      add({
+      return add({
         id: `line-${cvId}-${textKey(lineText)}`,
         type: "line",
         // `type` tells the agent this is one line, not the whole CV.

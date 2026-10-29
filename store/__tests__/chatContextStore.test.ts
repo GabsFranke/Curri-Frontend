@@ -1,5 +1,5 @@
 import { renderHook, act } from "@testing-library/react";
-import { templateChatItem, toInvokeContext, useChatContextStore } from "../chatContextStore";
+import { MAX_CONTEXT_ITEMS, templateChatItem, toInvokeContext, useChatContextStore } from "../chatContextStore";
 import {
   CvMetadata,
   CvStatus,
@@ -99,6 +99,43 @@ describe("chatContextStore", () => {
         data: { section: "experience", itemId: "exp-1" },
       });
       expect(typeof result.current.activeContext?.timestamp).toBe("number");
+    });
+  });
+
+  describe("the cap", () => {
+    const job = (n: number) => ({ id: `job-${n}`, type: "job" as const, label: `Job ${n}`, data: { jobDescription: `Job ${n}` } });
+
+    it("holds 20 items, and a new one past them adds nothing and returns false", () => {
+      expect(MAX_CONTEXT_ITEMS).toBe(20);
+      const store = useChatContextStore.getState();
+      act(() => {
+        for (let n = 1; n <= 20; n++) expect(store.addToContext(job(n))).toBe(true);
+      });
+
+      let added = true;
+      act(() => {
+        added = useChatContextStore.getState().addJobToContext({ jobTitle: "Designer", jobDescription: "Design things." });
+      });
+
+      expect(added).toBe(false);
+      expect(useChatContextStore.getState().items).toHaveLength(20);
+      expect(useChatContextStore.getState().activeContext?.id).toBe("job-20");
+    });
+
+    it("still moves an item already in a full list to the end", () => {
+      act(() => {
+        for (let n = 1; n <= 20; n++) useChatContextStore.getState().addToContext(job(n));
+      });
+
+      let added = false;
+      act(() => {
+        added = useChatContextStore.getState().addToContext(job(3));
+      });
+
+      expect(added).toBe(true);
+      const ids = useChatContextStore.getState().items.map((item) => item.id);
+      expect(ids).toHaveLength(20);
+      expect(ids[19]).toBe("job-3");
     });
   });
 
