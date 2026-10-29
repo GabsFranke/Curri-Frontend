@@ -35,9 +35,9 @@ interface CategoryConfig {
 }
 
 const CATEGORIES: CategoryConfig[] = [
-  { id: "light", label: "LIGHT THEMES" },
-  { id: "dark", label: "DARK THEMES" },
-  { id: "accessible", label: "ACCESSIBLE THEMES" },
+  { id: "light", label: "Light themes" },
+  { id: "dark", label: "Dark themes" },
+  { id: "accessible", label: "Accessible themes" },
 ];
 
 /** A theme's page background, main colour and tint (the tint shown on that background). */
@@ -60,7 +60,8 @@ const ColorPalette: React.FC<{
           borderRadius: "50%",
           backgroundColor: circle.color,
           backgroundImage: circle.image,
-          border: "2px solid white",
+          border: 2,
+          borderColor: "background.paper",
           position: "absolute",
           left: circle.left,
           zIndex: circle.zIndex,
@@ -93,8 +94,7 @@ const ThemeCategorySection: React.FC<{
         <Typography
           variant="caption"
           color="text.secondary"
-          fontWeight={600}
-          fontSize="0.7rem"
+          sx={(theme) => ({ fontFamily: theme.tokens.font.mono, letterSpacing: "0.1em", textTransform: "uppercase" })}
         >
           {category.label}
         </Typography>
@@ -102,7 +102,7 @@ const ThemeCategorySection: React.FC<{
           fontSize="small"
           sx={{
             transform: isExpanded ? "rotate(180deg)" : "rotate(0deg)",
-            transition: "transform 0.2s",
+            transition: (theme) => `transform ${theme.tokens.motion.base}ms ${theme.tokens.motion.easing}`,
           }}
         />
       </MenuItem>
@@ -123,8 +123,8 @@ const ThemeCategorySection: React.FC<{
               primary={themeConfig.metadata.name}
               slotProps={{
                 primary: {
+                  variant: "body2",
                   fontWeight: 500,
-                  fontSize: "0.875rem",
                 },
               }}
               sx={{ mr: 2 }}
@@ -207,13 +207,17 @@ const ThemeSelector: React.FC<ThemeSelectorProps> = ({ sx }) => {
         sx={{ zIndex: 1300 }}
       >
         <Paper
-          sx={{
+          sx={(theme) => ({
             width: 280,
             overflow: "auto",
             mt: 0.5,
             display: "flex",
             flexDirection: "column",
-          }}
+            borderRadius: `${theme.tokens.radius.lg}px`,
+            border: 1,
+            borderColor: "divider",
+            boxShadow: theme.tokens.shadow.md,
+          })}
         >
           <ClickAwayListener onClickAway={handleClose}>
             <MenuList
