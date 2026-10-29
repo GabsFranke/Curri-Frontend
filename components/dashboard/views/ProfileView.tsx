@@ -118,7 +118,8 @@ const ProfileView: React.FC = () => {
   }
 
   return (
-    <Box sx={{ height: "100%", overflow: "auto" }}>
+    // Positioned, so absolutely placed descendants (screen reader text in suggestions) scroll and clip with the page.
+    <Box sx={{ height: "100%", overflow: "auto", position: "relative" }}>
       <DocumentLayout
         header={
           <PageHeader

@@ -81,6 +81,14 @@ const savedData = (section: ReturnType<typeof makeSection>) => section.save.mock
 
 const openMenu = () => fireEvent.click(screen.getByRole("button", { name: "More for Frontend Developer, Bloom Health" }));
 
+/** Deletes a highlight through its menu and the inline confirm. */
+const deleteHighlight = (label: string) => {
+  fireEvent.click(screen.getByRole("button", { name: `More for ${label}` }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+  expect(screen.getByText("Delete this highlight?")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+};
+
 beforeEach(() => {
   useChatContextStore.getState().reset();
   useChatSessionStore.setState({ focusedSessionId: "session-1" });
@@ -114,7 +122,7 @@ describe("ProfileEntry", () => {
   it("renumbers the evidence when a highlight is deleted", async () => {
     const section = renderEntry(entryWith());
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete Highlight 1" }));
+    deleteHighlight("Highlight 1");
 
     await waitFor(() => expect(section.save).toHaveBeenCalled());
     expect(savedData(section)).toEqual({
@@ -133,7 +141,9 @@ describe("ProfileEntry", () => {
   it("keeps each highlight's evidence with it when a highlight moves", async () => {
     const section = renderEntry(entryWith());
 
-    fireEvent.click(screen.getByRole("button", { name: "Move Highlight 3 up" }));
+    fireEvent.click(screen.getByRole("button", { name: "More for Highlight 3" }));
+    expect(screen.getByRole("menuitem", { name: "Move down" })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Move up" }));
 
     await waitFor(() => expect(section.save).toHaveBeenCalled());
     const data = savedData(section);
@@ -176,7 +186,7 @@ describe("ProfileEntry", () => {
     section.save.mockRejectedValue(new Error("Invalid metadata. metadata.evidence.0.metric: String must contain at least 1 character(s)"));
     renderEntry(entryWith(), section);
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete Highlight 1" }));
+    deleteHighlight("Highlight 1");
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Invalid metadata. metadata.evidence.0.metric");
   });

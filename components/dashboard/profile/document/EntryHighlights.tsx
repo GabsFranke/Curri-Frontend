@@ -3,12 +3,10 @@
 import { useState } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import IconButton from "@mui/material/IconButton";
-import Tooltip from "@mui/material/Tooltip";
 import AddIcon from "@mui/icons-material/Add";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import EntityMenu from "@/components/ui/EntityMenu";
 import InlineEditable from "@/components/ui/InlineEditable";
 import InlineAdd from "./InlineAdd";
 import EvidenceChips from "./EvidenceChips";
@@ -44,8 +42,8 @@ const move = <T,>(list: T[], from: number, to: number): T[] => {
 
 /**
  * An entry's highlights as bullets, each edited in place, with the evidence
- * chips under it. Move up, Move down and Delete sit beside each highlight;
- * "Add a highlight" adds one at the end.
+ * chips under it. Each highlight's menu moves it up or down and deletes it
+ * (with the inline confirm); "Add a highlight" adds one at the end.
  */
 export default function EntryHighlights({ highlights, evidence, showEvidence, onChange, disabled = false }: EntryHighlightsProps) {
   const [adding, setAdding] = useState(false);
@@ -101,36 +99,24 @@ export default function EntryHighlights({ highlights, evidence, showEvidence, on
                   <Box
                     className="highlight-actions"
                     sx={(theme) => ({
-                      display: "flex",
                       transition: `opacity ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
                       "@media (hover: none)": { opacity: 1 },
                     })}
                   >
-                    <Tooltip title="Move up">
-                      <span>
-                        <IconButton size="small" aria-label={`Move ${label} up`} disabled={index === 0} onClick={() => moveTo(index, index - 1)} sx={{ color: "text.secondary" }}>
-                          <ArrowUpwardIcon fontSize="inherit" />
-                        </IconButton>
-                      </span>
-                    </Tooltip>
-                    <Tooltip title="Move down">
-                      <span>
-                        <IconButton
-                          size="small"
-                          aria-label={`Move ${label} down`}
-                          disabled={index === highlights.length - 1}
-                          onClick={() => moveTo(index, index + 1)}
-                          sx={{ color: "text.secondary" }}
-                        >
-                          <ArrowDownwardIcon fontSize="inherit" />
-                        </IconButton>
-                      </span>
-                    </Tooltip>
-                    <Tooltip title="Delete">
-                      <IconButton size="small" aria-label={`Delete ${label}`} onClick={() => remove(index)} sx={{ color: "text.secondary" }}>
-                        <DeleteOutlineIcon fontSize="inherit" />
-                      </IconButton>
-                    </Tooltip>
+                    <EntityMenu
+                      entityName="highlight"
+                      label={`More for ${label}`}
+                      actions={[
+                        { label: "Move up", icon: <ArrowUpwardIcon fontSize="small" />, onClick: () => moveTo(index, index - 1), disabled: index === 0 },
+                        {
+                          label: "Move down",
+                          icon: <ArrowDownwardIcon fontSize="small" />,
+                          onClick: () => moveTo(index, index + 1),
+                          disabled: index === highlights.length - 1,
+                        },
+                      ]}
+                      onDelete={() => remove(index)}
+                    />
                   </Box>
                 )}
               </Box>

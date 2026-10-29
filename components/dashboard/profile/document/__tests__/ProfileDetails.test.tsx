@@ -42,7 +42,7 @@ const mockEntry: ProfileEntryState = {
 
 const mockSave = jest.fn();
 jest.mock("../useProfileSection", () => ({
-  useProfileSection: () => ({ entries: [mockEntry], save: mockSave, isLoading: false }),
+  useProfileSection: () => ({ entries: [mockEntry], save: mockSave, isLoading: false, error: undefined }),
 }));
 
 const renderDetails = (onCount = jest.fn()) => {

@@ -161,7 +161,10 @@ export default function ProfileSection({ sectionType, schema, id, addLabel, hide
           }}
         />
       ) : !isList ? (
-        <ProfileEntry schema={schema} sectionType={sectionType} entry={entries[0] ?? null} section={section} />
+        // Nothing to edit when the section did not load: an edit would create a second item.
+        !(error && entries.length === 0) && (
+          <ProfileEntry schema={schema} sectionType={sectionType} entry={entries[0] ?? null} section={section} />
+        )
       ) : entries.length === 0 ? (
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, typography: "body2", color: "text.secondary", px: 1.75 }}>
           None yet.

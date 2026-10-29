@@ -66,7 +66,7 @@ export default function ProfileDetails({ sectionType, id, onCount }: ProfileDeta
         addLabel="Add a detail"
         keyMaxLength={METADATA_LIMITS.detailKeyLength}
         valueMaxLength={METADATA_LIMITS.detailValueLength}
-        disabled={readOnly || section.isLoading}
+        disabled={readOnly || section.isLoading || Boolean(section.error && !entry)}
       />
     </Box>
   );

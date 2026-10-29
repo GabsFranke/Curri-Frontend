@@ -519,7 +519,7 @@ export const SkillsTableView: React.FC<SkillsTableViewProps> = ({
           )}
           <Button
             size="small"
-            variant="contained"
+            variant="outlined"
             startIcon={<AddIcon />}
             onClick={() => setQuickAddOpen(true)}
           >

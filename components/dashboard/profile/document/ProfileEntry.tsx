@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
 import Typography from "@mui/material/Typography";
@@ -199,24 +199,35 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
     );
   };
 
+  const isEmpty = (field: FieldDefinition) => fieldText(field, data[field.key]).trim() === "";
+
   // Start and end dates read as one span: "Aug 2023 to Present".
   const start = layout.meta.find((field) => field.key === "start_date");
   const end = layout.meta.find((field) => field.key === "end_date");
-  const metaItems: ReactNode[] = [];
+  const metaItems: { key: string; node: ReactNode; empty: boolean }[] = [];
   for (const field of layout.meta) {
     if (field === end && start) continue;
     if (field === start && end) {
-      metaItems.push(
-        <Box component="span" key="dates" sx={{ display: "inline-flex", alignItems: "baseline", gap: 0.5 }}>
-          {dateField(start)}
-          <span>to</span>
-          {dateField(end)}
-        </Box>
-      );
+      metaItems.push({
+        key: "dates",
+        empty: isEmpty(start) && isEmpty(end),
+        node: (
+          <Box component="span" sx={{ display: "inline-flex", alignItems: "baseline", gap: 0.5 }}>
+            {dateField(start)}
+            <span>to</span>
+            {dateField(end)}
+          </Box>
+        ),
+      });
       continue;
     }
-    metaItems.push(<Fragment key={field.key}>{metaItem(field)}</Fragment>);
+    metaItems.push({ key: field.key, empty: isEmpty(field), node: metaItem(field) });
   }
+  // Empty fields go last, so the separators stay right when they are hidden.
+  metaItems.sort((a, b) => Number(a.empty) - Number(b.empty));
+
+  // An entry with no name (Skills Summary) leads with its first paragraph, beside the actions.
+  const leadField = !layout.title && !layout.subtitle && metaItems.length === 0 && !proposed ? layout.body[0] : undefined;
 
   const highlights = layout.highlights && Array.isArray(data[layout.highlights.key]) ? (data[layout.highlights.key] as string[]) : [];
   const links = layout.links && Array.isArray(data[layout.links.key]) ? (data[layout.links.key] as KeyValueRow[]) : [];
@@ -241,12 +252,16 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
         "& .entry-actions": { opacity: 0 },
         "&:hover .entry-actions, &:focus-within .entry-actions": { opacity: 1 },
         "@media (hover: none)": { "& .entry-actions": { opacity: 1 } },
+        // A list entry shows its empty fields (as their names, to click and fill) only while pointed at or edited.
+        ...(schema.type === "list" && {
+          "@media (hover: hover)": { "&:not(:hover):not(:focus-within) .entry-empty": { display: "none" } },
+        }),
       })}
     >
       <Box sx={{ display: "flex", gap: 1.5, alignItems: "flex-start" }}>
         <Box sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 0.25 }}>
           {(layout.title || layout.subtitle) && (
-            <Box data-entry-title sx={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: isAbout ? 1 : 0.5 }}>
+            <Box data-entry-title sx={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: isAbout ? 1 : 0 }}>
               {proposed ? (
                 <Typography variant={isAbout ? "h3" : "h6"} component="span">
                   {label}
@@ -255,7 +270,7 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
                 <>
                   {layout.title && textField(layout.title, isAbout ? "h3" : "h6")}
                   {layout.title && layout.subtitle && !isAbout && (
-                    <Typography component="span" variant="body1" aria-hidden>
+                    <Typography component="span" variant="body1" aria-hidden sx={{ mr: 0.5 }}>
                       ,
                     </Typography>
                   )}
@@ -263,11 +278,6 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
                 </>
               )}
             </Box>
-          )}
-          {!layout.title && (
-            <Typography variant="body2" color="text.secondary">
-              {schema.title}
-            </Typography>
           )}
           {!proposed && metaItems.length > 0 && (
             <Box
@@ -282,13 +292,19 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
                 "& > :not(:first-of-type)::before": { content: '"·"', mr: 0.75 },
               }}
             >
-              {metaItems.map((item, index) => (
-                <Box component="span" key={index} sx={{ display: "inline-flex", alignItems: "baseline", minWidth: 0 }}>
-                  {item}
+              {metaItems.map((item) => (
+                <Box
+                  component="span"
+                  key={item.key}
+                  className={item.empty ? "entry-empty" : undefined}
+                  sx={{ display: "inline-flex", alignItems: "baseline", minWidth: 0 }}
+                >
+                  {item.node}
                 </Box>
               ))}
             </Box>
           )}
+          {leadField && textField(leadField, "body2", true)}
         </Box>
         {(entry || isAbout) && (
           <Box
@@ -344,9 +360,13 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
 
       {!proposed && (
         <>
-          {layout.body.map((field) => (
-            <Box key={field.key}>{textField(field, "body2", true)}</Box>
-          ))}
+          {layout.body
+            .filter((field) => field !== leadField)
+            .map((field) => (
+              <Box key={field.key} className={isEmpty(field) ? "entry-empty" : undefined}>
+                {textField(field, "body2", true)}
+              </Box>
+            ))}
           {layout.highlights && (
             <EntryHighlights
               key={`highlights-${resetKey}`}
