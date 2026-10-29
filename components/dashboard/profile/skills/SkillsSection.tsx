@@ -1,26 +1,28 @@
-/**
- * SkillsSection Component
- * 
- * Main wrapper for the Skills section with table view, compare view, and quick add.
- * Integrates with the existing versioning system and DynamicSection pattern.
- * 
- * Note: This component receives data from parent DynamicSection via props
- * to avoid duplicate fetching and ensure consistent state.
- */
+"use client";
 
-import React, { useState, useCallback } from 'react';
-import { Box, CircularProgress, Paper, Stack, Typography, Button, alpha, useTheme } from '@mui/material';
-import { CheckCircle as CheckCircleIcon, Cancel as CancelIcon } from '@mui/icons-material';
-import { SkillsTableView } from './SkillsTableView';
-import { SkillsCompareView } from './SkillsCompareView';
-import { useVersionStore } from '@/store/versionStore';
-import { useSnackbar } from '@/hooks/useSnackbar';
-import type { ProfileItem } from '@/types/profile-schema.types';
-import type { SkillItem } from '@/config/schemas/skills.schema';
-import * as versionApi from '@/lib/api/version';
-import logger from '@/lib/logger';
-
-type ViewMode = 'table' | 'compare';
+import { useMemo, useRef, useState } from "react";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import ButtonBase from "@mui/material/ButtonBase";
+import IconButton from "@mui/material/IconButton";
+import Tooltip from "@mui/material/Tooltip";
+import Typography from "@mui/material/Typography";
+import type { Theme } from "@mui/material/styles";
+import AddIcon from "@mui/icons-material/Add";
+import CloseIcon from "@mui/icons-material/Close";
+import InlineConfirm from "@/components/ui/InlineConfirm";
+import InlineEditable from "@/components/ui/InlineEditable";
+import Suggestion from "@/components/ui/Suggestion";
+import Toolbar from "@/components/ui/Toolbar";
+import { skillsSchema, type SkillItem } from "@/config/schemas/skills.schema";
+import * as versionApi from "@/lib/api/version";
+import { validateField } from "@/lib/validation/fieldDefinitionToZod";
+import { useVersionStore } from "@/store/versionStore";
+import type { FieldDefinition, ProfileItem } from "@/types/profile-schema.types";
+import InlineAdd from "../document/InlineAdd";
+import InlineError from "../document/InlineError";
+import OptionMenu, { type OptionMenuOption } from "./OptionMenu";
+import SkillRow from "./SkillRow";
 
 export interface SkillsSectionProps {
   /** Active skill items */
@@ -35,429 +37,556 @@ export interface SkillsSectionProps {
   onRevalidate: () => Promise<void>;
 }
 
-export const SkillsSection: React.FC<SkillsSectionProps> = ({
-  activeItems,
-  draftItems,
-  isLoading,
-  error,
-  onRevalidate,
-}) => {
-  const theme = useTheme();
-  const [viewMode, setViewMode] = useState<ViewMode>('table');
+type Skill = ProfileItem<SkillItem>;
 
-  const { showSnackbar } = useSnackbar();
+/** One skill: its current version and Curri's pending versions of it. */
+interface SkillEntry {
+  canonicalId: string;
+  active: Skill | null;
+  drafts: Skill[];
+}
 
-  // Version store actions
+/** The skills of one category ("" for none) and Curri's suggestions for them. */
+interface SkillGroup {
+  category: string;
+  rows: SkillEntry[];
+  suggestions: { entry: SkillEntry; draft: Skill }[];
+}
+
+// The section type the skill items were always saved under.
+const SECTION = "skills";
+const ALL = "all";
+/** From this many skills on, search and filters show above them. */
+const TOOLBAR_FROM = 10;
+const ADD_PLACEHOLDER = "TypeScript, React, Leadership, Docker";
+
+const fieldOf = (key: keyof SkillItem) => skillsSchema.fields.find((field) => field.key === key) as FieldDefinition;
+const NAME_FIELD = fieldOf("skill_name");
+const COMPARED_FIELDS = (["skill_name", "category", "proficiency"] as const).map(fieldOf);
+const optionValues = (key: keyof SkillItem) => (fieldOf(key).options ?? []).map((option) => option.value);
+
+const categoryOf = (data: SkillItem) => data.category?.trim() ?? "";
+const unique = (values: string[]) => Array.from(new Set(values.filter(Boolean)));
+const errorText = (err: unknown) => (err instanceof Error && err.message ? err.message : "Could not save. Please try again.");
+
+/** Names typed or pasted as one text: split on commas and lines, blanks and repeats (any case) left out. */
+function parseSkillNames(text: string): string[] {
+  const names = text.split(/[,\n]/).map((name) => name.trim()).filter(Boolean);
+  const seen = new Set<string>();
+  return names.filter((name) => {
+    const key = name.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** A skill as one line in a suggestion: "React · Advanced · Framework". */
+const skillText = (data: SkillItem) => [data.skill_name, data.proficiency, data.category].filter(Boolean).join(" · ");
+
+/** The fields a suggestion changes, by their names. */
+const changedFields = (before: SkillItem, after: SkillItem) =>
+  COMPARED_FIELDS.filter((field) => (before[field.key as keyof SkillItem] ?? "") !== (after[field.key as keyof SkillItem] ?? "")).map(
+    (field) => field.label
+  );
+
+const barSx = (tone: "neutral" | "curri") => (theme: Theme) => ({
+  display: "flex",
+  alignItems: "center",
+  gap: 1,
+  flexWrap: "wrap",
+  px: 1.5,
+  py: 0.75,
+  borderRadius: `${theme.tokens.radius.md}px`,
+  border: 1,
+  borderColor: tone === "curri" ? theme.palette.primary.line : "divider",
+  bgcolor: tone === "curri" ? theme.palette.primary.soft : "background.paper",
+  typography: "body2",
+});
+
+const addSx = (theme: Theme) => ({
+  alignSelf: "flex-start",
+  minHeight: 22,
+  px: 1,
+  borderRadius: `${theme.tokens.radius.pill}px`,
+  border: `1px dashed ${theme.palette.divider}`,
+  typography: "caption",
+  color: "text.secondary",
+  "&:hover": { color: "text.primary", borderColor: theme.palette.text.secondary },
+  "&.Mui-focusVisible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 1 },
+});
+
+/**
+ * The Skills section of the profile document: skills grouped by category,
+ * each edited in place (name, proficiency, category) and deleted from its
+ * menu with a confirm there. Skills are added inline, several at once
+ * separated by commas, and selected ones are recategorised or deleted
+ * from a bar (the delete confirmed under it). Curri's suggestions show as
+ * tracked changes in their category with Accept and Undo, and with several
+ * pending a bar accepts or undoes them all. A long list gets search and
+ * filters.
+ */
+export function SkillsSection({ activeItems, draftItems, error: loadError, onRevalidate }: SkillsSectionProps) {
   const createItem = useVersionStore((state) => state.createItem);
-  const updateItem = useVersionStore((state) => state.updateItem);
   const updateActiveItem = useVersionStore((state) => state.updateActiveItem);
   const deleteItem = useVersionStore((state) => state.deleteItem);
   const acceptDraft = useVersionStore((state) => state.acceptDraft);
   const rejectDraft = useVersionStore((state) => state.rejectDraft);
 
-  // Handle item update
-  const handleUpdate = useCallback(
-    async (item: ProfileItem<SkillItem>, data: SkillItem) => {
-      try {
-        const isDraft = item.version.status === 'DRAFT';
+  const [search, setSearch] = useState("");
+  const [proficiencyFilter, setProficiencyFilter] = useState(ALL);
+  const [categoryFilter, setCategoryFilter] = useState(ALL);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  /** Where a new skill is being typed: "end", or "group:" and the category. */
+  const [adding, setAdding] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<"delete" | "undo" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  // Bumped when a save fails, so the rows show the stored text again instead of the rejected one.
+  const [resetKey, setResetKey] = useState(0);
+  const deleteButtonRef = useRef<HTMLButtonElement>(null);
+  const undoAllRef = useRef<HTMLButtonElement>(null);
 
-        if (isDraft) {
-          await updateItem(item.version.id, data, true);
-        } else {
-          await updateActiveItem('skills', item.version.canonical_id, data);
-        }
-
-        await onRevalidate();
-        showSnackbar('Skill updated successfully', 'success');
-      } catch (error) {
-        console.error('Failed to update skill:', error);
-        showSnackbar('Failed to update skill', 'error');
-        throw error;
+  const entries = useMemo(() => {
+    const byId = new Map<string, SkillEntry>();
+    const entryFor = (canonicalId: string) => {
+      let entry = byId.get(canonicalId);
+      if (!entry) {
+        entry = { canonicalId, active: null, drafts: [] };
+        byId.set(canonicalId, entry);
       }
-    },
-    [updateItem, updateActiveItem, onRevalidate, showSnackbar]
-  );
+      return entry;
+    };
+    activeItems.forEach((item) => {
+      entryFor(item.version.canonical_id).active = item;
+    });
+    draftItems.forEach((item) => {
+      entryFor(item.version.canonical_id).drafts.push(item);
+    });
+    return Array.from(byId.values());
+  }, [activeItems, draftItems]);
 
-  // Handle item delete
-  const handleDelete = useCallback(
-    async (item: ProfileItem<SkillItem>) => {
-      try {
-        await deleteItem(item.version.canonical_id);
-        await onRevalidate();
-        showSnackbar('Skill deleted successfully', 'success');
-      } catch (error) {
-        console.error('Failed to delete skill:', error);
-        showSnackbar('Failed to delete skill', 'error');
-        throw error;
-      }
-    },
-    [deleteItem, onRevalidate, showSnackbar]
-  );
+  const allItems = [...activeItems, ...draftItems];
+  const presentCategories = unique(allItems.map((item) => categoryOf(item.data)));
+  const presentProficiencies = unique(allItems.map((item) => item.data.proficiency?.trim() ?? ""));
+  // The categories in use first, then the rest of the schema's.
+  const categoryOptions: OptionMenuOption[] = [
+    { value: "", label: "No category" },
+    ...unique([...presentCategories, ...optionValues("category")]).map((value) => ({ value, label: value })),
+  ];
+  const proficiencyOptions: OptionMenuOption[] = [
+    { value: "", label: "None" },
+    ...unique([...optionValues("proficiency"), ...presentProficiencies]).map((value) => ({ value, label: value })),
+  ];
 
-  // Handle draft accept
-  const handleAccept = useCallback(
-    async (item: ProfileItem<SkillItem>) => {
-      try {
-        await acceptDraft(item.version.id);
-        await onRevalidate();
-        showSnackbar('Draft accepted successfully', 'success');
-      } catch (error) {
-        console.error('Failed to accept draft:', error);
-        showSnackbar('Failed to accept draft', 'error');
-        throw error;
-      }
-    },
-    [acceptDraft, onRevalidate, showSnackbar]
-  );
+  const query = search.trim().toLowerCase();
+  const filtered = query !== "" || proficiencyFilter !== ALL || categoryFilter !== ALL;
+  // A filter keeps its value as an option after its last skill changes, so it can still be turned off.
+  const proficiencyFilters = unique([...presentProficiencies, proficiencyFilter === ALL ? "" : proficiencyFilter]);
+  const categoryFilters = unique([...presentCategories, categoryFilter === ALL ? "" : categoryFilter]);
+  const matches = (data: SkillItem) =>
+    (!query || (data.skill_name ?? "").toLowerCase().includes(query)) &&
+    (proficiencyFilter === ALL || (data.proficiency ?? "") === proficiencyFilter) &&
+    (categoryFilter === ALL || categoryOf(data) === categoryFilter);
 
-  // Handle draft reject
-  const handleReject = useCallback(
-    async (item: ProfileItem<SkillItem>) => {
-      try {
-        await rejectDraft(item.version.id);
-        await onRevalidate();
-        showSnackbar('Draft rejected successfully', 'success');
-      } catch (error) {
-        console.error('Failed to reject draft:', error);
-        showSnackbar('Failed to reject draft', 'error');
-        throw error;
-      }
-    },
-    [rejectDraft, onRevalidate, showSnackbar]
-  );
-
-  // Handle bulk delete
-  const handleBulkDelete = useCallback(
-    async (items: ProfileItem<SkillItem>[]) => {
-      try {
-        await Promise.all(items.map((item) => deleteItem(item.version.canonical_id)));
-        await onRevalidate();
-        showSnackbar(`${items.length} skills deleted successfully`, 'success');
-      } catch (error) {
-        console.error('Failed to bulk delete:', error);
-        showSnackbar('Failed to delete skills', 'error');
-        throw error;
-      }
-    },
-    [deleteItem, onRevalidate, showSnackbar]
-  );
-
-  // Handle bulk update
-  const handleBulkUpdate = useCallback(
-    async (items: ProfileItem<SkillItem>[], fields: Partial<SkillItem>) => {
-      try {
-        await Promise.all(
-          items.map((item) => {
-            const isDraft = item.version.status === 'DRAFT';
-            const updatedData = { ...item.data, ...fields };
-
-            if (isDraft) {
-              return updateItem(item.version.id, updatedData, true);
-            } else {
-              return updateActiveItem('skills', item.version.canonical_id, updatedData);
-            }
-          })
-        );
-        await onRevalidate();
-        showSnackbar(`${items.length} skills updated successfully`, 'success');
-      } catch (error) {
-        console.error('Failed to bulk update:', error);
-        showSnackbar('Failed to update skills', 'error');
-        throw error;
-      }
-    },
-    [updateItem, updateActiveItem, onRevalidate, showSnackbar]
-  );
-
-  // Handle accept all drafts using bulk API
-  const handleAcceptAll = useCallback(async () => {
-    try {
-      const draftVersionIds = draftItems.map((d) => d.version.id);
-      
-      if (draftVersionIds.length === 0) {
-        logger.warn('[SkillsSection] No drafts to accept');
-        return;
-      }
-
-      logger.info('[SkillsSection] Accepting drafts:', draftVersionIds);
-      const response = await versionApi.bulkPromoteDrafts(draftVersionIds);
-
-      if (response.errors.length > 0) {
-        showSnackbar(
-          `Partially completed: ${response.results.length} succeeded, ${response.errors.length} failed`,
-          'warning'
-        );
-      } else {
-        showSnackbar('All drafts accepted successfully', 'success');
-      }
-
-      await onRevalidate();
-      setViewMode('table');
-    } catch (error) {
-      console.error('Failed to accept all drafts:', error);
-      showSnackbar('Failed to accept all drafts', 'error');
-      throw error;
+  // Categories in the order their first skill comes, skills without one last.
+  const groupMap = new Map<string, SkillGroup>();
+  const groupFor = (category: string) => {
+    let group = groupMap.get(category);
+    if (!group) {
+      group = { category, rows: [], suggestions: [] };
+      groupMap.set(category, group);
     }
-  }, [draftItems, onRevalidate, showSnackbar]);
-
-  // Handle reject all drafts using bulk API
-  const handleRejectAll = useCallback(async () => {
-    try {
-      const draftVersionIds = draftItems.map((d) => d.version.id);
-      
-      if (draftVersionIds.length === 0) {
-        logger.warn('[SkillsSection] No drafts to reject');
-        return;
-      }
-
-      logger.info('[SkillsSection] Rejecting drafts:', draftVersionIds);
-      const response = await versionApi.bulkDeleteDrafts(draftVersionIds);
-
-      if (response.errors.length > 0) {
-        showSnackbar(
-          `Partially completed: ${response.successCount} succeeded, ${response.errors.length} failed`,
-          'warning'
-        );
-      } else {
-        showSnackbar('All drafts rejected successfully', 'success');
-      }
-
-      await onRevalidate();
-      setViewMode('table');
-    } catch (error) {
-      console.error('Failed to reject all drafts:', error);
-      showSnackbar('Failed to reject all drafts', 'error');
-      throw error;
+    return group;
+  };
+  for (const entry of entries) {
+    const shown = entry.active !== null && matches(entry.active.data);
+    if (entry.active && shown) groupFor(categoryOf(entry.active.data)).rows.push(entry);
+    for (const draft of entry.drafts) {
+      // A change shows beside the skill it changes; a new skill in the category Curri gives it.
+      if (shown || matches(draft.data)) groupFor(categoryOf(entry.active?.data ?? draft.data)).suggestions.push({ entry, draft });
     }
-  }, [draftItems, onRevalidate, showSnackbar]);
+  }
+  const groups = Array.from(groupMap.values()).sort((a, b) => Number(a.category === "") - Number(b.category === ""));
 
-  // Handle bulk accept selected drafts using bulk API
-  const handleBulkAccept = useCallback(async (items: ProfileItem<SkillItem>[]) => {
-    try {
-      const draftVersionIds = items.map((item) => item.version.id);
-      
-      if (draftVersionIds.length === 0) {
-        logger.warn('[SkillsSection] No drafts to accept');
-        return;
-      }
+  // A skill with a suggestion pending is read only until it is accepted or undone.
+  const editable = (entry: SkillEntry): entry is SkillEntry & { active: Skill } => entry.active !== null && entry.drafts.length === 0;
+  const selectedEntries = entries.filter(editable).filter((entry) => selected.has(entry.canonicalId));
+  const shownEditable = groups.flatMap((group) => group.rows).filter(editable);
 
-      logger.info('[SkillsSection] Accepting selected drafts:', draftVersionIds);
-      const response = await versionApi.bulkPromoteDrafts(draftVersionIds);
+  const setSelectedOne = (canonicalId: string, on: boolean) =>
+    setSelected((previous) => {
+      const next = new Set(previous);
+      if (on) next.add(canonicalId);
+      else next.delete(canonicalId);
+      return next;
+    });
 
-      if (response.errors.length > 0) {
-        showSnackbar(
-          `Partially completed: ${response.results.length} succeeded, ${response.errors.length} failed`,
-          'warning'
-        );
-      } else {
-        showSnackbar(
-          `${response.results.length} draft${response.results.length !== 1 ? 's' : ''} accepted successfully`,
-          'success'
-        );
-      }
-
-      await onRevalidate();
-    } catch (error) {
-      console.error('Failed to accept selected drafts:', error);
-      showSnackbar('Failed to accept selected drafts', 'error');
-      throw error;
-    }
-  }, [onRevalidate, showSnackbar]);
-
-  // Handle bulk reject selected drafts using bulk API
-  const handleBulkReject = useCallback(async (items: ProfileItem<SkillItem>[]) => {
-    try {
-      const draftVersionIds = items.map((item) => item.version.id);
-      
-      if (draftVersionIds.length === 0) {
-        logger.warn('[SkillsSection] No drafts to reject');
-        return;
-      }
-
-      logger.info('[SkillsSection] Rejecting selected drafts:', draftVersionIds);
-      const response = await versionApi.bulkDeleteDrafts(draftVersionIds);
-
-      if (response.errors.length > 0) {
-        showSnackbar(
-          `Partially completed: ${response.successCount} succeeded, ${response.errors.length} failed`,
-          'warning'
-        );
-      } else {
-        showSnackbar(
-          `${response.successCount} draft${response.successCount !== 1 ? 's' : ''} rejected successfully`,
-          'success'
-        );
-      }
-
-      await onRevalidate();
-    } catch (error) {
-      console.error('Failed to reject selected drafts:', error);
-      showSnackbar('Failed to reject selected drafts', 'error');
-      throw error;
-    }
-  }, [onRevalidate, showSnackbar]);
-
-  // Handle quick add
-  const handleQuickAdd = useCallback(
-    async (skills: Omit<SkillItem, 'id' | 'display_order'>[]) => {
-      try {
-        // Create all skills
-        const createPromises = skills.map((skill) =>
-          createItem('skills', skill as SkillItem, 'USER')
-        );
-        
-        await Promise.all(createPromises);
-        
-        // Force revalidation to fetch updated data
-        await onRevalidate();
-        
-        showSnackbar(
-          `${skills.length} skill${skills.length !== 1 ? 's' : ''} added successfully`,
-          'success'
-        );
-      } catch (error) {
-        console.error('Failed to add skills:', error);
-        showSnackbar('Failed to add skills', 'error');
-        throw error;
-      }
-    },
-    [createItem, onRevalidate, showSnackbar]
-  );
-
-  // Get existing skill names for duplicate detection
-  const existingSkillNames = [...activeItems, ...draftItems].map(
-    (item) => item.data.skill_name
-  );
-
-  // Count new items vs changed items for draft action bar
-  const hasDrafts = draftItems.length > 0;
-  const newItemCount = draftItems.filter(
-    (d) => !activeItems.find((a) => a.version.canonical_id === d.version.canonical_id)
-  ).length;
-  const changedItemCount = draftItems.filter((d) =>
-    activeItems.find((a) => a.version.canonical_id === d.version.canonical_id)
-  ).length;
-
-  // Render draft action bar
-  const renderDraftActionBar = () => {
-    if (!hasDrafts) return null;
-
-    // Determine message based on what we have
-    let message = '';
-    if (newItemCount > 0 && changedItemCount > 0) {
-      message = `${newItemCount} new, ${changedItemCount} ${changedItemCount === 1 ? 'change' : 'changes'}`;
-    } else if (newItemCount > 0) {
-      message = `${newItemCount} new ${newItemCount === 1 ? 'item' : 'items'}`;
-    } else {
-      message = `${changedItemCount} ${changedItemCount === 1 ? 'change' : 'changes'}`;
-    }
-
-    return (
-      <Paper
-        elevation={0}
-        sx={{
-          mb: 2,
-          px: 2,
-          py: 1.5,
-          bgcolor: alpha(theme.palette.info.main, 0.08),
-          border: '1px solid',
-          borderColor: alpha(theme.palette.info.main, 0.3),
-          borderRadius: 1,
-        }}
-      >
-        <Stack
-          direction="row"
-          alignItems="center"
-          justifyContent="space-between"
-          spacing={2}
-          flexWrap="wrap"
-          useFlexGap
-        >
-          <Typography variant="body2" color="info.dark" sx={{ fontWeight: 500 }}>
-            {message}
-          </Typography>
-
-          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-            <Button
-              size="small"
-              variant="contained"
-              color="success"
-              startIcon={<CheckCircleIcon />}
-              onClick={handleAcceptAll}
-              disabled={isLoading}
-              sx={{ minWidth: 'auto' }}
-            >
-              Accept All
-            </Button>
-            <Button
-              size="small"
-              variant="outlined"
-              color="error"
-              startIcon={<CancelIcon />}
-              onClick={handleRejectAll}
-              disabled={isLoading}
-              sx={{ minWidth: 'auto' }}
-            >
-              Reject All
-            </Button>
-          </Stack>
-        </Stack>
-      </Paper>
-    );
+  const fail = (message: string) => {
+    setError(message);
+    setResetKey((key) => key + 1);
   };
 
-  if (isLoading && activeItems.length === 0 && draftItems.length === 0) {
-    return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
-        <CircularProgress />
-      </Box>
-    );
-  }
+  // A refresh that fails shows in the section's own error line, with Retry.
+  const refresh = () => onRevalidate().catch(() => undefined);
 
-  if (error) {
-    return (
-      <Box sx={{ p: 2, color: 'error.main' }}>
-        Error loading skills: {error.message}
-      </Box>
-    );
-  }
+  /** A save or an add: it runs alongside others, and a failure shows above the skills. */
+  const apply = async (action: () => Promise<unknown>) => {
+    setError(null);
+    setNotice(null);
+    try {
+      await action();
+    } catch (err) {
+      fail(errorText(err));
+    }
+    await refresh();
+  };
+
+  /** Accepting, undoing and deleting run one at a time, so a second click never acts on what the first changed. */
+  const run = async (action: () => Promise<unknown>) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await action();
+    } catch (err) {
+      fail(errorText(err));
+    } finally {
+      // Part of a bulk action may have gone through even when it failed.
+      await refresh();
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const saveSkill = async (skill: Skill, data: SkillItem) => {
+    const check = validateField(NAME_FIELD, data.skill_name);
+    if (!check.success) return fail(check.error);
+    await apply(() => updateActiveItem(SECTION, skill.version.canonical_id, data));
+  };
+
+  const updateAll = (items: (SkillEntry & { active: Skill })[], change: Partial<SkillItem>) =>
+    apply(() => Promise.all(items.map((entry) => updateActiveItem(SECTION, entry.canonicalId, { ...entry.active.data, ...change }))));
+
+  const add = (text: string, category: string) => {
+    setAdding(null);
+    const names = parseSkillNames(text);
+    const taken = new Set(allItems.map((item) => (item.data.skill_name ?? "").trim().toLowerCase()));
+    const fresh = names.filter((name) => !taken.has(name.toLowerCase()));
+    const duplicates = names.filter((name) => taken.has(name.toLowerCase()));
+    for (const name of fresh) {
+      const check = validateField(NAME_FIELD, name);
+      if (!check.success) return fail(`${name}: ${check.error}`);
+    }
+    void apply(() =>
+      Promise.all(fresh.map((name) => createItem<SkillItem>(SECTION, { skill_name: name, category: category || undefined }, "USER")))
+    ).then(() => {
+      if (duplicates.length > 0) {
+        setNotice(`${duplicates.length} duplicate${duplicates.length === 1 ? "" : "s"} skipped: ${duplicates.join(", ")}`);
+      }
+    });
+  };
+
+  const deleteSelected = () => {
+    const ids = selectedEntries.map((entry) => entry.canonicalId);
+    setConfirming(null);
+    void run(async () => {
+      await Promise.all(ids.map((id) => deleteItem(id)));
+      setSelected(new Set());
+    });
+  };
+
+  const settleAll = (kind: "accept" | "undo") => {
+    const ids = draftItems.map((draft) => draft.version.id);
+    setConfirming(null);
+    void run(async () => {
+      const { done, failed } =
+        kind === "accept"
+          ? await versionApi.bulkPromoteDrafts(ids).then((result) => ({ done: result.results.length, failed: result.errors.length }))
+          : await versionApi.bulkDeleteDrafts(ids).then((result) => ({ done: result.successCount, failed: result.errors.length }));
+      if (failed > 0) fail(`Partially completed: ${done} succeeded, ${failed} failed`);
+    });
+  };
+
+  const activeIds = new Set(activeItems.map((item) => item.version.canonical_id));
+  const newCount = draftItems.filter((draft) => !activeIds.has(draft.version.canonical_id)).length;
+  const changedCount = draftItems.length - newCount;
+  const pendingText = [newCount > 0 && `${newCount} new`, changedCount > 0 && `${changedCount} ${changedCount === 1 ? "change" : "changes"}`]
+    .filter(Boolean)
+    .join(", ");
+
+  const selectedCount = selectedEntries.length;
+  const deleteQuestion = `Delete ${selectedCount} ${selectedCount === 1 ? "skill" : "skills"}?`;
+  const undoQuestion = `Undo all ${draftItems.length} suggestions?`;
+
+  // Nothing to show or add to when the skills did not load: the section shows the error with Retry.
+  if (loadError && entries.length === 0) return null;
 
   return (
-    <Box>
-      {/* Draft Action Bar - Only show in table view */}
-      {viewMode === 'table' && renderDraftActionBar()}
+    <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+      {(filtered || entries.length >= TOOLBAR_FROM) && (
+        <Toolbar
+          search={{ value: search, onChange: setSearch, placeholder: "Search skills", label: "Search skills" }}
+          filters={
+            proficiencyFilters.length > 0
+              ? {
+                  label: "Proficiency",
+                  options: [{ value: ALL, label: "All levels" }, ...proficiencyFilters.map((value) => ({ value, label: value }))],
+                  value: proficiencyFilter,
+                  onChange: setProficiencyFilter,
+                }
+              : undefined
+          }
+        >
+          {categoryFilters.length > 0 && (
+            <OptionMenu
+              label={`Category: ${categoryFilter === ALL ? "All categories" : categoryFilter}`}
+              options={[{ value: ALL, label: "All categories" }, ...categoryFilters.map((value) => ({ value, label: value }))]}
+              value={categoryFilter}
+              onSelect={setCategoryFilter}
+            >
+              {categoryFilter === ALL ? "All categories" : categoryFilter}
+            </OptionMenu>
+          )}
+        </Toolbar>
+      )}
 
-      {viewMode === 'table' ? (
-        <SkillsTableView
-          activeItems={activeItems}
-          draftItems={draftItems}
-          onUpdate={handleUpdate}
-          onDelete={handleDelete}
-          onAccept={handleAccept}
-          onReject={handleReject}
-          onBulkDelete={handleBulkDelete}
-          onBulkUpdate={handleBulkUpdate}
-          onBulkAccept={handleBulkAccept}
-          onBulkReject={handleBulkReject}
-          onQuickAdd={handleQuickAdd}
-          onCompareMode={() => setViewMode('compare')}
-          loading={isLoading}
-          existingSkills={existingSkillNames}
-        />
+      {selectedCount > 0 && (
+        <Box role="toolbar" aria-label="Selected skills" sx={barSx("neutral")}>
+          <Typography variant="body2" component="span" sx={{ flex: 1, whiteSpace: "nowrap" }}>
+            {selectedCount} selected
+          </Typography>
+          {selectedCount < shownEditable.length && (
+            <Button
+              size="small"
+              color="inherit"
+              onClick={() => setSelected(new Set([...selected, ...shownEditable.map((entry) => entry.canonicalId)]))}
+            >
+              Select all
+            </Button>
+          )}
+          <OptionMenu
+            options={categoryOptions}
+            onSelect={(category) => {
+              setSelected(new Set());
+              void updateAll(selectedEntries, { category: category || undefined });
+            }}
+            disabled={busy}
+          >
+            Set category
+          </OptionMenu>
+          <OptionMenu
+            options={proficiencyOptions}
+            onSelect={(proficiency) => {
+              setSelected(new Set());
+              void updateAll(selectedEntries, { proficiency: proficiency || undefined });
+            }}
+            disabled={busy}
+          >
+            Set proficiency
+          </OptionMenu>
+          <Button ref={deleteButtonRef} size="small" color="error" disabled={busy} onClick={() => setConfirming("delete")}>
+            Delete
+          </Button>
+          <Tooltip title="Clear selection">
+            <IconButton
+              size="small"
+              aria-label="Clear selection"
+              onClick={() => {
+                setSelected(new Set());
+                setConfirming(null);
+              }}
+              sx={{ color: "text.secondary" }}
+            >
+              <CloseIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        </Box>
+      )}
+      {confirming === "delete" && selectedCount > 0 && (
+        <InlineConfirm
+          label={deleteQuestion}
+          tone="error"
+          onClose={() => setConfirming(null)}
+          returnFocusRef={deleteButtonRef}
+          actions={
+            <>
+              <Button size="small" variant="outlined" color="error" onClick={deleteSelected}>
+                Delete
+              </Button>
+              <Button size="small" color="inherit" onClick={() => setConfirming(null)}>
+                Keep
+              </Button>
+            </>
+          }
+        >
+          <Typography variant="body2">{deleteQuestion} You can&apos;t undo this.</Typography>
+        </InlineConfirm>
+      )}
+
+      {draftItems.length > 1 && (
+        <Box sx={barSx("curri")}>
+          <Box component="span" sx={{ flex: 1 }}>
+            Suggested by Curri: {pendingText}
+          </Box>
+          <Button size="small" variant="outlined" color="inherit" disabled={busy} onClick={() => settleAll("accept")}>
+            Accept all
+          </Button>
+          <Button ref={undoAllRef} size="small" variant="text" color="inherit" disabled={busy} onClick={() => setConfirming("undo")}>
+            Undo all
+          </Button>
+        </Box>
+      )}
+      {confirming === "undo" && draftItems.length > 1 && (
+        <InlineConfirm
+          label={undoQuestion}
+          tone="error"
+          onClose={() => setConfirming(null)}
+          returnFocusRef={undoAllRef}
+          actions={
+            <>
+              <Button size="small" variant="outlined" color="error" disabled={busy} onClick={() => settleAll("undo")}>
+                Undo all
+              </Button>
+              <Button size="small" color="inherit" onClick={() => setConfirming(null)}>
+                Keep
+              </Button>
+            </>
+          }
+        >
+          <Typography variant="body2">{undoQuestion}</Typography>
+        </InlineConfirm>
+      )}
+
+      {error && <InlineError message={error} onDismiss={() => setError(null)} />}
+      {notice && (
+        <Box role="status" sx={{ typography: "body2", color: "text.secondary", px: 1.75 }}>
+          {notice}
+        </Box>
+      )}
+
+      {groups.length > 0 ? (
+        <Box
+          sx={(theme) => ({
+            display: "grid",
+            gridTemplateColumns: "minmax(0, 140px) minmax(0, 1fr)",
+            columnGap: 4,
+            rowGap: 1.5,
+            px: 1.75,
+            [theme.containerQueries.down(600)]: { gridTemplateColumns: "minmax(0, 1fr)", rowGap: 0.5 },
+          })}
+        >
+          {groups.map((group) => {
+            const name = group.category || "No category";
+            return (
+              <Box key={`category:${group.category}:${resetKey}`} sx={{ display: "contents" }}>
+                <Box sx={(theme) => ({ minWidth: 0, pt: 0.75, color: "text.secondary", [theme.containerQueries.down(600)]: { pt: 1 } })}>
+                  <InlineEditable
+                    value={group.category}
+                    onSave={(next) => void updateAll(group.rows.filter(editable), { category: next.trim() || undefined })}
+                    label="Category"
+                    placeholder="No category"
+                    variant="body2"
+                    disabled={!group.rows.some(editable)}
+                  />
+                </Box>
+                <Box sx={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 1 }}>
+                  {group.rows.length > 0 && (
+                    <Box
+                      component="ul"
+                      aria-label={`${name} skills`}
+                      sx={{
+                        listStyle: "none",
+                        m: 0,
+                        p: 0,
+                        display: "grid",
+                        gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 240px), 1fr))",
+                        columnGap: 4,
+                      }}
+                    >
+                      {group.rows.map((entry) => (
+                        <SkillRow
+                          key={`${entry.canonicalId}-${resetKey}`}
+                          skill={entry.active as Skill}
+                          pending={entry.drafts.length > 0}
+                          selected={selected.has(entry.canonicalId)}
+                          selecting={selectedCount > 0}
+                          onSelectedChange={(on) => setSelectedOne(entry.canonicalId, on)}
+                          onSave={(data) => saveSkill(entry.active as Skill, data)}
+                          onDelete={() => {
+                            setSelectedOne(entry.canonicalId, false);
+                            void run(() => deleteItem(entry.canonicalId));
+                          }}
+                          proficiencyOptions={proficiencyOptions}
+                          categoryOptions={categoryOptions}
+                        />
+                      ))}
+                    </Box>
+                  )}
+                  {adding === `group:${group.category}` ? (
+                    <InlineAdd
+                      label={`New skills in ${name}`}
+                      placeholder={ADD_PLACEHOLDER}
+                      multiline
+                      onAdd={(text) => add(text, group.category)}
+                      onCancel={() => setAdding(null)}
+                    />
+                  ) : (
+                    <ButtonBase sx={addSx} aria-label={`Add skills to ${name}`} onClick={() => setAdding(`group:${group.category}`)}>
+                      + skill
+                    </ButtonBase>
+                  )}
+                  {group.suggestions.map(({ entry, draft }) => {
+                    const who = draft.version.created_by === "AGENT" ? "Suggested by Curri" : "Your draft";
+                    const fields = entry.active ? changedFields(entry.active.data, draft.data) : [];
+                    return (
+                      <Suggestion
+                        key={draft.version.id}
+                        before={entry.active ? skillText(entry.active.data) : ""}
+                        after={skillText(draft.data)}
+                        reason={fields.length > 0 ? `${who} · ${fields.join(", ")}` : who}
+                        onAccept={() => void run(() => acceptDraft(draft.version.id))}
+                        onUndo={() => void run(() => rejectDraft(draft.version.id))}
+                      />
+                    );
+                  })}
+                </Box>
+              </Box>
+            );
+          })}
+        </Box>
       ) : (
-        <SkillsCompareView
-          activeItems={activeItems}
-          draftItems={draftItems}
-          onAccept={handleAccept}
-          onReject={handleReject}
-          onAcceptAll={handleAcceptAll}
-          onRejectAll={handleRejectAll}
-          onBack={() => setViewMode('table')}
-          loading={isLoading}
-        />
+        <Box sx={{ typography: "body2", color: "text.secondary", px: 1.75 }}>{filtered ? "No skills match these filters." : "None yet."}</Box>
+      )}
+
+      {adding === "end" ? (
+        <Box sx={{ px: 1.75 }}>
+          <InlineAdd
+            label="New skills"
+            placeholder={ADD_PLACEHOLDER}
+            multiline
+            onAdd={(text) => add(text, "")}
+            onCancel={() => setAdding(null)}
+          />
+        </Box>
+      ) : (
+        <Button
+          size="small"
+          variant="text"
+          color="inherit"
+          startIcon={<AddIcon />}
+          onClick={() => setAdding("end")}
+          sx={{ alignSelf: "flex-start", color: "text.secondary" }}
+        >
+          Add skills
+        </Button>
       )}
     </Box>
   );
-};
+}
 
 export default SkillsSection;
