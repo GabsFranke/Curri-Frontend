@@ -465,8 +465,6 @@ export default function ApplicationDrawer({
                 display: "flex",
                 flexDirection: "column",
                 gap: 3,
-                // EditableField sets its labels in capitals; here they read in sentence case.
-                "& .MuiTypography-caption": { textTransform: "none", letterSpacing: 0, fontSize: "0.75rem" },
               },
               thinScrollbarSx,
             ]}

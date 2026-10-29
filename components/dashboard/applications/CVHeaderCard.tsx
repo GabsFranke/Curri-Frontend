@@ -246,8 +246,6 @@ export default function CVHeaderCard({ cvId }: { cvId: string }) {
               display: "grid",
               gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" },
               columnGap: 2,
-              // EditableField sets its labels in capitals; here they read in sentence case.
-              "& .MuiTypography-caption": { textTransform: "none", letterSpacing: 0, fontSize: "0.75rem" },
             }}
           >
             <EditableField

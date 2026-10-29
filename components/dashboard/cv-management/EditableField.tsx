@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect, useId, useLayoutEffect } from "react";
 import { Box, ButtonBase, TextField, Typography, IconButton, Tooltip } from "@mui/material";
+import { getFilledShade } from "@/styles/theme";
 import {
   Edit as EditIcon,
   Check as CheckIcon,
@@ -53,7 +54,7 @@ const EditableField: React.FC<EditableFieldProps> = ({
   multiline = false,
   rows = 1,
   placeholder,
-  variant = "body1",
+  variant = "body2",
   emptyText = "Not set",
   isUrl = false,
   hideLabel = false,
@@ -183,7 +184,7 @@ const EditableField: React.FC<EditableFieldProps> = ({
           sx={
             hideLabel
               ? visuallyHiddenSx
-              : { mb: 0.5, display: "block", fontSize: "0.7rem" }
+              : { mb: 0.5, display: "block", fontWeight: 600 }
           }
         >
           {label}
@@ -205,7 +206,7 @@ const EditableField: React.FC<EditableFieldProps> = ({
             sx={{
               "& .MuiInputBase-root": {
                 bgcolor: "background.paper",
-                fontSize: "0.875rem",
+                typography: "body2",
               },
               "& .MuiInputBase-input": {
                 py: 0.75,
@@ -221,15 +222,15 @@ const EditableField: React.FC<EditableFieldProps> = ({
                 onMouseDown={(event) => event.preventDefault()}
                 disabled={isSaving}
                 color="primary"
-                sx={{
+                sx={(theme) => ({
                   bgcolor: "primary.main",
                   color: "primary.contrastText",
-                  "&:hover": { bgcolor: "primary.dark" },
+                  "&:hover": { bgcolor: getFilledShade(theme.palette.primary) },
                   width: 28,
                   height: 28,
-                }}
+                })}
               >
-                <CheckIcon sx={{ fontSize: 16 }} />
+                <CheckIcon fontSize="inherit" />
               </IconButton>
             </Tooltip>
             <Tooltip title="Cancel">
@@ -240,7 +241,7 @@ const EditableField: React.FC<EditableFieldProps> = ({
                 disabled={isSaving}
                 sx={{ width: 28, height: 28 }}
               >
-                <CloseIcon sx={{ fontSize: 16 }} />
+                <CloseIcon fontSize="inherit" />
               </IconButton>
             </Tooltip>
           </Box>
@@ -254,12 +255,12 @@ const EditableField: React.FC<EditableFieldProps> = ({
   const editIcon = (
     <EditIcon
       className="edit-icon"
-      sx={{
-        fontSize: 14,
+      sx={(theme) => ({
+        fontSize: theme.typography.body2.fontSize,
         color: "action.active",
         opacity: 0,
-        transition: "opacity 0.15s ease-in-out",
-      }}
+        transition: `opacity ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
+      })}
     />
   );
 
@@ -275,16 +276,13 @@ const EditableField: React.FC<EditableFieldProps> = ({
         textOverflow: multiline ? "clip" : "ellipsis",
         fontStyle: value ? "normal" : "italic",
         maxHeight: multiline ? "100px" : "none",
-        fontSize: variant === "h6" ? "1.1rem" : "0.875rem",
-        fontWeight: variant === "h6" ? 600 : 400,
-        lineHeight: 1.5,
         ...(showLinkIcon && {
-          color: "primary.main",
+          color: "primary.text",
           textDecoration: "underline",
           textDecorationColor: "transparent",
-          transition: "text-decoration-color 0.15s ease-in-out",
+          transition: (theme) => `text-decoration-color ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
           "&:hover": {
-            textDecorationColor: "primary.main",
+            textDecorationColor: "currentColor",
           },
         }),
       }}
@@ -299,8 +297,8 @@ const EditableField: React.FC<EditableFieldProps> = ({
         mb: hideLabel ? 0 : 1.5,
         py: 1,
         px: 0.5,
-        borderRadius: 0.5,
-        transition: "all 0.15s ease-in-out",
+        borderRadius: (theme) => `${theme.tokens.radius.sm}px`,
+        transition: (theme) => `background-color ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
         cursor: "pointer",
         position: "relative",
         // The field's button lies under the content and above this background.
@@ -339,16 +337,7 @@ const EditableField: React.FC<EditableFieldProps> = ({
             }}
           >
             <Box sx={{ display: "flex", gap: 0.5, alignItems: "center" }}>
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{
-                  fontWeight: 600,
-                  fontSize: "0.65rem",
-                  textTransform: "uppercase",
-                  letterSpacing: 0.5,
-                }}
-              >
+              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
                 {label}
               </Typography>
               {showLinkIcon && (
@@ -357,19 +346,19 @@ const EditableField: React.FC<EditableFieldProps> = ({
                     className="link-icon"
                     size="small"
                     onClick={handleOpenUrl}
-                    sx={{
+                    sx={(theme) => ({
                       opacity: 0.7,
-                      transition: "opacity 0.15s ease-in-out",
+                      transition: `opacity ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
                       width: 16,
                       height: 16,
                       p: 0,
                       "&:hover": {
                         opacity: 1,
-                        color: "primary.main",
+                        color: "primary.text",
                       },
-                    }}
+                    })}
                   >
-                    <OpenInNewIcon sx={{ fontSize: 12 }} />
+                    <OpenInNewIcon sx={(theme) => ({ fontSize: theme.typography.caption.fontSize })} />
                   </IconButton>
                 </Tooltip>
               )}

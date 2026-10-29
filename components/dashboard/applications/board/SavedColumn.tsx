@@ -429,7 +429,7 @@ function SavedJobsColumn({
       ref={setNodeRef}
       id={SAVED_TARGET}
       title="Saved"
-      marker={<SavedIcon aria-hidden sx={{ fontSize: 16, color: "text.secondary" }} />}
+      marker={<SavedIcon aria-hidden fontSize="inherit" sx={{ color: "text.secondary" }} />}
       count={jobs.length}
       empty={empty}
       action={

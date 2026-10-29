@@ -163,7 +163,7 @@ function ApplicationRow({
             maxWidth: "100%",
             // A quiet select: its value and arrow, a tint under the pointer or on focus, and a
             // primary ring when the keyboard brought focus there.
-            "& .MuiInputBase-root": { typography: "body2", fontSize: "inherit", borderRadius: 1 },
+            "& .MuiInputBase-root": { typography: "body2", borderRadius: 1 },
             "& .MuiInputBase-root:hover, & .MuiInputBase-root.Mui-focused": { bgcolor: "action.hover" },
             "& .MuiSelect-select": { display: "flex", alignItems: "center", py: 0.5, pl: 0.5, borderRadius: 1 },
             "& .MuiSelect-select:focus": { bgcolor: "transparent" },
@@ -242,7 +242,6 @@ export default function ApplicationsList({
             "& .MuiTableCell-root": { px: 1 },
             "& .MuiTableCell-root:last-of-type": { pr: 2 },
             "& .MuiTableCell-root.MuiTableCell-paddingCheckbox": { width: 48, pl: 1.5, pr: 1 },
-            "& .MuiTableCell-body": { fontSize: "0.8125rem" },
             "& .MuiTableCell-stickyHeader": { bgcolor: "background.paper", fontWeight: 600 },
           }}
         >
