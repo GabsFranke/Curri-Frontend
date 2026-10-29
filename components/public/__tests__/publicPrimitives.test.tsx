@@ -171,6 +171,14 @@ describe("FaqList", () => {
 
     expect(container.querySelectorAll("details")[1]).toHaveAttribute("open");
   });
+
+  it("keeps the open or closed sign away from screen readers", () => {
+    const { container } = renderUi(<FaqList items={FAQS} />);
+
+    const summary = container.querySelector("summary") as HTMLElement;
+    expect(summary.querySelector(".sign")).toHaveAttribute("aria-hidden", "true");
+    expect(summary.textContent).toBe(FAQS[0].question);
+  });
 });
 
 describe("CtaBand", () => {

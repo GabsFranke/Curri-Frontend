@@ -58,3 +58,12 @@ describe("next.config CSP", () => {
     expect(await cspFor("http://localhost:3101")).not.toContain("upgrade-insecure-requests");
   });
 });
+
+describe("next.config redirects", () => {
+  it.each(["/changelog", "/roadmap"])("sends the archived %s page to the home page with a 308", async (source) => {
+    const redirects = await nextConfig.redirects!();
+
+    // permanent: true is Next's 308.
+    expect(redirects).toContainEqual({ source, destination: "/", permanent: true });
+  });
+});

@@ -39,20 +39,22 @@ export default function FaqList({ items, defaultOpen }: FaqListProps) {
               fontWeight: 600,
               borderRadius: `${theme.tokens.radius.sm}px`,
               "&::-webkit-details-marker": { display: "none" },
-              "&::after": {
+              // The open or closed sign: decoration in a hidden span, so screen readers never read "plus".
+              "& .sign": {
                 typography: "h5",
-                content: '"+"',
                 flex: "none",
                 fontFamily: theme.tokens.font.mono,
                 fontWeight: 400,
                 lineHeight: 1,
                 color: "primary.text",
               },
-              "details[open] > &::after": { content: '"−"' },
+              "& .sign::after": { content: '"+"' },
+              "details[open] > & .sign::after": { content: '"-"' },
               "&:focus-visible": focusRing(theme),
             })}
           >
             {item.question}
+            <span className="sign" aria-hidden />
           </Box>
           <Box component="p" sx={{ m: 0, pb: 2, maxWidth: "38rem", color: "text.secondary" }}>
             {item.answer}

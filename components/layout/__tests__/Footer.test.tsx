@@ -75,22 +75,25 @@ describe("Footer: links", () => {
     expect(screen.getByText("AI resume builder and free job board.")).toBeInTheDocument();
   });
 
-  it("lists Product: Jobs, Features, Pricing", () => {
+  it("lists Product: Jobs, Features, Resume builder, ATS optimization, Pricing", () => {
     render(app());
 
     expect(columnLinks("Product")).toEqual([
       ["Jobs", "/jobs"],
       ["Features", "/features"],
+      ["Resume builder", "/features/resume-builder"],
+      ["ATS optimization", "/features/ats-optimization"],
       ["Pricing", "/pricing"],
     ]);
   });
 
-  it("lists Resources: Blog, Templates, Contact", () => {
+  it("lists Resources: Blog, Templates, Career coaching, Contact", () => {
     render(app());
 
     expect(columnLinks("Resources")).toEqual([
       ["Blog", "/blog"],
       ["Templates", "/features/professional-templates"],
+      ["Career coaching", "/features/career-coaching"],
       ["Contact", "mailto:contact@curri-ai.com"],
     ]);
   });

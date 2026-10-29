@@ -12,6 +12,8 @@ const COLUMNS = [
     links: [
       { label: "Jobs", href: "/jobs" },
       { label: "Features", href: "/features" },
+      { label: "Resume builder", href: "/features/resume-builder" },
+      { label: "ATS optimization", href: "/features/ats-optimization" },
       { label: "Pricing", href: "/pricing" },
     ],
   },
@@ -20,6 +22,7 @@ const COLUMNS = [
     links: [
       { label: "Blog", href: "/blog" },
       { label: "Templates", href: "/features/professional-templates" },
+      { label: "Career coaching", href: "/features/career-coaching" },
       { label: "Contact", href: "mailto:contact@curri-ai.com" },
     ],
   },

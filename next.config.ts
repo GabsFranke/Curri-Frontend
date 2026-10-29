@@ -74,6 +74,9 @@ const nextConfig: NextConfig = {
         destination: 'https://curri-ai.com/:path*',
         permanent: true,
       },
+      // The changelog and roadmap pages are archived; old links land on the home page (308).
+      { source: '/changelog', destination: '/', permanent: true },
+      { source: '/roadmap', destination: '/', permanent: true },
     ];
   },
   // Blog images live on the site's own URLs; the backend answers each with a redirect to the stored file
