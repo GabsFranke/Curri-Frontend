@@ -4,17 +4,16 @@ import type { ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import type { Theme } from "@mui/material/styles";
-import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 
 /*
- * Static product visuals for the feature pages' heroes, drawn from the app's
- * own pieces (a tailored line as tracked changes, a profile filled from a PDF,
- * one CV in three templates). Sample data, no motion.
+ * The professional templates page's hero visual: one CV in three templates.
+ * The other feature pages headline with the home page's step widgets.
+ * Sample data, no motion.
  */
 
 const monoCaption = (theme: Theme) => ({ fontFamily: theme.tokens.font.mono, lineHeight: 1.3 });
 
-/** The panel every visual sits in. */
+/** The panel the visual sits in. */
 function Frame({ label, children }: { label: string; children: ReactNode }) {
   return (
     <Box
@@ -56,178 +55,6 @@ function Tag({ children }: { children: ReactNode }) {
     >
       {children}
     </Typography>
-  );
-}
-
-const delSx = (theme: Theme) => ({
-  color: theme.palette.error.text,
-  bgcolor: theme.palette.error.soft,
-  textDecorationThickness: "1px",
-  borderRadius: "3px",
-  px: "2px",
-});
-
-const insSx = (theme: Theme) => ({
-  textDecoration: "none",
-  color: "text.primary",
-  bgcolor: theme.palette.primary.soft,
-  boxShadow: `inset 0 -1px 0 ${theme.palette.primary.line}`,
-  borderRadius: "3px",
-  px: "2px",
-});
-
-type DiffPart = { keep: string } | { del: string } | { ins: string };
-
-const DIFF: DiffPart[] = [
-  { keep: "Built " },
-  { del: "pages for the clinic website" },
-  { ins: "patient booking screens" },
-  { keep: " in React" },
-  { del: " and fixed accessibility issues" },
-  { ins: ", bringing every form to WCAG 2.1 AA" },
-  { keep: "." },
-];
-
-/** A CV line tailored to a posting, shown as tracked changes. */
-export function DiffVisual() {
-  return (
-    <Frame label="A CV line tailored to a job posting, with removed words struck out and added words highlighted">
-      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
-        <Typography variant="caption" color="text.secondary" sx={monoCaption}>
-          Experience · Junior Frontend Developer
-        </Typography>
-        <Box sx={{ display: "flex", gap: 1.5 }}>
-          <Typography variant="caption" color="text.secondary">
-            <Box component="del" sx={delSx}>
-              Removed
-            </Box>
-          </Typography>
-          <Typography variant="caption" color="text.secondary">
-            <Box component="ins" sx={insSx}>
-              Added
-            </Box>
-          </Typography>
-        </Box>
-      </Box>
-      <Typography variant="h5" component="p" sx={{ fontWeight: 400, lineHeight: 1.6 }}>
-        {DIFF.map((part, index) =>
-          "keep" in part ? (
-            part.keep
-          ) : "del" in part ? (
-            <Box component="del" key={index} sx={delSx}>
-              {part.del}
-            </Box>
-          ) : (
-            <Box component="ins" key={index} sx={insSx}>
-              {part.ins}
-            </Box>
-          )
-        )}
-      </Typography>
-      <Box
-        sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, alignItems: "center", pt: 2, borderTop: 1, borderColor: "divider" }}
-      >
-        <Typography variant="caption" color="text.secondary">
-          Matched
-        </Typography>
-        <Tag>WCAG 2.1 AA</Tag>
-        <Tag>React</Tag>
-        <Typography variant="caption" color="text.secondary">
-          for Bloom Health Tech
-        </Typography>
-      </Box>
-    </Frame>
-  );
-}
-
-const IMPORT_FIELDS = [
-  { label: "Name", value: "Maya Patel" },
-  { label: "Headline", value: "Junior Frontend Developer" },
-  { label: "Location", value: "Brooklyn, NY" },
-];
-
-const IMPORT_SKILLS = ["React", "TypeScript", "Accessibility", "Jest", "Figma"];
-
-/** A PDF CV and the profile fields Curri filled from it. */
-export function ImportVisual() {
-  return (
-    <Frame label="A PDF CV and the profile fields Curri filled from it">
-      <Box
-        sx={(theme) => ({
-          display: "flex",
-          alignItems: "center",
-          gap: 1.25,
-          p: 1.25,
-          border: `1px solid ${theme.palette.divider}`,
-          borderRadius: `${theme.tokens.radius.md}px`,
-          bgcolor: "background.alternate",
-        })}
-      >
-        <DescriptionOutlinedIcon sx={{ color: "primary.text" }} />
-        <Box sx={{ minWidth: 0 }}>
-          <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
-            Maya_Patel_CV.pdf
-          </Typography>
-          <Typography variant="caption" color="text.secondary" sx={monoCaption}>
-            143.7 KB
-          </Typography>
-        </Box>
-      </Box>
-      <Box component="dl" sx={{ m: 0, mt: 2, display: "grid", gap: 1 }}>
-        {IMPORT_FIELDS.map((field) => (
-          <Box
-            key={field.label}
-            sx={{ display: "grid", gridTemplateColumns: "76px minmax(0, 1fr)", gap: 1.25, alignItems: "center" }}
-          >
-            <Typography component="dt" variant="caption" color="text.secondary">
-              {field.label}
-            </Typography>
-            <Typography
-              component="dd"
-              variant="body2"
-              noWrap
-              sx={(theme) => ({
-                m: 0,
-                px: 1,
-                py: 0.5,
-                borderRadius: `${theme.tokens.radius.sm}px`,
-                bgcolor: "background.default",
-                border: `1px solid ${theme.palette.divider}`,
-              })}
-            >
-              {field.value}
-            </Typography>
-          </Box>
-        ))}
-        <Box sx={{ display: "grid", gridTemplateColumns: "76px minmax(0, 1fr)", gap: 1.25, alignItems: "start" }}>
-          <Typography component="dt" variant="caption" color="text.secondary" sx={{ pt: 0.5 }}>
-            Skills
-          </Typography>
-          <Box component="dd" sx={{ m: 0, display: "flex", flexWrap: "wrap", gap: 0.5 }}>
-            {IMPORT_SKILLS.map((skill) => (
-              <Typography
-                key={skill}
-                variant="caption"
-                component="span"
-                sx={(theme) => ({
-                  px: "7px",
-                  py: "2px",
-                  borderRadius: `${theme.tokens.radius.sm}px`,
-                  bgcolor: "primary.soft",
-                  border: `1px solid ${theme.palette.primary.line}`,
-                  color: "text.primary",
-                })}
-              >
-                {skill}
-              </Typography>
-            ))}
-          </Box>
-        </Box>
-      </Box>
-      <Typography variant="caption" component="p" color="text.secondary" sx={(theme) => ({ ...monoCaption(theme), mt: 2.5 })}>
-        Found 12 skills, 2 roles and 2 schools
-      </Typography>
-    </Frame>
   );
 }
 

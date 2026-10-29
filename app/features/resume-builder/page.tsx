@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import FeaturePage from "@/components/features/FeaturePage";
-import { ImportVisual } from "@/components/features/visuals";
+import ImportWidget from "@/components/landing/widgets/ImportWidget";
 import { resumeBuilderContent } from "../featureContent";
 import { loadRelatedPosts } from "../loadRelatedPosts";
 import { FeatureStructuredData } from "@/components/common/FeatureStructuredData";
@@ -59,7 +59,7 @@ export default async function ResumeBuilderPage() {
           "STAR method achievement framing",
         ]}
       />
-      <FeaturePage content={resumeBuilderContent} visual={<ImportVisual />} relatedPosts={relatedPosts} />
+      <FeaturePage content={resumeBuilderContent} visual={<ImportWidget />} relatedPosts={relatedPosts} />
     </>
   );
 }

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import FeaturePage from "@/components/features/FeaturePage";
-import { DiffVisual } from "@/components/features/visuals";
+import DiffWidget from "@/components/landing/widgets/DiffWidget";
 import { overviewContent } from "./featureContent";
 import { loadRelatedPosts } from "./loadRelatedPosts";
 
@@ -45,5 +45,5 @@ export const revalidate = 300;
 
 export default async function FeaturesPage() {
   const relatedPosts = await loadRelatedPosts(overviewContent.blogKeywords);
-  return <FeaturePage content={overviewContent} visual={<DiffVisual />} relatedPosts={relatedPosts} />;
+  return <FeaturePage content={overviewContent} visual={<DiffWidget />} relatedPosts={relatedPosts} />;
 }

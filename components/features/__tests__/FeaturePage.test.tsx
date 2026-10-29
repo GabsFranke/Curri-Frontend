@@ -1,7 +1,7 @@
 /**
  * The feature pages' template: its sections in order, the FAQ structured data
- * matching the visible FAQ, the related posts section, the static visuals and
- * the related post picker.
+ * matching the visible FAQ, the related posts section, the templates visual
+ * and the related post picker.
  */
 
 import React from "react";
@@ -10,7 +10,7 @@ import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import type { BlogPostSummary } from "@/types/blog.types";
 import FeaturePage, { START_FREE_LABEL } from "../FeaturePage";
-import { DiffVisual, ImportVisual, TemplatesVisual } from "../visuals";
+import { TemplatesVisual } from "../visuals";
 import { MAX_RELATED_POSTS, pickRelatedPosts } from "../pickRelatedPosts";
 import type { FeatureContent, RelatedPost } from "../types";
 
@@ -131,15 +131,11 @@ describe("FeaturePage", () => {
   });
 });
 
-describe("feature visuals", () => {
-  it.each([
-    ["DiffVisual", DiffVisual, /tailored to a job posting/],
-    ["ImportVisual", ImportVisual, /filled from it/],
-    ["TemplatesVisual", TemplatesVisual, /three templates/],
-  ])("%s renders as one labelled image", (_name, Visual, label) => {
-    renderUi(<Visual />);
+describe("TemplatesVisual", () => {
+  it("renders as one labelled image", () => {
+    renderUi(<TemplatesVisual />);
 
-    expect(screen.getByRole("img", { name: label })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /three templates/ })).toBeInTheDocument();
   });
 });
 

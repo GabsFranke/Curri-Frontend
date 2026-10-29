@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import FeaturePage from "@/components/features/FeaturePage";
-import { DiffVisual } from "@/components/features/visuals";
+import DiffWidget from "@/components/landing/widgets/DiffWidget";
 import { atsOptimizationContent } from "../featureContent";
 import { loadRelatedPosts } from "../loadRelatedPosts";
 import { FeatureStructuredData } from "@/components/common/FeatureStructuredData";
@@ -60,7 +60,7 @@ export default async function AtsOptimizationPage() {
           "STAR method achievement framing",
         ]}
       />
-      <FeaturePage content={atsOptimizationContent} visual={<DiffVisual />} relatedPosts={relatedPosts} />
+      <FeaturePage content={atsOptimizationContent} visual={<DiffWidget />} relatedPosts={relatedPosts} />
     </>
   );
 }

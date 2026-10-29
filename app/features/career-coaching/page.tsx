@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import FeaturePage from "@/components/features/FeaturePage";
-import { DiffVisual } from "@/components/features/visuals";
+import DiffWidget from "@/components/landing/widgets/DiffWidget";
 import { careerCoachingContent } from "../featureContent";
 import { loadRelatedPosts } from "../loadRelatedPosts";
 import { FeatureStructuredData } from "@/components/common/FeatureStructuredData";
@@ -61,7 +61,7 @@ export default async function CareerCoachingPage() {
           "24/7 availability",
         ]}
       />
-      <FeaturePage content={careerCoachingContent} visual={<DiffVisual />} relatedPosts={relatedPosts} />
+      <FeaturePage content={careerCoachingContent} visual={<DiffWidget />} relatedPosts={relatedPosts} />
     </>
   );
 }
