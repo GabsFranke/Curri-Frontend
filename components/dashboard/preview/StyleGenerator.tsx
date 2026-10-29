@@ -5,6 +5,9 @@ import type { DesignTokens } from "@/styles/tokens";
 /** The gap between two sheets while page breaks show, in CSS px of the page. */
 export const PAGE_GAP_PX = 60;
 
+/** One pulse of the skeleton that stands for a section Curri has not written yet (a loop, not a transition). */
+export const SKELETON_PULSE_MS = 1400;
+
 /** What the page's sheets and overlays take from the app's theme. */
 export interface PageTheme {
   paper: DesignTokens["paper"];
@@ -321,6 +324,7 @@ export class StyleGenerator {
         --curri-skeleton: ${paper.skeleton};
         --curri-fast: ${theme.motion.fast}ms;
         --curri-base: ${theme.motion.base}ms;
+        --curri-slow: ${theme.motion.slow}ms;
         --curri-ease: ${theme.motion.easing};
         --curri-ui-font: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
       }
@@ -440,6 +444,17 @@ export class StyleGenerator {
     `;
 
     return `${lines}
+      /* Said aloud, not drawn: "Removed:" and "Added:" before the old and the new text */
+      .curri-sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+
       del.curri-del {
         font-size: 1em;
         color: var(--curri-del-ink);
@@ -474,7 +489,7 @@ export class StyleGenerator {
         padding: 0 9px;
         border-radius: 7px;
         border: 1px solid var(--curri-review-line);
-        background: #ffffff;
+        background: var(--curri-paper);
         color: var(--curri-ink);
         font: 600 12.5px/1 var(--curri-ui-font);
         cursor: pointer;
@@ -488,7 +503,7 @@ export class StyleGenerator {
       .curri-review button.curri-accept {
         background: var(--curri-ink);
         border-color: var(--curri-ink);
-        color: #ffffff;
+        color: var(--curri-paper);
       }
 
       .curri-review button:focus-visible {
@@ -496,7 +511,7 @@ export class StyleGenerator {
         outline-offset: 2px;
       }
 
-      .curri-review button:disabled {
+      .curri-review button[aria-disabled="true"] {
         opacity: 0.5;
         cursor: default;
       }
@@ -530,7 +545,7 @@ export class StyleGenerator {
         margin-top: 20px;
         border-radius: 4px;
         background: repeating-linear-gradient(to bottom, var(--curri-skeleton) 0 11px, transparent 11px 20px);
-        animation: curri-shimmer 1.4s ease-in-out infinite;
+        animation: curri-shimmer ${SKELETON_PULSE_MS}ms ease-in-out infinite;
       }
 
       .curri-skeleton + .curri-skeleton {
@@ -542,7 +557,7 @@ export class StyleGenerator {
       }
 
       .curri-reveal {
-        animation: curri-reveal 450ms ease-out;
+        animation: curri-reveal var(--curri-slow) var(--curri-ease);
       }
 
       @keyframes curri-reveal {
@@ -557,7 +572,7 @@ export class StyleGenerator {
         background-repeat: no-repeat;
         background-size: 0% 100%;
         border-radius: 2px;
-        transition: background-size 450ms ease-out;
+        transition: background-size var(--curri-slow) var(--curri-ease);
       }
 
       mark.curri-kw.curri-hit {

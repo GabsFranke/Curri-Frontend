@@ -9,7 +9,12 @@ let pendingEditPath = null; // Element to edit once the next content update rend
 let editOriginal = null; // { path, html, text } of the element in edit mode, as it was before typing
 let suggestions = []; // Curri's pending rewrites ({ path, before }), drawn inside their lines
 let suggestionsCanUndo = true; // Undo waits while Curri writes to the CV
-const decorated = new Map(); // path -> { element, html, before, settled, undo } of each drawn rewrite
+const decorated = new Map(); // path -> { element, html, before, settled, accept, undo } of each drawn rewrite
+const settling = new Map(); // path -> "accept" | "undo", from the click until the parent drops the change (outlives a content update)
+let focusPath = null; // the line (or its change) that gets the focus back after the parent redraws the page
+let changeCount = 0; // numbers the ids that describe each drawn rewrite
+let contentObserver = null; // sees the content change size: typing, images loading
+const settledSize = { width: -1, height: -1 }; // the content's size once the pages were last laid out
 let writing = false; // Curri is writing this CV: no line can be edited
 let keywords = []; // the posting's keywords, marked on the page
 
@@ -409,13 +414,7 @@ function handleEditKeydown(e) {
 
   if (e.key === "Enter" && !e.shiftKey) {
     e.preventDefault();
-    // Send save message to parent
-    const elementId = getElementId(element);
-    const newContent = element.textContent || element.innerHTML;
-    sendMessage("EDIT_SAVE", {
-      elementId: elementId,
-      content: newContent.trim(),
-    });
+    sendEditSave(element);
   } else if (e.key === "Escape") {
     e.preventDefault();
     // The page shows the text as it was before typing
@@ -443,23 +442,27 @@ function handleEditBlur(e) {
   if (element.contentEditable !== "true") return;
 
   // Send save message to parent when losing focus
+  sendEditSave(element);
+}
+
+// The line's text goes to the parent. A line left as it was says so (`unchanged`),
+// so the parent still ends the edit but doesn't save a rewrite of its text (a date's
+// displayed "March 2021" is not the stored value).
+function sendEditSave(element) {
   const elementId = getElementId(element);
-  const newContent = element.textContent || element.innerHTML;
-  sendMessage("EDIT_SAVE", {
-    elementId: elementId,
-    content: newContent.trim(),
-  });
+  const content = (element.textContent || element.innerHTML).trim();
+  const payload = { elementId: elementId, content: content };
+  if (content !== "" && editOriginal && editOriginal.path === elementId && content === editOriginal.text) {
+    payload.unchanged = true;
+  }
+  sendMessage("EDIT_SAVE", payload);
 }
 
 // Handle save trigger from parent toolbar
 function handleTriggerSave(elementId) {
   const element = findElementById(elementId);
   if (element && element.contentEditable === "true") {
-    const newContent = element.textContent || element.innerHTML;
-    sendMessage("EDIT_SAVE", {
-      elementId: elementId,
-      content: newContent.trim(),
-    });
+    sendEditSave(element);
   }
 }
 
@@ -566,9 +569,9 @@ function handleResize() {
 
 // Handle style updates and content updates from parent
 window.addEventListener("message", function (event) {
-  if (event.origin !== window.origin) return;
+  if (event.origin !== window.origin || event.source !== window.parent) return;
 
-  const { type, payload } = event.data;
+  const { type, payload } = event.data || {};
 
   if (type === "INIT") {
     iframeId = payload.iframeId;
@@ -588,6 +591,9 @@ window.addEventListener("message", function (event) {
       document.fonts.ready.then(schedulePaginate);
       document.fonts.addEventListener("loadingdone", schedulePaginate);
     }
+    observeContent();
+    document.addEventListener("keydown", dropFocusRequest, true);
+    document.addEventListener("pointerdown", dropFocusRequest, true);
     schedulePaginate();
   } else if (type === "INLINE_EDIT_TOGGLE") {
     inlineEditEnabled = payload.enabled;
@@ -696,10 +702,15 @@ function applySuggestions() {
       restoreLine(entry);
       return;
     }
-    // Settled from outside (Accept all): folds away like an Accept.
-    entry.settled = "accept";
-    entry.element.classList.add("curri-accepting");
+    // Settled from outside (Accept all): folds away like an Accept, unless an Undo
+    // was already folding it (a content update between the click and the end of the fold).
+    entry.settled = settling.get(path) || "accept";
+    entry.element.classList.add(entry.settled === "undo" ? "curri-undoing" : "curri-accepting");
     afterMotion(() => restoreLine(entry));
+  });
+  // The parent has dropped these: nothing is folding any more.
+  settling.forEach((action, path) => {
+    if (!wanted.has(path)) settling.delete(path);
   });
   wanted.forEach((item, path) => {
     const entry = decorated.get(path);
@@ -710,18 +721,24 @@ function applySuggestions() {
     const element = findElementById(path);
     if (element && element.contentEditable !== "true") decorateLine(element, item);
   });
+  restoreFocus();
   schedulePaginate();
 }
 
 function decorateLine(element, item) {
   const entry = { element: element, html: element.innerHTML, before: item.before, settled: null };
+  const id = ++changeCount;
   element.setAttribute("data-curri-pending", "");
   const del = document.createElement("del");
   del.className = "curri-del";
-  del.textContent = plainText(item.before);
+  del.id = "curri-del-" + id;
+  // The old text as plain text: "<5 years" stays as typed.
+  del.append(hiddenLabel("Removed: "), lineText(item.before));
   const ins = document.createElement("ins");
   ins.className = "curri-ins";
+  ins.id = "curri-ins-" + id;
   ins.innerHTML = entry.html;
+  ins.prepend(hiddenLabel("Added: "));
   const review = document.createElement("span");
   review.className = "curri-review";
   review.setAttribute("contenteditable", "false");
@@ -733,24 +750,43 @@ function decorateLine(element, item) {
   undo.type = "button";
   undo.className = "curri-undo";
   undo.textContent = "Undo";
+  [accept, undo].forEach((button) => button.setAttribute("aria-describedby", del.id + " " + ins.id));
   review.append(accept, undo);
-  element.replaceChildren(del, document.createTextNode(" "), ins, review);
+  // The word joiner keeps the buttons on the line of the text's last word.
+  element.replaceChildren(del, document.createTextNode(" "), ins, document.createTextNode("\u2060"), review);
   accept.addEventListener("click", (event) => {
     event.stopPropagation();
     settleSuggestion(item.path, "accept");
   });
   undo.addEventListener("click", (event) => {
     event.stopPropagation();
+    // Undo waits while Curri writes (aria-disabled keeps the button focusable).
+    if (undo.getAttribute("aria-disabled") === "true") return;
     settleSuggestion(item.path, "undo");
   });
+  entry.accept = accept;
   entry.undo = undo;
   decorated.set(item.path, entry);
   setUndoState(entry);
+  // A content update between a click and the end of its fold redraws the line: it stays folded.
+  const folding = settling.get(item.path);
+  if (folding) {
+    entry.settled = folding;
+    element.classList.add(folding === "accept" ? "curri-accepting" : "curri-undoing");
+  }
+}
+
+// Text only screen readers get: what was removed and what was added.
+function hiddenLabel(text) {
+  const label = document.createElement("span");
+  label.className = "curri-sr";
+  label.textContent = text;
+  return label;
 }
 
 // Undo waits while Curri writes to the CV.
 function setUndoState(entry) {
-  entry.undo.disabled = !suggestionsCanUndo;
+  entry.undo.setAttribute("aria-disabled", suggestionsCanUndo ? "false" : "true");
   entry.undo.title = suggestionsCanUndo ? "" : "Undo is available when Curri finishes";
 }
 
@@ -759,8 +795,50 @@ function settleSuggestion(path, action) {
   const entry = decorated.get(path);
   if (!entry || entry.settled) return;
   entry.settled = action;
+  settling.set(path, action);
   entry.element.classList.add(action === "accept" ? "curri-accepting" : "curri-undoing");
+  // The focus moves on to the next change at once; the page redraws after the action.
+  focusPath = nextPending(path) || path;
+  focusTarget(focusPath);
   afterMotion(() => sendMessage("SUGGESTION_ACTION", { path: path, action: action }));
+}
+
+// The path of the pending change after this one in the page, else the first before it.
+function nextPending(path) {
+  const current = decorated.get(path);
+  const others = Array.from(decorated.entries())
+    .filter(([otherPath, entry]) => otherPath !== path && !entry.settled && entry.element.isConnected)
+    .sort((a, b) => (a[1].element.compareDocumentPosition(b[1].element) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+  const after = others.find(([, entry]) => current.element.compareDocumentPosition(entry.element) & Node.DOCUMENT_POSITION_FOLLOWING);
+  const next = after || others[0];
+  return next ? next[0] : null;
+}
+
+// Accept of a pending change, or the line itself once none is left.
+function focusTarget(path) {
+  const entry = decorated.get(path);
+  if (entry && !entry.settled) {
+    entry.accept.focus({ preventScroll: true });
+    return;
+  }
+  const line = findElementById(path);
+  if (line) {
+    line.setAttribute("tabindex", "-1");
+    line.focus({ preventScroll: true });
+  }
+}
+
+// The page was redrawn and the focus fell to the body: put it where the last action sent it.
+function restoreFocus() {
+  if (focusPath === null) return;
+  const active = document.activeElement;
+  if (active && active !== document.body && active.isConnected) return;
+  focusTarget(focusPath);
+}
+
+// Any key or click after the action is the user's own: no more focus to give back.
+function dropFocusRequest() {
+  focusPath = null;
 }
 
 // The line as it reads once settled: Curri's markup, or the old text after Undo
@@ -770,14 +848,20 @@ function restoreLine(entry) {
   if (!element.isConnected) return;
   element.classList.remove("curri-accepting", "curri-undoing");
   element.removeAttribute("data-curri-pending");
-  if (entry.settled === "undo") element.textContent = plainText(entry.before);
+  if (entry.settled === "undo") element.textContent = lineText(entry.before);
   else element.innerHTML = entry.html;
   schedulePaginate();
 }
 
-function plainText(html) {
+// Descriptions are stored as HTML (Curri's summary is one or more <p>); every other
+// line is plain text, which may hold a "<" ("<5 years", "C<->D") that is not markup.
+const MARKUP = /<\/?(?:p|br|ul|ol|li|b|i|u|em|strong|a|span|div|h[1-6])(?:\s[^<>]*)?\/?>/i;
+
+function lineText(value) {
+  const text = String(value);
+  if (!MARKUP.test(text)) return text;
   const template = document.createElement("template");
-  template.innerHTML = String(html);
+  template.innerHTML = text;
   return template.content.textContent;
 }
 
@@ -866,7 +950,7 @@ function markKeywords(sweep) {
     const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
       const node = walker.currentNode;
-      if (!node.parentElement.closest("mark, del, .curri-review")) nodes.push(node);
+      if (!node.parentElement.closest("mark, del, .curri-review, .curri-sr")) nodes.push(node);
     }
   });
   const fresh = [];
@@ -1002,6 +1086,20 @@ function schedulePaginate() {
   });
 }
 
+// The content changes size without a message from the parent (typing in a line,
+// an image loading): the pages flow again. Its own spacers move the size once,
+// and the size they leave is the one it settles to, so that is not a change.
+function observeContent() {
+  const content = document.getElementById("cv-content");
+  if (contentObserver || !content || typeof ResizeObserver !== "function") return;
+  contentObserver = new ResizeObserver(() => {
+    const rect = content.getBoundingClientRect();
+    if (Math.abs(rect.height - settledSize.height) <= EPSILON && Math.abs(rect.width - settledSize.width) <= EPSILON) return;
+    schedulePaginate();
+  });
+  contentObserver.observe(content);
+}
+
 function paginate() {
   const pageElement = document.querySelector(".a4-page");
   const content = document.getElementById("cv-content");
@@ -1032,7 +1130,14 @@ function paginate() {
   const container = content.querySelector(".cv-container");
   const fill = container ? getComputedStyle(container).backgroundColor : "";
   pageElement.style.backgroundColor = fill && fill !== "transparent" && !/^rgba\(.*,\s*0\)$/.test(fill) ? fill : "";
-  drawSheets(pageElement, pages, geometry);
+  const total = drawSheets(pageElement, pages, geometry);
+  // The template's decorations are placed against its container (`bottom: 0` is the page's
+  // bottom corner in the PDF): the container spans every sheet, so they stay at the corners
+  // of the first and last sheet instead of landing where the content happens to end.
+  if (container) container.style.minHeight = total + "px";
+  const settled = content.getBoundingClientRect();
+  settledSize.width = settled.width;
+  settledSize.height = settled.height;
   if (pages !== lastPageCount) {
     lastPageCount = pages;
     sendMessage("PAGE_COUNT", { totalPages: pages });
@@ -1049,6 +1154,8 @@ function clearPages(pageElement, content) {
     .querySelectorAll(":scope > .curri-sheet, :scope > .curri-page-band, :scope > .curri-page-label, :scope > .curri-page-rule")
     .forEach((element) => element.remove());
   pageElement.style.minHeight = "";
+  const container = content.querySelector(".cv-container");
+  if (container) container.style.minHeight = "";
 }
 
 // The sheet, the gap between sheets and the page margins, in rect units.
@@ -1208,7 +1315,9 @@ function drawSheets(pageElement, pages, geometry) {
       add("curri-page-rule", top);
     }
   }
-  pageElement.style.minHeight = pages * sheet + (pages - 1) * gap + "px";
+  const total = pages * sheet + (pages - 1) * gap;
+  pageElement.style.minHeight = total + "px";
+  return total;
 }
 
 // The zoom that fits the sheet and its side padding to the frame's width.

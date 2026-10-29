@@ -20,14 +20,29 @@ Object.defineProperty(HTMLElement.prototype, "contentEditable", {
   },
 });
 
+/** The page's ResizeObserver (jsdom has none): what it observes, and a way to fire it. */
+let observed: Element[] = [];
+let resizeCallbacks: (() => void)[] = [];
+class FakeResizeObserver {
+  constructor(callback: () => void) {
+    resizeCallbacks.push(callback);
+  }
+  observe(element: Element) {
+    observed.push(element);
+  }
+  disconnect() {}
+  unobserve() {}
+}
+
 let messageHandler: ((event: MessageEvent) => void) | null = null;
 let listeners: [string, EventListenerOrEventListenerObject][] = [];
 let sent: { type: string; payload: Record<string, unknown> }[] = [];
 
 /** A message from the parent to the page. */
 const send = (type: string, payload: Record<string, unknown>) =>
-  messageHandler?.(new MessageEvent("message", { data: { type, payload }, origin: window.origin }));
+  messageHandler?.(new MessageEvent("message", { data: { type, payload }, origin: window.origin, source: window.parent }));
 
+const messages = (type: string) => sent.filter((message) => message.type === type);
 const page = (html: string) => send("CONTENT_UPDATE", { content: html });
 const line = (dataPath: string) => document.querySelector<HTMLElement>(`[data-path="${dataPath}"]`)!;
 const keyDown = (element: HTMLElement, key: string) =>
@@ -43,6 +58,9 @@ const LIST = (items: string[]) =>
 beforeEach(() => {
   document.body.innerHTML = '<div id="cv-content"></div>';
   sent = [];
+  observed = [];
+  resizeCallbacks = [];
+  (window as unknown as { ResizeObserver: unknown }).ResizeObserver = FakeResizeObserver;
   jest.spyOn(window, "postMessage").mockImplementation((message: unknown) => {
     sent.push(message as (typeof sent)[number]);
   });
@@ -55,6 +73,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  delete (window as unknown as { ResizeObserver?: unknown }).ResizeObserver;
   listeners.forEach(([type, listener]) => window.removeEventListener(type, listener));
   jest.restoreAllMocks();
 });
@@ -107,6 +126,65 @@ describe("iframe controller", () => {
     expect(sent).toContainEqual(expect.objectContaining({ type: "EDIT_CANCEL", payload: { elementId: "summary" } }));
   });
 
+  it("a line left as it was says so when it saves, whichever way the edit ends", () => {
+    page('<p data-editable data-path="date">March 2021</p><p data-editable data-path="headline">Engineer</p>');
+    const saves = () => messages("EDIT_SAVE").map((message) => message.payload);
+
+    // Clicked into and away again (the page's text is the displayed "March 2021").
+    send("EDIT_MODE_TOGGLE", { elementId: "date", enabled: true });
+    line("date").dispatchEvent(new FocusEvent("blur"));
+    expect(saves().at(-1)).toEqual({ elementId: "date", content: "March 2021", unchanged: true });
+
+    send("EDIT_MODE_TOGGLE", { elementId: "date", enabled: true });
+    keyDown(line("date"), "Enter");
+    expect(saves().at(-1)).toEqual({ elementId: "date", content: "March 2021", unchanged: true });
+
+    send("EDIT_MODE_TOGGLE", { elementId: "date", enabled: true });
+    send("TRIGGER_SAVE", { elementId: "date" });
+    expect(saves().at(-1)).toEqual({ elementId: "date", content: "March 2021", unchanged: true });
+
+    // Surrounding whitespace is not a change.
+    send("EDIT_MODE_TOGGLE", { elementId: "date", enabled: true });
+    line("date").textContent = "  March 2021 ";
+    send("TRIGGER_SAVE", { elementId: "date" });
+    expect(saves().at(-1)).toEqual({ elementId: "date", content: "March 2021", unchanged: true });
+  });
+
+  it("a line that was typed in saves without the flag", () => {
+    page('<p data-editable data-path="date">March 2021</p>');
+    send("EDIT_MODE_TOGGLE", { elementId: "date", enabled: true });
+    line("date").textContent = "April 2021";
+    send("TRIGGER_SAVE", { elementId: "date" });
+    keyDown(line("date"), "Enter");
+
+    expect(messages("EDIT_SAVE").map((message) => message.payload)).toEqual([
+      { elementId: "date", content: "April 2021" },
+      { elementId: "date", content: "April 2021" },
+    ]);
+  });
+
+  it("an empty line is never flagged unchanged, so the parent can drop it", () => {
+    page(`<ul>${LIST(["Built dashboards", ""])}</ul>`);
+    send("EDIT_MODE_TOGGLE", { elementId: "list.1", enabled: true });
+    keyDown(line("list.1"), "Enter");
+
+    expect(messages("EDIT_SAVE").at(-1)!.payload).toEqual({ elementId: "list.1", content: "" });
+  });
+
+  it("ignores messages that did not come from the parent window", () => {
+    page('<p data-editable data-path="summary">Old summary</p>');
+    const other = document.createElement("iframe");
+    document.body.appendChild(other);
+    const update = { type: "CONTENT_UPDATE", payload: { content: '<p data-editable data-path="summary">Hijacked</p>' } };
+
+    messageHandler!(new MessageEvent("message", { data: update, origin: window.origin, source: other.contentWindow }));
+    messageHandler!(new MessageEvent("message", { data: update, origin: window.origin }));
+    expect(line("summary").textContent).toBe("Old summary");
+
+    send(update.type, update.payload);
+    expect(line("summary").textContent).toBe("Hijacked");
+  });
+
   it("tells the parent about Tab, so it can move the focus to its toolbar", () => {
     page('<p data-editable data-path="summary">Old summary</p>');
     send("EDIT_MODE_TOGGLE", { elementId: "summary", enabled: true });
@@ -120,7 +198,6 @@ describe("iframe controller", () => {
 /** Lets the page's next animation frame (where it lays out the pages) run. */
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
 const click = (element: Element) => element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
-const messages = (type: string) => sent.filter((message) => message.type === type);
 
 describe("Curri's changes on the page", () => {
   const SUMMARY = '<p data-editable data-path="summary">New <b>summary</b></p>';
@@ -131,8 +208,8 @@ describe("Curri's changes on the page", () => {
 
     const summary = line("summary");
     expect(summary.hasAttribute("data-curri-pending")).toBe(true);
-    expect(summary.querySelector("del.curri-del")!.textContent).toBe("Old summary");
-    expect(summary.querySelector("ins.curri-ins")!.innerHTML).toBe("New <b>summary</b>");
+    expect(summary.querySelector("del.curri-del")!.textContent).toBe("Removed: Old summary");
+    expect(summary.querySelector("ins.curri-ins")!.innerHTML).toBe('<span class="curri-sr">Added: </span>New <b>summary</b>');
     expect([...summary.querySelectorAll(".curri-review button")].map((button) => button.textContent)).toEqual([
       "Accept",
       "Undo",
@@ -183,14 +260,18 @@ describe("Curri's changes on the page", () => {
     page(SUMMARY);
     send("SUGGESTIONS", { items: [{ path: "summary", before: "Old summary" }], canUndo: false });
     const undo = line("summary").querySelector<HTMLButtonElement>(".curri-undo")!;
-    expect(undo.disabled).toBe(true);
+    expect(undo.getAttribute("aria-disabled")).toBe("true");
+    expect(undo.disabled).toBe(false);
     expect(undo.title).toBe("Undo is available when Curri finishes");
+    click(undo);
+    expect(messages("SUGGESTION_ACTION")).toEqual([]);
+    expect(line("summary").classList.contains("curri-undoing")).toBe(false);
 
     page(`${SUMMARY}<p data-editable data-path="headline">Engineer</p>`);
-    expect(line("summary").querySelector("del")!.textContent).toBe("Old summary");
+    expect(line("summary").querySelector("del")!.textContent).toBe("Removed: Old summary");
 
     send("SUGGESTIONS", { items: [{ path: "summary", before: "Old summary" }], canUndo: true });
-    expect(line("summary").querySelector<HTMLButtonElement>(".curri-undo")!.disabled).toBe(false);
+    expect(line("summary").querySelector(".curri-undo")!.getAttribute("aria-disabled")).toBe("false");
   });
 
   it("Accept all (the list emptied by the parent) folds the changes away", () => {
@@ -201,6 +282,140 @@ describe("Curri's changes on the page", () => {
 
     expect(line("summary").innerHTML).toBe("New <b>summary</b>");
     expect(messages("SUGGESTION_ACTION")).toEqual([]);
+  });
+
+  it("draws the old text as typed, so angle brackets stay", () => {
+    page('<p data-editable data-path="headline">Over 5 years</p>');
+    send("SUGGESTIONS", { items: [{ path: "headline", before: "<5 years, C<->D and a < b" }], canUndo: true });
+    expect(line("headline").querySelector("del")!.textContent).toBe("Removed: <5 years, C<->D and a < b");
+
+    click(line("headline").querySelector(".curri-undo")!);
+    send("SUGGESTIONS", { items: [], canUndo: true });
+    expect(line("headline").textContent).toBe("<5 years, C<->D and a < b");
+  });
+
+  it("a description stored as HTML is struck as its text", () => {
+    page(SUMMARY);
+    send("SUGGESTIONS", { items: [{ path: "summary", before: "<p>Old <b>summary</b></p><p>Two</p>" }], canUndo: true });
+    expect(line("summary").querySelector("del")!.textContent).toBe("Removed: Old summaryTwo");
+  });
+
+  it("an Undo folding while the page is redrawn stays an Undo", () => {
+    page(SUMMARY);
+    send("SUGGESTIONS", { items: [{ path: "summary", before: "Old summary" }], canUndo: true });
+    click(line("summary").querySelector(".curri-undo")!);
+
+    // Another change redraws the page before the parent has heard the action.
+    page(`${SUMMARY}<p data-editable data-path="headline">Engineer</p>`);
+    expect(line("summary").classList.contains("curri-undoing")).toBe(true);
+    expect(line("summary").classList.contains("curri-accepting")).toBe(false);
+    expect(messages("SUGGESTION_ACTION")).toEqual([
+      expect.objectContaining({ payload: { path: "summary", action: "undo" } }),
+    ]);
+
+    // A click on the redrawn line does nothing, and the line ends as the old text.
+    click(line("summary").querySelector(".curri-accept")!);
+    expect(messages("SUGGESTION_ACTION")).toHaveLength(1);
+    send("SUGGESTIONS", { items: [], canUndo: true });
+    expect(line("summary").textContent).toBe("Old summary");
+  });
+
+  it("an Undo folding when the change is dropped after a redraw ends as the old text", () => {
+    page(SUMMARY);
+    send("SUGGESTIONS", { items: [{ path: "summary", before: "Old summary" }], canUndo: true });
+    click(line("summary").querySelector(".curri-undo")!);
+    page(SUMMARY);
+    send("SUGGESTIONS", { items: [], canUndo: true });
+
+    expect(line("summary").textContent).toBe("Old summary");
+    expect(line("summary").hasAttribute("data-curri-pending")).toBe(false);
+  });
+
+  it("keeps the buttons on the line of the text's last word", () => {
+    page(SUMMARY);
+    send("SUGGESTIONS", { items: [{ path: "summary", before: "Old summary" }], canUndo: true });
+
+    const joiner = line("summary").querySelector("ins")!.nextSibling!;
+    expect(joiner.nodeType).toBe(Node.TEXT_NODE);
+    expect(joiner.nodeValue).toBe("⁠");
+    expect(joiner.nextSibling).toBe(line("summary").querySelector(".curri-review"));
+  });
+
+  describe("for screen readers and the keyboard", () => {
+    const THREE =
+      '<p data-editable data-path="a">First <b>line</b></p><p data-editable data-path="b">Second line</p><p data-editable data-path="c">Third line</p>';
+    const items = (...paths: string[]) => paths.map((path) => ({ path, before: "Old " + path }));
+    const accept = (path: string) => line(path).querySelector<HTMLButtonElement>(".curri-accept")!;
+    const undo = (path: string) => line(path).querySelector<HTMLButtonElement>(".curri-undo")!;
+
+    it("says what each button settles: the removed and the added text", () => {
+      page(THREE);
+      send("SUGGESTIONS", { items: items("a", "b"), canUndo: true });
+
+      const del = line("a").querySelector("del")!;
+      const ins = line("a").querySelector("ins")!;
+      expect(del.querySelector(".curri-sr")!.textContent).toBe("Removed: ");
+      expect(ins.querySelector(".curri-sr")!.textContent).toBe("Added: ");
+      for (const button of [accept("a"), undo("a")]) {
+        expect(button.getAttribute("aria-describedby")).toBe(`${del.id} ${ins.id}`);
+      }
+      expect(document.getElementById(del.id)).toBe(del);
+      expect(document.getElementById(ins.id)).toBe(ins);
+      expect(accept("b").getAttribute("aria-describedby")).not.toBe(accept("a").getAttribute("aria-describedby"));
+    });
+
+    it("the hidden labels are not marked as keywords", () => {
+      page(THREE);
+      send("WRITING", { active: false, keywords: ["Added", "Removed"] });
+      send("SUGGESTIONS", { items: items("a"), canUndo: true });
+      page(THREE);
+      expect(document.querySelectorAll(".curri-sr mark")).toHaveLength(0);
+    });
+
+    it("after a click the focus moves to the next pending change's Accept, in the page's order", () => {
+      page(THREE);
+      send("SUGGESTIONS", { items: items("c", "a", "b"), canUndo: true });
+
+      click(accept("a"));
+      expect(document.activeElement).toBe(accept("b"));
+      click(accept("b"));
+      expect(document.activeElement).toBe(accept("c"));
+      click(undo("c"));
+      // None left: the line itself.
+      expect(document.activeElement).toBe(line("c"));
+      expect(line("c").getAttribute("tabindex")).toBe("-1");
+    });
+
+    it("the focus survives the parent redrawing the page after the action", () => {
+      page(THREE);
+      send("SUGGESTIONS", { items: items("a", "b"), canUndo: true });
+      click(accept("a"));
+      expect(document.activeElement).toBe(accept("b"));
+
+      // The parent: the content update, then the list without the settled change.
+      page(THREE);
+      send("SUGGESTIONS", { items: items("b"), canUndo: true });
+      expect(document.activeElement).toBe(accept("b"));
+
+      // The last change: the line takes the focus back after its redraw.
+      click(accept("b"));
+      expect(document.activeElement).toBe(line("b"));
+      send("SUGGESTIONS", { items: [], canUndo: true });
+      page(THREE);
+      expect(document.activeElement).toBe(line("b"));
+    });
+
+    it("the user's own key press ends the hand-back", () => {
+      page(THREE);
+      send("SUGGESTIONS", { items: items("a", "b"), canUndo: true });
+      click(accept("a"));
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+      (document.activeElement as HTMLElement).blur();
+
+      page(THREE);
+      send("SUGGESTIONS", { items: items("b"), canUndo: true });
+      expect(document.activeElement).toBe(document.body);
+    });
   });
 });
 
@@ -339,6 +554,22 @@ describe("pages", () => {
     expect(parseFloat(band.style.height)).toBe(gap);
   });
 
+  it("the container spans every sheet, so a corner decoration stays at the corners of the first and last sheet", async () => {
+    page(CV('<div class="item"><p data-h="60">A</p><p data-h="60">B</p></div>'));
+    await nextFrame();
+    await nextFrame();
+
+    const container = document.querySelector<HTMLElement>(".cv-container")!;
+    expect(parseFloat(container.style.minHeight)).toBeCloseTo(2 * SHEET + gap, 1);
+    expect(container.style.minHeight).toBe(document.querySelector<HTMLElement>(".a4-page")!.style.minHeight);
+
+    // Back on one sheet (a shorter CV): the container's own height again, then one sheet.
+    page(`<div class="cv-container" data-pt="${MARGIN}" data-pb="${MARGIN}"><p data-h="300">Short</p></div>`);
+    await nextFrame();
+    await nextFrame();
+    expect(parseFloat(document.querySelector<HTMLElement>(".cv-container")!.style.minHeight)).toBeCloseTo(SHEET, 1);
+  });
+
   it("with entry breaks on, an entry breaks between its lines", async () => {
     document.head.innerHTML = "<style>h2 { break-after: avoid; }</style>";
     page(CV('<div class="entry"><p data-h="20">A</p><p id="second" data-h="20">B</p></div>'));
@@ -371,6 +602,58 @@ describe("pages", () => {
     expect(parseFloat(rule.style.top)).toBeCloseTo(SHEET, 1);
     const pageElement = document.querySelector<HTMLElement>(".a4-page")!;
     expect(parseFloat(pageElement.style.minHeight)).toBeCloseTo(2 * SHEET, 1);
+  });
+});
+
+describe("pages follow the content's size", () => {
+  let height = 400;
+  const fire = () => resizeCallbacks.forEach((callback) => callback());
+
+  beforeEach(() => {
+    height = 400;
+    jest.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const element = this as HTMLElement;
+      const h = element.id === "cv-content" ? height : element.style.position === "absolute" ? SHEET_PX : 0;
+      return { top: 0, bottom: h, height: h, left: 0, right: 0, width: 600, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+    document.body.innerHTML = '<div class="a4-page"><div class="a4-content"><div id="cv-content"></div></div></div>';
+  });
+
+  const SHEET_PX = (297 * 96) / 25.4;
+
+  it("watches the content once, however often the page is initialised", () => {
+    send("INIT", { iframeId: "frame-1", enableInlineEdit: true });
+    expect(resizeCallbacks).toHaveLength(1);
+    expect(observed.map((element) => element.id)).toEqual(["cv-content"]);
+  });
+
+  it("lays the pages out again when the size changes, and not for the size its own layout left", async () => {
+    page('<div class="cv-container"><p>Text</p></div>');
+    await nextFrame();
+    await nextFrame();
+
+    const frames: unknown[] = [];
+    const schedule = jest.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+      frames.push(callback);
+      return frames.length;
+    });
+    try {
+      // The report that follows the pagination's own spacers: the size it settled to.
+      fire();
+      expect(frames).toHaveLength(0);
+
+      // Typing (or an image) made the content taller.
+      height = 460;
+      fire();
+      expect(frames).toHaveLength(1);
+    } finally {
+      schedule.mockRestore();
+    }
+  });
+
+  it("without ResizeObserver the page still works", () => {
+    delete (window as unknown as { ResizeObserver?: unknown }).ResizeObserver;
+    expect(() => send("INIT", { iframeId: "frame-1", enableInlineEdit: true })).not.toThrow();
   });
 });
 
