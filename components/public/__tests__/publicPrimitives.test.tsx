@@ -83,6 +83,18 @@ describe("titles", () => {
     expect(screen.getByRole("heading", { level: 2, name: "How it works" })).toBeInTheDocument();
   });
 
+  it("puts an eyebrow inside the title, so its keywords are part of the heading", () => {
+    renderUi(
+      <DisplayTitle level={1} eyebrow="AI resume builder">
+        A resume for every job.
+      </DisplayTitle>
+    );
+
+    const heading = screen.getByRole("heading", { level: 1, name: "AI resume builder A resume for every job." });
+    expect(heading.firstElementChild).toHaveTextContent("AI resume builder");
+    expect(heading.firstElementChild).toHaveClass("MuiTypography-overline");
+  });
+
   it("shows the eyebrow and the lede", () => {
     renderUi(
       <>

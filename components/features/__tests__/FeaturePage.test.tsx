@@ -56,7 +56,7 @@ describe("FeaturePage", () => {
   it("renders the hero, steps, example, related posts, FAQ and closing band in order", () => {
     renderUi(<FeaturePage content={CONTENT} visual={<div>Product visual</div>} relatedPosts={POSTS} />);
 
-    expect(screen.getByRole("heading", { level: 1, name: CONTENT.title })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: `${CONTENT.eyebrow} ${CONTENT.title}` })).toBeInTheDocument();
     expect(screen.getByText("Product visual")).toBeInTheDocument();
     expect(sectionTitles()).toEqual([
       CONTENT.stepsTitle,

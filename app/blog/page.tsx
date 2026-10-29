@@ -5,7 +5,7 @@ import ArticleOutlinedIcon from "@mui/icons-material/ArticleOutlined";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
 import type { BlogPostList } from "@/types/blog.types";
 import { EmptyState } from "@/components/jobs";
-import { DisplayTitle, Eyebrow, Lede, NARROW, PublicContainer } from "@/components/public";
+import { DisplayTitle, Lede, NARROW, PublicContainer } from "@/components/public";
 import BlogPostCard from "@/components/blog/BlogPostCard";
 import BlogPagination from "@/components/blog/BlogPagination";
 import { BLOG_MAX_PAGE, fetchBlogPosts } from "@/lib/blog/blogServer";
@@ -114,8 +114,9 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
           [NARROW]: { mb: 4 },
         }}
       >
-        <Eyebrow>Blog</Eyebrow>
-        <DisplayTitle level={1}>Guides for your job search.</DisplayTitle>
+        <DisplayTitle level={1} eyebrow="Blog">
+          Guides for your job search.
+        </DisplayTitle>
         <Lede>Career advice, resume guides and walkthroughs of Curri, written for job seekers.</Lede>
       </Box>
       {!data ? (

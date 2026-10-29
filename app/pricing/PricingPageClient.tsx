@@ -11,7 +11,6 @@ import { FAQStructuredData } from "@/components/common/StructuredData";
 import {
   CtaBand,
   DisplayTitle,
-  Eyebrow,
   FaqList,
   Lede,
   NARROW,
@@ -103,8 +102,7 @@ export default function PricingPageClient() {
 
       <PublicSection labelledBy="pricing-title" sx={{ pt: 8, [NARROW]: { pt: 5 } }}>
         <Box sx={{ display: "flex", flexDirection: "column", gap: "18px", maxWidth: "44rem", mb: 3 }}>
-          <Eyebrow>Pricing</Eyebrow>
-          <DisplayTitle level={1} id="pricing-title">
+          <DisplayTitle level={1} id="pricing-title" eyebrow="Pricing">
             Pay for the CVs you make.
           </DisplayTitle>
           <Lede>

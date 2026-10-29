@@ -132,7 +132,7 @@ describe("BlogPage", () => {
 
     render(await BlogPage(props()));
 
-    expect(screen.getByRole("heading", { level: 1, name: "Guides for your job search." })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Blog Guides for your job search." })).toBeInTheDocument();
     expect(screen.getByText("Career advice, resume guides and walkthroughs of Curri, written for job seekers.")).toBeInTheDocument();
     const card = screen.getByRole("link", { name: /Tailor your CV/ });
     expect(card).toHaveAttribute("href", "/blog/tailor-your-cv");

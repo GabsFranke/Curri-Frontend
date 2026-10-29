@@ -3,11 +3,18 @@
 import type { ReactNode } from "react";
 import Box from "@mui/material/Box";
 import type { SxProps, Theme } from "@mui/material/styles";
+import Eyebrow from "./Eyebrow";
 
 export interface DisplayTitleProps {
   /** 1 for the page's hero title, 2 for a section title. */
   level: 1 | 2;
   id?: string;
+  /**
+   * The eyebrow label, drawn above the title as `Eyebrow` but inside the
+   * heading, so its keywords are part of it. The gap between them is the
+   * gap of the column the title sits in.
+   */
+  eyebrow?: ReactNode;
   children: ReactNode;
   sx?: SxProps<Theme>;
 }
@@ -16,7 +23,7 @@ export interface DisplayTitleProps {
  * A big display title. Sized from `theme.tokens.publicType`, not the h1/h2
  * variants: their responsive font sizes would win over an sx size.
  */
-export default function DisplayTitle({ level, id, children, sx }: DisplayTitleProps) {
+export default function DisplayTitle({ level, id, eyebrow, children, sx }: DisplayTitleProps) {
   return (
     <Box
       component={level === 1 ? "h1" : "h2"}
@@ -31,10 +38,17 @@ export default function DisplayTitle({ level, id, children, sx }: DisplayTitlePr
           letterSpacing: "-0.03em",
           textWrap: "balance",
         }),
+        !!eyebrow && { display: "flex", flexDirection: "column", gap: "inherit" },
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}
     >
-      {children}
+      {eyebrow ? (
+        <>
+          <Eyebrow>{eyebrow}</Eyebrow> <span>{children}</span>
+        </>
+      ) : (
+        children
+      )}
     </Box>
   );
 }

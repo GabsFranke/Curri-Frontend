@@ -9,7 +9,6 @@ import type { Theme } from "@mui/material/styles";
 import {
   CtaBand,
   DisplayTitle,
-  Eyebrow,
   FaqList,
   Lede,
   NARROW,
@@ -223,8 +222,7 @@ export default function FeaturePage({ content, visual, relatedPosts }: FeaturePa
           }}
         >
           <Box sx={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
-            <Eyebrow>{content.eyebrow}</Eyebrow>
-            <DisplayTitle level={1} id={ids.hero}>
+            <DisplayTitle level={1} id={ids.hero} eyebrow={content.eyebrow}>
               {content.title}
             </DisplayTitle>
             <Lede>{content.lede}</Lede>

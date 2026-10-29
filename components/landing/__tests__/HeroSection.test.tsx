@@ -24,8 +24,10 @@ describe("HeroSection", () => {
   it("shows the title, the sign-up button and the board's real job count", () => {
     renderHero(STATS);
 
-    // A non-breaking space keeps "to." off a line of its own.
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("A resume tailored to every job you apply to.");
+    // The eyebrow's keywords are part of the heading. A non-breaking space keeps "to." off a line of its own.
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "AI resume builder + free job board A resume tailored to every job you apply to."
+    );
     expect(screen.getByRole("link", { name: "Start free with $5 credit" })).toHaveAttribute(
       "href",
       "/auth/login?screen_hint=signup&returnTo=/dashboard"

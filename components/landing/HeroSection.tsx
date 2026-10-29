@@ -4,7 +4,7 @@ import { useRef, type PointerEvent } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
-import { DisplayTitle, Eyebrow, Lede, PublicContainer, START_FREE_HREF } from "@/components/public";
+import { DisplayTitle, Lede, PublicContainer, START_FREE_HREF } from "@/components/public";
 import { formatCount } from "@/components/jobs/BoardStatsLine";
 import { MODEL_PRICES, SIGNUP_CREDIT, formatMoney } from "@/lib/pricing";
 import type { BoardStats } from "@/types/jobs.types";
@@ -66,8 +66,7 @@ export default function HeroSection({ boardStats }: HeroSectionProps) {
           })}
         >
           <Box sx={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
-            <Eyebrow>AI resume builder + free job board</Eyebrow>
-            <DisplayTitle level={1} id="hero-title">
+            <DisplayTitle level={1} id="hero-title" eyebrow="AI resume builder + free job board">
               A resume tailored to every job you apply{" "}to.
             </DisplayTitle>
             <Lede>
