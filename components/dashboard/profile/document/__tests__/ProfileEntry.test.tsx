@@ -372,15 +372,17 @@ describe("ProfileEntry", () => {
     expect(addSkill.closest("li")).toHaveClass("evidence-add");
     expect(within(proven).getByRole("button", { name: `Add a skill to ${n("Highlight 2")}` }).closest("li")).toHaveClass("evidence-add");
     // An untouched highlight's row folds away; one with evidence keeps its chips.
-    expect(untouched.closest(".evidence-empty")).not.toBeNull();
-    expect(proven.closest(".evidence-empty")).toBeNull();
+    expect(within(untouched).queryByRole("button", { name: /^Remove / })).toBeNull();
     expect(within(proven).getByText("30% faster loads")).toBeInTheDocument();
     const rules = Array.from(document.styleSheets)
       .flatMap((sheet) => Array.from(sheet.cssRules))
       .map((rule) => rule.cssText.replace(/\s+/g, " "))
       .join(" ");
-    expect(rules).toMatch(/:not\(:hover\):not\(:focus-within\) \.evidence-add ?\{ ?opacity: ?0;/);
-    expect(rules).toMatch(/:not\(:hover\):not\(:focus-within\) \.evidence-empty ?\{ ?grid-template-rows: ?0fr;/);
+    // Hidden only where a pointer can hover (touch screens always show them), and only by opacity: their space is
+    // kept, so pointing at a highlight does not make it grow.
+    expect(rules).toMatch(/@media \(hover: ?hover\) ?\{ ?[^}]*:not\(:hover\):not\(:focus-within\) \.evidence-add ?\{ ?opacity: ?0; ?\}/);
+    expect(rules).not.toMatch(/\.evidence-add ?\{[^}]*(position: ?absolute|display: ?none)/);
+    expect(rules).not.toMatch(/grid-template-rows: ?0fr/);
   });
 
   it("offers About's quick-add rows while they are missing and saves one as a plain key", async () => {

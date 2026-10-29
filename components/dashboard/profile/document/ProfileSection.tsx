@@ -254,7 +254,7 @@ export default function ProfileSection({ sectionType, schema, id, addLabel, hide
       ) : !isList ? (
         // Nothing to edit when the section did not load: an edit would create a second item.
         !(error && entries.length === 0) && (
-          <ProfileEntry schema={schema} sectionType={sectionType} entry={entries[0] ?? null} section={section} />
+          <ProfileEntry schema={schema} sectionType={sectionType} entry={entries[0] ?? null} section={section} headsSection={hideHeading} />
         )
       ) : (
         <>

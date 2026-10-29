@@ -2,7 +2,7 @@ import React from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
-import EntryFacts, { factValue, type EntryFactsProps } from "../EntryFacts";
+import EntryFacts, { factValue, typedValue, type EntryFactsProps } from "../EntryFacts";
 
 const OWNER = "Developer, Vertex Studio";
 const n = (text: string) => `${text} in ${OWNER}`;
@@ -101,17 +101,75 @@ describe("EntryFacts", () => {
     expect(screen.getByRole("button", { name: `Remove Team size from ${OWNER}` })).toHaveFocus();
   });
 
-  it("shows a value of another shape as a read-only row and keeps it as stored", async () => {
+  it("shows a value of another shape as a read-only row, keeps it as stored, and removes it with its x", async () => {
     const { onChange } = renderFacts();
 
     const level = screen.getAllByRole("row").find((row) => within(row).queryByRole("rowheader", { name: "Level" }));
     expect(level).toHaveTextContent('{"cefr":"C1"}');
-    expect(within(level!).queryByRole("button")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: `Remove Level from ${OWNER}` })).not.toBeInTheDocument();
+    expect(within(level!).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual([
+      `Remove Level from ${OWNER}`,
+    ]);
 
     fireEvent.click(screen.getByRole("button", { name: `Remove Team size from ${OWNER}` }));
-    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
     expect(lastFacts(onChange).level).toBe(FACTS.level);
+
+    fireEvent.click(screen.getByRole("button", { name: `Remove Level from ${OWNER}` }));
+    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(2));
+    expect(lastFacts(onChange)).not.toHaveProperty("level");
+  });
+
+  it("moves no focus after a removal that fails, even once the facts change later", async () => {
+    const { onChange, onInvalid, rerender } = renderFacts();
+    onChange.mockResolvedValueOnce(false);
+
+    const remove = screen.getByRole("button", { name: `Remove User scale from ${OWNER}` });
+    fireEvent.click(remove);
+    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
+    await Promise.resolve();
+    const title = document.createElement("button");
+    document.body.appendChild(title);
+    title.focus();
+
+    rerender(
+      <ThemeProvider theme={createAppTheme()}>
+        <EntryFacts facts={{ ...FACTS, team_size: 4 }} onChange={onChange} onInvalid={onInvalid} owner={OWNER} canAdd />
+      </ThemeProvider>
+    );
+    expect(title).toHaveFocus();
+    title.remove();
+  });
+
+  it("shows a yes/no as Yes or No and edits it back to a yes/no", async () => {
+    const { onChange } = renderFacts({ facts: { open_to_relocation: true } });
+
+    expect(screen.getByRole("list", { name: n("Open to relocation") })).toHaveTextContent(/^Yes\+ add$/);
+    edit(`Value 1 for ${n("Open to relocation")}`, "no");
+    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
+    expect(lastFacts(onChange).open_to_relocation).toBe(false);
+  });
+
+  it.each(["Evidence", "evidence"])("refuses a row called %s, by rename or by add", async (label) => {
+    const { onChange, onInvalid } = renderFacts();
+
+    edit(n("User scale label"), label);
+    await waitFor(() => expect(onInvalid).toHaveBeenCalledWith("A row can't be called Evidence."));
+    fireEvent.keyDown(screen.getByRole("textbox", { name: n("User scale label") }), { key: "Escape" });
+
+    fireEvent.click(screen.getByRole("button", { name: n("Add a row to the facts") }));
+    type(n("New row label"), label);
+    type(n("First value of Evidence"), "A talk");
+    await waitFor(() => expect(onInvalid).toHaveBeenCalledTimes(2));
+    expect(onInvalid).toHaveBeenLastCalledWith("A row can't be called Evidence.");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("refuses a row called Details where details are reserved (About)", async () => {
+    const { onChange, onInvalid } = renderFacts({ reserved: ["evidence", "details"] });
+
+    edit(n("User scale label"), "details");
+    await waitFor(() => expect(onInvalid).toHaveBeenCalledWith("A row can't be called Details."));
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("adds a row: the label first, then the first value as a single value", async () => {
@@ -212,11 +270,29 @@ describe("factValue", () => {
   it("keeps untouched values, types an edited one like the value it replaces, and keeps a list a list", () => {
     expect(factValue(["3", "true", "x"], [3, true, "a"])).toEqual([3, true, "x"]);
     expect(factValue(["4", "true", "a"], [3, true, "a"])).toEqual([4, true, "a"]);
-    expect(factValue([true, "a"].map(String), [3, true, "a"])).toEqual([true, "a"]);
+    expect(factValue(["Yes", "a"], [3, true, "a"])).toEqual([true, "a"]);
     expect(factValue(["React"], ["React", "Go"])).toEqual(["React"]);
     expect(factValue(["5"], 3)).toBe(5);
-    expect(factValue(["3", "6"], 3)).toEqual(["3", "6"]);
+    // A second chip keeps numbers numbers when every value is one, else the list is text.
+    expect(factValue(["3", "6"], 3)).toEqual([3, 6]);
+    expect(factValue(["3", "six"], 3)).toEqual(["3", "six"]);
+    expect(factValue(["Yes", "No"], true)).toEqual(["Yes", "No"]);
+    expect(factValue(["No"], true)).toBe(false);
     expect(factValue(["EU"], null)).toBe("EU");
     expect(factValue([], "x")).toBeUndefined();
+  });
+});
+
+describe("typedValue", () => {
+  it("reads only plain decimals as numbers, and Yes, No, true or false as a yes/no", () => {
+    expect(typedValue("12", 3)).toBe(12);
+    expect(typedValue(" -3.5 ", 3)).toBe(-3.5);
+    expect(typedValue("0x10", 3)).toBe("0x10");
+    expect(typedValue("1e3", 3)).toBe("1e3");
+    expect(typedValue("Infinity", 3)).toBe("Infinity");
+    expect(typedValue("YES", false)).toBe(true);
+    expect(typedValue("false", true)).toBe(false);
+    expect(typedValue("maybe", true)).toBe("maybe");
+    expect(typedValue("12", "a")).toBe("12");
   });
 });

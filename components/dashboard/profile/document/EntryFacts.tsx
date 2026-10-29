@@ -27,6 +27,8 @@ export interface EntryFactsProps {
   canAdd: boolean;
   /** Labels offered as empty rows while no row has them (About Me's work authorization, notice period ...). */
   suggested?: readonly string[];
+  /** Metadata keys a row can't be called (the evidence, and About Me's details). */
+  reserved?: readonly string[];
   disabled?: boolean;
 }
 
@@ -37,7 +39,9 @@ const isScalar = (value: unknown): value is Scalar =>
 const isList = (value: unknown): value is Scalar[] => Array.isArray(value) && value.every(isScalar);
 /** A value the table edits as chips: none yet, one, or a list. Anything else (an object) shows read-only. */
 const isEditable = (value: unknown) => value === null || isScalar(value) || isList(value);
-const chipsOf = (value: unknown): string[] => (isList(value) ? value.map(String) : isScalar(value) && value !== "" ? [String(value)] : []);
+/** A value as its chip: a yes/no reads Yes or No. */
+const chipText = (value: Scalar) => (typeof value === "boolean" ? (value ? "Yes" : "No") : String(value));
+const chipsOf = (value: unknown): string[] => (isList(value) ? value.map(chipText) : isScalar(value) && value !== "" ? [chipText(value)] : []);
 
 /** Facts have no limits of their own on the backend; these keep them as short as About Me's details were. */
 const LIMITS = {
@@ -47,35 +51,43 @@ const LIMITS = {
   value: METADATA_LIMITS.detailValueLength,
 };
 
-/** Typed text as a value of the kind it replaces: a number stays a number and a yes/no stays one when the text reads as one. */
+/**
+ * Typed text as a value of the kind it replaces: a number stays a number when
+ * the text is a plain decimal ("12", "-3.5"), and a yes/no stays one when the
+ * text reads Yes, No, true or false.
+ */
 export function typedValue(text: string, previous: unknown): Scalar {
-  if (typeof previous === "number" && text.trim() !== "" && Number.isFinite(Number(text))) return Number(text);
-  if (typeof previous === "boolean" && (text === "true" || text === "false")) return text === "true";
+  const trimmed = text.trim();
+  if (typeof previous === "number" && /^-?\d+(\.\d+)?$/.test(trimmed)) return Number(trimmed);
+  if (typeof previous === "boolean" && /^(yes|true)$/i.test(trimmed)) return true;
+  if (typeof previous === "boolean" && /^(no|false)$/i.test(trimmed)) return false;
   return text;
 }
 
 /**
  * A row's value after its chips change (one edited, removed or added): an
  * untouched chip keeps its stored value, an edited one takes the type of the
- * value it replaces (see {@link typedValue}). A list stays a list; otherwise
- * one chip is a single value and a second turns it into a list of text.
- * Undefined when no chip is left.
+ * value it replaces, and an added one the type of the last value (see
+ * {@link typedValue}). A list stays a list; otherwise one chip is a single
+ * value and a second turns it into a list, of numbers when every value is
+ * one and of text otherwise. Undefined when no chip is left.
  */
 export function factValue(texts: string[], previous: unknown): unknown {
   const old: Scalar[] = isList(previous) ? previous : chipsOf(previous).length > 0 ? [previous as Scalar] : [];
   let from = 0;
   const next = texts.map((text, index) => {
     for (let at = from; at < old.length; at++) {
-      if (String(old[at]) === text) {
+      if (chipText(old[at]) === text) {
         from = at + 1;
         return old[at];
       }
     }
-    return index < old.length ? typedValue(text, old[index]) : text;
+    return typedValue(text, old[Math.min(index, old.length - 1)]);
   });
   if (next.length === 0) return undefined;
   if (Array.isArray(previous)) return next;
-  return next.length === 1 ? next[0] : next.map(String);
+  if (next.length === 1) return next[0];
+  return next.every((value) => typeof value === "number") ? next : next.map(chipText);
 }
 
 /**
@@ -83,12 +95,22 @@ export function factValue(texts: string[], previous: unknown): unknown {
  * left, edited in place, and its values as chips on the right, with "+ add"
  * for another. A row's x (on hover or focus) removes it, and "Add a row" asks
  * for the label, then the first value. A value of another shape (an object)
- * is a read-only row, kept as stored. Suggested labels the entry lacks show
+ * is a read-only row, kept as stored until its x removes it. A yes/no shows
+ * as Yes or No. A reserved label is refused. Suggested labels the entry lacks show
  * as empty rows, saved once they get a value. On phones the label sits above
  * its chips. Focus moves to the next row after a remove and back to the add
- * button after an add.
+ * button after an add, but not after a save that fails.
  */
-export default function EntryFacts({ facts, onChange, onInvalid, owner, canAdd, suggested = [], disabled = false }: EntryFactsProps) {
+export default function EntryFacts({
+  facts,
+  onChange,
+  onInvalid,
+  owner,
+  canAdd,
+  suggested = [],
+  reserved = ["evidence"],
+  disabled = false,
+}: EntryFactsProps) {
   // The row being added: its label once typed (null while asking for it), and a rejected value to open again with.
   const [adding, setAdding] = useState<{ label: string | null; value?: string } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -120,19 +142,35 @@ export default function EntryFacts({ facts, onChange, onInvalid, owner, canAdd, 
   const canAddRow = canAdd && !disabled && !full;
   if (entries.length === 0 && offered.length === 0 && !canAddRow) return null;
 
-  const without = (key: string) => Object.fromEntries(entries.filter(([other]) => other !== key));
+  /** A save that fails moves no focus: the target set for it is dropped. */
+  const unlessFailed = (result: SaveResult) => {
+    void Promise.resolve(result).then((ok) => {
+      if (ok === false) focusAfter.current = null;
+    });
+    return result;
+  };
+
+  const removeRow = (key: string, index: number) => {
+    focusAfter.current = { index };
+    return unlessFailed(onChange(Object.fromEntries(entries.filter(([other]) => other !== key))));
+  };
 
   const setChips = (key: string, index: number) => (texts: string[]) => {
     const value = factValue(texts, facts[key]);
-    if (value !== undefined) return onChange({ ...facts, [key]: value });
     // The last chip went: so does the row.
-    focusAfter.current = { index };
-    return onChange(without(key));
+    return value === undefined ? removeRow(key, index) : onChange({ ...facts, [key]: value });
+  };
+
+  const refuseReserved = (label: string) => {
+    const taken = reserved.find((key) => sameFactLabel(key, label));
+    return taken ? onInvalid(`A row can't be called ${factLabel(taken)}.`) : null;
   };
 
   const rename = (key: string, text: string) => {
     const label = text.trim();
     if (label === "") return onInvalid("A row needs a label.");
+    const refused = refuseReserved(label);
+    if (refused) return refused;
     const other = entries.find(([otherKey]) => otherKey !== key && sameFactLabel(otherKey, label));
     if (other) return onInvalid(`There is already a row called ${factLabel(other[0])}.`);
     // The label is stored as typed, in place, so the row keeps its position.
@@ -141,12 +179,14 @@ export default function EntryFacts({ facts, onChange, onInvalid, owner, canAdd, 
 
   /** Adds a value under a label: to the row that has it (in any spelling), else as a new row. */
   const addValue = (label: string, text: string, focusRow = false) => {
+    const refused = refuseReserved(label);
+    if (refused) return refused;
     const existing = entries.find(([key]) => sameFactLabel(key, label));
     if (existing && !isEditable(existing[1])) return onInvalid(`There is already a row called ${factLabel(existing[0])}.`);
     if (existing && chipsOf(existing[1]).length >= LIMITS.values) return onInvalid(`${factLabel(existing[0])} already has ${LIMITS.values} values.`);
     const key = existing?.[0] ?? label;
     if (focusRow) focusAfter.current = { key };
-    return onChange({ ...facts, [key]: factValue([...chipsOf(existing?.[1]), text], existing?.[1]) });
+    return unlessFailed(onChange({ ...facts, [key]: factValue([...chipsOf(existing?.[1]), text], existing?.[1]) }));
   };
 
   const finishAdd = (label: string, text: string) => {
@@ -238,13 +278,26 @@ export default function EntryFacts({ facts, onChange, onInvalid, owner, canAdd, 
           >
             {entries.map(([key, value], index) => {
               const label = factLabel(key);
+              const remove = (
+                <IconButton
+                  size="small"
+                  className="fact-remove"
+                  data-fact-remove
+                  aria-label={`Remove ${label} from ${owner}`}
+                  onClick={() => void removeRow(key, index)}
+                  sx={{ color: "text.secondary" }}
+                >
+                  <CloseIcon fontSize="inherit" />
+                </IconButton>
+              );
               if (!isEditable(value)) {
                 return row(
                   key,
                   label,
                   <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere", py: 0.125 }}>
                     {metadataText(value)}
-                  </Typography>
+                  </Typography>,
+                  remove
                 );
               }
               return row(
@@ -259,19 +312,7 @@ export default function EntryFacts({ facts, onChange, onInvalid, owner, canAdd, 
                   disabled={disabled}
                 />,
                 chips(key, label, chipsOf(value), setChips(key, index)),
-                <IconButton
-                  size="small"
-                  className="fact-remove"
-                  data-fact-remove
-                  aria-label={`Remove ${label} from ${owner}`}
-                  onClick={() => {
-                    focusAfter.current = { index };
-                    void onChange(without(key));
-                  }}
-                  sx={{ color: "text.secondary" }}
-                >
-                  <CloseIcon fontSize="inherit" />
-                </IconButton>
+                remove
               );
             })}
             {offered.map((label) => row(`suggested:${label}`, label, chips(label, label, [], (texts) => addValue(label, texts[0] ?? "", true))))}

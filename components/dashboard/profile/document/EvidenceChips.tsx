@@ -222,9 +222,8 @@ export interface EvidenceChipsProps {
  * The evidence under one highlight: the number it proves (a metric chip in
  * the accent) and the skills it shows, each edited in place, removed with
  * its x, and added with "+ metric" and "+ skill", up to the backend's limits.
- * The add buttons carry `evidence-add`, and the row `evidence-empty` while it
- * shows nothing else, so the highlight can show them only on hover or focus;
- * the empty row folds away smoothly (its grid row closes).
+ * The add buttons carry `evidence-add`, so the highlight can show them only
+ * on hover or focus.
  */
 export default function EvidenceChips({ value, onChange, highlightLabel, disabled = false }: EvidenceChipsProps) {
   const [addingMetric, setAddingMetric] = useState<string | null>(null);
@@ -281,49 +280,34 @@ export default function EvidenceChips({ value, onChange, highlightLabel, disable
     </Box>
   ) : null;
 
-  const empty = skills.length === 0 && !metric && addingMetric === null;
-
   return (
-    <Box
-      className={empty ? "evidence-empty" : undefined}
-      sx={(theme) => ({
-        display: "grid",
-        gridTemplateRows: "1fr",
-        transition: `grid-template-rows ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
-        "& > div": { minHeight: 0 },
-        "@media (prefers-reduced-motion: reduce)": { transition: "none" },
-      })}
-    >
-      <Box>
-        <Box sx={{ pt: 0.625 }}>
-          <ChipList
-            items={skills}
-            onChange={(next) => onChange({ skills: next, metric })}
-            label={`Evidence for ${highlightLabel}`}
-            itemName="Skill"
-            owner={highlightLabel}
-            addText="+ skill"
-            addLabel={`Add a skill to ${highlightLabel}`}
-            newLabel={`New skill for ${highlightLabel}`}
-            newPlaceholder="Skill"
-            maxItems={METADATA_LIMITS.evidenceSkills}
-            maxLength={METADATA_LIMITS.skillLength}
-            disabled={disabled}
-            lead={lead}
-            addClassName="evidence-add"
-            actions={
-              !metric &&
-              addingMetric === null && (
-                <Box component="li" className="evidence-add" sx={{ display: "flex" }}>
-                  <ButtonBase ref={metricRef} sx={addSx} onClick={() => setAddingMetric("")} aria-label={`Add a metric to ${highlightLabel}`}>
-                    + metric
-                  </ButtonBase>
-                </Box>
-              )
-            }
-          />
-        </Box>
-      </Box>
+    <Box sx={{ pt: 0.625 }}>
+      <ChipList
+        items={skills}
+        onChange={(next) => onChange({ skills: next, metric })}
+        label={`Evidence for ${highlightLabel}`}
+        itemName="Skill"
+        owner={highlightLabel}
+        addText="+ skill"
+        addLabel={`Add a skill to ${highlightLabel}`}
+        newLabel={`New skill for ${highlightLabel}`}
+        newPlaceholder="Skill"
+        maxItems={METADATA_LIMITS.evidenceSkills}
+        maxLength={METADATA_LIMITS.skillLength}
+        disabled={disabled}
+        lead={lead}
+        addClassName="evidence-add"
+        actions={
+          !metric &&
+          addingMetric === null && (
+            <Box component="li" className="evidence-add" sx={{ display: "flex" }}>
+              <ButtonBase ref={metricRef} sx={addSx} onClick={() => setAddingMetric("")} aria-label={`Add a metric to ${highlightLabel}`}>
+                + metric
+              </ButtonBase>
+            </Box>
+          )
+        }
+      />
     </Box>
   );
 }

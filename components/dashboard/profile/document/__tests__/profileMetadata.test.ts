@@ -170,31 +170,48 @@ describe("profileMetadata", () => {
     });
   });
 
-  it("writes each details row as a plain key, joining a key that already has its label", () => {
+  it("writes each details row as a plain key; a key that already has its label wins", () => {
     expect(
       foldDetails({
         languages: ["English"],
         notice: 30,
         level: { cefr: "C1" },
+        visa: "",
         details: [
           { key: "Work authorization", value: "EU citizen" },
           { key: "Languages", value: "Spanish" },
-          { key: "languages", value: "english" },
           { key: "Notice", value: "60 days" },
           { key: "Level", value: "Senior" },
-          { key: "Visa", value: " " },
+          { key: "Visa", value: "H-1B" },
+          { key: "Open to relocation", value: "Yes" },
+          { key: "open to relocation", value: "Within the EU" },
+          { key: "Salary", value: " " },
         ],
       })
     ).toEqual({
-      languages: ["English", "Spanish"],
-      notice: ["30", "60 days"],
+      languages: ["English"],
+      notice: 30,
       level: { cefr: "C1" },
+      visa: "H-1B",
       "Work authorization": "EU citizen",
-      // A row that cannot join an object stays a detail.
-      details: [{ key: "Level", value: "Senior" }],
+      "Open to relocation": ["Yes", "Within the EU"],
     });
     const plain = { team_size: 3 };
     expect(foldDetails(plain)).toBe(plain);
+  });
+
+  it("drops details rows labelled like a reserved key", () => {
+    const evidence = [{ highlight: 0, skills: ["Go"] }];
+    expect(
+      foldDetails({
+        evidence,
+        details: [
+          { key: "Evidence", value: "A talk" },
+          { key: "details", value: "More" },
+          { key: "Notice period", value: "30 days" },
+        ],
+      })
+    ).toEqual({ evidence, "Notice period": "30 days" });
   });
 
   it("writes a fact's key in plain words for its label", () => {

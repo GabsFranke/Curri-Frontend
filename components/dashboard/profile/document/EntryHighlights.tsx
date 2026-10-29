@@ -46,7 +46,7 @@ const move = <T,>(list: T[], from: number, to: number): T[] => {
 /**
  * An entry's highlights as bullets, each edited in place, with the evidence
  * chips under it ("+ metric" and "+ skill" only while the highlight is
- * pointed at or focused). Each highlight's menu moves it up or down and deletes it
+ * pointed at or focused, in space kept for them, and always on touch screens). Each highlight's menu moves it up or down and deletes it
  * (with the inline confirm); "Add a highlight" adds one at the end. After a
  * delete focus moves to the next highlight; after an add, back to the button.
  */
@@ -104,12 +104,11 @@ export default function EntryHighlights({
                   alignItems: "start",
                   "& .highlight-actions": { opacity: 0 },
                   "&:hover .highlight-actions, &:focus-within .highlight-actions": { opacity: 1 },
-                  // "+ metric" and "+ skill" show while the highlight is pointed at or focused (on a phone, once it is
-                  // tapped); an untouched one shows nothing. They stay in the page for Tab and screen readers.
+                  // "+ metric" and "+ skill" show while the highlight is pointed at or focused; an untouched one shows
+                  // nothing. They keep their space, so pointing at a highlight moves nothing, and stay in the page for
+                  // Tab and screen readers. On touch screens, with no pointing, they always show.
                   "& .evidence-add": { transition: `opacity ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}` },
-                  // Out of the flow while hidden, so one that would wrap holds no empty line.
-                  "&:not(:hover):not(:focus-within) .evidence-add": { opacity: 0, position: "absolute", pointerEvents: "none" },
-                  "&:not(:hover):not(:focus-within) .evidence-empty": { gridTemplateRows: "0fr", "& > div": { overflow: "hidden" } },
+                  "@media (hover: hover)": { "&:not(:hover):not(:focus-within) .evidence-add": { opacity: 0 } },
                 })}
               >
                 <Box

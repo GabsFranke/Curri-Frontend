@@ -2,7 +2,7 @@ import React from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
-import { experienceSchema, skillsSchema } from "@/config/schemas";
+import { aboutMeSchema, experienceSchema, skillsSchema } from "@/config/schemas";
 import type { ItemVersion, ProfileItem, SectionSchema } from "@/types/profile-schema.types";
 import ProfileSection from "../ProfileSection";
 import type { ProfileChange, ProfileData, ProfileEntryState } from "../useProfileSection";
@@ -203,5 +203,20 @@ describe("ProfileSection", () => {
     render(view());
 
     expect(screen.getByRole("region", { name: "Work Experience" })).toHaveAttribute("tabindex", "-1");
+    expect(screen.getByRole("heading", { name: "Work Experience" }).closest("[data-section-heading]")).not.toBeNull();
+  });
+
+  it("lights About's name row when the outline follows it, as About shows no heading", () => {
+    mockSection = makeSection({ entries: [] });
+    render(
+      <ThemeProvider theme={createAppTheme()}>
+        <ProfileSection sectionType="ABOUT_ME" schema={aboutMeSchema as SectionSchema} id="profile-about" hideHeading />
+      </ThemeProvider>
+    );
+
+    const about = screen.getByRole("region", { name: aboutMeSchema.title });
+    const targets = about.querySelectorAll("[data-section-heading]");
+    expect(targets).toHaveLength(1);
+    expect(targets[0]).toHaveAttribute("data-entry-title");
   });
 });

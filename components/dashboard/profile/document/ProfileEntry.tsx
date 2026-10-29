@@ -23,7 +23,7 @@ import InlineDate from "./InlineDate";
 import InlineError from "./InlineError";
 import KeyValueList, { type KeyValueRow } from "./KeyValueList";
 import { OWN_METADATA_KEYS, entryLabel, entryLayout, entryMetadata, entryName, fieldText } from "./profileEntryFields";
-import { hasUnreadableMetadata, readEvidence, readMetadata, withMetadata } from "./profileMetadata";
+import { RESERVED_FACT_KEYS, hasUnreadableMetadata, readEvidence, readMetadata, withMetadata } from "./profileMetadata";
 import type { ProfileChange, ProfileData, ProfileEntryState, ProfileSectionState } from "./useProfileSection";
 
 export interface ProfileEntryProps {
@@ -36,6 +36,8 @@ export interface ProfileEntryProps {
   autoEdit?: boolean;
   /** A new list entry with nothing saved yet: Escape on its name takes it away. */
   onDiscard?: () => void;
+  /** The section shows no heading (About Me): the entry's name row lights up when the outline follows the section. */
+  headsSection?: boolean;
 }
 
 // An empty value of these types is stored as null: the schema rejects an empty URL, date, email or phone.
@@ -70,7 +72,7 @@ const quiet = {
  * they are accepted or undone. A save the server rejects shows its message
  * here, and the field that made it keeps the rejected text.
  */
-export default function ProfileEntry({ schema, sectionType, entry, section, autoEdit = false, onDiscard }: ProfileEntryProps) {
+export default function ProfileEntry({ schema, sectionType, entry, section, autoEdit = false, onDiscard, headsSection = false }: ProfileEntryProps) {
   const layout = entryLayout(schema);
   const isAbout = schema.id === "aboutMe";
   const proposed = !entry?.active && (entry?.drafts.length ?? 0) > 0;
@@ -171,12 +173,14 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
     return saveField(field, links);
   };
 
-  // Every fact is replaced by the table's, About Me's details too (they are written as plain keys).
+  // Every fact is replaced by the table's, About Me's details too (they are written as plain keys). A fact never
+  // replaces the evidence.
   const saveFacts = (facts: Record<string, unknown>) =>
     commit((current) => {
       const metadata = readMetadata(current);
       const own = Object.fromEntries(Object.entries(metadata).filter(([key]) => OWN_METADATA_KEYS.includes(key)));
-      return withMetadata(current, { ...own, ...facts });
+      const rest = Object.fromEntries(Object.entries(facts).filter(([key]) => !OWN_METADATA_KEYS.includes(key)));
+      return withMetadata(current, { ...own, ...rest });
     });
 
   const improve = () => {
@@ -314,7 +318,7 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
       <Box sx={{ display: "flex", gap: 1.5, alignItems: "flex-start" }}>
         <Box sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 0.25 }}>
           {(layout.title || layout.subtitle) && (
-            <Box data-entry-title sx={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: isAbout ? 1 : 0 }}>
+            <Box data-entry-title data-section-heading={headsSection ? "" : undefined} sx={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: isAbout ? 1 : 0 }}>
               {proposed ? (
                 <Typography variant={isAbout ? "h3" : "h6"} component="span">
                   {label}
@@ -458,6 +462,7 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
               owner={label}
               canAdd={layout.hasMetadata}
               suggested={isAbout ? ABOUT_FACTS : undefined}
+              reserved={isAbout ? RESERVED_FACT_KEYS : OWN_METADATA_KEYS}
               disabled={readOnly}
             />
           )}

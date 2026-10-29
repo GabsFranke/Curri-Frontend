@@ -144,29 +144,33 @@ const isScalar = (value: unknown): value is Scalar =>
   typeof value === "string" || typeof value === "number" || typeof value === "boolean";
 const sameText = (a: unknown, b: string) => String(a).trim().toLowerCase() === b.toLowerCase();
 
+/** Metadata keys a fact can't be called: the highlights' evidence, and About Me's details list. */
+export const RESERVED_FACT_KEYS: readonly string[] = ["evidence", "details"];
+
 /**
  * About Me's `details` rows as plain keys, the way every other fact is kept:
- * "Notice period: 30 days" becomes `{ "Notice period": "30 days" }`. A row
- * whose label a key already has joins that key's values (a single value
- * becomes a list); a blank row is dropped, as the backend rejected those.
- * A row that cannot join (that key holds an object) stays in `details`, and
+ * "Notice period: 30 days" becomes `{ "Notice period": "30 days" }`. A key
+ * that already has a row's label wins and the row is dropped, so a stale
+ * "30 days" row can't come back next to "60 days"; rows with the same label
+ * join as a list. A blank row is dropped, as the backend rejected those, and
+ * so is a row labelled like a reserved key ({@link RESERVED_FACT_KEYS}).
  * `details` of any other shape is left as it is.
  */
 export function foldDetails(metadata: Record<string, unknown>): Record<string, unknown> {
   if (!Array.isArray(metadata.details) || !metadata.details.every(isRecord)) return metadata;
   const next: Record<string, unknown> = { ...metadata };
   delete next.details;
-  const left: ProfileDetail[] = [];
+  const blank = (value: unknown) => value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0);
+  const stored = Object.keys(next).filter((key) => !blank(next[key]));
   for (const row of cleanDetails(readDetails(metadata))) {
+    if ([...RESERVED_FACT_KEYS, ...stored].some((key) => sameFactLabel(key, row.key))) continue;
     const key = Object.keys(next).find((other) => sameFactLabel(other, row.key)) ?? row.key;
     const current = next[key];
-    if (current === undefined || current === null || current === "") next[key] = row.value;
+    if (blank(current)) next[key] = row.value;
     else if (isScalar(current)) next[key] = sameText(current, row.value) ? current : [String(current), row.value];
-    else if (Array.isArray(current) && current.every(isScalar))
-      next[key] = current.some((value) => sameText(value, row.value)) ? current : [...current, row.value];
-    else left.push(row);
+    else if (Array.isArray(current) && !current.some((value) => sameText(value, row.value))) next[key] = [...current, row.value];
   }
-  return left.length > 0 ? { ...next, details: left } : next;
+  return next;
 }
 
 /**
