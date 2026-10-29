@@ -1,9 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { Box, Button, Typography, Alert } from '@mui/material';
+import { Button, Alert } from '@mui/material';
 import DownloadIcon from '@mui/icons-material/Download';
 import { useApiClient } from '@/hooks/useApiClient';
+import { SettingRow } from './SettingsSection';
 
 export default function DataExport() {
   const { exportUserData } = useApiClient();
@@ -16,7 +17,7 @@ export default function DataExport() {
 
     try {
       const data = await exportUserData();
-      
+
       // Create a blob and download
       const blob = new Blob([JSON.stringify(data, null, 2)], {
         type: 'application/json',
@@ -38,28 +39,22 @@ export default function DataExport() {
   };
 
   return (
-    <Box>
-      <Typography variant="subtitle1" fontWeight={600} gutterBottom>
-        Export Your Data
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Download all your data including profile, CVs, and chat history in JSON format (GDPR compliance).
-      </Typography>
-      
-      {error && (
-        <Alert severity="error" sx={{ mb: 2 }}>
-          {error}
-        </Alert>
-      )}
-
-      <Button
-        variant="outlined"
-        startIcon={<DownloadIcon />}
-        onClick={handleExport}
-        disabled={loading}
-      >
-        {loading ? 'Exporting...' : 'Export My Data'}
-      </Button>
-    </Box>
+    <SettingRow
+      title="Export your data"
+      description="Download all your data including profile, CVs, and chat history in JSON format (GDPR compliance)."
+      control={
+        <Button
+          variant="outlined"
+          size="small"
+          startIcon={<DownloadIcon />}
+          onClick={handleExport}
+          disabled={loading}
+        >
+          {loading ? 'Exporting...' : 'Export my data'}
+        </Button>
+      }
+    >
+      {error && <Alert severity="error">{error}</Alert>}
+    </SettingRow>
   );
 }

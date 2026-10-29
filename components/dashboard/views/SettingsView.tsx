@@ -1,89 +1,61 @@
 "use client";
 
 import React from "react";
-import Typography from "@mui/material/Typography";
 import Box from "@mui/material/Box";
-import ProviderSelection from "@/components/dashboard/settings/ProviderSelection";
-import { Divider } from "@mui/material";
+import PageHeader from "@/components/ui/PageHeader";
+import Page from "@/components/ui/patterns/Page";
+import SettingsSection from "../settings/SettingsSection";
+import ThemePicker from "../settings/ThemePicker";
+import ModelChoice from "../settings/ModelChoice";
 import AdvancedModeToggle from "../settings/AdvancedModeToggle";
 import TutorialReset from "../settings/TutorialReset";
 import DataExport from "../settings/DataExport";
 import AccountDeletion from "../settings/AccountDeletion";
 import CookiePreferences from "../settings/CookiePreferences";
 
+/** Settings: appearance, the model, advanced mode, the tutorial, and privacy and data. */
 const SettingsView = () => {
   return (
-    <Box
-      sx={{ height: "100%", overflow: "auto", bgcolor: "background.default" }}
-    >
-      <Box sx={{ maxWidth: 1400, mx: "auto", p: { xs: 2, sm: 3, md: 4 } }}>
-        {/* Header */}
-        <Box sx={{ mb: 4 }}>
-          <Typography variant="h4" fontWeight={600} gutterBottom>
-            Settings
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Manage your account preferences
-          </Typography>
-        </Box>
+    <Box sx={{ height: "100%", overflow: "auto", bgcolor: "background.default" }}>
+      <Page>
+        <PageHeader title="Settings" description="Appearance, models and account." />
 
-        {/* Advanced Mode Settings */}
-        <Box sx={{ mb: 4 }}>
-          <Typography variant="h6" fontWeight={600} gutterBottom>
-            Interface Preferences
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-            Customize your experience
-          </Typography>
-          <AdvancedModeToggle />
-        </Box>
+        <SettingsSection
+          id="appearance"
+          title="Appearance"
+          description="Each theme is one main colour, a tint of it, and greys."
+        >
+          <ThemePicker />
+        </SettingsSection>
 
-        <Divider />
+        <SettingsSection id="model" title="AI model">
+          <ModelChoice />
+        </SettingsSection>
 
-        {/* AI Model Settings */}
-        <Box sx={{ mt: 4 }}>
-          <Typography variant="h6" fontWeight={600} gutterBottom>
-            AI Model Preferences
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-            Choose your preferred models for fast and quality modes
-          </Typography>
-          <ProviderSelection />
-        </Box>
-
-        <Divider />
-
-        {/* Tutorial Settings */}
-        <Box sx={{ mt: 4 }}>
-          <Typography variant="h6" fontWeight={600} gutterBottom>
-            Tutorial & Onboarding
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-            Manage your tutorial progress and restart the onboarding experience
-          </Typography>
-          <TutorialReset />
-        </Box>
-
-        <Divider />
-
-        {/* Privacy & Data Settings */}
-        <Box sx={{ mt: 4 }}>
-          <Typography variant="h6" fontWeight={600} gutterBottom>
-            Privacy & Data
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-            Manage your personal data and account
-          </Typography>
-          <DataExport />
-          <Box sx={{ mt: 3 }}>
-            <CookiePreferences />
+        <SettingsSection id="interface" title="Interface preferences" description="Customize your experience.">
+          <Box>
+            <AdvancedModeToggle />
           </Box>
-          <Box sx={{ mt: 3 }}>
+        </SettingsSection>
+
+        <SettingsSection
+          id="tutorial"
+          title="Tutorial and onboarding"
+          description="Manage your tutorial progress and restart the onboarding experience."
+        >
+          <Box>
+            <TutorialReset />
+          </Box>
+        </SettingsSection>
+
+        <SettingsSection id="privacy" title="Privacy and data" description="Manage your personal data and account.">
+          <Box>
+            <DataExport />
+            <CookiePreferences />
             <AccountDeletion />
           </Box>
-        </Box>
-
-      </Box>
+        </SettingsSection>
+      </Page>
     </Box>
   );
 };

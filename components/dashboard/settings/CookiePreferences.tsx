@@ -6,16 +6,61 @@ import {
   Button,
   Typography,
   Switch,
-  FormControlLabel,
   Alert,
-  Paper,
 } from '@mui/material';
 import CookieIcon from '@mui/icons-material/Cookie';
+import { SettingRow } from './SettingsSection';
 
 interface CookiePreferences {
   necessary: boolean;
   analytics: boolean;
   timestamp: string;
+}
+
+/** One cookie kind: its name and what it does, with its switch. */
+function CookieKind({
+  title,
+  description,
+  checked,
+  disabled = false,
+  onChange,
+}: {
+  title: string;
+  description: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange?: (checked: boolean) => void;
+}) {
+  return (
+    <Box
+      component="label"
+      sx={(theme) => ({
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 2,
+        p: 1.5,
+        borderRadius: `${theme.tokens.radius.md}px`,
+        border: 1,
+        borderColor: 'divider',
+        cursor: disabled ? 'default' : 'pointer',
+      })}
+    >
+      <Box sx={{ minWidth: 0 }}>
+        <Typography variant="body2" sx={{ fontWeight: 600 }}>
+          {title}
+        </Typography>
+        <Typography variant="caption" color="text.secondary">
+          {description}
+        </Typography>
+      </Box>
+      <Switch
+        checked={checked}
+        disabled={disabled}
+        onChange={onChange ? (event) => onChange(event.target.checked) : undefined}
+      />
+    </Box>
+  );
 }
 
 export default function CookiePreferences() {
@@ -60,75 +105,39 @@ export default function CookiePreferences() {
   };
 
   return (
-    <Box>
-      <Typography variant="subtitle1" fontWeight={600} gutterBottom>
-        Cookie Preferences
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Manage your cookie preferences. Changes will take effect after page reload.
-      </Typography>
-
+    <SettingRow
+      title="Cookie preferences"
+      description="Manage your cookie preferences. Changes will take effect after page reload."
+    >
       {saved && (
-        <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSaved(false)}>
+        <Alert severity="success" onClose={() => setSaved(false)}>
           Cookie preferences saved! Page will reload shortly...
         </Alert>
       )}
-
-      <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
-        <FormControlLabel
-          control={
-            <Switch
-              checked={preferences.necessary}
-              disabled
-            />
-          }
-          label={
-            <Box>
-              <Typography variant="body2" fontWeight={600}>
-                Essential Cookies
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                Required for authentication and basic site functionality. Cannot be disabled.
-              </Typography>
-            </Box>
-          }
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+        <CookieKind
+          title="Essential cookies"
+          description="Required for authentication and basic site functionality. Cannot be disabled."
+          checked={preferences.necessary}
+          disabled
         />
-      </Paper>
-
-      <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
-        <FormControlLabel
-          control={
-            <Switch
-              checked={preferences.analytics}
-              onChange={(e) => setPreferences({ ...preferences, analytics: e.target.checked })}
-            />
-          }
-          label={
-            <Box>
-              <Typography variant="body2" fontWeight={600}>
-                Analytics Cookies
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                Help us understand how you use Curri so we can improve it. Uses Google Analytics.
-              </Typography>
-            </Box>
-          }
+        <CookieKind
+          title="Analytics cookies"
+          description="Help us understand how you use Curri so we can improve it. Uses Google Analytics."
+          checked={preferences.analytics}
+          onChange={(analytics) => setPreferences({ ...preferences, analytics })}
         />
-      </Paper>
-
-      <Button
-        variant="outlined"
-        startIcon={<CookieIcon />}
-        onClick={handleSave}
-      >
-        Save Cookie Preferences
-      </Button>
-
-      {preferences.timestamp && (
-        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 2 }}>
-          Last updated: {new Date(preferences.timestamp).toLocaleString()}
-        </Typography>
-      )}
-    </Box>
+      </Box>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+        <Button variant="outlined" size="small" startIcon={<CookieIcon />} onClick={handleSave}>
+          Save cookie preferences
+        </Button>
+        {preferences.timestamp && (
+          <Typography variant="caption" color="text.secondary">
+            Last updated: {new Date(preferences.timestamp).toLocaleString()}
+          </Typography>
+        )}
+      </Box>
+    </SettingRow>
   );
 }
