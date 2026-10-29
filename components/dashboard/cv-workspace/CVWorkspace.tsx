@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import isEqual from "lodash/isEqual";
 import Box from "@mui/material/Box";
 import { useTheme } from "@mui/material/styles";
 import Inspector from "@/components/ui/Inspector";
@@ -14,6 +15,7 @@ import { useCvActions } from "@/hooks/useCvActions";
 import { useEditingData } from "@/hooks/useEditingData";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useAskCurri } from "@/hooks/useAskCurri";
+import { useCurriRunStatus } from "@/hooks/useCurriRunStatus";
 import { useApiClient } from "@/hooks/useApiClient";
 import { useIframeBridge, type ElementHoverPayload } from "@/hooks/useIframeBridge";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
@@ -31,7 +33,7 @@ import DesignTab from "./DesignTab";
 import OutlineTab from "./OutlineTab";
 import LineToolbar, { type LineAction } from "./LineToolbar";
 import SuggestedChanges from "./SuggestedChanges";
-import { getAtPath, setAtPath, type CvFieldChange } from "./cvDiff";
+import { getAtPath, setAtPath, type CvFieldChange } from "@/lib/cvDiff";
 
 const TABS = [
   { value: "job", label: "Job" },
@@ -44,12 +46,21 @@ const NO_CHANGES: CvFieldChange[] = [];
 /** A list item ("experience.0.highlights.2"): it can be deleted and gets a new bullet after it. */
 const isBulletPath = (path: string) => /\.\d+$/.test(path);
 
+/** How long a toolbar action waits for the page to send the line's text before it is dropped. */
+const PENDING_ACTION_MS = 1000;
+
+const LINE_TOOLBAR = '[role="toolbar"][aria-label="Line"]';
+
 interface EditedLine {
   elementId: string;
+  /** The entry the line belongs to ("experience.0"), when it can be deleted as a whole. */
+  entryId?: string;
   /** Position of the line in the canvas, in px. */
   top: number;
   left: number;
   height: number;
+  /** The page scrolled the line out of the canvas. */
+  offscreen?: boolean;
 }
 
 export interface CVWorkspaceProps {
@@ -67,6 +78,9 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   const [tab, setTab] = useState("job");
   const [line, setLine] = useState<EditedLine | null>(null);
   const pendingActionRef = useRef<{ action: LineAction; elementId: string } | null>(null);
+  // The CV content as the selected line last saw it (its click, new bullet or save):
+  // the toolbar stays until the CV changes otherwise.
+  const keptContentRef = useRef<unknown>(null);
 
   // The iframe is rendered deep inside LivePreview; the bridge sends to it.
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -76,9 +90,9 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
     iframeRef.current = canvasRef.current?.querySelector("iframe") ?? null;
   }, []);
   const setEditMode = useCallback(
-    (elementId: string, enabled: boolean) => {
+    (elementId: string, enabled: boolean, pending?: boolean) => {
       syncIframe();
-      sendEditModeToggle(elementId, enabled);
+      sendEditModeToggle(elementId, enabled, pending);
     },
     [syncIframe, sendEditModeToggle]
   );
@@ -92,6 +106,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   const content = useDocumentEditingStore(selectDocument(cvId)) as CvWithTemplate | null;
   const inlineEdit = useDocumentEditingStore(selectInlineEditState(cvId));
   const suggestions = useCvSuggestionStore((state) => state.byCv[cvId]) ?? NO_CHANGES;
+  const { isRunning: curriRunning } = useCurriRunStatus();
 
   const addLineToContext = useChatContextStore((state) => state.addLineToContext);
   const askCurri = useAskCurri();
@@ -115,11 +130,9 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
     [cv?.template?.style_variables, cv?.style_overrides]
   );
 
-  // The canvas around the pages follows the theme; Curri's changes are marked on the page.
+  // The canvas around the pages follows the theme; Curri's changes are marked on the paper.
   const canvasCss = useMemo(
-    () =>
-      `body{background:${theme.palette.background.default};}` +
-      `.curri-changed{background:${theme.palette.primary.soft};box-shadow:inset 0 -1px 0 ${theme.palette.primary.line};}`,
+    () => `body{background:${theme.palette.background.default};}.curri-changed{background:${theme.tokens.paper.mark};}`,
     [theme]
   );
   useEffect(() => {
@@ -127,12 +140,64 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
     sendHighlightPaths(suggestions.map((change) => change.path));
   }, [suggestions, contentRevision, styleRevision, syncIframe, sendHighlightPaths]);
 
+  // A suggestion holds while the CV still has Curri's value at its path:
+  // edits, added or deleted bullets, undo, redo, reset and newer agent
+  // updates drop the ones they replace.
+  const previewContent = content?.preview_content;
+  useEffect(() => {
+    if (previewContent) useCvSuggestionStore.getState().prune(cvId, previewContent);
+  }, [cvId, previewContent]);
+
+  // Messages from the page the bridge does not pass on: READY (a new page
+  // has no marks yet) and EDIT_TAB (Tab from the edited line reaches the toolbar).
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      const frame = canvasRef.current?.querySelector("iframe");
+      if (event.origin !== window.origin || !frame || event.source !== frame.contentWindow) return;
+      if (event.data?.type === "READY") {
+        syncIframe();
+        sendHighlightPaths((useCvSuggestionStore.getState().byCv[cvId] ?? []).map((change) => change.path));
+      } else if (event.data?.type === "EDIT_TAB") {
+        canvasRef.current?.querySelector<HTMLElement>(`${LINE_TOOLBAR} button`)?.focus();
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [cvId, syncIframe, sendHighlightPaths]);
+
+  // The toolbar follows its line when the page scrolls, and hides while the line is out of view.
+  const lineId = line?.elementId;
+  useEffect(() => {
+    const view = canvasRef.current?.querySelector("iframe")?.contentWindow;
+    if (!lineId || !view) return;
+    let last = { x: view.scrollX, y: view.scrollY };
+    const onScroll = () => {
+      const dx = view.scrollX - last.x;
+      const dy = view.scrollY - last.y;
+      last = { x: view.scrollX, y: view.scrollY };
+      const canvasHeight = canvasRef.current?.clientHeight ?? 0;
+      setLine((current) => {
+        if (!current) return current;
+        const top = current.top - dy;
+        return { ...current, top, left: current.left - dx, offscreen: top + current.height < 0 || top > canvasHeight };
+      });
+    };
+    view.addEventListener("scroll", onScroll, { passive: true });
+    return () => view.removeEventListener("scroll", onScroll);
+  }, [lineId]);
+
   // ---- Line actions ----
 
   const runLineAction = useCallback(
     (action: LineAction, elementId: string, lineText: string) => {
       const store = useDocumentEditingStore.getState();
+      if (action === "done") {
+        setLine(null);
+        return;
+      }
       if (action === "chat" || action === "rewrite") {
+        // The line goes to the chat; the toolbar's work is done.
+        setLine(null);
         addLineToContext({ cvId, cvName, lineText });
         setChatDrawerOpen(true);
         if (action === "chat") {
@@ -156,8 +221,10 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
           ]),
         });
         const newId = `${match[1]}.${index}`;
+        keptContentRef.current = (store.getDocumentState(cvId)?.current as CvWithTemplate | undefined)?.preview_content;
         store.startEdit(cvId, newId, "");
-        setEditMode(newId, true);
+        // The new bullet arrives with the next content update; until then its path is the next bullet's.
+        setEditMode(newId, true, true);
         setLine((current) =>
           current ? { ...current, elementId: newId, top: current.top + current.height } : current
         );
@@ -177,22 +244,31 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   const handleLineAction = useCallback(
     (action: LineAction) => {
       if (!line) return;
-      const { elementId } = line;
+      const { elementId, entryId } = line;
       const store = useDocumentEditingStore.getState();
-      if (action === "delete") {
+      if (action === "delete" || action === "deleteEntry") {
+        const target = action === "delete" ? elementId : entryId;
+        if (!target) return;
         setEditMode(elementId, false);
         store.cancelEdit(cvId);
-        store.deleteElement(cvId, elementId);
+        store.deleteElement(cvId, target);
         setLine(null);
         return;
       }
       const editing = store.getInlineEditState(cvId);
       if (editing?.isEditingMode && editing.currentEditElement === elementId) {
         // Save what was typed first; the action runs when the text arrives.
-        pendingActionRef.current = action === "done" ? null : { action, elementId };
+        const pending = { action, elementId };
+        pendingActionRef.current = pending;
         syncIframe();
         sendTriggerSave(elementId);
-      } else if (action !== "done") {
+        // No text came back (the page no longer edits the line): drop the action and the stale edit.
+        window.setTimeout(() => {
+          if (pendingActionRef.current !== pending) return;
+          pendingActionRef.current = null;
+          useDocumentEditingStore.getState().cancelEdit(cvId);
+        }, PENDING_ACTION_MS);
+      } else {
         const doc = store.getDocumentState(cvId)?.current as CvWithTemplate | undefined;
         runLineAction(action, elementId, String(getAtPath(doc?.preview_content, elementId) ?? ""));
       }
@@ -206,13 +282,18 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
     (payload: ElementHoverPayload) => {
       const canvas = canvasRef.current;
       const iframe = canvas?.querySelector("iframe");
-      useDocumentEditingStore.getState().startEdit(cvId, payload.elementId);
+      const store = useDocumentEditingStore.getState();
+      pendingActionRef.current = null;
+      keptContentRef.current = (store.getDocumentState(cvId)?.current as CvWithTemplate | undefined)?.preview_content;
+      store.startEdit(cvId, payload.elementId);
       setEditMode(payload.elementId, true);
       if (!canvas || !iframe) return;
       const canvasRect = canvas.getBoundingClientRect();
       const iframeRect = iframe.getBoundingClientRect();
+      const { deletableElementId } = payload;
       setLine({
         elementId: payload.elementId,
+        entryId: deletableElementId && deletableElementId !== payload.elementId ? deletableElementId : undefined,
         top: iframeRect.top - canvasRect.top + payload.bounds.y,
         left: iframeRect.left - canvasRect.left + payload.bounds.x,
         height: payload.bounds.height,
@@ -224,7 +305,6 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   const handleEditSave = useCallback(
     (elementId: string, text: string) => {
       const store = useDocumentEditingStore.getState();
-      const original = store.getInlineEditState(cvId)?.originalContent ?? null;
       const pending = pendingActionRef.current?.elementId === elementId ? pendingActionRef.current : null;
       pendingActionRef.current = null;
       setEditMode(elementId, false);
@@ -233,14 +313,14 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
       if (isBulletPath(elementId) && !text.trim()) {
         store.cancelEdit(cvId);
         store.deleteElement(cvId, elementId);
+        setLine(null);
         return;
       }
       store.saveEdit(cvId, elementId, text);
-      // The user's own edit replaces Curri's suggestion for that line.
-      if (original !== null && text.trim() !== original.trim()) {
-        useCvSuggestionStore.getState().resolve(cvId, elementId);
-      }
+      keptContentRef.current = (store.getDocumentState(cvId)?.current as CvWithTemplate | undefined)?.preview_content;
       if (pending) runLineAction(pending.action, elementId, text.trim());
+      // After Enter or a click elsewhere the line is done. After Tab the focus is in the toolbar, which stays.
+      else if (!canvasRef.current?.querySelector(LINE_TOOLBAR)?.contains(document.activeElement)) setLine(null);
     },
     [cvId, setEditMode, runLineAction]
   );
@@ -252,8 +332,12 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
       pendingActionRef.current = null;
       store.cancelEdit(cvId);
       setEditMode(elementId, false);
-      // A new bullet left empty goes away.
-      if (isBulletPath(elementId) && !original.trim()) store.deleteElement(cvId, elementId);
+      setLine((current) => (current?.elementId === elementId ? null : current));
+      // A new bullet left empty goes away (if its path still holds it).
+      const doc = store.getDocumentState(cvId)?.current as CvWithTemplate | undefined;
+      if (isBulletPath(elementId) && !original.trim() && getAtPath(doc?.preview_content, elementId) === "") {
+        store.deleteElement(cvId, elementId);
+      }
     },
     [cvId, setEditMode]
   );
@@ -266,6 +350,12 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
       const store = useDocumentEditingStore.getState();
       const doc = store.getDocumentState(cvId)?.current as CvWithTemplate | undefined;
       if (!change || !doc) return;
+      // The CV changed there since Curri's edit: putting the old value back would overwrite that.
+      if (!isEqual(getAtPath(doc.preview_content, path), change.after)) {
+        useCvSuggestionStore.getState().resolve(cvId, path);
+        showSnackbar("That part of the CV changed since Curri's edit, so it can't be undone.", "warning");
+        return;
+      }
       const restored = setAtPath(doc.preview_content ?? {}, path, change.before);
       store.updateDocument(cvId, { preview_content: restored });
       useCvSuggestionStore.getState().resolve(cvId, path);
@@ -273,7 +363,15 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
       try {
         await updateCvContent(cvId, { preview_content: restored });
       } catch {
-        showSnackbar("Could not save the undo. Use Save to try again.", "error");
+        // Back to Curri's version (what the server has) with its suggestion, so Undo can be tried again.
+        const latest = store.getDocumentState(cvId)?.current as CvWithTemplate | undefined;
+        if (latest && isEqual(getAtPath(latest.preview_content, path), change.before)) {
+          store.updateDocument(cvId, { preview_content: setAtPath(latest.preview_content ?? {}, path, change.after) });
+          useCvSuggestionStore.setState((state) => ({
+            byCv: { ...state.byCv, [cvId]: [...(state.byCv[cvId] ?? []), change] },
+          }));
+        }
+        showSnackbar("Could not save the undo. Try again.", "error");
       }
     },
     [suggestions, cvId, updateCvContent, showSnackbar]
@@ -339,7 +437,13 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   );
 
   const error = (cvError || editingError) as Error | null;
-  const lineVisible = !!line && !!inlineEdit?.isEditingMode && inlineEdit.currentEditElement === line.elementId;
+  const editingLine = !!line && !!inlineEdit?.isEditingMode && inlineEdit.currentEditElement === line.elementId;
+
+  // A selected line no longer in edit mode (after Tab) keeps the toolbar while the CV is as the line last saw it.
+  // Any other change (undo, redo, reset, Curri) may have put another line at its path, so the toolbar closes.
+  useEffect(() => {
+    if (line && !editingLine && previewContent !== keptContentRef.current) setLine(null);
+  }, [line, editingLine, previewContent]);
 
   return (
     <CvSwrWrapper isLoading={isLoading} error={error} cvData={cvData || null} onRetry={() => mutateCvData()}>
@@ -360,13 +464,24 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
           }
           toolbar={cvData ? <CVWorkspaceToolbar cvData={cvData} onEditModeCancel={(id) => setEditMode(id, false)} /> : null}
         >
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 2, height: "100%", minHeight: "70vh" }}>
+          <Box
+            sx={(theme) => ({
+              display: "flex",
+              flexDirection: "column",
+              gap: 2,
+              height: "100%",
+              // Room for the page when the workspace stacks and has no height of its own.
+              minHeight: theme.spacing(75),
+            })}
+          >
             {suggestions.length > 0 && (
               <SuggestedChanges
                 changes={suggestions}
                 onAccept={(path) => useCvSuggestionStore.getState().resolve(cvId, path)}
                 onUndo={undoSuggestion}
                 onAcceptAll={() => useCvSuggestionStore.getState().clear(cvId)}
+                // Undo saves the whole CV, so it waits until Curri stops writing to it.
+                undoDisabledReason={curriRunning ? "Undo is available when Curri finishes" : undefined}
               />
             )}
             <Box
@@ -389,11 +504,13 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
                 onEditSave={handleEditSave}
                 onEditCancel={handleEditCancel}
               />
-              {lineVisible && line && (
+              {line && !line.offscreen && (
                 <LineToolbar
+                  key={line.elementId}
                   top={line.top}
                   left={line.left}
                   isBullet={isBulletPath(line.elementId)}
+                  canDeleteEntry={!!line.entryId}
                   onAction={handleLineAction}
                 />
               )}

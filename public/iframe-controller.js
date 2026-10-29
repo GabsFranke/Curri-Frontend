@@ -6,6 +6,7 @@ let resizeTimeout = null; // For debouncing resize events
 let lastHoveredElement = null; // Track last hovered element to prevent duplicate events
 let toolbarHovered = false; // Track if toolbar is being hovered
 let pendingEditPath = null; // Element to edit once the next content update renders it
+let editOriginal = null; // { path, html, text } of the element in edit mode, as it was before typing
 let highlightPaths = []; // data-paths of Curri's suggested changes, marked on the page
 
 // Send ready message to parent
@@ -317,9 +318,11 @@ function generateElementId(element) {
   return `generated-id-${index}`;
 }
 
-// Handle edit mode toggle from parent
-function handleEditModeToggle(elementId, enabled) {
-  const element = findElementById(elementId);
+// Handle edit mode toggle from parent. `pending`: the element (an added
+// bullet) arrives with the next content update; until then the path may
+// still be another element's.
+function handleEditModeToggle(elementId, enabled, pending) {
+  const element = pending ? null : findElementById(elementId);
 
   // A new element (an added bullet) arrives with the next content update.
   if (!element && enabled) {
@@ -336,10 +339,12 @@ function handleEditModeToggle(elementId, enabled) {
     element.contentEditable = enabled ? "true" : "false";
 
     if (enabled) {
+      editOriginal = { path: elementId, html: element.innerHTML, text: element.textContent.trim() };
       element.focus();
       selectElementText(element);
       element.classList.add("editing");
     } else {
+      if (editOriginal && editOriginal.path === elementId) editOriginal = null;
       element.classList.remove("editing");
     }
   }
@@ -379,6 +384,16 @@ function selectElementText(element) {
   selection.addRange(range);
 }
 
+// Put the caret after the element's last character
+function placeCaretAtEnd(element) {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  range.collapse(false);
+  const selection = window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
 // Handle keyboard events during editing
 function handleEditKeydown(e) {
   const element = e.target;
@@ -397,10 +412,19 @@ function handleEditKeydown(e) {
     });
   } else if (e.key === "Escape") {
     e.preventDefault();
+    // The page shows the text as it was before typing
+    if (editOriginal) {
+      element.innerHTML = editOriginal.html;
+    }
     // Send cancel message to parent
     const elementId = getElementId(element);
     sendMessage("EDIT_CANCEL", {
       elementId: elementId,
+    });
+  } else if (e.key === "Tab" && !e.shiftKey) {
+    // The parent moves the focus to its line toolbar; leaving the line saves it (blur)
+    sendMessage("EDIT_TAB", {
+      elementId: getElementId(element),
     });
   }
 }
@@ -563,7 +587,7 @@ window.addEventListener("message", function (event) {
     }
   } else if (type === "EDIT_MODE_TOGGLE") {
     // Handle edit mode toggle from parent (from action toolbar)
-    handleEditModeToggle(payload.elementId, payload.enabled);
+    handleEditModeToggle(payload.elementId, payload.enabled, payload.pending);
   } else if (type === "HIGHLIGHT_PATHS") {
     highlightPaths = Array.isArray(payload.paths) ? payload.paths : [];
     applyHighlights();
@@ -590,9 +614,18 @@ function updateContent(newContent) {
   const contentContainer = document.getElementById("cv-content");
   if (contentContainer && newContent) {
     // An element still being edited (another element's save re-rendered the
-    // page) keeps its edit mode after the update.
+    // page) keeps its edit mode and typed text after the update, if its path
+    // still holds the same line.
     const editingElement = contentContainer.querySelector('[contenteditable="true"]');
-    const editPath = editingElement ? getElementId(editingElement) : pendingEditPath;
+    const editPath = editingElement ? getElementId(editingElement) : null;
+    const editing = editingElement
+      ? {
+          path: editPath,
+          typed: editingElement.innerHTML,
+          original: editOriginal && editOriginal.path === editPath ? editOriginal : null,
+        }
+      : null;
+    const pendingPath = pendingEditPath;
     pendingEditPath = null;
 
     // Clean up existing event listeners before updating content
@@ -608,8 +641,19 @@ function updateContent(newContent) {
     }
 
     applyHighlights();
-    if (editPath) {
-      handleEditModeToggle(editPath, true);
+    if (pendingPath) {
+      handleEditModeToggle(pendingPath, true);
+    } else if (editing) {
+      const element = findElementById(editing.path);
+      if (element && editing.original && element.textContent.trim() === editing.original.text) {
+        handleEditModeToggle(editing.path, true);
+        element.innerHTML = editing.typed;
+        placeCaretAtEnd(element);
+      } else {
+        // Another line is at that path now: the edit ends, as with Escape.
+        editOriginal = null;
+        sendMessage("EDIT_CANCEL", { elementId: editing.path });
+      }
     }
 
     // Recalculate page count after content change (only if initialized)

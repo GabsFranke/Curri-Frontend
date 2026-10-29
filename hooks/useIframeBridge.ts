@@ -67,6 +67,8 @@ interface ElementDoubleClickPayload {
 interface EditModeTogglePayload {
   elementId: string;
   enabled: boolean;
+  /** The element arrives with the next content update (an added bullet). */
+  pending?: boolean;
 }
 
 interface EditSavePayload {
@@ -99,6 +101,7 @@ export type IframeMessage =
   | { type: "EDIT_MODE_TOGGLE"; payload: EditModeTogglePayload }
   | { type: "EDIT_SAVE"; payload: EditSavePayload }
   | { type: "EDIT_CANCEL"; payload: EditCancelPayload }
+  | { type: "EDIT_TAB"; payload: { elementId: string } }
   | { type: "TOOLBAR_MOUSE_ENTER"; payload: Record<string, never> }
   | { type: "TOOLBAR_MOUSE_LEAVE"; payload: Record<string, never> }
   | { type: "TRIGGER_SAVE"; payload: { elementId: string } };
@@ -375,10 +378,10 @@ export const useIframeBridge = (
   );
 
   const sendEditModeToggle = useCallback(
-    (elementId: string, enabled: boolean): boolean => {
+    (elementId: string, enabled: boolean, pending?: boolean): boolean => {
       return sendMessage({
         type: "EDIT_MODE_TOGGLE",
-        payload: { elementId, enabled },
+        payload: pending ? { elementId, enabled, pending } : { elementId, enabled },
       });
     },
     [sendMessage]

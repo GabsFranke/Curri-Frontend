@@ -1,8 +1,9 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import Tooltip from "@mui/material/Tooltip";
 
 export interface SuggestionProps {
   /** The current text, shown struck out. */
@@ -13,6 +14,8 @@ export interface SuggestionProps {
   reason?: ReactNode;
   onAccept: () => void;
   onUndo: () => void;
+  /** When set, Undo is disabled and this says why (its tooltip). */
+  undoDisabledReason?: string;
 }
 
 // Read by screen readers, which do not announce del and ins on their own.
@@ -29,7 +32,22 @@ const visuallyHidden = {
 } as const;
 
 /** A change Curri suggests, as a tracked change: old text struck out, new text inserted, Accept or Undo. */
-export default function Suggestion({ before, after, reason, onAccept, onUndo }: SuggestionProps) {
+export default function Suggestion({ before, after, reason, onAccept, onUndo, undoDisabledReason }: SuggestionProps) {
+  // Accept and Undo are described by the reason, so each pair can be told apart in a list.
+  const reasonId = useId();
+  const describedBy = reason ? reasonId : undefined;
+  const undo = (
+    <Button
+      size="small"
+      variant="text"
+      color="inherit"
+      onClick={onUndo}
+      disabled={!!undoDisabledReason}
+      aria-describedby={describedBy}
+    >
+      Undo
+    </Button>
+  );
   return (
     <Box>
       <Box
@@ -58,13 +76,17 @@ export default function Suggestion({ before, after, reason, onAccept, onUndo }: 
         </ins>
       </Box>
       <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, flexWrap: "wrap", mt: 0.75, color: "text.secondary", typography: "caption" }}>
-        {reason && <span>{reason}</span>}
-        <Button size="small" variant="outlined" color="inherit" onClick={onAccept}>
+        {reason && <span id={reasonId}>{reason}</span>}
+        <Button size="small" variant="outlined" color="inherit" onClick={onAccept} aria-describedby={describedBy}>
           Accept
         </Button>
-        <Button size="small" variant="text" color="inherit" onClick={onUndo}>
-          Undo
-        </Button>
+        {undoDisabledReason ? (
+          <Tooltip title={undoDisabledReason}>
+            <span>{undo}</span>
+          </Tooltip>
+        ) : (
+          undo
+        )}
       </Box>
     </Box>
   );

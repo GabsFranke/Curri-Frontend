@@ -19,8 +19,10 @@ const join = (base: string, key: string | number) => (base ? `${base}.${key}` : 
 
 /**
  * The fields that differ between two versions of a CV's content, down to
- * the smallest changed value: objects and arrays are compared key by key and
- * index by index, so a rewritten bullet is one change at its own path.
+ * the smallest changed value: objects are compared key by key, and arrays of
+ * the same length index by index, so a rewritten bullet is one change at its
+ * own path. An array whose length changed (an item added, removed or moved)
+ * is one change for the whole array, since its indexes no longer line up.
  */
 export function diffContent(before: unknown, after: unknown, base = ""): CvFieldChange[] {
   if (isEqual(before, after)) return [];
@@ -30,13 +32,15 @@ export function diffContent(before: unknown, after: unknown, base = ""): CvField
     return [...keys].flatMap((key) => diffContent(before[key], after[key], join(base, key)));
   }
 
-  if (Array.isArray(before) && Array.isArray(after)) {
-    const length = Math.max(before.length, after.length);
-    return Array.from({ length }, (_, index) => diffContent(before[index], after[index], join(base, index))).flat();
+  if (Array.isArray(before) && Array.isArray(after) && before.length === after.length) {
+    return before.flatMap((item, index) => diffContent(item, after[index], join(base, index)));
   }
 
   return [{ path: base, before, after }];
 }
+
+/** True when `path` is `base` or a field inside it. */
+export const isWithinPath = (path: string, base: string) => path === base || path.startsWith(`${base}.`);
 
 const segments = (path: string) => path.split(".").map((part) => (/^\d+$/.test(part) ? Number(part) : part));
 

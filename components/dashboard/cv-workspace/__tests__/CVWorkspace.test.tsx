@@ -9,6 +9,7 @@ import { useCvSuggestionStore } from "@/store/cvSuggestionStore";
 import { useChatContextStore } from "@/store/chatContextStore";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useUiStore } from "@/store/uiStore";
+import { useChatStore } from "@/store/chatStore";
 import type { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 
 const CV_ID = "cv-1";
@@ -33,6 +34,7 @@ const CV = {
 } as unknown as CvWithTemplate;
 
 const mockUpdateCvContent = jest.fn().mockResolvedValue({});
+const mockShowSnackbar = jest.fn();
 let previewProps: LivePreviewProps;
 
 jest.mock("next/navigation", () => ({
@@ -62,7 +64,7 @@ jest.mock("@/hooks/useApiClient", () => ({
   }),
 }));
 jest.mock("@/hooks/useActiveModel", () => ({ useActiveModel: () => ({ provider: "openai" }) }));
-jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: jest.fn() }) }));
+jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: mockShowSnackbar }) }));
 jest.mock("@/hooks/useTemplates", () => ({ useTemplates: () => ({ templates: [] }) }));
 jest.mock("@/components/dashboard/editor/controls", () => ({
   DynamicStyleControl: ({ config }: { config: { label?: string } }) => <div data-testid="style-control">{config.label}</div>,
@@ -91,8 +93,32 @@ const spyOnPage = () => {
 
 const doc = () => useDocumentEditingStore.getState().getDocumentState(CV_ID)?.current as unknown as CvWithTemplate;
 
-const clickLine = (elementId: string) =>
-  act(() => previewProps.onElementClick?.({ elementId, bounds: { x: 20, y: 80, width: 200, height: 18 } }));
+const clickLine = (elementId: string, deletableElementId?: string) =>
+  act(() =>
+    previewProps.onElementClick?.({ elementId, deletableElementId, bounds: { x: 20, y: 80, width: 200, height: 18 } })
+  );
+
+/** A message from the page itself (the bridge passes the rest on through LivePreview's props). */
+const fromPage = (data: unknown) => {
+  const frame = screen.getByTitle("CV Preview") as HTMLIFrameElement;
+  act(() => {
+    window.dispatchEvent(new MessageEvent("message", { data, origin: window.origin, source: frame.contentWindow }));
+  });
+};
+
+/** Curri's agent update: recorded as suggestions, then applied to the CV. */
+const agentUpdate = (changes: Record<string, unknown>) => {
+  const before = doc().preview_content as Record<string, unknown>;
+  const after = { ...before, ...changes };
+  act(() => {
+    useCvSuggestionStore.getState().record(CV_ID, before, after);
+    useDocumentEditingStore.getState().updateDocument(CV_ID, { preview_content: after });
+  });
+};
+
+const lineToolbar = () => screen.queryByRole("toolbar", { name: "Line" });
+const suggestionButton = (name: string) =>
+  within(screen.getByRole("region", { name: "Suggested changes" })).getByRole("button", { name });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -101,6 +127,7 @@ beforeEach(() => {
   useChatContextStore.getState().reset();
   useChatSessionStore.setState({ focusedSessionId: "session-1" });
   useUiStore.setState({ isChatDrawerOpen: false });
+  useChatStore.setState({ sessions: {} });
 });
 
 describe("CVWorkspace", () => {
@@ -228,5 +255,250 @@ describe("CVWorkspace", () => {
     fireEvent.click(screen.getByRole("button", { name: "Accept" }));
     expect(doc().preview_content?.summary).toBe("Agent summary");
     expect(screen.queryByRole("region", { name: "Suggested changes" })).not.toBeInTheDocument();
+  });
+  it("marks Curri's changes with the paper's highlighter colour", () => {
+    renderWorkspace();
+
+    expect(previewProps.additionalCSS).toContain(`.curri-changed{background:${createAppTheme().tokens.paper.mark};}`);
+  });
+
+  it("drops a suggestion when the user edits its line or undoes Curri's update", () => {
+    renderWorkspace();
+    spyOnPage();
+    agentUpdate({ summary: "Agent summary" });
+    expect(screen.getByRole("region", { name: "Suggested changes" })).toBeInTheDocument();
+
+    clickLine("summary");
+    act(() => previewProps.onEditSave?.("summary", "My own summary"));
+    expect(screen.queryByRole("region", { name: "Suggested changes" })).not.toBeInTheDocument();
+
+    agentUpdate({ summary: "Agent summary again" });
+    expect(screen.getByRole("region", { name: "Suggested changes" })).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole("toolbar", { name: "Canvas" })).getByRole("button", { name: "Undo" }));
+    expect(doc().preview_content?.summary).toBe("My own summary");
+    expect(screen.queryByRole("region", { name: "Suggested changes" })).not.toBeInTheDocument();
+  });
+
+  it("refuses Undo when the CV no longer holds Curri's value at that path", async () => {
+    renderWorkspace();
+    act(() => {
+      useCvSuggestionStore.setState({ byCv: { [CV_ID]: [{ path: "summary", before: "Older", after: "Not on the CV" }] } });
+    });
+
+    await act(async () => {
+      fireEvent.click(suggestionButton("Undo"));
+    });
+
+    expect(doc().preview_content?.summary).toBe("Old summary");
+    expect(mockUpdateCvContent).not.toHaveBeenCalled();
+    expect(mockShowSnackbar).toHaveBeenCalledWith(expect.stringContaining("can't be undone"), "warning");
+    expect(screen.queryByRole("region", { name: "Suggested changes" })).not.toBeInTheDocument();
+  });
+
+  it("undoes an appended bullet as one change for the whole list", async () => {
+    renderWorkspace();
+    agentUpdate({
+      experience: [{ position: "Developer", highlights: ["Built dashboards", "Led the migration", "Cut load time by 40%"] }],
+    });
+
+    await act(async () => {
+      fireEvent.click(suggestionButton("Undo"));
+    });
+
+    expect(doc().preview_content?.experience).toEqual([
+      { position: "Developer", highlights: ["Built dashboards", "Led the migration"] },
+    ]);
+  });
+
+  it("puts Curri's version and its suggestion back when saving the undo fails", async () => {
+    mockUpdateCvContent.mockRejectedValueOnce(new Error("offline"));
+    renderWorkspace();
+    agentUpdate({ summary: "Agent summary" });
+
+    await act(async () => {
+      fireEvent.click(suggestionButton("Undo"));
+    });
+
+    expect(doc().preview_content?.summary).toBe("Agent summary");
+    expect(within(screen.getByRole("region", { name: "Suggested changes" })).getByText("Agent summary")).toBeInTheDocument();
+    expect(mockShowSnackbar).toHaveBeenCalledWith("Could not save the undo. Try again.", "error");
+  });
+
+  it("disables Undo while Curri is working", () => {
+    useChatStore.setState({
+      sessions: { "session-1": { streamState: "streaming", messages: [] } } as unknown as ReturnType<
+        typeof useChatStore.getState
+      >["sessions"],
+    });
+    renderWorkspace();
+    agentUpdate({ summary: "Agent summary" });
+
+    expect(suggestionButton("Undo")).toBeDisabled();
+    expect(screen.getByLabelText("Undo is available when Curri finishes")).toBeInTheDocument();
+  });
+
+  it("deletes a whole entry from a line inside it, after an inline confirm", () => {
+    renderWorkspace();
+    spyOnPage();
+
+    clickLine("experience.0.position", "experience.0");
+    fireEvent.click(screen.getByRole("button", { name: "Delete entry" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Delete this entry?" })).getByRole("button", { name: "Delete" }));
+
+    expect(doc().preview_content?.experience).toEqual([]);
+    expect(lineToolbar()).not.toBeInTheDocument();
+  });
+
+  it("offers no Delete entry on a line that is not inside an entry", () => {
+    renderWorkspace();
+    spyOnPage();
+
+    clickLine("summary", "summary");
+    expect(within(lineToolbar()!).queryByRole("button", { name: "Delete entry" })).not.toBeInTheDocument();
+  });
+
+  it("Tab from the line reaches the toolbar, which stays after the save and acts on the saved text", () => {
+    renderWorkspace();
+    const post = spyOnPage();
+
+    clickLine("experience.0.highlights.0");
+    fromPage({ type: "EDIT_TAB", payload: { elementId: "experience.0.highlights.0" } });
+    expect(within(lineToolbar()!).getByRole("button", { name: "Rewrite with Curri" })).toHaveFocus();
+
+    // Leaving the line saves it.
+    act(() => previewProps.onEditSave?.("experience.0.highlights.0", "Built five dashboards"));
+    expect(lineToolbar()).toBeInTheDocument();
+
+    post.mockClear();
+    fireEvent.click(within(lineToolbar()!).getByRole("button", { name: "Add to chat" }));
+    expect(post).not.toHaveBeenCalledWith(expect.objectContaining({ type: "TRIGGER_SAVE" }), expect.anything());
+    expect(useChatContextStore.getState().activeContext?.data).toEqual(
+      expect.objectContaining({ lineText: "Built five dashboards" })
+    );
+  });
+
+  it("closes the toolbar on Escape, and on Done after a save", () => {
+    renderWorkspace();
+    spyOnPage();
+
+    clickLine("summary");
+    act(() => previewProps.onEditCancel?.("summary"));
+    expect(lineToolbar()).not.toBeInTheDocument();
+
+    clickLine("summary");
+    fireEvent.click(within(lineToolbar()!).getByRole("button", { name: "Done" }));
+    act(() => previewProps.onEditSave?.("summary", "Old summary"));
+    expect(lineToolbar()).not.toBeInTheDocument();
+  });
+
+  it("drops a toolbar action whose text never arrives, and a click on another line drops it too", () => {
+    jest.useFakeTimers();
+    try {
+      renderWorkspace();
+      spyOnPage();
+
+      clickLine("summary");
+      fireEvent.click(within(lineToolbar()!).getByRole("button", { name: "Add to chat" }));
+      act(() => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(useDocumentEditingStore.getState().getInlineEditState(CV_ID)?.isEditingMode).toBe(false);
+      // The line is no longer edited on the page: Done closes the toolbar at once.
+      fireEvent.click(within(lineToolbar()!).getByRole("button", { name: "Done" }));
+      expect(lineToolbar()).not.toBeInTheDocument();
+      expect(useChatContextStore.getState().activeContext).toBeNull();
+
+      clickLine("experience.0.highlights.0");
+      fireEvent.click(within(lineToolbar()!).getByRole("button", { name: "Add to chat" }));
+      clickLine("summary");
+      act(() => previewProps.onEditSave?.("experience.0.highlights.0", "Built dashboards"));
+      expect(useChatContextStore.getState().activeContext).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("keeps an added bullet's edit for the next content update", () => {
+    renderWorkspace();
+    const post = spyOnPage();
+
+    clickLine("experience.0.highlights.0");
+    act(() => previewProps.onEditCancel?.("experience.0.highlights.0"));
+    clickLine("experience.0.highlights.0");
+    fireEvent.click(within(lineToolbar()!).getByRole("button", { name: "Add bullet" }));
+    act(() => previewProps.onEditSave?.("experience.0.highlights.0", "Built dashboards"));
+
+    expect(doc().preview_content?.experience).toEqual([
+      { position: "Developer", highlights: ["Built dashboards", "", "Led the migration"] },
+    ]);
+    expect(post).toHaveBeenCalledWith(
+      { type: "EDIT_MODE_TOGGLE", payload: { elementId: "experience.0.highlights.1", enabled: true, pending: true } },
+      expect.anything()
+    );
+  });
+
+  it("leaves another line alone when a cancelled new bullet's path no longer holds it", () => {
+    renderWorkspace();
+    spyOnPage();
+
+    clickLine("experience.0.highlights.0");
+    fireEvent.click(within(lineToolbar()!).getByRole("button", { name: "Add bullet" }));
+    act(() => previewProps.onEditSave?.("experience.0.highlights.0", "Built dashboards"));
+    // Curri replaces the list while the new bullet is edited.
+    agentUpdate({ experience: [{ position: "Developer", highlights: ["Shipped the app", "Led the migration"] }] });
+
+    act(() => previewProps.onEditCancel?.("experience.0.highlights.1"));
+    expect(doc().preview_content?.experience).toEqual([
+      { position: "Developer", highlights: ["Shipped the app", "Led the migration"] },
+    ]);
+  });
+
+  it("marks Curri's changes again on a new page (READY)", () => {
+    renderWorkspace();
+    agentUpdate({ summary: "Agent summary" });
+    const post = spyOnPage();
+
+    fromPage({ type: "READY", payload: { timestamp: 1 } });
+    expect(post).toHaveBeenCalledWith({ type: "HIGHLIGHT_PATHS", payload: { paths: ["summary"] } }, expect.anything());
+  });
+
+  it("moves the toolbar with the page's scroll and hides it while the line is out of view", () => {
+    const height = jest.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(800);
+    try {
+      renderWorkspace();
+      spyOnPage();
+      const view = (screen.getByTitle("CV Preview") as HTMLIFrameElement).contentWindow!;
+      const scrollTo = (y: number) =>
+        act(() => {
+          Object.defineProperty(view, "scrollY", { value: y, configurable: true });
+          view.dispatchEvent(new Event("scroll"));
+        });
+
+      clickLine("summary");
+      scrollTo(30);
+      expect(lineToolbar()).toBeInTheDocument();
+      scrollTo(200);
+      expect(lineToolbar()).not.toBeInTheDocument();
+      scrollTo(0);
+      expect(lineToolbar()).toBeInTheDocument();
+    } finally {
+      height.mockRestore();
+    }
+  });
+
+  it("asks before resetting all changes; Escape keeps them and puts the focus back on Reset", () => {
+    renderWorkspace();
+    act(() => {
+      useDocumentEditingStore.getState().updateDocument(CV_ID, { preview_content: { summary: "Changed" } });
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset all changes" }));
+    const confirm = screen.getByRole("group", { name: "Reset all changes" });
+    expect(within(confirm).getByRole("button", { name: "Keep" })).toHaveFocus();
+
+    fireEvent.keyDown(confirm, { key: "Escape" });
+    expect(screen.queryByRole("group", { name: "Reset all changes" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reset all changes" })).toHaveFocus();
+    expect(doc().preview_content?.summary).toBe("Changed");
   });
 });

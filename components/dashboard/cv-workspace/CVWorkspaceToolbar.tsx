@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -39,6 +39,8 @@ export default function CVWorkspaceToolbar({ cvData, onEditModeCancel }: CVWorks
   const router = useRouter();
   const cvId = cvData.id;
   const [confirmingReset, setConfirmingReset] = useState(false);
+  const resetRef = useRef<HTMLButtonElement>(null);
+  const wasConfirmingReset = useRef(false);
 
   const zoom = useCVPreviewStore(selectors.selectZoom);
   const totalPages = useCVPreviewStore(selectors.selectTotalPages);
@@ -92,6 +94,12 @@ export default function CVWorkspaceToolbar({ cvData, onEditModeCancel }: CVWorks
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [handleUndo, handleRedo]);
 
+  // Keep or Escape on the reset confirm puts the focus back on Reset.
+  useEffect(() => {
+    if (!confirmingReset && wasConfirmingReset.current) resetRef.current?.focus();
+    wasConfirmingReset.current = confirmingReset;
+  }, [confirmingReset]);
+
   const run = (action: () => Promise<void>) => {
     action().catch(() => undefined);
   };
@@ -117,7 +125,16 @@ export default function CVWorkspaceToolbar({ cvData, onEditModeCancel }: CVWorks
         </span>
       </Tooltip>
       {confirmingReset ? (
-        <Box role="group" aria-label="Reset all changes" sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+        <Box
+          role="group"
+          aria-label="Reset all changes"
+          onKeyDown={(event) => {
+            if (event.key !== "Escape") return;
+            event.preventDefault();
+            setConfirmingReset(false);
+          }}
+          sx={{ display: "flex", alignItems: "center", gap: 0.5 }}
+        >
           <Typography variant="caption">Reset all changes?</Typography>
           <Button
             size="small"
@@ -129,14 +146,20 @@ export default function CVWorkspaceToolbar({ cvData, onEditModeCancel }: CVWorks
           >
             Reset
           </Button>
-          <Button size="small" color="inherit" onClick={() => setConfirmingReset(false)}>
+          <Button size="small" color="inherit" autoFocus onClick={() => setConfirmingReset(false)}>
             Keep
           </Button>
         </Box>
       ) : (
         <Tooltip title="Reset all changes">
           <span>
-            <IconButton size="small" aria-label="Reset all changes" onClick={() => setConfirmingReset(true)} disabled={!canReset}>
+            <IconButton
+              ref={resetRef}
+              size="small"
+              aria-label="Reset all changes"
+              onClick={() => setConfirmingReset(true)}
+              disabled={!canReset}
+            >
               <RestartAltIcon fontSize="small" />
             </IconButton>
           </span>

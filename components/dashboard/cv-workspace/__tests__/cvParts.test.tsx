@@ -6,7 +6,7 @@ import OutlineTab from "../OutlineTab";
 import JobTab from "../JobTab";
 import LineToolbar from "../LineToolbar";
 import SuggestedChanges, { changeLabel } from "../SuggestedChanges";
-import { diffContent, getAtPath, setAtPath } from "../cvDiff";
+import { diffContent, getAtPath, setAtPath } from "@/lib/cvDiff";
 import { useCvSuggestionStore } from "@/store/cvSuggestionStore";
 
 jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: jest.fn() }) }));
@@ -15,35 +15,83 @@ const renderUi = (ui: React.ReactElement) => render(<ThemeProvider theme={create
 
 describe("cvDiff", () => {
   const before = { summary: "Old summary", experience: [{ position: "Dev", highlights: ["A", "B"] }] };
-  const after = { summary: "New summary", experience: [{ position: "Dev", highlights: ["A", "B2", "C"] }] };
+  const after = { summary: "New summary", experience: [{ position: "Dev", highlights: ["A", "B2"] }] };
 
-  it("lists each changed field at its own path", () => {
+  it("lists each changed field at its own path when no list changed length", () => {
     expect(diffContent(before, after)).toEqual([
       { path: "summary", before: "Old summary", after: "New summary" },
       { path: "experience.0.highlights.1", before: "B", after: "B2" },
-      { path: "experience.0.highlights.2", before: undefined, after: "C" },
     ]);
   });
 
+  it("records a list whose length changed as one change for the whole list", () => {
+    const appended = { ...before, experience: [{ position: "Dev", highlights: ["A", "B", "C"] }] };
+    expect(diffContent(before, appended)).toEqual([
+      { path: "experience.0.highlights", before: ["A", "B"], after: ["A", "B", "C"] },
+    ]);
+
+    const deleted = { ...before, experience: [{ position: "Dev", highlights: ["B"] }] };
+    expect(diffContent(before, deleted)).toEqual([{ path: "experience.0.highlights", before: ["A", "B"], after: ["B"] }]);
+  });
+
   it("reads and writes a dotted path without touching the source", () => {
-    expect(getAtPath(after, "experience.0.highlights.2")).toBe("C");
-    const restored = setAtPath(after, "experience.0.highlights.2", undefined);
-    expect(getAtPath(restored, "experience.0.highlights")).toEqual(["A", "B2"]);
-    expect(after.experience[0].highlights).toHaveLength(3);
+    expect(getAtPath(after, "experience.0.highlights.1")).toBe("B2");
+    const restored = setAtPath(after, "experience.0.highlights", ["A"]);
+    expect(getAtPath(restored, "experience.0.highlights")).toEqual(["A"]);
+    expect(after.experience[0].highlights).toEqual(["A", "B2"]);
   });
 });
 
 describe("cvSuggestionStore", () => {
   beforeEach(() => useCvSuggestionStore.setState({ byCv: {} }));
+  const changes = () => useCvSuggestionStore.getState().byCv["cv-1"];
 
   it("keeps the first before when Curri changes a field twice, and drops it when changed back", () => {
     const { record } = useCvSuggestionStore.getState();
     record("cv-1", { summary: "A" }, { summary: "B" });
     record("cv-1", { summary: "B" }, { summary: "C" });
-    expect(useCvSuggestionStore.getState().byCv["cv-1"]).toEqual([{ path: "summary", before: "A", after: "C" }]);
+    expect(changes()).toEqual([{ path: "summary", before: "A", after: "C" }]);
 
     record("cv-1", { summary: "C" }, { summary: "A" });
-    expect(useCvSuggestionStore.getState().byCv["cv-1"]).toEqual([]);
+    expect(changes()).toEqual([]);
+  });
+
+  it("appended bullets are one change, and undoing it puts the old list back", () => {
+    const before = { skills: { items: ["TypeScript", "React"] } };
+    const after = { skills: { items: ["TypeScript", "React", "Node", "SQL"] } };
+    useCvSuggestionStore.getState().record("cv-1", before, after);
+
+    expect(changes()).toEqual([{ path: "skills.items", before: ["TypeScript", "React"], after: after.skills.items }]);
+    expect(setAtPath(after, changes()[0].path, changes()[0].before)).toEqual(before);
+  });
+
+  it("folds a rewritten bullet into a later change of its whole list, with the first before", () => {
+    const { record } = useCvSuggestionStore.getState();
+    record("cv-1", { list: ["A", "B"] }, { list: ["A", "B2"] });
+    record("cv-1", { list: ["A", "B2"] }, { list: ["A", "B2", "C"] });
+    expect(changes()).toEqual([{ path: "list", before: ["A", "B"], after: ["A", "B2", "C"] }]);
+
+    // A rewrite inside the list's change updates that change.
+    record("cv-1", { list: ["A", "B2", "C"] }, { list: ["A", "B2", "C2"] });
+    expect(changes()).toEqual([{ path: "list", before: ["A", "B"], after: ["A", "B2", "C2"] }]);
+  });
+
+  it("drops a bullet's suggestion once a bullet inserted before it moves another line to its path", () => {
+    const { record, prune } = useCvSuggestionStore.getState();
+    record("cv-1", { list: ["A", "B"] }, { list: ["A", "B2"] });
+    expect(changes()).toEqual([{ path: "list.1", before: "B", after: "B2" }]);
+
+    // The user adds a bullet after "A": "list.1" is now the new, empty bullet.
+    prune("cv-1", { list: ["A", "", "B2"] });
+    expect(changes()).toEqual([]);
+  });
+
+  it("keeps the suggestions whose path still holds Curri's value and drops the deleted ones", () => {
+    const { record, prune } = useCvSuggestionStore.getState();
+    record("cv-1", { summary: "S", list: ["A", "B"] }, { summary: "S2", list: ["A2", "B"] });
+
+    prune("cv-1", { summary: "S2", list: ["B"] });
+    expect(changes()).toEqual([{ path: "summary", before: "S", after: "S2" }]);
   });
 });
 
@@ -88,13 +136,15 @@ describe("JobTab", () => {
 describe("LineToolbar", () => {
   it("offers bullet actions only on a bullet and keeps the focus on mousedown", () => {
     const onAction = jest.fn();
-    const { rerender } = renderUi(<LineToolbar top={100} left={10} isBullet={false} onAction={onAction} />);
+    const { rerender } = renderUi(
+      <LineToolbar top={100} left={10} isBullet={false} canDeleteEntry={false} onAction={onAction} />
+    );
     const toolbar = screen.getByRole("toolbar", { name: "Line" });
     expect(within(toolbar).queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
 
     rerender(
       <ThemeProvider theme={createAppTheme()}>
-        <LineToolbar top={100} left={10} isBullet onAction={onAction} />
+        <LineToolbar top={100} left={10} isBullet canDeleteEntry={false} onAction={onAction} />
       </ThemeProvider>
     );
     const del = screen.getByRole("button", { name: "Delete" });
@@ -106,7 +156,34 @@ describe("LineToolbar", () => {
 
     fireEvent.click(del);
     fireEvent.click(screen.getByRole("button", { name: "Rewrite with Curri" }));
-    expect(onAction.mock.calls).toEqual([["delete"], ["rewrite"]]);
+    fireEvent.click(screen.getByRole("button", { name: "Add bullet" }));
+    expect(onAction.mock.calls).toEqual([["delete"], ["rewrite"], ["bullet"]]);
+  });
+
+  it("deletes a whole entry after an inline confirm, and Keep or Escape puts the focus back", () => {
+    const onAction = jest.fn();
+    renderUi(<LineToolbar top={100} left={10} isBullet={false} canDeleteEntry onAction={onAction} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete entry" }));
+    const confirm = screen.getByRole("group", { name: "Delete this entry?" });
+    expect(within(confirm).getByRole("button", { name: "Keep" })).toHaveFocus();
+
+    fireEvent.keyDown(confirm, { key: "Escape" });
+    expect(screen.queryByRole("group", { name: "Delete this entry?" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete entry" })).toHaveFocus();
+    expect(onAction).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete entry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(onAction).toHaveBeenCalledWith("deleteEntry");
+  });
+
+  it("closes with Escape", () => {
+    const onAction = jest.fn();
+    renderUi(<LineToolbar top={100} left={10} isBullet={false} canDeleteEntry={false} onAction={onAction} />);
+
+    fireEvent.keyDown(screen.getByRole("button", { name: "Done" }), { key: "Escape" });
+    expect(onAction).toHaveBeenCalledWith("done");
   });
 });
 
@@ -128,6 +205,7 @@ describe("SuggestedChanges", () => {
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(onAccept).toHaveBeenCalledWith("experience.0.highlights.2");
     expect(onUndo).toHaveBeenCalledWith("experience.0.highlights.2");
+    expect(screen.getByRole("button", { name: "Undo" })).toHaveAccessibleDescription("Work Experience 1 · highlights 3");
   });
 
   it("labels a top-level field by its section", () => {

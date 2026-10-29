@@ -5,13 +5,15 @@ import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import Suggestion from "@/components/ui/Suggestion";
 import { CV_SECTIONS } from "@/config/cvSections";
-import { changeText, type CvFieldChange } from "./cvDiff";
+import { changeText, type CvFieldChange } from "@/lib/cvDiff";
 
 export interface SuggestedChangesProps {
   changes: CvFieldChange[];
   onAccept: (path: string) => void;
   onUndo: (path: string) => void;
   onAcceptAll: () => void;
+  /** When set, Undo is disabled and this says why. */
+  undoDisabledReason?: string;
 }
 
 const words = (key: string) => key.replace(/_/g, " ");
@@ -33,7 +35,13 @@ export function changeLabel(path: string): string {
 }
 
 /** Curri's edits to the CV, as tracked changes above the pages. */
-export default function SuggestedChanges({ changes, onAccept, onUndo, onAcceptAll }: SuggestedChangesProps) {
+export default function SuggestedChanges({
+  changes,
+  onAccept,
+  onUndo,
+  onAcceptAll,
+  undoDisabledReason,
+}: SuggestedChangesProps) {
   return (
     <Box
       component="section"
@@ -71,6 +79,7 @@ export default function SuggestedChanges({ changes, onAccept, onUndo, onAcceptAl
               reason={changeLabel(change.path)}
               onAccept={() => onAccept(change.path)}
               onUndo={() => onUndo(change.path)}
+              undoDisabledReason={undoDisabledReason}
             />
           </Box>
         ))}

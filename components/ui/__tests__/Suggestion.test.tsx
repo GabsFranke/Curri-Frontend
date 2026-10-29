@@ -48,4 +48,21 @@ describe("Suggestion", () => {
     expect(onUndo).toHaveBeenCalledTimes(1);
     expect(onAccept).not.toHaveBeenCalled();
   });
+
+  it("describes Accept and Undo by the reason, so each change's buttons can be told apart", () => {
+    renderUi(<Suggestion before={BEFORE} after={AFTER} reason="Work Experience 1" onAccept={jest.fn()} onUndo={jest.fn()} />);
+
+    expect(screen.getByRole("button", { name: "Accept" })).toHaveAccessibleDescription("Work Experience 1");
+    expect(screen.getByRole("button", { name: "Undo" })).toHaveAccessibleDescription("Work Experience 1");
+  });
+
+  it("disables Undo with the reason it gives", () => {
+    const onUndo = jest.fn();
+    renderUi(
+      <Suggestion before={BEFORE} after={AFTER} onAccept={jest.fn()} onUndo={onUndo} undoDisabledReason="Wait until Curri finishes" />
+    );
+
+    expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
+    expect(screen.getByLabelText("Wait until Curri finishes")).toBeInTheDocument();
+  });
 });
