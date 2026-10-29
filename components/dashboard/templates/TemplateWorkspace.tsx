@@ -267,7 +267,6 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
     action(docId);
     const after = storedStyles(docId);
     if (!after || after === before) return;
-    useDocumentEditingStore.getState().bumpStyleRevision(docId);
     queueStyles(after);
   };
 

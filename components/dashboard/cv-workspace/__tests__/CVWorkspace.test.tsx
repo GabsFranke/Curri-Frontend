@@ -295,6 +295,24 @@ describe("CVWorkspace", () => {
     expect(screen.queryByRole("region", { name: "Suggested changes" })).not.toBeInTheDocument();
   });
 
+  it("moves the page's style revision on when Ctrl+Z and Ctrl+Y undo and redo a style change", () => {
+    renderWorkspace();
+    const blue = { colors: { primary: "#1d4ed8" } };
+    act(() => useDocumentEditingStore.getState().updateDocument(CV_ID, { style_overrides: blue }));
+    const changed = previewProps.styleRevision ?? 0;
+
+    fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
+
+    expect(doc().style_overrides).toEqual({});
+    expect(previewProps.styleRevision).toBe(changed + 1);
+    expect(previewProps.styles).not.toEqual(expect.objectContaining(blue));
+
+    fireEvent.keyDown(document.body, { key: "y", ctrlKey: true });
+
+    expect(doc().style_overrides).toEqual(blue);
+    expect(previewProps.styleRevision).toBe(changed + 2);
+  });
+
   it("undoes an appended bullet as one change for the whole list", async () => {
     renderWorkspace();
     agentUpdate({
