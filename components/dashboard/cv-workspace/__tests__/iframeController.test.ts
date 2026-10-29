@@ -1129,6 +1129,14 @@ describe("a line Curri is rewriting", () => {
     ]);
   });
 
+  it("announces a failed rewrite's note politely", () => {
+    page('<p data-editable data-path="summary">Frontend developer</p>');
+    send("REWRITES", { items: [{ path: "summary", status: "error", message: "Curri couldn't rewrite this line." }] });
+    const note = document.querySelector(".curri-rewrite-error [aria-live]")!;
+    expect(note.getAttribute("aria-live")).toBe("polite");
+    expect(note.textContent).toBe("Curri couldn't rewrite this line.");
+  });
+
   it("the shimmer is drawn from the paper's insert colour, and holds still under reduced motion", () => {
     const css = StyleGenerator.generateInlineEditCSS(true);
     const rule = css.slice(css.indexOf("[data-curri-rewriting] {"));

@@ -727,6 +727,7 @@ function markRewrite(element, item) {
     note.className = "curri-rewrite-error";
     note.setAttribute("contenteditable", "false");
     const text = document.createElement("span");
+    text.setAttribute("aria-live", "polite");
     text.textContent = item.message || "Curri couldn't rewrite this line.";
     const retry = document.createElement("button");
     retry.type = "button";

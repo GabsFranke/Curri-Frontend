@@ -593,19 +593,16 @@ export class StyleGenerator {
         to { background-position: -50% 0; }
       }
 
-      /* A rewrite that failed: a small note at the end of the line, with Retry */
+      /* A rewrite that failed: a small note at the end of the line, with Retry; a long one wraps */
       .curri-rewrite-error {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
         margin-left: 8px;
-        vertical-align: 1px;
-        white-space: nowrap;
         color: var(--curri-del-ink);
-        font: 500 12.5px/1 var(--curri-ui-font);
+        font: 500 12.5px/1.5 var(--curri-ui-font);
       }
 
       .curri-rewrite-error button {
+        margin-left: 6px;
+        vertical-align: 1px;
         height: 25px;
         padding: 0 9px;
         border-radius: 7px;

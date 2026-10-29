@@ -12,7 +12,7 @@ import { useUiStore } from "@/store/uiStore";
 import { useChatStore } from "@/store/chatStore";
 import type { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import { ApiError } from "@/lib/api/client";
-import { getAtPath } from "@/lib/cvDiff";
+import { getAtPath, setAtPath } from "@/lib/cvDiff";
 import { isRunAlive } from "@/hooks/useCurriRunStatus";
 
 const CV_ID = "cv-1";
@@ -393,6 +393,95 @@ describe("CVWorkspace", () => {
 
     clickLine("summary");
     expect(post).toHaveBeenCalledWith({ type: "REWRITES", payload: { items: [] } }, expect.anything());
+  });
+
+  it("a CV that doesn't save first says so on the line, and Curri isn't asked", async () => {
+    mockUpdateCvContent.mockRejectedValueOnce(new Error("offline"));
+    renderWorkspace();
+    const post = spyOnPage();
+    const path = "experience.0.highlights.0";
+
+    clickLine(path);
+    fireEvent.click(within(lineToolbar()!).getByRole("button", { name: "Rewrite with Curri" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Rewrite with Curri" })).getByRole("button", { name: "Shorter" }));
+    await act(async () => previewProps.onEditSave?.(path, "Built sales dashboards"));
+
+    expect(mockRewriteCvLine).not.toHaveBeenCalled();
+    expect(post).toHaveBeenLastCalledWith(
+      {
+        type: "REWRITES",
+        payload: {
+          items: [
+            { path, status: "error", message: "The CV didn't save, so Curri can't rewrite this line yet. Retry once it saves." },
+          ],
+        },
+      },
+      expect.anything()
+    );
+  });
+
+  it("a CV changed elsewhere says so on the line, and Curri isn't asked", async () => {
+    mockUpdateCvContent.mockRejectedValueOnce(new ApiError("Conflict", 409));
+    renderWorkspace();
+    const post = spyOnPage();
+    const path = "experience.0.highlights.0";
+
+    clickLine(path);
+    fireEvent.click(within(lineToolbar()!).getByRole("button", { name: "Rewrite with Curri" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Rewrite with Curri" })).getByRole("button", { name: "Shorter" }));
+    await act(async () => previewProps.onEditSave?.(path, "Built sales dashboards"));
+
+    expect(mockRewriteCvLine).not.toHaveBeenCalled();
+    expect(post).toHaveBeenLastCalledWith(
+      {
+        type: "REWRITES",
+        payload: { items: [{ path, status: "error", message: "This CV changed elsewhere. Reload it, then retry." }] },
+      },
+      expect.anything()
+    );
+  });
+
+  it("drops a waiting rewrite once its line holds another text, and leaves the line alone when Curri answers", async () => {
+    let answer: (text: string) => void = () => undefined;
+    mockRewriteCvLine.mockReturnValue(new Promise<string>((resolve) => (answer = resolve)));
+    renderWorkspace();
+    const post = spyOnPage();
+    const path = "experience.0.highlights.0";
+    const lastRewrites = () =>
+      (post.mock.calls as unknown as [{ type: string }][]).map(([message]) => message).filter((message) => message.type === "REWRITES").pop();
+
+    clickLine(path);
+    fireEvent.click(within(lineToolbar()!).getByRole("button", { name: "Rewrite with Curri" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Rewrite with Curri" })).getByRole("button", { name: "Shorter" }));
+    await act(async () => previewProps.onEditSave?.(path, "Built dashboards"));
+    expect(post).toHaveBeenCalledWith({ type: "REWRITES", payload: { items: [{ path, status: "pending" }] } }, expect.anything());
+
+    // Another text lands at the path (an agent update, an undo).
+    act(() => {
+      const content = doc().preview_content;
+      useDocumentEditingStore.getState().updateDocument(CV_ID, { preview_content: setAtPath(content ?? {}, path, "Shipped the dashboards") });
+    });
+    expect(lastRewrites()).toEqual({ type: "REWRITES", payload: { items: [] } });
+
+    await act(async () => answer("Built sales dashboards"));
+    expect(getAtPath(doc().preview_content, path)).toBe("Shipped the dashboards");
+    expect(useCvSuggestionStore.getState().byCv[CV_ID] ?? []).toEqual([]);
+    expect(lastRewrites()).toEqual({ type: "REWRITES", payload: { items: [] } });
+  });
+
+  it("Rewrite with Curri waits while a Curri run writes this CV", () => {
+    setRun("streaming");
+    renderWorkspace();
+    spyOnPage();
+    // The run rewrites lines of this CV.
+    agentUpdate({ summary: "Tailored summary" });
+
+    clickLine("experience.0.highlights.0");
+    const rewrite = within(lineToolbar()!).getByRole("button", { name: "Rewrite with Curri" });
+    expect(rewrite).toBeDisabled();
+    expect(rewrite.parentElement).toHaveAccessibleDescription(
+      "Curri is writing this CV. Rewrite a line once it's done."
+    );
   });
 
   it("draws Curri's rewrites on the page: Undo there puts the old text back, Accept keeps the new", () => {

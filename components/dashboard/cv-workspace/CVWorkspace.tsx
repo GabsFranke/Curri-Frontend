@@ -751,6 +751,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
                   isBullet={isBulletPath(line.elementId)}
                   canDeleteEntry={!!line.entryId}
                   onAction={handleLineAction}
+                  rewriteDisabled={curriWritesHere}
                 />
               )}
             </Box>

@@ -14,6 +14,7 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import ButtonBase from "@mui/material/ButtonBase";
 import InputBase from "@mui/material/InputBase";
+import Tooltip from "@mui/material/Tooltip";
 import { alpha, type Theme } from "@mui/material/styles";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import AddCommentOutlinedIcon from "@mui/icons-material/AddCommentOutlined";
@@ -36,6 +37,8 @@ export interface LineToolbarProps {
   canDeleteEntry: boolean;
   /** `instruction` comes with "rewrite": a quick choice key or the user's words. */
   onAction: (action: LineAction, instruction?: string) => void;
+  /** A Curri run writes this CV: Rewrite with Curri waits, so its update can't wipe the rewrite. */
+  rewriteDisabled?: boolean;
 }
 
 interface ToolbarButton {
@@ -105,9 +108,17 @@ const keepFocus = (event: MouseEvent) => event.preventDefault();
  * Rewrite with Curri opens a small menu under the bar: quick choices, or
  * the user's own words run with Enter.
  */
-export default function LineToolbar({ top, left, isBullet, canDeleteEntry, onAction }: LineToolbarProps) {
+export default function LineToolbar({
+  top,
+  left,
+  isBullet,
+  canDeleteEntry,
+  onAction,
+  rewriteDisabled = false,
+}: LineToolbarProps) {
   const [confirming, setConfirming] = useState(false);
-  const [rewriting, setRewriting] = useState(false);
+  const [menuOpen, setRewriting] = useState(false);
+  const rewriting = menuOpen && !rewriteDisabled;
   const [instruction, setInstruction] = useState("");
   const questionId = useId();
   const menuId = useId();
@@ -143,7 +154,7 @@ export default function LineToolbar({ top, left, isBullet, canDeleteEntry, onAct
 
   const actionButton = (button: ToolbarButton) => {
     const isRewrite = button.action === "rewrite";
-    return (
+    const control = (
       <Button
         key={button.action}
         ref={isRewrite ? rewriteRef : undefined}
@@ -155,6 +166,7 @@ export default function LineToolbar({ top, left, isBullet, canDeleteEntry, onAct
         aria-controls={isRewrite && rewriting ? menuId : undefined}
         startIcon={button.icon}
         onMouseDown={keepFocus}
+        disabled={isRewrite && rewriteDisabled}
         onClick={() => (isRewrite ? setRewriting((open) => !open) : onAction(button.action))}
         sx={(theme) => ({
           ...buttonSx(theme),
@@ -163,6 +175,13 @@ export default function LineToolbar({ top, left, isBullet, canDeleteEntry, onAct
       >
         {button.label}
       </Button>
+    );
+    if (!isRewrite || !rewriteDisabled) return control;
+    // A disabled button gets no pointer events: the span carries the tooltip.
+    return (
+      <Tooltip key={button.action} title="Curri is writing this CV. Rewrite a line once it's done." describeChild>
+        <span>{control}</span>
+      </Tooltip>
     );
   };
 

@@ -6,6 +6,7 @@ import JobTab from "../JobTab";
 import LineToolbar from "../LineToolbar";
 import { getAtPath, hasText, rewrittenLines, setAtPath } from "@/lib/cvDiff";
 import { useCvSuggestionStore } from "@/store/cvSuggestionStore";
+import { useChatStore, type SessionState } from "@/store/chatStore";
 import type { FeedItem } from "@/types/jobs.types";
 
 jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: jest.fn() }) }));
@@ -115,6 +116,8 @@ describe("cvSuggestionStore", () => {
   });
 
   it("records nothing for a CV Curri writes from blank, and marks it as being written", () => {
+    // The run that writes it goes on.
+    useChatStore.setState({ sessions: { s1: { streamState: "streaming", messages: [] } as unknown as SessionState } });
     const blank = { about_me: { full_name: "" }, summary: "", experience: [] };
     useCvSuggestionStore.getState().record("cv-1", blank, { ...blank, summary: "Frontend developer" }, "s1");
     useCvSuggestionStore.getState().record("cv-1", { ...blank, summary: "Frontend developer" }, { ...blank, summary: "Frontend engineer" }, "s1");
