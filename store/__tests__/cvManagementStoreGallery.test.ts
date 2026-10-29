@@ -20,14 +20,31 @@ beforeEach(() => {
 });
 
 describe("cvManagementStore gallery", () => {
-  it("defaults to recency groups, most recently updated first", () => {
+  it("defaults to one grid without groups, most recently updated first", () => {
     expect(useCVManagementStore.getState().gallery).toEqual({
       filters: { searchQuery: "", tags: [], favorites: false, status: [] },
       sortBy: SortFields.UPDATED_AT,
       sortOrder: "desc",
-      groupBy: "recency",
+      groupBy: "none",
       collapsedGroups: [],
     });
+  });
+
+  it("moves a stored recency grouping, the old default, to none, and keeps another choice", async () => {
+    const stored = (groupBy: string) =>
+      JSON.stringify({ state: { gallery: { ...defaultGalleryState, groupBy } }, version: 0 });
+
+    localStorage.setItem(STORAGE_KEY, stored("recency"));
+    await act(async () => {
+      await useCVManagementStore.persist.rehydrate();
+    });
+    expect(useCVManagementStore.getState().gallery.groupBy).toBe("none");
+
+    localStorage.setItem(STORAGE_KEY, stored("role"));
+    await act(async () => {
+      await useCVManagementStore.persist.rehydrate();
+    });
+    expect(useCVManagementStore.getState().gallery.groupBy).toBe("role");
   });
 
   it("changes only the gallery, never the panel's filters and sort", () => {

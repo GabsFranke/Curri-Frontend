@@ -1,6 +1,6 @@
 "use client";
 
-import type { ChangeEvent, MouseEvent, ReactNode } from "react";
+import { useRef, useState, type ChangeEvent, type MouseEvent, type ReactNode } from "react";
 import NextLink from "next/link";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
@@ -65,7 +65,15 @@ const visuallyHidden = {
   whiteSpace: "nowrap",
 } as const;
 
-/** A card in a collection: thumbnail, title with its actions and menu, a meta row, and tags. */
+/** The title's two lines at most: a longer one ends in an ellipsis, and its tooltip has it whole. */
+const clampSx = {
+  display: "-webkit-box",
+  WebkitLineClamp: 2,
+  WebkitBoxOrient: "vertical",
+  overflow: "hidden",
+} as const;
+
+/** A card in a collection: thumbnail, title (two lines at most) with its actions and menu, a meta row, and tags. */
 export default function EntityCard({
   title,
   thumbnail,
@@ -86,6 +94,13 @@ export default function EntityCard({
   const titleTarget = href ? { component: NextLink, href } : { component: "button" as const, type: "button" as const };
   const shownTags = maxTags === undefined ? (tags ?? []) : (tags ?? []).slice(0, maxTags);
   const hiddenTags = maxTags === undefined ? [] : (tags ?? []).slice(maxTags);
+  // The full title shows in a tooltip only when the clamp cut it.
+  const titleRef = useRef<HTMLSpanElement>(null);
+  const [titleTipOpen, setTitleTipOpen] = useState(false);
+  const openTitleTip = () => {
+    const element = titleRef.current;
+    setTitleTipOpen(Boolean(element && element.scrollHeight > element.clientHeight + 1));
+  };
 
   return (
     <Box
@@ -149,31 +164,44 @@ export default function EntityCard({
       )}
       <Box sx={{ display: "flex", flexDirection: "column", gap: 0.875, p: 1.5, pt: 1.375 }}>
         <Box sx={{ display: "flex", alignItems: "flex-start", gap: 0.5 }}>
-          <Typography
-            variant="body2"
-            component="h3"
-            sx={{ flex: 1, minWidth: 0, fontWeight: 600, lineHeight: 1.3, pt: 0.5, overflowWrap: "anywhere" }}
+          <Tooltip
+            title={title}
+            open={titleTipOpen}
+            onOpen={openTitleTip}
+            onClose={() => setTitleTipOpen(false)}
+            describeChild
+            placement="top-start"
           >
-            {opens ? (
-              <Link
-                {...titleTarget}
-                underline="hover"
-                onClick={onOpen}
-                sx={(theme) => ({
-                  color: "inherit",
-                  font: "inherit",
-                  textAlign: "left",
-                  verticalAlign: "baseline",
-                  borderRadius: `${theme.tokens.radius.sm}px`,
-                  "&:focus-visible": { ...focusRingSx, outlineOffset: "2px" },
-                })}
-              >
-                {title}
-              </Link>
-            ) : (
-              title
-            )}
-          </Typography>
+            <Typography
+              variant="body2"
+              component="h3"
+              sx={{ flex: 1, minWidth: 0, fontWeight: 600, lineHeight: 1.3, pt: 0.5, overflowWrap: "anywhere" }}
+            >
+              {opens ? (
+                <Link
+                  {...titleTarget}
+                  underline="hover"
+                  onClick={onOpen}
+                  sx={(theme) => ({
+                    display: "block",
+                    color: "inherit",
+                    font: "inherit",
+                    textAlign: "left",
+                    borderRadius: `${theme.tokens.radius.sm}px`,
+                    "&:focus-visible": { ...focusRingSx, outlineOffset: "2px" },
+                  })}
+                >
+                  <Box component="span" ref={titleRef} sx={clampSx}>
+                    {title}
+                  </Box>
+                </Link>
+              ) : (
+                <Box component="span" ref={titleRef} sx={clampSx}>
+                  {title}
+                </Box>
+              )}
+            </Typography>
+          </Tooltip>
           {actions}
           {menu}
         </Box>

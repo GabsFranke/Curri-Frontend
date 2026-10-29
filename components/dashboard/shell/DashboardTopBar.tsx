@@ -17,6 +17,7 @@ import { useCurriRunStatus } from "@/hooks/useCurriRunStatus";
 import { useTemplateData } from "@/hooks/useTemplateData";
 import { fetcherCvs } from "@/lib/swrFetchers";
 import { useUiStore } from "@/store/uiStore";
+import CVSwitcherMenu from "@/components/dashboard/cv-view/CVSwitcherMenu";
 import CurriMark from "./CurriMark";
 import { SECTION_LABELS, SHELL_PATHS, getShellRoute, type ShellRoute } from "./shellRoutes";
 
@@ -41,6 +42,8 @@ const visuallyHidden = {
 interface Crumb {
   label: string;
   href?: string;
+  /** A CV workspace's crumb: its menu switches between the open CVs. */
+  cvId?: string;
 }
 
 /** The name of the CV or template a workspace edits (null until it loads). */
@@ -62,7 +65,8 @@ function useCrumbs(): Crumb[] {
   if (!route.section) return [];
   const section = { label: SECTION_LABELS[route.section], href: SHELL_PATHS[route.section] };
   if (route.pageLabel) return [section, { label: route.pageLabel }];
-  return route.isWorkspace && name ? [section, { label: name }] : [{ label: section.label }];
+  if (!route.isWorkspace || !name) return [{ label: section.label }];
+  return [section, { label: name, cvId: route.section === "cvs" ? (route.entityId ?? undefined) : undefined }];
 }
 
 function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
@@ -83,7 +87,9 @@ function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
                   /
                 </Box>
               )}
-              {last ? (
+              {last && crumb.cvId ? (
+                <CVSwitcherMenu cvId={crumb.cvId} label={crumb.label} />
+              ) : last ? (
                 <Box component="span" aria-current="page" sx={{ color: "text.primary", fontWeight: 500 }}>
                   {crumb.label}
                 </Box>

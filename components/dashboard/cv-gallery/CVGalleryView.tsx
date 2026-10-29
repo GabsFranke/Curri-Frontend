@@ -20,7 +20,7 @@ import { groupCvs } from "./groupCvs";
 import { isEditableTarget, useSelection } from "@/hooks/useSelection";
 import { useBulkCvActions } from "./useBulkCvActions";
 import CVGalleryToolbar from "./CVGalleryToolbar";
-import CVGalleryGroup, { GALLERY_CARD_MIN_WIDTH, GALLERY_GRID_SX } from "./CVGalleryGroup";
+import CVGalleryGroup, { CV_CARD_MIN_WIDTH, CV_GRID_SX } from "./CVGalleryGroup";
 import CVGalleryCard, { CVGalleryCardActions } from "./CVGalleryCard";
 import CVBulkActionBar, { galleryBottomPadding } from "./CVBulkActionBar";
 import CVTagsDialog, { TagsMode } from "./CVTagsDialog";
@@ -35,10 +35,11 @@ const fullRowSx = { gridColumn: "1 / -1", minWidth: 0 } as const;
  * CVGalleryView Component
  *
  * The All CVs page of My CVs (`CollectionLayout`): every CV as a card
- * (`CVGalleryCard`), in collapsible groups (Latest first by default), with
- * search, filters, sort, group by and multi-select bulk actions. Archived
- * CVs stay hidden unless the status filter asks for them. A card's Delete
- * is confirmed inline in its menu.
+ * (`CVGalleryCard`), in one grid or, when the View menu groups them, in
+ * collapsible groups; with search, the status chips, the View menu (sort,
+ * group by, favorites and tags) and multi-select bulk actions. Archived CVs
+ * stay hidden unless the Archived chip asks for them. A card's Delete is
+ * confirmed inline in its menu.
  *
  * Selection: click a tile's checkbox (or Shift / Ctrl / Cmd click a tile);
  * while anything is selected a click toggles, Shift+click adds a range,
@@ -190,7 +191,7 @@ const CVGalleryView: React.FC = () => {
   const renderContent = () => {
     if (isLoading && !cvs) {
       return (
-        <Box aria-busy sx={{ ...fullRowSx, ...GALLERY_GRID_SX }}>
+        <Box aria-busy sx={{ ...fullRowSx, ...CV_GRID_SX }}>
           {Array.from({ length: 8 }, (_, i) => (
             <Box
               key={i}
@@ -300,7 +301,7 @@ const CVGalleryView: React.FC = () => {
         }}
       >
         <CollectionLayout
-          minCardWidth={GALLERY_CARD_MIN_WIDTH}
+          minCardWidth={CV_CARD_MIN_WIDTH}
           header={
             <PageHeader
               title="My CVs"

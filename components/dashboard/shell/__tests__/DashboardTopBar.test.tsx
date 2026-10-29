@@ -9,7 +9,7 @@ import { useUiStore } from "@/store/uiStore";
 import DashboardTopBar from "../DashboardTopBar";
 
 let mockPathname = "/dashboard/jobs-for-you";
-jest.mock("next/navigation", () => ({ usePathname: () => mockPathname }));
+jest.mock("next/navigation", () => ({ usePathname: () => mockPathname, useRouter: () => ({ push: jest.fn() }) }));
 jest.mock("@/lib/swrFetchers", () => ({
   fetcherCvs: jest.fn().mockResolvedValue([{ id: "cv-1", cv_name: "Frontend Developer" }]),
   swrFetcher: jest.fn().mockResolvedValue(undefined),
@@ -60,6 +60,16 @@ describe("DashboardTopBar", () => {
 
     expect(await screen.findByText("Frontend Developer")).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "CVs" })).toHaveAttribute("href", "/dashboard/my-cvs");
+  });
+
+  it("makes the CV crumb a menu of the open CVs in a CV workspace", async () => {
+    mockPathname = "/dashboard/my-cvs/cv-1";
+    renderBar();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Frontend Developer" }));
+
+    expect(screen.getByRole("menu", { name: "Open CVs" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitemradio", { name: "Frontend Developer" })).toHaveAttribute("aria-checked", "true");
   });
 
   it("shows CVs and New CV on the New CV page", () => {

@@ -9,9 +9,9 @@ import {
   Favorite as FavoriteIcon,
   FavoriteBorder as FavoriteBorderIcon,
   FileDownloadOutlined as DownloadIcon,
+  NorthEast as SentIcon,
   OpenInNew as OpenIcon,
   SendOutlined as ApplicationsIcon,
-  TabOutlined as OpenTabIcon,
   UnarchiveOutlined as RestoreIcon,
 } from "@mui/icons-material";
 import AddToChatButton, { useAddToChat } from "@/components/ui/AddToChatButton";
@@ -19,10 +19,9 @@ import EntityCard from "@/components/ui/EntityCard";
 import EntityMenu, { type EntityMenuAction } from "@/components/ui/EntityMenu";
 import StatusDot, { type EntityStatus } from "@/components/ui/StatusDot";
 import type { ChatContextInput } from "@/store/chatContextStore";
-import { useCvViewStore } from "@/store/cvViewStore";
 import { CvMetadata, CvStatus } from "../cv-view/types/cv.types";
 import { applicationsStayNote, formatDate } from "../cv-management/cvCardShared";
-import { STATUS_LABELS, cvRoleLabel, cvSeniorityLabel } from "./groupCvs";
+import { cvRoleLabel, cvSeniorityLabel } from "./groupCvs";
 import CVPagePreview from "./CVPagePreview";
 
 export interface CVGalleryCardActions {
@@ -54,6 +53,9 @@ interface CVGalleryCardProps {
 /** Tags shown before "+N". */
 const MAX_TAGS = 2;
 
+/** Width of the card's page: wider than the tray is tall, so the tray crops it to the page's top. */
+const PAGE_WIDTH = 200;
+
 /** A CV's status as a status dot: Error has no colour of its own and reads as a draft that needs attention. */
 const STATUS_DOT: Record<CvStatus, EntityStatus> = {
   [CvStatus.DRAFT]: "Draft",
@@ -82,34 +84,20 @@ export function cvChatItem(cv: CvMetadata): ChatContextInput {
   };
 }
 
-// Sizes are px strings: a bare 1 in sx is 100%.
-const visuallyHidden = {
-  position: "absolute",
-  width: "1px",
-  height: "1px",
-  margin: "-1px",
-  padding: 0,
-  border: 0,
-  overflow: "hidden",
-  clip: "rect(0 0 0 0)",
-  whiteSpace: "nowrap",
-} as const;
-
 /**
  * CVGalleryCard Component
  *
- * One tile of the All CVs gallery (`EntityCard`): the CV's first page, the
- * name with Add to chat, the favorite toggle and the menu (Open, Add to
- * chat, Download PDF once its PDF exists, Duplicate, Applications, Archive or
- * Restore, and Delete with its inline confirm), then the status, the last
- * update, the applications sent with it and whether it is open in a tab,
- * then the target seniority, the role and the tags. A click on the page or
- * the name opens the CV, or, while selecting (or with Shift, Ctrl or Cmd),
- * selects it.
+ * One tile of the All CVs gallery (`EntityCard`): the top of the CV's first
+ * page, which lifts a little on hover; the name (two lines at most) with Add
+ * to chat, the favorite toggle and the menu (Open, Add to chat, Download PDF
+ * once its PDF exists, Duplicate, Applications, Archive or Restore, and
+ * Delete with its inline confirm); then "Status · date" and how many
+ * applications were sent with it; then the target seniority, the role and
+ * the tags. A click on the page or the name opens the CV, or, while
+ * selecting (or with Shift, Ctrl or Cmd), selects it.
  */
 const CVGalleryCard: React.FC<CVGalleryCardProps> = ({ cv, position, selected, selecting, actions }) => {
   const addToChat = useAddToChat();
-  const isOpen = useCvViewStore((state) => state.openCvIds.includes(cv.id));
   const name = cv.cv_name || "Untitled CV";
   const isArchived = cv.status === CvStatus.ARCHIVED;
   const tags = cv.tags ?? [];
@@ -122,6 +110,8 @@ const CVGalleryCard: React.FC<CVGalleryCardProps> = ({ cv, position, selected, s
     Boolean(cv.pdf_storage_location_key) && (cv.status === CvStatus.FINALIZED || cv.status === CvStatus.ARCHIVED);
 
   const facts = [cvSeniorityLabel(cv), cvRoleLabel(cv)].filter((fact): fact is string => Boolean(fact));
+  // The status chips' words: Draft, Ready, Finalized, Archived (Error says so).
+  const statusLabel = cv.status === CvStatus.ERROR ? "Error" : cv.status ? STATUS_DOT[cv.status] : null;
 
   const menuActions: EntityMenuAction[] = [
     { label: "Open", icon: <OpenIcon fontSize="small" />, onClick: () => actions.onOpen(cv.id) },
@@ -146,7 +136,15 @@ const CVGalleryCard: React.FC<CVGalleryCardProps> = ({ cv, position, selected, s
         <CVPagePreview
           cv={cv}
           size="page"
-          sx={(theme) => ({ width: 148, flex: "none", boxShadow: theme.tokens.shadow.md, pointerEvents: "none" })}
+          sx={(theme) => ({
+            width: PAGE_WIDTH,
+            flex: "none",
+            boxShadow: theme.tokens.shadow.md,
+            pointerEvents: "none",
+            transition: `transform ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
+            "article:hover &, .Mui-focusVisible > &": { transform: "translateY(-2px)" },
+            "@media (prefers-reduced-motion: reduce)": { transition: "none" },
+          })}
         />
       }
       onOpen={(event) => {
@@ -167,7 +165,7 @@ const CVGalleryCard: React.FC<CVGalleryCardProps> = ({ cv, position, selected, s
               aria-label={favoriteLabel}
               aria-pressed={favorite}
               onClick={() => actions.onFavoriteToggle(cv.id, favorite)}
-              sx={{ color: favorite ? "primary.text" : "text.secondary" }}
+              sx={{ color: favorite ? "error.text" : "text.secondary" }}
             >
               {favorite ? <FavoriteIcon fontSize="small" /> : <FavoriteBorderIcon fontSize="small" />}
             </IconButton>
@@ -186,26 +184,13 @@ const CVGalleryCard: React.FC<CVGalleryCardProps> = ({ cv, position, selected, s
       }
       meta={
         <>
-          {cv.status && <StatusDot status={STATUS_DOT[cv.status]} label={STATUS_LABELS[cv.status] ?? cv.status} />}
-          <span>{formatDate(cv.updated_at)}</span>
-          {applicationCount > 0 && (
-            <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
-              <ApplicationsIcon aria-hidden sx={(theme) => ({ fontSize: theme.typography.body2.fontSize })} />
-              <Box component="span" sx={(theme) => ({ fontFamily: theme.tokens.font.mono })}>
-                {applicationCount}
-              </Box>
-              <Box component="span" sx={visuallyHidden}>
-                {applicationCount === 1 ? " application" : " applications"}
-              </Box>
-            </Box>
+          {cv.status && statusLabel && (
+            <StatusDot status={STATUS_DOT[cv.status]} label={`${statusLabel} · ${formatDate(cv.updated_at)}`} />
           )}
-          {isOpen && (
-            <Tooltip title="Open in a tab">
-              <Box component="span" role="img" tabIndex={0} aria-label="Open in a tab" sx={{ display: "inline-flex", ml: "auto" }}>
-                <OpenTabIcon sx={(theme) => ({ fontSize: theme.typography.body2.fontSize, color: "primary.text" })} />
-              </Box>
-            </Tooltip>
-          )}
+          <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
+            <SentIcon aria-hidden sx={(theme) => ({ fontSize: theme.typography.body2.fontSize })} />
+            {`${applicationCount} sent`}
+          </Box>
         </>
       }
       tags={[...facts, ...tags]}

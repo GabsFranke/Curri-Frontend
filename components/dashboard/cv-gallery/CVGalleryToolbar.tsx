@@ -7,35 +7,27 @@ import {
   Chip,
   Divider,
   FormControlLabel,
-  IconButton,
-  InputAdornment,
   ListItemIcon,
   ListItemText,
   Menu,
   MenuItem,
   Popover,
   Switch,
-  TextField,
   Typography,
 } from "@mui/material";
 import {
   Check as CheckIcon,
-  Clear as ClearIcon,
   KeyboardArrowDown as KeyboardArrowDownIcon,
-  Search as SearchIcon,
-  Sort as SortIcon,
   Tune as TuneIcon,
-  ViewAgendaOutlined as GroupIcon,
 } from "@mui/icons-material";
+import Toolbar from "@/components/ui/Toolbar";
 import { CvStatus } from "../cv-view/types/cv.types";
 import { GalleryGroupBy, SortField, SortFields, SortOrder } from "../cv-management/types";
 import { CVGalleryState, useCVManagementStore } from "@/store/cvManagementStore";
 import { toolbarButtonSx } from "../views/jobs-for-you/components/SortMenuButton";
 import FilterPill, { CountBadge } from "../views/jobs-for-you/components/FilterPill";
 import { jobsPaperSx } from "@/components/jobs/JobsDialog";
-import { GROUP_BY_LABELS, STATUS_LABELS } from "./groupCvs";
-
-const GROUP_BY_OPTIONS = Object.keys(GROUP_BY_LABELS) as GalleryGroupBy[];
+import { GROUP_BY_LABELS } from "./groupCvs";
 
 const SORT_LABELS: Record<SortField, string> = {
   [SortFields.UPDATED_AT]: "Last updated",
@@ -56,14 +48,23 @@ const ORDER_LABELS: Record<SortField, Record<SortOrder, string>> = {
 const naturalOrders = (field: SortField): SortOrder[] =>
   field === SortFields.CV_NAME ? ["asc", "desc"] : ["desc", "asc"];
 
-/** Statuses offered as filters, in the order a CV goes through them. */
-const STATUS_FILTERS: readonly CvStatus[] = [
-  CvStatus.DRAFT,
-  CvStatus.PREVIEW_READY,
-  CvStatus.FINALIZED,
-  CvStatus.ERROR,
-  CvStatus.ARCHIVED,
+/** The status chips: each one's statuses (an error reads as a draft); All is none, archived left out. */
+const STATUS_CHIPS: readonly { value: string; label: string; statuses: CvStatus[] }[] = [
+  { value: "all", label: "All", statuses: [] },
+  { value: "draft", label: "Draft", statuses: [CvStatus.DRAFT, CvStatus.ERROR] },
+  { value: "ready", label: "Ready", statuses: [CvStatus.PREVIEW_READY] },
+  { value: "finalized", label: "Finalized", statuses: [CvStatus.FINALIZED] },
+  { value: "archived", label: "Archived", statuses: [CvStatus.ARCHIVED] },
 ];
+
+/** The chip a status filter shows as pressed (by its first status). */
+const chipOf = (status: CvStatus[]) =>
+  status.length === 0 ? "all" : (STATUS_CHIPS.find((chip) => chip.statuses.includes(status[0]))?.value ?? "all");
+
+/** Group-bys in the View menu: None first, the default. */
+const GROUP_BY_OPTIONS = (Object.keys(GROUP_BY_LABELS) as GalleryGroupBy[]).sort(
+  (a, b) => Number(b === "none") - Number(a === "none")
+);
 
 const menuPaperSx = { ...jobsPaperSx, mt: 0.5, minWidth: 200 } as const;
 
@@ -143,6 +144,19 @@ function ToggleChip({ label, selected, onClick }: { label: string; selected: boo
   );
 }
 
+/** One section of the View menu: a small heading over its chips. */
+function ViewSection({ title, children }: { title: string; children: React.ReactNode }) {
+  const headingId = useId();
+  return (
+    <Box role="group" aria-labelledby={headingId}>
+      <Typography id={headingId} variant="caption" component="div" color="text.secondary" sx={{ fontWeight: 600, mb: 0.75 }}>
+        {title}
+      </Typography>
+      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>{children}</Box>
+    </Box>
+  );
+}
+
 interface CVGalleryToolbarProps {
   gallery: CVGalleryState;
   availableTags: string[];
@@ -152,9 +166,10 @@ interface CVGalleryToolbarProps {
  * CVGalleryToolbar Component
  *
  * The gallery's search (name, job title or company; it waits 300 ms like the
- * panel's), then labeled buttons in the Jobs For You style: Filters (a popover
- * with favorites, status and tags), Sort and Group. Active filters show below
- * as pills that remove them one by one.
+ * panel's) and status chips (All, Draft, Ready, Finalized, Archived), then
+ * one View menu with the sort, its order, the grouping, Favorites only and
+ * the tags. Active favorite and tag filters show below as pills that remove
+ * them one by one.
  */
 const CVGalleryToolbar: React.FC<CVGalleryToolbarProps> = ({ gallery, availableTags }) => {
   const setSearchQuery = useCVManagementStore((state) => state.setGallerySearchQuery);
@@ -166,128 +181,58 @@ const CVGalleryToolbar: React.FC<CVGalleryToolbarProps> = ({ gallery, availableT
   const { filters, sortBy, sortOrder, groupBy } = gallery;
 
   const [searchInput, setSearchInput] = useState(filters.searchQuery);
-  const [filtersAnchor, setFiltersAnchor] = useState<HTMLElement | null>(null);
-  const filtersId = useId();
+  const [viewAnchor, setViewAnchor] = useState<HTMLElement | null>(null);
+  const viewId = useId();
 
   useEffect(() => {
     const timer = setTimeout(() => setSearchQuery(searchInput), 300);
     return () => clearTimeout(timer);
   }, [searchInput, setSearchQuery]);
 
-  const activeCount = filters.status.length + filters.tags.length + (filters.favorites ? 1 : 0);
-  const toggleStatus = (status: CvStatus) =>
-    setStatusFilter(
-      filters.status.includes(status) ? filters.status.filter((item) => item !== status) : [...filters.status, status]
-    );
+  // The status has its chips; the View menu holds the other filters.
+  const activeCount = filters.tags.length + (filters.favorites ? 1 : 0);
   const toggleTag = (tag: string) =>
     setTagFilter(filters.tags.includes(tag) ? filters.tags.filter((item) => item !== tag) : [...filters.tags, tag]);
   const clearFilters = () => {
-    setStatusFilter([]);
     setTagFilter([]);
     setFavoriteFilter(false);
   };
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
-        <TextField
-          size="small"
-          placeholder="Search by name, job title or company"
-          value={searchInput}
-          onChange={(event) => setSearchInput(event.target.value)}
-          slotProps={{
-            htmlInput: { "aria-label": "Search CVs" },
-            input: {
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchIcon fontSize="small" color="action" />
-                </InputAdornment>
-              ),
-              endAdornment: searchInput ? (
-                <InputAdornment position="end">
-                  <IconButton
-                    size="small"
-                    aria-label="Clear search"
-                    onClick={() => {
-                      setSearchInput("");
-                      setSearchQuery("");
-                    }}
-                  >
-                    <ClearIcon fontSize="small" />
-                  </IconButton>
-                </InputAdornment>
-              ) : undefined,
-            },
-          }}
-          sx={{ flex: "1 1 260px", maxWidth: { sm: 420 }, "& .MuiInputBase-root": { height: 36 } }}
-        />
-
-        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, ml: { sm: "auto" } }}>
-          <Button
-            variant="outlined"
-            color="inherit"
-            startIcon={<TuneIcon />}
-            aria-haspopup="dialog"
-            aria-expanded={Boolean(filtersAnchor)}
-            aria-controls={filtersAnchor ? filtersId : undefined}
-            aria-label={activeCount > 0 ? `Filters, ${activeCount} active` : "Filters"}
-            onClick={(event) => setFiltersAnchor(event.currentTarget)}
-            sx={toolbarButtonSx}
-          >
-            Filters
-            {activeCount > 0 && (
-              <Box component="span" sx={{ display: "inline-flex", ml: 1 }}>
-                <CountBadge count={activeCount} />
-              </Box>
-            )}
-          </Button>
-
-          <MenuButton label="Sort" value={SORT_LABELS[sortBy]} icon={<SortIcon />} menuLabel="Sort CVs">
-            {(close) => [
-              ...(Object.keys(SORT_LABELS) as SortField[]).map((field) => (
-                <ChoiceItem
-                  key={field}
-                  checked={field === sortBy}
-                  label={SORT_LABELS[field]}
-                  onClick={() => {
-                    // A new sort starts in its natural direction: newest, A to Z, most.
-                    if (field !== sortBy) setSorting(field, naturalOrders(field)[0]);
-                    close();
-                  }}
-                />
-              )),
-              <Divider key="divider" />,
-              ...naturalOrders(sortBy).map((order) => (
-                  <ChoiceItem
-                    key={order}
-                    checked={order === sortOrder}
-                    label={ORDER_LABELS[sortBy][order]}
-                    onClick={() => {
-                      setSorting(sortBy, order);
-                      close();
-                    }}
-                  />
-                )),
-            ]}
-          </MenuButton>
-
-          <MenuButton label="Group" value={GROUP_BY_LABELS[groupBy]} icon={<GroupIcon />} menuLabel="Group CVs by">
-            {(close) =>
-              GROUP_BY_OPTIONS.map((option) => (
-                <ChoiceItem
-                  key={option}
-                  checked={option === groupBy}
-                  label={GROUP_BY_LABELS[option]}
-                  onClick={() => {
-                    setGroupBy(option);
-                    close();
-                  }}
-                />
-              ))
-            }
-          </MenuButton>
-        </Box>
-      </Box>
+      <Toolbar
+        search={{
+          value: searchInput,
+          onChange: setSearchInput,
+          placeholder: "Search by name, job title or company",
+          label: "Search CVs",
+        }}
+        filters={{
+          label: "Status",
+          options: STATUS_CHIPS.map(({ value, label }) => ({ value, label })),
+          value: chipOf(filters.status),
+          onChange: (value) => setStatusFilter(STATUS_CHIPS.find((chip) => chip.value === value)?.statuses ?? []),
+        }}
+      >
+        <Button
+          variant="outlined"
+          color="inherit"
+          startIcon={<TuneIcon />}
+          aria-haspopup="dialog"
+          aria-expanded={Boolean(viewAnchor)}
+          aria-controls={viewAnchor ? viewId : undefined}
+          aria-label={activeCount > 0 ? `View, ${activeCount} ${activeCount === 1 ? "filter" : "filters"} on` : "View"}
+          onClick={(event) => setViewAnchor(event.currentTarget)}
+          sx={[toolbarButtonSx, { ml: "auto" }]}
+        >
+          View
+          {activeCount > 0 && (
+            <Box component="span" sx={{ display: "inline-flex", ml: 1 }}>
+              <CountBadge count={activeCount} />
+            </Box>
+          )}
+        </Button>
+      </Toolbar>
 
       {activeCount > 0 && (
         <Box
@@ -300,11 +245,6 @@ const CVGalleryToolbar: React.FC<CVGalleryToolbarProps> = ({ gallery, availableT
               <FilterPill label="Favorites" onRemove={() => setFavoriteFilter(false)} />
             </li>
           )}
-          {filters.status.map((status) => (
-            <li key={status}>
-              <FilterPill label={STATUS_LABELS[status] ?? status} onRemove={() => toggleStatus(status)} />
-            </li>
-          ))}
           {filters.tags.map((tag) => (
             <li key={`tag:${tag}`}>
               <FilterPill label={`Tag: ${tag}`} removeLabel={`Remove tag ${tag}`} onRemove={() => toggleTag(tag)} />
@@ -319,61 +259,73 @@ const CVGalleryToolbar: React.FC<CVGalleryToolbarProps> = ({ gallery, availableT
       )}
 
       <Popover
-        id={filtersId}
-        open={Boolean(filtersAnchor)}
-        anchorEl={filtersAnchor}
-        onClose={() => setFiltersAnchor(null)}
+        id={viewId}
+        open={Boolean(viewAnchor)}
+        anchorEl={viewAnchor}
+        onClose={() => setViewAnchor(null)}
         anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
         transformOrigin={{ vertical: "top", horizontal: "right" }}
         slotProps={{
           paper: {
             role: "dialog",
-            "aria-label": "Filters",
+            "aria-label": "View",
             sx: { ...jobsPaperSx, mt: 1, p: 2, width: 340, maxWidth: "calc(100% - 32px)" },
           },
         }}
       >
         <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+          <ViewSection title="Sort by">
+            {(Object.keys(SORT_LABELS) as SortField[]).map((field) => (
+              <ToggleChip
+                key={field}
+                label={SORT_LABELS[field]}
+                selected={field === sortBy}
+                // A new sort starts in its natural direction: newest, A to Z, most.
+                onClick={() => field !== sortBy && setSorting(field, naturalOrders(field)[0])}
+              />
+            ))}
+          </ViewSection>
+          <ViewSection title="Order">
+            {naturalOrders(sortBy).map((order) => (
+              <ToggleChip
+                key={order}
+                label={ORDER_LABELS[sortBy][order]}
+                selected={order === sortOrder}
+                onClick={() => setSorting(sortBy, order)}
+              />
+            ))}
+          </ViewSection>
+          <ViewSection title="Group by">
+            {GROUP_BY_OPTIONS.map((option) => (
+              <ToggleChip
+                key={option}
+                label={GROUP_BY_LABELS[option]}
+                selected={option === groupBy}
+                onClick={() => setGroupBy(option)}
+              />
+            ))}
+          </ViewSection>
+          <Divider />
           <FormControlLabel
             control={<Switch checked={filters.favorites} onChange={() => setFavoriteFilter(!filters.favorites)} />}
             label="Favorites only"
             sx={{ m: 0, justifyContent: "space-between" }}
             labelPlacement="start"
           />
-          <Box role="group" aria-labelledby={`${filtersId}-status`}>
-            <Typography id={`${filtersId}-status`} variant="subtitle2" sx={{ mb: 1 }}>
-              Status
-            </Typography>
-            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
-              {STATUS_FILTERS.map((status) => (
-                <ToggleChip
-                  key={status}
-                  label={STATUS_LABELS[status]}
-                  selected={filters.status.includes(status)}
-                  onClick={() => toggleStatus(status)}
-                />
-              ))}
-            </Box>
-          </Box>
-          <Box role="group" aria-labelledby={`${filtersId}-tags`}>
-            <Typography id={`${filtersId}-tags`} variant="subtitle2" sx={{ mb: 1 }}>
-              Tags
-            </Typography>
+          <ViewSection title="Tags">
             {availableTags.length > 0 ? (
-              <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
-                {availableTags.map((tag) => (
-                  <ToggleChip key={tag} label={tag} selected={filters.tags.includes(tag)} onClick={() => toggleTag(tag)} />
-                ))}
-              </Box>
+              availableTags.map((tag) => (
+                <ToggleChip key={tag} label={tag} selected={filters.tags.includes(tag)} onClick={() => toggleTag(tag)} />
+              ))
             ) : (
               <Typography variant="body2" color="text.secondary">
                 No tags yet. Select CVs and use Tags to add some.
               </Typography>
             )}
-          </Box>
+          </ViewSection>
           {activeCount > 0 && (
             <Button size="small" onClick={clearFilters} sx={{ alignSelf: "flex-start", ml: -0.5 }}>
-              Clear all
+              Clear filters
             </Button>
           )}
         </Box>

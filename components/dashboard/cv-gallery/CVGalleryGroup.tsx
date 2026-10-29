@@ -22,6 +22,18 @@ export const GALLERY_GRID_SX = {
   gridTemplateColumns: `repeat(auto-fill, minmax(min(${GALLERY_CARD_MIN_WIDTH}px, 100%), 1fr))`,
 } as const;
 
+/**
+ * The narrowest CV card (the prototype's): four to a row on a full-width
+ * page, three beside the open chat on a 1440px screen, never five.
+ */
+export const CV_CARD_MIN_WIDTH = 230;
+
+/** The CV gallery's columns. */
+export const CV_GRID_SX = {
+  ...GALLERY_GRID_SX,
+  gridTemplateColumns: `repeat(auto-fill, minmax(min(${CV_CARD_MIN_WIDTH}px, 100%), 1fr))`,
+} as const;
+
 interface CVGalleryGroupProps {
   group: CvGroup;
   /** False for "Group by: None": one flat grid, no header. */
@@ -142,7 +154,7 @@ const CVGalleryGroup: React.FC<CVGalleryGroupProps> = ({
       )}
 
       {!collapsed && (
-        <Box id={gridId} sx={GALLERY_GRID_SX}>
+        <Box id={gridId} sx={CV_GRID_SX}>
           {group.cvs.map((cv, index) => (
             <React.Fragment key={cv.id}>{renderCard(cv, index)}</React.Fragment>
           ))}
