@@ -373,6 +373,7 @@ export interface BoardStats {
   companies: number;             // distinct companies among them (names folded, placeholders left out)
   checkedAt: string | null;      // the oldest last run among the company job board sites; null before any
   computedAt: string;
+  ageHistogram?: number[];       // exactly 60 counts: index d = open jobs d days old; absent from older backends
 }
 
 /** item.job.description = full text; the pasted description may come on the response or on the item. */

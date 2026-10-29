@@ -5,6 +5,7 @@ import { unstable_rethrow } from "next/navigation";
 import type {
   BoardFeedResponse,
   BoardStats,
+  FeedItem,
   FeedQuery,
   JobDetailResponse,
   JobListing,
@@ -13,7 +14,8 @@ import type {
   PublicJobSearchResponse,
 } from "@/types/jobs.types";
 import { toBoardStats } from "./boardStats";
-import { boardFeedSearchParams } from "./boardUrlState";
+import { logError } from "@/lib/logger";
+import { boardFeedSearchParams, parseBoardUrlState, toBoardFeedQuery } from "./boardUrlState";
 import { getJobsErrorCode } from "./jobUtils";
 
 /**
@@ -42,6 +44,8 @@ export const JOB_DETAIL_TIMEOUT_MS = 8000;
 export const BOARD_STATS_TIMEOUT_MS = 3000;
 /** How long the Next server keeps the board's stats (the backend recomputes them every 30 minutes). */
 export const BOARD_STATS_REVALIDATE_S = 300;
+/** How long the home page waits for the board's newest jobs; it then renders without them. */
+export const NEWEST_JOBS_TIMEOUT_MS = 3000;
 const SOURCE_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
 const MAX_QUERY_LENGTH = 200;
 const MAX_PAGE = 50;
@@ -197,6 +201,39 @@ export const fetchBoardStats = cache(async (): Promise<BoardStats | null> => {
     return null;
   }
 });
+
+/**
+ * The board's newest jobs for the home page strip: GET
+ * /api/v1/job-board/feed with the bare board's query (`/jobs` with no
+ * search, company stacks) and `limit` stacks, one job per company (each
+ * stack's first). The same for every visitor, so no visitor headers are
+ * sent and the Next server keeps the answer `BOARD_STATS_REVALIDATE_S`,
+ * which keeps the home page cacheable. Never throws (Next.js control flow
+ * aside): an empty list when the request fails (logged), it takes over
+ * `NEWEST_JOBS_TIMEOUT_MS`, or the answer has no items.
+ */
+export async function fetchNewestBoardJobs(limit = 12): Promise<FeedItem[]> {
+  try {
+    const query = { ...toBoardFeedQuery(parseBoardUrlState(new URLSearchParams())), limit };
+    const path = `/feed?${boardFeedSearchParams(query).toString()}`;
+    const response = await fetch(apiUrl(path, JOB_BOARD_PATH), {
+      headers: { Accept: "application/json" },
+      next: { revalidate: BOARD_STATS_REVALIDATE_S },
+      signal: AbortSignal.timeout(NEWEST_JOBS_TIMEOUT_MS),
+    });
+    if (!response.ok) throw await toRequestError(response, path);
+    const data = (await response.json()) as Partial<BoardFeedResponse> | null;
+    const items = Array.isArray(data?.items) ? data.items : [];
+    if (!Array.isArray(data?.stacks)) return items.slice(0, limit);
+    // A stacked page holds up to five jobs per company: keep each company's first.
+    const leaders = new Set(data.stacks.map((stack) => stack.postingIds[0]));
+    return items.filter((item) => leaders.has(item.postingId)).slice(0, limit);
+  } catch (error) {
+    unstable_rethrow(error);
+    logError("Newest board jobs failed", error);
+    return [];
+  }
+}
 
 /**
  * GET /api/v1/jobs/:source/:jobId, unwrapped to the listing (full description).

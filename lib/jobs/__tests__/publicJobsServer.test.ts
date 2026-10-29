@@ -5,11 +5,13 @@ import {
   PublicJobsRequestError,
   fetchBoardFeed,
   fetchBoardStats,
+  fetchNewestBoardJobs,
   fetchPublicJob,
   fetchPublicJobs,
 } from "../publicJobsServer";
 
 jest.mock("next/headers", () => ({ headers: jest.fn() }));
+jest.mock("@/lib/logger", () => ({ logError: jest.fn() }));
 
 const mockHeaders = headers as jest.Mock;
 const mockFetch = jest.fn();
@@ -254,6 +256,51 @@ describe("fetchBoardStats", () => {
     mockFetch.mockRejectedValue(new Error("network down"));
 
     await expect(fetchBoardStats()).resolves.toBeNull();
+  });
+});
+
+describe("fetchNewestBoardJobs", () => {
+  const item = (postingId: string, company: string) => ({ postingId, job: { ...job, id: postingId, company } });
+  const stacked = {
+    items: [item("a1", "Acme"), item("a2", "Acme"), item("b1", "Beta"), item("c1", "Core"), item("c2", "Core")],
+    total: 5,
+    page: 1,
+    limit: 12,
+    hasMore: false,
+    stacks: [
+      { key: "acme", company: "Acme", total: 2, postingIds: ["a1", "a2"] },
+      { key: "beta", company: "Beta", total: 1, postingIds: ["b1"] },
+      { key: "core", company: "Core", total: 2, postingIds: ["c1", "c2"] },
+    ],
+  };
+
+  it("asks the bare board's stacked feed with no visitor headers, kept by the Next server, one job per company", async () => {
+    mockFetch.mockResolvedValue(jsonResponse(200, stacked));
+
+    const items = await fetchNewestBoardJobs(12);
+    expect(items.map((entry) => entry.postingId)).toEqual(["a1", "b1", "c1"]);
+    const { url, init } = lastCall();
+    expect(url).toBe("http://api.test/api/v1/job-board/feed?sort=found&page=1&limit=12&stack=true");
+    expect(init.headers).toEqual({ Accept: "application/json" });
+    expect(init.cache).toBeUndefined();
+    expect((init as { next?: { revalidate?: number } }).next?.revalidate).toBeGreaterThan(0);
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("keeps a flat page's items, at most `limit`", async () => {
+    mockFetch.mockResolvedValue(jsonResponse(200, { ...stacked, stacks: undefined }));
+
+    await expect(fetchNewestBoardJobs(2)).resolves.toHaveLength(2);
+  });
+
+  it.each([
+    ["a non-OK status", () => mockFetch.mockResolvedValue(jsonResponse(503, { statusCode: 503 }))],
+    ["a failed request", () => mockFetch.mockRejectedValue(new Error("network down"))],
+    ["an answer without items", () => mockFetch.mockResolvedValue(jsonResponse(200, { total: 0 }))],
+  ])("returns an empty list on %s", async (_label, arrange) => {
+    arrange();
+
+    await expect(fetchNewestBoardJobs()).resolves.toEqual([]);
   });
 });
 
