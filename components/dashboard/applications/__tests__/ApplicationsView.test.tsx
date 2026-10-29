@@ -240,19 +240,20 @@ describe("ApplicationsView", () => {
     expect(router.replace).toHaveBeenCalledWith(PATH, { scroll: false });
   });
 
-  it("asks before deleting an application, then deletes it", async () => {
+  it("asks in a card's menu before deleting an application, then deletes it, with no dialog", async () => {
     const remove = jest.fn().mockResolvedValue(undefined);
     renderView("", { remove });
 
     fireEvent.click(screen.getByRole("button", { name: "More for Vercel" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
-    const dialog = screen.getByRole("dialog", { name: "Delete the application to Vercel?" });
+    const confirm = within(screen.getByRole("menu")).getByRole("group", { name: "Delete the application to Vercel?" });
     expect(remove).not.toHaveBeenCalled();
 
-    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(confirm).getByRole("menuitem", { name: "Delete" }));
 
     await waitFor(() => expect(remove).toHaveBeenCalledWith("a3"));
     expect(mockShowSnackbar).toHaveBeenCalledWith("Deleted the application to Vercel", "success");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   describe("filtered to a deleted CV", () => {
@@ -517,20 +518,38 @@ describe("ApplicationsView", () => {
         await waitFor(() => expect(within(bar()).getByRole("button", { name: "Move to" })).toHaveFocus());
       });
 
-      it("asks before deleting them, naming the count, then deletes them", async () => {
+      it("asks in the bar before deleting them, naming the count, then deletes them", async () => {
         const bulk = jest.fn().mockResolvedValue({ succeeded: ["a1", "a2"], failed: [], applications: [] });
         renderView("view=list", { bulk });
         selectStripeAndLinear();
 
         fireEvent.click(within(bar()).getByRole("button", { name: "Delete" }));
-        const dialog = screen.getByRole("dialog", { name: "Delete 2 applications?" });
+        const confirm = within(bar()).getByRole("group", { name: "Delete 2 applications?" });
+        expect(confirm).toHaveAccessibleDescription("Their history goes with them. You can't undo this.");
+        expect(within(confirm).getByRole("button", { name: "Keep" })).toHaveFocus();
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
         expect(bulk).not.toHaveBeenCalled();
 
-        fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+        fireEvent.click(within(confirm).getByRole("button", { name: "Delete" }));
 
         expect(bulk).toHaveBeenCalledWith({ action: "delete", ids: ["a1", "a2"] });
         await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Deleted 2 applications", "success"));
-        await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete 2 applications?" })).not.toBeInTheDocument());
+        await waitFor(() => expect(screen.queryByRole("toolbar", { name: "Selected applications" })).not.toBeInTheDocument());
+        expect(screen.getByRole("heading", { level: 1, name: "Applications" })).toHaveFocus();
+      });
+
+      it("keeps them on the confirm's Keep, focus back on Delete", () => {
+        const bulk = jest.fn();
+        renderView("view=list", { bulk });
+        selectStripeAndLinear();
+
+        fireEvent.click(within(bar()).getByRole("button", { name: "Delete" }));
+        fireEvent.click(within(bar()).getByRole("button", { name: "Keep" }));
+
+        expect(bulk).not.toHaveBeenCalled();
+        expect(within(bar()).queryByRole("group")).not.toBeInTheDocument();
+        expect(within(bar()).getByRole("button", { name: "Delete" })).toHaveFocus();
+        expect(bar()).toHaveTextContent("2 selected");
       });
 
       it("puts focus on the checkbox of the row toggled last when the bar's Clear takes the bar away", () => {
@@ -570,23 +589,18 @@ describe("ApplicationsView", () => {
         expect(screen.getByRole("heading", { level: 1, name: "Applications" })).toHaveFocus();
       });
 
-      it("keeps them selected on Escape while the delete dialog is open", async () => {
+      it("closes only the bar's delete confirm on Escape in it, the rows staying selected", () => {
         renderView("view=list");
         selectStripeAndLinear();
         fireEvent.click(within(bar()).getByRole("button", { name: "Delete" }));
-        const dialog = screen.getByRole("dialog", { name: "Delete 2 applications?" });
-        // The open dialog hides the page from the accessibility tree.
-        const hiddenCheckbox = (company: string) =>
-          screen.getByRole("checkbox", { name: new RegExp(`^Select ${company}(,|$)`), hidden: true });
+        const keep = within(bar()).getByRole("button", { name: "Keep" });
 
-        fireEvent.keyDown(hiddenCheckbox("Linear"), { key: "Escape" });
-        expect(hiddenCheckbox("Stripe")).toBeChecked();
-        expect(hiddenCheckbox("Linear")).toBeChecked();
+        fireEvent.keyDown(keep, { key: "Escape" });
 
-        // Escape in the dialog closes it, and only it.
-        fireEvent.keyDown(dialog, { key: "Escape" });
-        await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete 2 applications?" })).not.toBeInTheDocument());
+        expect(within(bar()).queryByRole("group")).not.toBeInTheDocument();
         expect(bar()).toHaveTextContent("2 selected");
+        expect(checkbox("Stripe")).toBeChecked();
+        expect(checkbox("Linear")).toBeChecked();
       });
 
       it("clears them from the bar", () => {

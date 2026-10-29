@@ -7,6 +7,7 @@ import { Add as AddIcon, SendOutlined as SendIcon } from "@mui/icons-material";
 import JobsDialog from "@/components/jobs/JobsDialog";
 import EmptyState from "@/components/ui/EmptyState";
 import PageHeader from "@/components/ui/PageHeader";
+import Page from "@/components/ui/patterns/Page";
 import type { Application, BulkApplicationsRequest, SavedJob } from "@/lib/api/applications";
 import { useApplications } from "@/hooks/useApplications";
 import { useSavedJobs } from "@/hooks/useSavedJobs";
@@ -14,7 +15,7 @@ import { useCvList } from "@/hooks/useCvList";
 import { isEditableTarget, useSelection } from "@/hooks/useSelection";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { NO_CV_FILTER } from "../cv-management/cvRoutes";
-import { SELECTION_BAR_CLEARANCE } from "../cv-gallery/CVBulkActionBar";
+import { galleryBottomPadding } from "../cv-gallery/CVBulkActionBar";
 import ApplicationsBoard from "../applications/board/ApplicationsBoard";
 import { BOARD_COLUMN_MIN_WIDTH } from "../applications/board/ColumnShell";
 import { savedJobPath } from "../applications/board/SavedColumn";
@@ -152,13 +153,10 @@ const ApplicationsView: React.FC = () => {
   const [bulkRunning, setBulkRunning] = useState(false);
   /** The rows a bulk move on its way includes. */
   const [bulkMoveIds, setBulkMoveIds] = useState<ReadonlySet<string>>(NO_IDS);
-  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
-  /** The rows the delete confirmation names (kept while it closes). */
-  const [bulkDeleteIds, setBulkDeleteIds] = useState<string[]>([]);
   /**
    * What just took the focused control away with it, so focus can be put back once it settles:
-   * a bulk action (the bar once nothing is selected, Move to while it runs, the dialog), or
-   * clearing the selection (the bar).
+   * a bulk action (the bar once nothing is selected, Move to while it runs, the bar's delete
+   * confirm), or clearing the selection (the bar).
    */
   const [refocus, setRefocus] = useState<"bulk" | "clear" | null>(null);
   /** The bar's "Move to" button. */
@@ -275,6 +273,21 @@ const ApplicationsView: React.FC = () => {
     (card?.querySelector<HTMLElement>(`[${CARD_TITLE_ATTR}]`) ?? headingRef.current)?.focus();
   }, [applicationId]);
 
+  /** Deletes an application and says so; resolves to whether it was deleted. */
+  const deleteApplication = async (application: Application) => {
+    try {
+      await remove(application.id);
+      showSnackbar(`Deleted the application to ${application.company_name}`, "success");
+      if (applicationId === application.id) closeApplication();
+      else headingRef.current?.focus();
+      return true;
+    } catch {
+      showSnackbar("Could not delete the application. Please try again.", "error");
+      return false;
+    }
+  };
+
+  /** The drawer's Delete asks in a dialog (a board card's menu confirms inline). */
   const askToDelete = (application: Application) => {
     setDeleteTarget(application);
     setDeleteOpen(true);
@@ -283,17 +296,8 @@ const ApplicationsView: React.FC = () => {
   const confirmDelete = async () => {
     if (!deleteTarget) return;
     setDeleting(true);
-    try {
-      await remove(deleteTarget.id);
-      setDeleteOpen(false);
-      showSnackbar(`Deleted the application to ${deleteTarget.company_name}`, "success");
-      if (applicationId === deleteTarget.id) closeApplication();
-      else headingRef.current?.focus();
-    } catch {
-      showSnackbar("Could not delete the application. Please try again.", "error");
-    } finally {
-      setDeleting(false);
-    }
+    if (await deleteApplication(deleteTarget)) setDeleteOpen(false);
+    setDeleting(false);
   };
 
   /** One bulk action on the selected rows: the ones it was done to leave the selection, the failed ones stay for a retry. */
@@ -314,16 +318,11 @@ const ApplicationsView: React.FC = () => {
     }
   };
 
-  const confirmBulkDelete = async () => {
-    await runBulk({ action: "delete", ids: bulkDeleteIds });
-    setBulkDeleteOpen(false);
-  };
-
   // When that left focus nowhere on the page, it goes, without scrolling the list away: to the
   // bar's Move to while rows are still selected (a move that failed for some); after a clear, to
   // the checkbox of the row toggled last; else to the page's title.
   useEffect(() => {
-    if (!refocus || bulkDeleteOpen) return;
+    if (!refocus) return;
     setRefocus(null);
     const toggled = lastToggledRef.current;
     if (refocus === "clear") lastToggledRef.current = null;
@@ -337,7 +336,7 @@ const ApplicationsView: React.FC = () => {
         : null;
     const target = (selecting ? moveButtonRef.current : null) ?? toggledCheckbox ?? headingRef.current;
     target?.focus({ preventScroll: true });
-  }, [refocus, bulkDeleteOpen, selecting]);
+  }, [refocus, selecting]);
 
   const clearSelection = () => {
     selection.clear();
@@ -426,7 +425,7 @@ const ApplicationsView: React.FC = () => {
             applications={shown}
             onMove={moveApplication}
             onOpen={(id) => openFrom(id)}
-            onDelete={askToDelete}
+            onDelete={(application) => void deleteApplication(application)}
             saved={
               showSaved
                 ? {
@@ -452,7 +451,7 @@ const ApplicationsView: React.FC = () => {
   // a dialog or menu (those render outside this box).
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
-    if (event.key !== "Escape" || !selecting || bulkRunning || bulkDeleteOpen) return;
+    if (event.key !== "Escape" || !selecting || bulkRunning) return;
     if (!event.currentTarget.contains(target) || isEditableTarget(target)) return;
     event.preventDefault();
     clearSelection();
@@ -471,18 +470,16 @@ const ApplicationsView: React.FC = () => {
         bgcolor: "background.default",
       }}
     >
-      <Box sx={{ flex: 1, minHeight: 0, overflow: "auto" }}>
-        <Box
-          sx={{
-            px: { xs: 2, sm: 3 },
-            pt: { xs: 2, sm: 3 },
-            // While rows are selected the selection bar floats over the bottom: the last row stays clear of it.
-            pb: selecting ? `${24 + SELECTION_BAR_CLEARANCE}px` : 3,
-            display: "flex",
-            flexDirection: "column",
-            gap: 2,
-          }}
-        >
+      <Box
+        sx={{
+          flex: 1,
+          minHeight: 0,
+          overflow: "auto",
+          // While rows are selected the selection bar floats over the bottom: the last row stays clear of it.
+          pb: galleryBottomPadding(selecting),
+        }}
+      >
+        <Page>
           <PageHeader
             titleRef={headingRef}
             title="Applications"
@@ -524,7 +521,7 @@ const ApplicationsView: React.FC = () => {
             ))}
 
           {renderContent()}
-        </Box>
+        </Page>
       </Box>
 
       {selecting && (
@@ -532,10 +529,7 @@ const ApplicationsView: React.FC = () => {
           count={selectedRowIds.length}
           running={bulkRunning}
           onMove={(status) => void runBulk({ action: "move", ids: selectedRowIds, status })}
-          onDelete={() => {
-            setBulkDeleteIds(selectedRowIds);
-            setBulkDeleteOpen(true);
-          }}
+          onDelete={() => void runBulk({ action: "delete", ids: selectedRowIds })}
           onClear={clearSelection}
           moveButtonRef={moveButtonRef}
         />
@@ -573,31 +567,6 @@ const ApplicationsView: React.FC = () => {
               Cancel
             </Button>
             <Button color="error" variant="contained" onClick={() => void confirmDelete()} disabled={deleting}>
-              Delete
-            </Button>
-          </>
-        }
-      />
-
-      <JobsDialog
-        open={bulkDeleteOpen}
-        onClose={() => setBulkDeleteOpen(false)}
-        busy={bulkRunning}
-        maxWidth="xs"
-        title={
-          bulkDeleteIds.length === 1 ? "Delete 1 application?" : `Delete ${bulkDeleteIds.length} applications?`
-        }
-        subtitle={
-          bulkDeleteIds.length === 1
-            ? "Its history goes with it. You can't undo this."
-            : "Their history goes with them. You can't undo this."
-        }
-        actions={
-          <>
-            <Button onClick={() => setBulkDeleteOpen(false)} disabled={bulkRunning}>
-              Cancel
-            </Button>
-            <Button color="error" variant="contained" onClick={() => void confirmBulkDelete()} disabled={bulkRunning}>
               Delete
             </Button>
           </>

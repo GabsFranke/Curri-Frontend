@@ -93,7 +93,7 @@ describe("ApplicationsBoard", () => {
     const actions = renderBoard();
     const card = titleOf("Linear").closest("article") as HTMLElement;
 
-    fireEvent.click(within(card).getByRole("button", { name: "Add to chat" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Add Frontend Engineer at Linear to chat" }));
 
     const context = useChatContextStore.getState().activeContext;
     expect(context).toMatchObject({
@@ -102,6 +102,34 @@ describe("ApplicationsBoard", () => {
       data: { applicationId: "a2", jobTitle: "Frontend Engineer", companyName: "Linear" },
     });
     expect(actions.onOpen).not.toHaveBeenCalled();
+
+    // And from its menu.
+    useChatContextStore.getState().reset();
+    fireEvent.click(screen.getByRole("button", { name: "More for Linear" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Add to chat" }));
+    expect(useChatContextStore.getState().activeContext).toMatchObject({ label: "Frontend Engineer at Linear" });
+  });
+
+  it("never starts a drag from a press on Add to chat or More, while the same press elsewhere on the card does", async () => {
+    renderBoard();
+    const card = titleOf("Linear").closest("article") as HTMLElement;
+    const pressAndMove = (target: HTMLElement) => {
+      fireEvent.mouseDown(target, { button: 0, clientX: 10, clientY: 10 });
+      fireEvent.mouseMove(document, { clientX: 60, clientY: 60 });
+    };
+
+    pressAndMove(within(card).getByRole("button", { name: "Add Frontend Engineer at Linear to chat" }));
+    pressAndMove(within(card).getByRole("button", { name: "More for Linear" }));
+    await nextTask();
+    expect(screen.getByRole("status")).not.toHaveTextContent("Picked up");
+    fireEvent.mouseUp(document);
+
+    pressAndMove(within(card).getByText("Frontend Engineer"));
+    await nextTask();
+    expect(screen.getByRole("status")).toHaveTextContent("Picked up Linear");
+    fireEvent.mouseUp(document);
+    // The sensor swallows clicks on the document for 50ms after a drag: let that pass before the next test.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 60)));
   });
 
   it("shows the four columns with their counts, cards newest first", () => {
@@ -141,7 +169,8 @@ describe("ApplicationsBoard", () => {
     const { onMove } = renderBoard();
 
     fireEvent.click(screen.getByRole("button", { name: "More for Stripe" }));
-    const menu = screen.getByRole("menu", { name: "Stripe" });
+    const menu = screen.getByRole("menu", { name: "More for Stripe" });
+    expect(within(menu).getByText("Move to")).toBeInTheDocument();
     expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
       "Interviewing",
       "Offer",
@@ -149,6 +178,7 @@ describe("ApplicationsBoard", () => {
       "Rejected",
       "Withdrawn",
       "Open",
+      "Add to chat",
       "Delete",
     ]);
 
@@ -156,12 +186,17 @@ describe("ApplicationsBoard", () => {
     expect(onMove).toHaveBeenCalledWith("a1", "REJECTED");
   });
 
-  it("asks the page to delete an application from its menu", () => {
+  it("deletes an application from its menu once the inline confirm says so, with no dialog", () => {
     const { onDelete } = renderBoard();
 
     fireEvent.click(screen.getByRole("button", { name: "More for Figma" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    expect(onDelete).not.toHaveBeenCalled();
+    const confirm = within(screen.getByRole("menu")).getByRole("group", { name: "Delete the application to Figma?" });
+    expect(confirm).toHaveAccessibleDescription("Its history goes with it. You can't undo this.");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
+    fireEvent.click(within(confirm).getByRole("menuitem", { name: "Delete" }));
     expect(onDelete).toHaveBeenCalledWith(expect.objectContaining({ id: "a4" }));
   });
 
@@ -330,6 +365,27 @@ describe("ApplicationsBoard with saved jobs", () => {
     const ramp = within(column(/^Saved/)).getByRole("article", { name: "Ramp" });
     expect(ramp).toHaveTextContent("Remote");
     expect(ramp).not.toHaveTextContent("match");
+  });
+
+  it("adds a saved job to the chat as Role at Company, without opening it or starting a drag", async () => {
+    useChatContextStore.getState().reset();
+    const { saved } = renderSavedBoard();
+    const notion = within(column(/^Saved/)).getByRole("article", { name: "Notion" });
+    const button = within(notion).getByRole("button", { name: "Add Product Designer at Notion to chat" });
+
+    fireEvent.mouseDown(button, { button: 0, clientX: 10, clientY: 10 });
+    fireEvent.mouseMove(document, { clientX: 60, clientY: 60 });
+    await nextTask();
+    expect(live()).not.toHaveTextContent("Picked up");
+    fireEvent.mouseUp(document);
+    fireEvent.click(button);
+
+    expect(useChatContextStore.getState().activeContext).toMatchObject({
+      type: "job",
+      label: "Product Designer at Notion",
+      data: { postingId: "p1", jobTitle: "Product Designer", companyName: "Notion" },
+    });
+    expect(saved.onOpen).not.toHaveBeenCalled();
   });
 
   it("folds the Saved column to a rail with its count and back, focus on the other toggle, and keeps the choice", () => {

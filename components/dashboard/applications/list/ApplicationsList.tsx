@@ -20,11 +20,12 @@ import {
 import type { Application } from "@/lib/api/applications";
 import type { ApplicationStatus } from "../../cv-management/types";
 import { thinScrollbarSx } from "@/components/jobs/JobsDialog";
+import AddToChatButton from "@/components/ui/AddToChatButton";
 import { JOBS_SELECT_MENU_PROPS } from "../../views/jobs-for-you/components/cvOptions";
 import { StatusDot } from "../ApplicationDrawer";
 import { APPLICATION_STATUS_LABELS, APPLICATION_STATUS_ORDER } from "../applicationStatus";
 import { followUpOf, formatDay } from "../applicationDates";
-import { CARD_ATTR, CARD_TITLE_ATTR } from "../board/ApplicationBoardCard";
+import { CARD_ATTR, CARD_TITLE_ATTR, NoDrag, applicationChatItem } from "../board/ApplicationBoardCard";
 import { closedOutcome } from "../board/boardColumns";
 import { nextListSort, shownFollowUpDate, type ListSort, type ListSortKey } from "./listSort";
 
@@ -101,6 +102,7 @@ function ApplicationRow({
   const followUp = followUpDate ? followUpOf(followUpDate) : null;
 
   const cvName = application.cv ? application.cv.cv_name || "Untitled CV" : null;
+  const chatItem = applicationChatItem(application);
 
   return (
     <TableRow hover selected={selected} {...{ [CARD_ATTR]: application.id }}>
@@ -113,29 +115,36 @@ function ApplicationRow({
         />
       </TableCell>
       <TableCell>
-        <Link
-          component="button"
-          type="button"
-          underline="hover"
-          onClick={() => onOpen(application.id)}
-          {...{ [CARD_TITLE_ATTR]: "" }}
-          sx={{
-            display: "block",
-            maxWidth: "100%",
-            typography: "body2",
-            fontWeight: 600,
-            color: "text.primary",
-            textAlign: "left",
-            ...ellipsisSx,
-          }}
-        >
-          {company}
-        </Link>
-        {application.job_title && (
-          <Typography variant="caption" component="div" color="text.secondary" title={application.job_title} sx={ellipsisSx}>
-            {application.job_title}
-          </Typography>
-        )}
+        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Link
+              component="button"
+              type="button"
+              underline="hover"
+              onClick={() => onOpen(application.id)}
+              {...{ [CARD_TITLE_ATTR]: "" }}
+              sx={{
+                display: "block",
+                maxWidth: "100%",
+                typography: "body2",
+                fontWeight: 600,
+                color: "text.primary",
+                textAlign: "left",
+                ...ellipsisSx,
+              }}
+            >
+              {company}
+            </Link>
+            {application.job_title && (
+              <Typography variant="caption" component="div" color="text.secondary" title={application.job_title} sx={ellipsisSx}>
+                {application.job_title}
+              </Typography>
+            )}
+          </Box>
+          <NoDrag sx={{ mt: 0 }}>
+            <AddToChatButton item={chatItem} label={chatItem.label} />
+          </NoDrag>
+        </Box>
       </TableCell>
       <TableCell>
         <TextField

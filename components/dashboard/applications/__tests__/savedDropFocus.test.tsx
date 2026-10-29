@@ -186,7 +186,10 @@ describe("focus after a card's menu takes the card away", () => {
     const more = await screen.findByRole("button", { name: `More for ${company}` });
     more.focus();
     fireEvent.click(more);
-    fireEvent.click(within(screen.getByRole("menu", { name: company })).getByRole("menuitem", { name: item }));
+    // An application card's menu is named by its More button, a saved card's by the company.
+    fireEvent.click(
+      within(screen.getByRole("menu", { name: new RegExp(`^(More for )?${company}$`) })).getByRole("menuitem", { name: item })
+    );
     // Focus stays where it went once the menu has closed.
     await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
   };

@@ -1,36 +1,21 @@
 "use client";
 
-import React, { forwardRef, useId, useState } from "react";
+import React, { forwardRef, useId } from "react";
+import { Box, Card, Link, ListItemIcon, ListItemText, MenuItem, Typography, type MenuItemProps } from "@mui/material";
+import type { SxProps, Theme } from "@mui/material/styles";
 import {
-  Box,
-  Card,
-  Divider,
-  IconButton,
-  Link,
-  ListItemIcon,
-  ListItemText,
-  ListSubheader,
-  Menu,
-  MenuItem,
-  Tooltip,
-  Typography,
-  type MenuItemProps,
-} from "@mui/material";
-import type { Theme } from "@mui/material/styles";
-import {
+  AddCommentOutlined as AddToChatIcon,
   CalendarTodayOutlined as DateIcon,
-  DeleteOutline as DeleteIcon,
   DescriptionOutlined as CvIcon,
   EventOutlined as FollowUpIcon,
-  MoreHoriz as MoreIcon,
   OpenInFull as OpenIcon,
 } from "@mui/icons-material";
 import { useDraggable } from "@dnd-kit/core";
 import type { Application } from "@/lib/api/applications";
 import type { ApplicationStatus } from "../../cv-management/types";
-import { jobsPaperSx } from "@/components/jobs/JobsDialog";
 import CompanyAvatar from "@/components/jobs/CompanyAvatar";
-import AddToChatButton from "@/components/ui/AddToChatButton";
+import AddToChatButton, { useAddToChat } from "@/components/ui/AddToChatButton";
+import EntityMenu from "@/components/ui/EntityMenu";
 import type { ChatContextInput } from "@/store/chatContextStore";
 import { getStatusColor, statusChipSx, statusDotColor } from "../applicationStatus";
 import { followUpOf, formatDay } from "../applicationDates";
@@ -51,13 +36,40 @@ export const stretchedTitleSx = {
   font: "inherit",
   textAlign: "left",
   verticalAlign: "baseline",
-  "&::after": { content: '""', position: "absolute", inset: 0, borderRadius: "inherit", zIndex: 0 },
+  // The card's own radius, so the focus ring follows its corners instead of being clipped by them.
+  "&::after": {
+    content: '""',
+    position: "absolute",
+    inset: 0,
+    borderRadius: (theme: Theme) => `${theme.tokens.radius.md}px`,
+    zIndex: 0,
+  },
   "&:focus-visible": { outline: "none" },
   "&:focus-visible::after": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: "-2px" },
 } as const;
 
 /** Above the stretched title, so the control gets its own clicks. */
 export const aboveTitleSx = { position: "relative", zIndex: 1 } as const;
+
+const stopDrag = (event: React.SyntheticEvent) => event.stopPropagation();
+
+/**
+ * Around a control on a draggable card (Add to chat, the menu), above its
+ * stretched title: pressing it (mouse, touch or a key) never starts a drag.
+ */
+export function NoDrag({ children, sx }: { children: React.ReactNode; sx?: SxProps<Theme> }) {
+  return (
+    <Box
+      component="span"
+      onMouseDown={stopDrag}
+      onTouchStart={stopDrag}
+      onKeyDown={stopDrag}
+      sx={[{ ...aboveTitleSx, display: "inline-flex", mt: -0.5 }, ...(Array.isArray(sx) ? sx : [sx])]}
+    >
+      {children}
+    </Box>
+  );
+}
 
 /** What a dragged card carries (`active.data.current`). */
 export interface ApplicationDragData {
@@ -258,16 +270,23 @@ export const ApplicationCardFace = forwardRef<HTMLDivElement, ApplicationCardFac
   );
 });
 
+/** A status's dot as a menu item's icon. */
+function StatusMenuDot({ status }: { status: ApplicationStatus }) {
+  return (
+    <Box
+      component="span"
+      aria-hidden
+      sx={{ width: 8, height: 8, ml: 0.5, borderRadius: "50%", bgcolor: statusDotColor(status) }}
+    />
+  );
+}
+
 /** An item of a "Move to" menu: the status's dot and its name on the board ("Offer", "Rejected"). */
 export function MoveToItem({ status, ...itemProps }: { status: ApplicationStatus } & MenuItemProps) {
   return (
     <MenuItem {...itemProps}>
       <ListItemIcon>
-        <Box
-          component="span"
-          aria-hidden
-          sx={{ width: 8, height: 8, ml: 0.5, borderRadius: "50%", bgcolor: statusDotColor(status) }}
-        />
+        <StatusMenuDot status={status} />
       </ListItemIcon>
       <ListItemText>{dropTargetLabel(status)}</ListItemText>
     </MenuItem>
@@ -296,6 +315,7 @@ export interface ApplicationBoardCardProps {
   application: Application;
   onOpen: (id: string) => void;
   onMove: (id: string, status: ApplicationStatus) => void;
+  /** Deletes the application (its menu has confirmed it). */
   onDelete: (application: Application) => void;
 }
 
@@ -305,97 +325,64 @@ export interface ApplicationBoardCardProps {
  * A card of the applications board. A click (or Enter) on it opens the
  * application; it is dragged with the pointer from anywhere on it, or picked
  * up with Space on its title for the keyboard. Add to chat makes its job
- * ("Role at Company") the chat's context. The "More" menu moves it without
- * dragging: Move to (every other status), Open, Delete.
+ * ("Role at Company") the chat's context. The "More" menu (`EntityMenu`)
+ * moves it without dragging: Move to (every other status), then Open, Add
+ * to chat, and Delete confirmed inline.
  */
 export default function ApplicationBoardCard({ application, onOpen, onMove, onDelete }: ApplicationBoardCardProps) {
-  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
-  const menuId = useId();
+  const addToChat = useAddToChat();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
     id: application.id,
     data: { application } satisfies ApplicationDragData,
     attributes: { roleDescription: "draggable application" },
   });
   const company = application.company_name;
-  const closeMenuAnd = (action: () => void) => () => {
-    setMenuAnchor(null);
-    action();
-  };
-  // Pressing on "More" opens its menu: it never starts a drag.
-  const stop = (event: React.SyntheticEvent) => event.stopPropagation();
+  const chatItem = applicationChatItem(application);
 
   return (
-    <>
-      <ApplicationCardFace
-        ref={setNodeRef}
-        application={application}
-        placeholder={isDragging}
-        {...listeners}
-        {...{ [CARD_ATTR]: application.id }}
-        titleProps={{
-          ...attributes,
-          ref: setActivatorNodeRef,
-          onClick: () => onOpen(application.id),
-          ...{ [CARD_TITLE_ATTR]: "" },
-        }}
-        chat={
-          // Pressing on Add to chat never starts a drag.
-          <Box
-            component="span"
-            onMouseDown={stop}
-            onTouchStart={stop}
-            onKeyDown={stop}
-            sx={{ ...aboveTitleSx, display: "inline-flex", mt: -0.5 }}
-          >
-            <AddToChatButton item={applicationChatItem(application)} />
-          </Box>
-        }
-        more={
-          <Tooltip title="More">
-            <IconButton
-              size="small"
-              aria-label={`More for ${company}`}
-              aria-haspopup="menu"
-              aria-expanded={Boolean(menuAnchor)}
-              aria-controls={menuAnchor ? menuId : undefined}
-              onMouseDown={stop}
-              onTouchStart={stop}
-              onKeyDown={stop}
-              onClick={(event) => setMenuAnchor(event.currentTarget)}
-              sx={{ ...aboveTitleSx, mt: -0.5, mr: -0.75, color: "text.secondary" }}
-            >
-              <MoreIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-        }
-      />
-      <Menu
-        id={menuId}
-        anchorEl={menuAnchor}
-        open={Boolean(menuAnchor)}
-        onClose={() => setMenuAnchor(null)}
-        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-        transformOrigin={{ vertical: "top", horizontal: "right" }}
-        slotProps={{ paper: { sx: { ...jobsPaperSx, mt: 0.5, minWidth: 200 } }, list: { "aria-label": company } }}
-      >
-        <ListSubheader sx={{ lineHeight: "32px", bgcolor: "transparent" }}>Move to</ListSubheader>
-        {DROP_TARGETS.filter((status) => status !== application.status).map((status) => (
-          <MoveToItem key={status} status={status} onClick={closeMenuAnd(() => onMove(application.id, status))} />
-        ))}
-        <Divider />
-        <MenuItem onClick={closeMenuAnd(() => onOpen(application.id))}>
-          <ListItemIcon>
-            <OpenIcon fontSize="small" />
-          </ListItemIcon>
-          <ListItemText>Open</ListItemText>
-        </MenuItem>
-        <MenuItem onClick={closeMenuAnd(() => onDelete(application))} sx={{ color: "error.text" }}>
-          <ListItemIcon sx={{ color: "inherit" }}>
-            <DeleteIcon fontSize="small" />
-          </ListItemIcon>
-          <ListItemText>Delete</ListItemText>
-        </MenuItem>
-      </Menu>
-    </>
+    <ApplicationCardFace
+      ref={setNodeRef}
+      application={application}
+      placeholder={isDragging}
+      {...listeners}
+      {...{ [CARD_ATTR]: application.id }}
+      titleProps={{
+        ...attributes,
+        ref: setActivatorNodeRef,
+        onClick: () => onOpen(application.id),
+        ...{ [CARD_TITLE_ATTR]: "" },
+      }}
+      chat={
+        <NoDrag>
+          <AddToChatButton item={chatItem} label={chatItem.label} />
+        </NoDrag>
+      }
+      more={
+        // The menu renders in a portal, but its events still bubble here: none of them starts a drag.
+        <NoDrag sx={{ mr: -0.75 }}>
+          <EntityMenu
+            label={`More for ${company}`}
+            entityName="application"
+            groups={[
+              {
+                heading: "Move to",
+                actions: DROP_TARGETS.filter((status) => status !== application.status).map((status) => ({
+                  label: dropTargetLabel(status),
+                  icon: <StatusMenuDot status={status} />,
+                  onClick: () => onMove(application.id, status),
+                })),
+              },
+            ]}
+            actions={[
+              { label: "Open", icon: <OpenIcon fontSize="small" />, onClick: () => onOpen(application.id) },
+              { label: "Add to chat", icon: <AddToChatIcon fontSize="small" />, onClick: () => addToChat(chatItem) },
+            ]}
+            onDelete={() => onDelete(application)}
+            confirmQuestion={`Delete the application to ${company}?`}
+            confirmNote="Its history goes with it. You can't undo this."
+          />
+        </NoDrag>
+      }
+    />
   );
 }

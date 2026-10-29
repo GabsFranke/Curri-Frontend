@@ -94,7 +94,7 @@ function AttentionRow({
             alignItems: "center",
             gap: 0.5,
             color: late ? "error.text" : "text.secondary",
-            "& .MuiSvgIcon-root": { fontSize: theme.typography.pxToRem(14) },
+            "& .MuiSvgIcon-root": { fontSize: theme.typography.body2.fontSize },
           })}
         >
           {reason === "no-reply" ? <NoReplyIcon aria-hidden /> : <FollowUpIcon aria-hidden />}

@@ -22,7 +22,7 @@ import {
   ChevronLeft as CollapseIcon,
   ChevronRight as ExpandIcon,
   ErrorOutline as ErrorIcon,
-  MoreVert as MoreVertIcon,
+  MoreHoriz as MoreIcon,
   OpenInNew as OpenPostingIcon,
   PlaceOutlined as PlaceIcon,
   WorkOutline as JobsForYouIcon,
@@ -34,10 +34,13 @@ import { MATCH_TIER_FILTER_LABELS } from "@/lib/jobs/jobFilters";
 import { formatJobLocation } from "@/lib/jobs/jobUtils";
 import { JOBS_FOR_YOU_PATH } from "@/lib/jobs/boardUrlState";
 import { jobsPaperSx } from "@/components/jobs/JobsDialog";
+import CompanyAvatar from "@/components/jobs/CompanyAvatar";
+import AddToChatButton from "@/components/ui/AddToChatButton";
+import type { ChatContextInput } from "@/store/chatContextStore";
 import { CountBadge } from "../../views/jobs-for-you/components/FilterPill";
 import { formatDay } from "../applicationDates";
 import ColumnShell from "./ColumnShell";
-import { CARD_TITLE_ATTR, CardLine, CardTitle, MoveToItem, aboveTitleSx, boardCardSx } from "./ApplicationBoardCard";
+import { CARD_TITLE_ATTR, CardLine, CardTitle, MoveToItem, NoDrag, aboveTitleSx, boardCardSx } from "./ApplicationBoardCard";
 import { DROP_TARGETS, SAVED_TARGET, dropTargetLabel } from "./boardColumns";
 
 /** localStorage key of the Saved column folded to its rail, per viewer ("1" folded, "0" open; none: folded). */
@@ -59,6 +62,23 @@ export interface SavedJobDragData {
 }
 
 const companyOf = (job: SavedJob) => job.company || "Unknown company";
+
+/** The saved job as chat context, labelled "Role at Company" as an application's card is. */
+export function savedJobChatItem(job: SavedJob): ChatContextInput {
+  return {
+    id: `job-saved-${job.posting_id}`,
+    type: "job",
+    data: {
+      postingId: job.posting_id,
+      jobTitle: job.title || undefined,
+      companyName: job.company || undefined,
+      jobPostUrl: job.url || undefined,
+    },
+    label: job.title ? `${job.title} at ${companyOf(job)}` : companyOf(job),
+  };
+}
+
+const ellipsisSx = { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } as const;
 
 const readCollapsed = (): boolean | null => {
   try {
@@ -83,6 +103,8 @@ interface SavedJobCardFaceProps extends React.HTMLAttributes<HTMLDivElement> {
   titleProps?: React.ComponentPropsWithRef<"button">;
   /** The "More" button, beside the title. */
   more?: React.ReactNode;
+  /** The Add to chat button, between the title and "More". */
+  chat?: React.ReactNode;
   /** The copy under the pointer while the card is dragged. */
   lifted?: boolean;
   /** The card is being dragged: a faded placeholder stays in its column. */
@@ -92,12 +114,13 @@ interface SavedJobCardFaceProps extends React.HTMLAttributes<HTMLDivElement> {
 /**
  * SavedJobCardFace Component
  *
- * What a saved job's card shows, as an application's card: the company as
- * the title, then the job title, where the job is, the day it was saved,
- * and the match tier as a small neutral tag when the job was scored.
+ * What a saved job's card shows, as an application's card: the company's
+ * initials and name as the title (Add to chat and "More" beside it), the
+ * role, then where the job is, the day it was saved, and the match tier as a
+ * small neutral tag when the job was scored.
  */
 export const SavedJobCardFace = forwardRef<HTMLDivElement, SavedJobCardFaceProps>(function SavedJobCardFace(
-  { job, titleProps, more, lifted = false, placeholder = false, ...rootProps },
+  { job, titleProps, more, chat, lifted = false, placeholder = false, ...rootProps },
   ref
 ) {
   const titleId = useId();
@@ -112,13 +135,23 @@ export const SavedJobCardFace = forwardRef<HTMLDivElement, SavedJobCardFaceProps
       {...rootProps}
       sx={boardCardSx({ lifted, placeholder })}
     >
-      <Box sx={{ display: "flex", alignItems: "flex-start", gap: 0.5 }}>
+      <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>
+        <CompanyAvatar
+          name={companyOf(job)}
+          size={22}
+          sx={(theme) => ({ mt: 0.125, borderRadius: `${theme.tokens.radius.sm}px` })}
+        />
         <CardTitle id={titleId} titleProps={lifted ? undefined : (titleProps ?? {})}>
           {companyOf(job)}
         </CardTitle>
+        {chat}
         {more}
       </Box>
-      {job.title && <CardLine>{job.title}</CardLine>}
+      {job.title && (
+        <Typography variant="body2" title={job.title} sx={{ ...ellipsisSx, lineHeight: 1.35 }}>
+          {job.title}
+        </Typography>
+      )}
       {location && <CardLine icon={<PlaceIcon />}>{location}</CardLine>}
       <CardLine>{`Saved ${formatDay(job.saved_at)}`}</CardLine>
       {job.match_tier && (
@@ -170,6 +203,7 @@ function SavedJobCard({ job, onOpen, onUnsave, onApply }: { job: SavedJob } & Sa
     attributes: { roleDescription: "draggable saved job" },
   });
   const company = companyOf(job);
+  const chatItem = savedJobChatItem(job);
   const closeMenuAnd = (action: () => void) => () => {
     setMenuAnchor(null);
     action();
@@ -191,6 +225,11 @@ function SavedJobCard({ job, onOpen, onUnsave, onApply }: { job: SavedJob } & Sa
           onClick: () => onOpen(job),
           ...{ [CARD_TITLE_ATTR]: "" },
         }}
+        chat={
+          <NoDrag>
+            <AddToChatButton item={chatItem} label={chatItem.label} />
+          </NoDrag>
+        }
         more={
           <Tooltip title="More">
             <IconButton
@@ -205,7 +244,7 @@ function SavedJobCard({ job, onOpen, onUnsave, onApply }: { job: SavedJob } & Sa
               onClick={(event) => setMenuAnchor(event.currentTarget)}
               sx={{ ...aboveTitleSx, mt: -0.5, mr: -0.75, color: "text.secondary" }}
             >
-              <MoreVertIcon fontSize="small" />
+              <MoreIcon fontSize="small" />
             </IconButton>
           </Tooltip>
         }
