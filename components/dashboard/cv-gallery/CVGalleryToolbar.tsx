@@ -216,6 +216,11 @@ const CVGalleryToolbar: React.FC<CVGalleryToolbarProps> = ({ gallery, availableT
           onChange: setSearchInput,
           placeholder: "Search by name, job title or company",
           label: "Search CVs",
+          // Clearing doesn't wait for the 300 ms.
+          onClear: () => {
+            setSearchInput("");
+            setSearchQuery("");
+          },
         }}
         filters={{
           label: "Status",

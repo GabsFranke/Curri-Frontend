@@ -127,23 +127,14 @@ describe("CVGalleryView", () => {
     expect(within(group("Older")).getByText("Old one")).toBeInTheDocument();
   });
 
-  it("offers New CV in the header, a link to the New CV page", async () => {
+  it("titles the page CVs with its one sentence, and offers New CV, a link to the New CV page", async () => {
     await renderGallery();
 
     const newCv = screen.getByRole("link", { name: "New CV" });
     expect(newCv).toHaveAttribute("href", "/dashboard/my-cvs/new");
-    expect(newCv.closest("header")).toHaveTextContent("My CVs");
-  });
-
-  it("hides archived CVs until Show asks for them", async () => {
-    await renderGallery();
-
-    expect(screen.queryByText("Archived one")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Show 1 archived" }));
-
-    expect(await screen.findByText("Archived one")).toBeInTheDocument();
-    expect(useCVManagementStore.getState().gallery.filters.status).toEqual([CvStatus.ARCHIVED]);
-    expect(screen.queryByRole("button", { name: /^Show \d+ archived$/ })).not.toBeInTheDocument();
+    const header = newCv.closest("header") as HTMLElement;
+    expect(within(header).getByRole("heading", { level: 1 })).toHaveTextContent(/^CVs$/);
+    expect(header).toHaveTextContent("Every CV you made, with the job it was for and where you sent it.");
   });
 
   it("shows a CV's applications: the Applications page filtered to it", async () => {
@@ -729,6 +720,31 @@ describe("CVGalleryView", () => {
       expect(await screen.findByText("Latest one")).toBeInTheDocument();
       expect(screen.queryByText("Archived one")).not.toBeInTheDocument();
       expect(useCVManagementStore.getState().gallery.filters.status).toEqual([]);
+    });
+
+    it("searches the name, job title and company, and Clear search shows every CV again at once", async () => {
+      await renderGallery([
+        cv("a", "Alpha", { job_title: "Platform Engineer" }),
+        cv("b", "Bravo", { company_name: "Acme" }),
+        cv("c", "Charlie", { tags: ["acme"] }),
+      ], "Alpha");
+      const card = (name: string) => screen.queryByRole("article", { name });
+      const search = screen.getByRole("searchbox", { name: "Search CVs" });
+      expect(search).toHaveAttribute("placeholder", "Search by name, job title or company");
+      expect(screen.queryByRole("button", { name: "Clear search" })).not.toBeInTheDocument();
+
+      fireEvent.change(search, { target: { value: "acme" } });
+      await waitFor(() => expect(card("Alpha")).not.toBeInTheDocument());
+      expect(card("Bravo")).toBeInTheDocument();
+      // The tags aren't searched: the View menu filters by them.
+      expect(card("Charlie")).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+      expect(search).toHaveValue("");
+      expect(search).toHaveFocus();
+      expect(useCVManagementStore.getState().gallery.filters.searchQuery).toBe("");
+      expect(await screen.findByRole("article", { name: "Alpha" })).toBeInTheDocument();
+      expect(card("Charlie")).toBeInTheDocument();
     });
 
     it("counts a CV that failed as a draft", async () => {

@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
-import { Alert, Box, Button, Link, Skeleton } from "@mui/material";
+import { Alert, Box, Button, Skeleton } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import EmptyState from "@/components/ui/EmptyState";
@@ -50,7 +50,6 @@ const CVGalleryView: React.FC = () => {
   const { data: cvs, error, isLoading, mutate } = useCvList();
   const gallery = useCVManagementStore((state) => state.gallery);
   const setSelectedCv = useCVManagementStore((state) => state.setSelectedCv);
-  const setStatusFilter = useCVManagementStore((state) => state.setGalleryStatusFilter);
   const toggleGroupCollapsed = useCVManagementStore((state) => state.toggleGalleryGroupCollapsed);
   const { duplicateCv, archiveCv, deleteCv, toggleFavorite, downloadCv } = useCvActions();
   const { availableTags } = useCVTags(cvs);
@@ -74,7 +73,6 @@ const CVGalleryView: React.FC = () => {
         : filteredAndSortedCvs.filter((cv) => cv.status !== CvStatus.ARCHIVED),
     [filteredAndSortedCvs, showArchived]
   );
-  const hiddenArchivedCount = filteredAndSortedCvs.length - shownCvs.length;
 
   const groups = useMemo(
     () => groupCvs(shownCvs, gallery.groupBy, gallery.sortBy, new Date()),
@@ -270,13 +268,6 @@ const CVGalleryView: React.FC = () => {
     ));
   };
 
-  // The count leaves out the archived CVs it hides (they have their own "Show N archived").
-  const baseCount = (cvs?.length ?? 0) - (showArchived ? 0 : (cvs ?? []).filter((cv) => cv.status === CvStatus.ARCHIVED).length);
-  const countText =
-    shownCvs.length === baseCount
-      ? `${baseCount} ${baseCount === 1 ? "CV" : "CVs"}`
-      : `Showing ${shownCvs.length} of ${baseCount} CVs`;
-
   return (
     <Box
       ref={containerRef}
@@ -304,27 +295,8 @@ const CVGalleryView: React.FC = () => {
           minCardWidth={CV_CARD_MIN_WIDTH}
           header={
             <PageHeader
-              title="My CVs"
-              description={
-                cvs && (
-                  <>
-                    {countText}
-                    {hiddenArchivedCount > 0 && (
-                      <>
-                        {" · "}
-                        <Link
-                          component="button"
-                          variant="body2"
-                          onClick={() => setStatusFilter([CvStatus.ARCHIVED])}
-                          sx={{ verticalAlign: "baseline" }}
-                        >
-                          Show {hiddenArchivedCount} archived
-                        </Link>
-                      </>
-                    )}
-                  </>
-                )
-              }
+              title="CVs"
+              description="Every CV you made, with the job it was for and where you sent it."
               actions={
                 <Button component={NextLink} href={NEW_CV_PATH} variant="contained" startIcon={<AddIcon />}>
                   New CV
