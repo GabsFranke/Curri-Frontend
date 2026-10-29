@@ -67,6 +67,24 @@ Use Typography variants (`h3` for a page title, `h6` for a panel title, `body2` 
 | `SettingsSection`, `SettingRow` | A panel of the Settings and Billing pages (title, one sentence, its controls) and one setting inside it, its control on the right |
 | `InlineConfirm` | A confirm in place of a dialog, under the control that opened it: focuses its first field or action, closes on Escape, puts focus back on that control and announces changes politely |
 
+### Public site
+
+The public pages (home, features, pricing, blog) are built from `components/public/`, also shown in `/dev/ui`.
+
+| Component | Use it for |
+|-----------|-----------|
+| `PublicSection` | One band of a page: 96px above and below (64px on phones), content in `PublicContainer`; `alt` for every other band, `bleed` for full width |
+| `PublicContainer` | The public site's one column: up to 1200px with a 16px gutter |
+| `SectionHead` | The top of a section: eyebrow, title (h2, or h1 when it heads the page) and an optional sentence |
+| `DisplayTitle` | A big display title, h1 for the hero or h2 for a section; `eyebrow` draws the eyebrow inside the heading |
+| `Eyebrow` | The small mono label above a title, in the accent |
+| `Lede` | The paragraph under a hero or page title |
+| `FaqList` | Questions that open to their answers; pages pass the same items to `FAQStructuredData` |
+| `CtaBand` | A page's closing band: a title and one primary button |
+| `Logo`, `LogoMark` | The mark and the name linking home; the mark alone |
+
+`components/public/constants.ts` holds the public layout values: `NARROW` and `WIDE` (the 760px breakpoint), `NAV_HEIGHT` (the navbar, for anything sticky below it), the sign-up and log-in links, and `focusRing` for custom links and summaries.
+
 ## Page patterns
 
 | Pattern | Layout | Pages |

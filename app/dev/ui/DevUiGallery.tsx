@@ -30,6 +30,7 @@ import CollectionLayout from "@/components/ui/patterns/CollectionLayout";
 import DocumentLayout from "@/components/ui/patterns/DocumentLayout";
 import FlowLayout from "@/components/ui/patterns/FlowLayout";
 import WorkspaceLayout from "@/components/ui/patterns/WorkspaceLayout";
+import { CtaBand, DisplayTitle, Eyebrow, FaqList, Lede, Logo, LogoMark, PublicContainer, PublicSection, SectionHead } from "@/components/public";
 
 /* Sample data: Maya Patel, the demo user. */
 interface SampleCv {
@@ -369,6 +370,35 @@ export default function DevUiGallery() {
 
       <Section title="SettingsSection, SettingRow, InlineConfirm">
         <SettingsSample />
+      </Section>
+
+      <Section title="Public site: PublicSection, SectionHead, DisplayTitle, Eyebrow, Lede, FaqList, CtaBand, Logo">
+        <Frame>
+          <PublicContainer sx={{ display: "flex", alignItems: "center", gap: 2, py: 2 }}>
+            <Logo />
+            <LogoMark size="sm" />
+            <Eyebrow>Eyebrow</Eyebrow>
+          </PublicContainer>
+          <PublicSection labelledBy="dev-ui-public-title" sx={{ py: 4 }}>
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: "44rem", mb: 4 }}>
+              <DisplayTitle level={2} id="dev-ui-public-title" eyebrow="Pricing">
+                Pay for the CVs you make.
+              </DisplayTitle>
+              <Lede>Every account gets every feature. You buy credits, and each CV uses some of them.</Lede>
+            </Box>
+          </PublicSection>
+          <PublicSection alt labelledBy="dev-ui-public-faq" sx={{ py: 4 }}>
+            <SectionHead eyebrow="FAQ" title="Questions people ask first." titleId="dev-ui-public-faq" text="Short answers." />
+            <FaqList
+              items={[
+                { question: "Do I need a subscription?", answer: "No. One-time credits never expire." },
+                { question: "Can I edit the CV myself?", answer: "Yes. Edit any section directly." },
+              ]}
+              defaultOpen={0}
+            />
+          </PublicSection>
+          <CtaBand title="Your next application, tailored." titleId="dev-ui-public-cta" buttonLabel="Start free" href="#" micro="No subscription needed" />
+        </Frame>
       </Section>
 
       <Section title="CollectionLayout">

@@ -37,6 +37,10 @@ describe("DevUiGallery", () => {
       expect(screen.getByRole("heading", { name: section })).toBeInTheDocument();
     }
     expect(screen.getAllByRole("img", { name: "86% Strong match" }).length).toBeGreaterThan(0);
+    // The public site's primitives.
+    expect(screen.getByRole("heading", { level: 2, name: "Pricing Pay for the CVs you make." })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Questions people ask first." })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Your next application, tailored." })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Frontend Developer" }));
     expect(screen.getByRole("region", { name: "Bulk actions" })).toHaveTextContent("1 selected");
