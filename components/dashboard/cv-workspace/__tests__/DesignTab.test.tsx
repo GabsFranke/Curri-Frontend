@@ -219,15 +219,11 @@ describe("DesignTab controls", () => {
     expect(at(written(), "colors.theme.accent")).toBe("#123456");
   });
 
-  it("resets a template to how it opened, only once it changed", () => {
-    const { onStylesChange, rerender } = renderStyles(STYLES);
-    const reset = () => screen.getByRole("button", { name: "Reset all changes" });
+  it("leaves Reset to the template workspace's toolbar, and offers no Save as my template", () => {
+    renderStyles(STYLES);
 
-    expect(reset()).toBeDisabled();
-    rerender({ ...STYLES, colors: { ...STYLES.colors, theme: { accent: "#9b1c1c" } } } as StyleVariables);
-    fireEvent.click(reset());
-
-    expect(onStylesChange).toHaveBeenLastCalledWith(STYLES);
+    expect(screen.queryByRole("button", { name: /Reset/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save as my template" })).not.toBeInTheDocument();
   });
 });
 

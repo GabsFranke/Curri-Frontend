@@ -77,14 +77,6 @@ jest.mock("@/hooks/useTemplates", () => ({
     ],
   }),
 }));
-// Each variable control is a button that flips its value.
-jest.mock("@/components/dashboard/editor/controls", () => ({
-  DynamicStyleControl: ({ config, value, onChange }: { config: { label?: string }; value: unknown; onChange: (value: unknown) => void }) => (
-    <button type="button" onClick={() => onChange(!value)}>
-      {config.label}
-    </button>
-  ),
-}));
 jest.mock("@/components/dashboard/preview/LivePreview", () => ({
   __esModule: true,
   default: (props: LivePreviewProps) => {
@@ -116,17 +108,19 @@ const settleControl = () =>
     jest.advanceTimersByTime(50);
   });
 
-/** Flips "Allow item breaks". */
-const changeAVariable = () => {
-  fireEvent.click(screen.getAllByRole("button", { name: /allow item breaks/i })[0]);
+/** Flips a true/false variable in the Design tab's All variables list. */
+const flipVariable = (name: RegExp) => {
+  const field = screen.getAllByRole("textbox", { name })[0] as HTMLInputElement;
+  fireEvent.change(field, { target: { value: String(field.value !== "true") } });
+  fireEvent.blur(field);
   settleControl();
 };
 
+/** Flips "Allow item breaks". */
+const changeAVariable = () => flipVariable(/allow item breaks/i);
+
 /** Flips "Show dividers". */
-const changeAnotherVariable = () => {
-  fireEvent.click(screen.getByRole("button", { name: /show dividers/i }));
-  settleControl();
-};
+const changeAnotherVariable = () => flipVariable(/show dividers/i);
 
 const waitForAutosave = () =>
   act(() => {
@@ -186,7 +180,7 @@ describe("TemplateWorkspace: a Curri template", () => {
 
   it("copies it on the first change, saves the change on the copy and goes on there in place", async () => {
     renderWorkspace(CURRI);
-    fireEvent.change(screen.getByRole("textbox", { name: "Search variables" }), { target: { value: "dividers" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Search variables" }), { target: { value: "layout" } });
 
     changeAVariable();
 
@@ -202,7 +196,7 @@ describe("TemplateWorkspace: a Curri template", () => {
     expect(window.location.pathname).toBe("/dashboard/cv-templates/tpl-copy");
     expect(mockReplace).not.toHaveBeenCalled();
     expect(screen.getByText("Editing Classic (mine). Changes save as you go.")).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Search variables" })).toHaveValue("dividers");
+    expect(screen.getByRole("textbox", { name: "Search variables" })).toHaveValue("layout");
 
     // A later change goes through the normal autosave, on the copy.
     changeAnotherVariable();
@@ -587,6 +581,6 @@ describe("TemplateWorkspace: the user's own template", () => {
     renderWorkspace(MINE);
 
     expect(screen.queryByText(/Your first change makes your own copy/)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /allow item breaks/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: /allow item breaks/i })).not.toBeInTheDocument();
   });
 });

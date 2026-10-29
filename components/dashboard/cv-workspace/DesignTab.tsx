@@ -326,7 +326,7 @@ export default function DesignTab(props: DesignTabProps) {
   const [query, setQuery] = useState("");
   const fontsLabelId = useId();
   const [saving, setSaving] = useState(false);
-  // A template's styles as the tab opened with them: what Reset all changes goes back to.
+  // A template's styles as the tab opened with them: what "Template default" and the heading switch go back to.
   const [openedStyles] = useState(props.styles);
   // The copy Save as my template made before a later step failed, and the template it copies.
   const madeCopy = useRef<{ sourceId: string; copy: Template } | null>(null);
@@ -651,30 +651,16 @@ export default function DesignTab(props: DesignTabProps) {
         )}
       </InspectorGroup>
 
-      <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
-        {cvProps ? (
-          <>
-            <Button size="small" variant="outlined" onClick={saveAsTemplate} disabled={saving || !cvProps.cv.template_id}>
-              {saving ? "Saving..." : "Save as my template"}
-            </Button>
-            <Button size="small" variant="text" color="inherit" onClick={() => cvProps.onChange({ style_overrides: {} })}>
-              Reset to {templateName}
-            </Button>
-          </>
-        ) : (
-          <Button
-            size="small"
-            variant="text"
-            color="inherit"
-            disabled={!openedStyles || isEqual(openedStyles, props.styles)}
-            onClick={() => {
-              if (openedStyles && !props.cv) props.onStylesChange(openedStyles);
-            }}
-          >
-            Reset all changes
+      {cvProps && (
+        <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+          <Button size="small" variant="outlined" onClick={saveAsTemplate} disabled={saving || !cvProps.cv.template_id}>
+            {saving ? "Saving..." : "Save as my template"}
           </Button>
-        )}
-      </Box>
+          <Button size="small" variant="text" color="inherit" onClick={() => cvProps.onChange({ style_overrides: {} })}>
+            Reset to {templateName}
+          </Button>
+        </Box>
+      )}
     </>
   );
 }
