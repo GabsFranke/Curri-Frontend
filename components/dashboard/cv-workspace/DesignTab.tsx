@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { mutate } from "swr";
 import isEqual from "lodash/isEqual";
 import Box from "@mui/material/Box";
@@ -244,6 +244,13 @@ function MiniPage() {
 
 /** One row of All variables: its name and a small mono field, applied on Enter or when it loses focus. */
 function VariableRow({ leaf, onChange }: { leaf: StyleLeaf; onChange: (value: Primitive) => void }) {
+  const [text, setText] = useState(String(leaf.value));
+  const [seen, setSeen] = useState(leaf.value);
+  if (leaf.value !== seen) {
+    // The value changed (this field's change arrived, or an undo): show it, keeping the focus.
+    setSeen(leaf.value);
+    setText(String(leaf.value));
+  }
   const apply = (text: string) => {
     if (text === String(leaf.value)) return;
     if (typeof leaf.value === "boolean") onChange(text.trim() === "true");
@@ -260,12 +267,12 @@ function VariableRow({ leaf, onChange }: { leaf: StyleLeaf; onChange: (value: Pr
       </Typography>
       <Box
         component="input"
-        key={String(leaf.value)}
-        defaultValue={String(leaf.value)}
+        value={text}
         spellCheck={false}
-        onBlur={(event) => apply((event.target as HTMLInputElement).value)}
+        onChange={(event) => setText((event.target as HTMLInputElement).value)}
+        onBlur={() => apply(text)}
         onKeyDown={(event) => {
-          if (event.key === "Enter") apply((event.target as HTMLInputElement).value);
+          if (event.key === "Enter") apply(text);
         }}
         sx={(theme) => ({
           boxSizing: "border-box",
@@ -384,6 +391,8 @@ export default function DesignTab(props: DesignTabProps) {
       control.unit === undefined
         ? Number.parseFloat(String(raw))
         : (toPoints(raw) ?? Number.NaN) / (control.unit === "mm" ? 72 / 25.4 : 1);
+    // Sides that differ (all four margins) show as mixed; moving the slider sets them all to one value.
+    const mixed = new Set(targets.map((path) => toPoints(getAt(styles, path)) ?? String(getAt(styles, path)))).size > 1;
     const value = Number.isFinite(number)
       ? Math.min(control.max, Math.max(control.min, Math.round(number / control.step) * control.step))
       : control.min;
@@ -397,7 +406,11 @@ export default function DesignTab(props: DesignTabProps) {
         step={control.step}
         unit={control.unit}
         decimals={control.decimals}
-        onChange={(next) => write(targets, control.unit ? `${next}${control.unit}` : String(Number(next.toFixed(2))))}
+        mixed={mixed}
+        onChange={(next) => {
+          const plain = Number(next.toFixed(2));
+          write(targets, control.unit ? `${next}${control.unit}` : typeof raw === "number" ? plain : String(plain));
+        }}
       />
     );
   };
@@ -408,7 +421,7 @@ export default function DesignTab(props: DesignTabProps) {
   const fonts = { body: first(styles, bodyFontPaths), headings: first(styles, headingFontPaths) };
   const baseFonts = { body: first(base, bodyFontPaths), headings: first(base, headingFontPaths) };
   const pair = FONT_PAIRS.find((item) => item.body === fonts.body && item.headings === fonts.headings);
-  const fontChoice = pair ? pair.id : isEqual(fonts, baseFonts) ? "" : "custom";
+  const fontChoice = isEqual(fonts, baseFonts) ? "" : (pair?.id ?? "custom");
   const chooseFonts = (id: string) => {
     const chosen = FONT_PAIRS.find((item) => item.id === id);
     const body = chosen?.body ?? baseFonts.body;
@@ -448,6 +461,17 @@ export default function DesignTab(props: DesignTabProps) {
     const template = templates.find((item) => item.id === templateId);
     if (!template || templateId === cv?.template_id) return;
     cvProps?.onChange({ template_id: template.id, template, style_overrides: {} });
+  };
+  const checkedTemplate = templates.findIndex((item) => item.id === cv?.template_id);
+
+  /** Arrow keys move the choice to the next or previous template, and the focus with it. */
+  const handleTemplateKeys = (event: KeyboardEvent<HTMLElement>) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const next = (Math.max(checkedTemplate, 0) + step + templates.length) % templates.length;
+    switchTemplate(templates[next].id);
+    event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
   };
 
   const saveAsTemplate = async () => {
@@ -508,9 +532,10 @@ export default function DesignTab(props: DesignTabProps) {
           <Box
             role="radiogroup"
             aria-label="Template"
+            onKeyDown={handleTemplateKeys}
             sx={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 1 }}
           >
-            {templates.map((template) => {
+            {templates.map((template, index) => {
               const checked = template.id === cv.template_id;
               return (
                 <Box
@@ -519,6 +544,7 @@ export default function DesignTab(props: DesignTabProps) {
                   role="radio"
                   key={template.id}
                   aria-checked={checked}
+                  tabIndex={checked || (checkedTemplate === -1 && index === 0) ? 0 : -1}
                   onClick={() => switchTemplate(template.id)}
                   sx={(theme) => ({
                     display: "flex",
@@ -561,7 +587,16 @@ export default function DesignTab(props: DesignTabProps) {
                       <MiniPage />
                     )}
                   </Box>
-                  <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  <Box
+                    component="span"
+                    sx={{
+                      display: "-webkit-box",
+                      WebkitBoxOrient: "vertical",
+                      WebkitLineClamp: 2,
+                      overflow: "hidden",
+                      overflowWrap: "anywhere",
+                    }}
+                  >
                     {template.name}
                   </Box>
                 </Box>

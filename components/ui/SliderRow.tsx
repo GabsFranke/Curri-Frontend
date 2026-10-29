@@ -15,6 +15,8 @@ export interface SliderRowProps {
   unit?: string;
   /** Digits after the point; without it the value shows as short as it can (11.5, 24). */
   decimals?: number;
+  /** The value stands for several that differ (the four page margins): it reads "Mixed" until the slider is moved. */
+  mixed?: boolean;
   onChange: (value: number) => void;
 }
 
@@ -23,17 +25,20 @@ export interface SliderRowProps {
  * the right, the slider under them. While dragging it shows the value under
  * the thumb, even when the change reaches `value` a moment later.
  */
-export default function SliderRow({ label, value, min, max, step, unit, decimals, onChange }: SliderRowProps) {
+export default function SliderRow({ label, value, min, max, step, unit, decimals, mixed = false, onChange }: SliderRowProps) {
   const labelId = useId();
   const [dragged, setDragged] = useState<number | null>(null);
-  const [seen, setSeen] = useState(value);
-  if (value !== seen) {
+  const [seen, setSeen] = useState({ value, mixed });
+  if (value !== seen.value || mixed !== seen.mixed) {
     // The change arrived (or another one did, like an undo): show the value again.
-    setSeen(value);
+    setSeen({ value, mixed });
     setDragged(null);
   }
   const shown = dragged ?? value;
-  const text = `${decimals === undefined ? Number(shown.toFixed(2)) : shown.toFixed(decimals)}${unit ? ` ${unit}` : ""}`;
+  const text =
+    mixed && dragged === null
+      ? "Mixed"
+      : `${decimals === undefined ? Number(shown.toFixed(2)) : shown.toFixed(decimals)}${unit ? ` ${unit}` : ""}`;
 
   return (
     <Box>

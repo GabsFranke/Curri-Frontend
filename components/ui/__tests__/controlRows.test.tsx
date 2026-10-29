@@ -33,6 +33,19 @@ describe("SliderRow", () => {
 
     expect(screen.getByText("1.40")).toBeInTheDocument();
   });
+
+  it("reads Mixed for values that differ until it is moved", () => {
+    const onChange = jest.fn();
+    render(wrap(<SliderRow label="Page margins" value={15} min={0} max={30} step={1} unit="mm" mixed onChange={onChange} />));
+    const slider = screen.getByRole("slider", { name: "Page margins" });
+
+    expect(screen.getByText("Mixed")).toBeInTheDocument();
+    expect(slider).toHaveAttribute("aria-valuetext", "Mixed");
+
+    fireEvent.change(slider, { target: { value: 20 } });
+    expect(onChange).toHaveBeenLastCalledWith(20);
+    expect(slider).toHaveAttribute("aria-valuetext", "20 mm");
+  });
 });
 
 describe("SwatchPicker", () => {
@@ -53,10 +66,31 @@ describe("SwatchPicker", () => {
     expect(onChange).toHaveBeenCalledWith("#1f3a5f");
   });
 
-  it("checks nothing for another colour", () => {
+  it("checks nothing for another colour, and Tab reaches the first swatch", () => {
     render(wrap(<SwatchPicker label="Accent" swatches={swatches} value="#123456" onChange={jest.fn()} />));
 
     expect(screen.queryByRole("radio", { checked: true })).not.toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Navy" })).toHaveAttribute("tabindex", "0");
+    expect(screen.getByRole("radio", { name: "Teal" })).toHaveAttribute("tabindex", "-1");
+  });
+
+  it("moves the choice and the focus with the arrow keys, Tab reaching only the chosen swatch", () => {
+    const onChange = jest.fn();
+    render(wrap(<SwatchPicker label="Accent" swatches={swatches} value="#1f3a5f" onChange={onChange} />));
+    const navy = screen.getByRole("radio", { name: "Navy" });
+    const teal = screen.getByRole("radio", { name: "Teal" });
+
+    expect(navy).toHaveAttribute("tabindex", "0");
+    expect(teal).toHaveAttribute("tabindex", "-1");
+
+    fireEvent.keyDown(navy, { key: "ArrowRight" });
+    expect(onChange).toHaveBeenLastCalledWith("#0f6e6e");
+    expect(teal).toHaveFocus();
+
+    fireEvent.keyDown(navy, { key: "ArrowUp" });
+    expect(onChange).toHaveBeenLastCalledWith("#0f6e6e");
+    fireEvent.keyDown(navy, { key: "Enter" });
+    expect(onChange).toHaveBeenCalledTimes(2);
   });
 });
 

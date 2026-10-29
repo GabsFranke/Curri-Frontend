@@ -209,9 +209,12 @@ export const registerHandlebarsHelpers = async (
   // A run of sections in a template column, in the CV's section_order: the
   // listed sections first, in that order, then the others in the template's
   // order. Each item names the inline partial the backend's template
-  // composition made for that section.
+  // composition made for that section: suffixed with the run's index when
+  // the call passes one, so two runs never share a partial.
   Handlebars.registerHelper("ordered_sections", (...args: unknown[]) => {
-    const [keys, options] = args as [string, { data?: { root?: { section_order?: unknown } } }];
+    const keys = args[0];
+    const options = args[args.length - 1] as { data?: { root?: { section_order?: unknown } } };
+    const suffix = args.length > 2 ? `_${String(args[1])}` : "";
     const run = String(keys).split(",");
     const root = options?.data?.root;
     const order = Array.isArray(root?.section_order) ? (root.section_order as unknown[]) : [];
@@ -220,7 +223,7 @@ export const registerHandlebarsHelpers = async (
     );
     return [...listed, ...run.filter((key) => !listed.includes(key))].map((key) => ({
       key,
-      partial: `cv_section_${key}`,
+      partial: `cv_section_${key}${suffix}`,
     }));
   });
 

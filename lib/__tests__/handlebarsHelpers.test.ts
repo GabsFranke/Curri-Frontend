@@ -27,4 +27,15 @@ describe("ordered_sections", () => {
       "[skills][experience ][summary]"
     );
   });
+
+  it("names each run's own partials when the call passes the run's index", () => {
+    const runs =
+      '{{#*inline "cv_section_skills_0"}}[side skills]{{/inline}}' +
+      '{{#*inline "cv_section_summary_0"}}[side summary]{{/inline}}' +
+      '{{#*inline "cv_section_skills_1"}}[main skills]{{/inline}}' +
+      '{{#each (ordered_sections "skills,summary" 0)}}{{> (lookup . "partial") ..}}{{/each}}|' +
+      '{{#each (ordered_sections "skills" 1)}}{{> (lookup . "partial") ..}}{{/each}}';
+
+    expect(handlebars.compile(runs)({ section_order: ["summary"] })).toBe("[side summary][side skills]|[main skills]");
+  });
 });

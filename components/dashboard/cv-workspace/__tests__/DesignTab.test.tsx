@@ -141,7 +141,8 @@ describe("DesignTab controls", () => {
     expect(at(styles, "typography.font_size.body")).toBe("10pt");
     expect(at(styles, "typography.font_size.name")).toBe("28pt");
     expect(at(styles, "typography.font_size.section_headers")).toBe("12pt");
-    expect(at(styles, "typography.line_height.body")).toBe("1.4");
+    // A numeric line height stays a number.
+    expect(at(styles, "typography.line_height.body")).toBe(1.4);
     expect(at(styles, "layout.spacing_sections")).toBe("20pt");
     expect(at(styles, "colors.primary")).toBe("#1f3a5f");
     expect(at(styles, "typography.font_size.page_title")).toBeUndefined();
@@ -166,6 +167,38 @@ describe("DesignTab controls", () => {
     const back = written();
     expect(at(back, "typography.font_family.body")).toBe("'Lato', sans-serif");
     expect(at(back, "typography.font_family.headings")).toBe("'Lato', sans-serif");
+  });
+
+  it("shows Template default for untouched fonts, even when the template's fonts are a pairing", () => {
+    const inter = FONT_PAIRS.find((pair) => pair.id === "sans")!;
+    const styles = {
+      ...STYLES,
+      typography: { ...STYLES.typography, font_family: { body: inter.body, headings: inter.headings } },
+    } as unknown as StyleVariables;
+    renderStyles(styles);
+
+    expect(screen.getByRole("combobox", { name: /^Fonts/ })).toHaveTextContent("Template default");
+  });
+
+  it("shows differing margins as mixed, and sets all four only when the slider moves", () => {
+    const uneven = {
+      ...STYLES,
+      layout: { ...STYLES.layout, page: { ...STYLES.layout.page, margin_left: "25mm" } },
+    } as unknown as StyleVariables;
+    const { onStylesChange, written, rerender } = renderStyles(uneven);
+    const margins = () => screen.getByRole("slider", { name: "Page margins" });
+
+    expect(margins()).toHaveAttribute("aria-valuetext", "Mixed");
+    act(() => {
+      jest.advanceTimersByTime(60);
+    });
+    expect(onStylesChange).not.toHaveBeenCalled();
+
+    slide("Page margins", 18);
+    const styles = written();
+    for (const side of ["top", "right", "bottom", "left"]) expect(at(styles, `layout.page.margin_${side}`)).toBe("18mm");
+    rerender(styles);
+    expect(margins()).toHaveAttribute("aria-valuetext", "18 mm");
   });
 
   it("picks an accent, uses it for the headings and stops, back to the template's heading colour", () => {
@@ -219,6 +252,28 @@ describe("DesignTab controls", () => {
     expect(at(written(), "colors.theme.accent")).toBe("#123456");
   });
 
+  it("keeps the focus in a variable's field after Enter applies it", () => {
+    const { written, rerender } = renderStyles(STYLES);
+    const field = screen.getByDisplayValue("#2c5282");
+    field.focus();
+
+    fireEvent.change(field, { target: { value: "#123456" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    rerender(written());
+
+    expect(screen.getByDisplayValue("#123456")).toBe(field);
+    expect(field).toHaveFocus();
+  });
+
+  it("shows a value that changed elsewhere (an undo) in its field", () => {
+    const { rerender } = renderStyles(STYLES);
+    const field = screen.getByDisplayValue("11pt");
+
+    rerender({ ...STYLES, typography: { ...STYLES.typography, font_size: { ...STYLES.typography.font_size, body: "12pt" } } } as StyleVariables);
+
+    expect(field).toHaveValue("12pt");
+  });
+
   it("leaves Reset to the template workspace's toolbar, and offers no Save as my template", () => {
     renderStyles(STYLES);
 
@@ -266,6 +321,28 @@ describe("DesignTab for a CV", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Reset to Classic" }));
     expect(onChange).toHaveBeenLastCalledWith({ style_overrides: {} });
+  });
+
+  it("moves the template choice with the arrow keys, Tab reaching only the chosen one", () => {
+    mockTemplates = [
+      { id: "t-1", name: "Classic", style_variables: STYLES },
+      { id: "t-2", name: "Modern", style_variables: OTHER_STYLES },
+      { id: "t-3", name: "Compact", style_variables: STYLES },
+    ];
+    const { onChange } = renderCv();
+    const group = screen.getByRole("radiogroup", { name: "Template" });
+    const radio = (name: string) => within(group).getByRole("radio", { name });
+
+    expect(radio("Classic")).toHaveAttribute("tabindex", "0");
+    expect(radio("Modern")).toHaveAttribute("tabindex", "-1");
+
+    fireEvent.keyDown(radio("Classic"), { key: "ArrowRight" });
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ template_id: "t-2" }));
+    expect(radio("Modern")).toHaveFocus();
+
+    fireEvent.keyDown(radio("Classic"), { key: "ArrowLeft" });
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ template_id: "t-3" }));
+    expect(radio("Compact")).toHaveFocus();
   });
 
   it("writes the CV's template's own accent variable, not the defaults' one", () => {
