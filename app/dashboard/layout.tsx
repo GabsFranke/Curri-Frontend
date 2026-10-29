@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import Box from "@mui/material/Box";
@@ -78,7 +78,8 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
 
   // The chat opens by default in workspaces (not on phones, where it covers
   // the page) and stays closed on lists, unless the user chose otherwise here.
-  useEffect(() => {
+  // A layout effect, so the panel never shows the previous route's state for a frame.
+  useLayoutEffect(() => {
     setChatRoute(route.key, route.isWorkspace && !isMobile);
   }, [route.key, route.isWorkspace, isMobile, setChatRoute]);
 

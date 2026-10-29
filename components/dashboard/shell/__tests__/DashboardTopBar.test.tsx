@@ -31,7 +31,7 @@ const renderBar = (compact = false) =>
     </SWRConfig>
   );
 
-const chatButton = () => screen.getByRole("button", { name: /^Curri/ });
+const chatButton = () => screen.getByRole("button", { name: /Curri chat$/ });
 
 function startRun() {
   useChatStore.getState().createNewSession("s1", "auto", "fast");
@@ -71,6 +71,32 @@ describe("DashboardTopBar", () => {
     expect(chatButton()).toHaveAttribute("aria-expanded", "true");
   });
 
+  it("names the toggle by what it does and keeps the name while a run is active", () => {
+    renderBar();
+    expect(chatButton()).toHaveAccessibleName("Open Curri chat");
+
+    act(() => startRun());
+    expect(chatButton()).toHaveAccessibleName("Open Curri chat");
+
+    fireEvent.click(chatButton());
+    expect(chatButton()).toHaveAccessibleName("Close Curri chat");
+  });
+
+  it("announces Curri's step in a live region apart from the button", () => {
+    renderBar();
+    const status = screen.getByRole("status");
+    expect(status).toHaveAttribute("aria-live", "polite");
+    expect(status).toBeEmptyDOMElement();
+    expect(chatButton()).not.toContainElement(status);
+
+    act(() => startRun());
+
+    expect(status).toHaveTextContent("Curri is working: Processing your request...");
+
+    act(() => useUiStore.getState().setChatDrawerOpen(true));
+    expect(status).toBeEmptyDOMElement();
+  });
+
   it("shows Curri's current step while the chat is closed and a run is active", () => {
     renderBar();
     expect(screen.queryByTestId("curri-run-status")).not.toBeInTheDocument();
@@ -78,7 +104,7 @@ describe("DashboardTopBar", () => {
     act(() => startRun());
 
     expect(screen.getByTestId("curri-run-status")).toHaveTextContent("Processing your request...");
-    expect(screen.getByRole("progressbar", { name: "Curri is working" })).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { hidden: true })).toBeInTheDocument();
   });
 
   it("hides the status while the chat is open", () => {
@@ -94,7 +120,7 @@ describe("DashboardTopBar", () => {
     renderBar(true);
     act(() => startRun());
 
-    expect(screen.getByRole("progressbar", { name: "Curri is working" })).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { hidden: true })).toBeInTheDocument();
     expect(screen.queryByText("Processing your request...")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Theme" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Account" })).toBeInTheDocument();

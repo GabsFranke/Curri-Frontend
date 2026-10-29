@@ -116,6 +116,19 @@ describe("uiStore theme across tabs", () => {
     expect(storedTheme()).toBe("monokai");
   });
 
+  it("does not rewrite what this tab last synced, so a stale theme cannot overwrite a newer one", () => {
+    const tabB = loadStore();
+    tabB.persist.rehydrate();
+    const tabA = loadStore();
+    tabA.persist.rehydrate();
+
+    tabA.getState().setTheme("monokai");
+    tabB.getState().setTheme("dark");
+    tabA.getState().setChatDrawerOpen(true);
+
+    expect(storedTheme()).toBe("dark");
+  });
+
   it("still saves a theme picked in this tab over one from another tab", () => {
     const tabB = loadStore();
     tabB.persist.rehydrate();
@@ -153,6 +166,38 @@ describe("uiStore chat open state per route", () => {
     store.getState().setChatRoute("cvs-workspace", true);
     expect(store.getState().isChatDrawerOpen).toBe(false);
     store.getState().setChatRoute("profile", false);
+    expect(store.getState().isChatDrawerOpen).toBe(false);
+  });
+
+  it("keeps a chat opened on purpose open on a route with no choice, and remembers it there", () => {
+    const store = loadStore();
+
+    store.getState().setChatRoute("jobs", false);
+    store.getState().setChatDrawerOpen(true);
+    store.getState().setChatRoute("cvs-workspace", false);
+
+    expect(store.getState().isChatDrawerOpen).toBe(true);
+    expect(store.getState().chatOpenByRoute["cvs-workspace"]).toBe(true);
+  });
+
+  it("closes a chat that was only open by a route's default when the next route has no choice", () => {
+    const store = loadStore();
+
+    store.getState().setChatRoute("cvs-workspace", true);
+    store.getState().setChatRoute("jobs", false);
+
+    expect(store.getState().isChatDrawerOpen).toBe(false);
+  });
+
+  it("does not carry an open chat over a route the user closed it on", () => {
+    const store = loadStore();
+
+    store.getState().setChatRoute("jobs", false);
+    store.getState().setChatDrawerOpen(true);
+    store.getState().setChatRoute("billing", false);
+    store.getState().setChatDrawerOpen(false);
+    store.getState().setChatRoute("profile", false);
+
     expect(store.getState().isChatDrawerOpen).toBe(false);
   });
 

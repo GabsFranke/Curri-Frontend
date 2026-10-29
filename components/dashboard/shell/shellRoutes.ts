@@ -44,14 +44,18 @@ export interface ShellRoute {
 /** Sections whose `/<id>` pages are workspaces. */
 const WORKSPACE_SECTIONS: ShellSection[] = ["cvs", "templates"];
 
-/** Where a dashboard path sits in the shell. */
+/**
+ * Where a dashboard path sits in the shell. Sections match regardless of case,
+ * like the `[view]` route does; an id keeps the case it was written in.
+ */
 export function getShellRoute(pathname: string): ShellRoute {
+  const lowerPath = pathname.toLowerCase();
   for (const section of Object.keys(SHELL_PATHS) as ShellSection[]) {
     const base = SHELL_PATHS[section];
-    if (pathname === base) {
+    if (lowerPath === base) {
       return { key: section, section, isWorkspace: false, entityId: null };
     }
-    if (pathname.startsWith(`${base}/`)) {
+    if (lowerPath.startsWith(`${base}/`)) {
       const id = pathname.slice(base.length + 1).split("/")[0];
       const isWorkspace = WORKSPACE_SECTIONS.includes(section) && id !== "";
       return {

@@ -141,5 +141,17 @@ describe("DashboardLayout", () => {
       expect(screen.queryByText(/Nav (icons|labels)/)).not.toBeInTheDocument();
       expect(chat()).not.toBeVisible();
     });
+
+    it("keeps the chat open when Curri opens it and then navigates to a workspace", () => {
+      const { rerender } = render(layout());
+      act(() => useUiStore.getState().setChatDrawerOpen(true));
+      expect(chat()).toBeVisible();
+
+      mockPathname = "/dashboard/my-cvs/cv-1";
+      rerender(layout());
+
+      expect(chat()).toBeVisible();
+      expect(useUiStore.getState().chatOpenByRoute["cvs-workspace"]).toBe(true);
+    });
   });
 });

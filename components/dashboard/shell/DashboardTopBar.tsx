@@ -22,6 +22,22 @@ import { SECTION_LABELS, SHELL_PATHS, getShellRoute, type ShellRoute } from "./s
 
 export const TOP_BAR_HEIGHT = 56;
 
+/** The id of the chat toggle, so the chat panel can hand focus back to it. */
+export const CHAT_TOGGLE_ID = "curri-chat-toggle";
+
+/** Out of the layout but read by screen readers. */
+const visuallyHidden = {
+  border: 0,
+  clip: "rect(0 0 0 0)",
+  height: "1px",
+  width: "1px",
+  margin: "-1px",
+  overflow: "hidden",
+  padding: 0,
+  position: "absolute",
+  whiteSpace: "nowrap",
+} as const;
+
 interface Crumb {
   label: string;
   href?: string;
@@ -60,7 +76,7 @@ function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
         {crumbs.map((crumb, index) => {
           const last = index === crumbs.length - 1;
           return (
-            <Box component="li" key={crumb.label} sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
+            <Box component="li" key={index} sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
               {index > 0 && (
                 <Box component="span" aria-hidden="true" sx={{ px: 0.75 }}>
                   /
@@ -91,48 +107,57 @@ function ChatToggle({ compact }: { compact: boolean }) {
   const showStatus = isRunning && !isOpen;
 
   return (
-    <ButtonBase
-      aria-expanded={isOpen}
-      aria-controls="curri-chat"
-      onClick={() => setChatDrawerOpen(!isOpen)}
-      sx={(theme) => ({
-        ml: "auto",
-        flexShrink: 0,
-        maxWidth: "60%",
-        display: "inline-flex",
-        alignItems: "center",
-        gap: 1,
-        height: 36,
-        px: 1.5,
-        borderRadius: 999,
-        border: 1,
-        borderColor: isOpen ? "primary.line" : "divider",
-        bgcolor: isOpen ? "primary.soft" : "background.paper",
-        color: "text.primary",
-        transition: `background-color ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
-        "&:hover": { borderColor: "text.secondary" },
-        "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
-      })}
-    >
-      <CurriMark size="sm" />
-      <Typography variant="body2" component="span" sx={{ fontWeight: 500 }}>
-        Curri
-      </Typography>
-      {showStatus && (
-        <Box
-          component="span"
-          data-testid="curri-run-status"
-          sx={{ display: "inline-flex", alignItems: "center", gap: 0.75, minWidth: 0, color: "text.secondary" }}
-        >
-          <CircularProgress size={13} thickness={5} aria-label="Curri is working" />
-          {!compact && label && (
-            <Typography variant="body2" component="span" noWrap>
-              {label}
-            </Typography>
-          )}
-        </Box>
-      )}
-    </ButtonBase>
+    <>
+      <ButtonBase
+        id={CHAT_TOGGLE_ID}
+        aria-label={isOpen ? "Close Curri chat" : "Open Curri chat"}
+        aria-expanded={isOpen}
+        aria-controls="curri-chat"
+        onClick={() => setChatDrawerOpen(!isOpen)}
+        sx={(theme) => ({
+          ml: "auto",
+          flexShrink: 0,
+          maxWidth: "60%",
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 1,
+          height: 36,
+          px: 1.5,
+          borderRadius: 999,
+          border: 1,
+          borderColor: isOpen ? "primary.line" : "divider",
+          bgcolor: isOpen ? "primary.soft" : "background.paper",
+          color: "text.primary",
+          transition: `background-color ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
+          "&:hover": { borderColor: "text.secondary" },
+          "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
+        })}
+      >
+        <CurriMark size="sm" />
+        <Typography variant="body2" component="span" sx={{ fontWeight: 500 }}>
+          Curri
+        </Typography>
+        {showStatus && (
+          <Box
+            component="span"
+            data-testid="curri-run-status"
+            aria-hidden="true"
+            sx={{ display: "inline-flex", alignItems: "center", gap: 0.75, minWidth: 0, color: "text.secondary" }}
+          >
+            <CircularProgress size={13} thickness={5} />
+            {!compact && label && (
+              <Typography variant="body2" component="span" noWrap>
+                {label}
+              </Typography>
+            )}
+          </Box>
+        )}
+      </ButtonBase>
+      {/* Announced as it changes; kept apart from the button so its name stays put. */}
+      <Box component="span" role="status" aria-live="polite" sx={visuallyHidden}>
+        {showStatus && label ? `Curri is working: ${label}` : ""}
+      </Box>
+    </>
   );
 }
 

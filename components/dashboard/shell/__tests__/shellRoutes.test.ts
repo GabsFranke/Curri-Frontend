@@ -14,6 +14,15 @@ describe("getShellRoute", () => {
     );
   });
 
+  it("matches sections regardless of case and keeps an id as written", () => {
+    expect(getShellRoute("/dashboard/My-CVs")).toEqual(
+      expect.objectContaining({ key: "cvs", isWorkspace: false })
+    );
+    expect(getShellRoute("/Dashboard/MY-CVS/Cv-ABC")).toEqual(
+      expect.objectContaining({ key: "cvs-workspace", isWorkspace: true, entityId: "Cv-ABC" })
+    );
+  });
+
   it("puts a page outside the sections in none", () => {
     expect(getShellRoute("/dashboard/elsewhere")).toEqual(
       expect.objectContaining({ section: null, isWorkspace: false })

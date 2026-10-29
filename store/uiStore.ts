@@ -43,7 +43,10 @@ interface UiState {
   chatRouteKey: string | null;
   /** The user's open or closed choice per route, for this session only (never persisted). */
   chatOpenByRoute: Record<string, boolean>;
-  /** Enters a route: the chat takes the choice remembered for it, or `defaultOpen`. */
+  /**
+   * Enters a route: the chat takes the choice remembered for it, or `defaultOpen`.
+   * A chat opened on purpose on the previous route stays open on a route with no choice yet.
+   */
   setChatRoute: (routeKey: string, defaultOpen: boolean) => void;
   snackbar: SnackbarState;
   showSnackbar: (message: string, severity?: SnackbarState["severity"]) => void;
@@ -65,12 +68,19 @@ const hasSavedTheme = (value: string | null): boolean => {
   }
 };
 
+/** The value this tab last read from or wrote to storage (null after a theme choice here). */
+let lastSyncedValue: string | null = null;
+
 export const useUiStore = create<UiState>()(
   persist(
     (set) => ({
       theme: DEFAULT_THEME_VARIANT,
       explicitTheme: false,
-      setTheme: (theme) => set({ theme, explicitTheme: true }),
+      setTheme: (theme) => {
+        // A theme picked here must be written even if it equals what this tab last wrote.
+        lastSyncedValue = null;
+        set({ theme, explicitTheme: true });
+      },
       openModalId: null,
       modalPayload: null,
       openModal: (modalId, payload) =>
@@ -94,10 +104,26 @@ export const useUiStore = create<UiState>()(
       chatRouteKey: null,
       chatOpenByRoute: {},
       setChatRoute: (routeKey, defaultOpen) =>
-        set((state) => ({
-          chatRouteKey: routeKey,
-          isChatDrawerOpen: state.chatOpenByRoute[routeKey] ?? defaultOpen,
-        })),
+        set((state) => {
+          const saved = state.chatOpenByRoute[routeKey];
+          // Entering a new route with no choice of its own while the chat was
+          // opened on purpose on the last one (by the user, or by Curri before
+          // it navigated): keep it open, and remember that for this route.
+          const keepOpen =
+            saved === undefined &&
+            state.chatRouteKey !== null &&
+            state.chatRouteKey !== routeKey &&
+            state.chatOpenByRoute[state.chatRouteKey] === true &&
+            state.isChatDrawerOpen;
+          if (keepOpen) {
+            return {
+              chatRouteKey: routeKey,
+              isChatDrawerOpen: true,
+              chatOpenByRoute: { ...state.chatOpenByRoute, [routeKey]: true },
+            };
+          }
+          return { chatRouteKey: routeKey, isChatDrawerOpen: saved ?? defaultOpen };
+        }),
       snackbar: {
         isOpen: false,
         message: "",
@@ -160,6 +186,7 @@ export const useUiStore = create<UiState>()(
           if (value === null) return null;
           try {
             JSON.parse(value);
+            lastSyncedValue = value;
             return value;
           } catch {
             localStorage.removeItem(name);
@@ -169,10 +196,14 @@ export const useUiStore = create<UiState>()(
         // Until the stored theme loads, a write would replace it.
         setItem: (name, value) => {
           if (!useUiStore.persist.hasHydrated()) return;
+          // Unchanged since this tab last synced: another tab may have saved
+          // a newer theme since, which this write would overwrite.
+          if (value === lastSyncedValue) return;
           // Another tab may have saved a theme after this one loaded: a
           // write without a theme would erase that choice.
           if (!hasSavedTheme(value) && hasSavedTheme(localStorage.getItem(name))) return;
           localStorage.setItem(name, value);
+          lastSyncedValue = value;
         },
         removeItem: (name) => localStorage.removeItem(name),
       })),
