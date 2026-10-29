@@ -220,6 +220,45 @@ function createDeletionFromPath(
   });
 }
 
+const DATE_FIELD_KEYS = [
+  "date",
+  "start_date",
+  "end_date",
+  "publication_date",
+  "issue_date",
+  "expiration_date",
+];
+
+const pad = (value: number) => String(value).padStart(2, "0");
+const validMonth = (month: number) => month >= 1 && month <= 12;
+const isLeapYear = (year: number) => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+const validDay = (year: number, month: number, day: number) =>
+  day >= 1 && day <= (month === 2 ? (isLeapYear(year) ? 29 : 28) : [4, 6, 9, 11].includes(month) ? 30 : 31);
+
+/**
+ * A typed date as the CV stores it. ISO dates (`2021`, `2021-03`,
+ * `2021-03-15`, or a full timestamp) are read by hand and keep their
+ * precision: `new Date()` reads them as UTC, and the local getters would
+ * move them a day back west of Greenwich. Anything else (`March 2021`,
+ * `Mar 5, 2021`) is read by `Date` as local time, which the local getters
+ * give back unchanged. Text that isn't a date ("Present") stays as typed.
+ */
+export const normalizeDate = (text: string): string => {
+  const iso = text.match(/^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?(?:T.*)?$/);
+  if (iso) {
+    const [, yearText, monthText, dayText] = iso;
+    const year = Number(yearText);
+    if (!monthText) return yearText;
+    const month = Number(monthText);
+    if (!validMonth(month)) return text;
+    if (!dayText) return `${yearText}-${monthText}`;
+    return validDay(year, month, Number(dayText)) ? `${yearText}-${monthText}-${dayText}` : text;
+  }
+  const parsed = new Date(text);
+  if (isNaN(parsed.getTime())) return text;
+  return `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}`;
+};
+
 export const createInlineEditSlice: SliceCreator<InlineEditSlice> = (
   set,
   get
@@ -327,31 +366,16 @@ export const createInlineEditSlice: SliceCreator<InlineEditSlice> = (
     }
 
     // Trim whitespace from content
-    let processedContent = newContent.trim();
+    const committed = newContent.trim();
     let finalUpdates: Partial<DocumentData<CvWithTemplate>> | null = null;
 
     // A more robust solution would be to pass the data type from the editable element in the iframe, for example, using a data-type="date" attribute.
-    const DATE_FIELD_KEYS = [
-      "date",
-      "start_date",
-      "end_date",
-      "publication_date",
-      "issue_date",
-      "expiration_date",
-    ];
     const lastPathSegment = elementId.split(".").pop()?.toLowerCase() || "";
-    if (DATE_FIELD_KEYS.includes(lastPathSegment)) {
-      const parsedDate = new Date(processedContent);
-      if (!isNaN(parsedDate.getTime())) {
-        const year = parsedDate.getFullYear();
-        const month = String(parsedDate.getMonth() + 1).padStart(2, "0");
-        const day = String(parsedDate.getDate()).padStart(2, "0");
-        processedContent = `${year}-${month}-${day}`;
-      }
-    }
+    const processedContent = DATE_FIELD_KEYS.includes(lastPathSegment) ? normalizeDate(committed) : committed;
 
-    // Don't update if content hasn't changed
-    if (processedContent === docState.inlineEdit.originalContent?.trim()) {
+    // Don't update if content hasn't changed: neither the text as typed nor as stored.
+    const originalText = docState.inlineEdit.originalContent?.trim();
+    if (committed === originalText || processedContent === originalText) {
       set((state) => {
         const currentDocState = state.documents.get(docId);
         if (currentDocState && currentDocState.inlineEdit) {

@@ -74,6 +74,8 @@ interface EditModeTogglePayload {
 interface EditSavePayload {
   elementId: string;
   content: string;
+  /** The text is as it was when the edit started: nothing to save. */
+  unchanged?: boolean;
 }
 
 interface EditCancelPayload {
@@ -142,7 +144,7 @@ export type ElementLeaveCallback = () => void;
 export type ElementDoubleClickCallback = (elementId: string) => void;
 /** A click on an editable element: edit it in place. */
 export type ElementClickCallback = (payload: ElementHoverPayload) => void;
-export type EditSaveCallback = (elementId: string, content: string) => void;
+export type EditSaveCallback = (elementId: string, content: string, unchanged?: boolean) => void;
 export type EditCancelCallback = (elementId: string) => void;
 export type FitZoomCallback = (zoom: number) => void;
 
@@ -304,8 +306,8 @@ export const useIframeBridge = (
           break;
         case "EDIT_SAVE":
           if (onEditSave) {
-            const { elementId, content } = event.data.payload;
-            onEditSave(elementId, content);
+            const { elementId, content, unchanged } = event.data.payload;
+            onEditSave(elementId, content, unchanged === true);
           }
           break;
         case "EDIT_CANCEL":

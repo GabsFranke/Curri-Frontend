@@ -7,6 +7,12 @@ import {
 } from "../types";
 import cloneDeep from "lodash/cloneDeep";
 
+/** A document's `updated_at` as the server sends it (an ISO string), or null when it has none. */
+export const toServerUpdatedAt = (value: unknown): string | null => {
+  if (value instanceof Date) return isNaN(value.getTime()) ? null : value.toISOString();
+  return typeof value === "string" && value ? value : null;
+};
+
 const INITIAL_HISTORY: DocumentHistory = {
   past: [],
   present: { data: {} as DocumentData, timestamp: new Date() }, // 'data' will be filled on initialization
@@ -35,6 +41,8 @@ export const createManagementSlice: SliceCreator<ManagementSlice> = (
       isSaving: false,
       lastSaved: null,
       error: null,
+      conflict: false,
+      serverUpdatedAt: toServerUpdatedAt(docData.updated_at),
       styleRevision: 0,
       contentRevision: 0,
       history: {
@@ -64,6 +72,9 @@ export const createManagementSlice: SliceCreator<ManagementSlice> = (
         docState.current = freshData;
         docState.original = cloneDeep(freshData);
         docState.isDirty = false;
+        docState.error = null;
+        docState.conflict = false;
+        docState.serverUpdatedAt = toServerUpdatedAt(freshData.updated_at);
         // Bump revisions to force re-render
         docState.styleRevision += 1;
         docState.contentRevision += 1;

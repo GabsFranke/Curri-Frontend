@@ -100,42 +100,66 @@ describe("rewrittenLines", () => {
 });
 
 describe("cvSuggestionStore", () => {
-  beforeEach(() => useCvSuggestionStore.setState({ byCv: {}, writing: {} }));
+  beforeEach(() => useCvSuggestionStore.setState({ byCv: {}, parked: {}, writing: {}, runs: {} }));
   const changes = () => useCvSuggestionStore.getState().byCv["cv-1"];
 
   it("keeps the first text when Curri rewrites a line twice, and drops it when changed back", () => {
     const { record } = useCvSuggestionStore.getState();
-    record("cv-1", { summary: "A" }, { summary: "B" });
-    record("cv-1", { summary: "B" }, { summary: "C" });
+    record("cv-1", { summary: "A" }, { summary: "B" }, "s1");
+    record("cv-1", { summary: "B" }, { summary: "C" }, "s1");
     expect(changes()).toEqual([{ path: "summary", before: "A", after: "C" }]);
+    expect(useCvSuggestionStore.getState().runs["cv-1"]).toBe("s1");
 
-    record("cv-1", { summary: "C" }, { summary: "A" });
+    record("cv-1", { summary: "C" }, { summary: "A" }, "s1");
     expect(changes()).toEqual([]);
   });
 
   it("records nothing for a CV Curri writes from blank, and marks it as being written", () => {
     const blank = { about_me: { full_name: "" }, summary: "", experience: [] };
-    useCvSuggestionStore.getState().record("cv-1", blank, { ...blank, summary: "Frontend developer" });
-    useCvSuggestionStore.getState().record("cv-1", { ...blank, summary: "Frontend developer" }, { ...blank, summary: "Frontend engineer" });
+    useCvSuggestionStore.getState().record("cv-1", blank, { ...blank, summary: "Frontend developer" }, "s1");
+    useCvSuggestionStore.getState().record("cv-1", { ...blank, summary: "Frontend developer" }, { ...blank, summary: "Frontend engineer" }, "s1");
 
     expect(changes()).toBeUndefined();
-    expect(useCvSuggestionStore.getState().writing["cv-1"]).toBe(true);
+    expect(useCvSuggestionStore.getState().writing["cv-1"]).toBe("s1");
   });
 
   it("records nothing for a CV the run made (FOCUS_CV) until the run ends", () => {
-    const { markWriting, endWriting, record } = useCvSuggestionStore.getState();
-    markWriting("cv-1");
-    record("cv-1", BEFORE, { ...BEFORE, summary: "Tailored summary" });
+    const { markWriting, endRun, record } = useCvSuggestionStore.getState();
+    markWriting("cv-1", "s1");
+    record("cv-1", BEFORE, { ...BEFORE, summary: "Tailored summary" }, "s1");
     expect(changes()).toBeUndefined();
 
-    endWriting("cv-1");
-    record("cv-1", BEFORE, { ...BEFORE, summary: "Shorter summary" });
+    endRun("s1");
+    expect(useCvSuggestionStore.getState().writing).toEqual({});
+    expect(useCvSuggestionStore.getState().runs).toEqual({});
+    record("cv-1", BEFORE, { ...BEFORE, summary: "Shorter summary" }, "s2");
     expect(changes()).toEqual([{ path: "summary", before: BEFORE.summary, after: "Shorter summary" }]);
+  });
+
+  it("ends only the CVs of the session whose run ended", () => {
+    const { markWriting, endRun } = useCvSuggestionStore.getState();
+    markWriting("cv-1", "s1");
+    markWriting("cv-2", "s2");
+    endRun("s2");
+    expect(useCvSuggestionStore.getState().writing).toEqual({ "cv-1": "s1" });
+    expect(useCvSuggestionStore.getState().runs).toEqual({ "cv-1": "s1" });
+  });
+
+  it("parks a suggestion the CV's undo took back, and brings it back on redo", () => {
+    const { record, prune } = useCvSuggestionStore.getState();
+    record("cv-1", { summary: "Mine" }, { summary: "Curri's" }, "s1");
+
+    prune("cv-1", { summary: "Mine" });
+    expect(changes()).toEqual([]);
+
+    prune("cv-1", { summary: "Curri's" });
+    expect(changes()).toEqual([{ path: "summary", before: "Mine", after: "Curri's" }]);
+    expect(useCvSuggestionStore.getState().parked["cv-1"]).toBeUndefined();
   });
 
   it("drops a bullet's suggestion once a bullet inserted before it moves another line to its path", () => {
     const { record, prune } = useCvSuggestionStore.getState();
-    record("cv-1", { list: ["A", "B"] }, { list: ["A", "B2"] });
+    record("cv-1", { list: ["A", "B"] }, { list: ["A", "B2"] }, "s1");
     expect(changes()).toEqual([{ path: "list.1", before: "B", after: "B2" }]);
 
     // The user adds a bullet after "A": "list.1" is now the new, empty bullet.
@@ -145,7 +169,7 @@ describe("cvSuggestionStore", () => {
 
   it("keeps the suggestions whose path still holds Curri's text and drops the deleted ones", () => {
     const { record, prune } = useCvSuggestionStore.getState();
-    record("cv-1", { summary: "S", list: ["A", "B"] }, { summary: "S2", list: ["A2", "B"] });
+    record("cv-1", { summary: "S", list: ["A", "B"] }, { summary: "S2", list: ["A2", "B"] }, "s1");
 
     prune("cv-1", { summary: "S2", list: ["B"] });
     expect(changes()).toEqual([{ path: "summary", before: "S", after: "S2" }]);

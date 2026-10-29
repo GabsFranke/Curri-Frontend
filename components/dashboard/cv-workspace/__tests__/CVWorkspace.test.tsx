@@ -36,6 +36,7 @@ const CV = {
 
 const mockUpdateCvContent = jest.fn().mockResolvedValue({});
 const mockShowSnackbar = jest.fn();
+const mockMutateCvData = jest.fn(() => Promise.resolve(CV));
 const mockPush = jest.fn();
 const mockCreateApplication = jest.fn().mockResolvedValue({ application: { id: "app-1" }, created: true });
 let previewProps: LivePreviewProps;
@@ -45,7 +46,7 @@ jest.mock("next/navigation", () => ({
   usePathname: () => "/dashboard/my-cvs/cv-1",
 }));
 jest.mock("@/hooks/useCvData", () => ({
-  useCvData: () => ({ data: CV, isLoading: false, error: null, mutate: jest.fn() }),
+  useCvData: () => ({ data: CV, isLoading: false, error: null, mutate: mockMutateCvData }),
 }));
 jest.mock("@/hooks/useCvActions", () => ({
   useCvActions: () => ({
@@ -65,6 +66,11 @@ jest.mock("@/hooks/useApiClient", () => ({
     updateTemplate: jest.fn(),
     duplicateTemplate: jest.fn(),
   }),
+}));
+const mockGetActiveTask = jest.fn();
+jest.mock("@/lib/api/agent", () => ({
+  ...jest.requireActual("@/lib/api/agent"),
+  getActiveTaskForSession: (sessionId: string) => mockGetActiveTask(sessionId),
 }));
 jest.mock("@/hooks/useActiveModel", () => ({ useActiveModel: () => ({ provider: "openai" }) }));
 jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: mockShowSnackbar }) }));
@@ -132,7 +138,7 @@ const agentUpdate = (changes: Record<string, unknown>) => {
   const before = doc().preview_content as Record<string, unknown>;
   const after = { ...before, ...changes };
   act(() => {
-    useCvSuggestionStore.getState().record(CV_ID, before, after);
+    useCvSuggestionStore.getState().record(CV_ID, before, after, "session-1");
     useDocumentEditingStore.getState().updateDocument(CV_ID, { preview_content: after });
   });
 };
@@ -140,20 +146,28 @@ const agentUpdate = (changes: Record<string, unknown>) => {
 const lineToolbar = () => screen.queryByRole("toolbar", { name: "Line" });
 const canvasToolbar = () => screen.getByRole("toolbar", { name: "Canvas" });
 
-/** Curri runs (or stops) in the focused chat session. */
-const setRunning = (running: boolean) =>
+type Sessions = ReturnType<typeof useChatStore.getState>["sessions"];
+
+/**
+ * A chat session's run: streaming, "done" (the stream ended by itself), "stopped"
+ * (the user stopped it), "error", or "idle" (not started).
+ */
+const setRun = (run: "streaming" | "done" | "stopped" | "error" | "idle", session = "session-1") =>
   act(() => {
-    useChatStore.setState({
-      sessions: { "session-1": { streamState: running ? "streaming" : "idle", messages: [] } } as unknown as ReturnType<
-        typeof useChatStore.getState
-      >["sessions"],
-    });
+    const streamState = run === "done" || run === "stopped" ? "closed" : run;
+    const abortController = run === "done" ? new AbortController() : null;
+    useChatStore.setState((state) => ({
+      sessions: { ...state.sessions, [session]: { streamState, abortController, messages: [] } } as unknown as Sessions,
+    }));
   });
+
+/** Curri runs (or ends its run normally) in the focused chat session. */
+const setRunning = (running: boolean) => setRun(running ? "streaming" : "done");
 
 beforeEach(() => {
   jest.clearAllMocks();
   useDocumentEditingStore.getState().cleanupDocument(CV_ID);
-  useCvSuggestionStore.setState({ byCv: {}, writing: {} });
+  useCvSuggestionStore.setState({ byCv: {}, parked: {}, writing: {}, runs: {} });
   useChatContextStore.getState().reset();
   useChatSessionStore.setState({ focusedSessionId: "session-1" });
   useUiStore.setState({ isChatDrawerOpen: false });
@@ -360,14 +374,17 @@ describe("CVWorkspace", () => {
 
       clickLine("summary");
       act(() => previewProps.onEditSave?.("summary", "New summary"));
-      expect(within(canvasToolbar()).getByRole("status")).toHaveTextContent("Saving...");
+      // Nothing new while the change waits its moment.
+      expect(within(canvasToolbar()).getByRole("status")).toHaveTextContent("Saved");
 
       await act(async () => {
         jest.advanceTimersByTime(800);
       });
-      expect(mockUpdateCvContent).toHaveBeenCalledWith(CV_ID, expect.objectContaining({
-        preview_content: expect.objectContaining({ summary: "New summary" }),
-      }));
+      expect(mockUpdateCvContent).toHaveBeenCalledWith(
+        CV_ID,
+        expect.objectContaining({ preview_content: expect.objectContaining({ summary: "New summary" }) }),
+        { keepalive: false }
+      );
       expect(within(canvasToolbar()).getByRole("status")).toHaveTextContent("Saved");
 
       mockUpdateCvContent.mockRejectedValueOnce(new Error("offline"));
@@ -381,9 +398,11 @@ describe("CVWorkspace", () => {
       await act(async () => {
         fireEvent.click(within(canvasToolbar()).getByRole("button", { name: "Retry" }));
       });
-      expect(mockUpdateCvContent).toHaveBeenLastCalledWith(CV_ID, expect.objectContaining({
-        preview_content: expect.objectContaining({ summary: "Newer summary" }),
-      }));
+      expect(mockUpdateCvContent).toHaveBeenLastCalledWith(
+        CV_ID,
+        expect.objectContaining({ preview_content: expect.objectContaining({ summary: "Newer summary" }) }),
+        { keepalive: false }
+      );
       expect(within(canvasToolbar()).getByRole("status")).toHaveTextContent("Saved");
     } finally {
       jest.useRealTimers();
@@ -406,7 +425,7 @@ describe("CVWorkspace", () => {
     setRunning(true);
     renderWorkspace();
     const post = spyOnPage();
-    act(() => useCvSuggestionStore.getState().markWriting(CV_ID));
+    act(() => useCvSuggestionStore.getState().markWriting(CV_ID, "session-1"));
 
     expect(screen.getByText("Curri is still writing this CV.")).toBeInTheDocument();
     expect(post).toHaveBeenCalledWith({ type: "WRITING", payload: { active: true, keywords: ["React", "TypeScript"] } }, expect.anything());
@@ -592,10 +611,193 @@ describe("CVWorkspace", () => {
 
     fireEvent.click(within(canvasToolbar()).getByRole("button", { name: /more/i }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Reset all changes" }));
+    const confirm = screen.getByRole("group", { name: "Reset all changes" });
+    expect(confirm).toHaveTextContent("Reset all changes since you opened this CV?");
+    fireEvent.click(within(confirm).getByRole("button", { name: "Reset" }));
 
     expect(doc().preview_content?.summary).toBe("Old summary");
-    fireEvent.keyDown(document.body, { key: "y", ctrlKey: true });
+    // One step: Undo takes the reset back.
+    fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
+    expect(doc().preview_content?.summary).toBe("Changed again");
+  });
+
+  it("keeps the CV as it is when Reset is answered with Keep", () => {
+    renderWorkspace();
+    act(() => useDocumentEditingStore.getState().updateDocument(CV_ID, { preview_content: { summary: "Changed" } }));
+    fireEvent.click(within(canvasToolbar()).getByRole("button", { name: /more/i }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Reset all changes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Keep" }));
+    expect(screen.queryByRole("group", { name: "Reset all changes" })).not.toBeInTheDocument();
     expect(doc().preview_content?.summary).toBe("Changed");
+  });
+
+  it("an unchanged commit (a date line clicked and left) changes nothing and saves nothing", async () => {
+    jest.useFakeTimers();
+    try {
+      renderWorkspace();
+      spyOnPage();
+      clickLine("summary");
+      act(() => previewProps.onEditSave?.("summary", "Old summary, as the page shows it", true));
+      await act(async () => {
+        jest.advanceTimersByTime(800);
+      });
+      expect(doc().preview_content?.summary).toBe("Old summary");
+      expect(useDocumentEditingStore.getState().getDocumentState(CV_ID)?.isDirty).toBe(false);
+      expect(mockUpdateCvContent).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("an unrelated run does not hold the save; a run writing this CV does, until it finishes", async () => {
+    jest.useFakeTimers();
+    try {
+      setRun("streaming", "other-chat");
+      renderWorkspace();
+      spyOnPage();
+      clickLine("summary");
+      act(() => previewProps.onEditSave?.("summary", "Typed while another chat runs"));
+      await act(async () => {
+        jest.advanceTimersByTime(800);
+      });
+      expect(mockUpdateCvContent).toHaveBeenCalledTimes(1);
+
+      act(() => useCvSuggestionStore.getState().markWriting(CV_ID, "session-1"));
+      setRun("streaming");
+      act(() =>
+        useDocumentEditingStore.getState().updateDocument(CV_ID, { preview_content: { summary: "Unsaved" } })
+      );
+      await act(async () => {
+        jest.advanceTimersByTime(800);
+      });
+      expect(mockUpdateCvContent).toHaveBeenCalledTimes(1);
+      expect(within(canvasToolbar()).getByRole("status")).toHaveTextContent("Saves when Curri finishes");
+
+      setRun("done");
+      await act(async () => {
+        jest.advanceTimersByTime(800);
+      });
+      expect(mockUpdateCvContent).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("keeps writing when the user switches to another chat, and offers nothing after a stopped run", () => {
+    setRun("streaming");
+    renderWorkspace();
+    spyOnPage();
+    act(() => useCvSuggestionStore.getState().markWriting(CV_ID, "session-1"));
+    expect(screen.getByText("Curri is still writing this CV.")).toBeInTheDocument();
+
+    act(() => useChatSessionStore.setState({ focusedSessionId: "other-chat" }));
+    setRun("idle", "other-chat");
+    expect(screen.getByText("Curri is still writing this CV.")).toBeInTheDocument();
+    expect(useCvSuggestionStore.getState().writing[CV_ID]).toBe("session-1");
+
+    setRun("stopped");
+    expect(screen.queryByText("Curri is still writing this CV.")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Ready to send" })).not.toBeInTheDocument();
+    expect(useCvSuggestionStore.getState().writing[CV_ID]).toBeUndefined();
+  });
+
+  it("keeps the tailor's writing mark until its run starts", () => {
+    setRun("idle");
+    act(() => useCvSuggestionStore.getState().markWriting(CV_ID, "session-1"));
+    renderWorkspace();
+    expect(useCvSuggestionStore.getState().writing[CV_ID]).toBe("session-1");
+    setRun("streaming");
+    expect(screen.getByText("Curri is still writing this CV.")).toBeInTheDocument();
+  });
+
+  it("after a reload, a reconnecting run whose task was started for this CV is writing it", async () => {
+    mockGetActiveTask.mockResolvedValue({ taskId: "t-1", sessionId: "session-1", cvId: CV_ID, canReconnect: true });
+    renderWorkspace();
+    spyOnPage();
+    await act(async () => {
+      useChatStore.setState({ sessions: { "session-1": { streamState: "reconnecting", messages: [] } } as unknown as Sessions });
+    });
+    expect(mockGetActiveTask).toHaveBeenCalledWith("session-1");
+    expect(useCvSuggestionStore.getState().writing[CV_ID]).toBe("session-1");
+    expect(screen.getByText("Curri is still writing this CV.")).toBeInTheDocument();
+  });
+
+  it("offers no Ready to send after a failed run", () => {
+    setRun("streaming");
+    renderWorkspace();
+    spyOnPage();
+    act(() => useCvSuggestionStore.getState().markWriting(CV_ID, "session-1"));
+    setRun("error");
+    expect(screen.queryByRole("region", { name: "Ready to send" })).not.toBeInTheDocument();
+  });
+
+  it("sends unsaved changes as a keepalive request when the page is hidden or unloads", async () => {
+    renderWorkspace();
+    act(() => useDocumentEditingStore.getState().updateDocument(CV_ID, { preview_content: { summary: "Leaving" } }));
+    await act(async () => {
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    expect(mockUpdateCvContent).toHaveBeenCalledWith(
+      CV_ID,
+      expect.objectContaining({ preview_content: { summary: "Leaving" } }),
+      { keepalive: true }
+    );
+  });
+
+  it("does not save on leaving while Curri writes the CV", () => {
+    setRun("streaming");
+    const { unmount } = renderWorkspace();
+    act(() => {
+      useCvSuggestionStore.getState().markWriting(CV_ID, "session-1");
+      useDocumentEditingStore.getState().updateDocument(CV_ID, { preview_content: { summary: "Mid-run" } });
+    });
+    unmount();
+    expect(mockUpdateCvContent).not.toHaveBeenCalled();
+  });
+
+  it("says Changed elsewhere when the server refuses a save, and Reload brings the server's CV", async () => {
+    jest.useFakeTimers();
+    try {
+      // As the API client rejects: an ApiError with the status code.
+      mockUpdateCvContent.mockRejectedValueOnce(Object.assign(new Error("This CV changed elsewhere."), { statusCode: 409 }));
+      renderWorkspace();
+      spyOnPage();
+      clickLine("summary");
+      act(() => previewProps.onEditSave?.("summary", "Mine"));
+      await act(async () => {
+        jest.advanceTimersByTime(800);
+      });
+      expect(within(canvasToolbar()).getByRole("status")).toHaveTextContent("Changed elsewhere");
+
+      await act(async () => {
+        fireEvent.click(within(canvasToolbar()).getByRole("button", { name: "Reload" }));
+      });
+      expect(mockMutateCvData).toHaveBeenCalled();
+      expect(doc().preview_content?.summary).toBe("Old summary");
+      expect(within(canvasToolbar()).getByRole("status")).toHaveTextContent("Saved");
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("ignores a page message with an unknown action", () => {
+    renderWorkspace();
+    spyOnPage();
+    agentUpdate({ summary: "Agent summary" });
+    fromPage({ type: "SUGGESTION_ACTION", payload: { path: "summary", action: "reject" } });
+    expect(useCvSuggestionStore.getState().byCv[CV_ID]).toHaveLength(1);
+  });
+
+  it("puts Curri's mark back when Ctrl+Y redoes the update a Ctrl+Z took back", () => {
+    renderWorkspace();
+    spyOnPage();
+    agentUpdate({ summary: "Agent summary" });
+    fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
+    expect(useCvSuggestionStore.getState().byCv[CV_ID]).toEqual([]);
+    fireEvent.keyDown(document.body, { key: "y", ctrlKey: true });
+    expect(useCvSuggestionStore.getState().byCv[CV_ID]).toEqual([
+      { path: "summary", before: "Old summary", after: "Agent summary" },
+    ]);
   });
 
 });

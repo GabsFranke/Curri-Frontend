@@ -23,12 +23,16 @@ import { useCvActions } from "@/hooks/useCvActions";
 import { useEditingData } from "@/hooks/useEditingData";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useAskCurri } from "@/hooks/useAskCurri";
-import { useCurriRunStatus } from "@/hooks/useCurriRunStatus";
+import { isRunAlive, runOutcome } from "@/hooks/useCurriRunStatus";
 import { useApiClient } from "@/hooks/useApiClient";
 import { APPLICATIONS_KEY } from "@/hooks/useApplications";
 import { isCvListKey } from "@/hooks/useCvList";
 import { useIframeBridge, type ElementHoverPayload } from "@/hooks/useIframeBridge";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
+import { fitsKeepalive, pendingSaveBodies } from "@/store/documentEditingStore/slices/persistenceSlice";
+import { useChatStore } from "@/store/chatStore";
+import { getActiveTaskForSession } from "@/lib/api/agent";
+import cloneDeep from "lodash/cloneDeep";
 import { selectDocument, selectInlineEditState } from "@/store/documentEditingStore/selectors";
 import type { DocumentData } from "@/store/documentEditingStore/types";
 import { CVPreviewProvider } from "@/store/cvPreview/CVPreviewProvider";
@@ -41,6 +45,7 @@ import JobTab from "./JobTab";
 import DesignTab from "./DesignTab";
 import OutlineTab from "./OutlineTab";
 import LineToolbar, { type LineAction } from "./LineToolbar";
+import { keywordCoverage, postingKeywords } from "./jobKeywords";
 import { getAtPath, setAtPath, type CvFieldChange } from "@/lib/cvDiff";
 
 const TABS = [
@@ -60,6 +65,20 @@ const PENDING_ACTION_MS = 1000;
 
 /** The CV saves this long after its last change. */
 const AUTOSAVE_MS = 800;
+
+/** What Reset puts back: the CV's text, design and name as they were when it opened. */
+const RESET_FIELDS = [
+  "preview_content",
+  "section_metadata",
+  "style_overrides",
+  "section_visibility",
+  "section_order",
+  "template_id",
+  "template",
+  "cv_name",
+] as const;
+
+const noop = () => undefined;
 
 const LINE_TOOLBAR = '[role="toolbar"][aria-label="Line"]';
 
@@ -137,11 +156,21 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   });
   const content = useDocumentEditingStore(selectDocument(cvId)) as CvWithTemplate | null;
   const inlineEdit = useDocumentEditingStore(selectInlineEditState(cvId));
+  const conflict = useDocumentEditingStore((state) => state.documents.get(cvId)?.conflict ?? false);
   const suggestions = useCvSuggestionStore((state) => state.byCv[cvId]) ?? NO_CHANGES;
-  const writingFlag = useCvSuggestionStore((state) => !!state.writing[cvId]);
-  const { isRunning: curriRunning } = useCurriRunStatus();
-  // Curri is writing this CV: its sections fill in as they arrive and no line can be edited.
-  const writing = writingFlag && curriRunning;
+  // Curri is writing this CV while the run that writes it goes on, whichever chat is shown:
+  // its sections fill in as they arrive, no line can be edited and the CV saves when it ends.
+  const writingSessionId = useCvSuggestionStore((state) => state.writing[cvId]);
+  const writing = useChatStore((state) =>
+    writingSessionId ? isRunAlive(state.sessions[writingSessionId]?.streamState) : false
+  );
+  // A run that writes to this CV (writing it, or rewriting its lines): Undo waits for it.
+  const runSessionId = useCvSuggestionStore((state) => state.runs[cvId]);
+  const curriWritesHere = useChatStore((state) =>
+    runSessionId ? isRunAlive(state.sessions[runSessionId]?.streamState) : false
+  );
+  const writingRef = useRef(writing);
+  writingRef.current = writing;
 
   const addLineToContext = useChatContextStore((state) => state.addLineToContext);
   const askCurri = useAskCurri();
@@ -150,23 +179,56 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   const apiClientRef = useRef(apiClient);
   apiClientRef.current = apiClient;
 
-  // Load the CV into the editing store once fetched; on leave, send what is not saved yet and drop it.
+  // Load the CV into the editing store once fetched, and keep it as it opened for Reset.
+  const openedRef = useRef<Partial<CvWithTemplate> | null>(null);
   useEffect(() => {
     const store = useDocumentEditingStore.getState();
     if (cvData && !store.getDocumentState(cvId)) {
       store.initializeDocument(cvId, cvData as unknown as DocumentData, "cv");
+      const opened = cloneDeep(cvData) as unknown as Record<string, unknown>;
+      openedRef.current = Object.fromEntries(
+        RESET_FIELDS.filter((field) => field in opened).map((field) => [field, opened[field]])
+      ) as Partial<CvWithTemplate>;
     }
   }, [cvId, cvData]);
-  useEffect(
-    () => () => {
+
+  // What is not saved yet goes when the page is hidden or unloads (keepalive, while it fits)
+  // and when the workspace closes, unless Curri is writing the CV or it changed elsewhere.
+  // The CV list then shows the CV as it is now.
+  useEffect(() => {
+    const canSend = () => {
+      const doc = useDocumentEditingStore.getState().getDocumentState(cvId);
+      return !!doc && doc.isDirty && !doc.conflict && !writingRef.current;
+    };
+    const sendNow = () =>
+      useDocumentEditingStore.getState().saveDocument(cvId, "cv", apiClientRef.current, false, { keepalive: true });
+    const onPageHide = () => {
+      if (canSend()) sendNow().catch(noop);
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") onPageHide();
+    };
+    // Too big for a keepalive request: the page asks before it unloads.
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      const doc = useDocumentEditingStore.getState().getDocumentState(cvId);
+      if (!doc || !canSend() || fitsKeepalive(pendingSaveBodies(doc.current, doc.original))) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("beforeunload", onBeforeUnload);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       const store = useDocumentEditingStore.getState();
-      if (store.getDocumentState(cvId)?.isDirty) {
-        store.saveDocument(cvId, "cv", apiClientRef.current, false).catch(() => undefined);
-      }
+      const saved = !!store.getDocumentState(cvId)?.lastSaved;
+      const pending = canSend() ? sendNow().catch(noop) : null;
       store.cleanupDocument(cvId);
-    },
-    [cvId]
-  );
+      if (saved || pending) void Promise.resolve(pending).then(() => mutate(isCvListKey));
+    };
+  }, [cvId]);
 
   const cv = content ?? cvData ?? null;
   const cvName = cv?.cv_name || "Untitled CV";
@@ -183,18 +245,39 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   const saveNow = useCallback(() => {
     const store = useDocumentEditingStore.getState();
     if (!store.getDocumentState(cvId)?.isDirty) return;
-    // A failure shows as "Not saved" with Retry.
-    store.saveDocument(cvId, "cv", apiClientRef.current, true).catch(() => undefined);
+    // A failure shows as "Not saved" with Retry; a CV changed elsewhere, as "Changed elsewhere".
+    store.saveDocument(cvId, "cv", apiClientRef.current, true).catch(noop);
   }, [cvId]);
 
-  // The CV saves a moment after each change; while Curri writes to it, once Curri finishes.
+  // The CV saves a moment after each change; while Curri writes it, once Curri finishes.
   useEffect(() => {
-    if (!isDirty || curriRunning) return;
+    if (!isDirty || writing || conflict) return;
     const timer = window.setTimeout(saveNow, AUTOSAVE_MS);
     return () => window.clearTimeout(timer);
-  }, [content, isDirty, curriRunning, saveNow]);
+  }, [content, isDirty, writing, conflict, saveNow]);
 
-  const saveStatus: CvSaveStatus = saveError && !isSaving ? "failed" : isDirty || isSaving ? "saving" : "saved";
+  // The status changes once a save starts: nothing new while a change waits its moment.
+  // An error counts while the CV still has unsaved changes.
+  const saveStatus: CvSaveStatus = conflict
+    ? "conflict"
+    : isSaving
+      ? "saving"
+      : saveError && isDirty
+        ? "failed"
+        : isDirty && writing
+          ? "paused"
+          : "saved";
+
+  // Changed elsewhere: Reload puts the server's CV in place of this one's unsaved changes.
+  const reloadCv = useCallback(async () => {
+    const fresh = await mutateCvData();
+    if (fresh) useDocumentEditingStore.getState().refreshDocument(cvId, fresh as unknown as DocumentData);
+  }, [cvId, mutateCvData]);
+
+  // Reset puts the CV back as it opened, as one step that Undo takes back.
+  const resetCv = useCallback(() => {
+    if (openedRef.current) useDocumentEditingStore.getState().updateDocument(cvId, cloneDeep(openedRef.current));
+  }, [cvId]);
 
   // ---- Curri's changes on the page ----
 
@@ -203,22 +286,58 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   useEffect(() => {
     if (writing) setMarksShown(true);
   }, [writing]);
-  const keywords = useMemo(() => {
-    const requirements = posting?.requirements;
-    return requirements ? [...requirements.mustHaveSkills, ...requirements.niceToHaveSkills] : NO_KEYWORDS;
-  }, [posting?.requirements]);
+  const keywords = useMemo(
+    () => (posting?.requirements ? postingKeywords(posting.requirements) : NO_KEYWORDS),
+    [posting?.requirements]
+  );
+  // The toolbar counts the posting's keywords the CV's text holds.
+  const coverage = useMemo(() => {
+    const { matched, total } = keywordCoverage(keywords, content?.preview_content);
+    return total ? { matched: matched.length, total } : null;
+  }, [keywords, content?.preview_content]);
   const pageKeywords = marksShown ? keywords : NO_KEYWORDS;
 
-  // When the run that wrote the CV ends, Curri is done writing it and the CV is ready to send.
+  // When the run that writes the CV ends, Curri is done writing it; when it ended by itself
+  // (not stopped, not failed), the CV is ready to send. Only that run's end counts: a run
+  // that has not started yet, or another chat, leaves the CV as it is.
   const [readyToSend, setReadyToSend] = useState(false);
-  const wasWriting = useRef(false);
+  const writerRef = useRef<string | null>(null);
   useEffect(() => {
-    if (wasWriting.current && !writing) setReadyToSend(true);
-    wasWriting.current = writing;
-  }, [writing]);
+    if (writing) {
+      writerRef.current = writingSessionId ?? null;
+      return;
+    }
+    const writer = writerRef.current;
+    if (!writer) return;
+    writerRef.current = null;
+    useCvSuggestionStore.getState().endRun(writer);
+    if (runOutcome(useChatStore.getState().sessions[writer]) === "done") setReadyToSend(true);
+  }, [writing, writingSessionId]);
+
+  // After a reload mid-run the run reconnects, but the page no longer knows it writes this CV:
+  // a reconnecting run whose task was started for this CV is writing it.
+  const reconnecting = useChatStore((state) =>
+    Object.keys(state.sessions)
+      .filter((id) => state.sessions[id].streamState === "reconnecting")
+      .join(" ")
+  );
+  const askedRef = useRef(new Set<string>());
   useEffect(() => {
-    if (!curriRunning) useCvSuggestionStore.getState().endWriting(cvId);
-  }, [curriRunning, cvId]);
+    if (writingSessionId) return;
+    reconnecting
+      .split(" ")
+      .filter((sessionId) => sessionId && !askedRef.current.has(sessionId))
+      .forEach((sessionId) => {
+        askedRef.current.add(sessionId);
+        getActiveTaskForSession(sessionId)
+          .then((task) => {
+            if (task?.cvId === cvId && isRunAlive(useChatStore.getState().sessions[sessionId]?.streamState)) {
+              useCvSuggestionStore.getState().markWriting(cvId, sessionId);
+            }
+          })
+          .catch(noop);
+      });
+  }, [reconnecting, writingSessionId, cvId]);
 
   // The page draws Curri's rewrites inside their lines; Undo waits while Curri works.
   const pageSuggestions = useMemo(
@@ -227,8 +346,8 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   );
   useEffect(() => {
     syncIframe();
-    sendSuggestions(pageSuggestions, !curriRunning);
-  }, [pageSuggestions, curriRunning, contentRevision, styleRevision, syncIframe, sendSuggestions]);
+    sendSuggestions(pageSuggestions, !curriWritesHere);
+  }, [pageSuggestions, curriWritesHere, contentRevision, styleRevision, syncIframe, sendSuggestions]);
   useEffect(() => {
     syncIframe();
     sendWriting(writing, pageKeywords);
@@ -270,13 +389,13 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
       const { type, payload } = event.data ?? {};
       if (type === "READY") {
         syncIframe();
-        sendSuggestions(pageSuggestions, !curriRunning);
+        sendSuggestions(pageSuggestions, !curriWritesHere);
         sendWriting(writing, pageKeywords);
       } else if (type === "EDIT_TAB") {
         canvasRef.current?.querySelector<HTMLElement>(`${LINE_TOOLBAR} button`)?.focus();
       } else if (type === "SUGGESTION_ACTION" && typeof payload?.path === "string") {
         if (payload.action === "undo") undoSuggestion(payload.path);
-        else useCvSuggestionStore.getState().resolve(cvId, payload.path);
+        else if (payload.action === "accept") useCvSuggestionStore.getState().resolve(cvId, payload.path);
       } else if (type === "EDIT_BLOCKED") {
         showSnackbar("Curri is still writing this CV. You can edit it when it finishes.", "info");
       }
@@ -290,7 +409,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
     sendWriting,
     pageSuggestions,
     pageKeywords,
-    curriRunning,
+    curriWritesHere,
     writing,
     undoSuggestion,
     showSnackbar,
@@ -472,7 +591,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   );
 
   const handleEditSave = useCallback(
-    (elementId: string, text: string) => {
+    (elementId: string, text: string, unchanged?: boolean) => {
       const store = useDocumentEditingStore.getState();
       const pending = pendingActionRef.current?.elementId === elementId ? pendingActionRef.current : null;
       pendingActionRef.current = null;
@@ -485,7 +604,9 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
         setLine(null);
         return;
       }
-      store.saveEdit(cvId, elementId, text);
+      // The text is as it was: nothing changes (a date line shows its date its own way).
+      if (unchanged) store.cancelEdit(cvId);
+      else store.saveEdit(cvId, elementId, text);
       keptContentRef.current = (store.getDocumentState(cvId)?.current as CvWithTemplate | undefined)?.preview_content;
       if (pending) runLineAction(pending.action, elementId, text.trim());
       // After Enter or a click elsewhere the line is done. After Tab the focus is in the toolbar, which stays.
@@ -578,7 +699,10 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
                 onEditModeCancel={(id) => setEditMode(id, false)}
                 saveStatus={saveStatus}
                 onRetrySave={saveNow}
+                onReload={() => void reloadCv()}
+                onReset={resetCv}
                 pendingChanges={suggestions.length}
+                keywordCoverage={coverage}
                 onAcceptAll={() => useCvSuggestionStore.getState().clear(cvId)}
               />
             ) : null

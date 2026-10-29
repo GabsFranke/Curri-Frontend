@@ -146,9 +146,9 @@ export default function TailorStep({ item }: TailorStepProps) {
       },
     };
 
-    createSessionWithInitialAction(payload);
-    // The CV fills in section by section as Curri writes it, with no tracked changes.
-    useCvSuggestionStore.getState().markWriting(result.cvId);
+    const { sessionId } = createSessionWithInitialAction(payload);
+    // The CV fills in section by section as this run writes it, with no tracked changes.
+    useCvSuggestionStore.getState().markWriting(result.cvId, sessionId);
     setChatDrawerOpen(true);
   };
 

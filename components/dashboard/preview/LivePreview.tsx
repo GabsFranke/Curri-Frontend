@@ -59,7 +59,7 @@ export interface LivePreviewProps {
   onElementDoubleClick?: (elementId: string) => void;
   /** A click on an editable element (click-to-edit on the CV page). */
   onElementClick?: ElementClickCallback;
-  onEditSave?: (elementId: string, content: string) => void;
+  onEditSave?: (elementId: string, content: string, unchanged?: boolean) => void;
   onEditCancel?: (elementId: string) => void;
 }
 

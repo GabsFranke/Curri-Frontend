@@ -44,7 +44,7 @@ export interface CVPreviewContainerProps {
   onElementLeave?: () => void;
   onElementDoubleClick?: (elementId: string) => void;
   onElementClick?: ElementClickCallback;
-  onEditSave?: (elementId: string, content: string) => void;
+  onEditSave?: (elementId: string, content: string, unchanged?: boolean) => void;
   onEditCancel?: (elementId: string) => void;
 }
 

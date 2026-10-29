@@ -23,11 +23,13 @@ jest.mock("../useChatSessionState", () => ({
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }));
 
 const SESSION = "session-1";
-const setRun = (streamState: "streaming" | "idle") =>
+const setRun = (streamState: "streaming" | "idle" | "closed", session = SESSION) =>
   act(() => {
-    useChatStore.setState({
-      sessions: { [SESSION]: { streamState, messages: [] } } as unknown as ReturnType<typeof useChatStore.getState>["sessions"],
-    });
+    useChatStore.setState((state) => ({
+      sessions: { ...state.sessions, [session]: { streamState, messages: [] } } as unknown as ReturnType<
+        typeof useChatStore.getState
+      >["sessions"],
+    }));
   });
 
 const loadCv = (cvId: string, content: Record<string, unknown>) =>
@@ -35,17 +37,18 @@ const loadCv = (cvId: string, content: Record<string, unknown>) =>
     .getState()
     .initializeDocument(cvId, { id: cvId, preview_content: content } as unknown as DocumentData, "cv");
 
-const section = (cvId: string, name: string, content: unknown): UiAction => ({
+const section = (cvId: string, name: string, content: unknown, updatedAt?: string): UiAction => ({
   id: `${cvId}-${name}`,
   type: "UPDATE_CV_SECTION",
-  payload: { cvId, section: name, content },
+  payload: { cvId, section: name, content, ...(updatedAt ? { updated_at: updatedAt } : {}) },
 });
 
 describe("useUiActionHandler - Curri writing a CV", () => {
   beforeEach(() => {
     jest.useFakeTimers();
     (useUiStore as unknown as jest.Mock).mockReturnValue({ showSnackbar: jest.fn() });
-    useCvSuggestionStore.setState({ byCv: {}, writing: {} });
+    useCvSuggestionStore.setState({ byCv: {}, parked: {}, writing: {}, runs: {} });
+    useChatStore.setState({ sessions: {} });
     ["cv-1", "cv-2", "cv-3"].forEach((id) => useDocumentEditingStore.getState().cleanupDocument(id));
     setRun("streaming");
   });
@@ -55,11 +58,12 @@ describe("useUiActionHandler - Curri writing a CV", () => {
   });
 
   const run = (actions: UiAction[]) => {
-    const { result } = renderHook(() => useUiActionHandler(SESSION));
+    const hook = renderHook(() => useUiActionHandler(SESSION));
     act(() => {
-      actions.forEach((action) => result.current.processUiAction(action));
+      actions.forEach((action) => hook.result.current.processUiAction(action));
       jest.advanceTimersByTime(60);
     });
+    return hook;
   };
 
   it("records a rewrite of a CV with text as a tracked change, which is not an unsaved change", () => {
@@ -85,10 +89,46 @@ describe("useUiActionHandler - Curri writing a CV", () => {
       section("cv-2", "summary", "Tailored summary"),
     ]);
     expect(useCvSuggestionStore.getState().byCv["cv-2"]).toBeUndefined();
-    expect(useCvSuggestionStore.getState().writing["cv-2"]).toBe(true);
+    expect(useCvSuggestionStore.getState().writing["cv-2"]).toBe(SESSION);
 
-    setRun("idle");
+    setRun("closed");
     expect(useCvSuggestionStore.getState().writing["cv-2"]).toBeUndefined();
+  });
+
+  it("keeps a CV a run will write until that run has started and ended", () => {
+    setRun("idle");
+    useCvSuggestionStore.getState().markWriting("cv-2", SESSION);
+    renderHook(() => useUiActionHandler(SESSION));
+    expect(useCvSuggestionStore.getState().writing["cv-2"]).toBe(SESSION);
+
+    // Another session's run ending leaves it alone.
+    setRun("streaming", "other");
+    setRun("closed", "other");
+    expect(useCvSuggestionStore.getState().writing["cv-2"]).toBe(SESSION);
+
+    setRun("streaming");
+    setRun("closed");
+    expect(useCvSuggestionStore.getState().writing["cv-2"]).toBeUndefined();
+  });
+
+  it("ends the writing when a background chat closes as its run ends", () => {
+    useCvSuggestionStore.getState().markWriting("cv-2", SESSION);
+    const { unmount } = renderHook(() => useUiActionHandler(SESSION));
+    useChatStore.setState({
+      sessions: { [SESSION]: { streamState: "closed", messages: [] } } as unknown as ReturnType<
+        typeof useChatStore.getState
+      >["sessions"],
+    });
+    unmount();
+    expect(useCvSuggestionStore.getState().writing["cv-2"]).toBeUndefined();
+  });
+
+  it("moves the CV's version on with Curri's write", () => {
+    loadCv("cv-1", { summary: "Old summary" });
+    run([section("cv-1", "summary", "New summary", "2026-10-29T12:00:00.000Z")]);
+    expect(useDocumentEditingStore.getState().getDocumentState("cv-1")?.serverUpdatedAt).toBe(
+      "2026-10-29T12:00:00.000Z"
+    );
   });
 
   it("treats a blank CV's first update as Curri writing it", () => {
@@ -97,6 +137,6 @@ describe("useUiActionHandler - Curri writing a CV", () => {
     run([section("cv-3", "summary", "Frontend developer"), section("cv-3", "experience", [{ id: "e1", job_title: "Dev" }])]);
 
     expect(useCvSuggestionStore.getState().byCv["cv-3"]).toBeUndefined();
-    expect(useCvSuggestionStore.getState().writing["cv-3"]).toBe(true);
+    expect(useCvSuggestionStore.getState().writing["cv-3"]).toBe(SESSION);
   });
 });

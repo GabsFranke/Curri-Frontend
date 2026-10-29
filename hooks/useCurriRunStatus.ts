@@ -1,5 +1,5 @@
 import { useChatSessionStore } from "@/store/chatSessionStore";
-import { useChatStore } from "@/store/chatStore";
+import { useChatStore, type SessionState, type StreamingAgentState } from "@/store/chatStore";
 import type { ChatMessage } from "@/components/dashboard/chat/types/chat.types";
 import { useChatStatus } from "./useChatStatus";
 
@@ -12,6 +12,25 @@ export interface CurriRunStatus {
   label: string | null;
 }
 
+/** Curri is working in a session with this stream state. */
+export const isRunningState = (streamState: StreamingAgentState | undefined) =>
+  streamState === "connecting" || streamState === "streaming" || streamState === "reconnecting";
+
+/** The session's run goes on: running, or disconnected and about to reconnect. */
+export const isRunAlive = (streamState: StreamingAgentState | undefined) =>
+  isRunningState(streamState) || streamState === "disconnected";
+
+/**
+ * How a session's run ended: "done" when the stream closed by itself, "stopped"
+ * when the user stopped it (its abort controller is gone), "failed" on an error
+ * or an interruption; null while it runs or before it starts.
+ */
+export const runOutcome = (session: SessionState | undefined): "done" | "stopped" | "failed" | null => {
+  if (!session || isRunAlive(session.streamState) || session.streamState === "idle") return null;
+  if (session.streamState !== "closed") return "failed";
+  return session.abortController && !session.abortController.signal.aborted ? "done" : "stopped";
+};
+
 /** The focused chat session's run state, for the top bar while the chat is closed. */
 export function useCurriRunStatus(): CurriRunStatus {
   const focusedSessionId = useChatSessionStore((state) => state.focusedSessionId);
@@ -19,8 +38,7 @@ export function useCurriRunStatus(): CurriRunStatus {
     focusedSessionId ? state.sessions[focusedSessionId] : undefined
   );
   const streamState = session?.streamState ?? "idle";
-  const isRunning =
-    streamState === "connecting" || streamState === "streaming" || streamState === "reconnecting";
+  const isRunning = isRunningState(streamState);
   const { mainStatus, subStatus } = useChatStatus(session?.messages ?? NO_MESSAGES, isRunning);
 
   return {

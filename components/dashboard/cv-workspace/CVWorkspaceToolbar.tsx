@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -19,6 +19,7 @@ import CheckIcon from "@mui/icons-material/Check";
 import DownloadIcon from "@mui/icons-material/Download";
 import AddToChatButton from "@/components/ui/AddToChatButton";
 import EntityMenu from "@/components/ui/EntityMenu";
+import InlineConfirm from "@/components/ui/InlineConfirm";
 import { CvStatus, type CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import { applicationsPath } from "@/components/dashboard/cv-management/cvRoutes";
 import { useCVPreviewStore, useCVPreviewStoreInstance } from "@/store/cvPreview/CVPreviewProvider";
@@ -27,8 +28,12 @@ import { MAX_ZOOM, MIN_ZOOM } from "@/store/cvPreview/types";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
 import { selectCanRedo, selectCanUndo } from "@/store/documentEditingStore/selectors";
 
-/** Where the CV's changes are: on their way, saved, or not saved (with Retry). */
-export type CvSaveStatus = "saving" | "saved" | "failed";
+/**
+ * Where the CV's changes are: on their way, saved, not saved (with Retry),
+ * waiting for Curri to finish writing the CV, or refused because the CV
+ * changed elsewhere (with Reload).
+ */
+export type CvSaveStatus = "saving" | "saved" | "failed" | "paused" | "conflict";
 
 export interface CVWorkspaceToolbarProps {
   cvData: CvWithTemplate;
@@ -36,6 +41,10 @@ export interface CVWorkspaceToolbarProps {
   onEditModeCancel: (elementId: string) => void;
   saveStatus: CvSaveStatus;
   onRetrySave: () => void;
+  /** Changed elsewhere: puts the server's CV in place of the unsaved changes. */
+  onReload: () => void;
+  /** Puts the CV back as it was when it opened, as one step Undo takes back. */
+  onReset: () => void;
   /** Curri's changes waiting on the page for Accept or Undo. */
   pendingChanges: number;
   onAcceptAll: () => void;
@@ -49,6 +58,8 @@ export default function CVWorkspaceToolbar({
   onEditModeCancel,
   saveStatus,
   onRetrySave,
+  onReload,
+  onReset,
   pendingChanges,
   onAcceptAll,
   keywordCoverage,
@@ -86,13 +97,18 @@ export default function CVWorkspaceToolbar({
   const handleRedo = useCallback(() => {
     if (canRedo) withEditEnded(useDocumentEditingStore.getState().redo);
   }, [canRedo, withEditEnded]);
-  // The CV saves as it changes, so Reset undoes every change made since it opened (Redo brings them back).
+  // Reset, from the More menu, asks first; it puts the CV back as it opened (Undo takes that back).
+  const [confirmingReset, setConfirmingReset] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const moreButtonRef = useRef<HTMLElement | null>(null);
+  const askReset = useCallback(() => {
+    moreButtonRef.current = menuRef.current?.querySelector("button") ?? null;
+    setConfirmingReset(true);
+  }, []);
   const handleReset = useCallback(() => {
-    withEditEnded((docId) => {
-      const state = useDocumentEditingStore.getState();
-      while (state.canUndo(docId)) state.undo(docId);
-    });
-  }, [withEditEnded]);
+    setConfirmingReset(false);
+    withEditEnded(() => onReset());
+  }, [withEditEnded, onReset]);
 
   // Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y, outside text fields.
   useEffect(() => {
@@ -186,11 +202,23 @@ export default function CVWorkspaceToolbar({
         {saveStatus === "saving" && "Saving..."}
         {saveStatus === "saved" && "Saved"}
         {saveStatus === "failed" && "Not saved"}
+        {saveStatus === "paused" && "Saves when Curri finishes"}
+        {saveStatus === "conflict" && "Changed elsewhere"}
       </Typography>
       {saveStatus === "failed" && (
         <Button size="small" color="inherit" onClick={onRetrySave}>
           Retry
         </Button>
+      )}
+      {saveStatus === "conflict" && (
+        <Tooltip
+          title="This CV was saved from another tab or device. Reload it to keep working; changes made here since then are dropped."
+          describeChild
+        >
+          <Button size="small" color="inherit" onClick={onReload}>
+            Reload
+          </Button>
+        </Tooltip>
       )}
       {pendingChanges > 0 && (
         <Tooltip
@@ -271,16 +299,51 @@ export default function CVWorkspaceToolbar({
       >
         {isFinalized ? "Download PDF" : "Finalize and PDF"}
       </Button>
-      <EntityMenu
-        entityName="CV"
-        actions={[
-          { label: "Reset all changes", onClick: handleReset, disabled: !canUndo },
-          { label: "Duplicate", onClick: () => run(duplicate) },
-          { label: `Applications (${applications})`, onClick: () => router.push(applicationsPath(cvId)) },
-          { label: "Archive", onClick: () => run(archive) },
-        ]}
-        onDelete={() => run(store.getState().delete)}
-      />
+      <Box ref={menuRef} sx={{ position: "relative", display: "flex" }}>
+        <EntityMenu
+          entityName="CV"
+          actions={[
+            { label: "Reset all changes", onClick: askReset, disabled: !canUndo },
+            { label: "Duplicate", onClick: () => run(duplicate) },
+            { label: `Applications (${applications})`, onClick: () => router.push(applicationsPath(cvId)) },
+            { label: "Archive", onClick: () => run(archive) },
+          ]}
+          onDelete={() => run(store.getState().delete)}
+        />
+        {confirmingReset && (
+          <Box
+            sx={(theme) => ({
+              position: "absolute",
+              top: "100%",
+              right: 0,
+              mt: 1,
+              width: theme.spacing(40),
+              maxWidth: "calc(100vw - 32px)",
+              zIndex: theme.zIndex.appBar,
+              borderRadius: `${theme.tokens.radius.md}px`,
+              boxShadow: theme.tokens.shadow.md,
+            })}
+          >
+            <InlineConfirm
+              label="Reset all changes"
+              onClose={() => setConfirmingReset(false)}
+              returnFocusRef={moreButtonRef}
+              actions={
+                <>
+                  <Button size="small" variant="outlined" onClick={handleReset}>
+                    Reset
+                  </Button>
+                  <Button size="small" onClick={() => setConfirmingReset(false)}>
+                    Keep
+                  </Button>
+                </>
+              }
+            >
+              <Typography variant="body2">Reset all changes since you opened this CV?</Typography>
+            </InlineConfirm>
+          </Box>
+        )}
+      </Box>
     </>
   );
 }

@@ -25,6 +25,7 @@ import type {
   TailorCvResponse,
 } from "@/types/jobs.types";
 import NewCvView from "../NewCvView";
+import { useCvSuggestionStore } from "@/store/cvSuggestionStore";
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
@@ -56,7 +57,7 @@ jest.mock("@/hooks/useActiveModel", () => ({
 }));
 
 const mockSetChatDrawerOpen = jest.fn();
-const mockCreateSession = jest.fn();
+const mockCreateSession = jest.fn(() => ({ sessionId: "tailor-session" }));
 const mockAddJobToContext = jest.fn();
 jest.mock("@/store/uiStore", () => ({
   useUiStore: (selector: (state: unknown) => unknown) => selector({ setChatDrawerOpen: mockSetChatDrawerOpen }),
@@ -623,6 +624,8 @@ describe("NewCvView: tailor", () => {
       })
     );
     expect(mockSetChatDrawerOpen).toHaveBeenCalledWith(true);
+    // The CV is being written by the tailor's own run (its chat session), whichever chat is shown.
+    expect(useCvSuggestionStore.getState().writing["cv-1"]).toBe("tailor-session");
   });
 
   it("keeps every action off while the CV's workspace opens, so no second AI session can start", async () => {

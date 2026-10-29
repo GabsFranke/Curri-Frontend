@@ -5,37 +5,58 @@ import { getAtPath, hasText, rewrittenLines, type CvFieldChange } from "@/lib/cv
  * Curri's rewrites of a CV's lines, shown as tracked changes on the page
  * until the user accepts or undoes them. One entry per rewritten line; the
  * path is its id. A suggestion holds only while the CV still has its
- * `after` text at its path.
+ * `after` text at its path; one the CV no longer shows (an undo) waits, and
+ * comes back when the text does (a redo).
  *
  * A CV Curri is writing (it made the CV in this run, or the CV was blank)
- * gets no suggestions: its sections appear as Curri writes them.
+ * gets no suggestions: its sections appear as Curri writes them. Each run is
+ * known by its chat session: a CV is being written while that session runs.
  */
 export interface CvSuggestionState {
   byCv: Record<string, CvFieldChange[]>;
-  /** CVs Curri is writing in the current run. */
-  writing: Record<string, true>;
-  /** Records an agent update of a CV's content (before and after the update). */
-  record: (cvId: string, before: unknown, after: unknown) => void;
-  /** Curri is writing this CV (FOCUS_CV, or a tailor that starts on a new CV). */
-  markWriting: (cvId: string) => void;
-  /** The run that was writing this CV ended. */
+  /** Suggestions the CV no longer shows (undone with the CV's undo); a redo brings them back. */
+  parked: Record<string, CvFieldChange[]>;
+  /** CVs Curri is writing, and the chat session whose run writes each. */
+  writing: Record<string, string>;
+  /** The chat session whose run last wrote to each CV (writing it or rewriting lines). */
+  runs: Record<string, string>;
+  /** Records an agent update of a CV's content (before and after the update) by a session's run. */
+  record: (cvId: string, before: unknown, after: unknown, sessionId: string) => void;
+  /** Curri is writing this CV in this session's run (FOCUS_CV, or a tailor that starts on a new CV). */
+  markWriting: (cvId: string, sessionId: string) => void;
+  /** Curri is no longer writing this CV. */
   endWriting: (cvId: string) => void;
-  /** Drops the suggestions whose path no longer holds their `after` text in `content`. */
+  /** The session's run ended: Curri is no longer writing, or writing to, its CVs. */
+  endRun: (sessionId: string) => void;
+  /** Parks the suggestions whose path no longer holds their `after` text in `content`, and brings back those it holds again. */
   prune: (cvId: string, content: unknown) => void;
   /** Drops one suggestion (accepted or undone). */
   resolve: (cvId: string, path: string) => void;
   clear: (cvId: string) => void;
 }
 
+const without = <T,>(record: Record<string, T>, key: string): Record<string, T> => {
+  if (!(key in record)) return record;
+  const { [key]: _dropped, ...rest } = record;
+  return rest;
+};
+
+/** The entries not owned by the session. */
+const withoutSession = (record: Record<string, string>, sessionId: string) =>
+  Object.fromEntries(Object.entries(record).filter(([, owner]) => owner !== sessionId));
+
 export const useCvSuggestionStore = create<CvSuggestionState>((set) => ({
   byCv: {},
+  parked: {},
   writing: {},
+  runs: {},
 
-  record: (cvId, before, after) =>
+  record: (cvId, before, after, sessionId) =>
     set((state) => {
-      if (state.writing[cvId]) return state;
+      const runs = state.runs[cvId] === sessionId ? state.runs : { ...state.runs, [cvId]: sessionId };
+      if (state.writing[cvId]) return { runs };
       // A blank CV is being written, not rewritten.
-      if (!hasText(before)) return { writing: { ...state.writing, [cvId]: true } };
+      if (!hasText(before)) return { runs, writing: { ...state.writing, [cvId]: sessionId } };
       let pending = state.byCv[cvId] ?? [];
       for (const change of rewrittenLines(before, after)) {
         // A line Curri rewrites again keeps its first text.
@@ -45,35 +66,54 @@ export const useCvSuggestionStore = create<CvSuggestionState>((set) => ({
           earlier ? { ...change, before: earlier.before } : change,
         ];
       }
-      return { byCv: { ...state.byCv, [cvId]: pending.filter((item) => item.before !== item.after) } };
+      return {
+        runs,
+        byCv: { ...state.byCv, [cvId]: pending.filter((item) => item.before !== item.after) },
+        // A newer write replaces what an undo had parked.
+        parked: without(state.parked, cvId),
+      };
     }),
 
-  markWriting: (cvId) =>
-    set((state) => (state.writing[cvId] ? state : { writing: { ...state.writing, [cvId]: true } })),
+  markWriting: (cvId, sessionId) =>
+    set((state) =>
+      state.writing[cvId] === sessionId && state.runs[cvId] === sessionId
+        ? state
+        : { writing: { ...state.writing, [cvId]: sessionId }, runs: { ...state.runs, [cvId]: sessionId } }
+    ),
 
   endWriting: (cvId) =>
+    set((state) => (state.writing[cvId] ? { writing: without(state.writing, cvId) } : state)),
+
+  endRun: (sessionId) =>
     set((state) => {
-      if (!state.writing[cvId]) return state;
-      const { [cvId]: _ended, ...rest } = state.writing;
-      return { writing: rest };
+      const owns = (record: Record<string, string>) => Object.values(record).includes(sessionId);
+      if (!owns(state.writing) && !owns(state.runs)) return state;
+      return { writing: withoutSession(state.writing, sessionId), runs: withoutSession(state.runs, sessionId) };
     }),
 
   prune: (cvId, content) =>
     set((state) => {
-      const pending = state.byCv[cvId];
-      if (!pending) return state;
-      const valid = pending.filter((item) => getAtPath(content, item.path) === item.after);
-      return valid.length === pending.length ? state : { byCv: { ...state.byCv, [cvId]: valid } };
+      const pending = state.byCv[cvId] ?? [];
+      const parked = state.parked[cvId] ?? [];
+      if (pending.length === 0 && parked.length === 0) return state;
+      const holds = (item: CvFieldChange) => getAtPath(content, item.path) === item.after;
+      const shown = [...pending.filter(holds), ...parked.filter(holds)];
+      const waiting = [...parked.filter((item) => !holds(item)), ...pending.filter((item) => !holds(item))];
+      if (shown.length === pending.length && waiting.length === parked.length) return state;
+      return {
+        byCv: { ...state.byCv, [cvId]: shown },
+        parked: waiting.length ? { ...state.parked, [cvId]: waiting } : without(state.parked, cvId),
+      };
     }),
 
   resolve: (cvId, path) =>
     set((state) => ({
       byCv: { ...state.byCv, [cvId]: (state.byCv[cvId] ?? []).filter((item) => item.path !== path) },
+      parked: state.parked[cvId]
+        ? { ...state.parked, [cvId]: state.parked[cvId].filter((item) => item.path !== path) }
+        : state.parked,
     })),
 
   clear: (cvId) =>
-    set((state) => {
-      const { [cvId]: _removed, ...rest } = state.byCv;
-      return { byCv: rest };
-    }),
+    set((state) => ({ byCv: without(state.byCv, cvId), parked: without(state.parked, cvId) })),
 }));
