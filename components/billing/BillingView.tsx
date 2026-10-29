@@ -11,7 +11,7 @@ import type { TransactionCategory } from "@/types/billing.types";
 import logger from "@/lib/logger";
 import { BalancePanel } from "./BalancePanel";
 import { AddCredit } from "./AddCredit";
-import { UsageReceipt } from "./UsageReceipt";
+import { UsageHistory } from "./UsageHistory";
 import { PaymentStatusAlerts } from "./PaymentStatusAlerts";
 import { useBillingActions } from "@/hooks/useBillingActions";
 
@@ -32,8 +32,8 @@ interface BillingViewProps {
 
 /**
  * BillingView orchestrates all billing data fetching and UI rendering:
- * the payment alerts, the balance and plan, adding credit, and the usage
- * receipt (beside the others when the page is wide enough).
+ * the payment alerts, the balance and plan beside adding credit (when the
+ * page is wide enough), and the usage history across the page below them.
  */
 export const BillingView: React.FC<BillingViewProps> = ({
   preselectedPriceId,
@@ -183,49 +183,47 @@ export const BillingView: React.FC<BillingViewProps> = ({
         isLoading={isActionLoading}
       />
 
-      <Box sx={{ containerType: "inline-size" }}>
+      <Box sx={{ containerType: "inline-size", display: "flex", flexDirection: "column", gap: 2.5 }}>
         <Box
           sx={(theme) => ({
             display: "grid",
-            gridTemplateColumns: "minmax(0, 1fr) minmax(0, 26rem)",
+            gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)",
             gap: 2.5,
             alignItems: "start",
             [theme.containerQueries.down(900)]: { gridTemplateColumns: "minmax(0, 1fr)" },
           })}
         >
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5, minWidth: 0 }}>
-            <BalancePanel
-              subscription={displaySubscription}
-              tierConfig={tierConfig}
-              balanceCents={displayBalanceCents}
-              subscriptionBalanceCents={displaySubscriptionBalanceCents}
-              purchasedBalanceCents={displayPurchasedBalanceCents}
-              onRefresh={handleRefresh}
-            />
-            <AddCredit
-              preselectedPriceId={preselectedPriceId}
-              onPurchaseSuccess={() => {
-                // Refresh transactions after successful purchase
-                refreshTransactions();
-                onPurchaseSuccess?.();
-              }}
-              onPurchaseError={onPurchaseError}
-            />
-          </Box>
-
-          <UsageReceipt
-            transactions={transactions}
-            isLoading={transactionsLoading}
-            error={transactionsError?.message || null}
-            category={transactionCategory}
-            onCategoryChange={handleCategoryChange}
-            page={page}
-            rowsPerPage={rowsPerPage}
-            onPageChange={handlePageChange}
-            onRowsPerPageChange={handleRowsPerPageChange}
-            models={models}
+          <BalancePanel
+            subscription={displaySubscription}
+            tierConfig={tierConfig}
+            balanceCents={displayBalanceCents}
+            subscriptionBalanceCents={displaySubscriptionBalanceCents}
+            purchasedBalanceCents={displayPurchasedBalanceCents}
+            onRefresh={handleRefresh}
+          />
+          <AddCredit
+            preselectedPriceId={preselectedPriceId}
+            onPurchaseSuccess={() => {
+              // Refresh transactions after successful purchase
+              refreshTransactions();
+              onPurchaseSuccess?.();
+            }}
+            onPurchaseError={onPurchaseError}
           />
         </Box>
+
+        <UsageHistory
+          transactions={transactions}
+          isLoading={transactionsLoading}
+          error={transactionsError?.message || null}
+          category={transactionCategory}
+          onCategoryChange={handleCategoryChange}
+          page={page}
+          rowsPerPage={rowsPerPage}
+          onPageChange={handlePageChange}
+          onRowsPerPageChange={handleRowsPerPageChange}
+          models={models}
+        />
       </Box>
     </>
   );
