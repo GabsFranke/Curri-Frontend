@@ -1,3 +1,5 @@
+"use client";
+
 import type { ReactNode } from "react";
 import Box from "@mui/material/Box";
 import { alpha, type SxProps, type Theme } from "@mui/material/styles";
