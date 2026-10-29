@@ -18,8 +18,6 @@ import { metadata as professionalTemplates } from "../features/professional-temp
 import { metadata as privacy } from "../privacy/page";
 import { metadata as terms } from "../terms/page";
 import { metadata as refund } from "../refund/page";
-import { metadata as changelog } from "../changelog/layout";
-import { metadata as roadmap } from "../roadmap/layout";
 import { metadata as invite } from "../invite/layout";
 import { metadata as testAuthBackend } from "../test-auth-backend/layout";
 
@@ -39,8 +37,6 @@ const templatedPages: Record<string, Metadata> = {
   "/privacy": privacy,
   "/terms": terms,
   "/refund": refund,
-  "/changelog": changelog,
-  "/roadmap": roadmap,
 };
 
 const allMetadata: Record<string, Metadata> = { root, ...templatedPages };

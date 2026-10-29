@@ -5,8 +5,6 @@ const publicPaths = [
   "/",
   "/pricing",
   "/features",
-  "/changelog",
-  "/roadmap",
   "/invite",
   "/terms",
   "/privacy",
