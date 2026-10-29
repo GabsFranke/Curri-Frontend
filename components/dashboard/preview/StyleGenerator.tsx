@@ -569,10 +569,16 @@ export class StyleGenerator {
         50% { opacity: 0.45; }
       }
 
-      /* A line Curri is rewriting: Curri's insert colour sweeps across it until the change arrives */
+      /* A line Curri is rewriting: tinted in Curri's insert colour, a soft glint of paper sweeping across it */
       [data-curri-rewriting] {
         border-radius: 2px;
-        background-image: linear-gradient(100deg, transparent 20%, var(--curri-ins-bg) 50%, transparent 80%);
+        background-color: var(--curri-ins-bg);
+        background-image: linear-gradient(
+          100deg,
+          transparent 30%,
+          color-mix(in srgb, var(--curri-paper) 75%, transparent) 50%,
+          transparent 70%
+        );
         background-repeat: no-repeat;
         background-size: 200% 100%;
         animation: curri-rewriting ${SKELETON_PULSE_MS}ms var(--curri-ease) infinite;
@@ -685,7 +691,6 @@ export class StyleGenerator {
         [data-curri-rewriting] {
           animation: none !important;
           background-image: none;
-          background-color: var(--curri-ins-bg);
         }
         .curri-skeleton-ghost {
           display: none;
