@@ -49,7 +49,9 @@ export default function Suggestion({ before, after, reason, onAccept, onUndo, un
     </Button>
   );
   return (
-    <Box>
+    // Relative, so the absolutely positioned screen reader text stays inside this box
+    // instead of stretching whichever scroller is the nearest positioned ancestor.
+    <Box sx={{ position: "relative" }}>
       <Box
         sx={(theme) => ({
           typography: "body2",
