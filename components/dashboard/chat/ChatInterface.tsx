@@ -303,15 +303,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     ]
   );
 
-  // A message requested from elsewhere (Rewrite with Curri on a CV line):
-  // the visible chat sends it once it is idle, with the active context.
-  const pendingMessage = useChatContextStore((state) => state.pendingMessage);
-  useEffect(() => {
-    if (!pendingMessage || !isVisible || !sessionId || streamState !== "idle") return;
-    const text = useChatContextStore.getState().consumePendingMessage();
-    if (text) handleSendMessage(text);
-  }, [pendingMessage, isVisible, sessionId, streamState, handleSendMessage]);
-
   const handleSendFile = useCallback(
     (file: File, messageText: string) => {
       if (!user?.sub || !sessionId) {
@@ -390,7 +381,17 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     streamState === "connecting" ||
     streamState === "streaming" ||
     streamState === "reconnecting";
-  
+
+  // A message requested from elsewhere (Rewrite with Curri on a CV line):
+  // the visible chat sends it once Curri is not busy (idle, or after a
+  // finished or failed run), with the active context.
+  const pendingMessage = useChatContextStore((state) => state.pendingMessage);
+  useEffect(() => {
+    if (!pendingMessage || !isVisible || !sessionId || isAgentProcessing) return;
+    const text = useChatContextStore.getState().consumePendingMessage();
+    if (text) handleSendMessage(text);
+  }, [pendingMessage, isVisible, sessionId, isAgentProcessing, handleSendMessage]);
+
   const isDisconnected = streamState === "disconnected";
   const isReconnecting = streamState === "reconnecting";
   const chatInputDisabled = useMemo(() => {
