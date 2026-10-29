@@ -1,3 +1,4 @@
+import { APP_ROUTE_PREFIXES } from "./appRoutes";
 import { getDefaultTheme, themeRegistry } from "./themes/registry";
 
 /** localStorage key of the persisted UI store (`store/uiStore.ts`). */
@@ -19,9 +20,13 @@ const backgrounds: Record<string, string> = Object.fromEntries(
  * client render use the default theme; ThemeRegistry applies the stored one
  * after mount. When a different theme is stored, this hides the page (in
  * that theme's background) so the default theme never shows in its place.
- * ThemeRegistry shows the page again, or the timeout does.
+ * ThemeRegistry shows the page again, or the timeout does. Public pages
+ * (not an app route, see `isAppRoute`) always use the default theme, so the
+ * script leaves them alone.
  */
-export const themeInitScript = `(function(){try{var b=${JSON.stringify(
+export const themeInitScript = `(function(){try{var a=${JSON.stringify(
+  APP_ROUTE_PREFIXES
+)},p=location.pathname;if(!a.some(function(r){return p===r||p.indexOf(r+"/")===0}))return;var b=${JSON.stringify(
   backgrounds
 )};var s=JSON.parse(localStorage.getItem(${JSON.stringify(
   UI_STORAGE_KEY

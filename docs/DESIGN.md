@@ -45,6 +45,8 @@ Use Typography variants (`h3` for a page title, `h6` for a panel title, `body2` 
 - `theme.tokens.shadow`: `sm` for a card at rest, `md` for menus and popovers, `lg` for floating bars and panels.
 - `theme.tokens.motion`: `fast` 150, `base` 200, `slow` 300 ms, and one `easing`. Anything that moves uses these.
 - Spacing is MUI's 8px `theme.spacing`.
+- `theme.tokens.publicType` (public site only): `hero` for the h1 title, `section` for each section's h2, `lede` for the paragraph under a title.
+- `theme.tokens.paper`: CV paper colours, the same in every theme (`bg`, `ink`, `muted`, `line`, `accent`, `mark`), plus `okBg`/`okInk` for the coverage badge, `tipBg`/`tipInk` for the receipt tip and `rule` for receipt rules.
 
 ## Components
 

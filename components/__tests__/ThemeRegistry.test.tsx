@@ -1,6 +1,7 @@
 /**
  * ThemeRegistry renders the page on the server in the default theme, and
- * applies a stored theme after hydration without a mismatch.
+ * applies a stored theme after hydration without a mismatch, on app routes.
+ * The public site always keeps Curri dark.
  */
 
 import React, { act } from "react";
@@ -12,6 +13,12 @@ import { useUiStore } from "@/store/uiStore";
 import { DEFAULT_THEME_VARIANT, UI_STORAGE_KEY } from "@/styles/themeInitScript";
 
 // The default theme (Curri dark) is a dark one; "light" is a stored non-default theme.
+
+let mockPathname = "/dashboard";
+jest.mock("next/navigation", () => ({ usePathname: () => mockPathname }));
+
+const storeTheme = (theme: string) =>
+  localStorage.setItem(UI_STORAGE_KEY, JSON.stringify({ state: { theme }, version: 0 }));
 
 function Page() {
   const theme = useTheme();
@@ -28,6 +35,7 @@ let root: Root | null = null;
 let container: HTMLElement;
 
 beforeEach(() => {
+  mockPathname = "/dashboard";
   useUiStore.setState({ theme: DEFAULT_THEME_VARIANT });
   localStorage.clear();
   document.documentElement.removeAttribute("style");
@@ -75,6 +83,30 @@ describe("ThemeRegistry", () => {
     expect(container.querySelector("h1")).toHaveAttribute("data-mode", "light");
     expect(useUiStore.getState().theme).toBe("light");
     expect(document.documentElement.style.visibility).toBe("");
+  });
+
+  it.each(["/", "/pricing", "/jobs", "/blog/a-post"])(
+    "keeps Curri dark on the public page %s whatever theme is stored",
+    async (path) => {
+      mockPathname = path;
+      storeTheme("light");
+      const serverHtml = renderToString(app);
+
+      const recoverable = await hydrate(serverHtml);
+
+      expect(recoverable).not.toHaveBeenCalled();
+      expect(container.querySelector("h1")).toHaveAttribute("data-mode", "dark");
+      expect(useUiStore.getState().theme).toBe("light");
+    }
+  );
+
+  it("uses the stored theme on /dev too", async () => {
+    mockPathname = "/dev/ui";
+    storeTheme("light");
+
+    await hydrate(renderToString(app));
+
+    expect(container.querySelector("h1")).toHaveAttribute("data-mode", "light");
   });
 
   it("keeps the default theme when none is stored", async () => {

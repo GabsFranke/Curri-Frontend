@@ -31,6 +31,30 @@ export const createTokens = (mode: PaletteMode) => ({
     body: 'var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", sans-serif',
     mono: 'var(--font-geist-mono), ui-monospace, "SFMono-Regular", Consolas, monospace',
   },
+  /** Public site type sizes: the h1 hero title, each section's h2, and the lede under a title. */
+  publicType: {
+    hero: "clamp(2.5rem, 1.5rem + 3.7vw, 4.3rem)",
+    section: "clamp(1.9rem, 1.35rem + 1.9vw, 2.85rem)",
+    lede: "1.18rem",
+  },
+  /**
+   * CV paper colours, the same in every theme: the page, its ink, muted text,
+   * hairlines, accent and highlighter mark; the coverage badge (ok), the
+   * receipt's tip box and its dashed rules.
+   */
+  paper: {
+    bg: "#fbfaf8",
+    ink: "#1c222b",
+    muted: "#5d6775",
+    line: "#e4e1da",
+    accent: "#9a5600",
+    mark: "#fde3a7",
+    okBg: "#e3f2e6",
+    okInk: "#1a6b30",
+    tipBg: "#fff4dc",
+    tipInk: "#5a3a00",
+    rule: "#c9c3b6",
+  },
 });
 
 export type DesignTokens = ReturnType<typeof createTokens>;
