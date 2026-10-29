@@ -63,7 +63,7 @@ describe("saving a document", () => {
     await saving;
 
     // What was sent is saved; what came after is not.
-    expect((docState().original.preview_content as { summary: string }).summary).toBe("Sent");
+    expect((docState().original as unknown as { preview_content: { summary: string } }).preview_content.summary).toBe("Sent");
     expect(docState().isDirty).toBe(true);
     expect(docState().serverUpdatedAt).toBe("2026-10-29T10:00:01.000Z");
 
@@ -133,7 +133,7 @@ describe("saving a document", () => {
     await save(client);
     expect(client.updateCvContent).toHaveBeenCalledTimes(1);
 
-    store().refreshDocument(CV_ID, { ...cv("Theirs"), updated_at: "2026-10-29T11:00:00.000Z" } as DocumentData);
+    store().refreshDocument(CV_ID, { ...cv("Theirs"), updated_at: "2026-10-29T11:00:00.000Z" } as unknown as DocumentData);
     expect(docState().conflict).toBe(false);
     expect(docState().serverUpdatedAt).toBe("2026-10-29T11:00:00.000Z");
   });

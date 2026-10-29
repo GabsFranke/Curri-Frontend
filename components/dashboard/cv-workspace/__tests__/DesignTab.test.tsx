@@ -183,7 +183,7 @@ describe("DesignTab controls", () => {
   it("shows differing margins as mixed, and sets all four only when the slider moves", () => {
     const uneven = {
       ...STYLES,
-      layout: { ...STYLES.layout, page: { ...STYLES.layout.page, margin_left: "25mm" } },
+      layout: { ...STYLES.layout, page: { ...(STYLES.layout.page as Record<string, unknown>), margin_left: "25mm" } },
     } as unknown as StyleVariables;
     const { onStylesChange, written, rerender } = renderStyles(uneven);
     const margins = () => screen.getByRole("slider", { name: "Page margins" });
@@ -269,7 +269,7 @@ describe("DesignTab controls", () => {
     const { rerender } = renderStyles(STYLES);
     const field = screen.getByDisplayValue("11pt");
 
-    rerender({ ...STYLES, typography: { ...STYLES.typography, font_size: { ...STYLES.typography.font_size, body: "12pt" } } } as StyleVariables);
+    rerender({ ...STYLES, typography: { ...STYLES.typography, font_size: { ...(STYLES.typography.font_size as Record<string, unknown>), body: "12pt" } } } as StyleVariables);
 
     expect(field).toHaveValue("12pt");
   });

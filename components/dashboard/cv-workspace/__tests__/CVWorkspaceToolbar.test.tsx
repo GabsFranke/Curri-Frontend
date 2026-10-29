@@ -14,6 +14,8 @@ jest.mock("@/store/cvPreview/CVPreviewProvider", () => ({
 const props = (keywordCoverage?: CVWorkspaceToolbarProps["keywordCoverage"]): CVWorkspaceToolbarProps => ({
   cvData: { id: "cv-1", cv_name: "Frontend CV", status: "DRAFT" } as unknown as CvWithTemplate,
   onEditModeCancel: jest.fn(),
+  onReload: jest.fn(),
+  onReset: jest.fn(),
   saveStatus: "saved",
   onRetrySave: jest.fn(),
   pendingChanges: 0,
