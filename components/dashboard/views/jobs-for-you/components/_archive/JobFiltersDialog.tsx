@@ -109,7 +109,7 @@ export interface JobFiltersDialogProps {
 export const SHORT_VIEWPORT_QUERY = "(max-height:500px)";
 
 /**
- * Filters dialog modelled on hiring.cafe (D1, D8): a "Search filters" input
+ * The filters dialog the filters panel replaced (D1, D8): a "Search filters" input
  * that narrows the category list, a grouped category nav with value counts
  * (plus "Selected filters", an overview of every value with its own x and a
  * per-category Clear), the chosen category's controls, and a footer with

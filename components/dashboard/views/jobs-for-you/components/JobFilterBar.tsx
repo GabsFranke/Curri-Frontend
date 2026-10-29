@@ -31,8 +31,14 @@ export interface JobFilterBarProps {
    * quick removals build on each other), or every value for "Clear all".
    */
   onFiltersChange: (update: (current: JobSearchFilters) => JobSearchFilters) => void;
-  /** Opens the filters dialog, at a category when a chip label was clicked. */
-  onOpenFilters: (category?: FilterCategoryId) => void;
+  /** Opens the filters panel at a category's group (a chip's label, or Edit in Filters). */
+  onOpenFilters: (category: FilterCategoryId) => void;
+  /** The Filters button: opens or closes the filters panel. */
+  onToggleFilters: () => void;
+  /** The filters panel is open (the Filters button's `aria-expanded`). */
+  filtersOpen: boolean;
+  /** Id of the filters panel (the Filters button's `aria-controls`). */
+  filtersPanelId?: string;
   sort: FeedSort;
   onSortChange: (sort: FeedSort) => void;
   disabled?: boolean;
@@ -41,14 +47,14 @@ export interface JobFilterBarProps {
 
 /**
  * The inbox filter row (D1, B2): "Filters" (with the number of active
- * values), one removable chip per filter field, "Clear all", and the sort
- * menu on the right. A field with one value is today's chip (its label opens
- * the dialog at its category); several values make one chip ("Title not:
- * Senior, Lead +6") whose x removes them all and whose label opens a popover
- * listing each value with its own x, plus "Edit in Filters". A removed value
- * leaves the popover at once, and the popover closes by itself when the last
- * value goes. Focus moves to a neighbouring
- * chip (or Filters) when a chip goes away. From `sm` the chips wrap between
+ * values), which opens and closes the filters panel, one removable chip per
+ * filter field, "Clear all", and the sort menu on the right. A field with one
+ * value is today's chip (its label opens the panel at its group); several
+ * values make one chip ("Title not: Senior, Lead +6") whose x removes them
+ * all and whose label opens a popover listing each value with its own x,
+ * plus "Edit in Filters". A removed value leaves the popover at once, and the
+ * popover closes by itself when the last value goes. Focus moves to a
+ * neighbouring chip (or Filters) when a chip goes away. From `sm` the chips wrap between
  * the two buttons; below it they scroll sideways on their own line, so the
  * page never scrolls horizontally.
  *
@@ -61,6 +67,9 @@ export default function JobFilterBar({
   view,
   onFiltersChange,
   onOpenFilters,
+  onToggleFilters,
+  filtersOpen,
+  filtersPanelId,
   sort,
   onSortChange,
   disabled = false,
@@ -164,12 +173,17 @@ export default function JobFilterBar({
           ref={filtersButtonRef}
           variant="outlined"
           color="inherit"
-          onClick={() => onOpenFilters()}
+          onClick={onToggleFilters}
           disabled={disabled}
           startIcon={<TuneIcon />}
-          aria-haspopup="dialog"
+          aria-expanded={filtersOpen}
+          aria-controls={filtersPanelId}
           aria-label={count > 0 ? `Filters, ${count} active` : "Filters"}
-          sx={toolbarButtonSx}
+          sx={(theme) => ({
+            ...toolbarButtonSx,
+            // Pressed while the panel is open.
+            ...(filtersOpen && { bgcolor: theme.palette.primary.soft, borderColor: theme.palette.primary.line }),
+          })}
         >
           Filters
           {/* Not `endIcon`: its slot forces the icon font size (20px) onto the count. */}

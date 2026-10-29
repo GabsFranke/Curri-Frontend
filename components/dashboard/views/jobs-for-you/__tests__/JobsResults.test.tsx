@@ -223,15 +223,19 @@ describe("JobsResults with a stub data context", () => {
     fireEvent.keyDown(drawer, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Engineer 1" })).not.toBeInTheDocument());
 
-    // The filters dialog: facets, the result count and the salary options carry the search.
+    // The filters panel: the facets and the salary options carry the search, and a change applies to the list.
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
-    const dialog = await screen.findByRole("dialog", { name: /filters/i });
+    const panel = await screen.findByRole("region", { name: "Filters" });
+    expect(screen.getByRole("button", { name: "Filters" })).toHaveAttribute("aria-expanded", "true");
     await waitFor(() => expect(data.getFeedFacets).toHaveBeenCalledWith("all", SEARCH));
-    await waitFor(() =>
-      expect(data.getFeed).toHaveBeenCalledWith(expect.objectContaining({ ...SEARCH, view: "all", limit: 1 }))
-    );
-    fireEvent.click(within(dialog).getByRole("button", { name: /^Salary/ }));
     await waitFor(() => expect(data.getSalaryOptions).toHaveBeenCalledWith(expect.objectContaining({ where: "AR" })));
+    fireEvent.click(within(panel).getByRole("button", { name: "Past week" }));
+    await waitFor(() => expect(mockHistory[mockHistory.length - 1]).toBe("posted=week"));
+    await waitFor(() =>
+      expect(data.getFeed).toHaveBeenCalledWith(expect.objectContaining({ ...SEARCH, view: "all", datePosted: "week" }))
+    );
+    // No count request of its own: the header counts the list.
+    expect(data.getFeed).not.toHaveBeenCalledWith(expect.objectContaining({ limit: 1 }));
 
     expect(calledApi()).toEqual([]);
   });
@@ -244,7 +248,7 @@ describe("JobsResults with a stub data context", () => {
     await screen.findByRole("link", { name: "Engineer 1" });
     expect(data.getFeed).toHaveBeenCalledWith(expect.objectContaining({ ...withSearch({}), remote: "true" }));
     fireEvent.click(screen.getByRole("button", { name: "Filters, 1 active" }));
-    await screen.findByRole("dialog", { name: /filters/i });
+    await screen.findByRole("region", { name: "Filters" });
     await waitFor(() => expect(data.getFeedFacets).toHaveBeenCalledWith("all", { ...SEARCH, remote: "true" }));
   });
 
