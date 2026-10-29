@@ -15,6 +15,9 @@ import { attentionText, needsAttention, type AttentionItem, type AttentionReason
 /** Items shown before "Show all". */
 const SHOWN = 5;
 
+/** The narrowest a row's text gets beside its actions (it truncates); narrower, the actions go under it. */
+export const ROW_TEXT_MIN_WIDTH = 120;
+
 /** The top of the Applications page's two panels: outlined, on the paper. */
 export const panelSx = (theme: Theme) => ({
   minWidth: 0,
@@ -90,8 +93,9 @@ function AttentionRow({
         "&:first-of-type": { borderTop: 0, pt: 0.5 },
       }}
     >
-      <Box id={textId} sx={{ flex: "1 1 200px", minWidth: 0 }}>
-        <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>
+      {/* The text gives way to the actions on its line: each of its lines ends in an ellipsis. */}
+      <Box id={textId} sx={{ flex: `1 1 ${ROW_TEXT_MIN_WIDTH}px`, minWidth: 0 }}>
+        <Typography variant="body2" noWrap>
           <Box component="span" sx={{ fontWeight: 600 }}>
             {application.company_name}
           </Box>
@@ -102,20 +106,19 @@ function AttentionRow({
         <Typography
           variant="caption"
           component="div"
+          noWrap
           sx={(theme) => ({
-            display: "flex",
-            alignItems: "center",
-            gap: 0.625,
             mt: 0.25,
             color: FLAG_COLORS[reason],
-            "& .MuiSvgIcon-root": { fontSize: theme.typography.body2.fontSize },
+            "& .MuiSvgIcon-root": { fontSize: theme.typography.body2.fontSize, verticalAlign: "middle", mr: 0.625 },
           })}
         >
           <FlagIcon aria-hidden />
           {attentionText(item)}
         </Typography>
       </Box>
-      <Box sx={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", flexShrink: 0, ml: "auto", gap: 0.5 }}>
+      {/* Its buttons wrap only on a line of their own too narrow for them (a phone). */}
+      <Box sx={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", ml: "auto", gap: 0.5 }}>
         {reason === "no-reply" ? (
           <>
             {action("Mark rejected", () => {

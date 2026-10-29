@@ -3,7 +3,7 @@ import { fireEvent, render as rtlRender, screen, waitFor, within } from "@testin
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import type { Application } from "@/lib/api/applications";
-import NeedsAttentionCard from "../attention/NeedsAttentionCard";
+import NeedsAttentionCard, { ROW_TEXT_MIN_WIDTH } from "../attention/NeedsAttentionCard";
 
 /** The app theme (its tokens) around every render, as in the app. */
 const appTheme = createAppTheme();
@@ -99,6 +99,33 @@ describe("NeedsAttentionCard", () => {
     expect(within(late).getByRole("button", { name: "Done" })).toBeInTheDocument();
     expect(within(late).getByRole("button", { name: "Open" })).toBeInTheDocument();
     expect(within(itemOf("Linear")).getByText(/^No reply in 30 days$/).querySelector("svg")).toBeInTheDocument();
+  });
+
+  it("keeps a long row's actions on its right, its text ending in an ellipsis, until the text would be under 120px", () => {
+    const long = makeApplication({
+      ...LINEAR,
+      company_name: "Northwind Traders International Holdings",
+      job_title: "Staff Software Engineer, Infrastructure Reliability",
+    });
+    renderCard([long]);
+
+    const row = itemOf("Northwind Traders International Holdings");
+    const name = within(row).getByText("Northwind Traders International Holdings").parentElement as HTMLElement;
+    const flag = within(row).getByText(/^No reply in 30 days$/);
+    for (const line of [name, flag]) {
+      expect(line).toHaveStyle({ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" });
+    }
+    // The text gives way down to its least width; only then the actions take a line of their own.
+    const text = name.parentElement as HTMLElement;
+    expect(ROW_TEXT_MIN_WIDTH).toBe(120);
+    expect(text).toHaveStyle({ flexGrow: "1", flexShrink: "1", flexBasis: `${ROW_TEXT_MIN_WIDTH}px`, minWidth: "0" });
+    const actions = within(row).getByRole("button", { name: "Open" }).parentElement as HTMLElement;
+    expect(text.nextElementSibling).toBe(actions);
+    expect(within(actions).getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "Mark rejected",
+      "Follow up in a week",
+      "Open",
+    ]);
   });
 
   it("lists each application that needs attention with its job title and why, the most urgent first", () => {
