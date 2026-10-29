@@ -55,6 +55,20 @@ describe("getControlType", () => {
     expect(getControlType("body", 1.6, "typography.line_height.body")).toMatchObject({ unit: "", min: 0.8, max: 3, step: 0.05 });
     expect(getControlType("headings", "0.5px", "typography.letter_spacing.headings")).toMatchObject({ min: -2, max: 6, step: 0.1 });
   });
+
+  it.each([
+    ["0.02em", "em", 0.005],
+    ["0.1rem", "rem", 0.005],
+    ["0.5pt", "pt", 0.1],
+    ["0.5px", "px", 0.1],
+  ])("starts a letter spacing of %s on a multiple of its step, so the slider can land on 0", (value, unit, step) => {
+    const config = getControlType("headings", value, "typography.letter_spacing.headings");
+    const steps = config.min! / step;
+
+    expect(config.unit).toBe(unit);
+    expect(config.min).toBeLessThan(0);
+    expect(Math.abs(steps - Math.round(steps))).toBeLessThan(1e-6);
+  });
 });
 
 describe("DynamicStyleControl", () => {
@@ -158,6 +172,24 @@ describe("DynamicStyleControl", () => {
     fireEvent.keyDown(field, { key: "Enter" });
 
     expect(onChange).toHaveBeenLastCalledWith("150ms linear");
+  });
+
+  it("never writes an empty text into a numeric variable", () => {
+    const onChange = jest.fn();
+    render(
+      <ThemeProvider theme={theme}>
+        <DynamicStyleControl label="Body" value={3} config={{ type: "TEXT" }} onChange={onChange} />
+      </ThemeProvider>
+    );
+    const field = screen.getByRole("textbox", { name: "Body" });
+
+    fireEvent.change(field, { target: { value: "  " } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.change(field, { target: { value: "4" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(onChange).toHaveBeenLastCalledWith(4);
   });
 
   it("falls back to the text field for a value that no longer fits its type", () => {

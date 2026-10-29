@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import isEqual from "lodash/isEqual";
 import { mutate } from "swr";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -10,6 +11,7 @@ import Typography from "@mui/material/Typography";
 import SearchIcon from "@mui/icons-material/Search";
 import { InspectorGroup } from "@/components/ui/Inspector";
 import InlineConfirm from "@/components/ui/InlineConfirm";
+import SelectRow from "@/components/ui/SelectRow";
 import SliderRow from "@/components/ui/SliderRow";
 import SwitchRow from "@/components/ui/SwitchRow";
 import type { ColorPreset } from "@/components/ui/ColorPicker";
@@ -20,6 +22,7 @@ import { useDebouncedStyleChange } from "@/components/dashboard/editor/styleUtil
 import { getControlType, humanizeKey, parseUnitValue, type StyleControlConfig } from "@/utils/styleControlUtils";
 import { parseColor, toHex } from "@/utils/color";
 import { getEffectiveStyles } from "@/utils/styleUtils";
+import { AVAILABLE_FONTS } from "@/config/fonts";
 import { useTemplates } from "@/hooks/useTemplates";
 import { useApiClient } from "@/hooks/useApiClient";
 import { useSnackbar } from "@/hooks/useSnackbar";
@@ -79,7 +82,23 @@ const MARGIN_PATHS = ["top", "right", "bottom", "left"].map((side) => `layout.pa
 const EXTRA_TERMS = {
   accent: "colors use the accent for section headings heading color",
   margins: "spacing and layout page all margins",
+  pairing: "typography font family pairing fonts",
 };
+
+/** The fonts that set the body and the headings (and the name, when the template has it). */
+const BODY_FONT_PATHS = ["typography.font_family.body"];
+const HEADING_FONT_PATHS = ["typography.font_family.headings", "typography.font_family.name"];
+
+const font = (label: string) => AVAILABLE_FONTS.find((item) => item.label === label)?.value ?? label;
+
+/** Body and heading fonts that go together, all from the fonts every CV can load. */
+export const FONT_PAIRS = [
+  { id: "serif", label: "Source Serif, Inter headings", body: font("Source Serif Pro"), headings: font("Inter") },
+  { id: "sans", label: "Inter throughout", body: font("Inter"), headings: font("Inter") },
+  { id: "display", label: "Playfair headings, Lato text", body: font("Lato"), headings: font("Playfair Display") },
+  { id: "classic", label: "Merriweather headings, Open Sans text", body: font("Open Sans"), headings: font("Merriweather") },
+  { id: "plex", label: "IBM Plex Serif headings, IBM Plex Sans text", body: font("IBM Plex Sans"), headings: font("IBM Plex Serif") },
+];
 
 /** Accents that read well on paper, offered by every colour's picker. */
 export const ACCENTS: Swatch[] = [
@@ -225,11 +244,20 @@ function SectionBlock({ id, title, children }: { id: string; title: string | nul
   );
 }
 
+/** What goes with a change: whether it makes its own history entry. */
+export interface ChangeOptions {
+  history: boolean;
+}
+
 /** Styling a CV: changes go to its overrides, with the template picker, Save as my template and Reset. */
 interface CvDesignProps {
   cv: CvWithTemplate;
-  /** Applies changes to this CV (style overrides, template). */
-  onChange: (updates: Partial<CvWithTemplate>) => void;
+  /**
+   * Applies changes to this CV (style overrides, template). `history: false`
+   * marks a change that continues a drag whose first step already made the
+   * history entry.
+   */
+  onChange: (updates: Partial<CvWithTemplate>, options?: ChangeOptions) => void;
   /** Saves the CV (after Save as my template switches it to the new template). */
   onSave: () => Promise<void>;
   styles?: never;
@@ -240,8 +268,8 @@ interface CvDesignProps {
 /** Styling a set of styles directly (a template's own): the variables only. */
 interface StylesDesignProps {
   styles: StyleVariables;
-  /** Called with every variable after a change. */
-  onStylesChange: (styles: StyleVariables) => void;
+  /** Called with every variable after a change (`options` as for a CV's `onChange`). */
+  onStylesChange: (styles: StyleVariables, options?: ChangeOptions) => void;
   /** The line on top: what the changes apply to. */
   note: string;
   cv?: never;
@@ -288,13 +316,36 @@ export default function DesignTab(props: DesignTabProps) {
   const base = (cv ? templateStyles : openedStyles) ?? styles;
   // The variables shown: the template's own (a CV's effective styles also hold defaults the template does not use).
   const tree = (cv ? templateStyles : styles) ?? styles;
+  // One history entry per gesture (a drag, a typed value, a choice): the key of the one in progress, null
+  // between gestures. Its first change makes the entry; the rest continue it. Pressing or releasing a key
+  // or the pointer anywhere ends it, so a change still waiting on the short delay after the release joins it.
+  const gestureKey = useRef<string | null>(null);
+  const startsEntry = useRef(false);
+  useEffect(() => {
+    const end = () => {
+      gestureKey.current = null;
+    };
+    const events = ["pointerup", "pointercancel", "keyup"] as const;
+    events.forEach((name) => document.addEventListener(name, end, true));
+    return () => events.forEach((name) => document.removeEventListener(name, end, true));
+  }, []);
   const { debouncedPathUpdate } = useDebouncedStyleChange(
-    (next: Partial<StyleVariables>) =>
-      props.cv ? props.onChange({ style_overrides: next }) : props.onStylesChange(next as StyleVariables),
+    (next: Partial<StyleVariables>) => {
+      const options = { history: startsEntry.current };
+      startsEntry.current = false;
+      if (props.cv) props.onChange({ style_overrides: next }, options);
+      else props.onStylesChange(next as StyleVariables, options);
+    },
     50,
     styles
   );
-  const write = (path: string, value: Primitive) => debouncedPathUpdate(path, value);
+  const write = (path: string, value: Primitive, key = path) => {
+    if (gestureKey.current !== key) {
+      gestureKey.current = key;
+      startsEntry.current = true;
+    }
+    debouncedPathUpdate(path, value);
+  };
 
   const groups = useMemo(() => buildGroups(tree as unknown as Record<string, unknown>, base), [tree, base]);
 
@@ -330,10 +381,29 @@ export default function DesignTab(props: DesignTabProps) {
   }, [base]);
   const allMargins = margins.every((margin) => margin !== null) && marginConfig?.type === "SLIDER_UNIT";
 
+  const bodyFontPaths = BODY_FONT_PATHS.filter((path) => isPrimitive(getAt(tree, path)));
+  const headingFontPaths = HEADING_FONT_PATHS.filter((path) => isPrimitive(getAt(tree, path)));
+  const hasPairing = bodyFontPaths.length > 0 || headingFontPaths.length > 0;
+  const fontsOf = (node: unknown) => ({ body: getAt(node, bodyFontPaths[0] ?? ""), headings: getAt(node, headingFontPaths[0] ?? "") });
+  const fonts = fontsOf(styles);
+  const baseFonts = fontsOf(base);
+  const pairChoice = isEqual(fonts, baseFonts)
+    ? ""
+    : (FONT_PAIRS.find((pair) => pair.body === fonts.body && pair.headings === fonts.headings)?.id ?? "custom");
+  /** A pairing sets the body font and the heading font (the name's too); "" goes back to the template's own. */
+  const choosePairing = (id: string) => {
+    if (id === "custom") return;
+    const chosen = FONT_PAIRS.find((pair) => pair.id === id);
+    const body = chosen?.body ?? baseFonts.body;
+    const headings = chosen?.headings ?? baseFonts.headings;
+    if (isPrimitive(body)) bodyFontPaths.forEach((path) => write(path, body, "fonts"));
+    if (isPrimitive(headings)) headingFontPaths.forEach((path) => write(path, headings, "fonts"));
+  };
+
   const change = (path: string, value: Primitive) => {
     write(path, value);
     // While the headings use the accent, a new accent goes to both.
-    if (path === accentPath && accentHeadings && headingPath) write(headingPath, value);
+    if (path === accentPath && accentHeadings && headingPath) write(headingPath, value, path);
   };
 
   // ---- Presets for every colour: the accents, then the template's own colours ----
@@ -362,19 +432,23 @@ export default function DesignTab(props: DesignTabProps) {
   // ---- Search ----
 
   const search = query.trim().toLowerCase();
-  const matches = (terms: string) => !search || terms.includes(search);
-  /** A group's sections with the fields and extras the search matches, leaving out sections with none. */
-  const shownSections = (group: Group) =>
-    group.sections
+  /** A group's sections with the fields and extras `term` matches, leaving out sections with none. */
+  const sectionsFor = (group: Group, term: string) => {
+    const matches = (terms: string) => !term || terms.includes(term);
+    return group.sections
       .map((section) => ({
         section,
         fields: section.fields.filter((item) => matches(item.terms)),
-        // The accent switch tops the colours' first section; All margins tops the page section.
+        // The font pairing tops the typography's first section, the accent switch the colours' first,
+        // and All margins the page section.
+        fontPairing: group.key === "typography" && section === group.sections[0] && hasPairing && matches(EXTRA_TERMS.pairing),
         accentSwitch:
           group.key === "colors" && section === group.sections[0] && !!accentPath && !!headingPath && matches(EXTRA_TERMS.accent),
         allMargins: group.key === "layout" && section.key === "page" && allMargins && matches(EXTRA_TERMS.margins),
       }))
-      .filter((shown) => shown.fields.length > 0 || shown.accentSwitch || shown.allMargins);
+      .filter((shown) => shown.fields.length > 0 || shown.fontPairing || shown.accentSwitch || shown.allMargins);
+  };
+  const shownSections = (group: Group) => sectionsFor(group, search);
 
   const handleSearch = (text: string) => {
     setQuery(text);
@@ -385,12 +459,8 @@ export default function DesignTab(props: DesignTabProps) {
       return;
     }
     openBeforeSearch.current ??= open;
-    // Open the groups with a match, close the others.
-    setOpen(
-      Object.fromEntries(
-        groups.map((group) => [group.key, group.sections.some((section) => section.fields.some((item) => item.terms.includes(term)))])
-      )
-    );
+    // Open the groups with a match (an extra's too), close the others.
+    setOpen(Object.fromEntries(groups.map((group) => [group.key, sectionsFor(group, term).length > 0])));
   };
 
   const templateName = cv?.template?.name ?? templates.find((item) => item.id === cv?.template_id)?.name ?? "the template";
@@ -454,6 +524,18 @@ export default function DesignTab(props: DesignTabProps) {
     const marginValues = margins.filter((margin) => margin !== null);
     return (
       <SectionBlock key={id} id={id} title={section.title}>
+        {shown.fontPairing && (
+          <SelectRow
+            label="Font pairing"
+            value={pairChoice}
+            options={[
+              { value: "", label: "Template default" },
+              ...FONT_PAIRS.map((pair) => ({ value: pair.id, label: pair.label })),
+              ...(pairChoice === "custom" ? [{ value: "custom", label: "Your own fonts" }] : []),
+            ]}
+            onChange={choosePairing}
+          />
+        )}
         {shown.accentSwitch && (
           <SwitchRow label="Use the accent for section headings" checked={accentHeadings} onChange={setAccentHeadings} />
         )}
@@ -466,7 +548,7 @@ export default function DesignTab(props: DesignTabProps) {
             step={marginConfig.step ?? 1}
             unit={marginValues[0].unit}
             mixed={new Set(marginValues.map((margin) => `${margin.value}${margin.unit}`)).size > 1}
-            onChange={(next) => MARGIN_PATHS.forEach((path) => write(path, `${next}${marginValues[0].unit}`))}
+            onChange={(next) => MARGIN_PATHS.forEach((path) => write(path, `${next}${marginValues[0].unit}`, "margins"))}
           />
         )}
         {fields.map((item) => {
@@ -631,7 +713,10 @@ export default function DesignTab(props: DesignTabProps) {
         <InspectorGroup
           key={group.key || "other"}
           title={group.title}
-          count={sections.reduce((total, shown) => total + shown.fields.length, 0)}
+          count={sections.reduce(
+            (total, shown) => total + shown.fields.length + +shown.fontPairing + +shown.accentSwitch + +shown.allMargins,
+            0
+          )}
           open={!!open[group.key]}
           onToggle={(next) => setOpen((previous) => ({ ...previous, [group.key]: next }))}
         >

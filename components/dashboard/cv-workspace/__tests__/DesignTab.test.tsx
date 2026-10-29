@@ -2,7 +2,7 @@ import React from "react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
-import DesignTab from "../DesignTab";
+import DesignTab, { FONT_PAIRS } from "../DesignTab";
 import type { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import type { StyleVariables } from "@/types/style.types";
 
@@ -99,9 +99,9 @@ describe("DesignTab groups", () => {
 
     expect(screen.getByText(NOTE)).toBeInTheDocument();
     expect(groupTitles()).toEqual(["Typography", "Colors", "Spacing and layout"]);
-    expect(within(group("Typography")).getByText("8", { selector: "summary > span" })).toBeInTheDocument();
-    expect(within(group("Colors")).getByText("4", { selector: "summary > span" })).toBeInTheDocument();
-    expect(within(group("Spacing and layout")).getByText("6", { selector: "summary > span" })).toBeInTheDocument();
+    expect(within(group("Typography")).getByText("9", { selector: "summary > span" })).toBeInTheDocument();
+    expect(within(group("Colors")).getByText("5", { selector: "summary > span" })).toBeInTheDocument();
+    expect(within(group("Spacing and layout")).getByText("7", { selector: "summary > span" })).toBeInTheDocument();
     // Typography and Colors open, the rest closed.
     expect(group("Typography")).toHaveAttribute("open");
     expect(group("Colors")).toHaveAttribute("open");
@@ -276,7 +276,140 @@ describe("DesignTab writes", () => {
   });
 });
 
+describe("DesignTab gestures", () => {
+  const dragPageTitle = (value: number) => fireEvent.change(within(section("Font size")).getByRole("slider", { name: "Page title" }), { target: { value } });
+  const histories = (mock: jest.Mock) => mock.mock.calls.map((call) => call[1]?.history);
+
+  it("makes one history entry per drag: the first step has it, the rest continue it, and the next drag has its own", () => {
+    const { onStylesChange, written } = renderStyles(STYLES);
+
+    for (const value of [26, 28, 30]) {
+      dragPageTitle(value);
+      written();
+    }
+    expect(histories(onStylesChange)).toEqual([true, false, false]);
+
+    fireEvent.pointerUp(document);
+    dragPageTitle(32);
+    written();
+    dragPageTitle(34);
+    written();
+    expect(histories(onStylesChange)).toEqual([true, false, false, true, false]);
+  });
+
+  it("keeps a last step that reaches the tab after the pointer went up in the drag's entry", () => {
+    const { onStylesChange, written } = renderStyles(STYLES);
+
+    dragPageTitle(26);
+    dragPageTitle(28);
+    fireEvent.pointerUp(document);
+    written();
+
+    expect(onStylesChange).toHaveBeenCalledTimes(1);
+    expect(histories(onStylesChange)).toEqual([true]);
+  });
+
+  it("starts an entry for each key press, and when another control takes over", () => {
+    const { onStylesChange, written } = renderStyles(STYLES);
+
+    dragPageTitle(26);
+    written();
+    fireEvent.change(within(section("Font size")).getByRole("slider", { name: "Body" }), { target: { value: 12 } });
+    written();
+    fireEvent.keyUp(document);
+    fireEvent.change(within(section("Font size")).getByRole("slider", { name: "Body" }), { target: { value: 13 } });
+    written();
+
+    expect(histories(onStylesChange)).toEqual([true, true, true]);
+  });
+
+  it("writes nothing for a value that is already there, even after a drag that came back to it", () => {
+    const { onStylesChange } = renderStyles(STYLES);
+
+    dragPageTitle(30);
+    dragPageTitle(24);
+    act(() => {
+      jest.advanceTimersByTime(60);
+    });
+
+    expect(onStylesChange).not.toHaveBeenCalled();
+
+    // The entry the skipped drag would have made goes to the next real change.
+    dragPageTitle(30);
+    act(() => {
+      jest.advanceTimersByTime(60);
+    });
+    expect(histories(onStylesChange)).toEqual([true]);
+  });
+});
+
+describe("DesignTab font pairing", () => {
+  const inter = FONT_PAIRS.find((pair) => pair.id === "sans")!;
+  const choosePairing = (name: string) => {
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: /^Font pairing/ }));
+    fireEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name }));
+  };
+
+  it("tops Typography, sets both fonts (and the name's) in one step and goes back to the template's", () => {
+    const { written, rerender } = renderStyles({
+      ...STYLES,
+      typography: { ...STYLES.typography, font_family: { body: "'Lato', sans-serif", headings: "'Lato', sans-serif", name: "'Lato', sans-serif" } },
+    } as unknown as StyleVariables);
+
+    expect(within(section("Font family")).getAllByRole("combobox")[0]).toHaveAccessibleName(/^Font pairing/);
+    expect(screen.getByRole("combobox", { name: /^Font pairing/ })).toHaveTextContent("Template default");
+    choosePairing("Inter throughout");
+    const styles = written();
+    expect(at(styles, "typography.font_family.body")).toBe(inter.body);
+    expect(at(styles, "typography.font_family.headings")).toBe(inter.headings);
+    expect(at(styles, "typography.font_family.name")).toBe(inter.headings);
+
+    rerender(styles);
+    expect(screen.getByRole("combobox", { name: /^Font pairing/ })).toHaveTextContent("Inter throughout");
+    choosePairing("Template default");
+    const back = written();
+    expect(at(back, "typography.font_family.body")).toBe("'Lato', sans-serif");
+    expect(at(back, "typography.font_family.name")).toBe("'Lato', sans-serif");
+  });
+
+  it("shows Template default for untouched fonts, even when the template's own are a pairing", () => {
+    renderStyles({
+      ...STYLES,
+      typography: { ...STYLES.typography, font_family: { body: inter.body, headings: inter.headings } },
+    } as unknown as StyleVariables);
+
+    expect(screen.getByRole("combobox", { name: /^Font pairing/ })).toHaveTextContent("Template default");
+  });
+
+  it("is left out of a template with no body or heading font", () => {
+    renderStyles({ typography: { font_size: { body: "11pt" } } } as unknown as StyleVariables);
+
+    expect(screen.queryByRole("combobox", { name: /^Font pairing/ })).not.toBeInTheDocument();
+  });
+});
+
 describe("DesignTab search", () => {
+  it("opens and counts the group of an extra that is all the search matches", () => {
+    renderStyles(STYLES);
+    expect(group("Spacing and layout")).not.toHaveAttribute("open");
+
+    search("all margins");
+
+    expect(groupTitles()).toEqual(["Spacing and layout"]);
+    expect(group("Spacing and layout")).toHaveAttribute("open");
+    expect(within(group("Spacing and layout")).getByText("1", { selector: "summary > span" })).toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: "All margins" })).toBeInTheDocument();
+
+    search("section headings");
+    expect(groupTitles()).toEqual(["Colors"]);
+    expect(group("Colors")).toHaveAttribute("open");
+    expect(screen.getByRole("switch", { name: "Use the accent for section headings" })).toBeInTheDocument();
+
+    search("pairing");
+    expect(groupTitles()).toEqual(["Typography"]);
+    expect(group("Typography")).toHaveAttribute("open");
+  });
+
   it("filters controls across groups, opens the groups that match and closes the rest", () => {
     renderStyles(STYLES);
 

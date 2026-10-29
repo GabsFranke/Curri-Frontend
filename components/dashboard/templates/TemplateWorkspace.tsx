@@ -256,8 +256,8 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
     else if (!copyingRef.current && template) void makeCopy(template);
   };
 
-  const handleStylesChange = (styles: StyleVariables) => {
-    useDocumentEditingStore.getState().updateDocument(docId, { style_variables: styles });
+  const handleStylesChange = (styles: StyleVariables, options?: { history: boolean }) => {
+    useDocumentEditingStore.getState().updateDocument(docId, { style_variables: styles }, options);
     queueStyles(styles);
   };
 

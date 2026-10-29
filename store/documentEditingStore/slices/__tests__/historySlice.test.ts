@@ -264,6 +264,27 @@ describe("History Slice with Inline Edit Integration", () => {
     });
   });
 
+  describe("Updates that continue a gesture", () => {
+    it("update the document without a history entry of their own, so one undo goes back before the gesture", () => {
+      const { updateDocument, undo } = store.getState();
+      const summary = (text: string) => ({
+        preview_content: { ...mockDocumentData.preview_content, summary: text },
+      });
+
+      updateDocument(docId, summary("Step 1"));
+      updateDocument(docId, summary("Step 2"), { history: false });
+      updateDocument(docId, summary("Step 3"), { history: false });
+
+      let docState = getCvDocumentState(store, docId);
+      expect(docState?.current.preview_content?.summary).toBe("Step 3");
+      expect(docState?.history.past).toHaveLength(1);
+
+      undo(docId);
+      docState = getCvDocumentState(store, docId);
+      expect(docState?.current.preview_content?.summary).toBe("Original summary");
+    });
+  });
+
   describe("Style revision", () => {
     const revision = () => getCvDocumentState(store, docId)?.styleRevision ?? 0;
     const blue = { colors: { primary: "#1d4ed8" } };

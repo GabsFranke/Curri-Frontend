@@ -72,7 +72,8 @@ function TextRow({ label, value, onChange }: { label: string; value: Primitive; 
     if (draft === null) return;
     setDraft(null);
     const text = draft.trim();
-    if (text === String(value)) return;
+    // A number's field never empties it: "" would write a blank into a numeric variable.
+    if (text === String(value) || (typeof value === "number" && text === "")) return;
     onChange(typeof value === "number" && text !== "" && !Number.isNaN(Number(text)) ? Number(text) : text);
   };
   return (

@@ -126,10 +126,20 @@ export interface ManagementSlice {
   cleanupDocument: (docId: DocumentId) => void;
 }
 
+export interface UpdateDocumentOptions {
+  /**
+   * False when the change continues one an earlier call already put in the
+   * history (a slider drag, after its first step): the document updates, and
+   * undo still goes back to before the gesture in one step. Defaults to true.
+   */
+  history?: boolean;
+}
+
 export interface DocumentStateSlice {
   updateDocument: <T>(
     docId: DocumentId,
-    updates: Partial<DocumentData<T>>
+    updates: Partial<DocumentData<T>>,
+    options?: UpdateDocumentOptions
   ) => void;
   bumpStyleRevision: (docId: DocumentId) => void;
 }
