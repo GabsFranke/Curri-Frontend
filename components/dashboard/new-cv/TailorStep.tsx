@@ -117,8 +117,10 @@ export default function TailorStep({ item }: TailorStepProps) {
   const cvId = cvChoice ?? getPreferredCvId(cvs, item);
   const cvList = cvs ?? [];
 
-  const canSubmit =
-    !submitting && !navigating && (tailored !== null || (mode === "new" ? templateId !== "" : cvId !== ""));
+  // Something to tailor with: the CV already written, or the chosen template or CV.
+  const ready = tailored !== null || (mode === "new" ? templateId !== "" : cvId !== "");
+  const busy = submitting || navigating;
+  const canSubmit = !busy && ready;
 
   const startAiTailoring = (result: TailorCvResponse) => {
     const { jobTitle, companyName, jobDescription, jobPostUrl } = result.job;
@@ -371,9 +373,11 @@ export default function TailorStep({ item }: TailorStepProps) {
         <Button
           variant="contained"
           onClick={() => void handleSubmit()}
-          disabled={!canSubmit}
+          disabled={!ready}
+          // Not disabled while it runs, so focus stays on it; handleSubmit ignores a second press.
+          aria-disabled={busy || undefined}
           startIcon={
-            submitting || navigating ? (
+            busy ? (
               <CircularProgress size={18} color="inherit" />
             ) : (
               <AutoAwesomeOutlinedIcon fontSize="small" />

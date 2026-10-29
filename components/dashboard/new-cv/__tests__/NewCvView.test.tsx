@@ -634,7 +634,7 @@ describe("NewCvView: tailor", () => {
     fireEvent.click(tailorButton());
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/cv-1"));
 
-    await waitFor(() => expect(tailorButton()).toBeDisabled());
+    await waitFor(() => expect(tailorButton()).toHaveAttribute("aria-disabled", "true"));
     expect(screen.queryByText(/the AI assistant did not start/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Open CV" })).not.toBeInTheDocument();
     expect(instructionsField()).toBeDisabled();
@@ -644,6 +644,20 @@ describe("NewCvView: tailor", () => {
     expect(mockTailorPosting).toHaveBeenCalledTimes(1);
     expect(mockCreateSession).toHaveBeenCalledTimes(1);
     expect(mockPush).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps Tailor CV focusable while it runs, so focus stays on it; a second press sends nothing", async () => {
+    mockTailorPosting.mockReturnValue(new Promise(() => undefined));
+    await renderScoredJob();
+
+    tailorButton().focus();
+    fireEvent.click(tailorButton());
+
+    await waitFor(() => expect(tailorButton()).toHaveAttribute("aria-disabled", "true"));
+    expect(tailorButton()).toBeEnabled();
+    expect(tailorButton()).toHaveFocus();
+    fireEvent.click(tailorButton());
+    expect(mockTailorPosting).toHaveBeenCalledTimes(1);
   });
 
   it("sends the user's instructions for the AI in the chat's first message", async () => {
