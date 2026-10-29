@@ -236,46 +236,6 @@ export interface CVEditorPanelProps {
   className?: string;
 }
 
-/**
- * Props for enhanced CVTemplatesPanel component
- */
-export interface CVTemplatesPanelProps {
-  /** Available templates */
-  templates: Template[];
-  /** Template styles */
-  styles: TemplateStyle[];
-  /** Currently selected template ID */
-  selectedTemplateId?: string;
-  /** Current CV being edited (for compatibility checking) */
-  currentCV?: CVMetadata;
-  /** Whether templates are being loaded */
-  loading?: boolean;
-  /** Error message if any */
-  error?: string;
-  /** Search query for filtering */
-  searchQuery?: string;
-  /** Selected style for filtering */
-  selectedStyle?: string;
-  /** Sort option */
-  sortBy?: "name" | "created_at" | "updated_at";
-  /** Sort direction */
-  sortDirection?: "asc" | "desc";
-  /** Callback when template is selected */
-  onTemplateSelect: (template: Template) => void;
-  /** Callback when template should be previewed */
-  onTemplatePreview: (template: Template) => void;
-  /** Callback when search query changes */
-  onSearchChange: (query: string) => void;
-  /** Callback when style filter changes */
-  onStyleChange: (styleId: string | undefined) => void;
-  /** Callback when sort option changes */
-  onSortChange: (sortBy: string, direction: "asc" | "desc") => void;
-  /** Whether to show compatibility indicators */
-  showCompatibility?: boolean;
-  /** Custom CSS class */
-  className?: string;
-}
-
 // ==================== TEMPLATE BROWSER PROPS ====================
 
 /**

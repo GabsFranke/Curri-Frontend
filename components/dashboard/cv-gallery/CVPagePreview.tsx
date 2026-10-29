@@ -31,7 +31,7 @@ interface CVPagePreviewProps {
  * crops the page to its top, where the name and headline are.
  */
 const CVPagePreview: React.FC<CVPagePreviewProps> = ({ cv, size = "tile", className, sx }) => {
-  // The list's signed URL, else the CV's own request (as CVCard does).
+  // The list's signed URL, else the CV's own request.
   const { thumbnailUrl: hookThumbnailUrl } = useCvThumbnail(
     !cv.thumbnailUrl && cv.thumbnail_storage_location_key ? cv.id : null
   );

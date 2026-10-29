@@ -84,8 +84,6 @@ export interface EditorUIState {
   expandedSections: string[];
   /** Whether sidebar panels are collapsed */
   sidebarCollapsed: boolean;
-  /** Active panel ID */
-  activePanel: string | null;
   /** Global loading state */
   globalLoading: boolean;
   /** Global error state */
@@ -220,8 +218,6 @@ export interface UIActions {
   toggleSection: (sectionId: string) => void;
   /** Toggle sidebar collapse */
   toggleSidebar: () => void;
-  /** Set active panel */
-  setActivePanel: (panelId: string | null) => void;
   /** Set global loading state */
   setGlobalLoading: (loading: boolean) => void;
   /** Set global error */

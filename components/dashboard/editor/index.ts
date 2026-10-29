@@ -2,9 +2,6 @@
  * Export all editor components for easy importing
  */
 
-// Core StyleEditor components
-export { StyleEditor } from "./StyleEditor";
-
 // Utility functions and hooks
 export * from "./styleUtils";
 

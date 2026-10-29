@@ -60,7 +60,6 @@ export type {
   // Panel component props
   TemplateEditorPanelProps,
   CVEditorPanelProps,
-  CVTemplatesPanelProps,
 
   // Browser and gallery props
   TemplateBrowserProps,
