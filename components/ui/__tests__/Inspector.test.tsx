@@ -57,4 +57,28 @@ describe("InspectorGroup", () => {
     expect(typography).not.toHaveAttribute("open");
     expect(template).toHaveAttribute("open");
   });
+
+  it("opens and closes from outside, and reports the user's toggle", () => {
+    const onToggle = jest.fn();
+    const view = renderUi(
+      <InspectorGroup title="Colors" open={false} onToggle={onToggle}>
+        <span>Accent</span>
+      </InspectorGroup>
+    );
+    const details = screen.getByText("Colors").closest("details")!;
+    expect(details).not.toHaveAttribute("open");
+
+    view.rerender(
+      <ThemeProvider theme={createAppTheme()}>
+        <InspectorGroup title="Colors" open onToggle={onToggle}>
+          <span>Accent</span>
+        </InspectorGroup>
+      </ThemeProvider>
+    );
+    expect(details).toHaveAttribute("open");
+
+    details.open = false;
+    fireEvent(details, new Event("toggle"));
+    expect(onToggle).toHaveBeenLastCalledWith(false);
+  });
 });

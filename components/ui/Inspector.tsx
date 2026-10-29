@@ -62,15 +62,23 @@ export interface InspectorGroupProps {
   /** Shown on the right of the title, e.g. how many variables the group holds. */
   count?: number;
   defaultOpen?: boolean;
+  /** Opens or closes it from outside (a search opening the groups it matches); pass `onToggle` with it. */
+  open?: boolean;
+  /** Called with the new state when the user opens or closes it. */
+  onToggle?: (open: boolean) => void;
   children: ReactNode;
 }
 
 /** A collapsible group in the inspector body, with an optional count. */
-export function InspectorGroup({ title, count, defaultOpen = false, children }: InspectorGroupProps) {
+export function InspectorGroup({ title, count, defaultOpen = false, open, onToggle, children }: InspectorGroupProps) {
   return (
     <Box
       component="details"
-      open={defaultOpen}
+      open={open ?? defaultOpen}
+      onToggle={(event) => {
+        const next = (event.currentTarget as HTMLDetailsElement).open;
+        if (next !== open) onToggle?.(next);
+      }}
       sx={(theme) => ({
         borderRadius: `${theme.tokens.radius.lg - 2}px`,
         border: 1,

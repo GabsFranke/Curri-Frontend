@@ -1,7 +1,8 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
+import SelectRow from "../SelectRow";
 import SliderRow from "../SliderRow";
 import SwatchPicker from "../SwatchPicker";
 import SwitchRow from "../SwitchRow";
@@ -10,41 +11,134 @@ const theme = createAppTheme();
 const wrap = (node: React.ReactNode) => <ThemeProvider theme={theme}>{node}</ThemeProvider>;
 
 describe("SliderRow", () => {
-  it("shows its value with the unit and reports each change", () => {
+  const field = (name: string) => screen.getByRole("spinbutton", { name });
+
+  it("shows its value in a field with the unit and reports each slider change", () => {
     const onChange = jest.fn();
     render(wrap(<SliderRow label="Body size" value={11} min={8} max={14} step={0.5} unit="pt" onChange={onChange} />));
     const slider = screen.getByRole("slider", { name: "Body size" });
 
-    expect(screen.getByText("11 pt")).toBeInTheDocument();
+    expect(field("Body size")).toHaveValue("11");
+    expect(screen.getByText("pt")).toBeInTheDocument();
     expect(slider).toHaveAttribute("aria-valuetext", "11 pt");
 
     fireEvent.change(slider, { target: { value: 12.5 } });
     expect(onChange).toHaveBeenLastCalledWith(12.5);
     // The dragged value shows before the change comes back.
-    expect(screen.getByText("12.5 pt")).toBeInTheDocument();
+    expect(field("Body size")).toHaveValue("12.5");
+  });
+
+  it("applies a typed value on Enter or blur, past the slider's ends too, and Escape puts it back", () => {
+    const onChange = jest.fn();
+    render(wrap(<SliderRow label="Body size" value={11} min={8} max={14} step={0.5} unit="pt" onChange={onChange} />));
+    const input = field("Body size");
+
+    fireEvent.change(input, { target: { value: "13" } });
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onChange).toHaveBeenLastCalledWith(13);
+
+    fireEvent.change(input, { target: { value: "20" } });
+    fireEvent.blur(input);
+    expect(onChange).toHaveBeenLastCalledWith(20);
+
+    fireEvent.change(input, { target: { value: "9" } });
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(input).toHaveValue("20");
+    fireEvent.blur(input);
+    expect(onChange).toHaveBeenCalledTimes(2);
+  });
+
+  it("ignores text that is not a number, and a blur with no change", () => {
+    const onChange = jest.fn();
+    render(wrap(<SliderRow label="Body size" value={11} min={8} max={14} step={0.5} unit="pt" onChange={onChange} />));
+    const input = field("Body size");
+
+    fireEvent.focus(input);
+    fireEvent.blur(input);
+    fireEvent.change(input, { target: { value: "big" } });
+    fireEvent.blur(input);
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(input).toHaveValue("11");
+  });
+
+  it("steps with the arrow keys, ten steps with Shift", () => {
+    const onChange = jest.fn();
+    render(wrap(<SliderRow label="Body size" value={11} min={8} max={14} step={0.5} unit="pt" onChange={onChange} />));
+
+    fireEvent.keyDown(field("Body size"), { key: "ArrowUp" });
+    expect(onChange).toHaveBeenLastCalledWith(11.5);
+    fireEvent.keyDown(field("Body size"), { key: "ArrowDown", shiftKey: true });
+    expect(onChange).toHaveBeenLastCalledWith(6.5);
   });
 
   it("shows a value that comes from elsewhere (an undo), with fixed decimals when asked", () => {
     const view = render(wrap(<SliderRow label="Line height" value={1.5} min={1} max={2} step={0.05} decimals={2} onChange={jest.fn()} />));
-    expect(screen.getByText("1.50")).toBeInTheDocument();
+    expect(field("Line height")).toHaveValue("1.50");
 
     fireEvent.change(screen.getByRole("slider", { name: "Line height" }), { target: { value: 1.6 } });
     view.rerender(wrap(<SliderRow label="Line height" value={1.4} min={1} max={2} step={0.05} decimals={2} onChange={jest.fn()} />));
 
-    expect(screen.getByText("1.40")).toBeInTheDocument();
+    expect(field("Line height")).toHaveValue("1.40");
   });
 
-  it("reads Mixed for values that differ until it is moved", () => {
+  it("reads Mixed for values that differ until it is set", () => {
     const onChange = jest.fn();
-    render(wrap(<SliderRow label="Page margins" value={15} min={0} max={30} step={1} unit="mm" mixed onChange={onChange} />));
-    const slider = screen.getByRole("slider", { name: "Page margins" });
+    render(wrap(<SliderRow label="All margins" value={15} min={0} max={30} step={1} unit="mm" mixed onChange={onChange} />));
+    const slider = screen.getByRole("slider", { name: "All margins" });
 
-    expect(screen.getByText("Mixed")).toBeInTheDocument();
+    expect(field("All margins")).toHaveValue("");
+    expect(field("All margins")).toHaveAttribute("placeholder", "Mixed");
     expect(slider).toHaveAttribute("aria-valuetext", "Mixed");
 
     fireEvent.change(slider, { target: { value: 20 } });
     expect(onChange).toHaveBeenLastCalledWith(20);
     expect(slider).toHaveAttribute("aria-valuetext", "20 mm");
+  });
+});
+
+describe("SelectRow", () => {
+  const options = [
+    { value: "400", label: "Regular", hint: "400", fontWeight: 400 },
+    { value: "700", label: "Bold", hint: "700", fontWeight: 700 },
+  ];
+
+  it("shows the chosen option and reports another", () => {
+    const onChange = jest.fn();
+    render(wrap(<SelectRow label="Headings" options={options} value="700" onChange={onChange} />));
+    const select = screen.getByRole("combobox", { name: /^Headings/ });
+
+    expect(select).toHaveTextContent("Bold");
+    fireEvent.mouseDown(select);
+    const listbox = screen.getByRole("listbox");
+    expect(within(listbox).getByRole("option", { name: /Regular/ })).toHaveTextContent("400");
+    fireEvent.click(within(listbox).getByRole("option", { name: /Regular/ }));
+
+    expect(onChange).toHaveBeenCalledWith("400");
+  });
+
+  it("puts options under their group headings, and reads Choose for a value it does not offer", () => {
+    render(
+      wrap(
+        <SelectRow
+          label="Body"
+          value="nothing"
+          onChange={jest.fn()}
+          options={[
+            { value: "a", label: "Inter", group: "Web fonts" },
+            { value: "b", label: "Arial", group: "System fonts" },
+          ]}
+        />
+      )
+    );
+    const select = screen.getByRole("combobox", { name: /^Body/ });
+
+    expect(select).toHaveTextContent("Choose");
+    fireEvent.mouseDown(select);
+    const listbox = screen.getByRole("listbox");
+    expect(within(listbox).getByText("Web fonts")).toBeInTheDocument();
+    expect(within(listbox).getByText("System fonts")).toBeInTheDocument();
   });
 });
 

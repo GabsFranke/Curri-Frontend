@@ -59,7 +59,7 @@ Use Typography variants (`h3` for a page title, `h6` for a panel title, `body2` 
 | `EntityCard` | A CV, template or other entity in a grid: thumbnail, title, meta, tags, actions, menu, optional selection, and an optional `href` that makes the thumbnail and title links (a new tab works) |
 | `EntityMenu` | The menu on every entity: its actions, then Delete with an inline confirm |
 | `AddToChatButton` | The Add to chat icon button; takes a `ChatContextInput` (cv, job, template, profile) |
-| `Inspector`, `InspectorGroup` | The side panel of a workspace: tabs, a scrolling body, collapsible groups with a count |
+| `Inspector`, `InspectorGroup` | The side panel of a workspace: tabs, a scrolling body, collapsible groups with a count; pass `open` and `onToggle` to open groups from outside (a search opening the groups it matches) |
 | `InlineEditable` | Any text the user can change in place |
 | `Suggestion` | A change Curri proposes, shown as a tracked change with Accept and Undo |
 | `MatchRing` | A job's match score: Strong match from 75, Good match from 55, Stretch below |
@@ -68,8 +68,11 @@ Use Typography variants (`h3` for a page title, `h6` for a panel title, `body2` 
 | `EmptyState` | A list or panel with nothing in it: icon, title, one sentence, one action |
 | `SettingsSection`, `SettingRow` | A panel of the Settings and Billing pages (title, one sentence, its controls) and one setting inside it, its control on the right |
 | `InlineConfirm` | A confirm in place of a dialog, under the control that opened it: focuses its first field or action, closes on Escape, puts focus back on that control and announces changes politely |
-| `SliderRow` | A number set with a slider in a panel: its label, the value in mono with its unit (shown while dragging too), the slider under them; `mixed` reads "Mixed" while it stands for values that differ (the four page margins) |
-| `SwatchPicker` | One colour out of a few: round swatches as a radio group (arrow keys move the choice), the chosen one ringed in `primary.main` |
+| `SliderRow` | A number set with a slider in a panel: its label, a mono number field with the unit (typed values apply on Enter or blur, past the slider's ends too; arrow keys step it, Shift for ten steps; shown while dragging too), the slider under them; `mixed` reads "Mixed" while it stands for values that differ (the four page margins) |
+| `SelectRow` | One choice out of a list in a panel: its label, a compact select on the right; options can show in their own face or weight, with a mono hint, under group headings (named font weights, CSS keywords) |
+| `FontPicker` | A font out of the fonts a CV can use (`AVAILABLE_FONTS`), each in its own face, web fonts then system fonts; a font not on the list shows first as the one in use. Loads the web fonts' faces once per page |
+| `ColorPicker` | A colour in a panel: its label, a swatch with its hex. The swatch opens a popover: saturation and brightness in one area (drag, or arrow keys with Shift for big steps), a hue slider, a hex field (Enter or blur) and preset swatch groups. Writes hex |
+| `SwatchPicker` | One colour out of a few: round swatches as a radio group (arrow keys move the choice), the chosen one ringed in `primary.main`; the presets inside `ColorPicker` |
 | `SwitchRow` | A setting that is on or off inside a panel or inspector group: its label on the left, the switch on the right |
 
 ### Public site

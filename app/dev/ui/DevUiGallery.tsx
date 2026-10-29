@@ -24,6 +24,9 @@ import PageHeader from "@/components/ui/PageHeader";
 import RequirementChip, { type RequirementStatus } from "@/components/ui/RequirementChip";
 import SettingsSection, { SettingRow } from "@/components/ui/SettingsSection";
 import SliderRow from "@/components/ui/SliderRow";
+import ColorPicker from "@/components/ui/ColorPicker";
+import FontPicker from "@/components/ui/FontPicker";
+import SelectRow from "@/components/ui/SelectRow";
 import StatusDot, { type EntityStatus } from "@/components/ui/StatusDot";
 import Suggestion from "@/components/ui/Suggestion";
 import SwatchPicker from "@/components/ui/SwatchPicker";
@@ -154,26 +157,43 @@ function CvCard({ cv, selected, onSelectedChange }: { cv: SampleCv; selected?: b
   );
 }
 
-/** The controls of an inspector group: a slider with its value, swatches and a switch. */
+const SAMPLE_ACCENTS = [
+  { value: "#5d6775", name: "Slate" },
+  { value: "#1f3a5f", name: "Navy" },
+  { value: "#0f6e6e", name: "Teal" },
+  { value: "#9b1c1c", name: "Crimson" },
+];
+
+/** The controls of an inspector group, as the Design tab uses them: a slider with its field, a colour, a font, a weight, swatches and a switch. */
 function ControlRowsSample() {
   const [size, setSize] = useState(11);
   const [accent, setAccent] = useState("#1f3a5f");
+  const [font, setFont] = useState("'Lato', sans-serif");
+  const [weight, setWeight] = useState("600");
   const [breaks, setBreaks] = useState(false);
   return (
     <Box sx={{ maxWidth: 320 }}>
-      <InspectorGroup title="Typography and colors" count={3} defaultOpen>
-        <SliderRow label="Body size" value={size} min={8} max={14} step={0.5} unit="pt" onChange={setSize} />
-        <SwatchPicker
+      <InspectorGroup title="Typography and colors" count={6} defaultOpen>
+        <FontPicker label="Body" value={font} onChange={setFont} />
+        <SliderRow label="Body size" value={size} min={6} max={48} step={0.5} unit="pt" onChange={setSize} />
+        <SelectRow
+          label="Headings weight"
+          value={weight}
+          onChange={setWeight}
+          options={["400", "600", "700"].map((value, index) => ({
+            value,
+            label: ["Regular", "Semibold", "Bold"][index],
+            hint: value,
+            fontWeight: Number(value),
+          }))}
+        />
+        <ColorPicker
           label="Accent"
-          swatches={[
-            { value: "#5d6775", name: "Slate" },
-            { value: "#1f3a5f", name: "Navy" },
-            { value: "#0f6e6e", name: "Teal" },
-            { value: "#9b1c1c", name: "Crimson" },
-          ]}
           value={accent}
           onChange={setAccent}
+          presets={[{ label: "Accents", swatches: SAMPLE_ACCENTS }]}
         />
+        <SwatchPicker label="Accent swatches" swatches={SAMPLE_ACCENTS} value={accent} onChange={setAccent} />
         <SwitchRow label="Let entries break across pages" checked={breaks} onChange={setBreaks} />
       </InspectorGroup>
     </Box>
@@ -401,7 +421,7 @@ export default function DevUiGallery() {
         <SettingsSample />
       </Section>
 
-      <Section title="SliderRow, SwatchPicker, SwitchRow">
+      <Section title="SliderRow, SelectRow, FontPicker, ColorPicker, SwatchPicker, SwitchRow">
         <ControlRowsSample />
       </Section>
 

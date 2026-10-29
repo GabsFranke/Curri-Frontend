@@ -33,7 +33,7 @@ describe("DevUiGallery", () => {
     );
 
     expect(screen.getByRole("heading", { level: 1, name: "Curri UI" })).toBeInTheDocument();
-    for (const section of ["Tokens", "PageHeader", "Toolbar", "EmptyState", "SettingsSection, SettingRow, InlineConfirm", "SliderRow, SwatchPicker, SwitchRow", "CollectionLayout", "WorkspaceLayout and Inspector", "DocumentLayout", "FlowLayout"]) {
+    for (const section of ["Tokens", "PageHeader", "Toolbar", "EmptyState", "SettingsSection, SettingRow, InlineConfirm", "SliderRow, SelectRow, FontPicker, ColorPicker, SwatchPicker, SwitchRow", "CollectionLayout", "WorkspaceLayout and Inspector", "DocumentLayout", "FlowLayout"]) {
       expect(screen.getByRole("heading", { name: section })).toBeInTheDocument();
     }
     expect(screen.getAllByRole("img", { name: "86% Strong match" }).length).toBeGreaterThan(0);
