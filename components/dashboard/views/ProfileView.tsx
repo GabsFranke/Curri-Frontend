@@ -139,7 +139,7 @@ const ProfileView: React.FC = () => {
 
   // Render profile sections
   return (
-    <Box sx={{ height: "100vh", overflow: "auto" }}>
+    <Box sx={{ height: "100%", overflow: "auto" }}>
       <ProfileHeaderPlaceholder />
       <Box sx={{ mt: 2, px: { xs: 2, sm: 3 }, pb: 4 }}>
         <Stack spacing={3}>

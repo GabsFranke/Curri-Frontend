@@ -1,0 +1,177 @@
+"use client";
+
+import React from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import useSWR from "swr";
+import Box from "@mui/material/Box";
+import ButtonBase from "@mui/material/ButtonBase";
+import CircularProgress from "@mui/material/CircularProgress";
+import Typography from "@mui/material/Typography";
+
+import ThemeSelector from "@/components/common/ThemeSelector";
+import UserProfileMenu from "@/components/common/UserProfileMenu";
+import type { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
+import { CV_LIST_KEY } from "@/hooks/useCvList";
+import { useCurriRunStatus } from "@/hooks/useCurriRunStatus";
+import { useTemplateData } from "@/hooks/useTemplateData";
+import { fetcherCvs } from "@/lib/swrFetchers";
+import { useUiStore } from "@/store/uiStore";
+import CurriMark from "./CurriMark";
+import { SECTION_LABELS, SHELL_PATHS, getShellRoute, type ShellRoute } from "./shellRoutes";
+
+export const TOP_BAR_HEIGHT = 56;
+
+interface Crumb {
+  label: string;
+  href?: string;
+}
+
+/** The name of the CV or template a workspace edits (null until it loads). */
+function useWorkspaceName(route: ShellRoute): string | null {
+  const cvId = route.isWorkspace && route.section === "cvs" ? route.entityId : null;
+  const templateId = route.isWorkspace && route.section === "templates" ? route.entityId : null;
+  const { data: cvs } = useSWR<CvMetadata[]>(cvId ? CV_LIST_KEY : null, fetcherCvs);
+  const { template } = useTemplateData(templateId);
+  if (cvId) {
+    const cv = cvs?.find((item) => item.id === cvId);
+    return cv ? cv.cv_name || "Untitled CV" : null;
+  }
+  return template?.name ?? null;
+}
+
+function useCrumbs(): Crumb[] {
+  const route = getShellRoute(usePathname() ?? "");
+  const name = useWorkspaceName(route);
+  if (!route.section) return [];
+  const section = { label: SECTION_LABELS[route.section], href: SHELL_PATHS[route.section] };
+  return route.isWorkspace && name ? [section, { label: name }] : [{ label: section.label }];
+}
+
+function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
+  return (
+    <Box component="nav" aria-label="Breadcrumb" sx={{ minWidth: 0 }}>
+      <Typography
+        component="ol"
+        variant="body2"
+        color="text.secondary"
+        sx={{ display: "flex", m: 0, p: 0, listStyle: "none", whiteSpace: "nowrap", minWidth: 0 }}
+      >
+        {crumbs.map((crumb, index) => {
+          const last = index === crumbs.length - 1;
+          return (
+            <Box component="li" key={crumb.label} sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
+              {index > 0 && (
+                <Box component="span" aria-hidden="true" sx={{ px: 0.75 }}>
+                  /
+                </Box>
+              )}
+              {last ? (
+                <Box component="span" aria-current="page" sx={{ color: "text.primary", fontWeight: 500 }}>
+                  {crumb.label}
+                </Box>
+              ) : (
+                <Box component={Link} href={crumb.href ?? ""} sx={{ color: "inherit", textDecoration: "none", "&:hover": { color: "text.primary" } }}>
+                  {crumb.label}
+                </Box>
+              )}
+            </Box>
+          );
+        })}
+      </Typography>
+    </Box>
+  );
+}
+
+/** Opens and closes the chat; while it is closed it shows what Curri is doing. */
+function ChatToggle({ compact }: { compact: boolean }) {
+  const isOpen = useUiStore((state) => state.isChatDrawerOpen);
+  const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
+  const { isRunning, label } = useCurriRunStatus();
+  const showStatus = isRunning && !isOpen;
+
+  return (
+    <ButtonBase
+      aria-expanded={isOpen}
+      aria-controls="curri-chat"
+      onClick={() => setChatDrawerOpen(!isOpen)}
+      sx={(theme) => ({
+        ml: "auto",
+        flexShrink: 0,
+        maxWidth: "60%",
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 1,
+        height: 36,
+        px: 1.5,
+        borderRadius: 999,
+        border: 1,
+        borderColor: isOpen ? "primary.line" : "divider",
+        bgcolor: isOpen ? "primary.soft" : "background.paper",
+        color: "text.primary",
+        transition: `background-color ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
+        "&:hover": { borderColor: "text.secondary" },
+        "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
+      })}
+    >
+      <CurriMark size="sm" />
+      <Typography variant="body2" component="span" sx={{ fontWeight: 500 }}>
+        Curri
+      </Typography>
+      {showStatus && (
+        <Box
+          component="span"
+          data-testid="curri-run-status"
+          sx={{ display: "inline-flex", alignItems: "center", gap: 0.75, minWidth: 0, color: "text.secondary" }}
+        >
+          <CircularProgress size={13} thickness={5} aria-label="Curri is working" />
+          {!compact && label && (
+            <Typography variant="body2" component="span" noWrap>
+              {label}
+            </Typography>
+          )}
+        </Box>
+      )}
+    </ButtonBase>
+  );
+}
+
+/**
+ * The main column's top bar: breadcrumbs and the chat toggle. `compact` is
+ * the phone version, with the logo, the theme and the account menu.
+ */
+export default function DashboardTopBar({ compact = false }: { compact?: boolean }) {
+  const crumbs = useCrumbs();
+
+  return (
+    <Box
+      component="header"
+      sx={{
+        display: "flex",
+        alignItems: "center",
+        gap: 1.5,
+        height: TOP_BAR_HEIGHT,
+        flexShrink: 0,
+        pl: compact ? 2 : 2.5,
+        pr: compact ? 1.5 : 2,
+        borderBottom: 1,
+        borderColor: "divider",
+        bgcolor: "background.default",
+      }}
+    >
+      {compact && (
+        <Box component={Link} href="/" aria-label="Curri home" sx={{ display: "flex" }}>
+          <CurriMark />
+        </Box>
+      )}
+      <Breadcrumbs crumbs={crumbs} />
+      <ChatToggle compact={compact} />
+      {compact && (
+        <>
+          <ThemeSelector sx={{ minWidth: 32, minHeight: 32, width: 32, height: 32, p: 0.25 }} />
+          <UserProfileMenu variant="icon" />
+        </>
+      )}
+    </Box>
+  );
+}

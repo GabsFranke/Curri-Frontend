@@ -1,17 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  Box,
-  Chip,
-  IconButton,
-  Collapse,
-  Typography,
-  Paper,
-  Tooltip,
-  useTheme,
-  alpha,
-} from "@mui/material";
+import { Box, IconButton, Collapse, Typography, Tooltip } from "@mui/material";
 import {
   Close as CloseIcon,
   ExpandMore as ExpandMoreIcon,
@@ -20,48 +10,36 @@ import {
   Work as WorkIcon,
   Palette as PaletteIcon,
   Person as PersonIcon,
+  ShortText as ShortTextIcon,
 } from "@mui/icons-material";
-import { useChatContextStore } from "@/store/chatContextStore";
+import { useChatContextStore, type ChatContextItem } from "@/store/chatContextStore";
 import ChatContextDetails from "./ChatContextDetails";
 
 const DESCRIPTION_TRUNCATION_LENGTH = 100;
 
-/**
- * Get icon for context type
- */
-const getContextIcon = (type: string) => {
+/** The icon of a context type, sized to the chip's text. */
+const getContextIcon = (type: ChatContextItem["type"]) => {
   switch (type) {
-    case "cv":
-      return <DescriptionIcon sx={{ fontSize: 14 }} />;
     case "job":
-      return <WorkIcon sx={{ fontSize: 14 }} />;
+      return <WorkIcon fontSize="inherit" />;
     case "template":
-      return <PaletteIcon sx={{ fontSize: 14 }} />;
+      return <PaletteIcon fontSize="inherit" />;
     case "profile":
-      return <PersonIcon sx={{ fontSize: 14 }} />;
+      return <PersonIcon fontSize="inherit" />;
+    case "line":
+      return <ShortTextIcon fontSize="inherit" />;
     default:
-      return <DescriptionIcon sx={{ fontSize: 14 }} />;
+      return <DescriptionIcon fontSize="inherit" />;
   }
 };
 
-/**
- * Get color for context type
- */
-const getContextColor = (
-  type: string
-): "primary" | "default" | "success" | "warning" | "info" => {
-  switch (type) {
-    case "cv":
-      return "primary";
-    case "job":
-      return "success";
-    case "template":
-      return "default";
-    case "profile":
-      return "info";
-    default:
-      return "primary";
-  }
+/** What the chip calls each context type. */
+const TYPE_LABELS: Record<ChatContextItem["type"], string> = {
+  cv: "CV",
+  job: "Job",
+  template: "Template",
+  profile: "Profile",
+  line: "CV line",
 };
 
 interface ChatContextChipsProps {
@@ -83,7 +61,6 @@ interface ChatContextChipsProps {
 const ChatContextChips: React.FC<ChatContextChipsProps> = ({
   compact = false,
 }) => {
-  const theme = useTheme();
   const [expanded, setExpanded] = useState(false);
 
   const activeContext = useChatContextStore((state) => state.activeContext);
@@ -96,189 +73,73 @@ const ChatContextChips: React.FC<ChatContextChipsProps> = ({
   }
 
   return (
-    <Paper
-      elevation={0}
-      sx={{
-        borderRadius: 2,
-        border: `1px solid ${theme.palette.divider}`,
-        backgroundColor: alpha(theme.palette.primary.main, 0.04),
-        overflow: "hidden",
-      }}
-    >
-      {/* Compact Header */}
-      <Box
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          gap: 1,
-          px: 1.5,
-          py: 1,
-          minHeight: 40,
-        }}
-      >
-        <Typography
-          variant="caption"
-          sx={{
-            fontWeight: 600,
-            color: theme.palette.text.secondary,
-            fontSize: "0.7rem",
-            textTransform: "uppercase",
-            letterSpacing: "0.5px",
-            flexShrink: 0,
-          }}
-        >
-          Context
-        </Typography>
-
-        {/* Context Chip */}
+    <Box aria-label="Chat context" role="group" sx={{ display: "flex", flexDirection: "column", gap: 0.75 }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, minWidth: 0 }}>
         <Box
+          data-testid="chat-context-chip"
           sx={{
-            display: "flex",
-            gap: 0.5,
-            flexWrap: "wrap",
-            flex: 1,
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 0.75,
+            height: 26,
+            pl: 1,
+            pr: 0.25,
             minWidth: 0,
+            maxWidth: "100%",
+            borderRadius: 999,
+            border: 1,
+            borderColor: "primary.line",
+            bgcolor: "primary.soft",
+            color: "text.primary",
           }}
         >
-          <Chip
-            icon={getContextIcon(activeContext.type)}
-            label={activeContext.label}
+          <Typography variant="caption" component="em" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, fontStyle: "normal", color: "primary.text", flexShrink: 0 }}>
+            {getContextIcon(activeContext.type)}
+            {TYPE_LABELS[activeContext.type]}
+          </Typography>
+          <Typography variant="caption" component="b" noWrap sx={{ fontWeight: 500, minWidth: 0, maxWidth: compact ? 120 : 220 }}>
+            {activeContext.label}
+          </Typography>
+          <IconButton
             size="small"
-            onDelete={clearActiveContext}
-            deleteIcon={
-              <CloseIcon
-                sx={{
-                  fontSize: 14,
-                  "&:hover": {
-                    color: theme.palette.error.main,
-                  },
-                }}
-              />
-            }
-            sx={{
-              height: 24,
-              fontSize: "0.75rem",
-              maxWidth: compact ? 120 : 200,
-              backgroundColor: theme.palette.primary.main + "20",
-              border: `1px solid ${theme.palette.primary.main}`,
-              "& .MuiChip-label": {
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-              },
-            }}
-          />
+            aria-label={`Remove ${activeContext.label} from chat context`}
+            onClick={clearActiveContext}
+            sx={{ width: 20, height: 20, color: "text.secondary", "&:hover": { color: "text.primary" } }}
+          >
+            <CloseIcon fontSize="inherit" />
+          </IconButton>
         </Box>
 
-        {/* Action Buttons */}
-        <Box sx={{ display: "flex", gap: 0.5, flexShrink: 0 }}>
-          <Tooltip title={expanded ? "Show less" : "Show details"}>
-            <IconButton
-              size="small"
-              onClick={() => setExpanded(!expanded)}
-              sx={{
-                width: 28,
-                height: 28,
-                color: theme.palette.text.secondary,
-              }}
-            >
-              {expanded ? (
-                <ExpandLessIcon sx={{ fontSize: 18 }} />
-              ) : (
-                <ExpandMoreIcon sx={{ fontSize: 18 }} />
-              )}
-            </IconButton>
-          </Tooltip>
-
-          <Tooltip title="Clear context">
-            <IconButton
-              size="small"
-              onClick={clearActiveContext}
-              sx={{
-                width: 28,
-                height: 28,
-                color: theme.palette.text.secondary,
-                "&:hover": {
-                  color: theme.palette.error.main,
-                  backgroundColor: alpha(theme.palette.error.main, 0.1),
-                },
-              }}
-            >
-              <CloseIcon sx={{ fontSize: 18 }} />
-            </IconButton>
-          </Tooltip>
-        </Box>
+        <Tooltip title={expanded ? "Hide details" : "Show details"}>
+          <IconButton
+            size="small"
+            aria-label={expanded ? "Hide context details" : "Show context details"}
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+            sx={{ width: 26, height: 26, color: "text.secondary" }}
+          >
+            {expanded ? <ExpandLessIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
+          </IconButton>
+        </Tooltip>
       </Box>
 
-      {/* Expanded Details */}
       <Collapse in={expanded}>
         <Box
-          sx={{
-            borderTop: `1px solid ${theme.palette.divider}`,
-            backgroundColor: theme.palette.background.paper,
+          sx={(theme) => ({
+            px: 1.5,
+            py: 1.25,
             maxHeight: 300,
             overflowY: "auto",
-          }}
+            border: 1,
+            borderColor: "divider",
+            borderRadius: `${theme.tokens.radius.md}px`,
+            bgcolor: "background.paper",
+          })}
         >
-          <Box
-            sx={{
-              px: 2,
-              py: 1.5,
-            }}
-          >
-            {/* Item Header */}
-            <Box
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                mb: 1,
-              }}
-            >
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                <Chip
-                  icon={getContextIcon(activeContext.type)}
-                  label={activeContext.type}
-                  size="small"
-                  color={getContextColor(activeContext.type)}
-                  sx={{ height: 20, fontSize: "0.7rem" }}
-                />
-                <Typography
-                  variant="subtitle2"
-                  sx={{ fontWeight: 600, fontSize: "0.85rem" }}
-                >
-                  {activeContext.label}
-                </Typography>
-              </Box>
-              <Tooltip title="Remove from context">
-                <IconButton
-                  size="small"
-                  onClick={clearActiveContext}
-                  sx={{
-                    width: 24,
-                    height: 24,
-                    color: theme.palette.text.secondary,
-                    "&:hover": {
-                      color: theme.palette.error.main,
-                    },
-                  }}
-                >
-                  <CloseIcon sx={{ fontSize: 16 }} />
-                </IconButton>
-              </Tooltip>
-            </Box>
-
-            {/* Item Details */}
-            <Box sx={{ pl: 0.5 }}>
-              <ChatContextDetails
-                item={activeContext}
-                truncationLength={DESCRIPTION_TRUNCATION_LENGTH}
-              />
-            </Box>
-          </Box>
+          <ChatContextDetails item={activeContext} truncationLength={DESCRIPTION_TRUNCATION_LENGTH} />
         </Box>
       </Collapse>
-    </Paper>
+    </Box>
   );
 };
 

@@ -1,0 +1,102 @@
+import React from "react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { SWRConfig } from "swr";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
+import { useChatSessionStore } from "@/store/chatSessionStore";
+import { useChatStore } from "@/store/chatStore";
+import { useUiStore } from "@/store/uiStore";
+import DashboardTopBar from "../DashboardTopBar";
+
+let mockPathname = "/dashboard/jobs-for-you";
+jest.mock("next/navigation", () => ({ usePathname: () => mockPathname }));
+jest.mock("@/lib/swrFetchers", () => ({
+  fetcherCvs: jest.fn().mockResolvedValue([{ id: "cv-1", cv_name: "Frontend Developer" }]),
+  swrFetcher: jest.fn().mockResolvedValue(undefined),
+}));
+jest.mock("@/components/common/ThemeSelector", () => function ThemeSelector() {
+  return <button type="button">Theme</button>;
+});
+jest.mock("@/components/common/UserProfileMenu", () => function UserProfileMenu() {
+  return <button type="button">Account</button>;
+});
+
+const theme = createAppTheme();
+const renderBar = (compact = false) =>
+  render(
+    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+      <ThemeProvider theme={theme}>
+        <DashboardTopBar compact={compact} />
+      </ThemeProvider>
+    </SWRConfig>
+  );
+
+const chatButton = () => screen.getByRole("button", { name: /^Curri/ });
+
+function startRun() {
+  useChatStore.getState().createNewSession("s1", "auto", "fast");
+  useChatStore.getState().updateSessionState("s1", { streamState: "streaming" });
+  useChatSessionStore.setState({ focusedSessionId: "s1" });
+}
+
+beforeEach(() => {
+  mockPathname = "/dashboard/jobs-for-you";
+  useUiStore.setState({ isChatDrawerOpen: false, chatRouteKey: null, chatOpenByRoute: {} });
+  useChatSessionStore.setState({ focusedSessionId: null });
+  useChatStore.setState({ sessions: {} });
+});
+
+describe("DashboardTopBar", () => {
+  it("shows the section as the only crumb on a list", () => {
+    renderBar();
+
+    expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent("Jobs");
+    expect(screen.getByText("Jobs")).toHaveAttribute("aria-current", "page");
+  });
+
+  it("shows the section and the CV name in a CV workspace", async () => {
+    mockPathname = "/dashboard/my-cvs/cv-1";
+    renderBar();
+
+    expect(await screen.findByText("Frontend Developer")).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "CVs" })).toHaveAttribute("href", "/dashboard/my-cvs");
+  });
+
+  it("toggles the chat", () => {
+    renderBar();
+
+    expect(chatButton()).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(chatButton());
+    expect(useUiStore.getState().isChatDrawerOpen).toBe(true);
+    expect(chatButton()).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("shows Curri's current step while the chat is closed and a run is active", () => {
+    renderBar();
+    expect(screen.queryByTestId("curri-run-status")).not.toBeInTheDocument();
+
+    act(() => startRun());
+
+    expect(screen.getByTestId("curri-run-status")).toHaveTextContent("Processing your request...");
+    expect(screen.getByRole("progressbar", { name: "Curri is working" })).toBeInTheDocument();
+  });
+
+  it("hides the status while the chat is open", () => {
+    useUiStore.setState({ isChatDrawerOpen: true });
+    renderBar();
+
+    act(() => startRun());
+
+    expect(screen.queryByTestId("curri-run-status")).not.toBeInTheDocument();
+  });
+
+  it("keeps only the spinner in the compact bar, with the theme and account menu", () => {
+    renderBar(true);
+    act(() => startRun());
+
+    expect(screen.getByRole("progressbar", { name: "Curri is working" })).toBeInTheDocument();
+    expect(screen.queryByText("Processing your request...")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Theme" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Account" })).toBeInTheDocument();
+  });
+});

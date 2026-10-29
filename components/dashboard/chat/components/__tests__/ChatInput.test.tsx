@@ -1,6 +1,7 @@
 import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { ThemeProvider, createTheme } from "@mui/material/styles";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import ChatInput from "../ChatInput";
 
 // Mock Auth0 useUser hook
@@ -28,7 +29,7 @@ jest.mock("@/hooks/useModelConfig", () => ({
   })),
 }));
 
-const theme = createTheme();
+const theme = createAppTheme();
 
 const defaultProps = {
   onSendMessage: jest.fn(),
@@ -83,12 +84,19 @@ describe("ChatInput", () => {
 
 
 
-  it("shows stop button when sending", () => {
+  it("turns Send into Stop while a run is active, wired to onStopSending", () => {
     renderWithTheme(<ChatInput {...defaultProps} isSending={true} />);
 
-    expect(
-      screen.getByRole("button", { name: /stop generating/i })
-    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    expect(defaultProps.onStopSending).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows Send while idle", () => {
+    renderWithTheme(<ChatInput {...defaultProps} />);
+
+    expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Stop" })).not.toBeInTheDocument();
   });
 
   it("disables input when disabled prop is true", () => {

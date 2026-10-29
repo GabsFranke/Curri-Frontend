@@ -14,7 +14,7 @@ import CookiePreferences from "../settings/CookiePreferences";
 const SettingsView = () => {
   return (
     <Box
-      sx={{ height: "100vh", overflow: "auto", bgcolor: "background.default" }}
+      sx={{ height: "100%", overflow: "auto", bgcolor: "background.default" }}
     >
       <Box sx={{ maxWidth: 1400, mx: "auto", p: { xs: 2, sm: 3, md: 4 } }}>
         {/* Header */}

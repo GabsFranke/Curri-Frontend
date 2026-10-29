@@ -6,7 +6,8 @@ import { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
  */
 export interface ChatContextItem {
   id: string;
-  type: "cv" | "job" | "template" | "profile";
+  /** `line` is a single line of a CV (its data: cvId, cvName, lineText). */
+  type: "cv" | "job" | "template" | "profile" | "line";
   data: Record<string, unknown>;
   label: string;
   timestamp: number;
@@ -37,6 +38,8 @@ export interface ChatContextState {
     jobDescription: string;
     jobPostUrl?: string;
   }) => void;
+  /** One line of a CV, for the CV workspace's Add to chat on a line. */
+  addLineToContext: (line: { cvId: string; cvName: string; lineText: string }) => void;
   clearActiveContext: () => void;
   markContextAsSent: () => void;
   reset: () => void;
@@ -109,6 +112,18 @@ export const useChatContextStore = create<ChatContextState>((set, get) => ({
 
     // Replace any existing context with this job context
     set({ activeContext: contextItem });
+  },
+
+  addLineToContext: ({ cvId, cvName, lineText }) => {
+    set({
+      activeContext: {
+        id: `line-${cvId}-${Date.now()}`,
+        type: "line",
+        data: { cvId, cvName, lineText },
+        label: lineText,
+        timestamp: Date.now(),
+      },
+    });
   },
 
   clearActiveContext: () => {

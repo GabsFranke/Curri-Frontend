@@ -35,8 +35,16 @@ interface UiState {
   sidebarCompact: boolean;
   toggleSidebarCompact: () => void;
   setSidebarCompact: (isCompact: boolean) => void;
+  /** Whether the chat panel is open on the current route. */
   isChatDrawerOpen: boolean;
+  /** Opens or closes the chat, and remembers that choice for the current route. */
   setChatDrawerOpen: (isOpen: boolean) => void;
+  /** The route the chat's open state is remembered under (set by the dashboard shell). */
+  chatRouteKey: string | null;
+  /** The user's open or closed choice per route, for this session only (never persisted). */
+  chatOpenByRoute: Record<string, boolean>;
+  /** Enters a route: the chat takes the choice remembered for it, or `defaultOpen`. */
+  setChatRoute: (routeKey: string, defaultOpen: boolean) => void;
   snackbar: SnackbarState;
   showSnackbar: (message: string, severity?: SnackbarState["severity"]) => void;
   hideSnackbar: () => void;
@@ -46,6 +54,16 @@ interface UiState {
   ) => void;
   clearRecentlyUpdatedItem: (sectionKey: string, itemId?: string) => void;
 }
+
+/** Whether a stored (serialized) UI state holds a theme. */
+const hasSavedTheme = (value: string | null): boolean => {
+  if (value === null) return false;
+  try {
+    return Boolean((JSON.parse(value) as { state?: { theme?: unknown } } | null)?.state?.theme);
+  } catch {
+    return false;
+  }
+};
 
 export const useUiStore = create<UiState>()(
   persist(
@@ -65,7 +83,21 @@ export const useUiStore = create<UiState>()(
         set((state) => ({ sidebarCompact: !state.sidebarCompact })),
       setSidebarCompact: (isCompact) => set({ sidebarCompact: isCompact }),
       isChatDrawerOpen: false,
-      setChatDrawerOpen: (isOpen) => set({ isChatDrawerOpen: isOpen }),
+      setChatDrawerOpen: (isOpen) =>
+        set((state) => ({
+          isChatDrawerOpen: isOpen,
+          chatOpenByRoute:
+            state.chatRouteKey === null
+              ? state.chatOpenByRoute
+              : { ...state.chatOpenByRoute, [state.chatRouteKey]: isOpen },
+        })),
+      chatRouteKey: null,
+      chatOpenByRoute: {},
+      setChatRoute: (routeKey, defaultOpen) =>
+        set((state) => ({
+          chatRouteKey: routeKey,
+          isChatDrawerOpen: state.chatOpenByRoute[routeKey] ?? defaultOpen,
+        })),
       snackbar: {
         isOpen: false,
         message: "",
@@ -136,9 +168,11 @@ export const useUiStore = create<UiState>()(
         },
         // Until the stored theme loads, a write would replace it.
         setItem: (name, value) => {
-          if (useUiStore.persist.hasHydrated()) {
-            localStorage.setItem(name, value);
-          }
+          if (!useUiStore.persist.hasHydrated()) return;
+          // Another tab may have saved a theme after this one loaded: a
+          // write without a theme would erase that choice.
+          if (!hasSavedTheme(value) && hasSavedTheme(localStorage.getItem(name))) return;
+          localStorage.setItem(name, value);
         },
         removeItem: (name) => localStorage.removeItem(name),
       })),

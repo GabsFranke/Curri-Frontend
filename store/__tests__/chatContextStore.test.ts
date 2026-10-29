@@ -155,6 +155,33 @@ describe("chatContextStore", () => {
     });
   });
 
+  describe("addLineToContext", () => {
+    it("sets one CV line as the active context, labelled with its text", () => {
+      const { result } = renderHook(() => useChatContextStore());
+
+      act(() => {
+        result.current.addLineToContext({
+          cvId: "cv-1",
+          cvName: "Frontend Developer",
+          lineText: "Cut page load time by 40% with code splitting",
+        });
+      });
+
+      expect(result.current.activeContext).toEqual(
+        expect.objectContaining({
+          type: "line",
+          label: "Cut page load time by 40% with code splitting",
+          data: {
+            cvId: "cv-1",
+            cvName: "Frontend Developer",
+            lineText: "Cut page load time by 40% with code splitting",
+          },
+        })
+      );
+      expect(result.current.activeContext?.id).toMatch(/^line-cv-1-/);
+    });
+  });
+
   describe("clearActiveContext", () => {
     it("should clear active context", () => {
       const { result } = renderHook(() => useChatContextStore());

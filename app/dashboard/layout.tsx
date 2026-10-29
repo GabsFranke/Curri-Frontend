@@ -2,45 +2,22 @@
 
 import React, { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
+import { usePathname } from "next/navigation";
 import Box from "@mui/material/Box";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import Drawer from "@mui/material/Drawer";
-import Fab from "@mui/material/Fab";
-import ChatIcon from "@mui/icons-material/Chat";
-import CircularProgress from "@mui/material/CircularProgress";
 import { useUser } from "@auth0/nextjs-auth0/client";
 
-import DashboardSidebar from "@/components/dashboard/DashboardSidebar";
-import MobileBottomNavigation from "@/components/dashboard/MobileBottomNavigation";
-import DashboardMobileHeader from "@/components/dashboard/DashboardMobileHeader";
 import ConsentModal from "@/components/auth/ConsentModal";
 import { bottomNavHeight } from "@/styles/theme";
-import { getColorWithOpacity } from "@/styles/themeUtils";
 import PanelContainer from "@/components/dashboard/panels/PanelContainer";
+import DashboardNav from "@/components/dashboard/shell/DashboardNav";
+import DashboardTopBar from "@/components/dashboard/shell/DashboardTopBar";
+import MobileBottomNav from "@/components/dashboard/shell/MobileBottomNav";
+import ChatPanel from "@/components/dashboard/shell/ChatPanel";
+import { getShellRoute } from "@/components/dashboard/shell/shellRoutes";
 import { useUiStore } from "@/store/uiStore";
-import { useSwipeable } from "react-swipeable";
 import { useApiClient } from "@/hooks/useApiClient";
-
-// Lazy load chat component - saves ~600 KB on initial load
-const ChatWindowManager = dynamic(
-  () => import("@/components/dashboard/chat/ChatWindowManager"),
-  {
-    ssr: false,
-    loading: () => (
-      <Box
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          height: "100%",
-        }}
-      >
-        <CircularProgress size={24} />
-      </Box>
-    ),
-  }
-);
 
 // Lazy load tutorial components - saves ~300 KB on initial load
 const TutorialOrchestrator = dynamic(
@@ -76,24 +53,34 @@ export default function DashboardLayout({
   return <DashboardShell>{children}</DashboardShell>;
 }
 
+/** Below this width the nav shows icons only. */
+const NAV_COLLAPSE_WIDTH = 1100;
+
+/**
+ * The app shell: the nav, the main column (top bar and view) and the chat
+ * panel. On phones: a compact top bar, a bottom nav and the chat as a
+ * full-screen sheet.
+ */
 function DashboardShell({ children }: { children: React.ReactNode }) {
   const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down("md")); // General mobile, for main sidebar/header
-  const isPhoneScreen = useMediaQuery(theme.breakpoints.down("sm")); // For chat panel: bottom drawer
-  const isTabletScreen = useMediaQuery(theme.breakpoints.between("sm", "lg")); // For chat panel: right drawer
+  const isMobile = useMediaQuery(theme.breakpoints.down("md"));
+  const isNarrow = useMediaQuery(theme.breakpoints.down(NAV_COLLAPSE_WIDTH));
+  const route = getShellRoute(usePathname() ?? "");
 
   const { user, isLoading } = useUser();
   const { getConsentStatus, acceptConsent } = useApiClient();
   const [showConsent, setShowConsent] = useState(false);
   const [consentChecked, setConsentChecked] = useState(false);
 
-  const { isChatDrawerOpen, setChatDrawerOpen } = useUiStore();
-  const handleChatDrawerToggle = () => {
-    setChatDrawerOpen(!isChatDrawerOpen);
-  };
-  const handleChatDrawerClose = () => {
-    setChatDrawerOpen(false);
-  };
+  const isChatOpen = useUiStore((state) => state.isChatDrawerOpen);
+  const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
+  const setChatRoute = useUiStore((state) => state.setChatRoute);
+
+  // The chat opens by default in workspaces (not on phones, where it covers
+  // the page) and stays closed on lists, unless the user chose otherwise here.
+  useEffect(() => {
+    setChatRoute(route.key, route.isWorkspace && !isMobile);
+  }, [route.key, route.isWorkspace, isMobile, setChatRoute]);
 
   // Check if user has accepted consent
   useEffect(() => {
@@ -125,14 +112,6 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
     }
   };
 
-  // Initialize swipeable hook at the top level to avoid React hook rules violation
-  const swipeHandlers = useSwipeable({
-    onSwipedDown: handleChatDrawerClose,
-    trackTouch: true,
-    trackMouse: true,
-    delta: 50,
-  });
-
   return (
     <Box>
       {/* Consent Modal - GDPR Compliance */}
@@ -144,25 +123,13 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       {/* Debug Panel - only in development */}
       <TutorialDebugPanel />
 
-      {isMobile && <DashboardMobileHeader />}
-
-      <Box
-        sx={{ display: "flex", flexGrow: 1, width: "100%", overflow: "hidden" }}
-      >
-        {/* Sidebar */}
-        <Box
-          sx={{
-            position: "relative",
-            display: "flex",
-            height: "100vh",
-            maxWidth: "95vw",
-          }}
-        >
-          {!isMobile && <DashboardSidebar />}
+      <Box sx={{ display: "flex", width: "100%", height: "100dvh", overflow: "hidden" }}>
+        {/* Nav, with the side panels opening next to it */}
+        <Box sx={{ position: "relative", display: "flex", height: "100%", maxWidth: "95vw" }}>
+          {!isMobile && <DashboardNav collapsed={route.isWorkspace || isNarrow} />}
           <PanelContainer />
         </Box>
 
-        {/* Main Content */}
         <Box
           component="main"
           className="main-content-area"
@@ -170,142 +137,23 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
             display: "flex",
             flexDirection: "column",
             flexGrow: 1,
-            height: "100vh",
-            overflowX: "hidden",
-            marginLeft: {
-              xs: 0,
-              sm: 0,
-            },
-            transition: theme.transitions.create(["margin-left"], {
-              easing: theme.transitions.easing.sharp,
-              duration: theme.transitions.duration.enteringScreen,
-            }),
+            minWidth: 0,
+            height: "100%",
+            pb: isMobile ? `${bottomNavHeight}px` : 0,
           }}
         >
-          {children}
+          <DashboardTopBar compact={isMobile} />
+          <Box sx={{ flex: 1, minHeight: 0, overflowX: "hidden", position: "relative" }}>{children}</Box>
         </Box>
-        {/* Static Chat Panel for Desktop */}
-        {!isPhoneScreen && !isTabletScreen && (
-          <Box className="chat-panel" sx={{ height: "100vh", width: "520px", flexShrink: 0 }}>
-            <ChatWindowManager />
-          </Box>
-        )}
+
+        <ChatPanel
+          variant={isMobile ? "sheet" : "side"}
+          open={isChatOpen}
+          onClose={() => setChatDrawerOpen(false)}
+        />
       </Box>
 
-      {isMobile && <MobileBottomNavigation />}
-      {/* FAB for Phone and Tablet - Hide if chat drawer is open */}
-      {(isPhoneScreen || isTabletScreen) && !isChatDrawerOpen && (
-        <Box
-          sx={{
-            position: "fixed",
-            bottom: isPhoneScreen
-              ? `calc(${bottomNavHeight}px + ${theme.spacing(2)})`
-              : theme.spacing(2),
-            right: theme.spacing(2),
-            zIndex: theme.zIndex.drawer + 3,
-          }}
-        >
-          <Fab
-            color="primary"
-            aria-label="open chat"
-            onClick={handleChatDrawerToggle}
-          >
-            <ChatIcon />
-          </Fab>
-        </Box>
-      )}
-      {/* Drawer for Phone Screen */}
-      {isPhoneScreen && (
-        <Drawer
-          anchor="bottom"
-          open={isChatDrawerOpen}
-          onClose={handleChatDrawerClose}
-          ModalProps={{
-            keepMounted: true, // Optional: for performance/state
-          }}
-          PaperProps={{
-            sx: (theme) => ({
-              width: "100vw",
-              height: "100vh",
-              position: "relative",
-              boxSizing: "border-box",
-              backgroundColor: getColorWithOpacity(
-                theme,
-                "background.paper",
-                0.85
-              ),
-              backdropFilter: "blur(8px)",
-              WebkitBackdropFilter: "blur(8px)",
-              borderRadius: "16px 16px 0 0",
-            }),
-          }}
-        >
-          <Box sx={{ position: "relative", height: "100%" }}>
-            {/* Swipe handle area at the top */}
-            <Box
-              {...swipeHandlers}
-              sx={{
-                position: "absolute",
-                top: 0,
-                right: 0,
-                left: 0,
-                background: theme.palette.background.alternate,
-                height: "20px", // Handle height
-                display: "flex",
-                justifyContent: "center",
-                alignItems: "center",
-                cursor: "grab",
-                "&:active": {
-                  cursor: "grabbing",
-                },
-              }}
-            >
-              {/* Visual indicator for swipe handle */}
-              <Box
-                sx={{
-                  width: "40px",
-                  height: "3px",
-                  backgroundColor: "divider",
-                  borderRadius: "2px",
-                }}
-              />
-            </Box>
-            {/* Chat content below the handle */}
-            <Box sx={{ pt: "20px", height: "100%" }}>
-              <ChatWindowManager />
-            </Box>
-          </Box>
-        </Drawer>
-      )}
-      {/* Drawer for Tablet Screen */}
-      {isTabletScreen && !isPhoneScreen && (
-        <Drawer
-          anchor="right"
-          open={isChatDrawerOpen}
-          onClose={handleChatDrawerToggle} // Allow backdrop click to toggle
-          variant="temporary"
-          ModalProps={{
-            keepMounted: true, // Optional
-          }}
-          PaperProps={{
-            sx: (theme) => ({
-              width: "520px",
-              height: "100vh",
-              boxSizing: "border-box",
-              backgroundColor: getColorWithOpacity(
-                theme,
-                "background.paper",
-                0.85
-              ),
-              backdropFilter: "blur(8px)",
-              WebkitBackdropFilter: "blur(8px)",
-              borderLeft: `1px solid ${theme.palette.divider}`,
-            }),
-          }}
-        >
-          <ChatWindowManager />
-        </Drawer>
-      )}
+      {isMobile && <MobileBottomNav />}
     </Box>
   );
 }

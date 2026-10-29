@@ -5,7 +5,7 @@ import Box from "@mui/material/Box";
 import TextField from "@mui/material/TextField";
 import IconButton from "@mui/material/IconButton";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
-import StopCircleOutlinedIcon from "@mui/icons-material/StopCircleOutlined";
+import StopRoundedIcon from "@mui/icons-material/StopRounded";
 import Tooltip from "@mui/material/Tooltip";
 import FlashOnIcon from "@mui/icons-material/FlashOn";
 import PsychologyIcon from "@mui/icons-material/Psychology";
@@ -46,7 +46,7 @@ interface ChatInputProps {
   onQualityModelChange: (modelId: string) => void;
 }
 
-const IconButtonSize = 34;
+const IconButtonSize = 32;
 
 // Constants for file validation (moved outside component for performance)
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
@@ -339,7 +339,7 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
         {/* Context Chips - Shows pending context above input */}
         <ChatContextChips />
 
-        {/* Main input area */}
+        {/* Composer: the input, attach, and Send (Stop while a run is active) */}
         <Box
           ref={textFieldRef}
           onDragEnter={handleDragEnter}
@@ -348,21 +348,46 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
           onDrop={handleDrop}
           sx={{
             display: "flex",
-            alignItems: "center",
-            gap: 1,
+            alignItems: "flex-end",
+            gap: 0.75,
             position: "relative",
+            p: 0.75,
+            pl: 1.5,
+            borderRadius: `${theme.tokens.radius.md}px`,
+            border: isDragging ? "2px dashed" : 1,
+            borderColor: isDragging ? "primary.main" : "divider",
+            bgcolor: isDragging ? "primary.soft" : "background.paper",
+            transition: `border-color ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
+            "&:focus-within": { borderColor: "primary.main" },
           }}
         >
-          <Box
-            sx={{
-              flexGrow: 1,
-              position: "relative",
-            }}
-          >
+          <Box sx={{ flexGrow: 1, minWidth: 0, position: "relative" }}>
+            {/* File attachment indicator */}
+            {selectedFile && (
+              <Chip
+                icon={getFileIcon() || undefined}
+                label={selectedFile.name}
+                onDelete={() => setSelectedFile(null)}
+                deleteIcon={<CloseIcon />}
+                size="small"
+                sx={{
+                  mt: 0.25,
+                  mb: 0.5,
+                  maxWidth: "100%",
+                  bgcolor: "primary.soft",
+                  border: 1,
+                  borderColor: "primary.line",
+                  "& .MuiChip-label": {
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  },
+                }}
+              />
+            )}
             <TextField
               fullWidth
-              variant="outlined"
-              size="small"
+              variant="standard"
               placeholder={
                 disabled ? "Select or start a new chat." : placeholder
               }
@@ -375,30 +400,13 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
               multiline
               minRows={1}
               maxRows={5}
+              slotProps={{
+                input: { disableUnderline: true },
+                htmlInput: { "aria-label": "Message Curri" },
+              }}
               sx={{
                 m: 0,
-                "& .MuiOutlinedInput-root": {
-                  borderRadius: "12px",
-                  backgroundColor: isDragging
-                    ? theme.palette.primary.main + "15"
-                    : theme.palette.background.paper,
-                  fontSize: "14px",
-                  transition: "all 0.2s ease-in-out",
-                  border: isDragging
-                    ? `2px dashed ${theme.palette.primary.main}`
-                    : undefined,
-                  paddingTop: selectedFile ? "40px" : undefined, // Add padding when file is attached
-                  position: "relative",
-                  "&:hover": {
-                    backgroundColor: isDragging
-                      ? theme.palette.primary.main + "15"
-                      : theme.palette.action.hover,
-                  },
-                  "&.Mui-focused": {
-                    backgroundColor: theme.palette.background.paper,
-                    boxShadow: `0 0 0 2px ${theme.palette.primary.main}20`,
-                  },
-                },
+                "& .MuiInputBase-root": { ...theme.typography.body2, py: 0.75 },
               }}
             />
 
@@ -407,56 +415,18 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
               <Box
                 sx={{
                   position: "absolute",
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
+                  inset: 0,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  backgroundColor: theme.palette.primary.main + "20",
-                  borderRadius: "12px",
-                  border: `2px dashed ${theme.palette.primary.main}`,
                   zIndex: 2,
                   pointerEvents: "none",
                 }}
               >
-                <Typography
-                  variant="body2"
-                  sx={{
-                    color: theme.palette.primary.main,
-                    fontWeight: 600,
-                  }}
-                >
+                <Typography variant="body2" sx={{ color: "primary.text", fontWeight: 600 }}>
                   Drop file here
                 </Typography>
               </Box>
-            )}
-
-            {/* File attachment indicator - inside the TextField */}
-            {selectedFile && (
-              <Chip
-                icon={getFileIcon() || undefined}
-                label={selectedFile.name}
-                onDelete={() => setSelectedFile(null)}
-                deleteIcon={<CloseIcon />}
-                size="small"
-                sx={{
-                  position: "absolute",
-                  top: 8,
-                  left: 14,
-                  maxWidth: "calc(100% - 28px)",
-                  backgroundColor: theme.palette.primary.main + "20",
-                  border: `1px solid ${theme.palette.primary.main}`,
-                  zIndex: 1,
-                  "& .MuiChip-label": {
-                    maxWidth: "200px",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  },
-                }}
-              />
             )}
           </Box>
 
@@ -474,16 +444,7 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
                 color="primary"
                 variant="dot"
                 invisible={!selectedFile}
-                sx={{
-                  "& .MuiBadge-badge": {
-                    top: 2,
-                    right: 2,
-                    height: 8,
-                    width: 8,
-                    borderRadius: "50%",
-                    border: `2px solid ${theme.palette.background.paper}`,
-                  },
-                }}
+                sx={{ "& .MuiBadge-badge": { top: 2, right: 2 } }}
               >
                 <IconButton
                   onClick={handleAttachClick}
@@ -491,54 +452,33 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
                   sx={{
                     width: IconButtonSize,
                     height: IconButtonSize,
-                    minWidth: IconButtonSize,
-                    bgcolor: selectedFile
-                      ? theme.palette.primary.main + "20"
-                      : theme.palette.action.selected,
-                    borderRadius: theme.spacing(1),
-                    color: selectedFile
-                      ? theme.palette.primary.main
-                      : theme.palette.text.secondary,
-                    border: selectedFile
-                      ? `1px solid ${theme.palette.primary.main}`
-                      : "none",
-                    "&:hover": {
-                      bgcolor: selectedFile
-                        ? theme.palette.primary.main + "30"
-                        : theme.palette.action.hover,
-                      transform: "scale(1.05)",
-                    },
-                    "&:disabled": {
-                      bgcolor: theme.palette.action.disabledBackground,
-                      color: theme.palette.action.disabled,
-                    },
-                    transition: "all 0.2s ease-in-out",
+                    borderRadius: `${theme.tokens.radius.sm}px`,
+                    color: selectedFile ? "primary.text" : "text.secondary",
+                    bgcolor: selectedFile ? "primary.soft" : "transparent",
+                    "&:hover": { bgcolor: "background.alternate" },
                   }}
                 >
-                  <AttachFileIcon data-testid="attach-file-icon" />
+                  <AttachFileIcon fontSize="small" data-testid="attach-file-icon" />
                 </IconButton>
               </Badge>
             </Tooltip>
           )}
 
           {isSending ? (
-            <Tooltip title="Stop generating">
+            <Tooltip title="Stop">
               <IconButton
-                color="error"
+                aria-label="Stop"
                 onClick={onStopSending}
                 sx={{
                   width: IconButtonSize,
                   height: IconButtonSize,
-                  minWidth: IconButtonSize,
-                  backgroundColor: theme.palette.error.main,
-                  color: theme.palette.error.contrastText,
-                  "&:hover": {
-                    backgroundColor: theme.palette.error.dark,
-                  },
-                  transition: "all 0.2s ease-in-out",
+                  borderRadius: `${theme.tokens.radius.sm}px`,
+                  bgcolor: "primary.main",
+                  color: "primary.contrastText",
+                  "&:hover": { bgcolor: getFilledShade(theme.palette.primary) },
                 }}
               >
-                <StopCircleOutlinedIcon />
+                <StopRoundedIcon fontSize="small" />
               </IconButton>
             </Tooltip>
           ) : (
@@ -549,34 +489,31 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
                   : "Send message"
               }
             >
-              <IconButton
-                color="primary"
-                onClick={handleSend}
-                disabled={
-                  isSending ||
-                  disabled ||
-                  (inputText.trim() === "" && !selectedFile)
-                }
-                sx={{
-                  width: IconButtonSize,
-                  height: IconButtonSize,
-                  minWidth: IconButtonSize,
-                  bgcolor: theme.palette.primary.main,
-                  borderRadius: theme.spacing(1),
-                  color: theme.palette.primary.contrastText,
-                  "&:hover": {
-                    bgcolor: theme.palette.primary.dark,
-                    transform: "scale(1.05)",
-                  },
-                  "&:disabled": {
-                    bgcolor: theme.palette.action.disabledBackground,
-                    color: theme.palette.action.disabled,
-                  },
-                  transition: "all 0.2s ease-in-out",
-                }}
-              >
-                <ArrowUpwardIcon />
-              </IconButton>
+              <span>
+                <IconButton
+                  aria-label="Send"
+                  onClick={handleSend}
+                  disabled={
+                    isSending ||
+                    disabled ||
+                    (inputText.trim() === "" && !selectedFile)
+                  }
+                  sx={{
+                    width: IconButtonSize,
+                    height: IconButtonSize,
+                    borderRadius: `${theme.tokens.radius.sm}px`,
+                    bgcolor: "primary.main",
+                    color: "primary.contrastText",
+                    "&:hover": { bgcolor: getFilledShade(theme.palette.primary) },
+                    "&.Mui-disabled": {
+                      bgcolor: "background.alternate",
+                      color: "text.disabled",
+                    },
+                  }}
+                >
+                  <ArrowUpwardIcon fontSize="small" />
+                </IconButton>
+              </span>
             </Tooltip>
           )}
         </Box>

@@ -1,0 +1,30 @@
+import { formatCredit, getShellRoute } from "../shellRoutes";
+
+describe("getShellRoute", () => {
+  it.each([
+    ["/dashboard/jobs-for-you", "jobs", false, null],
+    ["/dashboard/my-cvs", "cvs", false, null],
+    ["/dashboard/my-cvs/cv-1", "cvs-workspace", true, "cv-1"],
+    ["/dashboard/cv-templates/tpl-1", "templates-workspace", true, "tpl-1"],
+    ["/dashboard/applications", "applications", false, null],
+    ["/dashboard/billing", "billing", false, null],
+  ])("%s is %s", (pathname, key, isWorkspace, entityId) => {
+    expect(getShellRoute(pathname)).toEqual(
+      expect.objectContaining({ key, isWorkspace, entityId })
+    );
+  });
+
+  it("puts a page outside the sections in none", () => {
+    expect(getShellRoute("/dashboard/elsewhere")).toEqual(
+      expect.objectContaining({ section: null, isWorkspace: false })
+    );
+  });
+});
+
+describe("formatCredit", () => {
+  it("shows dollars and cents", () => {
+    expect(formatCredit(482)).toBe("$4.82");
+    expect(formatCredit(0)).toBe("$0.00");
+    expect(formatCredit(123456)).toBe("$1,234.56");
+  });
+});

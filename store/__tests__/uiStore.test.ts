@@ -102,3 +102,67 @@ describe("uiStore theme persistence", () => {
     expect(store.getState().theme).toBe("dark");
   });
 });
+
+describe("uiStore theme across tabs", () => {
+  it("keeps a theme picked in another tab when this tab saves later", () => {
+    const tabB = loadStore();
+    tabB.persist.rehydrate();
+    const tabA = loadStore();
+    tabA.persist.rehydrate();
+
+    tabA.getState().setTheme("monokai");
+    tabB.getState().setChatDrawerOpen(true);
+
+    expect(storedTheme()).toBe("monokai");
+  });
+
+  it("still saves a theme picked in this tab over one from another tab", () => {
+    const tabB = loadStore();
+    tabB.persist.rehydrate();
+    const tabA = loadStore();
+    tabA.persist.rehydrate();
+
+    tabA.getState().setTheme("monokai");
+    tabB.getState().setTheme(DEFAULT_THEME_VARIANT);
+
+    expect(storedTheme()).toBe(DEFAULT_THEME_VARIANT);
+  });
+});
+
+describe("uiStore chat open state per route", () => {
+  it("takes each route's default until the user changes it", () => {
+    const store = loadStore();
+
+    store.getState().setChatRoute("cvs-workspace", true);
+    expect(store.getState().isChatDrawerOpen).toBe(true);
+
+    store.getState().setChatRoute("jobs", false);
+    expect(store.getState().isChatDrawerOpen).toBe(false);
+  });
+
+  it("remembers the user's choice per route for the session", () => {
+    const store = loadStore();
+
+    store.getState().setChatRoute("jobs", false);
+    store.getState().setChatDrawerOpen(true);
+    store.getState().setChatRoute("cvs-workspace", true);
+    store.getState().setChatDrawerOpen(false);
+
+    store.getState().setChatRoute("jobs", false);
+    expect(store.getState().isChatDrawerOpen).toBe(true);
+    store.getState().setChatRoute("cvs-workspace", true);
+    expect(store.getState().isChatDrawerOpen).toBe(false);
+    store.getState().setChatRoute("profile", false);
+    expect(store.getState().isChatDrawerOpen).toBe(false);
+  });
+
+  it("never saves the per-route choices", () => {
+    const store = loadStore();
+    store.persist.rehydrate();
+
+    store.getState().setChatRoute("jobs", false);
+    store.getState().setChatDrawerOpen(true);
+
+    expect(localStorage.getItem(UI_STORAGE_KEY) ?? "").not.toContain("chatOpenByRoute");
+  });
+});

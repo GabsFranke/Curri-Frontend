@@ -22,7 +22,7 @@ export type { DesignTokens } from "./tokens";
 // Shared layout constants - Modern compact design
 export const drawerWidth = 72;
 export const headerHeight = 48;
-export const bottomNavHeight = 48;
+export const bottomNavHeight = 64;
 
 // Common styling utilities
 export const commonStyles = {

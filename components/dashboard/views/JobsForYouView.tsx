@@ -23,7 +23,6 @@ import {
 } from "@/lib/jobs/jobUtils";
 import { formatCurrency } from "@/lib/formatters";
 import { useBillingStore } from "@/store/billingStore";
-import { bottomNavHeight } from "@/styles/theme";
 import type {
   FeedItem,
   JobState,
@@ -907,13 +906,13 @@ export default function JobsForYouView() {
 
   /** The page around the results' two parts (the list in the inbox; the drawer and the filters dialog). */
   const renderPage = ({ list, overlays }: { list: React.ReactNode; overlays: React.ReactNode }) => (
-    <Box sx={{ height: "100vh", overflow: "auto", bgcolor: "background.default" }}>
+    <Box sx={{ height: "100%", overflow: "auto", bgcolor: "background.default" }}>
       <Box
         sx={{
           maxWidth: 1400,
           mx: "auto",
           p: { xs: 2, sm: 3, md: 4 },
-          pb: { xs: `${bottomNavHeight + 24}px`, md: 4 },
+          pb: { xs: 3, md: 4 },
         }}
       >
         <Box sx={{ mb: 2 }}>
