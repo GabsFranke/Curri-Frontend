@@ -22,12 +22,11 @@ import { useCvData } from "@/hooks/useCvData";
 import { useCvActions } from "@/hooks/useCvActions";
 import { useEditingData } from "@/hooks/useEditingData";
 import { useSnackbar } from "@/hooks/useSnackbar";
-import { useAskCurri } from "@/hooks/useAskCurri";
 import { isRunAlive, runOutcome } from "@/hooks/useCurriRunStatus";
 import { useApiClient } from "@/hooks/useApiClient";
 import { APPLICATIONS_KEY } from "@/hooks/useApplications";
 import { isCvListKey } from "@/hooks/useCvList";
-import { useIframeBridge, type ElementHoverPayload } from "@/hooks/useIframeBridge";
+import { useIframeBridge, type ElementHoverPayload, type PageRewrite } from "@/hooks/useIframeBridge";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
 import { fitsKeepalive, pendingSaveBodies } from "@/store/documentEditingStore/slices/persistenceSlice";
 import { useChatStore } from "@/store/chatStore";
@@ -45,6 +44,7 @@ import JobTab from "./JobTab";
 import DesignTab from "./DesignTab";
 import OutlineTab from "./OutlineTab";
 import LineToolbar, { type LineAction } from "./LineToolbar";
+import { useLineRewrite } from "./useLineRewrite";
 import { keywordCoverage, postingKeywords } from "./jobKeywords";
 import { getAtPath, setAtPath, type CvFieldChange } from "@/lib/cvDiff";
 
@@ -121,7 +121,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   const { showSnackbar } = useSnackbar();
   const [tab, setTab] = useState("job");
   const [line, setLine] = useState<EditedLine | null>(null);
-  const pendingActionRef = useRef<{ action: LineAction; elementId: string } | null>(null);
+  const pendingActionRef = useRef<{ action: LineAction; elementId: string; instruction?: string } | null>(null);
   // The CV content as the selected line last saw it (its click, new bullet or save):
   // the toolbar stays until the CV changes otherwise.
   const keptContentRef = useRef<unknown>(null);
@@ -129,7 +129,10 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   // The iframe is rendered deep inside LivePreview; the bridge sends to it.
   const canvasRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
-  const { sendEditModeToggle, sendTriggerSave, sendSuggestions, sendWriting } = useIframeBridge(iframeRef, {});
+  const { sendEditModeToggle, sendTriggerSave, sendSuggestions, sendWriting, sendRewrites } = useIframeBridge(
+    iframeRef,
+    {}
+  );
   const syncIframe = useCallback(() => {
     iframeRef.current = canvasRef.current?.querySelector("iframe") ?? null;
   }, []);
@@ -173,7 +176,15 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   writingRef.current = writing;
 
   const addLineToContext = useChatContextStore((state) => state.addLineToContext);
-  const askCurri = useAskCurri();
+  // Rewrite with Curri runs beside the editor: the line shimmers until its tracked change arrives.
+  const sendPageRewrites = useCallback(
+    (items: PageRewrite[]) => {
+      syncIframe();
+      sendRewrites(items);
+    },
+    [syncIframe, sendRewrites]
+  );
+  const { rewriteLine, dismissRewrite } = useLineRewrite({ cvId, canvasRef, send: sendPageRewrites });
   const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
   const apiClient = useApiClient();
   const apiClientRef = useRef(apiClient);
@@ -477,26 +488,24 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   // ---- Line actions ----
 
   const runLineAction = useCallback(
-    (action: LineAction, elementId: string, lineText: string) => {
+    (action: LineAction, elementId: string, lineText: string, instruction?: string) => {
       const store = useDocumentEditingStore.getState();
       if (action === "done") {
         setLine(null);
         return;
       }
-      if (action === "chat" || action === "rewrite") {
+      if (action === "rewrite") {
+        // Curri rewrites the line in the background; the toolbar's work is done.
+        setLine(null);
+        if (instruction) void rewriteLine(elementId, instruction);
+        return;
+      }
+      if (action === "chat") {
         // The line goes to the chat; the toolbar's work is done.
         setLine(null);
         const added = addLineToContext({ cvId, cvName, lineText });
         setChatDrawerOpen(true);
-        if (!added) {
-          showSnackbar(CONTEXT_FULL_MESSAGE, "warning");
-          return;
-        }
-        if (action === "chat") {
-          showSnackbar("Added the line to the chat", "success");
-          return;
-        }
-        askCurri(`Rewrite this line: "${lineText}"`, { type: "line", cvId, cvName, lineText });
+        showSnackbar(added ? "Added the line to the chat" : CONTEXT_FULL_MESSAGE, added ? "success" : "warning");
         return;
       }
       if (action === "bullet") {
@@ -528,13 +537,13 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
       addLineToContext,
       setChatDrawerOpen,
       showSnackbar,
-      askCurri,
+      rewriteLine,
       setEditMode,
     ]
   );
 
   const handleLineAction = useCallback(
-    (action: LineAction) => {
+    (action: LineAction, instruction?: string) => {
       if (!line) return;
       const { elementId, entryId } = line;
       const store = useDocumentEditingStore.getState();
@@ -550,7 +559,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
       const editing = store.getInlineEditState(cvId);
       if (editing?.isEditingMode && editing.currentEditElement === elementId) {
         // Save what was typed first; the action runs when the text arrives.
-        const pending = { action, elementId };
+        const pending = { action, elementId, instruction };
         pendingActionRef.current = pending;
         syncIframe();
         sendTriggerSave(elementId);
@@ -562,7 +571,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
         }, PENDING_ACTION_MS);
       } else {
         const doc = store.getDocumentState(cvId)?.current as CvWithTemplate | undefined;
-        runLineAction(action, elementId, String(getAtPath(doc?.preview_content, elementId) ?? ""));
+        runLineAction(action, elementId, String(getAtPath(doc?.preview_content, elementId) ?? ""), instruction);
       }
     },
     [line, cvId, setEditMode, syncIframe, sendTriggerSave, runLineAction]
@@ -576,6 +585,8 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
       const iframe = canvas?.querySelector("iframe");
       const store = useDocumentEditingStore.getState();
       pendingActionRef.current = null;
+      // A failed rewrite's message goes once its line is edited.
+      dismissRewrite(payload.elementId);
       keptContentRef.current = (store.getDocumentState(cvId)?.current as CvWithTemplate | undefined)?.preview_content;
       store.startEdit(cvId, payload.elementId);
       setEditMode(payload.elementId, true);
@@ -591,7 +602,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
         height: payload.bounds.height,
       });
     },
-    [cvId, setEditMode]
+    [cvId, setEditMode, dismissRewrite]
   );
 
   const handleEditSave = useCallback(
@@ -612,7 +623,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
       if (unchanged) store.cancelEdit(cvId);
       else store.saveEdit(cvId, elementId, text);
       keptContentRef.current = (store.getDocumentState(cvId)?.current as CvWithTemplate | undefined)?.preview_content;
-      if (pending) runLineAction(pending.action, elementId, text.trim());
+      if (pending) runLineAction(pending.action, elementId, text.trim(), pending.instruction);
       // After Enter or a click elsewhere the line is done. After Tab the focus is in the toolbar, which stays.
       else if (!canvasRef.current?.querySelector(LINE_TOOLBAR)?.contains(document.activeElement)) setLine(null);
     },

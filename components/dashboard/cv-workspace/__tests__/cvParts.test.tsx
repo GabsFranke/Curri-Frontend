@@ -310,9 +310,8 @@ describe("LineToolbar", () => {
     expect(mouseDown.defaultPrevented).toBe(true);
 
     fireEvent.click(del);
-    fireEvent.click(screen.getByRole("button", { name: "Rewrite with Curri" }));
     fireEvent.click(screen.getByRole("button", { name: "Add bullet" }));
-    expect(onAction.mock.calls).toEqual([["delete"], ["rewrite"], ["bullet"]]);
+    expect(onAction.mock.calls).toEqual([["delete"], ["bullet"]]);
   });
 
   it("is the dark ink pill of the paper, whatever the theme", () => {
@@ -348,6 +347,64 @@ describe("LineToolbar", () => {
 
     fireEvent.keyDown(screen.getByRole("button", { name: "Done" }), { key: "Escape" });
     expect(onAction).toHaveBeenCalledWith("done");
+  });
+
+  it("opens Rewrite with Curri as a menu under the bar, not a dialog: the quick choices run the rewrite", () => {
+    const onAction = jest.fn();
+    renderUi(<LineToolbar top={100} left={10} isBullet={false} canDeleteEntry={false} onAction={onAction} />);
+    const rewrite = screen.getByRole("button", { name: "Rewrite with Curri" });
+    expect(rewrite).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(rewrite);
+    const menu = screen.getByRole("group", { name: "Rewrite with Curri" });
+    expect(rewrite).toHaveAttribute("aria-expanded", "true");
+    expect(rewrite).toHaveAttribute("aria-controls", menu.id);
+    expect(screen.getByRole("toolbar", { name: "Line" })).toContainElement(menu);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(within(menu).getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "Shorter",
+      "Stronger",
+      "More specific",
+      "Fix grammar",
+    ]);
+    expect(within(menu).getByRole("button", { name: "Shorter" })).toHaveFocus();
+    expect(onAction).not.toHaveBeenCalled();
+
+    fireEvent.click(within(menu).getByRole("button", { name: "More specific" }));
+    expect(onAction).toHaveBeenCalledWith("rewrite", "more_specific");
+  });
+
+  it("runs the user's own instruction with Enter, up to 300 characters, and never a blank one", () => {
+    const onAction = jest.fn();
+    renderUi(<LineToolbar top={100} left={10} isBullet={false} canDeleteEntry={false} onAction={onAction} />);
+    fireEvent.click(screen.getByRole("button", { name: "Rewrite with Curri" }));
+    const field = screen.getByRole("textbox", { name: "Tell Curri what to change" });
+    expect(field).toHaveAttribute("maxLength", "300");
+
+    fireEvent.change(field, { target: { value: "   " } });
+    fireEvent.submit(field.closest("form")!);
+    expect(onAction).not.toHaveBeenCalled();
+
+    fireEvent.change(field, { target: { value: "  Mention the team size  " } });
+    fireEvent.submit(field.closest("form")!);
+    expect(onAction).toHaveBeenCalledWith("rewrite", "Mention the team size");
+  });
+
+  it("closes the rewrite menu with Escape and puts the focus back on its button, the bar staying", () => {
+    const onAction = jest.fn();
+    renderUi(<LineToolbar top={100} left={10} isBullet={false} canDeleteEntry={false} onAction={onAction} />);
+    const rewrite = screen.getByRole("button", { name: "Rewrite with Curri" });
+    fireEvent.click(rewrite);
+
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Tell Curri what to change" }), { key: "Escape" });
+    expect(screen.queryByRole("group", { name: "Rewrite with Curri" })).not.toBeInTheDocument();
+    expect(rewrite).toHaveFocus();
+    expect(onAction).not.toHaveBeenCalled();
+
+    // A second click closes it too.
+    fireEvent.click(rewrite);
+    fireEvent.click(rewrite);
+    expect(screen.queryByRole("group", { name: "Rewrite with Curri" })).not.toBeInTheDocument();
   });
 });
 

@@ -11,6 +11,7 @@ import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useUiStore } from "@/store/uiStore";
 import { useChatStore } from "@/store/chatStore";
 import type { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
+import { ApiError } from "@/lib/api/client";
 
 const CV_ID = "cv-1";
 const CV = {
@@ -66,6 +67,11 @@ jest.mock("@/hooks/useApiClient", () => ({
     updateTemplate: jest.fn(),
     duplicateTemplate: jest.fn(),
   }),
+}));
+const mockRewriteCvLine = jest.fn();
+jest.mock("@/lib/api/cv", () => ({
+  ...jest.requireActual("@/lib/api/cv"),
+  rewriteCvLine: (...args: unknown[]) => mockRewriteCvLine(...args),
 }));
 const mockGetActiveTask = jest.fn();
 jest.mock("@/lib/api/agent", () => ({
@@ -241,7 +247,7 @@ describe("CVWorkspace", () => {
     expect(useUiStore.getState().isChatDrawerOpen).toBe(true);
   });
 
-  it.each(["Add to chat", "Rewrite with Curri"])("%s says the chat is full, not that it worked, when the item cap refuses the line", (name) => {
+  it("Add to chat says the chat is full, not that it worked, when the item cap refuses the line", () => {
     for (let i = 0; i < MAX_CONTEXT_ITEMS; i++) {
       useChatContextStore.getState().addToContext(templateChatItem({ id: `t-${i}`, name: `Template ${i}` }));
     }
@@ -250,7 +256,7 @@ describe("CVWorkspace", () => {
     spyOnPage();
 
     clickLine("experience.0.highlights.0");
-    fireEvent.click(within(lineToolbar()!).getByRole("button", { name }));
+    fireEvent.click(within(lineToolbar()!).getByRole("button", { name: "Add to chat" }));
     act(() => previewProps.onEditSave?.("experience.0.highlights.0", "Built dashboards"));
 
     expect(mockShowSnackbar).toHaveBeenCalledTimes(1);
@@ -259,34 +265,119 @@ describe("CVWorkspace", () => {
     expect(useChatContextStore.getState().items).toHaveLength(MAX_CONTEXT_ITEMS);
   });
 
-  it("Rewrite with Curri sends the line through the open chat", () => {
+  it("Rewrite with Curri rewrites the line in the background, out of the chat: the line waits, then shows a tracked change", async () => {
+    let answer: (text: string) => void = () => undefined;
+    mockRewriteCvLine.mockReturnValue(new Promise<string>((resolve) => (answer = resolve)));
     renderWorkspace();
-    spyOnPage();
+    const post = spyOnPage();
+    const path = "experience.0.highlights.0";
 
-    clickLine("experience.0.highlights.0");
-    fireEvent.click(screen.getByRole("button", { name: "Rewrite with Curri" }));
-    act(() => previewProps.onEditSave?.("experience.0.highlights.0", "Built dashboards"));
+    clickLine(path);
+    fireEvent.click(within(lineToolbar()!).getByRole("button", { name: "Rewrite with Curri" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Rewrite with Curri" })).getByRole("button", { name: "Shorter" }));
+    // What was typed is saved first; the rewrite starts once the text arrives.
+    expect(post).toHaveBeenCalledWith({ type: "TRIGGER_SAVE", payload: { elementId: path } }, expect.anything());
+    await act(async () => previewProps.onEditSave?.(path, "Built dashboards"));
 
-    expect(useChatContextStore.getState().pendingMessage).toBe('Rewrite this line: "Built dashboards"');
-    expect(useChatContextStore.getState().activeContext?.type).toBe("line");
+    expect(lineToolbar()).not.toBeInTheDocument();
+    expect(post).toHaveBeenCalledWith({ type: "REWRITES", payload: { items: [{ path, status: "pending" }] } }, expect.anything());
+    expect(mockRewriteCvLine).toHaveBeenCalledWith(CV_ID, {
+      path,
+      text: "Built dashboards",
+      instruction: "shorter",
+      provider: "openai",
+    });
+    // The chat stays out of it.
+    expect(useChatContextStore.getState().items).toHaveLength(0);
+    expect(useChatContextStore.getState().pendingMessage).toBeNull();
+    expect(useUiStore.getState().isChatDrawerOpen).toBe(false);
+
+    await act(async () => answer("Built sales dashboards"));
+
+    expect(doc().preview_content?.experience?.[0].highlights).toEqual(["Built sales dashboards", "Led the migration"]);
+    expect(useCvSuggestionStore.getState().byCv[CV_ID]).toEqual([
+      { path, before: "Built dashboards", after: "Built sales dashboards" },
+    ]);
+    expect(post).toHaveBeenCalledWith({ type: "REWRITES", payload: { items: [] } }, expect.anything());
+    expect(post).toHaveBeenCalledWith(
+      { type: "SUGGESTIONS", payload: { items: [{ path, before: "Built dashboards" }], canUndo: true } },
+      expect.anything()
+    );
+
+    // Undo on the page restores the original.
+    fromPage({ type: "SUGGESTION_ACTION", payload: { path, action: "undo" } });
+    expect(doc().preview_content?.experience?.[0].highlights).toEqual(["Built dashboards", "Led the migration"]);
   });
 
-  it("Rewrite with Curri starts a chat when none is open", () => {
-    const createSession = jest.fn().mockReturnValue({ sessionId: "new" });
-    useChatSessionStore.setState({ focusedSessionId: null, createSessionWithInitialAction: createSession });
+  it("runs the user's own instruction from the rewrite menu with Enter", async () => {
+    mockRewriteCvLine.mockResolvedValue("A summary that names React");
     renderWorkspace();
     spyOnPage();
 
     clickLine("summary");
-    fireEvent.click(screen.getByRole("button", { name: "Rewrite with Curri" }));
-    act(() => previewProps.onEditSave?.("summary", "Old summary"));
+    fireEvent.click(within(lineToolbar()!).getByRole("button", { name: "Rewrite with Curri" }));
+    const field = screen.getByRole("textbox", { name: "Tell Curri what to change" });
+    fireEvent.change(field, { target: { value: "Name React" } });
+    await act(async () => {
+      fireEvent.submit(field.closest("form")!);
+    });
+    await act(async () => previewProps.onEditSave?.("summary", "Old summary", true));
 
-    expect(createSession).toHaveBeenCalledWith(
-      expect.objectContaining({
-        user_message: 'Rewrite this line: "Old summary"',
-        context: { type: "line", cvId: CV_ID, cvName: "Frontend CV", lineText: "Old summary" },
-      })
+    expect(mockRewriteCvLine).toHaveBeenCalledWith(CV_ID, expect.objectContaining({ path: "summary", instruction: "Name React" }));
+    expect(doc().preview_content?.summary).toBe("A summary that names React");
+    // Accept keeps the text.
+    fromPage({ type: "SUGGESTION_ACTION", payload: { path: "summary", action: "accept" } });
+    expect(useCvSuggestionStore.getState().byCv[CV_ID]).toEqual([]);
+    expect(doc().preview_content?.summary).toBe("A summary that names React");
+  });
+
+  it("shows a failed rewrite on its line with Retry, and Retry runs it again", async () => {
+    mockRewriteCvLine.mockRejectedValueOnce(new ApiError("Insufficient funds", 402)).mockResolvedValueOnce("Built sales dashboards");
+    renderWorkspace();
+    const post = spyOnPage();
+    const path = "experience.0.highlights.0";
+
+    clickLine(path);
+    fireEvent.click(within(lineToolbar()!).getByRole("button", { name: "Rewrite with Curri" }));
+    fireEvent.click(screen.getByRole("button", { name: "Stronger" }));
+    await act(async () => previewProps.onEditSave?.(path, "Built dashboards"));
+
+    expect(post).toHaveBeenLastCalledWith(
+      {
+        type: "REWRITES",
+        payload: { items: [{ path, status: "error", message: "Not enough credits to rewrite this line." }] },
+      },
+      expect.anything()
     );
+    expect(doc().preview_content?.experience?.[0].highlights?.[0]).toBe("Built dashboards");
+
+    await act(async () => fromPage({ type: "REWRITE_ACTION", payload: { path, action: "retry" } }));
+
+    expect(mockRewriteCvLine).toHaveBeenCalledTimes(2);
+    expect(mockRewriteCvLine).toHaveBeenLastCalledWith(CV_ID, expect.objectContaining({ path, instruction: "stronger" }));
+    expect(doc().preview_content?.experience?.[0].highlights?.[0]).toBe("Built sales dashboards");
+    expect(post).toHaveBeenCalledWith({ type: "REWRITES", payload: { items: [] } }, expect.anything());
+  });
+
+  it("drops a failed rewrite's message once its line is clicked to edit", async () => {
+    mockRewriteCvLine.mockRejectedValueOnce(new Error("Network Error"));
+    renderWorkspace();
+    const post = spyOnPage();
+
+    clickLine("summary");
+    fireEvent.click(within(lineToolbar()!).getByRole("button", { name: "Rewrite with Curri" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fix grammar" }));
+    await act(async () => previewProps.onEditSave?.("summary", "Old summary"));
+    expect(post).toHaveBeenLastCalledWith(
+      {
+        type: "REWRITES",
+        payload: { items: [{ path: "summary", status: "error", message: "Curri couldn't rewrite this line." }] },
+      },
+      expect.anything()
+    );
+
+    clickLine("summary");
+    expect(post).toHaveBeenCalledWith({ type: "REWRITES", payload: { items: [] } }, expect.anything());
   });
 
   it("draws Curri's rewrites on the page: Undo there puts the old text back, Accept keeps the new", () => {

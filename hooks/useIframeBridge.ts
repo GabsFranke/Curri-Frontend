@@ -88,6 +88,13 @@ export interface PageSuggestion {
   before: string;
 }
 
+/** A line Curri is rewriting (it shimmers and can't be edited), or whose rewrite failed (a message and Retry). */
+export interface PageRewrite {
+  path: string;
+  status: "pending" | "error";
+  message?: string;
+}
+
 // Create a discriminated union for iframe messages
 export type IframeMessage =
   | { type: "INIT"; payload: InitPayload }
@@ -108,6 +115,8 @@ export type IframeMessage =
   | { type: "SUGGESTIONS"; payload: { items: PageSuggestion[]; canUndo: boolean } }
   | { type: "SUGGESTION_ACTION"; payload: { path: string; action: "accept" | "undo" } }
   | { type: "WRITING"; payload: { active: boolean; keywords: string[] } }
+  | { type: "REWRITES"; payload: { items: PageRewrite[] } }
+  | { type: "REWRITE_ACTION"; payload: { path: string; action: "retry" } }
   | { type: "EDIT_BLOCKED"; payload: { elementId: string } }
   | { type: "FIT_ZOOM"; payload: { zoom: number } }
   | { type: "EDIT_MODE_TOGGLE"; payload: EditModeTogglePayload }
@@ -433,6 +442,14 @@ export const useIframeBridge = (
     [sendMessage]
   );
 
+  /** The lines Curri is rewriting, and the ones whose rewrite failed. */
+  const sendRewrites = useCallback(
+    (items: PageRewrite[]): boolean => {
+      return sendMessage({ type: "REWRITES", payload: { items } });
+    },
+    [sendMessage]
+  );
+
   const generateIframeHTML = useCallback((): string => {
     return `
       <!DOCTYPE html>
@@ -461,6 +478,7 @@ export const useIframeBridge = (
     sendTriggerSave,
     sendSuggestions,
     sendWriting,
+    sendRewrites,
     generateIframeHTML,
   };
 };

@@ -22,6 +22,8 @@ export interface CvSuggestionState {
   runs: Record<string, string>;
   /** Records an agent update of a CV's content (before and after the update) by a session's run. */
   record: (cvId: string, before: unknown, after: unknown, sessionId: string) => void;
+  /** Records one line Curri rewrote outside a run (the line menu's Rewrite with Curri). */
+  suggest: (cvId: string, change: CvFieldChange) => void;
   /** Curri is writing this CV in this session's run (FOCUS_CV, or a tailor that starts on a new CV). */
   markWriting: (cvId: string, sessionId: string) => void;
   /** Curri is no longer writing this CV. */
@@ -73,6 +75,13 @@ export const useCvSuggestionStore = create<CvSuggestionState>((set) => ({
         parked: without(state.parked, cvId),
       };
     }),
+
+  suggest: (cvId, change) =>
+    set((state) => ({
+      byCv: { ...state.byCv, [cvId]: [...(state.byCv[cvId] ?? []).filter((item) => item.path !== change.path), change] },
+      // A newer write replaces what an undo had parked.
+      parked: without(state.parked, cvId),
+    })),
 
   markWriting: (cvId, sessionId) =>
     set((state) =>

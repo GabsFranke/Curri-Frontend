@@ -159,3 +159,23 @@ export const updateCvContent = (
 
 export const updateCvStatus = (cvId: string, status: string) =>
   axiosInstance.patch(`/api/v1/cvs/${cvId}/status`, { status });
+
+/** The longest free-text instruction a line rewrite takes. */
+export const REWRITE_INSTRUCTION_MAX_LENGTH = 300;
+
+export interface RewriteCvLineRequest {
+  /** The line's dotted path in the CV's content. */
+  path: string;
+  /** The line's text as saved; the server answers 409 when the CV holds other text there. */
+  text: string;
+  /** A quick choice key (shorter, stronger, more_specific, fix_grammar) or free text. */
+  instruction: string;
+  /** The provider of the user's selected fast model. */
+  provider?: string;
+}
+
+/** Curri rewrites one line of a CV and returns the text; the CV itself is not changed. */
+export const rewriteCvLine = async (cvId: string, body: RewriteCvLineRequest): Promise<string> => {
+  const response = await axiosInstance.post<{ text: string }>(`/api/v1/cvs/${cvId}/rewrite-line`, body);
+  return response.data.text;
+};
