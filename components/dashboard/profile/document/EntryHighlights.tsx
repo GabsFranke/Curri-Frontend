@@ -104,13 +104,12 @@ export default function EntryHighlights({
                   alignItems: "start",
                   "& .highlight-actions": { opacity: 0 },
                   "&:hover .highlight-actions, &:focus-within .highlight-actions": { opacity: 1 },
-                  // "+ metric" and "+ skill" show while the highlight is pointed at or focused; an untouched one shows nothing.
-                  // On touch screens, with no pointing, they always show.
+                  // "+ metric" and "+ skill" show while the highlight is pointed at or focused (on a phone, once it is
+                  // tapped); an untouched one shows nothing. They stay in the page for Tab and screen readers.
                   "& .evidence-add": { transition: `opacity ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}` },
-                  "@media (hover: hover)": {
-                    "&:not(:hover):not(:focus-within) .evidence-add": { opacity: 0 },
-                    "&:not(:hover):not(:focus-within) .evidence-empty": { gridTemplateRows: "0fr", "& > div": { overflow: "hidden" } },
-                  },
+                  // Out of the flow while hidden, so one that would wrap holds no empty line.
+                  "&:not(:hover):not(:focus-within) .evidence-add": { opacity: 0, position: "absolute", pointerEvents: "none" },
+                  "&:not(:hover):not(:focus-within) .evidence-empty": { gridTemplateRows: "0fr", "& > div": { overflow: "hidden" } },
                 })}
               >
                 <Box
@@ -132,6 +131,11 @@ export default function EntryHighlights({
                   <Box
                     className="highlight-actions"
                     sx={(theme) => ({
+                      // Adds no height: the menu button centres on the first line, so an untouched highlight is one line tall.
+                      height: 0,
+                      display: "flex",
+                      alignItems: "center",
+                      mt: `calc(${theme.typography.body2.fontSize} * ${Number(theme.typography.body2.lineHeight) / 2})`,
                       transition: `opacity ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
                       "@media (hover: none)": { opacity: 1 },
                     })}

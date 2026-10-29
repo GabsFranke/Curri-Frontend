@@ -35,7 +35,7 @@ const FLASH_SHADOW =
 
 /** The followed section's heading row: the accent tint with a bar on its left, fading to the row's own look. */
 const flash = keyframes`
-  from, 30% {
+  from, 45% {
     background-color: var(--document-flash-fill);
     box-shadow: ${FLASH_SHADOW};
   }
@@ -230,6 +230,8 @@ export default function DocumentLayout({ header, outline, children }: DocumentLa
               maxWidth: 820,
               "--document-flash-fill": theme.palette.primary.soft,
               "--document-flash-bar": theme.palette.primary.main,
+              // A section focused by the outline shows it by its lit heading, not a ring around the whole section.
+              "& > [tabindex='-1']:focus": { outline: "none" },
               "& [data-flash] [data-section-heading]": {
                 animation: `${flash} ${FLASH_MS}ms ${theme.tokens.motion.easing}`,
                 // Without motion the heading row is lit for the same time, with no fade.

@@ -164,7 +164,7 @@ export default function EntryFacts({ facts, onChange, onInvalid, owner, canAdd, 
     [theme.containerQueries.down(600)]: { gridTemplateColumns: removable ? "minmax(0, 1fr) 36px" : "minmax(0, 1fr)" },
   });
   const labelSx = (theme: Theme) => ({
-    px: 1.75,
+    px: 1.5,
     py: 1.25,
     minWidth: 0,
     typography: "body2",

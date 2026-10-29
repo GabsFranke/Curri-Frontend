@@ -113,7 +113,8 @@ export default function KeyValueList({
                 sx={(theme) => ({
                   ...cellSx(theme, index > 0),
                   color: "text.secondary",
-                  [theme.containerQueries.down(600)]: { gridColumn: "1 / -1", pb: 0 },
+                  bgcolor: "background.default",
+                  [theme.containerQueries.down(600)]: { gridColumn: "1 / -1", pb: 0, bgcolor: "transparent" },
                 })}
               >
                 <InlineEditable
@@ -159,7 +160,13 @@ export default function KeyValueList({
           ))}
           {adding && (
             <Box sx={{ display: "contents" }}>
-              <Box sx={(theme) => ({ ...cellSx(theme, rows.length > 0), [theme.containerQueries.down(600)]: { gridColumn: "1 / -1", pb: 0 } })}>
+              <Box
+                sx={(theme) => ({
+                  ...cellSx(theme, rows.length > 0),
+                  bgcolor: "background.default",
+                  [theme.containerQueries.down(600)]: { gridColumn: "1 / -1", pb: 0, bgcolor: "transparent" },
+                })}
+              >
                 {adding.key === null ? (
                   <InlineAdd
                     label={name(`New ${rowName.toLowerCase()} name`)}

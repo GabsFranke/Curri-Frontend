@@ -192,7 +192,7 @@ export function ChipList({
         <>
           {actions}
           {!full && (
-            <Box component="li" className={addClassName}>
+            <Box component="li" className={addClassName} sx={{ display: "flex" }}>
               <ButtonBase ref={addRef} data-chip-add sx={addSx} onClick={() => setAdding("")} aria-label={addLabel}>
                 {addText}
               </ButtonBase>
@@ -314,7 +314,7 @@ export default function EvidenceChips({ value, onChange, highlightLabel, disable
             actions={
               !metric &&
               addingMetric === null && (
-                <Box component="li" className="evidence-add">
+                <Box component="li" className="evidence-add" sx={{ display: "flex" }}>
                   <ButtonBase ref={metricRef} sx={addSx} onClick={() => setAddingMetric("")} aria-label={`Add a metric to ${highlightLabel}`}>
                     + metric
                   </ButtonBase>

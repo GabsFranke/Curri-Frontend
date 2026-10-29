@@ -375,13 +375,12 @@ describe("ProfileEntry", () => {
     expect(untouched.closest(".evidence-empty")).not.toBeNull();
     expect(proven.closest(".evidence-empty")).toBeNull();
     expect(within(proven).getByText("30% faster loads")).toBeInTheDocument();
-    const hoverRules = Array.from(document.styleSheets)
+    const rules = Array.from(document.styleSheets)
       .flatMap((sheet) => Array.from(sheet.cssRules))
-      .filter((rule) => rule.cssText.startsWith("@media (hover: hover)"))
       .map((rule) => rule.cssText.replace(/\s+/g, " "))
       .join(" ");
-    expect(hoverRules).toMatch(/:not\(:hover\):not\(:focus-within\) \.evidence-add ?\{ ?opacity: ?0;/);
-    expect(hoverRules).toMatch(/:not\(:hover\):not\(:focus-within\) \.evidence-empty ?\{ ?grid-template-rows: ?0fr;/);
+    expect(rules).toMatch(/:not\(:hover\):not\(:focus-within\) \.evidence-add ?\{ ?opacity: ?0;/);
+    expect(rules).toMatch(/:not\(:hover\):not\(:focus-within\) \.evidence-empty ?\{ ?grid-template-rows: ?0fr;/);
   });
 
   it("offers About's quick-add rows while they are missing and saves one as a plain key", async () => {
