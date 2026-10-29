@@ -344,9 +344,9 @@ function SampleApp({ frame, paused, ref }: SampleAppProps) {
               <div className="cv-title">{SAMPLE_CV.title}</div>
               <div className="cv-contact">{SAMPLE_CV.contact}</div>
             </header>
-            <h4>Summary</h4>
+            <div className="cv-h">Summary</div>
             {changedLine(0, "p")}
-            <h4>Experience</h4>
+            <div className="cv-h">Experience</div>
             <div className="cv-role">
               <div>
                 <b>{SAMPLE_CV.company}</b>
@@ -358,9 +358,9 @@ function SampleApp({ frame, paused, ref }: SampleAppProps) {
               {changedLine(1, "li")}
               {changedLine(2, "li")}
             </ul>
-            <h4>Skills</h4>
+            <div className="cv-h">Skills</div>
             <p>{SAMPLE_CV.skills}</p>
-            <h4>Education</h4>
+            <div className="cv-h">Education</div>
             <div className="cv-role">
               <div>
                 <b>{SAMPLE_CV.education.degree}</b>, {SAMPLE_CV.education.school}

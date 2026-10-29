@@ -80,6 +80,9 @@ describe("LiveSample", () => {
 
     expect(app()).toHaveAttribute("aria-hidden", "true");
     expect(app()).toHaveAttribute("inert");
+    const paper = app().querySelector("article.cv") as HTMLElement;
+    expect(paper.querySelectorAll("h1, h2, h3, h4, h5, h6")).toHaveLength(0);
+    expect([...paper.querySelectorAll(".cv-h")].map((title) => title.textContent)).toEqual(["Summary", "Experience", "Skills", "Education"]);
     expect(screen.getByRole("heading", { level: 2, name: "Watch Curri tailor a CV." })).toBeInTheDocument();
     expect(
       screen.getByText(/^A recorded session with sample data\. Curri scores the Junior Frontend Engineer posting/)
