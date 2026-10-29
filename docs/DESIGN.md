@@ -46,7 +46,7 @@ Use Typography variants (`h3` for a page title, `h6` for a panel title, `body2` 
 - `theme.tokens.motion`: `fast` 150, `base` 200, `slow` 300 ms, and one `easing`. Anything that moves uses these.
 - Spacing is MUI's 8px `theme.spacing`.
 - `theme.tokens.publicType` (public site only): `hero` for the h1 title, `section` for each section's h2, `lede` for the paragraph under a title.
-- `theme.tokens.paper`: CV paper colours, the same in every theme (`bg`, `ink`, `muted`, `line`, `accent`, `mark`), plus `okBg`/`okInk` for the coverage badge, `tipBg`/`tipInk` for the receipt tip and `rule` for receipt rules. The overlays on the CV paper use the rest: `hover` (the 2px ring on a hovered line), `editBg` (the edited line's fill, with a `primary.main` ring), `insBg`/`insLine` and `delInk`/`delBg` (Curri's inserted and deleted text), `reviewLine` (the outline of its Accept and Undo buttons, Accept filled with `ink`), `skeleton` (a section Curri has not written yet) and `pageRule` (the dashed rule between pages when page breaks are hidden). The line toolbar is an `ink` pill over the line.
+- `theme.tokens.paper`: CV paper colours, the same in every theme (`bg`, `ink`, `muted`, `line`, `accent`, `mark`), plus `okBg`/`okInk` for the coverage badge, and `tipBg` (focused) and `rule` (hovered) for the editable lines of the home page's sample session. The overlays on the CV paper use the rest: `hover` (the 2px ring on a hovered line), `editBg` (the edited line's fill, with a `primary.main` ring), `insBg`/`insLine` and `delInk`/`delBg` (Curri's inserted and deleted text), `reviewLine` (the outline of its Accept and Undo buttons, Accept filled with `ink`), `skeleton` (a section Curri has not written yet) and `pageRule` (the dashed rule between pages when page breaks are hidden). The line toolbar is an `ink` pill over the line.
 
 ## Components
 
@@ -85,6 +85,8 @@ The public pages (home, features, pricing, blog) are built from `components/publ
 | `FaqList` | Questions that open to their answers; pages pass the same items to `FAQStructuredData` |
 | `CtaBand` | A page's closing band: a title and one primary button |
 | `Logo`, `LogoMark` | The mark and the name linking home; the mark alone |
+| `Segmented` | A single choice as a row of segments (a radiogroup; arrow keys move the choice): the pricing model, top-up amounts |
+| `CostEstimate` | What a first month costs, on home and /pricing: model, CVs and import controls, a mono total, a credit meter and the lines. Pass `model` when the page has its own model control |
 
 `components/public/constants.ts` holds the public layout values: `NARROW` and `WIDE` (the 760px breakpoint), `NAV_HEIGHT` (the navbar, for anything sticky below it), the sign-up and log-in links, and `focusRing` for custom links and summaries.
 

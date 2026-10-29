@@ -39,8 +39,8 @@ export const createTokens = (mode: PaletteMode) => ({
   },
   /**
    * CV paper colours, the same in every theme: the page, its ink, muted text,
-   * hairlines, accent and highlighter mark; the coverage badge (ok), the
-   * receipt's tip box and its dashed rules. The editing overlays on the
+   * hairlines, accent and highlighter mark; the coverage badge (ok); the
+   * home sample's editable lines (`tipBg` focused, `rule` hovered). The editing overlays on the
    * paper: the hover ring, the edited line's fill, Curri's tracked changes
    * (inserted and deleted text, the Accept and Undo buttons' outline), the
    * skeleton of a section Curri has not written yet and the rule joining
@@ -56,7 +56,6 @@ export const createTokens = (mode: PaletteMode) => ({
     okBg: "#e3f2e6",
     okInk: "#1a6b30",
     tipBg: "#fff4dc",
-    tipInk: "#5a3a00",
     rule: "#c9c3b6",
     hover: "#efe7d6",
     editBg: "#fff8e8",
