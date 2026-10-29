@@ -108,3 +108,58 @@ describe("ChatPanel side column", () => {
     expect(toggle()).toHaveFocus();
   });
 });
+
+describe("ChatPanel motion", () => {
+  const setReducedMotion = (reduced: boolean) => {
+    window.matchMedia = jest.fn().mockImplementation((query: string) => ({
+      matches: reduced && query.includes("reduce"),
+      media: query,
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+    }));
+  };
+  afterEach(() => setReducedMotion(false));
+
+  it("animates the side column's width around content of a fixed width", () => {
+    setReducedMotion(false);
+    render(<Harness variant="side" />);
+    const panel = screen.getByRole("complementary", { name: "Curri chat" });
+
+    expect(panel).toHaveStyle({ width: "400px" });
+    expect(getComputedStyle(panel).transition).toMatch(/^width 300ms cubic-bezier\(0\.2, 0, 0, 1\), ?visibility 0ms linear 0ms$/);
+    fireEvent.click(screen.getByRole("button", { name: "Close chat" }));
+    // It hides once the width has closed.
+    expect(panel).toHaveStyle({ width: "0px" });
+    expect(getComputedStyle(panel).transition).toMatch(/visibility 0ms linear 300ms$/);
+    expect(panel).not.toBeVisible();
+    expect(screen.getByTestId("chat-panel-content")).toHaveStyle({ width: "400px" });
+  });
+
+  it("stays mounted but inert while closed", () => {
+    render(<Harness variant="side" initialOpen={false} />);
+    const panel = document.getElementById("curri-chat") as HTMLElement;
+
+    expect(panel).toHaveAttribute("inert");
+    expect(panel).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByLabelText("Message Curri", { selector: "input" })).toBeInTheDocument();
+
+    fireEvent.click(toggle());
+    expect(panel).not.toHaveAttribute("inert");
+  });
+
+  it("slides the phone sheet up and away", () => {
+    render(<Harness variant="sheet" />);
+    const sheet = screen.getByRole("dialog", { name: "Curri chat" });
+    expect(sheet).toHaveStyle({ transform: "none" });
+
+    fireEvent.keyDown(screen.getByLabelText("Message Curri"), { key: "Escape" });
+    expect(sheet).toHaveStyle({ transform: "translateY(100%)" });
+  });
+
+  it("moves nothing with reduced motion", () => {
+    setReducedMotion(true);
+    render(<Harness variant="side" />);
+    expect(screen.getByRole("complementary", { name: "Curri chat" })).toHaveStyle({ transition: "none" });
+  });
+});
+

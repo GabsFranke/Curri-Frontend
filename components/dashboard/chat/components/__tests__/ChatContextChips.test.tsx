@@ -51,4 +51,25 @@ describe("ChatContextChips", () => {
     expect(useChatContextStore.getState().activeContext).toBeNull();
     expect(screen.queryByTestId("chat-context-chip")).not.toBeInTheDocument();
   });
+
+  it("shows several items at once, each with its type and its own remove", () => {
+    act(() => {
+      const store = useChatContextStore.getState();
+      store.addToContext({ id: "cv-cv-1", type: "cv", label: "Backend CV", data: { cvId: "cv-1", cvName: "Backend CV" } });
+      store.addLineToContext({ cvId: "cv-1", cvName: "Backend CV", lineText: "Led a team" });
+      store.addJobToContext({ jobTitle: "Designer", companyName: "Beta", jobDescription: "Design things." });
+    });
+    renderChips();
+
+    const chips = screen.getAllByTestId("chat-context-chip");
+    expect(chips.map((chip) => chip.textContent)).toEqual(["CVBackend CV", "CV lineLed a team", "JobDesigner"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove Led a team from chat context" }));
+    expect(screen.getAllByTestId("chat-context-chip")).toHaveLength(2);
+    expect(useChatContextStore.getState().items.map((item) => item.type)).toEqual(["cv", "job"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Show context details" }));
+    expect(screen.getByText("CV: Backend CV")).toBeInTheDocument();
+    expect(screen.getByText("Job: Designer")).toBeInTheDocument();
+  });
 });

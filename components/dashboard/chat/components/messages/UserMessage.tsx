@@ -15,9 +15,14 @@ import Modal from "@mui/material/Modal";
 import IconButton from "@mui/material/IconButton";
 import CloseIcon from "@mui/icons-material/Close";
 import { useApiClient } from "@/hooks/useApiClient";
+import { messageInSx } from "../turn/CurriRow";
 
 interface UserMessageProps extends MessageComponentProps {
   isLastInGroup?: boolean;
+  /** Under the text, inside the bubble: the context the message carried. */
+  context?: React.ReactNode;
+  /** Fades in as it arrives (off with reduced motion). */
+  animate?: boolean;
 }
 
 interface AttachmentMetadata {
@@ -29,10 +34,11 @@ interface AttachmentMetadata {
   tempUrl?: string; // Temporary blob URL for optimistic display
 }
 
+/** The user's message: a bubble on the right with its attachment, its text and the context it carried. */
 const UserMessage: React.FC<UserMessageProps> = ({
   message,
-  showTimestamp = true,
-  isLastInGroup = false,
+  context,
+  animate = false,
 }) => {
   const theme = useTheme();
   const { getAttachmentUrl } = useApiClient();
@@ -105,19 +111,25 @@ const UserMessage: React.FC<UserMessageProps> = ({
 
   return (
     <Box
-      sx={{
-        display: "flex",
-        justifyContent: "flex-end",
-        mb: isLastInGroup ? 1.5 : 0.25,
-        maxWidth: "100%",
-      }}
+      data-testid="user-message"
+      title={message.timestamp ? format(new Date(message.timestamp), "p") : undefined}
+      sx={[
+        (theme) => ({
+          alignSelf: "flex-end",
+          flexShrink: 0,
+          maxWidth: "86%",
+          minWidth: 0,
+          px: 1.5,
+          py: 1,
+          border: 1,
+          borderColor: "divider",
+          bgcolor: "background.alternate",
+          borderRadius: `${theme.tokens.radius.md + 2}px ${theme.tokens.radius.md + 2}px ${theme.tokens.radius.sm - 2}px ${theme.tokens.radius.md + 2}px`,
+        }),
+        messageInSx(animate),
+      ]}
     >
-      <Box
-        sx={{
-          maxWidth: "75%",
-          textAlign: "left",
-        }}
-      >
+      <Box sx={{ textAlign: "left" }}>
         {/* Show attachment if present */}
         {attachment && (
           <Box sx={{ mb: 1 }}>
@@ -172,6 +184,7 @@ const UserMessage: React.FC<UserMessageProps> = ({
                     onClick={() => setIsLightboxOpen(false)}
                   >
                     <IconButton
+                      aria-label="Close image"
                       onClick={() => setIsLightboxOpen(false)}
                       sx={{
                         position: "absolute",
@@ -255,8 +268,6 @@ const UserMessage: React.FC<UserMessageProps> = ({
                 whiteSpace: "pre-wrap",
                 wordBreak: "break-word",
                 color: theme.palette.text.primary,
-                lineHeight: 1.5,
-                fontWeight: 500,
               }}
             >
               {typeof message.content === "string"
@@ -265,20 +276,7 @@ const UserMessage: React.FC<UserMessageProps> = ({
             </Typography>
           )}
 
-        {showTimestamp && message.timestamp && (
-          <Typography
-            variant="caption"
-            sx={{
-              display: "block",
-              textAlign: "right",
-              color: theme.palette.text.secondary,
-              opacity: 0.6,
-              mt: 0.25,
-            }}
-          >
-            {format(new Date(message.timestamp), "p")}
-          </Typography>
-        )}
+        {context}
       </Box>
     </Box>
   );

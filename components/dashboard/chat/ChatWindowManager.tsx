@@ -1,38 +1,38 @@
 "use client";
 
-import { v4 as uuidv4 } from "uuid";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect } from "react";
 import Box from "@mui/material/Box";
-import { useTheme } from "@mui/material/styles";
 
 import { ChatInterfaceSkeleton } from "@/components/ui/SkeletonLoaders";
 import { SessionErrorMessage } from "@/components/ui/ErrorComponents";
 
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useChatStore, StreamingAgentState } from "@/store/chatStore";
-import { useUserSettingsStore } from "@/store/userSettingsStore";
-import { useSession, SessionData } from "@/hooks/useSession";
+import { useSession } from "@/hooks/useSession";
 import logger from "@/lib/logger";
 import ChatInterface from "./ChatInterface";
-import SessionTabs from "./components/SessionTabs";
+import ChatHistory from "./components/ChatHistory";
 import { SessionProvider } from "./contexts/SessionProvider";
-import ConfirmationDialog from "@/components/common/ConfirmationDialog";
+import { startNewChat } from "./newChat";
+import { isRunning } from "./sessionStatus";
 
 interface ChatWindowManagerProps {
   className?: string;
+  /** History shows over the messages. */
+  historyOpen?: boolean;
+  /** Closes History; `returnFocus` puts focus back on its button (Escape, or a chat picked). */
+  onHistoryClose?: () => void;
 }
 
-const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
-  const theme = useTheme();
-
-  // Use SWR for session data, but primarily for the history panel now
+/**
+ * The open chats: the one shown, plus every chat Curri still runs in, kept
+ * mounted (hidden) so background runs carry on. History lists them and the
+ * earlier chats.
+ */
+const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className, historyOpen = false, onHistoryClose = () => {} }) => {
+  // Use SWR for session data (History and new chat detection)
   const { sessions, isLoading, error, mutate } = useSession();
-  const {
-    cleanupSession,
-    createNewSession,
-    revalidateMessages,
-    getSessionState,
-  } = useChatStore();
+  const { cleanupSession, revalidateMessages, getSessionState } = useChatStore();
 
   // Use a ref to store the previous activeStreams to avoid unnecessary re-renders
   const prevActiveStreamsRef = React.useRef<Record<string, StreamingAgentState>>({});
@@ -46,11 +46,8 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
 
     // Only return new object if values actually changed
     const prev = prevActiveStreamsRef.current;
-    const keysChanged =
-      Object.keys(activeStreams).length !== Object.keys(prev).length;
-    const valuesChanged = Object.keys(activeStreams).some(
-      (key) => activeStreams[key] !== prev[key]
-    );
+    const keysChanged = Object.keys(activeStreams).length !== Object.keys(prev).length;
+    const valuesChanged = Object.keys(activeStreams).some((key) => activeStreams[key] !== prev[key]);
 
     if (keysChanged || valuesChanged) {
       prevActiveStreamsRef.current = activeStreams;
@@ -71,97 +68,46 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
     consumeInitialMessage,
   } = useChatSessionStore();
 
-  // Enhance activeStreams to include sessions with pending initial messages
+  // Sessions with a pending initial message count as connecting
   const activeStreams = React.useMemo(() => {
     const enhanced = { ...baseActiveStreams };
     activeSessionIds.forEach((sessionId) => {
       const hasInitialMessage = getInitialMessage(sessionId) !== null;
-      // If session has initial message but no stream state yet, mark as connecting
-      if (
-        hasInitialMessage &&
-        (!enhanced[sessionId] || enhanced[sessionId] === "idle")
-      ) {
+      if (hasInitialMessage && (!enhanced[sessionId] || enhanced[sessionId] === "idle")) {
         enhanced[sessionId] = "connecting";
       }
     });
     return enhanced;
   }, [baseActiveStreams, activeSessionIds, getInitialMessage]);
 
-  const handleCreateNewSession = useCallback(async (): Promise<
-    string | null
-  > => {
-    try {
-      const newSessionId = uuidv4();
-      
-      // New sessions always start with "auto" (supervisor decides)
-      // Users can manually change the agent after session is created
-      const modelGroup = useUserSettingsStore.getState().modelGroup;
-      
-      // Create session in chat store with "auto" as default
-      createNewSession(newSessionId, "auto", modelGroup);
-      
-      openSession(newSessionId);
-      logger.debug("Created new session for new chat:", {
-        newSessionId,
-        initialAgent: "auto",
-      });
-      return newSessionId;
-    } catch (error) {
-      logger.error("Failed to create new session:", error);
-      return null;
-    }
-  }, [openSession, createNewSession]);
-
+  // There is always a chat to show.
   useEffect(() => {
-    logger.debug("ChatWindowManager mounted", {
-      focusedSessionId,
-      activeSessionIds,
-    });
     if (activeSessionIds.length === 0) {
-      handleCreateNewSession();
+      const sessionId = startNewChat();
+      logger.debug("Created new session for new chat:", { sessionId });
     }
-  }, [focusedSessionId, activeSessionIds, handleCreateNewSession]);
-
-  useEffect(() => {
-    logger.debug("Focused session changed", { focusedSessionId });
-  }, [focusedSessionId]);
-
-  useEffect(() => {
-    logger.debug("Active sessions changed", { activeSessionIds });
   }, [activeSessionIds]);
 
-  const [isConfirmDialogOpen, setConfirmDialogOpen] = useState(false);
-
-  const [isHistoryPanelOpen, setIsHistoryPanelOpen] = useState(false);
-  const handleHistoryToggle = useCallback(
-    () => setIsHistoryPanelOpen((prev) => !prev),
-    []
-  );
-
-  // Handle tab interactions
-  const handleTabClick = useCallback(
+  /** Shows a chat: an open one (its messages refreshed unless it runs), or a saved one, opened. */
+  const handleSelect = useCallback(
     (sessionId: string) => {
-      setFocusedSessionId(sessionId);
-
-      const sessionExistsOnBackend = sessions.some((s) => s.id === sessionId);
-      const sessionState = getSessionState(sessionId);
-      const isStreaming =
-        sessionState.streamState === "streaming" ||
-        sessionState.streamState === "connecting";
-
-      if (!isStreaming && sessionExistsOnBackend) {
-        revalidateMessages(sessionId);
+      if (activeSessionIds.includes(sessionId)) {
+        setFocusedSessionId(sessionId);
+        const existsOnServer = sessions.some((s) => s.id === sessionId);
+        const streamState = getSessionState(sessionId).streamState;
+        if (!(streamState === "streaming" || streamState === "connecting") && existsOnServer) {
+          revalidateMessages(sessionId);
+        }
+      } else {
+        openSession(sessionId);
       }
+      onHistoryClose();
     },
-    [
-      setFocusedSessionId,
-      getSessionState,
-      revalidateMessages,
-      sessions,
-    ]
+    [activeSessionIds, sessions, setFocusedSessionId, getSessionState, revalidateMessages, openSession, onHistoryClose]
   );
 
-  const handleTabClose = useCallback(
+  /** Closes an open chat; a run in it stops. */
+  const handleCloseSession = useCallback(
     (sessionId: string) => {
       closeSession(sessionId);
       cleanupSession(sessionId);
@@ -170,72 +116,40 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
     [closeSession, cleanupSession]
   );
 
-  const handleCloseAllTabs = useCallback(() => {
-    setConfirmDialogOpen(true);
-  }, []);
-
-  const handleConfirmCloseAll = useCallback(() => {
-    activeSessionIds.forEach((sessionId) => {
-      cleanupSession(sessionId);
-    });
+  const handleCloseAll = useCallback(() => {
+    activeSessionIds.forEach((sessionId) => cleanupSession(sessionId));
     closeAllSessions();
     logger.debug("All sessions closed");
-    setConfirmDialogOpen(false);
   }, [activeSessionIds, closeAllSessions, cleanupSession]);
 
-  // Create a list of session data for active tabs, including temporary ones
-  const activeSessions = React.useMemo(() => {
-    const sessionMap = new Map(sessions.map((s) => [s.id, s]));
-    return activeSessionIds
-      .map((id) => {
-        if (sessionMap.has(id)) {
-          return sessionMap.get(id)!;
-        }
-        // Create a session object for new chats that aren't in the sessions list yet
-        return {
-          id,
-          titlePreview: "New Chat",
-          lastActivity: new Date().toISOString(),
-          // Add other required SessionData fields with default values
-          userId: "",
-          createdAt: new Date().toISOString(),
-          lastAgentType: "auto",
-        };
-      })
-      .filter(Boolean) as SessionData[];
-  }, [sessions, activeSessionIds]);
-
+  // The chat shown, and every chat Curri still runs in (hidden), so background runs continue.
   const sessionsToRender = React.useMemo(
-    () =>
-      activeSessionIds.filter(
-        (id) =>
-          id === focusedSessionId ||
-          activeStreams[id] === "streaming" ||
-          activeStreams[id] === "connecting" ||
-          activeStreams[id] === "reconnecting" ||
-          activeStreams[id] === "disconnected"
-      ),
+    () => activeSessionIds.filter((id) => id === focusedSessionId || isRunning(activeStreams[id])),
     [activeSessionIds, focusedSessionId, activeStreams]
   );
 
-  useEffect(() => {
-    logger.debug("ChatWindowManager props changed", { className });
-  }, [className]);
+  const history = historyOpen && (
+    <ChatHistory
+      sessions={sessions}
+      isLoading={isLoading}
+      error={error}
+      onRetry={() => mutate()}
+      activeSessionIds={activeSessionIds}
+      focusedSessionId={focusedSessionId}
+      streamStates={activeStreams}
+      onSelect={handleSelect}
+      onCloseSession={handleCloseSession}
+      onCloseAll={handleCloseAll}
+      onClose={onHistoryClose}
+    />
+  );
 
-  // Use SwrWrapper for consistent loading and error handling on initial load
   // Render loading skeleton on initial load
   if (isLoading && sessions.length === 0) {
     return (
-      <Box
-        className={className}
-        data-testid="loading-skeleton"
-        sx={{
-          height: "100%",
-          width: "100%",
-          backgroundColor: theme.palette.background.default,
-        }}
-      >
+      <Box className={className} data-testid="loading-skeleton" sx={{ position: "relative", height: "100%", width: "100%" }}>
         <ChatInterfaceSkeleton />
+        {history}
       </Box>
     );
   }
@@ -245,71 +159,26 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className }) => {
     return (
       <Box
         className={className}
-        sx={{
-          height: "100%",
-          width: "100%",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: theme.palette.background.default,
-          p: 4,
-        }}
+        sx={{ position: "relative", height: "100%", width: "100%", display: "flex", alignItems: "center", justifyContent: "center", p: 4 }}
       >
-        <SessionErrorMessage
-          error={error}
-          onRetry={() => mutate()}
-          onCreateNew={() => handleCreateNewSession()}
-        />
+        <SessionErrorMessage error={error} onRetry={() => mutate()} onCreateNew={() => startNewChat()} />
+        {history}
       </Box>
     );
   }
 
-  // Main render logic
   return (
-    <Box
-      className={className}
-      sx={{
-        height: "100%",
-        width: "100%",
-        display: "flex",
-        flexDirection: "column",
-        overflow: "hidden",
-        backgroundColor: theme.palette.background.default,
-      }}
-    >
-      <SessionTabs
-        sessions={activeSessions}
-        activeSessionIds={activeSessionIds}
-        focusedSessionId={focusedSessionId}
-        activeStreams={activeStreams}
-        onTabClick={handleTabClick}
-        onTabClose={handleTabClose}
-        onCloseAllTabs={handleCloseAllTabs}
-        onNewSession={() => handleCreateNewSession()}
-        isLoading={isLoading}
-        onHistoryToggle={handleHistoryToggle}
-        historyPanelOpen={isHistoryPanelOpen}
-      />
-      <ConfirmationDialog
-        open={isConfirmDialogOpen}
-        onClose={() => setConfirmDialogOpen(false)}
-        onConfirm={handleConfirmCloseAll}
-        title="Close All Tabs?"
-        description="Are you sure you want to close all chat tabs? This action cannot be undone."
-      />
-      <Box sx={{ flex: 1, position: "relative", overflow: "hidden" }}>
-        {sessionsToRender.map((sessionId) => (
-          <SessionProvider key={sessionId} sessionId={sessionId}>
-            <ChatInterface
-              isVisible={sessionId === focusedSessionId}
-              initialMessage={getInitialMessage(sessionId)}
-              onInitialMessageConsumed={() => consumeInitialMessage(sessionId)}
-              isHistoryPanelOpen={isHistoryPanelOpen}
-              onHistoryToggle={handleHistoryToggle}
-            />
-          </SessionProvider>
-        ))}
-      </Box>
+    <Box className={className} sx={{ position: "relative", height: "100%", width: "100%", overflow: "hidden" }}>
+      {sessionsToRender.map((sessionId) => (
+        <SessionProvider key={sessionId} sessionId={sessionId}>
+          <ChatInterface
+            isVisible={sessionId === focusedSessionId}
+            initialMessage={getInitialMessage(sessionId)}
+            onInitialMessageConsumed={() => consumeInitialMessage(sessionId)}
+          />
+        </SessionProvider>
+      ))}
+      {history}
     </Box>
   );
 };

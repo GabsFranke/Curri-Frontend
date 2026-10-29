@@ -8,7 +8,6 @@ import React, {
 } from "react";
 import { v4 as uuidv4 } from "uuid";
 import Box from "@mui/material/Box";
-import { useTheme } from "@mui/material/styles";
 import CircularProgress from "@mui/material/CircularProgress";
 import Typography from "@mui/material/Typography";
 
@@ -22,20 +21,19 @@ import { useUiActionHandler } from "@/hooks/useUiActionHandler";
 import { useActiveModel } from "@/hooks/useActiveModel";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useChatStore, selectTodos } from "@/store/chatStore";
-import { useChatContextStore } from "@/store/chatContextStore";
+import { toInvokeContext, useChatContextStore, type ChatContextItem } from "@/store/chatContextStore";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
+import { useContextWarning } from "@/hooks/useContextWarning";
+import { useContextWarningState } from "@/hooks/useContextWarningState";
 
 import { InvokeAgentPayload, ApiSessionSummary } from "@/lib/apiClient";
 import { fetcherChatSessions } from "@/lib/swrFetchers";
 import logger from "@/lib/logger";
 
-import ChatHeader from "./components/ChatHeader";
 import ChatMessages from "./components/ChatMessages";
 import ChatInput from "./components/ChatInput";
-import ChatStatusBar from "./components/ChatStatusBar";
-import HistoryPanel from "./components/HistoryPanel";
-import { TodoPanel } from "./components/TodoPanel";
-import { useContextGathering } from "@/hooks/useContextGathering";
+import ContextWarningBanner from "./components/messages/ContextWarningBanner";
+import { STOPPED_NOTE_TYPE } from "./components/turn/turnModel";
 import { ChatMessage } from "./types/chat.types";
 import { useChatStatus } from "@/hooks/useChatStatus";
 
@@ -48,19 +46,17 @@ interface ChatInterfaceProps {
   isVisible: boolean;
   initialMessage?: InitialMessage | null;
   onInitialMessageConsumed?: () => void;
-  isHistoryPanelOpen: boolean;
-  onHistoryToggle: () => void;
 }
+
+/** What a message carried, kept on it so the chat says so under the bubble. */
+const carriedContext = (items: ChatContextItem[]) =>
+  items.length > 0 ? { contextItems: items.map((item) => ({ ...item.data, type: item.type, label: item.label })) } : {};
 
 const ChatInterface: React.FC<ChatInterfaceProps> = ({
   isVisible,
   initialMessage,
   onInitialMessageConsumed,
-  isHistoryPanelOpen,
-  onHistoryToggle,
 }) => {
-  const theme = useTheme();
-
   const { user, isAuthLoading, authError } = useApiClient();
 
   const {
@@ -74,11 +70,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     addMessage,
   } = useSessionContext();
 
-  // Get todos directly from store instead of deriving from messages
+  // The session's plan, from the store (TODOS_UPDATED and the fetch below fill it)
   const currentTodos = useChatStore(selectTodos(sessionId || ""));
-
-  // Extract context groups from messages
-  const { contextGroups } = useContextGathering(messages);
 
   // Note: taskContext removed - we now rely solely on CV management store for context
   const {
@@ -141,8 +134,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
   const { showSnackbar } = useSnackbar();
 
-  // Read active chat context from Chat Context Store
-  const activeContext = useChatContextStore((state) => state.activeContext);
+  // The items the next message carries (Add to chat)
+  const contextItems = useChatContextStore((state) => state.items);
   const markContextAsSent = useChatContextStore(
     (state) => state.markContextAsSent
   );
@@ -187,9 +180,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         sessionId
       );
 
-      // Build context: prioritize payload context, fallback to active context from store
-      const contextFromStore = activeContext ? activeContext.data : undefined;
-      const contextToSend = initialMessage.payload.context || contextFromStore;
+      // Build context: prioritize payload context, fallback to the items in the store
+      const contextToSend = initialMessage.payload.context || toInvokeContext(contextItems);
 
       // Get selected agent from user settings (for advanced mode)
       const selectedAgent = useUserSettingsStore.getState().selectedAgent;
@@ -208,7 +200,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       streamAgent(fullPayload, initialMessage.file);
 
       // Mark context as sent and clear it
-      if (activeContext) {
+      if (contextItems.length > 0) {
         markContextAsSent();
         logger.debug(
           "[ChatInterface] Marked chat context as sent and cleared active context"
@@ -227,7 +219,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     onInitialMessageConsumed,
     model_group,
     activeModel.provider,
-    activeContext,
+    contextItems,
     markContextAsSent,
   ]);
 
@@ -245,13 +237,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         content: messageText,
         timestamp: new Date().toISOString(),
         agent_type: null,
-        metadata: null,
+        metadata: contextItems.length > 0 ? carriedContext(contextItems) : null,
       };
       addMessage(userMessage);
 
       if (sessionId) {
-        // Build context from active context item
-        const context = activeContext ? activeContext.data : undefined;
+        // Every item added to the chat goes with the message
+        const context = toInvokeContext(contextItems);
 
         // Get selected agent from session state (persisted per session)
         // This ensures consistent routing throughout the conversation
@@ -273,12 +265,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           payload,
           sessionAgent,
           targetAgentId,
-          hasActiveContext: !!activeContext,
+          contextItemCount: contextItems.length,
         });
         streamAgent(payload);
 
         // Mark context as sent and clear it
-        if (activeContext) {
+        if (contextItems.length > 0) {
           markContextAsSent();
           logger.debug(
             "Marked chat context as sent and cleared active context"
@@ -295,7 +287,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       sessionId,
       user?.sub,
       model_group,
-      activeContext,
+      contextItems,
       markContextAsSent,
       streamAgent,
       addMessage,
@@ -320,6 +312,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         timestamp: new Date().toISOString(),
         agent_type: null,
         metadata: {
+          ...carriedContext(contextItems),
           fileName: file.name,
           attachment: {
             type: file.type.startsWith("image/") ? "image" : "pdf",
@@ -333,8 +326,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       };
       addMessage(userMessage);
 
-      // Build context from active context item
-      const context = activeContext ? activeContext.data : undefined;
+      // Every item added to the chat goes with the file
+      const context = toInvokeContext(contextItems);
 
       // Get selected agent from user settings (for advanced mode)
       const selectedAgent = useUserSettingsStore.getState().selectedAgent;
@@ -354,7 +347,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       streamAgent(payload, file);
 
       // Mark context as sent and clear it
-      if (activeContext) {
+      if (contextItems.length > 0) {
         markContextAsSent();
         logger.debug("Marked chat context as sent and cleared active context");
       }
@@ -363,19 +356,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       user?.sub,
       sessionId,
       model_group,
-      activeContext,
+      contextItems,
       markContextAsSent,
       streamAgent,
       addMessage,
       activeModel.provider,
     ]
   );
-
-  const handleHistoryClose = useCallback(() => {
-    if (isHistoryPanelOpen) {
-      onHistoryToggle();
-    }
-  }, [isHistoryPanelOpen, onHistoryToggle]);
 
   const isAgentProcessing =
     streamState === "connecting" ||
@@ -392,29 +379,37 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     if (text) handleSendMessage(text);
   }, [pendingMessage, isVisible, sessionId, isAgentProcessing, handleSendMessage]);
 
-  const isDisconnected = streamState === "disconnected";
-  const isReconnecting = streamState === "reconnecting";
+  // The input stays open while Curri works (Send turns into Stop); it waits only for an existing chat's messages.
   const chatInputDisabled = useMemo(() => {
     const isNewSession =
       sessionId && uiSessions && !uiSessions.find((s) => s.id === sessionId);
-    if (isNewSession) {
-      return isAgentProcessing;
-    }
-    return isLoadingMessages || isAgentProcessing;
-  }, [
-    sessionId,
-    uiSessions,
-    isLoadingMessages,
-    isAgentProcessing,
-  ]);
+    return isNewSession ? false : isLoadingMessages;
+  }, [sessionId, uiSessions, isLoadingMessages]);
 
   const chatInputPlaceholder = useMemo(
-    () => (sessionId ? "Type your message..." : "Start a new conversation..."),
+    () => (sessionId ? "Ask Curri to change anything..." : "Start a new conversation..."),
     [sessionId]
   );
 
   // Track current agent status from route_to messages
   const { mainStatus, subStatus, isWaitingForUser } = useChatStatus(messages, isAgentProcessing);
+
+  // Stop: the run is cancelled, and the chat says what that means.
+  const handleStop = useCallback(() => {
+    void stopStreaming();
+    addMessage({
+      id: `stopped-${uuidv4()}`,
+      role: "SYSTEM" as ChatMessageRole,
+      content: "Stopped. Nothing after the last finished step was kept.",
+      timestamp: new Date().toISOString(),
+      agent_type: null,
+      metadata: { type: STOPPED_NOTE_TYPE },
+    });
+  }, [stopStreaming, addMessage]);
+
+  // The context window warning, over the composer
+  const { showWarning, severity, percentage } = useContextWarning();
+  const { shouldShow: showContextWarning, dismiss: dismissContextWarning } = useContextWarningState(severity, showWarning);
 
   if (isAuthLoading)
     return (
@@ -451,53 +446,24 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         display: isVisible ? "flex" : "none",
         flexDirection: "column",
         overflow: "hidden",
-        backgroundColor: "background.default",
       }}
     >
-      <ChatHeader
-        onHistoryToggle={onHistoryToggle}
-        isSessionLoading={isLoadingMessages}
+      <ChatMessages
+        messages={messages}
         isAgentProcessing={isAgentProcessing}
-        isConnected={navigator.onLine && !isDisconnected}
-        historyPanelOpen={isHistoryPanelOpen}
-        showBalance={true}
-        isReconnecting={isReconnecting}
+        todos={currentTodos}
+        streamState={streamState}
+        status={isAgentProcessing ? subStatus || mainStatus : null}
+        isWaitingForUser={isWaitingForUser}
       />
-      {/* TodoPanel positioned between ChatHeader and ChatMessages (Requirements: 1.1, 1.5) */}
-      <TodoPanel todos={currentTodos} />
-      <Box
-        sx={{
-          flex: 1,
-          display: "flex",
-          flexDirection: "column",
-          overflow: "hidden",
-          minHeight: 0,
-        }}
-      >
-        <ChatMessages
-          messages={messages}
-          isAgentProcessing={isAgentProcessing}
-        />
-        {/* Unified status bar shows both agent activity and context */}
-        <ChatStatusBar
-          statusMessage={mainStatus}
-          subStatusMessage={subStatus}
-          isVisible={isAgentProcessing}
-          isWaitingForUser={isWaitingForUser}
-          contextGroups={contextGroups}
-        />
-      </Box>
-      <Box
-        sx={{
-          p: 1.5,
-          borderTop: `1px solid ${theme.palette.divider}`,
-          backgroundColor: "background.default",
-        }}
-      >
+      {showContextWarning && (
+        <ContextWarningBanner severity={severity} percentage={percentage} onDismiss={dismissContextWarning} />
+      )}
+      <Box sx={{ px: 2, pt: 1.25, pb: "max(14px, env(safe-area-inset-bottom, 0px))" }}>
         <ChatInput
           sessionId={sessionId || undefined}
           onSendMessage={handleSendMessage}
-          onStopSending={stopStreaming}
+          onStopSending={handleStop}
           isSending={isAgentProcessing}
           disabled={chatInputDisabled}
           placeholder={chatInputPlaceholder}
@@ -511,7 +477,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           onQualityModelChange={setQualityModel}
         />
       </Box>
-      <HistoryPanel isOpen={isHistoryPanelOpen} onClose={handleHistoryClose} />
     </Box>
   );
 };

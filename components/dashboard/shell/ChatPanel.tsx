@@ -4,14 +4,15 @@ import React from "react";
 import dynamic from "next/dynamic";
 import Box from "@mui/material/Box";
 import CircularProgress from "@mui/material/CircularProgress";
-import IconButton from "@mui/material/IconButton";
 import FocusTrap from "@mui/material/Unstable_TrapFocus";
-import Tooltip from "@mui/material/Tooltip";
-import Typography from "@mui/material/Typography";
-import CloseIcon from "@mui/icons-material/Close";
+import type { Theme } from "@mui/material/styles";
 
-import CurriMark from "./CurriMark";
-import { CHAT_TOGGLE_ID, TOP_BAR_HEIGHT } from "./DashboardTopBar";
+import ChatPanelHeader from "@/components/dashboard/chat/components/ChatPanelHeader";
+import { startNewChat } from "@/components/dashboard/chat/newChat";
+import { usePrefersReducedMotion } from "@/components/landing/motion";
+import { useSWRConfig } from "swr";
+import type { SessionData } from "@/hooks/useSession";
+import { CHAT_TOGGLE_ID } from "./DashboardTopBar";
 
 // Loaded on demand: the chat is the largest part of the dashboard.
 const ChatWindowManager = dynamic(() => import("@/components/dashboard/chat/ChatWindowManager"), {
@@ -33,13 +34,19 @@ interface ChatPanelProps {
 }
 
 /**
- * The chat panel. It stays mounted while closed (hidden), so a running
- * stream and the open sessions survive closing it. On phones it is a modal
- * sheet: a dialog that traps focus, closes on Escape and hands focus back to
- * the top bar's chat toggle.
+ * The chat panel. It stays mounted while closed (inert), so a running stream
+ * and the open chats survive closing it. The side column's width animates
+ * between 0 and 400px around content of a fixed width, so nothing reflows;
+ * on phones it is a modal sheet that slides up: a dialog that traps focus,
+ * closes on Escape and hands focus back to the top bar's chat toggle.
+ * Reduced motion turns both off.
  */
 export default function ChatPanel({ open, onClose, variant }: ChatPanelProps) {
   const isSheet = variant === "sheet";
+  const reducedMotion = usePrefersReducedMotion();
+  const [historyOpen, setHistoryOpen] = React.useState(false);
+  const historyButtonRef = React.useRef<HTMLButtonElement>(null);
+  const { cache } = useSWRConfig();
 
   // Focus goes back to the toggle once the panel has closed (and the focus
   // trap has let go), not at the click: the trap would pull it back.
@@ -53,7 +60,20 @@ export default function ChatPanel({ open, onClose, variant }: ChatPanelProps) {
 
   const close = () => {
     restoreFocus.current = open;
+    setHistoryOpen(false);
     onClose();
+  };
+
+  const closeHistory = React.useCallback(() => {
+    setHistoryOpen(false);
+    historyButtonRef.current?.focus();
+  }, []);
+
+  const newChat = () => {
+    // The saved chats, as the chat's session list last read them.
+    const saved = (cache.get("/api/v1/chat/sessions")?.data as SessionData[] | undefined) ?? [];
+    startNewChat((id) => saved.some((session) => session.id === id));
+    setHistoryOpen(false);
   };
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
@@ -63,54 +83,71 @@ export default function ChatPanel({ open, onClose, variant }: ChatPanelProps) {
     }
   };
 
+  /** Moves `property`; a closing panel hides once the move ends (an opening one shows at once). */
+  const motion = (property: string, theme: Theme) =>
+    reducedMotion
+      ? "none"
+      : `${property} ${theme.tokens.motion.slow}ms ${theme.tokens.motion.easing}, visibility 0ms linear ${open ? 0 : theme.tokens.motion.slow}ms`;
+
   return (
     <FocusTrap open={open && isSheet} disableRestoreFocus>
       <Box
         // A modal sheet is a dialog; the side column is a complementary region.
         role={isSheet ? "dialog" : "complementary"}
         aria-modal={isSheet && open ? true : undefined}
+        aria-hidden={open ? undefined : true}
+        inert={!open}
         id="curri-chat"
         aria-label="Curri chat"
         className="chat-panel"
+        data-open={open ? "true" : "false"}
         tabIndex={-1}
         onKeyDown={handleKeyDown}
         sx={(theme) => ({
-          display: open ? "flex" : "none",
-          flexDirection: "column",
-          minWidth: 0,
+          display: "flex",
           minHeight: 0,
-          bgcolor: "background.default",
           outline: "none",
+          overflow: "hidden",
+          bgcolor: "background.default",
+          visibility: open ? "visible" : "hidden",
           ...(isSheet
-            ? { position: "fixed", inset: 0, zIndex: theme.zIndex.modal, height: "100dvh" }
-            : { width: CHAT_PANEL_WIDTH, flexShrink: 0, height: "100%", borderLeft: 1, borderColor: "divider" }),
+            ? {
+                position: "fixed",
+                inset: 0,
+                zIndex: theme.zIndex.modal,
+                height: "100dvh",
+                transform: open ? "none" : "translateY(100%)",
+                transition: motion("transform", theme),
+              }
+            : {
+                width: open ? CHAT_PANEL_WIDTH : 0,
+                flexShrink: 0,
+                height: "100%",
+                transition: motion("width", theme),
+              }),
         })}
       >
         <Box
+          data-testid="chat-panel-content"
           sx={{
             display: "flex",
-            alignItems: "center",
-            gap: 1.25,
-            height: TOP_BAR_HEIGHT,
-            flexShrink: 0,
-            pl: 2,
-            pr: 1.25,
-            borderBottom: 1,
-            borderColor: "divider",
+            flexDirection: "column",
+            minHeight: 0,
+            height: "100%",
+            // A fixed width inside the animated one, so the content never reflows while it opens.
+            ...(isSheet ? { width: "100%" } : { width: CHAT_PANEL_WIDTH, flexShrink: 0, borderLeft: 1, borderColor: "divider" }),
           }}
         >
-          <CurriMark size="sm" />
-          <Typography variant="subtitle2" component="h2" sx={{ fontWeight: 600, flex: 1, minWidth: 0 }} noWrap>
-            Curri
-          </Typography>
-          <Tooltip title="Close chat">
-            <IconButton aria-label="Close chat" onClick={close} size="small" sx={{ color: "text.secondary" }}>
-              <CloseIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-        </Box>
-        <Box sx={{ flex: 1, minHeight: 0 }}>
-          <ChatWindowManager />
+          <ChatPanelHeader
+            onNewChat={newChat}
+            historyOpen={historyOpen}
+            onHistoryToggle={() => setHistoryOpen((value) => !value)}
+            onClose={close}
+            historyButtonRef={historyButtonRef}
+          />
+          <Box sx={{ flex: 1, minHeight: 0 }}>
+            <ChatWindowManager historyOpen={historyOpen} onHistoryClose={closeHistory} />
+          </Box>
         </Box>
       </Box>
     </FocusTrap>

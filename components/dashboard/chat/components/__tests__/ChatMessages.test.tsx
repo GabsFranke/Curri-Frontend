@@ -1,135 +1,171 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
-import { ThemeProvider, createTheme } from "@mui/material/styles";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
+import type { TodoItem } from "@/hooks/useTodoState";
 import ChatMessages from "../ChatMessages";
 import { ChatMessage } from "../../types/chat.types";
 
-// Mock the MessageGroup component
-jest.mock("../messages/MessageGroup", () => {
-  return function MockMessageGroup({ messages, role, isStreaming }: unknown) {
-    return (
-      <div data-testid={`message-group-${role}`} data-streaming={isStreaming}>
-        {messages.map((msg: ChatMessage, index: number) => (
-          <div key={msg.id || index}>
-            {typeof msg.content === "string"
-              ? msg.content
-              : JSON.stringify(msg.content)}
-          </div>
-        ))}
-      </div>
-    );
-  };
+jest.mock("@/lib/markdown/MarkdownRenderer", () => ({
+  __esModule: true,
+  default: ({ content }: { content: string }) => <div data-testid="markdown">{content}</div>,
+}));
+jest.mock("@/hooks/useApiClient", () => ({ useApiClient: () => ({ getAttachmentUrl: jest.fn() }) }));
+
+let seq = 0;
+const msg = (role: ChatMessage["role"], content: ChatMessage["content"], extra: Partial<ChatMessage> = {}): ChatMessage => ({
+  id: `m${++seq}`,
+  role,
+  content,
+  timestamp: "2026-10-29T10:00:00Z",
+  agent_type: null,
+  metadata: null,
+  ...extra,
 });
+const call = (id: string, name: string, extra: Record<string, unknown> = {}) =>
+  msg("TOOL_CALL", name, { metadata: { type: "tool_call", tool_call_id: id, tool_name: name, ...extra } });
+const result = (id: string, name: string, output: unknown = "ok") =>
+  msg("TOOL_RESULT", "", { metadata: { type: "tool_result", tool_call_id: id, tool_name: name, tool_output: output } });
+const todo = (id: string, status: TodoItem["status"], content: string): TodoItem => ({ id, content, status, owner: null, details: null });
 
-// Mock the LoadingMessage component
-jest.mock("../messages/LoadingMessage", () => {
-  return function MockLoadingMessage() {
-    return <div data-testid="loading-message">Loading...</div>;
-  };
-});
+/** A finished tailoring turn: a paragraph, the plan written, two steps, a specialist's context, the answer. */
+const tailoringRun = (): ChatMessage[] => [
+  msg("USER", "Tailor my CV for the Staff Engineer role.", { metadata: { contextItems: [{ type: "job", label: "Staff Engineer at Beta" }] } }),
+  msg("AGENT", "I'll read the posting, check it against your profile, then write the CV."),
+  call("w1", "write_todo", { tool_input: { merge: false } }),
+  result("w1", "write_todo"),
+  call("t1", "get_profile", { user_facing_msg: "Reading your profile", tool_input: { section: "experience" } }),
+  result("t1", "get_profile", { output: "4 roles" }),
+  call("t2", "save_cv", { user_facing_msg: "Saving your CV" }),
+  result("t2", "save_cv", null),
+  call("s1", "send_job_analysis", {
+    context_metadata: { type: "context_gathering", agent: "analyst", category: "Job analysis", item_label: "Requirements", item_id: "job_analysis", raw_data: {} },
+  }),
+  msg("AGENT", "Your CV is ready.", { credits_used: 46, elapsed_time: 42 }),
+];
 
-const theme = createTheme();
+const plan = [
+  todo("1", "completed", "Read the posting"),
+  todo("2", "in_progress", "Write the CV"),
+  todo("2.1", "completed", "Summary"),
+  todo("2.2", "in_progress", "Experience"),
+  todo("2.3", "pending", "Skills"),
+];
 
-const renderWithTheme = (component: React.ReactElement) => {
-  return render(<ThemeProvider theme={theme}>{component}</ThemeProvider>);
+const renderMessages = (props: Partial<React.ComponentProps<typeof ChatMessages>> = {}) =>
+  render(
+    <ThemeProvider theme={createAppTheme()}>
+      <ChatMessages messages={[]} isAgentProcessing={false} {...props} />
+    </ThemeProvider>
+  );
+
+const setReducedMotion = (reduced: boolean) => {
+  window.matchMedia = jest.fn().mockImplementation((query: string) => ({
+    matches: reduced && query.includes("reduce"),
+    media: query,
+    addEventListener: jest.fn(),
+    removeEventListener: jest.fn(),
+  }));
 };
 
-describe("ChatMessages", () => {
-  const mockMessages: ChatMessage[] = [
-    {
-      id: "1",
-      role: "USER",
-      content: "Hello, how are you?",
-      timestamp: "2024-01-01T10:00:00Z",
-      agent_type: null,
-      metadata: null,
-    },
-    {
-      id: "2",
-      role: "AGENT",
-      content: "I am doing well, thank you!",
-      timestamp: "2024-01-01T10:00:30Z",
-      agent_type: "cv-writer",
-      metadata: null,
-    },
-    {
-      id: "3",
-      role: "AGENT",
-      content: "How can I help you today?",
-      timestamp: "2024-01-01T10:00:45Z",
-      agent_type: "cv-writer",
-      metadata: null,
-    },
-  ];
+beforeEach(() => setReducedMotion(false));
 
-  it("should render message groups correctly", () => {
-    renderWithTheme(
-      <ChatMessages messages={mockMessages} isAgentProcessing={false} />
-    );
+describe("ChatMessages turn layout", () => {
+  it("lays a turn out as the bubble, Curri's paragraph, the plan, compact steps, the answer and the closing line", () => {
+    renderMessages({ messages: tailoringRun(), todos: plan });
 
-    // Should have USER and AGENT message groups
-    expect(screen.getByTestId("message-group-USER")).toBeInTheDocument();
-    expect(screen.getByTestId("message-group-AGENT")).toBeInTheDocument();
+    const bubble = screen.getByTestId("user-message");
+    expect(bubble).toHaveTextContent("Tailor my CV for the Staff Engineer role.");
+    expect(within(bubble).getByRole("button", { name: "With Job: Staff Engineer at Beta" })).toBeInTheDocument();
 
-    // Should render message content
-    expect(screen.getByText("Hello, how are you?")).toBeInTheDocument();
-    expect(screen.getByText("I am doing well, thank you!")).toBeInTheDocument();
-    expect(screen.getByText("How can I help you today?")).toBeInTheDocument();
+    const rows = screen.getAllByTestId("curri-row");
+    // The mark on Curri's first row only.
+    expect(rows.map((row) => row.getAttribute("data-avatar"))).toEqual(["true", "false", "false", "false", "false"]);
+    expect(rows[0]).toHaveTextContent("I'll read the posting");
+    expect(within(rows[1]).getByRole("region", { name: "Plan" })).toBeInTheDocument();
+    expect(rows[2]).toHaveTextContent("Reading your profile");
+    expect(rows[3]).toHaveTextContent("Saving your CV");
+    expect(rows[4]).toHaveTextContent("Your CV is ready.");
+    // The plan card stands for the plan's own steps.
+    expect(screen.queryByText("Wrote todo")).not.toBeInTheDocument();
+
+    expect(screen.getByTestId("meta-line")).toHaveTextContent("4 steps · $0.46 · 42s · Context: 1 item");
   });
 
-  it("should show loading message when agent is processing", () => {
-    renderWithTheme(
-      <ChatMessages messages={mockMessages} isAgentProcessing={true} />
-    );
+  it("shows each leaf step waiting, running or done, indented under its parent", () => {
+    renderMessages({ messages: tailoringRun(), todos: plan });
+    const card = screen.getByRole("region", { name: "Plan" });
 
-    expect(screen.getByTestId("loading-message")).toBeInTheDocument();
+    expect(within(card).getByLabelText("2 of 4 steps done")).toHaveTextContent("2/4");
+    const items = within(card).getAllByRole("listitem");
+    expect(items.map((item) => item.getAttribute("data-status"))).toEqual(["completed", "parent", "completed", "in_progress", "pending"]);
+    expect(within(items[3]).getByRole("img", { name: "Running" })).toBeInTheDocument();
+    expect(within(items[4]).getByRole("img", { name: "Waiting" })).toBeInTheDocument();
+    expect(within(items[0]).getByRole("img", { name: "Done" })).toBeInTheDocument();
   });
 
-  it("should not show loading message when agent is not processing", () => {
-    renderWithTheme(
-      <ChatMessages messages={mockMessages} isAgentProcessing={false} />
-    );
+  it("opens a step with details, and only such a step", () => {
+    renderMessages({ messages: tailoringRun(), todos: plan });
 
-    expect(screen.queryByTestId("loading-message")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Saving your CV/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reading your profile: show details" }));
+    expect(screen.getByText("Input")).toBeInTheDocument();
+    expect(screen.getByText(/"section": "experience"/)).toBeInTheDocument();
+    expect(screen.getByText(/"output": "4 roles"/)).toBeInTheDocument();
   });
 
-  it("should handle empty messages array", () => {
-    renderWithTheme(<ChatMessages messages={[]} isAgentProcessing={false} />);
+  it("opens the closing line to the context Curri gathered", () => {
+    renderMessages({ messages: tailoringRun(), todos: plan });
 
-    // Should not crash and should not have any message groups
-    expect(screen.queryByTestId("message-group-USER")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("meta-line"));
+
+    const region = screen.getByRole("region", { name: "Gathered context" });
+    expect(within(region).getByText("Job analysis")).toBeInTheDocument();
+    expect(within(region).getByText("Requirements")).toBeInTheDocument();
   });
 
-  it("should group consecutive messages from same role", () => {
-    const consecutiveMessages: ChatMessage[] = [
-      {
-        id: "1",
-        role: "AGENT",
-        content: "First message",
-        timestamp: "2024-01-01T10:00:00Z",
-        agent_type: "cv-writer",
-        metadata: null,
-      },
-      {
-        id: "2",
-        role: "AGENT",
-        content: "Second message",
-        timestamp: "2024-01-01T10:00:30Z",
-        agent_type: "cv-writer",
-        metadata: null,
-      },
-    ];
+  it("shows what Curri is doing under a running turn, and no closing line yet", () => {
+    renderMessages({
+      messages: [msg("USER", "Go"), call("t1", "get_profile", { user_facing_msg: "Reading your profile" })],
+      isAgentProcessing: true,
+      status: "Matching your profile",
+    });
 
-    renderWithTheme(
-      <ChatMessages messages={consecutiveMessages} isAgentProcessing={false} />
-    );
+    expect(screen.getByTestId("tool-row")).toHaveAttribute("data-state", "loading");
+    expect(screen.getByRole("status")).toHaveTextContent("Matching your profile");
+    expect(screen.queryByTestId("meta-line")).not.toBeInTheDocument();
+  });
 
-    // Should have only one AGENT group containing both messages
-    const agentGroups = screen.getAllByTestId("message-group-AGENT");
-    expect(agentGroups).toHaveLength(1);
+  it("shows a stream error as an error, not as Curri's text", () => {
+    renderMessages({
+      messages: [msg("USER", "Go"), msg("AGENT", "Connection lost. Please try again.", { id: "streaming-agent-message" })],
+      streamState: "error",
+    });
 
-    // Both messages should be in the same group
-    expect(screen.getByText("First message")).toBeInTheDocument();
-    expect(screen.getByText("Second message")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Connection lost. Please try again.");
+    expect(screen.queryByTestId("markdown")).not.toBeInTheDocument();
+  });
+
+  it("shows the stopped note in Curri's column", () => {
+    renderMessages({
+      messages: [msg("USER", "Go"), msg("SYSTEM", "Stopped. Nothing after the last finished step was kept.", { metadata: { type: "stopped_note" } })],
+    });
+
+    expect(screen.getByTestId("curri-row")).toHaveTextContent("Stopped. Nothing after the last finished step was kept.");
+  });
+
+  it("invites a first message in an empty chat", () => {
+    renderMessages();
+    expect(screen.getByText("Ask about a job, a CV or your applications.")).toBeInTheDocument();
+  });
+
+  it("fades messages in, and not with reduced motion", () => {
+    const { unmount } = renderMessages({ messages: [msg("USER", "Go"), msg("AGENT", "Hi")] });
+    expect(screen.getByTestId("curri-row")).toHaveAttribute("data-animate", "true");
+    unmount();
+
+    setReducedMotion(true);
+    renderMessages({ messages: [msg("USER", "Go"), msg("AGENT", "Hi")] });
+    expect(screen.getByTestId("curri-row")).toHaveAttribute("data-animate", "false");
   });
 });
