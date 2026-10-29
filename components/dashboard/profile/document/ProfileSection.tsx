@@ -1,0 +1,183 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import CircularProgress from "@mui/material/CircularProgress";
+import Typography from "@mui/material/Typography";
+import AddIcon from "@mui/icons-material/Add";
+import type { FieldDefinition, ProfileItem, SectionSchema } from "@/types/profile-schema.types";
+import type { SkillItem } from "@/config/schemas/skills.schema";
+import { SkillsSection } from "../skills/SkillsSection";
+import ProfileEntry from "./ProfileEntry";
+import { useProfileSection } from "./useProfileSection";
+
+export interface ProfileSectionProps {
+  /** Backend section type, e.g. "EXPERIENCE". */
+  sectionType: string;
+  schema: SectionSchema;
+  /** The id the outline links to. */
+  id: string;
+  /** The add button of a list section, e.g. "Add a role". */
+  addLabel?: string;
+  /** Hide the heading (About Me opens the document without one). */
+  hideHeading?: boolean;
+  /** Reports how many entries the section has, for the outline. */
+  onCount?: (count: number) => void;
+}
+
+/** The value a new entry starts with for each field. */
+function emptyValue(field: FieldDefinition): unknown {
+  if (field.defaultValue !== undefined) return field.defaultValue;
+  switch (field.type) {
+    case "text":
+    case "textarea":
+    case "richText":
+      return "";
+    case "highlights":
+    case "links":
+    case "multiSelect":
+      return [];
+    case "number":
+      return 0;
+    case "boolean":
+      return false;
+    default:
+      return null;
+  }
+}
+
+/**
+ * One section of the profile document: its heading with the add button, a
+ * bar to accept or undo all of Curri's pending versions when there are
+ * several, and its entries. Skills keeps its own table.
+ */
+export default function ProfileSection({ sectionType, schema, id, addLabel, hideHeading = false, onCount }: ProfileSectionProps) {
+  const section = useProfileSection(sectionType);
+  const { entries, draftItems, activeItems, isLoading, error } = section;
+  const [adding, setAdding] = useState(false);
+  const [newId, setNewId] = useState<string | null>(null);
+  const [addError, setAddError] = useState<string | null>(null);
+  const isList = schema.type === "list";
+  const isSkills = schema.useCustomComponent && schema.id === "skills";
+
+  const count = isSkills ? activeItems.length : entries.length;
+  useEffect(() => {
+    onCount?.(count);
+  }, [count, onCount]);
+
+  const addEntry = async () => {
+    setAdding(true);
+    setAddError(null);
+    try {
+      const data = Object.fromEntries(schema.fields.map((field) => [field.key, emptyValue(field)]));
+      setNewId(await section.create(data));
+    } catch (err) {
+      setAddError(err instanceof Error && err.message ? err.message : "Please try again.");
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const newCount = draftItems.filter((draft) => !activeItems.some((item) => item.version.canonical_id === draft.version.canonical_id)).length;
+  const changedCount = draftItems.length - newCount;
+  const pendingText = [
+    newCount > 0 && `${newCount} new`,
+    changedCount > 0 && `${changedCount} ${changedCount === 1 ? "change" : "changes"}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  return (
+    <Box component="section" id={id} aria-labelledby={hideHeading ? undefined : `${id}-title`} aria-label={hideHeading ? schema.title : undefined} sx={{ display: "flex", flexDirection: "column", gap: 1.5, scrollMarginTop: 16 }}>
+      {!hideHeading && (
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, pb: 1, borderBottom: 1, borderColor: "divider" }}>
+          <Typography id={`${id}-title`} variant="h5" component="h2" sx={(theme) => ({ fontFamily: theme.tokens.font.display, flex: 1 })}>
+            {schema.title}
+          </Typography>
+          {isList && !isSkills && addLabel && (
+            <Button size="small" variant="text" color="inherit" startIcon={adding ? <CircularProgress size={14} color="inherit" /> : <AddIcon />} onClick={addEntry} disabled={adding}>
+              {addLabel}
+            </Button>
+          )}
+        </Box>
+      )}
+
+      {addError && (
+        <Box role="alert" sx={{ typography: "body2", color: "error.text" }}>
+          Could not add the entry: {addError}
+        </Box>
+      )}
+
+      {error && (
+        <Box role="alert" sx={{ display: "flex", alignItems: "center", gap: 1, typography: "body2", color: "error.text" }}>
+          <span>Could not load {schema.title.toLowerCase()}: {error.message}</span>
+          <Button size="small" variant="text" color="inherit" onClick={() => void section.refresh()}>
+            Retry
+          </Button>
+        </Box>
+      )}
+
+      {!isSkills && draftItems.length > 1 && (
+        <Box
+          sx={(theme) => ({
+            display: "flex",
+            alignItems: "center",
+            gap: 1,
+            flexWrap: "wrap",
+            px: 1.5,
+            py: 1,
+            borderRadius: `${theme.tokens.radius.md}px`,
+            border: 1,
+            borderColor: theme.palette.primary.line,
+            bgcolor: theme.palette.primary.soft,
+            typography: "body2",
+          })}
+        >
+          <Box component="span" sx={{ flex: 1 }}>
+            Suggested by Curri: {pendingText}
+          </Box>
+          <Button size="small" variant="outlined" color="inherit" onClick={() => void section.acceptAll()}>
+            Accept all
+          </Button>
+          <Button size="small" variant="text" color="inherit" onClick={() => void section.undoAll()}>
+            Undo all
+          </Button>
+        </Box>
+      )}
+
+      {isLoading && entries.length === 0 ? (
+        <Box sx={{ display: "flex", justifyContent: "center", py: 3 }}>
+          <CircularProgress size={24} />
+        </Box>
+      ) : isSkills ? (
+        <SkillsSection
+          activeItems={activeItems as unknown as ProfileItem<SkillItem>[]}
+          draftItems={draftItems as unknown as ProfileItem<SkillItem>[]}
+          isLoading={isLoading}
+          error={error}
+          onRevalidate={async () => {
+            await section.refresh();
+          }}
+        />
+      ) : !isList ? (
+        <ProfileEntry schema={schema} sectionType={sectionType} entry={entries[0] ?? null} section={section} />
+      ) : entries.length === 0 ? (
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1, typography: "body2", color: "text.secondary", px: 1.75 }}>
+          None yet.
+        </Box>
+      ) : (
+        entries.map((entry) => (
+          <ProfileEntry
+            key={entry.canonicalId}
+            schema={schema}
+            sectionType={sectionType}
+            entry={entry}
+            section={section}
+            autoEdit={entry.canonicalId === newId}
+          />
+        ))
+      )}
+    </Box>
+  );
+}

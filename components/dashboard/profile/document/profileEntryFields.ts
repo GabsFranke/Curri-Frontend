@@ -1,0 +1,141 @@
+import { format, isValid, parseISO } from "date-fns";
+import type { FieldDefinition, SectionSchema } from "@/types/profile-schema.types";
+import { readDetails, readEvidence, readMetadata } from "./profileMetadata";
+
+/** Where each of a section's fields sits in an entry. */
+export interface EntryLayout {
+  /** The entry's name (job title, school, project ...). */
+  title?: FieldDefinition;
+  /** Shown after the title (company, degree, role ...). */
+  subtitle?: FieldDefinition;
+  /** The short fields in the line under the title: dates, location, links to the work ... */
+  meta: FieldDefinition[];
+  /** Paragraphs (description, summary). */
+  body: FieldDefinition[];
+  highlights?: FieldDefinition;
+  links?: FieldDefinition;
+  /** The section stores facts in `metadata`, so its highlights take evidence chips. */
+  hasMetadata: boolean;
+}
+
+/** Fields the system manages; never shown. */
+const HIDDEN_FIELDS = new Set(["display_order", "displayOrder"]);
+const META_TYPES = new Set(["text", "email", "phone", "url", "date", "number", "select"]);
+
+export function entryLayout(schema: SectionSchema): EntryLayout {
+  const fields = schema.fields.filter((field) => !HIDDEN_FIELDS.has(field.key));
+  // Single sections (About Me, Skills Summary) have no entry name besides About Me's own.
+  const texts = fields.filter((field) => field.type === "text");
+  const [title, subtitle] = schema.type === "list" || schema.id === "aboutMe" ? texts : [];
+  return {
+    title,
+    subtitle,
+    meta: fields.filter((field) => META_TYPES.has(field.type) && field !== title && field !== subtitle),
+    body: fields.filter((field) => field.type === "textarea" || field.type === "richText"),
+    highlights: fields.find((field) => field.type === "highlights"),
+    links: fields.find((field) => field.type === "links"),
+    hasMetadata: fields.some((field) => field.type === "metadata"),
+  };
+}
+
+const asText = (value: unknown): string =>
+  value === undefined || value === null ? "" : typeof value === "string" ? value : String(value);
+
+/** A date field's value as shown: the schema's own format, else "Aug 2023". */
+export function formatDateValue(field: FieldDefinition, value: unknown): string {
+  if (field.format) {
+    try {
+      return field.format(value);
+    } catch {
+      return asText(value);
+    }
+  }
+  const text = asText(value);
+  if (!text) return "";
+  const date = parseISO(text);
+  return isValid(date) ? format(date, "MMM yyyy") : text;
+}
+
+/** A field's value as one line of text. */
+export function fieldText(field: FieldDefinition, value: unknown): string {
+  if (field.type === "date") return value ? formatDateValue(field, value) : "";
+  if (field.type === "select") return field.options?.find((option) => option.value === value)?.label ?? asText(value);
+  return asText(value);
+}
+
+/** What the entry is called in the chat and in confirms: "Frontend Developer, Bloom Health". */
+export function entryLabel(schema: SectionSchema, data: Record<string, unknown> | undefined): string {
+  const layout = entryLayout(schema);
+  const separator = schema.id === "aboutMe" ? " " : ", ";
+  const name = [layout.title, layout.subtitle]
+    .map((field) => (field && data ? asText(data[field.key]).trim() : ""))
+    .filter(Boolean)
+    .join(separator);
+  return name || schema.title;
+}
+
+/** One line of an entry, for comparing a suggestion with the current version. */
+export interface EntryLine {
+  /** Stable across versions: the field, highlight, link, evidence or detail it shows. */
+  id: string;
+  /** The field the line belongs to, e.g. "Key Achievements". */
+  group: string;
+  text: string;
+}
+
+/** Every non-empty value of an entry as lines, in the order the entry shows them. */
+export function entryLines(schema: SectionSchema, data: Record<string, unknown> | undefined): EntryLine[] {
+  if (!data) return [];
+  const layout = entryLayout(schema);
+  const lines: EntryLine[] = [];
+  const scalar = [layout.title, layout.subtitle, ...layout.meta, ...layout.body].filter(
+    (field): field is FieldDefinition => Boolean(field)
+  );
+  for (const field of scalar) {
+    const text = fieldText(field, data[field.key]).trim();
+    if (text) lines.push({ id: `field:${field.key}`, group: field.label, text });
+  }
+  if (layout.highlights) {
+    const highlights = Array.isArray(data[layout.highlights.key]) ? (data[layout.highlights.key] as unknown[]) : [];
+    highlights.forEach((highlight, index) => {
+      const text = asText(highlight).trim();
+      if (text) lines.push({ id: `highlight:${index}`, group: layout.highlights!.label, text });
+    });
+  }
+  if (layout.links) {
+    const links = Array.isArray(data[layout.links.key]) ? (data[layout.links.key] as unknown[]) : [];
+    links.forEach((link, index) => {
+      const { key, value } = (link ?? {}) as { key?: unknown; value?: unknown };
+      const text = [asText(key), asText(value)].filter(Boolean).join(": ");
+      if (text) lines.push({ id: `link:${index}`, group: layout.links!.label, text });
+    });
+  }
+  if (layout.hasMetadata) {
+    const metadata = readMetadata(data);
+    for (const entry of readEvidence(metadata)) {
+      const text = [...entry.skills, ...(entry.metric ? [entry.metric] : [])].join(", ");
+      if (text) lines.push({ id: `evidence:${entry.highlight}`, group: "Evidence", text });
+    }
+    readDetails(metadata).forEach((row, index) => {
+      lines.push({ id: `detail:${index}`, group: "Details", text: `${row.key}: ${row.value}` });
+    });
+  }
+  return lines;
+}
+
+/** The lines that differ between two versions of an entry, and the fields they belong to. */
+export function changedLines(
+  schema: SectionSchema,
+  before: Record<string, unknown> | undefined,
+  after: Record<string, unknown> | undefined
+): { before: EntryLine[]; after: EntryLine[]; groups: string[] } {
+  const beforeLines = entryLines(schema, before);
+  const afterLines = entryLines(schema, after);
+  const beforeById = new Map(beforeLines.map((line) => [line.id, line]));
+  const afterById = new Map(afterLines.map((line) => [line.id, line]));
+  const changed = (line: EntryLine, other: Map<string, EntryLine>) => other.get(line.id)?.text !== line.text;
+  const removed = beforeLines.filter((line) => changed(line, afterById));
+  const added = afterLines.filter((line) => changed(line, beforeById));
+  const groups = [...new Set([...added, ...removed].map((line) => line.group))];
+  return { before: removed, after: added, groups };
+}
