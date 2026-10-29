@@ -4,11 +4,13 @@ import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import { aboutMeSchema, experienceSchema, skillsSummarySchema } from "@/config/schemas";
 import type { ItemVersion, ProfileItem, SectionSchema } from "@/types/profile-schema.types";
-import { useChatContextStore } from "@/store/chatContextStore";
+import { MAX_CONTEXT_ITEMS, templateChatItem, useChatContextStore } from "@/store/chatContextStore";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import ProfileEntry from "../ProfileEntry";
 import type { ProfileChange, ProfileData, ProfileEntryState } from "../useProfileSection";
 
+const mockShowSnackbar = jest.fn();
+jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: mockShowSnackbar }) }));
 jest.mock("@/hooks/useActiveModel", () => ({ useActiveModel: () => ({ provider: "openai" }) }));
 
 const LABEL = "Frontend Developer, Bloom Health";
@@ -110,6 +112,7 @@ const deleteHighlight = (label: string) => {
 };
 
 beforeEach(() => {
+  mockShowSnackbar.mockClear();
   useChatContextStore.getState().reset();
   useChatSessionStore.setState({ focusedSessionId: "session-1" });
 });
@@ -605,6 +608,20 @@ describe("ProfileEntry", () => {
       fireEvent.click(screen.getByRole("menuitem", { name: "Improve with Curri" }));
 
       expect(useChatContextStore.getState().pendingMessage).toBe("Improve the About Me section of my profile");
+    });
+
+    it("says the chat is full, and sends no request, when the item cap refuses the entry", () => {
+      for (let i = 0; i < MAX_CONTEXT_ITEMS; i++) {
+        useChatContextStore.getState().addToContext(templateChatItem({ id: `t-${i}`, name: `Template ${i}` }));
+      }
+      renderEntry(entryWith());
+
+      openMenu();
+      fireEvent.click(screen.getByRole("menuitem", { name: "Improve with Curri" }));
+
+      expect(mockShowSnackbar).toHaveBeenCalledWith("The chat holds up to 20 items. Remove one to add another.", "warning");
+      expect(useChatContextStore.getState().pendingMessage).toBeNull();
+      expect(useChatContextStore.getState().items).toHaveLength(MAX_CONTEXT_ITEMS);
     });
 
     it("starts a chat when none is open", () => {

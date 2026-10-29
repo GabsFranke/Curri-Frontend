@@ -12,8 +12,10 @@ import AddToChatButton, { useAddToChat } from "@/components/ui/AddToChatButton";
 import EntityMenu from "@/components/ui/EntityMenu";
 import InlineEditable from "@/components/ui/InlineEditable";
 import { useAskCurri } from "@/hooks/useAskCurri";
+import { useSnackbar } from "@/hooks/useSnackbar";
 import { validateField } from "@/lib/validation/fieldDefinitionToZod";
-import { useChatContextStore, type ChatContextInput } from "@/store/chatContextStore";
+import { CONTEXT_FULL_MESSAGE, useChatContextStore, type ChatContextInput } from "@/store/chatContextStore";
+import { useUiStore } from "@/store/uiStore";
 import type { FieldDefinition, ProfileItem, SectionSchema } from "@/types/profile-schema.types";
 import EntryFacts from "./EntryFacts";
 import EntryHighlights, { type HighlightsValue } from "./EntryHighlights";
@@ -87,6 +89,8 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
   const addToContext = useChatContextStore((state) => state.addToContext);
   const addToChat = useAddToChat();
   const askCurri = useAskCurri();
+  const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
+  const { showSnackbar } = useSnackbar();
 
   const readOnly = (entry?.drafts.length ?? 0) > 0;
   const label = entryLabel(schema, data);
@@ -184,7 +188,11 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
     });
 
   const improve = () => {
-    addToContext(chatItem);
+    if (!addToContext(chatItem)) {
+      setChatDrawerOpen(true);
+      showSnackbar(CONTEXT_FULL_MESSAGE, "warning");
+      return;
+    }
     const name = entryName(schema, data);
     askCurri(
       schema.type !== "list"

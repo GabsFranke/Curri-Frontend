@@ -58,7 +58,7 @@ jest.mock("@/hooks/useActiveModel", () => ({
 
 const mockSetChatDrawerOpen = jest.fn();
 const mockCreateSession = jest.fn(() => ({ sessionId: "tailor-session" }));
-const mockAddJobToContext = jest.fn();
+const mockAddJobToContext = jest.fn().mockReturnValue(true);
 jest.mock("@/store/uiStore", () => ({
   useUiStore: (selector: (state: unknown) => unknown) => selector({ setChatDrawerOpen: mockSetChatDrawerOpen }),
 }));
@@ -67,6 +67,7 @@ jest.mock("@/store/chatSessionStore", () => ({
     selector({ createSessionWithInitialAction: mockCreateSession }),
 }));
 jest.mock("@/store/chatContextStore", () => ({
+  ...jest.requireActual("@/store/chatContextStore"),
   useChatContextStore: (selector: (state: unknown) => unknown) =>
     selector({ addJobToContext: mockAddJobToContext, addToContext: jest.fn() }),
 }));
@@ -626,6 +627,20 @@ describe("NewCvView: tailor", () => {
     expect(mockSetChatDrawerOpen).toHaveBeenCalledWith(true);
     // The CV is being written by the tailor's own run (its chat session), whichever chat is shown.
     expect(useCvSuggestionStore.getState().writing["cv-1"]).toBe("tailor-session");
+  });
+
+  it("says the chat is full when the cap refuses the job, and still starts the AI with the job in its context", async () => {
+    mockTailorPosting.mockResolvedValue(tailored);
+    mockAddJobToContext.mockReturnValueOnce(false);
+    await renderScoredJob();
+
+    fireEvent.click(tailorButton());
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/cv-1"));
+    expect(mockShowSnackbar).toHaveBeenCalledWith("The chat holds up to 20 items. Remove one to add another.", "warning");
+    expect(mockCreateSession).toHaveBeenCalledWith(
+      expect.objectContaining({ context: expect.objectContaining({ cvId: "cv-1", jobTitle: "Junior Frontend Engineer" }) })
+    );
   });
 
   it("keeps every action off while the CV's workspace opens, so no second AI session can start", async () => {

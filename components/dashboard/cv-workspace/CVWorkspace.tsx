@@ -38,7 +38,7 @@ import type { DocumentData } from "@/store/documentEditingStore/types";
 import { CVPreviewProvider } from "@/store/cvPreview/CVPreviewProvider";
 import type { CVPreviewDomainActions } from "@/store/cvPreview/types";
 import { useCvSuggestionStore } from "@/store/cvSuggestionStore";
-import { useChatContextStore } from "@/store/chatContextStore";
+import { CONTEXT_FULL_MESSAGE, useChatContextStore } from "@/store/chatContextStore";
 import { useUiStore } from "@/store/uiStore";
 import CVWorkspaceToolbar, { type CvSaveStatus } from "./CVWorkspaceToolbar";
 import JobTab from "./JobTab";
@@ -486,8 +486,12 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
       if (action === "chat" || action === "rewrite") {
         // The line goes to the chat; the toolbar's work is done.
         setLine(null);
-        addLineToContext({ cvId, cvName, lineText });
+        const added = addLineToContext({ cvId, cvName, lineText });
         setChatDrawerOpen(true);
+        if (!added) {
+          showSnackbar(CONTEXT_FULL_MESSAGE, "warning");
+          return;
+        }
         if (action === "chat") {
           showSnackbar("Added the line to the chat", "success");
           return;

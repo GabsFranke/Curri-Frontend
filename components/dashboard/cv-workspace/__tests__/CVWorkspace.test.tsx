@@ -6,7 +6,7 @@ import CVWorkspace from "../CVWorkspace";
 import type { LivePreviewProps } from "@/components/dashboard/preview/LivePreview";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
 import { useCvSuggestionStore } from "@/store/cvSuggestionStore";
-import { useChatContextStore } from "@/store/chatContextStore";
+import { MAX_CONTEXT_ITEMS, templateChatItem, useChatContextStore } from "@/store/chatContextStore";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useUiStore } from "@/store/uiStore";
 import { useChatStore } from "@/store/chatStore";
@@ -239,6 +239,24 @@ describe("CVWorkspace", () => {
     );
     expect(useChatContextStore.getState().pendingMessage).toBeNull();
     expect(useUiStore.getState().isChatDrawerOpen).toBe(true);
+  });
+
+  it.each(["Add to chat", "Rewrite with Curri"])("%s says the chat is full, not that it worked, when the item cap refuses the line", (name) => {
+    for (let i = 0; i < MAX_CONTEXT_ITEMS; i++) {
+      useChatContextStore.getState().addToContext(templateChatItem({ id: `t-${i}`, name: `Template ${i}` }));
+    }
+    mockShowSnackbar.mockClear();
+    renderWorkspace();
+    spyOnPage();
+
+    clickLine("experience.0.highlights.0");
+    fireEvent.click(screen.getByRole("button", { name }));
+    act(() => previewProps.onEditSave?.("experience.0.highlights.0", "Built dashboards"));
+
+    expect(mockShowSnackbar).toHaveBeenCalledTimes(1);
+    expect(mockShowSnackbar).toHaveBeenCalledWith("The chat holds up to 20 items. Remove one to add another.", "warning");
+    expect(useChatContextStore.getState().pendingMessage).toBeNull();
+    expect(useChatContextStore.getState().items).toHaveLength(MAX_CONTEXT_ITEMS);
   });
 
   it("Rewrite with Curri sends the line through the open chat", () => {

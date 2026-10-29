@@ -34,7 +34,7 @@ jest.mock("@/store/chatSessionStore", () => ({
     selector({ createSessionWithInitialAction: jest.fn() }),
 }));
 jest.mock("@/store/chatContextStore", () => ({
-  useChatContextStore: (selector: (state: unknown) => unknown) => selector({ addJobToContext: jest.fn() }),
+  useChatContextStore: (selector: (state: unknown) => unknown) => selector({ addJobToContext: jest.fn(() => true) }),
 }));
 jest.mock("@/store/userSettingsStore", () => ({
   useUserSettingsStore: () => ({ modelGroup: "fast", fastModelId: "m", qualityModelId: "m" }),

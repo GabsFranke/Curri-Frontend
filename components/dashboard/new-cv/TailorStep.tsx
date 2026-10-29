@@ -41,7 +41,7 @@ import { useSnackbar } from "@/hooks/useSnackbar";
 import { useActiveModel } from "@/hooks/useActiveModel";
 import { useUiStore } from "@/store/uiStore";
 import { useChatSessionStore } from "@/store/chatSessionStore";
-import { useChatContextStore } from "@/store/chatContextStore";
+import { CONTEXT_FULL_MESSAGE, useChatContextStore } from "@/store/chatContextStore";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
 import TemplatePicker, { hasPreview } from "./TemplatePicker";
 import { useCvSuggestionStore } from "@/store/cvSuggestionStore";
@@ -125,12 +125,14 @@ export default function TailorStep({ item }: TailorStepProps) {
 
   const startAiTailoring = (result: TailorCvResponse) => {
     const { jobTitle, companyName, jobDescription, jobPostUrl } = result.job;
-    addJobToContext({
+    // The run below carries the job in its own context, so a full chat only costs the job its chip.
+    const added = addJobToContext({
       jobTitle: jobTitle || undefined,
       companyName: companyName || undefined,
       jobDescription,
       jobPostUrl: jobPostUrl || undefined,
     });
+    if (!added) showSnackbar(CONTEXT_FULL_MESSAGE, "warning");
 
     const payload: Omit<InvokeAgentPayload, "session_id"> = {
       target_agent_id: "application_coordinator",

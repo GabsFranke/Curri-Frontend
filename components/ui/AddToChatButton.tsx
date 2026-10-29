@@ -4,7 +4,7 @@ import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import AddCommentOutlinedIcon from "@mui/icons-material/AddCommentOutlined";
 import { useSnackbar } from "@/hooks/useSnackbar";
-import { MAX_CONTEXT_ITEMS, useChatContextStore, type ChatContextInput } from "@/store/chatContextStore";
+import { CONTEXT_FULL_MESSAGE, useChatContextStore, type ChatContextInput } from "@/store/chatContextStore";
 import { useUiStore } from "@/store/uiStore";
 
 export interface AddToChatButtonProps {
@@ -26,7 +26,7 @@ export function useAddToChat() {
     if (added) {
       showSnackbar(`Added "${item.label}" to chat context`, "success");
     } else {
-      showSnackbar(`The chat holds up to ${MAX_CONTEXT_ITEMS} items. Remove one to add another.`, "warning");
+      showSnackbar(CONTEXT_FULL_MESSAGE, "warning");
     }
   };
 }

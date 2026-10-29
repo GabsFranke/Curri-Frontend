@@ -20,6 +20,9 @@ export type ChatContextInput = Omit<ChatContextItem, "timestamp">;
 /** The most items one message carries (the backend takes 20 too). */
 export const MAX_CONTEXT_ITEMS = 20;
 
+/** What an Add to chat says when the cap refused the add (the add* calls returned false). */
+export const CONTEXT_FULL_MESSAGE = `The chat holds up to ${MAX_CONTEXT_ITEMS} items. Remove one to add another.`;
+
 /** What the chat calls each context type, on its chips and under a sent message. */
 export const CONTEXT_TYPE_LABELS: Record<ChatContextItem["type"], string> = {
   cv: "CV",

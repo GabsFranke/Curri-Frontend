@@ -3,7 +3,7 @@ import { unstable_serialize, useSWRConfig } from "swr";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { getPosting } from "@/lib/api/jobs";
 import { getJobsErrorMessage } from "@/lib/jobs/jobUtils";
-import { useChatContextStore } from "@/store/chatContextStore";
+import { CONTEXT_FULL_MESSAGE, useChatContextStore } from "@/store/chatContextStore";
 import { useUiStore } from "@/store/uiStore";
 import type { FeedItem } from "@/types/jobs.types";
 import { postingDetailKey } from "./usePostingDetail";
@@ -27,7 +27,8 @@ export interface AddJobToChatOptions {
  * when the drawer loaded it, else read once (`getPosting`) and cached for a
  * drawer opened next. A feed card's snippet is never sent. While reading,
  * `adding` is true and further clicks are ignored; a failure says so in a
- * snackbar and adds nothing. The last press wins: a read that ends after a
+ * snackbar and adds nothing; so does a chat already at its item cap (the chat
+ * opens, the snackbar says so, `onAdded` is not called). The last press wins: a read that ends after a
  * later press (on any job) adds nothing and says nothing.
  */
 export function useAddJobToChat(item: FeedItem, { onAdded }: AddJobToChatOptions = {}) {
@@ -61,13 +62,17 @@ export function useAddJobToChat(item: FeedItem, { onAdded }: AddJobToChatOptions
       if (ticket !== latestAdd) return;
     }
     const { job } = detail;
-    addJobToContext({
+    const added = addJobToContext({
       jobTitle: job.title || undefined,
       companyName: job.company || undefined,
       jobDescription: detail.customDescription || job.description,
       jobPostUrl: job.url || undefined,
     });
     setChatDrawerOpen(true);
+    if (!added) {
+      showSnackbar(CONTEXT_FULL_MESSAGE, "warning");
+      return;
+    }
     showSnackbar(`Added "${job.title || job.company || "Job"}" to chat context`, "success");
     onAdded?.();
   }, [item.postingId, cache, mutate, addJobToContext, setChatDrawerOpen, showSnackbar, onAdded]);
