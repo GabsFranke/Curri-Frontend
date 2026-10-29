@@ -17,6 +17,8 @@ let contentObserver = null; // sees the content change size: typing, images load
 const settledSize = { width: -1, height: -1 }; // the content's size once the pages were last laid out
 let writing = false; // Curri is writing this CV: no line can be edited
 let keywords = []; // the posting's keywords, marked on the page
+let rewrites = []; // lines Curri is rewriting or failed to ({ path, status: "pending" | "error", message })
+const rewriteMarks = new Map(); // path -> { element, status, message, note } of each line marked
 
 // Send ready message to parent
 function sendMessage(type, payload) {
@@ -192,8 +194,8 @@ function handleElementClick(e) {
   if (e.target.closest("[data-editable]") !== element) return;
   // Clicks inside the element being edited move the caret.
   if (element.contentEditable === "true") return;
-  // A line with a pending change waits for its Accept or Undo.
-  if (element.hasAttribute("data-curri-pending")) return;
+  // A line with a pending change waits for its Accept or Undo, one Curri rewrites for its text.
+  if (element.hasAttribute("data-curri-pending") || element.hasAttribute("data-curri-rewriting")) return;
   if (writing) {
     sendMessage("EDIT_BLOCKED", { elementId: getElementId(element) });
     return;
@@ -351,12 +353,14 @@ function handleEditModeToggle(elementId, enabled, pending) {
       return;
     }
     
-    // A line with a pending change waits for its Accept or Undo.
-    if (enabled && element.hasAttribute("data-curri-pending")) return;
+    // A line with a pending change waits for its Accept or Undo, one Curri rewrites for its text.
+    if (enabled && (element.hasAttribute("data-curri-pending") || element.hasAttribute("data-curri-rewriting"))) return;
 
     element.contentEditable = enabled ? "true" : "false";
 
     if (enabled) {
+      // A failed rewrite's message is not part of the line's text.
+      clearRewriteMark(elementId);
       editOriginal = { path: elementId, html: element.innerHTML, text: element.textContent.trim() };
       // An empty bullet (a new one) says what goes there.
       if (/\.\d+$/.test(elementId)) element.setAttribute("data-placeholder", "New bullet");
@@ -614,6 +618,9 @@ window.addEventListener("message", function (event) {
     keywords = Array.isArray(payload.keywords) ? payload.keywords : [];
     if (!!payload.active !== writing) setWriting(!!payload.active);
     else markKeywords(new Map());
+  } else if (type === "REWRITES") {
+    rewrites = Array.isArray(payload.items) ? payload.items : [];
+    applyRewrites();
   } else if (type === "TRIGGER_SAVE") {
     // Handle save trigger from parent toolbar
     handleTriggerSave(payload.elementId);
@@ -653,6 +660,7 @@ function updateContent(newContent) {
     // What the page said, so what Curri just wrote can fade in.
     const earlier = revealBefore(contentContainer);
     decorated.clear();
+    rewriteMarks.clear();
 
     // Clean up existing event listeners before updating content
     if (inlineEditEnabled) {
@@ -667,6 +675,7 @@ function updateContent(newContent) {
     }
 
     applySuggestions();
+    applyRewrites();
     const sweeps = reveal(earlier, contentContainer);
     placeSkeleton();
     markKeywords(sweeps);
@@ -687,6 +696,60 @@ function updateContent(newContent) {
 
     schedulePaginate();
   }
+}
+
+// ---- Curri rewriting a line ----
+
+// A line Curri is rewriting shimmers and can't be edited; one whose rewrite
+// failed says so at its end, with Retry. A line being edited is left alone.
+function applyRewrites() {
+  const wanted = new Map(rewrites.map((item) => [item.path, item]));
+  rewriteMarks.forEach((mark, path) => {
+    const item = wanted.get(path);
+    if (item && mark.element.isConnected && item.status === mark.status && item.message === mark.message) return;
+    clearRewriteMark(path);
+  });
+  wanted.forEach((item, path) => {
+    if (rewriteMarks.has(path)) return;
+    const element = findElementById(path);
+    if (element && element.contentEditable !== "true") markRewrite(element, item);
+  });
+  schedulePaginate();
+}
+
+function markRewrite(element, item) {
+  const mark = { element: element, status: item.status, message: item.message, note: null };
+  if (item.status === "pending") {
+    element.setAttribute("data-curri-rewriting", "");
+    element.setAttribute("aria-busy", "true");
+  } else {
+    const note = document.createElement("span");
+    note.className = "curri-rewrite-error";
+    note.setAttribute("contenteditable", "false");
+    const text = document.createElement("span");
+    text.textContent = item.message || "Curri couldn't rewrite this line.";
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "curri-retry";
+    retry.textContent = "Retry";
+    retry.addEventListener("click", (event) => {
+      event.stopPropagation();
+      sendMessage("REWRITE_ACTION", { path: item.path, action: "retry" });
+    });
+    note.append(text, retry);
+    element.append(note);
+    mark.note = note;
+  }
+  rewriteMarks.set(item.path, mark);
+}
+
+function clearRewriteMark(path) {
+  const mark = rewriteMarks.get(path);
+  if (!mark) return;
+  rewriteMarks.delete(path);
+  mark.element.removeAttribute("data-curri-rewriting");
+  mark.element.removeAttribute("aria-busy");
+  if (mark.note) mark.note.remove();
 }
 
 // ---- Curri's changes on the page ----

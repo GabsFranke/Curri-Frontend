@@ -6,6 +6,7 @@
  */
 import fs from "fs";
 import path from "path";
+import { StyleGenerator } from "@/components/dashboard/preview/StyleGenerator";
 
 const source = fs.readFileSync(path.join(process.cwd(), "public", "iframe-controller.js"), "utf8");
 
@@ -825,5 +826,90 @@ describe("fit-to-width zoom", () => {
     const count = messages("FIT_ZOOM").length;
     resizeTo(201);
     expect(messages("FIT_ZOOM")).toHaveLength(count);
+  });
+});
+
+describe("a line Curri is rewriting", () => {
+  const LINES = '<p data-editable data-path="summary">Old summary</p><ul>' + LIST(["Built dashboards"]) + "</ul>";
+
+  // Lines have a size, so a click on one asks the parent to edit it.
+  beforeEach(() => {
+    const rect = { x: 0, y: 0, top: 0, left: 0, width: 200, height: 18, right: 200, bottom: 18 };
+    jest
+      .spyOn(Element.prototype, "getBoundingClientRect")
+      .mockReturnValue({ ...rect, toJSON: () => rect } as DOMRect);
+  });
+
+  it("shimmers and can't be edited while its rewrite runs; other lines still can", () => {
+    page(LINES);
+    send("REWRITES", { items: [{ path: "summary", status: "pending" }] });
+
+    expect(line("summary").hasAttribute("data-curri-rewriting")).toBe(true);
+    expect(line("summary").getAttribute("aria-busy")).toBe("true");
+    click(line("summary"));
+    send("EDIT_MODE_TOGGLE", { elementId: "summary", enabled: true });
+    expect(messages("ELEMENT_CLICK")).toEqual([]);
+    expect(messages("EDIT_BLOCKED")).toEqual([]);
+    expect(line("summary").contentEditable).not.toBe("true");
+
+    click(line("list.0"));
+    expect(messages("ELEMENT_CLICK")).toEqual([expect.objectContaining({ payload: expect.objectContaining({ elementId: "list.0" }) })]);
+  });
+
+  it("keeps the shimmer through a content update, and drops it once the parent does", () => {
+    page(LINES);
+    send("REWRITES", { items: [{ path: "summary", status: "pending" }] });
+
+    page(LINES);
+    expect(line("summary").hasAttribute("data-curri-rewriting")).toBe(true);
+
+    send("REWRITES", { items: [] });
+    expect(line("summary").hasAttribute("data-curri-rewriting")).toBe(false);
+    expect(line("summary").hasAttribute("aria-busy")).toBe(false);
+    expect(line("summary").textContent).toBe("Old summary");
+  });
+
+  it("shows a failed rewrite at the end of its line with Retry, which asks the parent to run it again", () => {
+    page(LINES);
+    send("REWRITES", { items: [{ path: "summary", status: "error", message: "Not enough credits to rewrite this line." }] });
+
+    const note = line("summary").querySelector(".curri-rewrite-error")!;
+    expect(note.textContent).toBe("Not enough credits to rewrite this line.Retry");
+    expect(line("summary").hasAttribute("data-curri-rewriting")).toBe(false);
+
+    click(note.querySelector("button")!);
+    expect(messages("REWRITE_ACTION")).toEqual([
+      expect.objectContaining({ payload: { path: "summary", action: "retry" } }),
+    ]);
+    expect(messages("ELEMENT_CLICK")).toEqual([]);
+
+    // Retrying: the note gives way to the shimmer.
+    send("REWRITES", { items: [{ path: "summary", status: "pending" }] });
+    expect(line("summary").querySelector(".curri-rewrite-error")).toBeNull();
+    expect(line("summary").hasAttribute("data-curri-rewriting")).toBe(true);
+  });
+
+  it("a failed line edited again loses its note, so the note never becomes its text", () => {
+    page(LINES);
+    send("REWRITES", { items: [{ path: "summary", status: "error", message: "Curri couldn't rewrite this line." }] });
+
+    click(line("summary"));
+    expect(messages("ELEMENT_CLICK")).toHaveLength(1);
+    send("EDIT_MODE_TOGGLE", { elementId: "summary", enabled: true });
+    expect(line("summary").querySelector(".curri-rewrite-error")).toBeNull();
+
+    keyDown(line("summary"), "Enter");
+    expect(messages("EDIT_SAVE")).toEqual([
+      expect.objectContaining({ payload: { elementId: "summary", content: "Old summary", unchanged: true } }),
+    ]);
+  });
+
+  it("the shimmer is drawn from the paper's insert colour, and holds still under reduced motion", () => {
+    const css = StyleGenerator.generateInlineEditCSS(true);
+    const rule = css.slice(css.indexOf("[data-curri-rewriting] {"));
+    expect(rule).toMatch(/var\(--curri-ins-bg\)/);
+    expect(rule).toMatch(/animation: curri-rewriting/);
+    const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
+    expect(reduced).toMatch(/\[data-curri-rewriting\] \{\s*animation: none !important;/);
   });
 });

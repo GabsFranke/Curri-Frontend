@@ -432,13 +432,15 @@ export class StyleGenerator {
         color: var(--curri-muted);
       }
 
-      /* A line with a pending change, and every line while Curri writes, waits */
+      /* A line with a pending change or being rewritten, and every line while Curri writes, waits */
       .editable-content[data-curri-pending],
+      .editable-content[data-curri-rewriting],
       body.curri-writing .editable-content {
         cursor: default;
       }
 
       .editable-content[data-curri-pending]:hover,
+      .editable-content[data-curri-rewriting]:hover,
       body.curri-writing .editable-content:hover {
         box-shadow: none;
       }
@@ -567,6 +569,52 @@ export class StyleGenerator {
         50% { opacity: 0.45; }
       }
 
+      /* A line Curri is rewriting: Curri's insert colour sweeps across it until the change arrives */
+      [data-curri-rewriting] {
+        border-radius: 2px;
+        background-image: linear-gradient(100deg, transparent 20%, var(--curri-ins-bg) 50%, transparent 80%);
+        background-repeat: no-repeat;
+        background-size: 200% 100%;
+        animation: curri-rewriting ${SKELETON_PULSE_MS}ms var(--curri-ease) infinite;
+      }
+
+      @keyframes curri-rewriting {
+        from { background-position: 150% 0; }
+        to { background-position: -50% 0; }
+      }
+
+      /* A rewrite that failed: a small note at the end of the line, with Retry */
+      .curri-rewrite-error {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-left: 8px;
+        vertical-align: 1px;
+        white-space: nowrap;
+        color: var(--curri-del-ink);
+        font: 500 12.5px/1 var(--curri-ui-font);
+      }
+
+      .curri-rewrite-error button {
+        height: 25px;
+        padding: 0 9px;
+        border-radius: 7px;
+        border: 1px solid var(--curri-review-line);
+        background: var(--curri-paper);
+        color: var(--curri-ink);
+        font: 600 12.5px/1 var(--curri-ui-font);
+        cursor: pointer;
+      }
+
+      .curri-rewrite-error button:hover {
+        border-color: var(--curri-muted);
+      }
+
+      .curri-rewrite-error button:focus-visible {
+        outline: 2px solid var(--curri-accent);
+        outline-offset: 2px;
+      }
+
       /* Moved down under new text: it fades in there (the controller sets both delays) */
       .curri-skeleton.curri-skeleton-in {
         animation: curri-skeleton-in ${REVEAL_MS}ms var(--curri-ease) both,
@@ -633,6 +681,11 @@ export class StyleGenerator {
         }
         .curri-skeleton, .curri-reveal, .curri-reveal-line, mark.curri-kw.curri-sweep {
           animation: none !important;
+        }
+        [data-curri-rewriting] {
+          animation: none !important;
+          background-image: none;
+          background-color: var(--curri-ins-bg);
         }
         .curri-skeleton-ghost {
           display: none;
