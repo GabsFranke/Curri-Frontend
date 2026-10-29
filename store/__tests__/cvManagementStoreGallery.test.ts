@@ -47,6 +47,31 @@ describe("cvManagementStore gallery", () => {
     expect(useCVManagementStore.getState().gallery.groupBy).toBe("role");
   });
 
+  it("starts a stored status filter from the old multi-select over at All, and keeps the other filters", async () => {
+    const filters = { searchQuery: "lead", tags: ["backend"], favorites: true, status: [CvStatus.FINALIZED, CvStatus.DRAFT] };
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ state: { gallery: { ...defaultGalleryState, groupBy: "company", filters } }, version: 0 })
+    );
+    await act(async () => {
+      await useCVManagementStore.persist.rehydrate();
+    });
+
+    const { gallery } = useCVManagementStore.getState();
+    expect(gallery.filters).toEqual({ ...filters, status: [] });
+    expect(gallery.groupBy).toBe("company");
+  });
+
+  it("keeps a status filter stored by the chips", async () => {
+    const filters = { ...defaultGalleryState.filters, status: [CvStatus.DRAFT, CvStatus.ERROR] };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ state: { gallery: { ...defaultGalleryState, filters } }, version: 1 }));
+    await act(async () => {
+      await useCVManagementStore.persist.rehydrate();
+    });
+
+    expect(useCVManagementStore.getState().gallery.filters.status).toEqual([CvStatus.DRAFT, CvStatus.ERROR]);
+  });
+
   it("changes only the gallery, never the panel's filters and sort", () => {
     const store = useCVManagementStore.getState();
     act(() => {
