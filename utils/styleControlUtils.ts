@@ -376,10 +376,13 @@ function calculateDynamicRange(
   if (kind === "letterSpacing") {
     const relative = unit === "em" || unit === "rem";
     const span = relative ? 0.5 : unit === "pt" ? 4.5 : 6;
+    const step = relative ? 0.005 : 0.1;
+    // On a multiple of the step, so the slider can land on 0 (a -0.1667 start would step past it).
+    const low = Math.min(-span / 3, numericValue);
     return {
-      min: Math.min(-span / 3, numericValue),
+      min: Number((Math.floor(low / step + 1e-9) * step).toFixed(4)),
       max: Math.max(span, niceCeil(numericValue * 2)),
-      step: relative ? 0.005 : 0.1,
+      step,
     };
   }
 
@@ -501,27 +504,9 @@ export function parseUnitValue(valueStr: string): ParsedUnitValue | null {
 /**
  * Combine a numeric value and unit back into a CSS value string
  */
-export function formatUnitValue(parsedValue: ParsedUnitValue): string {
+function formatUnitValue(parsedValue: ParsedUnitValue): string {
   const { value, unit } = parsedValue;
   return `${value}${unit}`;
-}
-
-/**
- * Validate if a unit is supported for a given control type
- */
-export function isUnitSupported(
-  unit: string,
-  supportedUnits: string[]
-): boolean {
-  return supportedUnits.includes(unit.toLowerCase());
-}
-
-/**
- * Get suggested units based on the key name
- */
-export function getSuggestedUnits(key: string): readonly string[] {
-  const config = getUnitConfigForKey(key);
-  return config.supportedUnits;
 }
 
 /**
@@ -566,19 +551,6 @@ export function getMultiValueLabels(count: number): string[] {
 }
 
 /**
- * Format a number for display with consistent decimal places
- * @param value The number to format
- * @param decimals Number of decimal places (default: 2)
- * @returns Formatted string representation
- */
-export function formatValueForDisplay(
-  value: number,
-  decimals: number = 2
-): string {
-  return parseFloat(value.toFixed(decimals)).toString();
-}
-
-/**
  * Calculate dynamic step value based on the max value range
  * @param max The maximum value of the range
  * @param min The minimum value of the range (optional, default 0)
@@ -589,7 +561,7 @@ export function formatValueForDisplay(
  * - max <= 100: step = 1
  * - max > 100: step = 10
  */
-export function calculateDynamicStep(max: number): number {
+function calculateDynamicStep(max: number): number {
   // Handle edge cases
   if (max === undefined || max === null || isNaN(max)) {
     return 1; // Default step for invalid max
