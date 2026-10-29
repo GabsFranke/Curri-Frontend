@@ -1,7 +1,17 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import type { Application } from "@/lib/api/applications";
 import NeedsAttentionCard from "../attention/NeedsAttentionCard";
+
+/** The app theme (its tokens) around every render, as in the app. */
+const appTheme = createAppTheme();
+const ThemeWrapper = ({ children }: { children: React.ReactNode }) => (
+  <ThemeProvider theme={appTheme}>{children}</ThemeProvider>
+);
+const render = (ui: React.ReactElement, options?: Parameters<typeof rtlRender>[1]) =>
+  rtlRender(ui, { wrapper: ThemeWrapper, ...options });
 
 const mockShowSnackbar = jest.fn();
 jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: mockShowSnackbar }) }));

@@ -2,7 +2,6 @@
 
 import React, { forwardRef, useId } from "react";
 import { Box, Typography } from "@mui/material";
-import { alpha } from "@mui/material/styles";
 import { CountBadge } from "../../views/jobs-for-you/components/FilterPill";
 
 /**
@@ -57,11 +56,13 @@ const ColumnShell = forwardRef<HTMLElement, ColumnShellProps>(function ColumnShe
         minHeight: 0,
         display: "flex",
         flexDirection: "column",
-        borderRadius: 1,
+        borderRadius: `${theme.tokens.radius.lg - 2}px`,
         border: 1,
-        borderColor: highlighted ? "primary.main" : "transparent",
-        bgcolor: highlighted ? alpha(theme.palette.primary.main, 0.08) : "action.hover",
-        transition: "background-color 0.15s ease, border-color 0.15s ease",
+        borderColor: highlighted ? theme.palette.primary.line : "divider",
+        bgcolor: highlighted ? theme.palette.primary.soft : "background.default",
+        transition: ["background-color", "border-color"]
+          .map((property) => `${property} ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`)
+          .join(", "),
         "@media (prefers-reduced-motion: reduce)": { transition: "none" },
       })}
     >

@@ -63,11 +63,13 @@ export interface JobSearchSummaryProps {
   emptyMessage?: string;
 }
 
-/** A node's solid colour: the status colour, a step darker on light backgrounds so the bar keeps 3:1 against the card. */
-const toneColor = (theme: Theme, tone: FlowTone): string => {
-  if (tone === "default") return theme.palette.text.secondary;
-  return theme.palette.mode === "dark" ? theme.palette[tone].main : theme.palette[tone].dark;
-};
+/**
+ * A node's solid colour from the palette roles: the status colour's text
+ * shade, which reads at 4.5:1 on the card in every theme (so the bar keeps
+ * well over 3:1); muted text for an outcome without a status colour.
+ */
+const toneColor = (theme: Theme, tone: FlowTone): string =>
+  tone === "default" ? theme.palette.text.secondary : theme.palette[tone].text;
 
 const applicationCount = (count: number) => `${count.toLocaleString("en-US")} ${count === 1 ? "application" : "applications"}`;
 
@@ -348,7 +350,7 @@ export default function JobSearchSummary({
               paintOrder="stroke"
             >
               <tspan fill={theme.palette.text.secondary}>{node.label}</tspan>
-              <tspan dx={5} fill={theme.palette.text.primary} fontWeight={600}>
+              <tspan dx={5} fill={theme.palette.text.primary} fontWeight={600} fontFamily={theme.tokens.font.mono}>
                 {count}
               </tspan>
             </text>
@@ -395,10 +397,10 @@ export default function JobSearchSummary({
                 {node.fullLabel}
               </Box>
             </TableCell>
-            <TableCell align="right" sx={{ fontVariantNumeric: "tabular-nums" }}>
+            <TableCell align="right" sx={{ fontFamily: theme.tokens.font.mono, fontVariantNumeric: "tabular-nums" }}>
               {node.count.toLocaleString("en-US")}
             </TableCell>
-            <TableCell align="right" sx={{ fontVariantNumeric: "tabular-nums" }}>
+            <TableCell align="right" sx={{ fontFamily: theme.tokens.font.mono, fontVariantNumeric: "tabular-nums" }}>
               {share(node.count, total)}
             </TableCell>
           </TableRow>
@@ -408,7 +410,12 @@ export default function JobSearchSummary({
   );
 
   return (
-    <Card variant="outlined" component="section" aria-labelledby={titleId} sx={{ p: 2 }}>
+    <Card
+      variant="outlined"
+      component="section"
+      aria-labelledby={titleId}
+      sx={{ p: 2, borderRadius: `${theme.tokens.radius.lg}px`, bgcolor: "background.paper" }}
+    >
       <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography id={titleId} component="h2" variant="subtitle1" sx={{ fontWeight: 600, lineHeight: 1.4 }}>
@@ -427,13 +434,27 @@ export default function JobSearchSummary({
             aria-label="Show the summary as"
             sx={{
               flexShrink: 0,
+              p: 0.375,
+              gap: 0.25,
+              borderRadius: `${theme.tokens.radius.md - 1}px`,
+              border: 1,
+              borderColor: "divider",
+              bgcolor: "background.default",
               "& .MuiToggleButton-root": {
                 textTransform: "none",
                 px: 1.25,
                 py: 0.25,
+                border: 0,
+                borderRadius: `${theme.tokens.radius.sm}px !important`,
+                typography: "caption",
+                fontWeight: 500,
                 // The chosen view reads strongest (the theme's default action colour is brighter than its text in some dark themes).
                 color: "text.secondary",
-                "&.Mui-selected": { color: "text.primary" },
+                "&.Mui-selected": {
+                  color: "text.primary",
+                  bgcolor: "background.paper",
+                  boxShadow: `0 0 0 1px ${theme.palette.divider}`,
+                },
               },
             }}
           >
@@ -471,8 +492,8 @@ export default function JobSearchSummary({
               sx={{
                 height: chartHeight,
                 "& .flow-node": { cursor: "pointer", outline: "none" },
-                "& .flow-node-bar, & .flow-node-label": { transition: "opacity 0.15s ease" },
-                "& .flow-link": { transition: "fill 0.15s ease" },
+                "& .flow-node-bar, & .flow-node-label": { transition: `opacity ${theme.tokens.motion.fast}ms ease` },
+                "& .flow-link": { transition: `fill ${theme.tokens.motion.fast}ms ease` },
                 "& .flow-node:focus-visible .flow-node-ring": { stroke: theme.palette.primary.main },
                 "@media (prefers-reduced-motion: reduce)": {
                   "& .flow-node-bar, & .flow-node-label, & .flow-link": { transition: "none" },

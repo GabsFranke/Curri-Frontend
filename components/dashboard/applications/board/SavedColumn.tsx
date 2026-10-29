@@ -35,10 +35,9 @@ import { formatJobLocation } from "@/lib/jobs/jobUtils";
 import { JOBS_FOR_YOU_PATH } from "@/lib/jobs/boardUrlState";
 import { jobsPaperSx } from "@/components/jobs/JobsDialog";
 import { CountBadge } from "../../views/jobs-for-you/components/FilterPill";
-import { aboveTitleSx } from "../../cv-gallery/CVGalleryCard";
 import { formatDay } from "../applicationDates";
 import ColumnShell from "./ColumnShell";
-import { CARD_TITLE_ATTR, CardLine, CardTitle, MoveToItem, boardCardSx } from "./ApplicationBoardCard";
+import { CARD_TITLE_ATTR, CardLine, CardTitle, MoveToItem, aboveTitleSx, boardCardSx } from "./ApplicationBoardCard";
 import { DROP_TARGETS, SAVED_TARGET, dropTargetLabel } from "./boardColumns";
 
 /** localStorage key of the Saved column folded to its rail, per viewer ("1" folded, "0" open; none: folded). */

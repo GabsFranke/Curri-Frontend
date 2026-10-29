@@ -89,13 +89,13 @@ function AttentionRow({
         <Typography
           variant="caption"
           component="div"
-          sx={{
+          sx={(theme) => ({
             display: "flex",
             alignItems: "center",
             gap: 0.5,
-            color: late ? "error.main" : "text.secondary",
-            "& .MuiSvgIcon-root": { fontSize: 14 },
-          }}
+            color: late ? "error.text" : "text.secondary",
+            "& .MuiSvgIcon-root": { fontSize: theme.typography.pxToRem(14) },
+          })}
         >
           {reason === "no-reply" ? <NoReplyIcon aria-hidden /> : <FollowUpIcon aria-hidden />}
           {attentionText(item)}
@@ -198,9 +198,15 @@ function AttentionCard({
   const shown = expanded ? items : items.slice(0, SHOWN);
 
   return (
-    <Card ref={cardRef} variant="outlined" component="section" aria-labelledby={titleId}>
+    <Card
+      ref={cardRef}
+      variant="outlined"
+      component="section"
+      aria-labelledby={titleId}
+      sx={(theme) => ({ borderRadius: `${theme.tokens.radius.lg}px`, bgcolor: "background.paper" })}
+    >
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 2, pt: 1.5, pb: 1 }}>
-        <AttentionIcon aria-hidden sx={{ fontSize: 20, color: "warning.main" }} />
+        <AttentionIcon aria-hidden fontSize="small" sx={{ color: "warning.text" }} />
         <Typography
           ref={titleRef}
           id={titleId}

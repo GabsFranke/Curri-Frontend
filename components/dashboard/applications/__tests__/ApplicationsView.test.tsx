@@ -1,5 +1,7 @@
 import React from "react";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { format, subDays } from "date-fns";
 import type { Application, SavedJob } from "@/lib/api/applications";
@@ -8,6 +10,14 @@ import { useApplications, type PendingApplication } from "@/hooks/useApplication
 import { useSavedJobs } from "@/hooks/useSavedJobs";
 import { SAVED_COLLAPSED_KEY } from "../board/SavedColumn";
 import ApplicationsView from "../../views/ApplicationsView";
+
+/** The app theme (its tokens) around every render, as in the app. */
+const appTheme = createAppTheme();
+const ThemeWrapper = ({ children }: { children: React.ReactNode }) => (
+  <ThemeProvider theme={appTheme}>{children}</ThemeProvider>
+);
+const render = (ui: React.ReactElement, options?: Parameters<typeof rtlRender>[1]) =>
+  rtlRender(ui, { wrapper: ThemeWrapper, ...options });
 
 jest.mock("next/navigation", () => ({ useRouter: jest.fn(), usePathname: jest.fn(), useSearchParams: jest.fn() }));
 jest.mock("@/hooks/useApplications", () => ({ useApplications: jest.fn() }));
@@ -131,6 +141,30 @@ describe("ApplicationsView", () => {
     expect(screen.getByText("All your applications")).toBeInTheDocument();
     expect(boardCompanies()).toEqual(["Stripe", "Linear", "Vercel"]);
     expect(screen.queryByTestId("cv-header")).not.toBeInTheDocument();
+  });
+
+  it("puts Needs attention next to the summary, with the board below them at full width", () => {
+    renderView("", { applications: [{ ...APPLICATIONS[0], follow_up_date: "2000-01-01" }, ...APPLICATIONS.slice(1)] });
+
+    const attention = screen.getByRole("region", { name: "Needs attention" });
+    const summary = screen.getByRole("region", { name: "Job search summary" });
+    // One row holds both, each in its own slot; the board is not in it and comes after it.
+    const row = attention.parentElement?.parentElement as HTMLElement;
+    expect(row).toHaveAttribute("data-applications-top");
+    expect(summary.parentElement?.parentElement).toBe(row);
+    const board = screen.getByRole("region", { name: /^Applied/ });
+    expect(row).not.toContainElement(board);
+    expect(row.compareDocumentPosition(board) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("gives the summary the whole row when nothing needs attention", () => {
+    renderView();
+
+    expect(screen.queryByRole("region", { name: "Needs attention" })).not.toBeInTheDocument();
+    const summarySlot = screen.getByRole("region", { name: "Job search summary" }).parentElement as HTMLElement;
+    // The empty attention slot collapses (`:empty`), so the summary's slot fills the row.
+    const attentionSlot = summarySlot.previousElementSibling as HTMLElement;
+    expect(attentionSlot).toBeEmptyDOMElement();
   });
 
   it("filters the chart and the board to the CV in the URL, and shows that CV's card", () => {

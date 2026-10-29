@@ -2,9 +2,11 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Box, Button, Skeleton, Typography } from "@mui/material";
+import { Alert, Box, Button, Skeleton } from "@mui/material";
 import { Add as AddIcon, SendOutlined as SendIcon } from "@mui/icons-material";
 import JobsDialog from "@/components/jobs/JobsDialog";
+import EmptyState from "@/components/ui/EmptyState";
+import PageHeader from "@/components/ui/PageHeader";
 import type { Application, BulkApplicationsRequest, SavedJob } from "@/lib/api/applications";
 import { useApplications } from "@/hooks/useApplications";
 import { useSavedJobs } from "@/hooks/useSavedJobs";
@@ -30,19 +32,15 @@ import JobSearchSummary from "../applications/summary/JobSearchSummary";
 import { matchesFlowNode, type FlowNodeId } from "../applications/summary/jobSearchFlow";
 import { useApplicationsUrlState, type ApplicationsViewMode } from "../applications/useApplicationsUrlState";
 
-/** A box with a dashed border around an empty state. */
-const emptyStateSx = {
-  display: "flex",
-  flexDirection: "column",
-  alignItems: "center",
-  justifyContent: "center",
-  textAlign: "center",
-  py: 8,
-  px: 3,
-  border: "1px dashed",
-  borderColor: "divider",
-  borderRadius: 1,
-} as const;
+/**
+ * Needs attention and the job search summary side by side while the page is
+ * wide enough for both (the content's width, so the chat panel counts), one
+ * above the other below that. When nothing needs attention, the summary
+ * takes the whole row.
+ */
+const topRowSx = { display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 2 } as const;
+const attentionSlotSx = { flex: "1 1 26rem", minWidth: 0, "&:empty": { display: "none" } } as const;
+const summarySlotSx = { flex: "1.25 1 32rem", minWidth: 0 } as const;
 
 const NO_ROWS: Application[] = [];
 const NO_IDS: ReadonlySet<string> = new Set();
@@ -101,9 +99,9 @@ function LoadingContent({ view }: { view: ApplicationsViewMode }) {
  * with "Add application"; the toolbar (search, the CV filter, the chart's
  * filter pill, Board or List); the CV's card when the page is filtered to
  * one CV; what needs attention among the applications in scope (when
- * anything does); the job search summary of them; the board or
- * the list, which the chart's selected node filters further. A card or a
- * row opens the application in a drawer.
+ * anything does) next to the job search summary of them; then, at full
+ * width, the board or the list, which the chart's selected node filters
+ * further. A card or a row opens the application in a drawer.
  *
  * The list's rows can be selected (a checkbox, Shift for a range, the
  * header's for every row shown; Escape clears them).
@@ -369,18 +367,12 @@ const ApplicationsView: React.FC = () => {
     const boardForSaved = showSaved && (savedLeft.length > 0 || pending.length > 0 || savedLoading || savedFailed);
     if (!hasApplications && !boardForSaved) {
       return (
-        <Box sx={emptyStateSx}>
-          <SendIcon sx={{ fontSize: 48, color: "text.disabled", mb: 1.5 }} />
-          <Typography variant="h6" component="h2" color="text.secondary">
-            No applications yet
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 2, maxWidth: 480 }}>
-            Add the jobs you apply to, then move each one along as you hear back.
-          </Typography>
-          <Button variant="outlined" startIcon={<AddIcon />} onClick={() => setAddOpen(true)}>
-            Add application
-          </Button>
-        </Box>
+        <EmptyState
+          icon={<SendIcon />}
+          title="No applications yet"
+          description="Add the jobs you apply to, then move each one along as you hear back."
+          action={{ label: "Add application", onClick: () => setAddOpen(true) }}
+        />
       );
     }
     // The board or the list keeps its place whether or not the cards above it show, so the
@@ -388,22 +380,26 @@ const ApplicationsView: React.FC = () => {
     return (
       <>
         {hasApplications && (
-          <NeedsAttentionCard
-            applications={inScope}
-            onUpdate={update}
-            onMove={(id, status) => void moveApplication(id, status)}
-            onOpen={openFrom}
-            onFocusLeave={() => headingRef.current?.focus({ preventScroll: true })}
-          />
-        )}
-        {hasApplications && (
-          <JobSearchSummary
-            applications={inScope}
-            selectedNodeId={chartFilter}
-            onSelectNode={setChartFilter}
-            caption={caption}
-            emptyMessage="No applications match these filters."
-          />
+          <Box sx={topRowSx} data-applications-top>
+            <Box sx={attentionSlotSx}>
+              <NeedsAttentionCard
+                applications={inScope}
+                onUpdate={update}
+                onMove={(id, status) => void moveApplication(id, status)}
+                onOpen={openFrom}
+                onFocusLeave={() => headingRef.current?.focus({ preventScroll: true })}
+              />
+            </Box>
+            <Box sx={summarySlotSx}>
+              <JobSearchSummary
+                applications={inScope}
+                selectedNodeId={chartFilter}
+                onSelectNode={setChartFilter}
+                caption={caption}
+                emptyMessage="No applications match these filters."
+              />
+            </Box>
+          </Box>
         )}
         {view === "list" ? (
           <ApplicationsList
@@ -487,27 +483,16 @@ const ApplicationsView: React.FC = () => {
             gap: 2,
           }}
         >
-          <Box sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: 2 }}>
-            <Box sx={{ minWidth: 0 }}>
-              <Typography
-                ref={headingRef}
-                tabIndex={-1}
-                variant="h4"
-                component="h1"
-                fontWeight={600}
-                gutterBottom
-                sx={{ outline: "none" }}
-              >
-                Applications
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                Where you applied and how each application is going.
-              </Typography>
-            </Box>
-            <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAddOpen(true)} sx={{ flexShrink: 0 }}>
-              Add application
-            </Button>
-          </Box>
+          <PageHeader
+            titleRef={headingRef}
+            title="Applications"
+            description="Where you applied and how each application is going."
+            actions={
+              <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAddOpen(true)}>
+                Add application
+              </Button>
+            }
+          />
 
           <ApplicationsToolbar
             search={search}

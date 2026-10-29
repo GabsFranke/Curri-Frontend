@@ -1,5 +1,7 @@
 import React from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import type { ApplicationStage, ApplicationStatus } from "../../cv-management/types";
 import JobSearchSummary, {
   SUMMARY_CHART_HEIGHT,
@@ -7,6 +9,14 @@ import JobSearchSummary, {
   SUMMARY_COLLAPSED_KEY,
   type JobSearchSummaryProps,
 } from "../summary/JobSearchSummary";
+
+/** The app theme (its tokens) around every render, as in the app. */
+const appTheme = createAppTheme();
+const ThemeWrapper = ({ children }: { children: React.ReactNode }) => (
+  <ThemeProvider theme={appTheme}>{children}</ThemeProvider>
+);
+const render = (ui: React.ReactElement, options?: Parameters<typeof rtlRender>[1]) =>
+  rtlRender(ui, { wrapper: ThemeWrapper, ...options });
 
 const many = (n: number, status: ApplicationStatus, stage: ApplicationStage = "APPLIED") =>
   Array.from({ length: n }, () => ({ status, stage }));

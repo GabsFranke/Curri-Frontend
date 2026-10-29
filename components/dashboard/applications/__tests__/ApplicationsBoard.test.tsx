@@ -1,9 +1,20 @@
 import React from "react";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render as rtlRender, screen, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import type { Application, SavedJob } from "@/lib/api/applications";
 import type { PendingApplication } from "@/hooks/useApplications";
 import ApplicationsBoard, { type BoardSaved } from "../board/ApplicationsBoard";
+import { useChatContextStore } from "@/store/chatContextStore";
 import { SAVED_COLLAPSED_KEY } from "../board/SavedColumn";
+
+/** The app theme (its tokens) around every render, as in the app. */
+const appTheme = createAppTheme();
+const ThemeWrapper = ({ children }: { children: React.ReactNode }) => (
+  <ThemeProvider theme={appTheme}>{children}</ThemeProvider>
+);
+const render = (ui: React.ReactElement, options?: Parameters<typeof rtlRender>[1]) =>
+  rtlRender(ui, { wrapper: ThemeWrapper, ...options });
 
 const makeApplication = (overrides: Partial<Application> = {}): Application => ({
   id: "a1",
@@ -61,6 +72,38 @@ beforeAll(() => {
 });
 
 describe("ApplicationsBoard", () => {
+  it("shows each card like the prototype: company, role, the CV sent, the date and the follow-up flag", () => {
+    renderBoard([
+      makeApplication({
+        cv_metadata_id: "cv-1",
+        cv: { id: "cv-1", cv_name: "Frontend CV" },
+        follow_up_date: "2000-01-01",
+      }),
+    ]);
+    const card = titleOf("Stripe").closest("article") as HTMLElement;
+    expect(within(card).getByRole("heading", { level: 3, name: "Stripe" })).toBeInTheDocument();
+    expect(within(card).getByText("Frontend Engineer")).toBeInTheDocument();
+    expect(within(card).getByText("Frontend CV")).toBeInTheDocument();
+    expect(within(card).getByText(/^Applied /)).toBeInTheDocument();
+    expect(within(card).getByText(/follow/i)).toBeInTheDocument();
+  });
+
+  it("adds a card's job to the chat as Role at Company, without opening the card", () => {
+    useChatContextStore.getState().reset();
+    const actions = renderBoard();
+    const card = titleOf("Linear").closest("article") as HTMLElement;
+
+    fireEvent.click(within(card).getByRole("button", { name: "Add to chat" }));
+
+    const context = useChatContextStore.getState().activeContext;
+    expect(context).toMatchObject({
+      type: "job",
+      label: "Frontend Engineer at Linear",
+      data: { applicationId: "a2", jobTitle: "Frontend Engineer", companyName: "Linear" },
+    });
+    expect(actions.onOpen).not.toHaveBeenCalled();
+  });
+
   it("shows the four columns with their counts, cards newest first", () => {
     renderBoard();
 

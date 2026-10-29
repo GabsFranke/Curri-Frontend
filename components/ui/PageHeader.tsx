@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 
@@ -10,17 +10,25 @@ export interface PageHeaderProps {
   description?: ReactNode;
   /** Buttons on the right; at most one primary button per screen. */
   actions?: ReactNode;
+  /** Makes the title a focus target (tabIndex -1, no outline), e.g. for focus to land on after a dialog. */
+  titleRef?: Ref<HTMLHeadingElement>;
 }
 
 /** The title row of a page: title, one sentence, and the page's actions. */
-export default function PageHeader({ title, description, actions }: PageHeaderProps) {
+export default function PageHeader({ title, description, actions, titleRef }: PageHeaderProps) {
   return (
     <Box
       component="header"
       sx={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 2, flexWrap: "wrap" }}
     >
       <Box sx={{ minWidth: 0 }}>
-        <Typography variant="h3" component="h1" sx={{ textWrap: "balance", overflowWrap: "anywhere" }}>
+        <Typography
+          ref={titleRef}
+          tabIndex={titleRef ? -1 : undefined}
+          variant="h3"
+          component="h1"
+          sx={{ textWrap: "balance", overflowWrap: "anywhere", outline: "none" }}
+        >
           {title}
         </Typography>
         {description && (
