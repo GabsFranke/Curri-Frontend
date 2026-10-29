@@ -504,7 +504,8 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
                         m: 0,
                         p: 0,
                         display: "grid",
-                        gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 240px), 1fr))",
+                        // Wide enough that a name keeps whole words beside its proficiency and menu.
+                        gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 280px), 1fr))",
                         columnGap: 4,
                       }}
                     >
