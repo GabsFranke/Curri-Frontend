@@ -169,6 +169,22 @@ const getDesignTokens = (variant: ThemeVariant) => {
         fontWeight: 500,
         letterSpacing: "0.01em",
       },
+      // The small mono label above a group: "Requirements".
+      eyebrow: {
+        fontFamily: tokens.font.mono,
+        fontSize: "0.656rem",
+        fontWeight: 500,
+        letterSpacing: "0.12em",
+        lineHeight: 1.2,
+        textTransform: "uppercase" as const,
+      },
+      // The letter in a company's tile.
+      monogram: {
+        fontFamily: tokens.font.display,
+        fontSize: "0.875rem",
+        fontWeight: 650,
+        lineHeight: 1,
+      },
     },
     components: {
       MuiButton: {

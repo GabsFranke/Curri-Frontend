@@ -3,16 +3,34 @@
 import { useState } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import LinearProgress from "@mui/material/LinearProgress";
 import Typography from "@mui/material/Typography";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import WorkOutlineIcon from "@mui/icons-material/WorkOutline";
 import AddToChatButton from "@/components/ui/AddToChatButton";
 import EmptyState from "@/components/ui/EmptyState";
 import MatchRing from "@/components/ui/MatchRing";
-import JobRequirementChips, { requirementChipEntries } from "@/components/jobs/JobRequirementChips";
+import { RequirementMark } from "@/components/ui/RequirementChip";
+import JobFactChips from "@/components/jobs/JobFactChips";
+import { requirementChipEntries, type RequirementChipEntry } from "@/components/jobs/JobRequirementChips";
 import { usePostingDetail } from "@/components/dashboard/views/jobs-for-you/hooks/usePostingDetail";
 import { SHELL_PATHS } from "@/components/dashboard/shell/shellRoutes";
 import type { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
+import { postingKeywords, splitByKeywords } from "./jobKeywords";
+
+const STATUS_WORD = { met: "Met", partial: "Partly met", missing: "Missing" } as const;
+
+const visuallyHiddenSx = {
+  position: "absolute",
+  width: "1px",
+  height: "1px",
+  margin: "-1px",
+  padding: 0,
+  border: 0,
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  whiteSpace: "nowrap",
+} as const;
 
 export interface JobTabProps {
   cv: Pick<CvWithTemplate, "job_title" | "company_name" | "job_description" | "job_post_url" | "posting_id">;
@@ -20,7 +38,8 @@ export interface JobTabProps {
 
 /**
  * The job the CV was made for. A CV tailored for a Jobs posting shows that
- * posting: its match ring and requirement chips (met, partial, missing);
+ * posting: its facts, match ring, the requirements checklist (met, partial,
+ * missing, the posting's keywords picked out) and how many are met;
  * otherwise the job as stored on the CV.
  */
 export default function JobTab({ cv }: JobTabProps) {
@@ -44,12 +63,17 @@ export default function JobTab({ cv }: JobTabProps) {
 
   const match = item?.match ?? null;
   const requirements = requirementChipEntries(match);
+  const keywords = postingKeywords(item?.requirements);
+  const evidence = new Map((match?.requirements ?? []).map((requirement) => [requirement.text, requirement.evidence]));
+  const metCount = requirements.filter((requirement) => requirement.status === "met").length;
 
   return (
     <>
       <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1.25 }}>
         {item && company && (
-          <Box
+          <Typography
+            variant="monogram"
+            component="span"
             aria-hidden
             sx={(theme) => ({
               flex: "none",
@@ -61,12 +85,10 @@ export default function JobTab({ cv }: JobTabProps) {
               border: 1,
               borderColor: "divider",
               bgcolor: "background.alternate",
-              fontFamily: theme.tokens.font.display,
-              fontWeight: 650,
             })}
           >
             {company.trim().charAt(0).toUpperCase()}
-          </Box>
+          </Typography>
         )}
         <Box sx={{ flex: 1, minWidth: 0 }}>
           {company && (
@@ -89,6 +111,8 @@ export default function JobTab({ cv }: JobTabProps) {
         />
       </Box>
 
+      {item && <JobFactChips job={item.job} requirements={item.requirements} showSkills={false} />}
+
       {match && (
         <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
           <MatchRing score={match.overall} />
@@ -101,24 +125,51 @@ export default function JobTab({ cv }: JobTabProps) {
       )}
 
       {requirements.length > 0 && (
-        <Box>
-          <Typography
-            component="h3"
+        <>
+          <Box>
+            <Typography variant="eyebrow" component="h3" color="text.secondary" sx={{ mb: 1 }}>
+              Requirements
+            </Typography>
+            <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gap: 1.125 }}>
+              {requirements.map((requirement, index) => (
+                <RequirementRow
+                  key={`${index}:${requirement.label}`}
+                  entry={requirement}
+                  keywords={keywords}
+                  why={requirement.note ?? evidence.get(requirement.label) ?? null}
+                />
+              ))}
+            </Box>
+          </Box>
+          <Box
             sx={(theme) => ({
-              mb: 1,
-              fontFamily: theme.tokens.font.mono,
-              fontSize: theme.typography.pxToRem(10.5),
-              letterSpacing: "0.12em",
-              textTransform: "uppercase",
-              color: "text.secondary",
+              display: "flex",
+              flexDirection: "column",
+              gap: 1,
+              p: 1.5,
+              border: 1,
+              borderColor: "divider",
+              borderRadius: `${theme.tokens.radius.lg}px`,
+              bgcolor: "background.paper",
             })}
           >
-            Requirements
-          </Typography>
-          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
-            <JobRequirementChips entries={requirements} max={requirements.length} />
+            <Box sx={{ display: "flex", justifyContent: "space-between" }}>
+              <Typography variant="body2" id="job-requirements-met">
+                Requirements you meet
+              </Typography>
+              <Typography variant="body2" sx={(theme) => ({ fontFamily: theme.tokens.font.mono, fontWeight: 500 })}>
+                {metCount}/{requirements.length}
+              </Typography>
+            </Box>
+            <LinearProgress
+              variant="determinate"
+              color="success"
+              value={(metCount / requirements.length) * 100}
+              aria-labelledby="job-requirements-met"
+              sx={(theme) => ({ height: 6, borderRadius: `${theme.tokens.radius.pill}px`, bgcolor: "background.alternate" })}
+            />
           </Box>
-        </Box>
+        </>
       )}
 
       {description && <Description text={description} />}
@@ -137,6 +188,46 @@ export default function JobTab({ cv }: JobTabProps) {
         </Button>
       )}
     </>
+  );
+}
+
+/** One requirement of the checklist: its mark, its text with the posting's keywords picked out, and why. */
+function RequirementRow({ entry, keywords, why }: { entry: RequirementChipEntry; keywords: string[]; why: string | null }) {
+  return (
+    <Box component="li" data-status={entry.status} sx={{ display: "grid", gridTemplateColumns: "14px minmax(0, 1fr)", columnGap: 1, alignItems: "start" }}>
+      <Box sx={{ display: "flex", pt: 0.375 }}>
+        <RequirementMark status={entry.status} />
+      </Box>
+      <Typography variant="body2" component="span">
+        <Box component="span" sx={visuallyHiddenSx}>
+          {STATUS_WORD[entry.status]}:{" "}
+        </Box>
+        {splitByKeywords(entry.label, keywords).map((part, index) =>
+          part.hit ? (
+            <Box
+              key={index}
+              component="span"
+              sx={(theme) => ({
+                px: 0.375,
+                borderRadius: `${theme.tokens.radius.sm}px`,
+                bgcolor: "primary.soft",
+                color: "primary.text",
+                boxShadow: `0 0 0 1px ${theme.palette.primary.line}`,
+              })}
+            >
+              {part.text}
+            </Box>
+          ) : (
+            part.text
+          )
+        )}
+      </Typography>
+      {why && (
+        <Typography variant="caption" color="text.secondary" sx={{ gridColumn: 2 }}>
+          {why}
+        </Typography>
+      )}
+    </Box>
   );
 }
 

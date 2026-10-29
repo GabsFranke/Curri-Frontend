@@ -213,6 +213,49 @@ describe("JobTab", () => {
     expect(screen.getByRole("link", { name: /View the full posting/ })).toHaveAttribute("href", "https://jobs.example.com/1");
   });
 
+  it("lists the requirements with the posting's keywords picked out, the facts and how many are met", () => {
+    mockPosting = {
+      postingId: "posting-1",
+      job: {
+        title: "Full Stack Developer",
+        company: "Sablewind Games",
+        location: "Toronto",
+        url: "https://jobs.example.com/1",
+        isRemote: true,
+        salaryMin: 80000,
+        salaryMax: 120000,
+        salaryCurrency: "USD",
+        postedDate: "",
+      },
+      requirements: { mustHaveSkills: ["React", "PostgreSQL"], niceToHaveSkills: [], minYearsExperience: 2, seniority: "mid" },
+      match: {
+        overall: 82,
+        summary: "Good fit.",
+        requirements: [
+          { text: "Strong React experience", kind: "must", met: true, evidence: "Built the Acme portal in React" },
+          { text: "PostgreSQL in production", kind: "must", met: false, evidence: null },
+        ],
+        experience: null,
+      },
+    } as unknown as FeedItem;
+
+    renderUi(<JobTab cv={{ job_title: "Full Stack Developer", company_name: "Sablewind Games", posting_id: "posting-1" }} />);
+
+    expect(screen.getByText("Remote")).toBeInTheDocument();
+    expect(screen.getByText("$80K - $120K/yr")).toBeInTheDocument();
+    expect(screen.getByText("2+ yrs")).toBeInTheDocument();
+    const items = screen.getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveAttribute("data-status", "met");
+    expect(items[1]).toHaveAttribute("data-status", "missing");
+    expect(screen.getByText("React", { selector: "span span" })).toBeInTheDocument();
+    expect(screen.getByText("PostgreSQL", { selector: "span span" })).toBeInTheDocument();
+    expect(screen.getByText("Built the Acme portal in React")).toBeInTheDocument();
+    expect(screen.getByText("Requirements you meet")).toBeInTheDocument();
+    expect(screen.getByText("1/2")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Requirements you meet" })).toHaveAttribute("aria-valuenow", "50");
+  });
+
   it("points a CV without a job to Jobs", () => {
     renderUi(<JobTab cv={{}} />);
 

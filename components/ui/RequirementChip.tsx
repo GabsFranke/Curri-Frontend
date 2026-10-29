@@ -47,6 +47,11 @@ const markSx = (status: RequirementStatus) => (theme: Theme) => {
   return { ...base, border: `1.5px solid ${theme.palette.text.secondary}` };
 };
 
+/** The mark alone (met, partial or missing), for a requirement laid out as a list row. */
+export function RequirementMark({ status }: { status: RequirementStatus }) {
+  return <Box component="span" aria-hidden sx={markSx(status)} />;
+}
+
 // Sizes are px strings: a bare 1 in sx is 100%, which made each hidden label as wide as the
 // viewport and gave /dev/ui (and any page with these chips) a horizontal scroll.
 const visuallyHidden = {
@@ -98,7 +103,7 @@ export default function RequirementChip({ label, status, note }: RequirementChip
         color: theme.palette.text.primary,
       })}
     >
-      <Box component="span" aria-hidden sx={markSx(status)} />
+      <RequirementMark status={status} />
       <Box component="span" sx={visuallyHidden}>
         {STATUS_TEXT[status]}:{" "}
       </Box>

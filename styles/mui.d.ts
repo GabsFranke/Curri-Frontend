@@ -1,5 +1,6 @@
 // src/types/mui.d.ts or src/theme/custom-types.d.ts
 import "@mui/material/styles";
+import type React from "react";
 import type { DesignTokens } from "./tokens";
 
 declare module "@mui/material/styles" {
@@ -28,7 +29,26 @@ declare module "@mui/material/styles" {
     tokens: DesignTokens;
   }
 
+  interface TypographyVariants {
+    /** The small mono label above a group of content. */
+    eyebrow: React.CSSProperties;
+    /** The letter in a company's tile. */
+    monogram: React.CSSProperties;
+  }
+
+  interface TypographyVariantsOptions {
+    eyebrow?: React.CSSProperties;
+    monogram?: React.CSSProperties;
+  }
+
   interface ThemeOptions {
     tokens?: DesignTokens;
+  }
+}
+
+declare module "@mui/material/Typography" {
+  interface TypographyPropsVariantOverrides {
+    eyebrow: true;
+    monogram: true;
   }
 }

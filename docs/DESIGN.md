@@ -36,6 +36,8 @@ Each theme is one main colour, its tint, greys and status colours. There is no s
 | Display (`theme.tokens.font.display`, Bricolage Grotesque) | `h1` to `h3`: page titles and section headings |
 | Body (`theme.tokens.font.body`, Geist) | Everything else, through the Typography variants |
 | Mono (`theme.tokens.font.mono`, Geist Mono) | Numbers, costs, counts, scores |
+| `eyebrow` variant (mono, small, uppercase, letter-spaced) | The label above a group of content, like "Requirements" in the Job tab; set its colour with `color="text.secondary"` |
+| `monogram` variant (display, weight 650) | The letter in a company's tile |
 
 Use Typography variants (`h3` for a page title, `h6` for a panel title, `body2` for UI text, `caption` for meta rows) instead of font sizes.
 

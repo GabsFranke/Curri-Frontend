@@ -39,6 +39,8 @@ export interface CVWorkspaceToolbarProps {
   /** Curri's changes waiting on the page for Accept or Undo. */
   pendingChanges: number;
   onAcceptAll: () => void;
+  /** How many of the posting's keywords the CV's text holds; null or absent without a posting's keywords. */
+  keywordCoverage?: { matched: number; total: number } | null;
 }
 
 /** The CV canvas toolbar: history, zoom, pages, the save status, then the CV's actions. */
@@ -49,6 +51,7 @@ export default function CVWorkspaceToolbar({
   onRetrySave,
   pendingChanges,
   onAcceptAll,
+  keywordCoverage,
 }: CVWorkspaceToolbarProps) {
   const router = useRouter();
   const cvId = cvData.id;
@@ -201,6 +204,24 @@ export default function CVWorkspaceToolbar({
       )}
 
       <Box sx={{ flex: 1 }} />
+
+      {keywordCoverage && keywordCoverage.total > 0 && (
+        <Typography
+          variant="caption"
+          title="The posting's keywords found in this CV"
+          sx={(theme) => ({
+            px: 1,
+            py: 0.625,
+            borderRadius: `${theme.tokens.radius.sm}px`,
+            bgcolor: "background.alternate",
+            color: keywordCoverage.matched === keywordCoverage.total ? "success.text" : "text.secondary",
+            fontFamily: theme.tokens.font.mono,
+            whiteSpace: "nowrap",
+          })}
+        >
+          Keywords {keywordCoverage.matched}/{keywordCoverage.total}
+        </Typography>
+      )}
 
       <AddToChatButton
         item={{
