@@ -12,6 +12,8 @@ import { useUiStore } from "@/store/uiStore";
 import { useChatStore } from "@/store/chatStore";
 import type { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import { ApiError } from "@/lib/api/client";
+import { getAtPath } from "@/lib/cvDiff";
+import { isRunAlive } from "@/hooks/useCurriRunStatus";
 
 const CV_ID = "cv-1";
 const CV = {
@@ -170,7 +172,11 @@ type Sessions = ReturnType<typeof useChatStore.getState>["sessions"];
 const setRun = (run: "streaming" | "done" | "stopped" | "error" | "idle", session = "session-1") =>
   act(() => {
     const streamState = run === "done" || run === "stopped" ? "closed" : run;
-    const abortController = run === "done" ? new AbortController() : null;
+    // A run that starts gets its own abort controller (initiateStream); a stop aborts it.
+    const previous = useChatStore.getState().sessions[session];
+    const starts = run === "streaming" && !isRunAlive(previous?.streamState);
+    const abortController = run === "idle" ? null : starts ? new AbortController() : (previous?.abortController ?? new AbortController());
+    if (run === "stopped") abortController?.abort();
     useChatStore.setState((state) => ({
       sessions: { ...state.sessions, [session]: { streamState, abortController, messages: [] } } as unknown as Sessions,
     }));
@@ -303,7 +309,7 @@ describe("CVWorkspace", () => {
 
     await act(async () => answer("Built sales dashboards"));
 
-    expect(doc().preview_content?.experience?.[0].highlights).toEqual(["Built sales dashboards", "Led the migration"]);
+    expect(getAtPath(doc().preview_content, "experience.0.highlights")).toEqual(["Built sales dashboards", "Led the migration"]);
     expect(useCvSuggestionStore.getState().byCv[CV_ID]).toEqual([
       { path, before: "Built dashboards", after: "Built sales dashboards" },
     ]);
@@ -315,7 +321,7 @@ describe("CVWorkspace", () => {
 
     // Undo on the page restores the original.
     fromPage({ type: "SUGGESTION_ACTION", payload: { path, action: "undo" } });
-    expect(doc().preview_content?.experience?.[0].highlights).toEqual(["Built dashboards", "Led the migration"]);
+    expect(getAtPath(doc().preview_content, "experience.0.highlights")).toEqual(["Built dashboards", "Led the migration"]);
   });
 
   it("runs the user's own instruction from the rewrite menu with Enter", async () => {
@@ -358,13 +364,13 @@ describe("CVWorkspace", () => {
       },
       expect.anything()
     );
-    expect(doc().preview_content?.experience?.[0].highlights?.[0]).toBe("Built dashboards");
+    expect(getAtPath(doc().preview_content, "experience.0.highlights.0")).toBe("Built dashboards");
 
     await act(async () => fromPage({ type: "REWRITE_ACTION", payload: { path, action: "retry" } }));
 
     expect(mockRewriteCvLine).toHaveBeenCalledTimes(2);
     expect(mockRewriteCvLine).toHaveBeenLastCalledWith(CV_ID, expect.objectContaining({ path, instruction: "stronger" }));
-    expect(doc().preview_content?.experience?.[0].highlights?.[0]).toBe("Built sales dashboards");
+    expect(getAtPath(doc().preview_content, "experience.0.highlights.0")).toBe("Built sales dashboards");
     expect(post).toHaveBeenCalledWith({ type: "REWRITES", payload: { items: [] } }, expect.anything());
   });
 
@@ -596,6 +602,20 @@ describe("CVWorkspace", () => {
     setRun("stopped");
     expect(toolbarStatus()).not.toHaveTextContent("Curri is writing");
     expect(applyAndTrack()).not.toBeInTheDocument();
+  });
+
+  it("a write that lands after the run's end still makes the CV ready to send", () => {
+    setRun("streaming");
+    renderWorkspace();
+    spyOnPage();
+    act(() => useCvSuggestionStore.getState().markWriting(CV_ID, "session-1"));
+
+    setRun("done");
+    expect(applyAndTrack()).not.toBeInTheDocument();
+    // The run's last batch of sections flushes after its end event.
+    agentUpdate({ summary: "Tailored summary" });
+    expect(applyAndTrack()).toBeInTheDocument();
+    expect(useCvSuggestionStore.getState().writing[CV_ID]).toBeUndefined();
   });
 
   it("what an earlier run of the same chat wrote does not count for the next one", () => {

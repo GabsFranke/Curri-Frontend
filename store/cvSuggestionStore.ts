@@ -1,5 +1,7 @@
 import { create } from "zustand";
 import { getAtPath, hasText, rewrittenLines, type CvFieldChange } from "@/lib/cvDiff";
+import { useChatStore } from "@/store/chatStore";
+import { isRunAlive } from "@/hooks/useCurriRunStatus";
 
 /**
  * Curri's rewrites of a CV's lines, shown as tracked changes on the page
@@ -21,8 +23,9 @@ export interface CvSuggestionState {
   /** The chat session whose run last wrote to each CV (writing it or rewriting lines). */
   runs: Record<string, string>;
   /**
-   * The chat session whose run wrote content to each CV (an agent update), kept until another
-   * run starts writing it: a run that ends without writing leaves the CV as it was.
+   * The run (`runKey`) that wrote content to each CV (an agent update), kept until another run
+   * starts writing it: a run that ends without writing leaves the CV as it was, and an earlier
+   * run of the same chat doesn't count for a later one.
    */
   wrote: Record<string, string>;
   /** Records an agent update of a CV's content (before and after the update) by a session's run. */
@@ -41,6 +44,21 @@ export interface CvSuggestionState {
   resolve: (cvId: string, path: string) => void;
   clear: (cvId: string) => void;
 }
+
+const runIds = new WeakMap<AbortController, number>();
+let nextRunId = 1;
+
+/**
+ * A session's current run, told apart from its earlier runs: each run gets its own abort
+ * controller (a stop aborts it but keeps it, so a write that lands after the end still
+ * belongs to that run).
+ */
+export const runKey = (sessionId: string) => {
+  const controller = useChatStore.getState().sessions[sessionId]?.abortController;
+  if (!controller) return sessionId;
+  if (!runIds.has(controller)) runIds.set(controller, nextRunId++);
+  return `${sessionId}#${runIds.get(controller)}`;
+};
 
 const without = <T,>(record: Record<string, T>, key: string): Record<string, T> => {
   if (!(key in record)) return record;
@@ -62,10 +80,15 @@ export const useCvSuggestionStore = create<CvSuggestionState>((set) => ({
   record: (cvId, before, after, sessionId) =>
     set((state) => {
       const runs = state.runs[cvId] === sessionId ? state.runs : { ...state.runs, [cvId]: sessionId };
-      const wrote = state.wrote[cvId] === sessionId ? state.wrote : { ...state.wrote, [cvId]: sessionId };
+      const run = runKey(sessionId);
+      const wrote = state.wrote[cvId] === run ? state.wrote : { ...state.wrote, [cvId]: run };
       if (state.writing[cvId]) return { runs, wrote };
-      // A blank CV is being written, not rewritten.
-      if (!hasText(before)) return { runs, wrote, writing: { ...state.writing, [cvId]: sessionId } };
+      // A blank CV is being written, not rewritten; a write that lands after its run ended
+      // doesn't make the CV read as being written again.
+      if (!hasText(before)) {
+        const alive = isRunAlive(useChatStore.getState().sessions[sessionId]?.streamState);
+        return alive ? { runs, wrote, writing: { ...state.writing, [cvId]: sessionId } } : { runs, wrote };
+      }
       let pending = state.byCv[cvId] ?? [];
       for (const change of rewrittenLines(before, after)) {
         // A line Curri rewrites again keeps its first text.

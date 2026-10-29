@@ -213,7 +213,7 @@ export default function CVWorkspaceToolbar({
         color="text.secondary"
         sx={{ px: 0.75, whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 0.75 }}
       >
-        {writing ? (
+        {writing && saveStatus !== "conflict" ? (
           <>
             <CircularProgress size={11} thickness={5} color="inherit" aria-hidden />
             Curri is writing
@@ -232,7 +232,7 @@ export default function CVWorkspaceToolbar({
           Retry
         </Button>
       )}
-      {!writing && saveStatus === "conflict" && (
+      {saveStatus === "conflict" && (
         <Tooltip
           title="This CV was saved from another tab or device. Reload it to keep working; changes made here since then are dropped."
           describeChild
@@ -314,17 +314,20 @@ export default function CVWorkspaceToolbar({
             title="Download it, then apply on the company site. Curri adds the application to your board."
             describeChild
           >
-            <Button
-              size="small"
-              variant="outlined"
-              onClick={applyAndTrack.onApply}
-              disabled={applyAndTrack.busy}
-              endIcon={
-                applyAndTrack.busy ? <CircularProgress size={14} color="inherit" /> : <OpenInNewIcon fontSize="small" />
-              }
-            >
-              Apply and track
-            </Button>
+            {/* A disabled button gets no pointer events: the span keeps the tooltip working while it is busy */}
+            <span>
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={applyAndTrack.onApply}
+                disabled={applyAndTrack.busy}
+                endIcon={
+                  applyAndTrack.busy ? <CircularProgress size={14} color="inherit" /> : <OpenInNewIcon fontSize="small" />
+                }
+              >
+                Apply and track
+              </Button>
+            </span>
           </Tooltip>
         ))}
       <Button

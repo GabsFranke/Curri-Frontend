@@ -22,13 +22,14 @@ export const isRunAlive = (streamState: StreamingAgentState | undefined) =>
 
 /**
  * How a session's run ended: "done" when the stream closed by itself, "stopped"
- * when the user stopped it (its abort controller is gone), "failed" on an error
- * or an interruption; null while it runs or before it starts.
+ * when the user stopped it (its abort controller is aborted), "failed" on an error
+ * or an interruption; null while it runs or before it starts. A run without an
+ * abort controller (one this page did not start) that closed ended by itself.
  */
 export const runOutcome = (session: SessionState | undefined): "done" | "stopped" | "failed" | null => {
   if (!session || isRunAlive(session.streamState) || session.streamState === "idle") return null;
   if (session.streamState !== "closed") return "failed";
-  return session.abortController && !session.abortController.signal.aborted ? "done" : "stopped";
+  return session.abortController?.signal.aborted ? "stopped" : "done";
 };
 
 /** The focused chat session's run state, for the top bar while the chat is closed. */

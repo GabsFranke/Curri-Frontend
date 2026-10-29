@@ -298,7 +298,7 @@ export const useChatStore = create(
         const session = state.sessions[sessionId];
         if (session) {
           session.streamState = "closed";
-          session.abortController = null;
+          // The aborted controller stays: the run reads as stopped (runOutcome), not done.
           // The unfinished text is not kept: nothing of it shows after the Stopped note.
           session.streamingMessage = "";
         }

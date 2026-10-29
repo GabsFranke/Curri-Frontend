@@ -32,7 +32,7 @@ import { selectDocument, selectInlineEditState } from "@/store/documentEditingSt
 import type { DocumentData } from "@/store/documentEditingStore/types";
 import { CVPreviewProvider } from "@/store/cvPreview/CVPreviewProvider";
 import type { CVPreviewDomainActions } from "@/store/cvPreview/types";
-import { useCvSuggestionStore } from "@/store/cvSuggestionStore";
+import { runKey, useCvSuggestionStore } from "@/store/cvSuggestionStore";
 import { CONTEXT_FULL_MESSAGE, useChatContextStore } from "@/store/chatContextStore";
 import { useUiStore } from "@/store/uiStore";
 import CVWorkspaceToolbar, { type CvSaveStatus } from "./CVWorkspaceToolbar";
@@ -289,8 +289,12 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   // to the CV and ended by itself (not stopped, not failed), the CV is ready to send. A run that
   // only asked a question leaves the CV as it was. Only that run's end counts: a run that has
   // not started yet, or another chat, leaves the CV as it is.
+  // A write that lands after the run's end (a batch flushed late) still counts; a write by an
+  // earlier run of the same chat doesn't.
   const [readyToSend, setReadyToSend] = useState(false);
   const writerRef = useRef<string | null>(null);
+  const [ended, setEnded] = useState<{ run: string; done: boolean } | null>(null);
+  const wroteRun = useCvSuggestionStore((state) => state.wrote[cvId]);
   useEffect(() => {
     if (writing) {
       writerRef.current = writingSessionId ?? null;
@@ -299,11 +303,12 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
     const writer = writerRef.current;
     if (!writer) return;
     writerRef.current = null;
-    const suggestionStore = useCvSuggestionStore.getState();
-    const wrote = suggestionStore.wrote[cvId] === writer;
-    suggestionStore.endRun(writer);
-    if (wrote && runOutcome(useChatStore.getState().sessions[writer]) === "done") setReadyToSend(true);
+    useCvSuggestionStore.getState().endRun(writer);
+    setEnded({ run: runKey(writer), done: runOutcome(useChatStore.getState().sessions[writer]) === "done" });
   }, [writing, writingSessionId, cvId]);
+  useEffect(() => {
+    if (ended?.done && wroteRun === ended.run) setReadyToSend(true);
+  }, [ended, wroteRun]);
 
   // After a reload mid-run the run reconnects, but the page no longer knows it writes this CV:
   // a reconnecting run whose task was started for this CV is writing it.
@@ -661,7 +666,8 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   );
 
   const updateCv = useCallback(
-    (updates: Partial<CvWithTemplate>) => useDocumentEditingStore.getState().updateDocument(cvId, updates),
+    (updates: Partial<CvWithTemplate>, options?: { history: boolean }) =>
+      useDocumentEditingStore.getState().updateDocument(cvId, updates, options),
     [cvId]
   );
 

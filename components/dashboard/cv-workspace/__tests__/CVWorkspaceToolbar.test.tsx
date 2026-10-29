@@ -54,6 +54,13 @@ describe("CVWorkspaceToolbar while Curri writes the CV", () => {
     expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   });
 
+  it("says Changed elsewhere, with Reload, even while Curri writes", () => {
+    renderToolbar(undefined, { writing: true, saveStatus: "conflict" });
+    expect(screen.getByRole("status")).toHaveTextContent("Changed elsewhere");
+    expect(screen.getByRole("status")).not.toHaveTextContent("Curri is writing");
+    expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
+  });
+
   it("shows the save status again once Curri is done", () => {
     renderToolbar(undefined, { writing: false });
     expect(screen.getByRole("status")).toHaveTextContent("Saved");
@@ -74,7 +81,9 @@ describe("CVWorkspaceToolbar Apply and track", () => {
     renderToolbar(undefined, { applyAndTrack: { tracked: false, busy: false, onApply } });
     const button = screen.getByRole("button", { name: "Apply and track" });
     expect(button).toHaveClass("MuiButton-outlined");
-    expect(button.nextElementSibling).toBe(screen.getByRole("button", { name: "Finalize and PDF" }));
+    // Wrapped in a span, so its tooltip still works while it is disabled.
+    expect(button.parentElement!.tagName).toBe("SPAN");
+    expect(button.parentElement!.nextElementSibling).toBe(screen.getByRole("button", { name: "Finalize and PDF" }));
     fireEvent.click(button);
     expect(onApply).toHaveBeenCalledTimes(1);
   });
