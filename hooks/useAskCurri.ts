@@ -11,6 +11,8 @@ import { useUserSettingsStore } from "@/store/userSettingsStore";
  * CV line, Improve with Curri on a profile entry): opens the chat and sends
  * `message` through the open chat, or starts a chat with it and `context`
  * when none is open. The caller puts the entity in the chat context first.
+ * A request made while an earlier one still waits for Curri joins it, so
+ * both are sent.
  */
 export function useAskCurri() {
   const requestMessage = useChatContextStore((state) => state.requestMessage);
@@ -23,7 +25,8 @@ export function useAskCurri() {
     (message: string, context?: InvokeAgentPayloadContext) => {
       setChatDrawerOpen(true);
       if (useChatSessionStore.getState().focusedSessionId) {
-        requestMessage(message);
+        const waiting = useChatContextStore.getState().pendingMessage;
+        requestMessage(waiting ? `${waiting}\n\n${message}` : message);
         return;
       }
       createSessionWithInitialAction({
