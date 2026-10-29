@@ -1,4 +1,7 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import React from "react";
+import { render as rtlRender, screen, waitFor } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { useUser } from "@auth0/nextjs-auth0";
@@ -6,6 +9,14 @@ import * as jobsApi from "@/lib/api/jobs";
 import { logError } from "@/lib/logger";
 import type { BoardFeedResponse, BoardStats, FeedItem } from "@/types/jobs.types";
 import JobsPage, { generateMetadata } from "../page";
+
+/** The app theme (its tokens) around every render, as in the app. */
+const appTheme = createAppTheme();
+const ThemeWrapper = ({ children }: { children: React.ReactNode }) => (
+  <ThemeProvider theme={appTheme}>{children}</ThemeProvider>
+);
+const render = (ui: React.ReactElement, options?: Parameters<typeof rtlRender>[1]) =>
+  rtlRender(ui, { wrapper: ThemeWrapper, ...options });
 
 let mockSearch = "";
 

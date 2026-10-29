@@ -1,5 +1,7 @@
 import React from "react";
-import { act, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, configure, fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import { SWRConfig } from "swr";
 import * as jobsApi from "@/lib/api/jobs";
 import { createApplication } from "@/lib/api/applications";
@@ -25,6 +27,14 @@ import JobsForYouView from "../../JobsForYouView";
 import { BOARD_CARRY_OVER_MESSAGE } from "../hooks/useBoardCarryOver";
 import { DRAFT_SAVE_DEBOUNCE_MS } from "../hooks/useSearchDraft";
 import { RUN_POLL_INTERVAL_MS } from "../hooks/useSearchRun";
+
+/** The app theme (its tokens) around every render, as in the app. */
+const appTheme = createAppTheme();
+const ThemeWrapper = ({ children }: { children: React.ReactNode }) => (
+  <ThemeProvider theme={appTheme}>{children}</ThemeProvider>
+);
+const render = (ui: React.ReactElement, options?: Parameters<typeof rtlRender>[1]) =>
+  rtlRender(ui, { wrapper: ThemeWrapper, ...options });
 
 jest.mock("@/lib/api/jobs");
 jest.mock("@/lib/api/applications", () => ({
@@ -3621,7 +3631,7 @@ describe("JobsForYouView: full descriptions", () => {
       renderView();
 
       const card = await screen.findByRole("article", { name: "Engineer 1" });
-      expect(within(card).getByText("81% Strong match")).toBeInTheDocument();
+      expect(within(card).getByRole("img", { name: "81% Strong match" })).toBeInTheDocument();
       fireEvent.click(within(card).getByRole("button", { name: "Engineer 1" }));
       const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
       // The reads after the removal hang: only the cache update can turn the card.
@@ -3631,7 +3641,7 @@ describe("JobsForYouView: full descriptions", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
 
       await waitFor(() => expect(api.deletePostingDescription).toHaveBeenCalledWith(POSTING_A));
-      await waitFor(() => expect(within(card).queryByText("81% Strong match")).not.toBeInTheDocument());
+      await waitFor(() => expect(within(card).queryByRole("img", { name: "81% Strong match" })).not.toBeInTheDocument());
       // The drawer is open: the cards behind it are hidden from the accessibility tree.
       expect(
         within(card).getByRole("button", { name: "Add the full description to score this job", hidden: true })
@@ -4101,7 +4111,7 @@ describe("JobsForYouView: scoring control", () => {
     api.getMatchRun.mockResolvedValue({ ...running, status: "completed", scored: 1 });
     api.getFeed.mockResolvedValue(makeFeed([makeItem(POSTING_A, 1, { match: makeMatch(84) }), itemB()]));
     await advance(RUN_POLL_INTERVAL_MS);
-    expect(await within(card).findByText("84% Strong match")).toBeInTheDocument();
+    expect(await within(card).findByRole("img", { name: "84% Strong match" })).toBeInTheDocument();
     expect(within(card).queryByText("Scoring...")).not.toBeInTheDocument();
     // A card that scored cleanly needs no summary: its match says it.
     expect(screen.queryByText("Scored 1 job.")).not.toBeInTheDocument();
@@ -4155,9 +4165,11 @@ describe("JobsForYouView: scoring control", () => {
 
     const card = await screen.findByRole("article", { name: "Engineer 1" });
     expect(within(card).getByText("4+ yrs")).toBeInTheDocument();
-    expect(within(card).getByText("React").closest(".MuiChip-root")).toHaveAttribute("data-matched", "true");
-    expect(within(card).getByText("GraphQL").closest(".MuiChip-root")).not.toHaveAttribute("data-matched");
-    expect(within(card).getByText("+2")).toBeInTheDocument();
+    // Scored: requirement chips (met or missing) in place of the skill chips, four and then +N.
+    expect(within(card).getByText("React").closest("[data-status]")).toHaveAttribute("data-status", "met");
+    expect(within(card).getByText("GraphQL").closest("[data-status]")).toHaveAttribute("data-status", "missing");
+    expect(card.querySelectorAll("[data-matched]")).toHaveLength(0);
+    expect(within(card).getByText(/^\+\d$/)).toBeInTheDocument();
     expect(within(card).queryByText("Storybook")).not.toBeInTheDocument();
 
     fireEvent.click(within(card).getByRole("button", { name: "Engineer 1" }));

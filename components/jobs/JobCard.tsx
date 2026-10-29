@@ -10,8 +10,9 @@ import FactCheckOutlinedIcon from "@mui/icons-material/FactCheckOutlined";
 import { SHORT_DESCRIPTION_NOTE, collapseBlankLines, hasShortDescription, shownSummary } from "@/lib/jobs/jobUtils";
 import type { JobListing, JobMatchScore, JobRequirements, ScoreOutdatedReason } from "@/types/jobs.types";
 import JobFactChips from "./JobFactChips";
+import MatchRing from "@/components/ui/MatchRing";
+import JobRequirementChips, { requirementChipEntries } from "./JobRequirementChips";
 import JobSkillChips, { skillChipEntries } from "./JobSkillChips";
-import MatchBadge from "./MatchBadge";
 import OutdatedScoreChip from "./OutdatedScoreChip";
 import { isPlainClick } from "./plainClick";
 import StaleBadge from "./StaleBadge";
@@ -89,24 +90,25 @@ export interface JobCardProps {
  * tooltip sit above the overlay ({@link stretchedOverlayExemptSx}) and do
  * only their own action. Keyboard focus on the title outlines the whole card.
  */
-const stretchedTitleSx = {
-  // Not positioned itself (MUI's button Link is), so its overlay reaches the card.
-  position: "static",
-  color: "text.primary",
-  font: "inherit",
-  textAlign: "left",
-  verticalAlign: "baseline",
-  // The Card's radius (theme.shape.borderRadius).
-  "&::after": { content: '""', position: "absolute", inset: 0, borderRadius: 1 },
-  "&:focus-visible": { outline: "none" },
-  // Drawn inside the overlay: the Card clips its overflow, so a ring outside it would not show.
-  "&:focus-visible::after": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: "-2px" },
-} as const;
+const stretchedTitleSx = (theme: Theme) =>
+  ({
+    // Not positioned itself (MUI's button Link is), so its overlay reaches the card.
+    position: "static",
+    color: "text.primary",
+    font: "inherit",
+    textAlign: "left",
+    verticalAlign: "baseline",
+    // The card's radius.
+    "&::after": { content: '""', position: "absolute", inset: 0, borderRadius: `${theme.tokens.radius.lg}px` },
+    "&:focus-visible": { outline: "none" },
+    // Drawn inside the overlay: the Card clips its overflow, so a ring outside it would not show.
+    "&:focus-visible::after": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: "-2px" },
+  }) as const;
 
 /** Lifts a control or a chip with a tooltip above the stretched title overlay, so it receives clicks, hover and focus. */
 const stretchedOverlayExemptSx = { position: "relative", zIndex: 1 } as const;
 
-/** The skills row, below the description. Its plain chips open the job like the facts; "+N" (a tooltip) sits above. */
+/** The skills (or requirements) row, below the description. Its chips open the job like the facts; "+N" (a tooltip) sits above. */
 const skillsRowSx = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.75 } as const;
 
 /**
@@ -121,13 +123,16 @@ const skillsRowSx = { display: "flex", flexWrap: "wrap", alignItems: "center", g
  * (`onClick`, `href`), except its controls.
  *
  * Without `match` (public mode) it shows the listing only. With `match`
- * (dashboard mode) it adds the match badge, the skill chips from the match's
- * checklist (met ones checked) and its one-sentence summary, none for a
- * score from an earlier version (the checklist itself is the drawer's).
+ * (dashboard mode) it adds the match ring (`MatchRing`: Strong match, Good
+ * match or Stretch) beside the title, requirement chips in place of the
+ * skill chips (`JobRequirementChips`: each requirement met or missing, the
+ * experience partial when the judge found it close) and the one-sentence
+ * summary, none for a score from an earlier version, which keeps the plain
+ * skill chips (the checklist itself is the drawer's).
  * The inbox extras (state chips, "May be closed", "Score may be outdated",
  * "Updating...") render only when their props are set, so the public board
  * never shows them.
- * Stacks into a single column below `sm`. `overlay` covers the card's own
+ * `overlay` covers the card's own
  * area, not the page. `header` (a stack bar) sits on top, above the title.
  */
 export default function JobCard({
@@ -161,6 +166,10 @@ export default function JobCard({
   // Blank lines would spend some of the four lines; a blank description shows nothing.
   const description = job.description ? collapseBlankLines(job.description) : "";
   const summary = shownSummary(match, outdatedReason);
+  // A score that judged requirements shows them; an unscored job (or an older score) its skills.
+  const requirementEntries = requirementChipEntries(match);
+  const scoredRow = requirementEntries.length > 0;
+  const skillsRow = !scoredRow && skillChipEntries(requirements, match).length > 0;
 
   let title: React.ReactNode = job.title;
   if (href) {
@@ -197,9 +206,16 @@ export default function JobCard({
           display: "flex",
           flexDirection: "column",
           opacity: dimmed ? 0.6 : 1,
-          transition: "opacity 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease",
-          "&:hover": { borderColor: "primary.main", boxShadow: 2 },
         },
+        (theme: Theme) => ({
+          borderRadius: `${theme.tokens.radius.lg}px`,
+          borderColor: "divider",
+          bgcolor: "background.paper",
+          transition: ["opacity", "border-color", "box-shadow"]
+            .map((property) => `${property} ${theme.tokens.motion.base}ms ${theme.tokens.motion.easing}`)
+            .join(", "),
+          "&:hover": { borderColor: theme.palette.primary.line, boxShadow: theme.tokens.shadow.sm },
+        }),
         // Hover or keyboard focus undims a seen card. Focus that returns to the title when
         // the drawer closes after a click is not :focus-visible, so the card stays dimmed.
         // Two rules: a browser without :has() drops that one only and still undims on hover.
@@ -214,16 +230,8 @@ export default function JobCard({
         </Box>
       )}
       <CardContent inert={covered} sx={{ flexGrow: 1, display: "flex", flexDirection: "column", gap: 1.5 }}>
-        <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-          <Box
-            sx={{
-              display: "flex",
-              flexDirection: { xs: "column", sm: "row" },
-              alignItems: "flex-start",
-              justifyContent: "space-between",
-              gap: 1,
-            }}
-          >
+        <Box sx={{ display: "flex", flexDirection: "column", gap: 1.25 }}>
+          <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", alignItems: "start", gap: 1.5 }}>
             <Box sx={{ minWidth: 0 }}>
               <Typography
                 id={titleId}
@@ -237,7 +245,7 @@ export default function JobCard({
                 {meta.join(" · ")}
               </Typography>
             </Box>
-            {match && <MatchBadge score={match.overall} sx={{ flexShrink: 0 }} />}
+            {match && <MatchRing score={match.overall} />}
           </Box>
 
           <JobFactChips job={job} requirements={requirements} now={now} showSkills={false}>
@@ -273,7 +281,12 @@ export default function JobCard({
               {shortDescriptionNote}
             </Typography>
           )}
-          {skillChipEntries(requirements, match).length > 0 && (
+          {scoredRow && (
+            <Box role="group" aria-label="Requirements" sx={skillsRowSx}>
+              <JobRequirementChips entries={requirementEntries} />
+            </Box>
+          )}
+          {skillsRow && (
             <Box role="group" aria-label="Skills" sx={skillsRowSx}>
               <JobSkillChips requirements={requirements} match={match} />
             </Box>
@@ -302,7 +315,7 @@ export default function JobCard({
               )}
               {summary && (
                 <Box sx={{ display: "flex", gap: 1, alignItems: "flex-start" }}>
-                  <FactCheckOutlinedIcon fontSize="small" color="primary" aria-hidden sx={{ mt: 0.25 }} />
+                  <FactCheckOutlinedIcon fontSize="small" aria-hidden sx={{ mt: 0.25, color: "primary.text" }} />
                   <Typography variant="body2">{summary}</Typography>
                 </Box>
               )}
