@@ -1,165 +1,207 @@
 "use client";
 
-import React, { Suspense, useState } from "react";
-import AppBar from "@mui/material/AppBar";
-import Toolbar from "@mui/material/Toolbar";
-import Typography from "@mui/material/Typography";
-import Button from "@mui/material/Button";
+import { Suspense, useState, type ReactNode } from "react";
+import NextLink from "next/link";
 import Box from "@mui/material/Box";
-import Link from "next/link";
+import Button from "@mui/material/Button";
+import IconButton from "@mui/material/IconButton";
+import Skeleton from "@mui/material/Skeleton";
+import { alpha } from "@mui/material/styles";
+import MenuIcon from "@mui/icons-material/Menu";
 import { useUser } from "@auth0/nextjs-auth0";
 import { usePathname, useSearchParams } from "next/navigation";
-import ThemeSelector from "../common/ThemeSelector";
 import UserProfileMenu from "../common/UserProfileMenu";
-import IconButton from "@mui/material/IconButton";
-import MenuIcon from "@mui/icons-material/Menu";
-import Menu from "@mui/material/Menu";
-import MenuItem from "@mui/material/MenuItem";
-import Divider from "@mui/material/Divider";
-import { useWaitlistEnabled } from "@/hooks/useWaitlistEnabled";
+import { focusRing, LOG_IN_HREF, Logo, NARROW, PublicContainer, START_FREE_HREF, WIDE } from "@/components/public";
 import { BOARD_PATH, carryOverPath, logInHref, parseBoardUrlState } from "@/lib/jobs/boardUrlState";
 
-type UserMenuVariant = "compact";
+const LINKS = [
+  { label: "Jobs", href: "/jobs" },
+  { label: "Features", href: "/features" },
+  { label: "Pricing", href: "/pricing" },
+  { label: "Blog", href: "/blog" },
+];
 
-/** The user menu; on the job board, Login carries its search into Jobs For You, as its locked features do. */
-function SearchAwareUserMenu({ variant }: { variant?: UserMenuVariant }) {
+const MENU_ID = "public-nav-menu";
+
+/** Log in; on the job board it carries the board's search into Jobs For You, as its locked features do. */
+function BoardAwareLogInHref({ children }: { children: (href: string) => ReactNode }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const loginHref =
-    pathname === BOARD_PATH && searchParams ? logInHref(carryOverPath(parseBoardUrlState(searchParams))) : undefined;
-  return <UserProfileMenu variant={variant} loginHref={loginHref} />;
+  const href =
+    pathname === BOARD_PATH && searchParams ? logInHref(carryOverPath(parseBoardUrlState(searchParams))) : LOG_IN_HREF;
+  return children(href);
 }
 
 /**
  * Reading the search params on a statically prerendered page needs its own
  * Suspense boundary (else the whole page renders in the browser only): the
- * server HTML has the default Login, the browser the board's.
+ * server HTML has the default Log in, the browser the board's.
  */
-function UserMenu({ variant }: { variant?: UserMenuVariant }) {
+function LogInHref({ children }: { children: (href: string) => ReactNode }) {
   return (
-    <Suspense fallback={<UserProfileMenu variant={variant} />}>
-      <SearchAwareUserMenu variant={variant} />
+    <Suspense fallback={children(LOG_IN_HREF)}>
+      <BoardAwareLogInHref>{children}</BoardAwareLogInHref>
     </Suspense>
   );
 }
 
-const Navbar = () => {
+const barButton = { height: 38, px: "14px", flex: "none" };
+const hideWhenNarrow = { [NARROW]: { display: "none" } };
+
+/** The public site's top bar: logo, links, and log in or the dashboard. Not shown in the dashboard. */
+export default function Navbar() {
   const { user, isLoading } = useUser();
   const pathname = usePathname();
-  const { enabled: waitlistEnabled } = useWaitlistEnabled();
-  const [mobileMenuAnchor, setMobileMenuAnchor] = useState<null | HTMLElement>(
-    null
-  );
-
-  const handleMobileMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
-    setMobileMenuAnchor(event.currentTarget);
-  };
-
-  const handleMobileMenuClose = () => {
-    setMobileMenuAnchor(null);
-  };
-
-  const scrollToWaitlist = () => {
-    const waitlistSection = document.getElementById("waitlist-section");
-    if (waitlistSection) {
-      waitlistSection.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-    handleMobileMenuClose();
-  };
-
-  const showDashboardButton =
-    user && !isLoading && pathname && !pathname.startsWith("/dashboard");
+  const [menuOpen, setMenuOpen] = useState(false);
 
   if (pathname?.startsWith("/dashboard")) {
     return null;
   }
 
-  return (
-    <AppBar position="static" color="default" elevation={2}>
-      <Toolbar>
-        <Typography
-          variant="h6"
-          component="div"
-          sx={{ flexGrow: 1, fontWeight: "bold" }}
-        >
-          <Link
-            href="/"
-            passHref
-            style={{ textDecoration: "none", color: "inherit" }}
-          >
-            Curri
-          </Link>
-        </Typography>
-        <Box sx={{ display: { xs: "none", sm: "block" } }}>
-          <Link href="/jobs" passHref>
-            <Button color="inherit">Jobs</Button>
-          </Link>
-          <Link href="/pricing" passHref>
-            <Button color="inherit">Pricing</Button>
-          </Link>
-        </Box>
-        {showDashboardButton && (
-          <Button
-            color="primary"
-            variant="contained"
-            href="/dashboard"
-            sx={{ mr: 1, display: { xs: "none", sm: "block" } }}
-          >
-            Dashboard
-          </Button>
-        )}
-        <ThemeSelector sx={{ mr: 1, display: { xs: "none", sm: "block" } }} />
-        {waitlistEnabled && !user && pathname === "/" && (
-          <Button
-            color="primary"
-            variant="contained"
-            onClick={scrollToWaitlist}
-            sx={{ mr: 1, display: { xs: "none", sm: "block" } }}
-          >
-            Join Waitlist
-          </Button>
-        )}
-        <Box sx={{ display: { xs: "none", sm: "block" }, ml: 1 }}>
-          <UserMenu />
-        </Box>
-        <IconButton
-          color="inherit"
-          aria-label="open mobile menu"
-          edge="start"
-          onClick={handleMobileMenuOpen}
-          sx={{ mr: 1, display: { sm: "none" } }}
-        >
-          <MenuIcon />
-        </IconButton>
-      </Toolbar>
-      <Menu
-        anchorEl={mobileMenuAnchor}
-        open={Boolean(mobileMenuAnchor)}
-        onClose={handleMobileMenuClose}
-        onClick={handleMobileMenuClose}
-        sx={{ display: { sm: "none" } }}
-      >
-        <MenuItem component={Link} href="/jobs">
-          Jobs
-        </MenuItem>
-        <MenuItem component={Link} href="/pricing">
-          Pricing
-        </MenuItem>
-        {showDashboardButton && (
-          <MenuItem component={Link} href="/dashboard">
-            Dashboard
-          </MenuItem>
-        )}
-        {waitlistEnabled && !user && pathname === "/" && (
-          <MenuItem onClick={scrollToWaitlist}>Join Waitlist</MenuItem>
-        )}
-        <Divider />
-        <Box sx={{ px: 1, py: 0.5 }} onClick={(e) => e.stopPropagation()}>
-          <UserMenu variant="compact" />
-        </Box>
-      </Menu>
-    </AppBar>
-  );
-};
+  const closeMenu = () => setMenuOpen(false);
 
-export default Navbar;
+  return (
+    <Box
+      component="header"
+      sx={(theme) => ({
+        position: "sticky",
+        top: "env(safe-area-inset-top, 0px)",
+        zIndex: theme.zIndex.appBar,
+        bgcolor: alpha(theme.palette.background.default, 0.78),
+        backdropFilter: "blur(14px)",
+        WebkitBackdropFilter: "blur(14px)",
+        borderBottom: 1,
+        borderColor: "divider",
+      })}
+    >
+      <PublicContainer sx={{ display: "flex", alignItems: "center", gap: "28px", height: 64 }}>
+        <Logo />
+        <Box component="nav" aria-label="Main" sx={{ display: "flex", gap: "2px", ...hideWhenNarrow }}>
+          {LINKS.map((link) => (
+            <Box
+              key={link.href}
+              component={NextLink}
+              href={link.href}
+              sx={(theme) => ({
+                typography: "body2",
+                fontWeight: 500,
+                px: 1.5,
+                py: 1,
+                borderRadius: `${theme.tokens.radius.sm}px`,
+                color: "text.secondary",
+                textDecoration: "none",
+                transition: `color ${theme.tokens.motion.fast}ms, background-color ${theme.tokens.motion.fast}ms`,
+                "&:hover": { color: "text.primary", bgcolor: "background.alternate" },
+                "&:focus-visible": focusRing(theme),
+              })}
+            >
+              {link.label}
+            </Box>
+          ))}
+        </Box>
+        <Box sx={{ ml: "auto", display: "flex", alignItems: "center", gap: 1 }}>
+          {isLoading ? (
+            <Skeleton variant="rounded" width={104} height={38} aria-hidden />
+          ) : user ? (
+            <>
+              <Button variant="contained" href="/dashboard" sx={{ ...barButton, ...hideWhenNarrow }}>
+                Dashboard
+              </Button>
+              <UserProfileMenu variant="compact" />
+            </>
+          ) : (
+            <>
+              <LogInHref>
+                {(href) => (
+                  <Button
+                    variant="outlined"
+                    color="inherit"
+                    href={href}
+                    sx={{
+                      ...barButton,
+                      ...hideWhenNarrow,
+                      color: "text.primary",
+                      borderColor: "divider",
+                      "&:hover": { borderColor: "text.secondary", bgcolor: "transparent" },
+                    }}
+                  >
+                    Log in
+                  </Button>
+                )}
+              </LogInHref>
+              <Button variant="contained" href={START_FREE_HREF} sx={barButton}>
+                Start free
+              </Button>
+            </>
+          )}
+          <IconButton
+            aria-label="Open menu"
+            aria-expanded={menuOpen}
+            aria-controls={MENU_ID}
+            onClick={() => setMenuOpen((open) => !open)}
+            sx={(theme) => ({
+              width: 40,
+              height: 40,
+              border: 1,
+              borderColor: "divider",
+              borderRadius: `${theme.tokens.radius.sm}px`,
+              color: "text.primary",
+              [WIDE]: { display: "none" },
+            })}
+          >
+            <MenuIcon fontSize="small" />
+          </IconButton>
+        </Box>
+      </PublicContainer>
+      <PublicContainer
+        id={MENU_ID}
+        component="nav"
+        aria-label="Menu"
+        hidden={!menuOpen}
+        sx={{ borderTop: 1, borderColor: "divider", py: 1, [WIDE]: { display: "none" } }}
+      >
+        {LINKS.map((link) => (
+          <MenuLink key={link.href} href={link.href} onClick={closeMenu}>
+            {link.label}
+          </MenuLink>
+        ))}
+        {user ? (
+          <MenuLink href="/dashboard" onClick={closeMenu}>
+            Dashboard
+          </MenuLink>
+        ) : (
+          !isLoading && (
+            <LogInHref>
+              {(href) => (
+                <MenuLink href={href} onClick={closeMenu}>
+                  Log in
+                </MenuLink>
+              )}
+            </LogInHref>
+          )
+        )}
+      </PublicContainer>
+    </Box>
+  );
+}
+
+/** A row of the phone menu. Site pages go through the router; log in and the dashboard load in full. */
+function MenuLink({ href, onClick, children }: { href: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <Box
+      component={href.startsWith("/auth/") || href === "/dashboard" ? "a" : NextLink}
+      href={href}
+      onClick={onClick}
+      sx={(theme) => ({
+        display: "block",
+        py: 1.5,
+        fontWeight: 500,
+        color: "text.primary",
+        textDecoration: "none",
+        "&:focus-visible": focusRing(theme),
+      })}
+    >
+      {children}
+    </Box>
+  );
+}
