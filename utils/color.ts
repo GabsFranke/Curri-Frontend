@@ -71,11 +71,14 @@ export function toHex({ r, g, b, a }: Rgba): string {
   return `#${pair(r)}${pair(g)}${pair(b)}${a < 1 ? pair(a * 255) : ""}`;
 }
 
-/** A hex colour the user typed ("2c5282", "#abc"), as "#rrggbb", or null when it is not one. */
+/**
+ * A hex colour the user typed ("2c5282", "#abc", "#2c528280"), as "#rrggbb"
+ * or, with alpha, "#rrggbbaa"; null when it is not one.
+ */
 export function normalizeHex(text: string): string | null {
   const digits = text.trim().replace(/^#/, "").toLowerCase();
-  if (/^[0-9a-f]{3}$/.test(digits)) return `#${[...digits].map((digit) => digit + digit).join("")}`;
-  if (/^[0-9a-f]{6}$/.test(digits)) return `#${digits}`;
+  if (/^[0-9a-f]{3,4}$/.test(digits)) return `#${[...digits].map((digit) => digit + digit).join("")}`;
+  if (/^([0-9a-f]{6}|[0-9a-f]{8})$/.test(digits)) return `#${digits}`;
   return null;
 }
 

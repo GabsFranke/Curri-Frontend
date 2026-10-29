@@ -27,7 +27,8 @@ const placesOf = (step: number) => (String(step).split(".")[1] ?? "").length;
  * One number set with a slider: the label on the left, a number field with
  * the unit on the right, the slider under them. The field takes any value
  * (past the slider's ends too) on Enter or when it loses focus, and the
- * arrow keys step it (Shift for ten steps); Escape puts the value back. While
+ * arrow keys step it (Shift for ten steps); Escape puts the value back. A
+ * slider that starts at 0 or above (a size) refuses negative values. While
  * dragging, both show the value under the thumb, even when the change
  * reaches `value` a moment later.
  */
@@ -49,6 +50,7 @@ export default function SliderRow({ label, value, min, max, step, unit, decimals
   const text = isMixed ? "Mixed" : `${format(shown)}${unit ? ` ${unit}` : ""}`;
 
   const set = (number: number) => {
+    if (min >= 0 && number < 0) return;
     const next = Number(number.toFixed(places));
     setDragged(next);
     onChange(next);

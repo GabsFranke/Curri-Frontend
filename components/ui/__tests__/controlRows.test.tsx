@@ -63,6 +63,23 @@ describe("SliderRow", () => {
     expect(input).toHaveValue("11");
   });
 
+  it("refuses a negative value on a slider that starts at 0, and allows one on a slider that starts below", () => {
+    const onChange = jest.fn();
+    const { rerender } = render(wrap(<SliderRow label="Margin" value={2} min={0} max={30} step={1} unit="mm" onChange={onChange} />));
+    const input = field("Margin");
+
+    fireEvent.change(input, { target: { value: "-5" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.keyDown(input, { key: "ArrowDown", shiftKey: true });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(input).toHaveValue("2");
+
+    rerender(wrap(<SliderRow label="Margin" value={2} min={-10} max={30} step={1} unit="mm" onChange={onChange} />));
+    fireEvent.change(field("Margin"), { target: { value: "-5" } });
+    fireEvent.keyDown(field("Margin"), { key: "Enter" });
+    expect(onChange).toHaveBeenLastCalledWith(-5);
+  });
+
   it("steps with the arrow keys, ten steps with Shift", () => {
     const onChange = jest.fn();
     render(wrap(<SliderRow label="Body size" value={11} min={8} max={14} step={0.5} unit="pt" onChange={onChange} />));

@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import ColorPicker from "../ColorPicker";
@@ -118,6 +118,59 @@ describe("ColorPicker", () => {
     expect(within(dialog).getByRole("slider", { name: "Hue" })).toHaveValue(String(Math.round(rgbToHsv(parseColor("#1f3a5f")!).h)));
   });
 
+  it("drops a half-typed hex on Escape, and applies it when the picker closes another way", () => {
+    const { onChange } = renderPicker();
+    let dialog = openPicker();
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Hex" }), { target: { value: "123456" } });
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(onChange).not.toHaveBeenCalled();
+
+    cleanup();
+    const second = renderPicker();
+    dialog = openPicker();
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Hex" }), { target: { value: "123456" } });
+    const backdrop = document.querySelector(".MuiBackdrop-root") as HTMLElement;
+    fireEvent.click(backdrop);
+    expect(second.onChange).toHaveBeenCalledWith("#123456");
+  });
+
+  it("takes eight hex digits for a colour with alpha, and keeps the alpha when six are typed", () => {
+    const { onChange } = renderPicker("rgba(44, 82, 130, 0.5)");
+    const hex = within(openPicker()).getByRole("textbox", { name: "Hex" });
+    expect(hex).toHaveValue("2C528280");
+
+    fireEvent.change(hex, { target: { value: "12345640" } });
+    fireEvent.keyDown(hex, { key: "Enter" });
+    expect(onChange).toHaveBeenLastCalledWith("#12345640");
+
+    fireEvent.change(hex, { target: { value: "654321" } });
+    fireEvent.keyDown(hex, { key: "Enter" });
+    expect(onChange).toHaveBeenLastCalledWith("#65432180");
+  });
+
+  it("links the hex error to the field", () => {
+    renderPicker();
+    const hex = within(openPicker()).getByRole("textbox", { name: "Hex" });
+    expect(hex).not.toHaveAttribute("aria-describedby");
+
+    fireEvent.change(hex, { target: { value: "12zz" } });
+    fireEvent.keyDown(hex, { key: "Enter" });
+
+    const alert = screen.getByRole("alert");
+    expect(hex).toHaveAttribute("aria-describedby", alert.id);
+  });
+
+  it("takes the saturation to its ends with Home and End", () => {
+    const { onChange } = renderPicker("#808080");
+    const area = within(openPicker()).getByRole("slider", { name: "Saturation and brightness" });
+
+    fireEvent.keyDown(area, { key: "End" });
+    expect(area).toHaveAttribute("aria-valuetext", "Saturation 100%, brightness 50%");
+    expect(onChange).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(area, { key: "Home" });
+    expect(area).toHaveAttribute("aria-valuetext", "Saturation 0%, brightness 50%");
+  });
+
   it("writes nothing when opened and closed", () => {
     const { onChange } = renderPicker();
     const dialog = openPicker();
@@ -142,6 +195,8 @@ describe("color utils", () => {
     expect(normalizeHex("ABC")).toBe("#aabbcc");
     expect(normalizeHex("#2C5282")).toBe("#2c5282");
     expect(normalizeHex("12345")).toBeNull();
+    expect(normalizeHex("#2C528280")).toBe("#2c528280");
+    expect(normalizeHex("abcd")).toBe("#aabbccdd");
     const color = parseColor("#2c5282")!;
     expect(toHex(hsvToRgb(rgbToHsv(color)))).toBe("#2c5282");
   });

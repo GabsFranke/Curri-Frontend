@@ -38,11 +38,16 @@ const HSV_KEYS: Record<string, [keyof Hsv, number]> = {
   ArrowDown: ["v", -1],
 };
 
+/** Home and End take the saturation (the area's value) to its ends. */
+const SATURATION_ENDS: Record<string, number> = { Home: 0, End: 1 };
+
 /**
  * A colour, in a panel: the label on the left, a swatch with its hex on the
  * right. The swatch opens a picker: saturation and brightness in one area
- * (drag, or arrow keys with Shift for big steps), a hue slider, the hex
- * field (applied on Enter or when it loses focus) and preset swatches.
+ * (drag, or arrow keys with Shift for big steps, Home and End for no or full
+ * saturation), a hue slider, the hex field (applied on Enter or when it loses
+ * focus, eight digits for a colour with alpha) and preset swatches. Escape
+ * closes the picker and drops what was typed in the field.
  */
 export default function ColorPicker({ label, value, onChange, presets = [] }: ColorPickerProps) {
   const id = useId();
@@ -78,6 +83,11 @@ export default function ColorPicker({ label, value, onChange, presets = [] }: Co
   };
 
   const handleAreaKeys = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key in SATURATION_ENDS) {
+      event.preventDefault();
+      pick({ ...hsv, s: SATURATION_ENDS[event.key] });
+      return;
+    }
     const move = HSV_KEYS[event.key];
     if (!move) return;
     event.preventDefault();
@@ -91,7 +101,9 @@ export default function ColorPicker({ label, value, onChange, presets = [] }: Co
     if (!typed) return false;
     setDraft(null);
     setInvalid(false);
-    const next = toHex({ ...parseColor(typed)!, a: opacity });
+    const color = parseColor(typed)!;
+    // Eight digits carry their own alpha; six keep the colour's.
+    const next = toHex(typed.length === 9 ? color : { ...color, a: opacity });
     if (next !== hex.toLowerCase()) onChange(next);
     return true;
   };
@@ -154,8 +166,9 @@ export default function ColorPicker({ label, value, onChange, presets = [] }: Co
       <Popover
         open={open}
         anchorEl={triggerRef.current}
-        onClose={() => {
-          commitHex(draft);
+        onClose={(_event, reason) => {
+          // Escape drops a half-typed hex; any other way of closing applies it.
+          if (reason !== "escapeKeyDown") commitHex(draft);
           setDraft(null);
           setInvalid(false);
           setOpen(false);
@@ -279,6 +292,7 @@ export default function ColorPicker({ label, value, onChange, presets = [] }: Co
             spellCheck={false}
             autoComplete="off"
             aria-invalid={invalid || undefined}
+            aria-describedby={invalid ? `${id}-hex-error` : undefined}
             value={draft ?? hex.replace(/^#/, "").toUpperCase()}
             onChange={(event) => {
               setDraft((event.target as HTMLInputElement).value);
@@ -310,7 +324,7 @@ export default function ColorPicker({ label, value, onChange, presets = [] }: Co
           />
         </Box>
         {invalid && (
-          <Typography variant="caption" role="alert" sx={{ mt: -1, color: "error.text" }}>
+          <Typography id={`${id}-hex-error`} variant="caption" role="alert" sx={{ mt: -1, color: "error.text" }}>
             Type six hex digits, like 2C5282.
           </Typography>
         )}
