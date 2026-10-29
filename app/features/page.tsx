@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
-import FeaturesPageClient from "./FeaturesPageClient";
+import FeaturePage from "@/components/features/FeaturePage";
+import { DiffVisual } from "@/components/features/visuals";
+import { overviewContent } from "./featureContent";
+import { loadRelatedPosts } from "./loadRelatedPosts";
 
 export const metadata: Metadata = {
   title: 'Features - AI Resume Builder Tools',
@@ -37,6 +40,10 @@ export const metadata: Metadata = {
   },
 };
 
-export default function FeaturesPage() {
-  return <FeaturesPageClient />;
+/** Related posts are read from the blog, kept by the Next server as long as its answers. */
+export const revalidate = 300;
+
+export default async function FeaturesPage() {
+  const relatedPosts = await loadRelatedPosts(overviewContent.blogKeywords);
+  return <FeaturePage content={overviewContent} visual={<DiffVisual />} relatedPosts={relatedPosts} />;
 }
