@@ -57,6 +57,10 @@ describe("next.config CSP", () => {
   it("does not upgrade when the API is plain http, so a local production build's image redirects still load", async () => {
     expect(await cspFor("http://localhost:3101")).not.toContain("upgrade-insecure-requests");
   });
+
+  it("lets fonts load from data: URIs, which the backend uses to embed template fonts in CV previews", async () => {
+    expect(await cspFor("https://api.curri-ai.com/")).toContain("font-src 'self' https://fonts.gstatic.com data:");
+  });
 });
 
 describe("next.config redirects", () => {

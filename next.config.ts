@@ -135,7 +135,8 @@ const nextConfig: NextConfig = {
               "default-src 'self'",
               "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com https://app.lemonsqueezy.com https://assets.lemonsqueezy.com",
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://app.lemonsqueezy.com",
-              "font-src 'self' https://fonts.gstatic.com",
+              // data: for the template fonts the backend embeds as base64 in CV previews
+              "font-src 'self' https://fonts.gstatic.com data:",
               // Allow images from backend (for thumbnails, uploads) and cloud storage
               `img-src 'self' ${backendOrigin} data: https: blob:`,
               // Allow connections to backend API (from env var) and third-party services
