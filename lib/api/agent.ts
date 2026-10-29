@@ -164,10 +164,13 @@ export interface TodoItem {
 export const getSessionTodos = async (
   sessionId: string
 ): Promise<TodoItem[]> => {
+  // A new chat has no session row until its first message, and the backend
+  // answers 404 for it, so a 404 means "no todos yet" rather than an error.
   const response = await axiosInstance.get<TodoItem[]>(
-    `/api/v1/chat/sessions/${sessionId}/todos`
+    `/api/v1/chat/sessions/${sessionId}/todos`,
+    { validateStatus: (status) => (status >= 200 && status < 300) || status === 404 }
   );
-  return response.data;
+  return response.status === 404 ? [] : response.data;
 };
 
 export const getAttachmentUrl = async (storageKey: string): Promise<string> => {
