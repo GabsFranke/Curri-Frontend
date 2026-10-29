@@ -48,4 +48,27 @@ describe("Toolbar", () => {
 
     expect(onChange).toHaveBeenCalledWith("react");
   });
+
+  it("has no Clear search button without onClear", () => {
+    renderUi(<Toolbar search={{ value: "react", onChange: jest.fn(), label: "Search CVs" }} />);
+
+    expect(screen.queryByRole("button", { name: "Clear search" })).not.toBeInTheDocument();
+  });
+
+  it("offers Clear search while there is text, and puts the focus back in the input", () => {
+    const onClear = jest.fn();
+    const search = { onChange: jest.fn(), label: "Search CVs", onClear };
+    const { rerender } = renderUi(<Toolbar search={{ ...search, value: "" }} />);
+    expect(screen.queryByRole("button", { name: "Clear search" })).not.toBeInTheDocument();
+
+    rerender(
+      <ThemeProvider theme={createAppTheme()}>
+        <Toolbar search={{ ...search, value: "react" }} />
+      </ThemeProvider>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+
+    expect(onClear).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("searchbox", { name: "Search CVs" })).toHaveFocus();
+  });
 });

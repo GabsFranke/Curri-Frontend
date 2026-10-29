@@ -329,7 +329,7 @@ export default function DevUiGallery() {
 
       <Section title="Toolbar">
         <Toolbar
-          search={{ value: query, onChange: setQuery, label: "Search CVs", placeholder: "Search by name, job title or tag" }}
+          search={{ value: query, onChange: setQuery, onClear: () => setQuery(""), label: "Search CVs", placeholder: "Search by name, job title or tag" }}
           filters={{
             label: "Status",
             value: filter,

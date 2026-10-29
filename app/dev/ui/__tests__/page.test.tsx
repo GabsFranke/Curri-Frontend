@@ -47,6 +47,12 @@ describe("DevUiGallery", () => {
     fireEvent.click(within(screen.getByRole("navigation", { name: "Outline" })).getByRole("link", { name: /^Projects/ }));
     expect(document.getElementById("dev-ui-projects")).toHaveFocus();
 
+    // The Toolbar's search clears with its button.
+    const search = screen.getByRole("searchbox", { name: "Search CVs" });
+    fireEvent.change(search, { target: { value: "react" } });
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(search).toHaveValue("");
+
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Frontend Developer" }));
     expect(screen.getByRole("region", { name: "Bulk actions" })).toHaveTextContent("1 selected");
 

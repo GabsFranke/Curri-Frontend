@@ -1,9 +1,11 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
+import IconButton from "@mui/material/IconButton";
 import InputBase from "@mui/material/InputBase";
+import ClearIcon from "@mui/icons-material/Clear";
 import SearchIcon from "@mui/icons-material/Search";
 
 export interface ToolbarFilterOption {
@@ -18,6 +20,8 @@ export interface ToolbarProps {
     placeholder?: string;
     /** Accessible name of the search input. */
     label: string;
+    /** Shows a Clear search button while there is text; focus goes back to the input after it. */
+    onClear?: () => void;
   };
   filters?: {
     /** Accessible name of the chip group, e.g. "Status". */
@@ -32,6 +36,8 @@ export interface ToolbarProps {
 
 /** Search and one group of filter chips above a collection. One chip is pressed at a time. */
 export default function Toolbar({ search, filters, children }: ToolbarProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const clearable = Boolean(search?.onClear && search.value);
   return (
     <Box sx={{ display: "flex", gap: 1, alignItems: "center", flexWrap: "wrap" }}>
       {search && (
@@ -59,9 +65,31 @@ export default function Toolbar({ search, filters, children }: ToolbarProps) {
             value={search.value}
             onChange={(event) => search.onChange(event.target.value)}
             placeholder={search.placeholder}
+            inputRef={inputRef}
             inputProps={{ "aria-label": search.label, type: "search" }}
-            sx={{ flex: 1, minWidth: 0, color: "text.primary", typography: "body2" }}
+            sx={{
+              flex: 1,
+              minWidth: 0,
+              color: "text.primary",
+              typography: "body2",
+              // With its own Clear search button, the browser's clear button would make two.
+              ...(search.onClear && { "& input::-webkit-search-cancel-button": { WebkitAppearance: "none" } }),
+            }}
           />
+          {clearable && (
+            <IconButton
+              size="small"
+              color="inherit"
+              aria-label="Clear search"
+              onClick={() => {
+                search.onClear?.();
+                inputRef.current?.focus();
+              }}
+              sx={{ mr: -0.75, p: 0.5 }}
+            >
+              <ClearIcon fontSize="small" />
+            </IconButton>
+          )}
         </Box>
       )}
       {filters && (
