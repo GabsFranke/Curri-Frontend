@@ -2,7 +2,7 @@ import React from "react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
-import DesignTab, { FONT_PAIRS } from "../DesignTab";
+import DesignTab from "../DesignTab";
 import type { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import type { StyleVariables } from "@/types/style.types";
 
@@ -18,31 +18,33 @@ jest.mock("@/hooks/useApiClient", () => ({
 jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: mockShowSnackbar }) }));
 jest.mock("@/components/dashboard/templates/TemplateThumbnail", () => ({ __esModule: true, default: () => null }));
 
-/** A template with the usual variable names. */
+/** A template like ATS Modern: nested groups, lengths in pt, mm and px, string numbers and weights. */
 const STYLES = {
-  typography: {
-    font_family: { body: "'Helvetica Neue', Helvetica, Arial, sans-serif", headings: "Georgia, serif" },
-    font_size: { body: "11pt", page_title: "24pt", section_header: "14pt" },
-    line_spacing: { paragraph: "1.5" },
-  },
-  colors: { text: { body: "#333333", headings: "#000000" }, theme: { accent: "#2c5282" } },
+  colors: { text: { body: "#333333", headings: "#000000" }, theme: { accent: "#2c5282", divider: "#dddddd" } },
   layout: {
     page: { margin_top: "15mm", margin_right: "15mm", margin_bottom: "15mm", margin_left: "15mm", allow_item_breaks: false },
-    spacing: { between_sections: "24px", list_indent: "20px" },
+    spacing: { between_sections: "24px" },
+  },
+  typography: {
+    font_size: { body: "11pt", page_title: "24pt", section_header: "14pt" },
+    font_family: { body: "'Helvetica Neue', Helvetica, Arial, sans-serif", headings: "'Merriweather', serif" },
+    font_weight: { body: "400", headings: "700" },
+    line_spacing: { paragraph: "1.5" },
   },
 } as unknown as StyleVariables;
 
-/** A template that names them its own way (like Corporate Creative Fusion). */
+/** A template that names its variables its own way (like Corporate Creative Fusion): flat colours, loose layout values. */
 const OTHER_STYLES = {
-  typography: {
-    font_family: { body: "'Lato', sans-serif", headings: "'Lato', sans-serif", name: "'Playfair Display', serif" },
-    font_size: { body: "16px", name: "44px", section_headers: "20px" },
-    line_height: { body: 1.6 },
-  },
   colors: { primary: "#0d7d7f", text_primary: "#212529", text_body: "#343a40" },
   layout: {
-    page: { margin_top: "15mm", margin_right: "15mm", margin_bottom: "15mm", margin_left: "15mm", allow_item_breaks: false },
+    page: { margin_top: "15mm", margin_right: "15mm", margin_bottom: "15mm", margin_left: "15mm" },
+    border_radius: "4px",
     spacing_sections: "36px",
+  },
+  typography: {
+    font_size: { h1: "36px" },
+    font_weight: { headings: 600 },
+    line_height: { body: 1.6 },
   },
 } as unknown as StyleVariables;
 
@@ -50,18 +52,19 @@ const at = (styles: unknown, path: string) =>
   path.split(".").reduce<unknown>((node, key) => (node as Record<string, unknown> | undefined)?.[key], styles);
 
 const theme = createAppTheme();
+const NOTE = "Editing ATS Modern. Changes save as you go.";
 
 function renderStyles(styles: StyleVariables) {
   const onStylesChange = jest.fn();
   const view = render(
     <ThemeProvider theme={theme}>
-      <DesignTab styles={styles} onStylesChange={onStylesChange} note="Editing Classic. Changes save as you go." />
+      <DesignTab styles={styles} onStylesChange={onStylesChange} note={NOTE} />
     </ThemeProvider>
   );
   const rerender = (next: StyleVariables) =>
     view.rerender(
       <ThemeProvider theme={theme}>
-        <DesignTab styles={next} onStylesChange={onStylesChange} note="Editing Classic. Changes save as you go." />
+        <DesignTab styles={next} onStylesChange={onStylesChange} note={NOTE} />
       </ThemeProvider>
     );
   /** The styles of the last change, after the tab's short delay. */
@@ -74,13 +77,11 @@ function renderStyles(styles: StyleVariables) {
   return { onStylesChange, rerender, written };
 }
 
-const slide = (name: string, value: number) =>
-  fireEvent.change(screen.getByRole("slider", { name }), { target: { value } });
-
-const chooseFonts = (label: string) => {
-  fireEvent.mouseDown(screen.getByRole("combobox", { name: /^Fonts/ }));
-  fireEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: label }));
-};
+/** A group's details element, by its title. */
+const group = (title: string) => screen.getByText(title, { selector: "summary > span" }).closest("details")!;
+const section = (name: string) => screen.getByRole("group", { name });
+const groupTitles = () => screen.queryAllByText(/.+/, { selector: "summary > span:first-child" }).map((node) => node.textContent);
+const search = (text: string) => fireEvent.change(screen.getByRole("searchbox", { name: "Search settings" }), { target: { value: text } });
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -89,139 +90,163 @@ beforeEach(() => {
 afterEach(() => {
   jest.useRealTimers();
   jest.clearAllMocks();
+  document.getElementById("font-picker-faces")?.remove();
 });
 
-describe("DesignTab controls", () => {
-  it("shows the template's values on the sliders, in pt and mm", () => {
+describe("DesignTab groups", () => {
+  it("shows every variable in the template's own groups: Typography, Colors, Spacing and layout, with counts", () => {
     renderStyles(STYLES);
 
-    expect(screen.getByText("Editing Classic. Changes save as you go.")).toBeInTheDocument();
-    expect(screen.getByRole("slider", { name: "Body size" })).toHaveAttribute("aria-valuetext", "11 pt");
-    expect(screen.getByRole("slider", { name: "Line height" })).toHaveAttribute("aria-valuetext", "1.50");
-    expect(screen.getByRole("slider", { name: "Page margins" })).toHaveAttribute("aria-valuetext", "15 mm");
-    // 24px
-    expect(screen.getByRole("slider", { name: "Space between sections" })).toHaveAttribute("aria-valuetext", "18 pt");
+    expect(screen.getByText(NOTE)).toBeInTheDocument();
+    expect(groupTitles()).toEqual(["Typography", "Colors", "Spacing and layout"]);
+    expect(within(group("Typography")).getByText("8", { selector: "summary > span" })).toBeInTheDocument();
+    expect(within(group("Colors")).getByText("4", { selector: "summary > span" })).toBeInTheDocument();
+    expect(within(group("Spacing and layout")).getByText("6", { selector: "summary > span" })).toBeInTheDocument();
+    // Typography and Colors open, the rest closed.
+    expect(group("Typography")).toHaveAttribute("open");
+    expect(group("Colors")).toHaveAttribute("open");
+    expect(group("Spacing and layout")).not.toHaveAttribute("open");
   });
 
+  it("orders the sections sensibly, with readable titles and labels", () => {
+    renderStyles(STYLES);
+
+    const titles = (details: HTMLElement) => within(details).getAllByRole("heading", { level: 4 }).map((node) => node.textContent);
+    expect(titles(group("Typography"))).toEqual(["Font family", "Font size", "Font weight", "Line spacing"]);
+    expect(titles(group("Colors"))).toEqual(["Theme", "Text"]);
+    expect(titles(group("Spacing and layout"))).toEqual(["Page", "Spacing"]);
+    expect(within(section("Font size")).getByRole("slider", { name: "Section header" })).toBeInTheDocument();
+    expect(within(section("Page")).getByRole("switch", { name: "Let entries break across pages" })).toBeInTheDocument();
+  });
+
+  it("gives each variable its control: font pickers, sliders with units, weights and colours", () => {
+    renderStyles(STYLES);
+
+    expect(within(section("Font family")).getByRole("combobox", { name: /^Headings/ })).toHaveTextContent("Merriweather");
+    expect(within(section("Font size")).getByRole("spinbutton", { name: "Page title" })).toHaveValue("24");
+    expect(within(section("Font weight")).getByRole("combobox", { name: /^Headings/ })).toHaveTextContent("Bold");
+    expect(within(section("Line spacing")).getByRole("spinbutton", { name: "Paragraph" })).toHaveValue("1.5");
+    expect(within(section("Theme")).getByRole("button", { name: "Accent #2c5282" })).toBeInTheDocument();
+    expect(within(section("Page")).getByRole("spinbutton", { name: "Margin left" })).toHaveValue("15");
+    expect(within(section("Spacing")).getByRole("spinbutton", { name: "Between sections" })).toHaveValue("24");
+  });
+
+  it("puts a template's loose variables under its groups, and the group's own ones last as Other", () => {
+    renderStyles(OTHER_STYLES);
+
+    expect(within(group("Colors")).queryAllByRole("heading", { level: 4 })).toHaveLength(0);
+    expect(within(group("Colors")).getByRole("button", { name: "Text primary #212529" })).toBeInTheDocument();
+    const layoutTitles = within(group("Spacing and layout")).getAllByRole("heading", { level: 4 }).map((node) => node.textContent);
+    expect(layoutTitles).toEqual(["Page", "Other"]);
+    expect(within(section("Other")).getByRole("spinbutton", { name: "Border radius" })).toHaveValue("4");
+    expect(within(section("Font size")).getByRole("slider", { name: "Heading 1" })).toBeInTheDocument();
+  });
+
+  it("writes nothing when the tab opens, a group opens, or a picker opens and closes", () => {
+    const { onStylesChange } = renderStyles(STYLES);
+
+    fireEvent.click(within(group("Spacing and layout")).getByText("Spacing and layout"));
+    fireEvent.click(screen.getByRole("button", { name: "Accent #2c5282" }));
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "Accent" }), { key: "Escape" });
+    fireEvent.mouseDown(within(section("Font family")).getByRole("combobox", { name: /^Body/ }));
+    fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" });
+    act(() => {
+      jest.advanceTimersByTime(500);
+    });
+
+    expect(onStylesChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("DesignTab writes", () => {
   it.each([
-    ["Body size", 12, ["typography.font_size.body"], "12pt"],
-    ["Name size", 30, ["typography.font_size.page_title"], "30pt"],
-    ["Heading size", 13, ["typography.font_size.section_header"], "13pt"],
-    ["Line height", 1.6, ["typography.line_spacing.paragraph"], "1.6"],
-    [
-      "Page margins",
-      20,
-      ["layout.page.margin_top", "layout.page.margin_right", "layout.page.margin_bottom", "layout.page.margin_left"],
-      "20mm",
-    ],
-    ["Space between sections", 12, ["layout.spacing.between_sections"], "12pt"],
-    ["Bullet indent", 18, ["layout.spacing.list_indent"], "18pt"],
-  ])("%s writes %s to its variables", (name, value, paths, expected) => {
+    ["Font size", "slider", "Page title", 30, "typography.font_size.page_title", "30pt"],
+    ["Line spacing", "slider", "Paragraph", 1.6, "typography.line_spacing.paragraph", "1.6"],
+    ["Page", "slider", "Margin top", 20, "layout.page.margin_top", "20mm"],
+    ["Spacing", "slider", "Between sections", 12, "layout.spacing.between_sections", "12px"],
+  ])("%s: the %s %s writes its own variable with its unit", (sectionName, role, name, value, path, expected) => {
     const { written } = renderStyles(STYLES);
 
-    slide(name, value);
+    fireEvent.change(within(section(sectionName)).getByRole(role, { name }), { target: { value } });
     const styles = written();
 
-    for (const path of paths) expect(at(styles, path)).toBe(expected);
+    expect(at(styles, path)).toBe(expected);
+    // Nothing else changed.
+    expect(at(styles, "layout.page.margin_right")).toBe("15mm");
   });
 
-  it("writes the variables a template names its own way, and nothing it lacks", () => {
-    const { written } = renderStyles(OTHER_STYLES);
+  it("writes a typed size, a font, a weight, a colour and a switch to their variables", () => {
+    const { written } = renderStyles(STYLES);
 
-    // 16px
-    expect(screen.getByRole("slider", { name: "Body size" })).toHaveAttribute("aria-valuetext", "12 pt");
-    slide("Body size", 10);
-    slide("Name size", 28);
-    slide("Heading size", 12);
-    slide("Line height", 1.4);
-    slide("Space between sections", 20);
-    fireEvent.click(screen.getByRole("radio", { name: "Navy" }));
+    const size = within(section("Font size")).getByRole("spinbutton", { name: "Body" });
+    fireEvent.change(size, { target: { value: "10.5" } });
+    fireEvent.keyDown(size, { key: "Enter" });
+    fireEvent.mouseDown(within(section("Font family")).getByRole("combobox", { name: /^Body/ }));
+    fireEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: "Inter" }));
+    fireEvent.mouseDown(within(section("Font weight")).getByRole("combobox", { name: /^Headings/ }));
+    fireEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: /Semibold/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Divider #dddddd" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Divider" })).getByRole("radio", { name: "Teal" }));
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "Divider" }), { key: "Escape" });
+    fireEvent.click(screen.getByRole("switch", { name: "Let entries break across pages" }));
     const styles = written();
 
-    expect(at(styles, "typography.font_size.body")).toBe("10pt");
-    expect(at(styles, "typography.font_size.name")).toBe("28pt");
-    expect(at(styles, "typography.font_size.section_headers")).toBe("12pt");
-    // A numeric line height stays a number.
-    expect(at(styles, "typography.line_height.body")).toBe(1.4);
-    expect(at(styles, "layout.spacing_sections")).toBe("20pt");
-    expect(at(styles, "colors.primary")).toBe("#1f3a5f");
-    expect(at(styles, "typography.font_size.page_title")).toBeUndefined();
-    expect(at(styles, "colors.theme")).toBeUndefined();
-    // No list indent variable: no Bullet indent slider.
-    expect(screen.queryByRole("slider", { name: "Bullet indent" })).not.toBeInTheDocument();
+    expect(at(styles, "typography.font_size.body")).toBe("10.5pt");
+    expect(at(styles, "typography.font_family.body")).toBe("'Inter', sans-serif");
+    expect(at(styles, "typography.font_weight.headings")).toBe("600");
+    expect(at(styles, "colors.theme.divider")).toBe("#0f6e6e");
+    expect(at(styles, "layout.page.allow_item_breaks")).toBe(true);
   });
 
-  it("sets both fonts from a pairing, the heading font on the name too, and goes back to the template's", () => {
-    const { written, rerender } = renderStyles(OTHER_STYLES);
-    const inter = FONT_PAIRS.find((pair) => pair.id === "sans")!;
+  it("offers the six accents and the template's own colours in every colour picker", () => {
+    renderStyles(STYLES);
 
-    chooseFonts("Inter throughout");
-    const styles = written();
-    expect(at(styles, "typography.font_family.body")).toBe(inter.body);
-    expect(at(styles, "typography.font_family.headings")).toBe(inter.headings);
-    expect(at(styles, "typography.font_family.name")).toBe(inter.headings);
+    fireEvent.click(screen.getByRole("button", { name: "Body #333333" }));
+    const dialog = screen.getByRole("dialog", { name: "Body" });
 
-    rerender(styles);
-    expect(screen.getByRole("combobox", { name: /^Fonts/ })).toHaveTextContent("Inter throughout");
-    chooseFonts("Template default");
-    const back = written();
-    expect(at(back, "typography.font_family.body")).toBe("'Lato', sans-serif");
-    expect(at(back, "typography.font_family.headings")).toBe("'Lato', sans-serif");
+    expect(within(within(dialog).getByRole("radiogroup", { name: "Accents" })).getAllByRole("radio")).toHaveLength(6);
+    const own = within(within(dialog).getByRole("radiogroup", { name: "This template" })).getAllByRole("radio");
+    expect(own.map((swatch) => swatch.getAttribute("aria-label"))).toEqual(["Theme accent", "Theme divider", "Text body", "Text headings"]);
   });
 
-  it("shows Template default for untouched fonts, even when the template's fonts are a pairing", () => {
-    const inter = FONT_PAIRS.find((pair) => pair.id === "sans")!;
-    const styles = {
-      ...STYLES,
-      typography: { ...STYLES.typography, font_family: { body: inter.body, headings: inter.headings } },
-    } as unknown as StyleVariables;
-    renderStyles(styles);
-
-    expect(screen.getByRole("combobox", { name: /^Fonts/ })).toHaveTextContent("Template default");
-  });
-
-  it("shows differing margins as mixed, and sets all four only when the slider moves", () => {
+  it("sets all four margins at once, reading Mixed while they differ", () => {
     const uneven = {
       ...STYLES,
       layout: { ...STYLES.layout, page: { ...(STYLES.layout.page as Record<string, unknown>), margin_left: "25mm" } },
     } as unknown as StyleVariables;
     const { onStylesChange, written, rerender } = renderStyles(uneven);
-    const margins = () => screen.getByRole("slider", { name: "Page margins" });
+    const all = () => within(section("Page")).getByRole("slider", { name: "All margins" });
 
-    expect(margins()).toHaveAttribute("aria-valuetext", "Mixed");
+    expect(all()).toHaveAttribute("aria-valuetext", "Mixed");
     act(() => {
       jest.advanceTimersByTime(60);
     });
     expect(onStylesChange).not.toHaveBeenCalled();
 
-    slide("Page margins", 18);
+    fireEvent.change(all(), { target: { value: 18 } });
     const styles = written();
     for (const side of ["top", "right", "bottom", "left"]) expect(at(styles, `layout.page.margin_${side}`)).toBe("18mm");
     rerender(styles);
-    expect(margins()).toHaveAttribute("aria-valuetext", "18 mm");
+    expect(all()).toHaveAttribute("aria-valuetext", "18 mm");
   });
 
-  it("picks an accent, uses it for the headings and stops, back to the template's heading colour", () => {
+  it("uses the accent for the headings, sends a new accent to both, and stops back at the template's heading colour", () => {
     const { written, rerender } = renderStyles(STYLES);
     const headingSwitch = () => screen.getByRole("switch", { name: "Use the accent for section headings" });
+    const pickAccent = (name: string) => {
+      fireEvent.click(screen.getByRole("button", { name: /^Accent #/ }));
+      fireEvent.click(within(screen.getByRole("dialog", { name: "Accent" })).getByRole("radio", { name }));
+      fireEvent.keyDown(screen.getByRole("dialog", { name: "Accent" }), { key: "Escape" });
+    };
 
-    expect(screen.getByRole("radiogroup", { name: "Accent" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("radio", { name: "Navy" }));
-    let styles = written();
-    expect(at(styles, "colors.theme.accent")).toBe("#1f3a5f");
-    expect(at(styles, "colors.text.headings")).toBe("#000000");
-
-    rerender(styles);
-    expect(screen.getByRole("radio", { name: "Navy" })).toHaveAttribute("aria-checked", "true");
-    expect(headingSwitch()).not.toBeChecked();
+    expect(within(section("Theme")).getByRole("switch", { name: "Use the accent for section headings" })).not.toBeChecked();
     fireEvent.click(headingSwitch());
-    styles = written();
-    expect(at(styles, "colors.text.headings")).toBe("#1f3a5f");
+    let styles = written();
+    expect(at(styles, "colors.text.headings")).toBe("#2c5282");
 
     rerender(styles);
     expect(headingSwitch()).toBeChecked();
-    // While the headings use the accent, a new accent goes to both.
-    fireEvent.click(screen.getByRole("radio", { name: "Teal" }));
+    pickAccent("Teal");
     styles = written();
     expect(at(styles, "colors.theme.accent")).toBe("#0f6e6e");
     expect(at(styles, "colors.text.headings")).toBe("#0f6e6e");
@@ -231,47 +256,16 @@ describe("DesignTab controls", () => {
     expect(at(written(), "colors.text.headings")).toBe("#000000");
   });
 
-  it("turns entry breaks on", () => {
-    const { written } = renderStyles(STYLES);
-
-    fireEvent.click(screen.getByRole("switch", { name: "Let entries break across pages" }));
-
-    expect(at(written(), "layout.page.allow_item_breaks")).toBe(true);
-  });
-
-  it("lists the template's variables, searchable, each editable in place", () => {
-    const { written } = renderStyles(STYLES);
-
-    fireEvent.change(screen.getByRole("textbox", { name: "Search variables" }), { target: { value: "accent" } });
-    const field = screen.getByDisplayValue("#2c5282");
-    expect(screen.queryByDisplayValue("11pt")).not.toBeInTheDocument();
-
-    fireEvent.change(field, { target: { value: "#123456" } });
-    fireEvent.blur(field);
-
-    expect(at(written(), "colors.theme.accent")).toBe("#123456");
-  });
-
-  it("keeps the focus in a variable's field after Enter applies it", () => {
-    const { written, rerender } = renderStyles(STYLES);
-    const field = screen.getByDisplayValue("#2c5282");
-    field.focus();
-
-    fireEvent.change(field, { target: { value: "#123456" } });
-    fireEvent.keyDown(field, { key: "Enter" });
-    rerender(written());
-
-    expect(screen.getByDisplayValue("#123456")).toBe(field);
-    expect(field).toHaveFocus();
-  });
-
-  it("shows a value that changed elsewhere (an undo) in its field", () => {
+  it("shows a value that changed elsewhere (an undo) in its control", () => {
     const { rerender } = renderStyles(STYLES);
-    const field = screen.getByDisplayValue("11pt");
+    const field = within(section("Font size")).getByRole("spinbutton", { name: "Body" });
 
-    rerender({ ...STYLES, typography: { ...STYLES.typography, font_size: { ...(STYLES.typography.font_size as Record<string, unknown>), body: "12pt" } } } as StyleVariables);
+    rerender({
+      ...STYLES,
+      typography: { ...STYLES.typography, font_size: { ...(STYLES.typography.font_size as Record<string, unknown>), body: "12pt" } },
+    } as StyleVariables);
 
-    expect(field).toHaveValue("12pt");
+    expect(field).toHaveValue("12");
   });
 
   it("leaves Reset to the template workspace's toolbar, and offers no Save as my template", () => {
@@ -279,6 +273,51 @@ describe("DesignTab controls", () => {
 
     expect(screen.queryByRole("button", { name: /Reset/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save as my template" })).not.toBeInTheDocument();
+  });
+});
+
+describe("DesignTab search", () => {
+  it("filters controls across groups, opens the groups that match and closes the rest", () => {
+    renderStyles(STYLES);
+
+    search("body");
+    expect(groupTitles()).toEqual(["Typography", "Colors"]);
+    expect(group("Typography")).toHaveAttribute("open");
+    expect(within(group("Typography")).getByText("3", { selector: "summary > span" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Body #333333" })).toBeInTheDocument();
+    expect(screen.queryByRole("slider", { name: "Page title" })).not.toBeInTheDocument();
+
+    search("margin");
+    expect(groupTitles()).toEqual(["Spacing and layout"]);
+    expect(group("Spacing and layout")).toHaveAttribute("open");
+    expect(within(section("Page")).getByRole("slider", { name: "All margins" })).toBeInTheDocument();
+    expect(within(section("Page")).getAllByRole("slider")).toHaveLength(5);
+  });
+
+  it("matches section titles, says when nothing matches, and goes back to the groups open before", () => {
+    renderStyles(STYLES);
+
+    search("font weight");
+    expect(screen.getAllByRole("combobox")).toHaveLength(2);
+
+    search("zzz");
+    expect(screen.getByRole("status")).toHaveTextContent('No setting matches "zzz".');
+    expect(groupTitles()).toEqual([]);
+
+    search("");
+    expect(groupTitles()).toEqual(["Typography", "Colors", "Spacing and layout"]);
+    expect(group("Typography")).toHaveAttribute("open");
+    expect(group("Spacing and layout")).not.toHaveAttribute("open");
+  });
+
+  it("clears on Escape", () => {
+    renderStyles(STYLES);
+
+    search("accent");
+    fireEvent.keyDown(screen.getByRole("searchbox", { name: "Search settings" }), { key: "Escape" });
+
+    expect(screen.getByRole("searchbox", { name: "Search settings" })).toHaveValue("");
+    expect(groupTitles()).toHaveLength(3);
   });
 });
 
@@ -301,7 +340,7 @@ function renderCv(cv: CvWithTemplate = CV) {
 }
 
 describe("DesignTab for a CV", () => {
-  it("picks the template from thumbnails and resets to it", () => {
+  it("picks the template from thumbnails", () => {
     mockTemplates = [
       { id: "t-1", name: "Classic", style_variables: STYLES },
       { id: "t-2", name: "Modern", style_variables: OTHER_STYLES },
@@ -311,16 +350,11 @@ describe("DesignTab for a CV", () => {
     expect(screen.getByText(/based on/)).toHaveTextContent(
       "Styling this CV, based on Classic. Changes stay on this CV until you save them as a template."
     );
-    const group = screen.getByRole("radiogroup", { name: "Template" });
-    expect(within(group).getByRole("radio", { name: "Classic" })).toHaveAttribute("aria-checked", "true");
+    const picker = screen.getByRole("radiogroup", { name: "Template" });
+    expect(within(picker).getByRole("radio", { name: "Classic" })).toHaveAttribute("aria-checked", "true");
 
-    fireEvent.click(within(group).getByRole("radio", { name: "Modern" }));
-    expect(onChange).toHaveBeenLastCalledWith(
-      expect.objectContaining({ template_id: "t-2", style_overrides: {} })
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "Reset to Classic" }));
-    expect(onChange).toHaveBeenLastCalledWith({ style_overrides: {} });
+    fireEvent.click(within(picker).getByRole("radio", { name: "Modern" }));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ template_id: "t-2", style_overrides: {} }));
   });
 
   it("moves the template choice with the arrow keys, Tab reaching only the chosen one", () => {
@@ -330,8 +364,8 @@ describe("DesignTab for a CV", () => {
       { id: "t-3", name: "Compact", style_variables: STYLES },
     ];
     const { onChange } = renderCv();
-    const group = screen.getByRole("radiogroup", { name: "Template" });
-    const radio = (name: string) => within(group).getByRole("radio", { name });
+    const picker = screen.getByRole("radiogroup", { name: "Template" });
+    const radio = (name: string) => within(picker).getByRole("radio", { name });
 
     expect(radio("Classic")).toHaveAttribute("tabindex", "0");
     expect(radio("Modern")).toHaveAttribute("tabindex", "-1");
@@ -345,7 +379,7 @@ describe("DesignTab for a CV", () => {
     expect(radio("Compact")).toHaveFocus();
   });
 
-  it("writes the CV's template's own accent variable, not the defaults' one", () => {
+  it("writes changes to the CV's overrides, at the template's own paths, and nothing on open", () => {
     const { onChange } = renderCv({
       ...CV,
       template: {
@@ -354,15 +388,48 @@ describe("DesignTab for a CV", () => {
         style_variables: { colors: { theme: { primary_accent: "#0055A0" }, text: { headings: "#1A202C" } } },
       },
     } as unknown as CvWithTemplate);
+    act(() => {
+      jest.advanceTimersByTime(500);
+    });
+    expect(onChange).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("radio", { name: "Plum" }));
+    fireEvent.click(screen.getByRole("button", { name: "Primary accent #0055a0" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Primary accent" })).getByRole("radio", { name: "Plum" }));
     act(() => {
       jest.advanceTimersByTime(60);
     });
 
     const overrides = onChange.mock.calls.at(-1)?.[0].style_overrides;
     expect(at(overrides, "colors.theme.primary_accent")).toBe("#5b2a6e");
+    // Not the defaults' accent, which this template does not use (and shows no control for).
     expect(at(overrides, "colors.theme.accent")).not.toBe("#5b2a6e");
+    expect(screen.queryByRole("button", { name: /^Accent #/ })).not.toBeInTheDocument();
+  });
+
+  it("shows the CV's overrides over the template's values", () => {
+    renderCv({ ...CV, style_overrides: { typography: { font_size: { body: "12pt" } } } } as unknown as CvWithTemplate);
+
+    expect(within(section("Font size")).getByRole("spinbutton", { name: "Body" })).toHaveValue("12");
+    expect(within(section("Font size")).getByRole("spinbutton", { name: "Page title" })).toHaveValue("24");
+  });
+
+  it("resets to the template after an inline confirm, and Keep my changes leaves the CV as it is", () => {
+    const { onChange } = renderCv();
+    const reset = screen.getByRole("button", { name: "Reset to Classic" });
+
+    fireEvent.click(reset);
+    let confirm = screen.getByRole("group", { name: "Reset to Classic?" });
+    expect(confirm).toHaveTextContent("This CV's fonts, colors and spacing go back to Classic's. Undo brings them back.");
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(within(confirm).getByRole("button", { name: "Keep my changes" }));
+    expect(screen.queryByRole("group", { name: "Reset to Classic?" })).not.toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.click(reset);
+    confirm = screen.getByRole("group", { name: "Reset to Classic?" });
+    fireEvent.click(within(confirm).getByRole("button", { name: "Reset" }));
+    expect(onChange).toHaveBeenLastCalledWith({ style_overrides: {} });
+    expect(screen.queryByRole("group", { name: "Reset to Classic?" })).not.toBeInTheDocument();
   });
 });
 

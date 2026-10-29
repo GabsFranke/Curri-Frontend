@@ -197,7 +197,7 @@ describe("CVWorkspace", () => {
 
     fireEvent.click(screen.getByRole("tab", { name: "Design" }));
     expect(screen.getByRole("button", { name: "Save as my template" })).toBeInTheDocument();
-    expect(screen.getByText("All variables")).toBeInTheDocument();
+    expect(screen.getByRole("searchbox", { name: "Search settings" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: "Outline" }));
     fireEvent.click(screen.getByRole("button", { name: "Show Summary" }));

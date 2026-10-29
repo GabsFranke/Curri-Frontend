@@ -108,11 +108,9 @@ const settleControl = () =>
     jest.advanceTimersByTime(50);
   });
 
-/** Flips a true/false variable in the Design tab's All variables list. */
+/** Flips a true/false variable with its switch in the Design tab. */
 const flipVariable = (name: RegExp) => {
-  const field = screen.getAllByRole("textbox", { name })[0] as HTMLInputElement;
-  fireEvent.change(field, { target: { value: String(field.value !== "true") } });
-  fireEvent.blur(field);
+  fireEvent.click(screen.getAllByRole("switch", { name })[0]);
   settleControl();
 };
 
@@ -180,7 +178,7 @@ describe("TemplateWorkspace: a Curri template", () => {
 
   it("copies it on the first change, saves the change on the copy and goes on there in place", async () => {
     renderWorkspace(CURRI);
-    fireEvent.change(screen.getByRole("textbox", { name: "Search variables" }), { target: { value: "layout" } });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search settings" }), { target: { value: "layout" } });
 
     changeAVariable();
 
@@ -196,7 +194,7 @@ describe("TemplateWorkspace: a Curri template", () => {
     expect(window.location.pathname).toBe("/dashboard/cv-templates/tpl-copy");
     expect(mockReplace).not.toHaveBeenCalled();
     expect(screen.getByText("Editing Classic (mine). Changes save as you go.")).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Search variables" })).toHaveValue("layout");
+    expect(screen.getByRole("searchbox", { name: "Search settings" })).toHaveValue("layout");
 
     // A later change goes through the normal autosave, on the copy.
     changeAnotherVariable();
@@ -581,6 +579,6 @@ describe("TemplateWorkspace: the user's own template", () => {
     renderWorkspace(MINE);
 
     expect(screen.queryByText(/Your first change makes your own copy/)).not.toBeInTheDocument();
-    expect(screen.queryByRole("textbox", { name: /allow item breaks/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: /allow item breaks/i })).not.toBeInTheDocument();
   });
 });
