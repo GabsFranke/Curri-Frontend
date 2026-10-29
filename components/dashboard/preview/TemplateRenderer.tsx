@@ -284,7 +284,7 @@ export const DEFAULT_PLACEHOLDER_DATA = {
   certifications: [
     {
       id: "cert-1",
-      name: "AWS Certified Solutions Architect – Professional",
+      name: "AWS Certified Solutions Architect - Professional",
       issuing_organization: "Amazon Web Services",
       credential_id: "AWS-SAP-2021-001234",
       credential_url: "https://aws.amazon.com/verification",

@@ -102,9 +102,9 @@ export const registerHandlebarsHelpers = async (
 
       if (typeof endDateString === "string" && endDateString) {
         if (endDateString.toLowerCase() === "present") {
-          output += " – Present";
+          output += " - Present";
         } else {
-          output += " – " + formatDatePart(endDateString);
+          output += " - " + formatDatePart(endDateString);
         }
       }
 

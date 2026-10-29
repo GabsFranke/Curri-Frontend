@@ -294,7 +294,7 @@ const SliderUnitControlComponent: React.FC<ControlComponentProps> = ({
           >
             {supportedUnits.map((unit) => (
               <MenuItem key={unit} value={unit}>
-                {unit || "—"}
+                {unit || "none"}
               </MenuItem>
             ))}
           </Select>
