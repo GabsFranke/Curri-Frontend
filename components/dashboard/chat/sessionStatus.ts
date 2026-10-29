@@ -15,15 +15,17 @@ export function sessionActivity(state: StreamingAgentState | undefined): Session
   return null;
 }
 
-/** The header's dot: live, reconnecting, or offline. */
-export type LiveState = "live" | "reconnecting" | "offline";
+/** The header's dot: live, reconnecting, offline, or failed (the stream ended with an error). */
+export type LiveState = "live" | "reconnecting" | "offline" | "failed";
 
 /**
  * The connection of the chat shown: offline while the browser is offline or
- * the stream waits for the network, reconnecting while it retries, else live.
+ * the stream waits for the network, reconnecting while it retries (and while
+ * it waits to retry), failed once the stream ended with an error, else live.
  */
 export function liveStateOf(state: StreamingAgentState | undefined, isOnline: boolean): LiveState {
   if (!isOnline || state === "disconnected") return "offline";
   if (state === "reconnecting") return "reconnecting";
+  if (state === "error") return "failed";
   return "live";
 }

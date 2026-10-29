@@ -5,6 +5,7 @@ import React, {
   useMemo,
   useEffect,
   useRef,
+  useState,
 } from "react";
 import { v4 as uuidv4 } from "uuid";
 import Box from "@mui/material/Box";
@@ -33,8 +34,9 @@ import logger from "@/lib/logger";
 import ChatMessages from "./components/ChatMessages";
 import ChatInput from "./components/ChatInput";
 import ContextWarningBanner from "./components/messages/ContextWarningBanner";
-import { STOPPED_NOTE_TYPE } from "./components/turn/turnModel";
 import { ChatMessage } from "./types/chat.types";
+import { isRunning } from "./sessionStatus";
+import { loadStoppedTurns, saveStoppedTurn } from "./stoppedTurns";
 import { useChatStatus } from "@/hooks/useChatStatus";
 
 interface InitialMessage {
@@ -180,7 +182,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         sessionId
       );
 
-      // Build context: prioritize payload context, fallback to the items in the store
+      // The payload's own context goes when it has one (New CV's tailoring), else the items added to the chat
+      const sendsChips = !initialMessage.payload.context;
       const contextToSend = initialMessage.payload.context || toInvokeContext(contextItems);
 
       // Get selected agent from user settings (for advanced mode)
@@ -199,8 +202,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       };
       streamAgent(fullPayload, initialMessage.file);
 
-      // Mark context as sent and clear it
-      if (contextItems.length > 0) {
+      // The chips clear only when they went with the message
+      if (sendsChips && contextItems.length > 0) {
         markContextAsSent();
         logger.debug(
           "[ChatInterface] Marked chat context as sent and cleared active context"
@@ -364,10 +367,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     ]
   );
 
-  const isAgentProcessing =
-    streamState === "connecting" ||
-    streamState === "streaming" ||
-    streamState === "reconnecting";
+  // Busy while the stream runs or waits to reconnect: the composer, the meta line and pendingMessage agree.
+  const isAgentProcessing = isRunning(streamState);
 
   // A message requested from elsewhere (Rewrite with Curri on a CV line):
   // the visible chat sends it once Curri is not busy (idle, or after a
@@ -394,18 +395,17 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   // Track current agent status from route_to messages
   const { mainStatus, subStatus, isWaitingForUser } = useChatStatus(messages, isAgentProcessing);
 
-  // Stop: the run is cancelled, and the chat says what that means.
-  const handleStop = useCallback(() => {
-    void stopStreaming();
-    addMessage({
-      id: `stopped-${uuidv4()}`,
-      role: "SYSTEM" as ChatMessageRole,
-      content: "Stopped. Nothing after the last finished step was kept.",
-      timestamp: new Date().toISOString(),
-      agent_type: null,
-      metadata: { type: STOPPED_NOTE_TYPE },
-    });
-  }, [stopStreaming, addMessage]);
+  // Stop: the run is cancelled, and the turn closes with a note saying what that means (kept in this browser).
+  const [stoppedTurns, setStoppedTurns] = useState(() => loadStoppedTurns(sessionId));
+  const handleStop = useCallback(async () => {
+    const stopped = await stopStreaming();
+    if (!stopped || !sessionId) return;
+    const turn = messages.filter((message) => message.role === "USER").length;
+    if (turn > 0) setStoppedTurns(saveStoppedTurn(sessionId, turn));
+  }, [stopStreaming, sessionId, messages]);
+
+  // What went wrong with the stream, apart from Curri's text
+  const streamNotice = useChatStore((state) => (sessionId ? state.sessions[sessionId]?.streamNotice : "") || "");
 
   // The context window warning, over the composer
   const { showWarning, severity, percentage } = useContextWarning();
@@ -455,6 +455,10 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         streamState={streamState}
         status={isAgentProcessing ? subStatus || mainStatus : null}
         isWaitingForUser={isWaitingForUser}
+        notice={streamNotice}
+        stoppedTurns={stoppedTurns}
+        isVisible={isVisible}
+        ready={!isLoadingMessages}
       />
       {showContextWarning && (
         <ContextWarningBanner severity={severity} percentage={percentage} onDismiss={dismissContextWarning} />
@@ -463,7 +467,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         <ChatInput
           sessionId={sessionId || undefined}
           onSendMessage={handleSendMessage}
-          onStopSending={handleStop}
+          onStopSending={() => void handleStop()}
           isSending={isAgentProcessing}
           disabled={chatInputDisabled}
           placeholder={chatInputPlaceholder}

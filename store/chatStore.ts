@@ -20,6 +20,8 @@ export interface SessionState {
   messages: ChatMessage[];
   todos: TodoItem[]; // Store todos directly instead of deriving from messages
   streamingMessage: string;
+  /** What went wrong with the stream (an error, a dropped connection): shown apart from Curri's text, never saved as it. */
+  streamNotice: string;
   uiAction: UiAction | null;
   uiActionQueue: UiAction[]; // Queue for multiple rapid UI actions
   streamState: StreamingAgentState;
@@ -51,7 +53,8 @@ export interface ChatStoreActions {
   setFetchedMessages: (sessionId: string, messages: ChatMessage[]) => void;
   revalidateMessages: (sessionId: string) => Promise<void>;
   finalizeStream: (sessionId: string) => void;
-  stopStream: (sessionId: string) => void;
+  /** Stops the session's run; true when there was a run to stop. */
+  stopStream: (sessionId: string) => boolean;
   cleanupSession: (sessionId: string) => void;
   setActiveAgentId: (sessionId: string, agentId: string) => void;
   setFastModel: (sessionId: string, modelId: string) => void;
@@ -66,10 +69,14 @@ export interface ChatStoreActions {
   loadPersistedSessionAgent: (sessionId: string) => string | null;
 }
 
+/** The abort reason of a stream a newer one replaced: its stream closes, its task is not cancelled. */
+export const STREAM_SUPERSEDED = "superseded";
+
 const createDefaultSessionState = (): SessionState => ({
   messages: [],
   todos: [],
   streamingMessage: "",
+  streamNotice: "",
   uiAction: null,
   uiActionQueue: [],
   streamState: "idle",
@@ -125,6 +132,9 @@ export const useChatStore = create(
     },
 
     initiateStream: (sessionId: string) => {
+      // A session runs one stream at a time: a previous one still open closes here
+      // (its task is left alone: it may be the one this stream reconnects to).
+      get().sessions[sessionId]?.abortController?.abort(STREAM_SUPERSEDED);
       const abortController = new AbortController();
       set((state) => {
         const existingSession = state.sessions[sessionId];
@@ -132,6 +142,7 @@ export const useChatStore = create(
           messages: existingSession?.messages || [],
           todos: existingSession?.todos || [],
           streamingMessage: "",
+          streamNotice: "",
           uiAction: null,
           uiActionQueue: [],
           streamState: "connecting",
@@ -276,16 +287,23 @@ export const useChatStore = create(
 
     stopStream: (sessionId) => {
       const session = get().sessions[sessionId];
-      if (session && session.abortController) {
-        session.abortController.abort();
-        set((state) => {
-          const session = state.sessions[sessionId];
-          if (session) {
-            session.streamState = "closed";
-            session.abortController = null;
-          }
-        });
-      }
+      const running =
+        session?.streamState === "connecting" ||
+        session?.streamState === "streaming" ||
+        session?.streamState === "reconnecting" ||
+        session?.streamState === "disconnected";
+      if (!session?.abortController || session.abortController.signal.aborted || !running) return false;
+      session.abortController.abort();
+      set((state) => {
+        const session = state.sessions[sessionId];
+        if (session) {
+          session.streamState = "closed";
+          session.abortController = null;
+          // The unfinished text is not kept: nothing of it shows after the Stopped note.
+          session.streamingMessage = "";
+        }
+      });
+      return true;
     },
 
     cleanupSession: (sessionId) => {

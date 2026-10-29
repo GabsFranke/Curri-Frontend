@@ -15,7 +15,7 @@ export const messageIn = keyframes`
 export const messageInSx = (animate: boolean) => (theme: Theme) =>
   animate
     ? {
-        animation: `${messageIn} 350ms ${theme.tokens.motion.easing}`,
+        animation: `${messageIn} ${theme.tokens.motion.slow}ms ${theme.tokens.motion.easing}`,
         "@media (prefers-reduced-motion: reduce)": { animation: "none" },
       }
     : {};

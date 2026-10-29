@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Box from "@mui/material/Box";
 
 import { ChatInterfaceSkeleton } from "@/components/ui/SkeletonLoaders";
@@ -9,6 +9,7 @@ import { SessionErrorMessage } from "@/components/ui/ErrorComponents";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useChatStore, StreamingAgentState } from "@/store/chatStore";
 import { useSession } from "@/hooks/useSession";
+import { getActiveTaskForSession } from "@/lib/api";
 import logger from "@/lib/logger";
 import ChatInterface from "./ChatInterface";
 import ChatHistory from "./components/ChatHistory";
@@ -95,7 +96,7 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className, histor
         setFocusedSessionId(sessionId);
         const existsOnServer = sessions.some((s) => s.id === sessionId);
         const streamState = getSessionState(sessionId).streamState;
-        if (!(streamState === "streaming" || streamState === "connecting") && existsOnServer) {
+        if (!isRunning(streamState) && existsOnServer) {
           revalidateMessages(sessionId);
         }
       } else {
@@ -122,11 +123,48 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className, histor
     logger.debug("All sessions closed");
   }, [activeSessionIds, closeAllSessions, cleanupSession]);
 
-  // The chat shown, and every chat Curri still runs in (hidden), so background runs continue.
-  const sessionsToRender = React.useMemo(
-    () => activeSessionIds.filter((id) => id === focusedSessionId || isRunning(activeStreams[id])),
-    [activeSessionIds, focusedSessionId, activeStreams]
+  // Chats with UI actions still to apply (a finished run's last ones), as "a,b".
+  const pendingUiKey = useChatStore((state) =>
+    Object.keys(state.sessions)
+      .filter((id) => state.sessions[id].uiAction || state.sessions[id].uiActionQueue.length > 0)
+      .join(",")
   );
+
+  // After a refresh only the chat shown mounts. Each other open chat with a run
+  // still going on the server mounts too, and its provider reconnects to it.
+  const [resumeIds, setResumeIds] = useState<string[]>([]);
+  const resumeCheckedRef = useRef(false);
+  useEffect(() => {
+    if (resumeCheckedRef.current || isLoading) return;
+    resumeCheckedRef.current = true;
+    activeSessionIds
+      .filter((id) => id !== focusedSessionId && sessions.some((session) => session.id === id))
+      .forEach((id) => {
+        getActiveTaskForSession(id)
+          .then((task) => {
+            if (task?.canReconnect) setResumeIds((ids) => (ids.includes(id) ? ids : [...ids, id]));
+          })
+          .catch((err) => logger.debug("Could not check the active task of an open chat", { id, err }));
+      });
+  }, [isLoading, activeSessionIds, focusedSessionId, sessions]);
+
+  // A resumed chat leaves the list once its stream starts: from then on it stays mounted while it runs.
+  useEffect(() => {
+    setResumeIds((ids) => {
+      const waiting = ids.filter((id) => (baseActiveStreams[id] ?? "idle") === "idle");
+      return waiting.length === ids.length ? ids : waiting;
+    });
+  }, [baseActiveStreams]);
+
+  // The chat shown, every chat Curri still runs in (hidden) so background runs
+  // continue, the chats reconnecting after a refresh, and finished ones until
+  // their last UI actions are applied.
+  const sessionsToRender = React.useMemo(() => {
+    const pendingUi = new Set(pendingUiKey ? pendingUiKey.split(",") : []);
+    return activeSessionIds.filter(
+      (id) => id === focusedSessionId || isRunning(activeStreams[id]) || resumeIds.includes(id) || pendingUi.has(id)
+    );
+  }, [activeSessionIds, focusedSessionId, activeStreams, resumeIds, pendingUiKey]);
 
   const history = historyOpen && (
     <ChatHistory
@@ -161,7 +199,9 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className, histor
         className={className}
         sx={{ position: "relative", height: "100%", width: "100%", display: "flex", alignItems: "center", justifyContent: "center", p: 4 }}
       >
-        <SessionErrorMessage error={error} onRetry={() => mutate()} onCreateNew={() => startNewChat()} />
+        <Box inert={historyOpen}>
+          <SessionErrorMessage error={error} onRetry={() => mutate()} onCreateNew={() => startNewChat()} />
+        </Box>
         {history}
       </Box>
     );
@@ -169,15 +209,18 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className, histor
 
   return (
     <Box className={className} sx={{ position: "relative", height: "100%", width: "100%", overflow: "hidden" }}>
-      {sessionsToRender.map((sessionId) => (
-        <SessionProvider key={sessionId} sessionId={sessionId}>
-          <ChatInterface
-            isVisible={sessionId === focusedSessionId}
-            initialMessage={getInitialMessage(sessionId)}
-            onInitialMessageConsumed={() => consumeInitialMessage(sessionId)}
-          />
-        </SessionProvider>
-      ))}
+      {/* Under History, the chat takes no focus. */}
+      <Box inert={historyOpen} data-testid="chat-sessions" sx={{ height: "100%", width: "100%" }}>
+        {sessionsToRender.map((sessionId) => (
+          <SessionProvider key={sessionId} sessionId={sessionId}>
+            <ChatInterface
+              isVisible={sessionId === focusedSessionId}
+              initialMessage={getInitialMessage(sessionId)}
+              onInitialMessageConsumed={() => consumeInitialMessage(sessionId)}
+            />
+          </SessionProvider>
+        ))}
+      </Box>
       {history}
     </Box>
   );

@@ -1,5 +1,5 @@
 import React from "react";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import { useChatSessionStore } from "@/store/chatSessionStore";
@@ -18,6 +18,11 @@ jest.mock("@/hooks/useSession", () => ({
     mutate: jest.fn(),
     isValidating: false,
   }),
+}));
+const mockGetActiveTask = jest.fn();
+jest.mock("@/lib/api", () => ({
+  ...jest.requireActual("@/lib/api"),
+  getActiveTaskForSession: (sessionId: string) => mockGetActiveTask(sessionId),
 }));
 // Each chat's provider and interface stand in as a marker: mounted, and shown or hidden.
 jest.mock("../contexts/SessionProvider", () => ({
@@ -54,6 +59,8 @@ const history = () => screen.getByRole("region", { name: "Chat history" });
 
 beforeEach(() => {
   onHistoryClose.mockClear();
+  mockGetActiveTask.mockReset();
+  mockGetActiveTask.mockResolvedValue(null);
   useChatStore.setState({ sessions: {} });
 });
 
@@ -99,15 +106,66 @@ describe("ChatWindowManager history", () => {
     expect(within(history()).getByText("No chats match.")).toBeInTheDocument();
   });
 
-  it("closes one open chat with its x, stopping a run in it", () => {
+  it("closes one open chat with its x, asking first when Curri runs in it, and stops the run", () => {
     open({ a: "idle", b: "streaming" }, "a");
     const controller = useChatStore.getState().initiateStream("b");
     renderManager();
 
     fireEvent.click(within(history()).getByRole("button", { name: "Close Write a cover letter" }));
+    const confirm = within(history()).getByRole("group", { name: "Close this chat?" });
+    expect(useChatSessionStore.getState().activeSessionIds).toEqual(["a", "b"]);
+
+    fireEvent.click(within(confirm).getByRole("button", { name: "Close" }));
 
     expect(useChatSessionStore.getState().activeSessionIds).toEqual(["a"]);
     expect(controller.signal.aborted).toBe(true);
+  });
+
+  it("closes an idle chat at once, and Keep leaves a running one open", () => {
+    open({ a: "idle", b: "streaming" }, "b");
+    renderManager();
+
+    fireEvent.click(within(history()).getByRole("button", { name: "Close Write a cover letter" }));
+    fireEvent.click(within(history()).getByRole("button", { name: "Keep" }));
+    expect(useChatSessionStore.getState().activeSessionIds).toEqual(["a", "b"]);
+
+    fireEvent.click(within(history()).getByRole("button", { name: "Close Tailor my CV for Beta" }));
+    expect(useChatSessionStore.getState().activeSessionIds).toEqual(["b"]);
+  });
+
+  it("keeps focus out of the chat while History is open", () => {
+    open({ a: "idle" }, "a");
+    const { unmount } = renderManager(true);
+    expect(screen.getByTestId("chat-sessions")).toHaveAttribute("inert");
+    unmount();
+
+    renderManager(false);
+    expect(screen.getByTestId("chat-sessions")).not.toHaveAttribute("inert");
+  });
+
+  it("mounts the open chats whose run still goes on after a refresh, so they reconnect", async () => {
+    open({ a: "idle", b: "idle", c: "idle" }, "a");
+    mockGetActiveTask.mockImplementation(async (id: string) => (id === "b" ? { taskId: "t-b", canReconnect: true } : null));
+    renderManager(false);
+
+    await waitFor(() => expect(mounted()).toEqual(["a", "b"]));
+    expect(mockGetActiveTask).not.toHaveBeenCalledWith("a");
+
+    // Once its stream has started, it stays mounted while it runs, and goes when done.
+    act(() => useChatStore.getState().updateSessionState("b", { streamState: "streaming" }));
+    expect(mounted()).toEqual(["a", "b"]);
+    act(() => useChatStore.getState().updateSessionState("b", { streamState: "closed" }));
+    expect(mounted()).toEqual(["a"]);
+  });
+
+  it("keeps a finished background chat mounted until its last UI actions are applied", () => {
+    open({ a: "idle", b: "closed" }, "a");
+    act(() => useChatStore.getState().enqueueUiAction("b", { id: "ui-1", type: "FOCUS_CV" } as never));
+    renderManager(false);
+    expect(mounted()).toEqual(["a", "b"]);
+
+    act(() => useChatStore.getState().dequeueUiAction("b"));
+    expect(mounted()).toEqual(["a"]);
   });
 
   it("asks before Close all, in place, and Keep changes nothing", () => {

@@ -93,6 +93,35 @@ describe("buildTurns", () => {
     expect(turns[0]).toMatchObject({ creditsUsed: 46, elapsedTime: 9 });
   });
 
+  it("reads a live message's cost, a Prisma Decimal sent as a string", () => {
+    const turns = buildTurns([
+      user("Go"),
+      agent("Half way", { credits_used: "0.4612" as unknown as number }),
+      agent("Done", { credits_used: "12.5" as unknown as number }),
+      agent("Odd", { credits_used: "n/a" as unknown as number }),
+    ]);
+
+    expect(turns[0].creditsUsed).toBe(12.5);
+  });
+
+  it("reads a call with no result as stopped once its turn is over", () => {
+    const messages = [user("Go"), call("t1", "get_profile"), user("Again"), call("t2", "get_jobs")];
+
+    const running = buildTurns(messages, undefined, { lastTurnRunning: true });
+    expect(running.map((turn) => turn.parts[0])).toEqual([
+      expect.objectContaining({ state: "stopped" }),
+      expect.objectContaining({ state: "loading" }),
+    ]);
+    expect(buildTurns(messages, undefined, { lastTurnRunning: false })[1].parts[0]).toMatchObject({ state: "stopped" });
+  });
+
+  it("closes the stopped turns with the stopped note", () => {
+    const turns = buildTurns([user("Go"), agent("Half"), user("Again"), agent("Done")], undefined, { stoppedTurns: [1] });
+
+    expect(turns[0].parts.at(-1)).toMatchObject({ kind: "note", message: expect.objectContaining({ metadata: { type: "stopped_note" } }) });
+    expect(turns[1].parts.map((part) => part.kind)).toEqual(["text"]);
+  });
+
   it("reads the context a message carried from the message, else from the turn's context event", () => {
     const carried = buildTurns([user("Go", { contextItems: [{ type: "cv", label: "Backend CV", cvId: "cv-1" }] }), agent("Ok")]);
     expect(describeContextItems(carried[0].sentContext)).toBe("CV: Backend CV");
@@ -127,6 +156,12 @@ describe("toolRunState", () => {
   it("reads anything else as done", () => {
     expect(toolRunState(result("t", "x", { output: "Saved 3 items" }))).toBe("success");
   });
+
+  it("does not search a long output (a job description) for error words", () => {
+    const posting = `Senior engineer. ${"You will own our payments platform. ".repeat(20)}Candidates who failed to ship need not apply.`;
+    expect(toolRunState(result("t", "get_job", { output: posting }))).toBe("success");
+    expect(toolRunState(result("t", "get_job", { output: posting, error: "Not found" }))).toBe("error");
+  });
 });
 
 describe("the plan's place", () => {
@@ -135,6 +170,11 @@ describe("the plan's place", () => {
   it("goes to the last turn that wrote the plan", () => {
     const turns = buildTurns([user("A"), call("w1", "write_todo"), user("B"), call("w2", "write_todo"), user("C"), agent("Sure")]);
     expect(planAnchorIndex(turns, todos)).toBe(1);
+  });
+
+  it("stays where it was when a later write failed", () => {
+    const turns = buildTurns([user("A"), call("w1", "write_todo"), result("w1", "write_todo"), user("B"), call("w2", "write_todo"), result("w2", "write_todo", "Error: bad id")]);
+    expect(planAnchorIndex(turns, todos)).toBe(0);
   });
 
   it("goes to the last turn when no turn in view wrote it, and nowhere without todos", () => {

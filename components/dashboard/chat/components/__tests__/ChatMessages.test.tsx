@@ -96,7 +96,8 @@ describe("ChatMessages turn layout", () => {
     renderMessages({ messages: tailoringRun(), todos: plan });
     const card = screen.getByRole("region", { name: "Plan" });
 
-    expect(within(card).getByLabelText("2 of 4 steps done")).toHaveTextContent("2/4");
+    expect(within(card).getByText("2 of 4 steps done")).toBeInTheDocument();
+    expect(within(card).getByText("2/4")).toHaveAttribute("aria-hidden", "true");
     const items = within(card).getAllByRole("listitem");
     expect(items.map((item) => item.getAttribute("data-status"))).toEqual(["completed", "parent", "completed", "in_progress", "pending"]);
     expect(within(items[3]).getByRole("img", { name: "Running" })).toBeInTheDocument();
@@ -136,22 +137,96 @@ describe("ChatMessages turn layout", () => {
     expect(screen.queryByTestId("meta-line")).not.toBeInTheDocument();
   });
 
-  it("shows a stream error as an error, not as Curri's text", () => {
+  it("shows a stream notice as an error, apart from Curri's text", () => {
     renderMessages({
-      messages: [msg("USER", "Go"), msg("AGENT", "Connection lost. Please try again.", { id: "streaming-agent-message" })],
+      messages: [msg("USER", "Go"), msg("AGENT", "Half an answer", { id: "streaming-agent-message" })],
       streamState: "error",
+      notice: "Connection lost. Please try again.",
     });
 
     expect(screen.getByRole("alert")).toHaveTextContent("Connection lost. Please try again.");
-    expect(screen.queryByTestId("markdown")).not.toBeInTheDocument();
+    expect(screen.getByTestId("markdown")).toHaveTextContent("Half an answer");
   });
 
-  it("shows the stopped note in Curri's column", () => {
+  it("shows a dropped connection as a warning while it reconnects, and the streamed text as Curri's", () => {
     renderMessages({
-      messages: [msg("USER", "Go"), msg("SYSTEM", "Stopped. Nothing after the last finished step was kept.", { metadata: { type: "stopped_note" } })],
+      messages: [msg("USER", "Go"), msg("AGENT", "Reading the posting", { id: "streaming-agent-message" })],
+      isAgentProcessing: true,
+      streamState: "reconnecting",
+      notice: "Connection lost. Waiting for network to reconnect...",
     });
 
-    expect(screen.getByTestId("curri-row")).toHaveTextContent("Stopped. Nothing after the last finished step was kept.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Connection lost");
+    expect(screen.getByTestId("markdown")).toHaveTextContent("Reading the posting");
+  });
+
+  it("closes each stopped turn with the stopped note, by its user message's number", () => {
+    renderMessages({
+      messages: [msg("USER", "Go"), msg("AGENT", "Half"), msg("USER", "Again"), msg("AGENT", "Done")],
+      stoppedTurns: [1],
+    });
+
+    const rows = screen.getAllByTestId("curri-row");
+    expect(rows[1]).toHaveTextContent("Stopped. Nothing after the last finished step was kept.");
+    expect(rows[rows.length - 1]).not.toHaveTextContent("Stopped.");
+  });
+
+  it("stops a step that never finished once its run is over, and keeps the plan still", () => {
+    renderMessages({ messages: [msg("USER", "Go"), call("w1", "write_todo"), result("w1", "write_todo"), call("t1", "get_profile")], todos: plan });
+
+    expect(screen.getByTestId("tool-row")).toHaveAttribute("data-state", "stopped");
+    const card = screen.getByRole("region", { name: "Plan" });
+    expect(within(card).getAllByRole("listitem")[3].querySelector("[data-spinning]")).toHaveAttribute("data-spinning", "false");
+  });
+
+  it("spins a running step only while its turn runs", () => {
+    renderMessages({ messages: [msg("USER", "Go"), call("w1", "write_todo"), result("w1", "write_todo"), call("t1", "get_profile")], todos: plan, isAgentProcessing: true });
+
+    expect(screen.getByTestId("tool-row")).toHaveAttribute("data-state", "loading");
+    const card = screen.getByRole("region", { name: "Plan" });
+    expect(within(card).getAllByRole("listitem")[3].querySelector("[data-spinning]")).toHaveAttribute("data-spinning", "true");
+  });
+
+  it("shows the context gathered so far while Curri works", () => {
+    const specialist = call("s1", "send_job_analysis", {
+      context_metadata: { type: "context_gathering", agent: "analyst", category: "Job analysis", item_label: "Requirements", item_id: "job_analysis", raw_data: {} },
+    });
+    renderMessages({ messages: [msg("USER", "Go"), call("t1", "get_profile"), specialist], isAgentProcessing: true });
+
+    expect(screen.getByTestId("meta-line")).toHaveTextContent("Context: 1 item");
+    expect(screen.getByTestId("meta-line")).not.toHaveTextContent("step");
+  });
+
+  it("keeps a finished turn's step count when a later turn takes the plan", () => {
+    const first = [msg("USER", "A"), call("w1", "write_todo"), result("w1", "write_todo"), msg("AGENT", "Done A")];
+    const { rerender } = renderMessages({ messages: first, todos: plan.slice(0, 3) });
+    expect(screen.getByTestId("meta-line")).toHaveTextContent("2 steps");
+
+    const second = [...first, msg("USER", "B"), call("w2", "write_todo"), result("w2", "write_todo"), msg("AGENT", "Done B")];
+    rerender(
+      <ThemeProvider theme={createAppTheme()}>
+        <ChatMessages messages={second} isAgentProcessing={false} todos={plan} />
+      </ThemeProvider>
+    );
+
+    expect(screen.getAllByTestId("meta-line").map((line) => line.textContent)).toEqual([expect.stringContaining("2 steps"), expect.stringContaining("4 steps")]);
+  });
+
+  it("keeps the plan in the earlier turn until the running turn writes it", () => {
+    const first = [msg("USER", "A"), call("w1", "write_todo"), result("w1", "write_todo"), msg("AGENT", "Done A")];
+    const view = (messages: ChatMessage[], todos: TodoItem[]) => (
+      <ThemeProvider theme={createAppTheme()}>
+        <ChatMessages messages={messages} isAgentProcessing todos={todos} />
+      </ThemeProvider>
+    );
+    const newPlan = [todo("1", "in_progress", "Write the cover letter")];
+    const { rerender } = render(view([...first, msg("USER", "B")], plan));
+    rerender(view([...first, msg("USER", "B")], newPlan));
+
+    expect(screen.getByRole("region", { name: "Plan" })).toHaveTextContent("Read the posting");
+
+    rerender(view([...first, msg("USER", "B"), call("w2", "write_todo")], newPlan));
+    expect(screen.getByRole("region", { name: "Plan" })).toHaveTextContent("Write the cover letter");
   });
 
   it("invites a first message in an empty chat", () => {
@@ -159,13 +234,46 @@ describe("ChatMessages turn layout", () => {
     expect(screen.getByText("Ask about a job, a CV or your applications.")).toBeInTheDocument();
   });
 
-  it("fades messages in, and not with reduced motion", () => {
-    const { unmount } = renderMessages({ messages: [msg("USER", "Go"), msg("AGENT", "Hi")] });
-    expect(screen.getByTestId("curri-row")).toHaveAttribute("data-animate", "true");
+  it("fades in only the messages that arrive while the chat is open, and none with reduced motion", () => {
+    const view = (messages: ChatMessage[], props: Partial<React.ComponentProps<typeof ChatMessages>> = {}) => (
+      <ThemeProvider theme={createAppTheme()}>
+        <ChatMessages messages={messages} isAgentProcessing={false} {...props} />
+      </ThemeProvider>
+    );
+    const opened = [msg("USER", "Go"), msg("AGENT", "Hi")];
+    const { rerender, unmount } = render(view(opened));
+    // On open, nothing replays.
+    expect(screen.getByTestId("curri-row")).toHaveAttribute("data-animate", "false");
+
+    rerender(view([...opened, msg("USER", "More"), msg("AGENT", "Sure")]));
+    const rows = screen.getAllByTestId("curri-row");
+    expect(rows[1]).toHaveAttribute("data-animate", "true");
+
+    // A refetch gives the same rows new ids: they stay still.
+    rerender(view([msg("USER", "Go"), msg("AGENT", "Hi"), msg("USER", "More"), msg("AGENT", "Sure")]));
+    expect(screen.getAllByTestId("curri-row").map((row) => row.getAttribute("data-animate"))).toEqual(["false", "false"]);
+
+    // Hidden and shown again (a chat switch): nothing replays.
+    rerender(view([...opened, msg("USER", "More"), msg("AGENT", "Sure")], { isVisible: false }));
+    rerender(view([...opened, msg("USER", "More"), msg("AGENT", "Sure")], { isVisible: true }));
+    expect(screen.getAllByTestId("curri-row").map((row) => row.getAttribute("data-animate"))).toEqual(["false", "false"]);
     unmount();
 
     setReducedMotion(true);
-    renderMessages({ messages: [msg("USER", "Go"), msg("AGENT", "Hi")] });
+    const reduced = render(view(opened));
+    reduced.rerender(view([...opened, msg("USER", "More"), msg("AGENT", "Sure")]));
+    expect(screen.getAllByTestId("curri-row").map((row) => row.getAttribute("data-animate"))).toEqual(["false", "false"]);
+  });
+
+  it("keeps the rows that load with an opened chat still", () => {
+    const view = (messages: ChatMessage[], ready: boolean) => (
+      <ThemeProvider theme={createAppTheme()}>
+        <ChatMessages messages={messages} isAgentProcessing={false} ready={ready} />
+      </ThemeProvider>
+    );
+    const { rerender } = render(view([], false));
+    rerender(view([msg("USER", "Go"), msg("AGENT", "Hi")], true));
+
     expect(screen.getByTestId("curri-row")).toHaveAttribute("data-animate", "false");
   });
 });

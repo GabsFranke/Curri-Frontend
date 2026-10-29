@@ -97,7 +97,10 @@ export default function ChatHistory({
 }: ChatHistoryProps) {
   const [query, setQuery] = useState("");
   const [confirming, setConfirming] = useState(false);
+  /** The running chat whose x asks before it closes. */
+  const [confirmingClose, setConfirmingClose] = useState<string | null>(null);
   const closeAllRef = useRef<HTMLButtonElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const { open, earlier } = useMemo(() => {
@@ -132,69 +135,112 @@ export default function ChatHistory({
 
   const row = (item: HistoryRow, closable: boolean) => {
     const current = item.id === focusedSessionId;
+    const running = item.activity === "running" || item.activity === "reconnecting";
     return (
-      <Box
-        component="li"
-        key={item.id}
-        data-testid="history-row"
-        sx={(theme) => ({
-          display: "flex",
-          alignItems: "center",
-          gap: 0.25,
-          pr: 0.5,
-          borderRadius: `${theme.tokens.radius.sm + 2}px`,
-          transition: `background-color ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
-          "&:hover": { bgcolor: "background.alternate" },
-        })}
-      >
-        <ButtonBase
-          onClick={() => onSelect(item.id)}
-          aria-current={current ? "true" : undefined}
+      <React.Fragment key={item.id}>
+        <Box
+          component="li"
+          data-testid="history-row"
           sx={(theme) => ({
-            flex: 1,
-            minWidth: 0,
             display: "flex",
             alignItems: "center",
-            gap: 1,
-            minHeight: 36,
-            pl: 1.25,
+            gap: 0.25,
             pr: 0.5,
             borderRadius: `${theme.tokens.radius.sm + 2}px`,
-            justifyContent: "flex-start",
-            textAlign: "left",
-            "&.Mui-focusVisible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: -2 },
+            transition: `background-color ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
+            "&:hover": { bgcolor: "background.alternate" },
           })}
         >
-          <Box
-            component="span"
-            role={item.activity ? "img" : undefined}
-            aria-label={item.activity ? ACTIVITY_LABELS[item.activity] : undefined}
-            data-activity={item.activity ?? "idle"}
-            sx={{
-              flex: "none",
-              width: 7,
-              height: 7,
-              borderRadius: "50%",
-              bgcolor: item.activity ? ACTIVITY_COLORS[item.activity] : "transparent",
-              animation: item.activity === "running" || item.activity === "reconnecting" ? `${pulse} 1.6s ease-in-out infinite` : "none",
-              "@media (prefers-reduced-motion: reduce)": { animation: "none" },
-            }}
-          />
-          <Typography variant="body2" noWrap sx={{ flex: 1, minWidth: 0, fontWeight: current ? 600 : 400 }}>
-            {item.title}
-          </Typography>
-          <Typography variant="caption" sx={(theme) => ({ flex: "none", fontFamily: theme.tokens.font.mono, fontWeight: 400, color: "text.secondary" })}>
-            {item.when}
-          </Typography>
-        </ButtonBase>
-        {closable && (
-          <Tooltip title="Close chat">
-            <IconButton size="small" aria-label={`Close ${item.title}`} onClick={() => onCloseSession(item.id)} sx={{ color: "text.secondary", "&:hover": { color: "text.primary" } }}>
-              <CloseIcon fontSize="inherit" />
-            </IconButton>
-          </Tooltip>
+          <ButtonBase
+            onClick={() => onSelect(item.id)}
+            aria-current={current ? "true" : undefined}
+            sx={(theme) => ({
+              flex: 1,
+              minWidth: 0,
+              display: "flex",
+              alignItems: "center",
+              gap: 1,
+              minHeight: 36,
+              pl: 1.25,
+              pr: 0.5,
+              borderRadius: `${theme.tokens.radius.sm + 2}px`,
+              justifyContent: "flex-start",
+              textAlign: "left",
+              "&.Mui-focusVisible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: -2 },
+            })}
+          >
+            <Box
+              component="span"
+              role={item.activity ? "img" : undefined}
+              aria-label={item.activity ? ACTIVITY_LABELS[item.activity] : undefined}
+              data-activity={item.activity ?? "idle"}
+              sx={{
+                flex: "none",
+                width: 7,
+                height: 7,
+                borderRadius: "50%",
+                bgcolor: item.activity ? ACTIVITY_COLORS[item.activity] : "transparent",
+                animation: item.activity === "running" || item.activity === "reconnecting" ? `${pulse} 1.6s ease-in-out infinite` : "none",
+                "@media (prefers-reduced-motion: reduce)": { animation: "none" },
+              }}
+            />
+            <Typography variant="body2" noWrap sx={{ flex: 1, minWidth: 0, fontWeight: current ? 600 : 400 }}>
+              {item.title}
+            </Typography>
+            <Typography variant="caption" sx={(theme) => ({ flex: "none", fontFamily: theme.tokens.font.mono, fontWeight: 400, color: "text.secondary" })}>
+              {item.when}
+            </Typography>
+          </ButtonBase>
+          {closable && (
+            <Tooltip title="Close chat">
+              <IconButton
+                size="small"
+                aria-label={`Close ${item.title}`}
+                onClick={(event) => {
+                  // A chat Curri still runs in asks first: closing it stops the run.
+                  if (!running) return onCloseSession(item.id);
+                  closeButtonRef.current = event.currentTarget;
+                  setConfirmingClose(item.id);
+                }}
+                sx={{ color: "text.secondary", "&:hover": { color: "text.primary" } }}
+              >
+                <CloseIcon fontSize="inherit" />
+              </IconButton>
+            </Tooltip>
+          )}
+        </Box>
+        {confirmingClose === item.id && (
+          <Box component="li" sx={{ px: 0.5, mb: 0.5 }}>
+            <InlineConfirm
+              label="Close this chat?"
+              tone="error"
+              returnFocusRef={closeButtonRef}
+              onClose={() => setConfirmingClose(null)}
+              actions={
+                <>
+                  <Button
+                    size="small"
+                    variant="contained"
+                    color="error"
+                    onClick={() => {
+                      setConfirmingClose(null);
+                      onCloseSession(item.id);
+                      requestAnimationFrame(() => searchRef.current?.focus());
+                    }}
+                  >
+                    Close
+                  </Button>
+                  <Button size="small" variant="text" onClick={() => setConfirmingClose(null)}>
+                    Keep
+                  </Button>
+                </>
+              }
+            >
+              <Typography variant="body2">Curri is still working in this chat. Closing it stops the run.</Typography>
+            </InlineConfirm>
+          </Box>
         )}
-      </Box>
+      </React.Fragment>
     );
   };
 

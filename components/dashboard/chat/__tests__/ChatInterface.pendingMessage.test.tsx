@@ -4,11 +4,14 @@ import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import ChatInterface from "../ChatInterface";
 import { useChatContextStore } from "@/store/chatContextStore";
+import { useChatStore } from "@/store/chatStore";
 
 const mockStreamAgent = jest.fn();
 const mockAddMessage = jest.fn();
 const mockStopStreaming = jest.fn();
 let mockStreamState = "closed";
+let mockMessages: Array<{ id: string; role: string }> = [];
+let messagesProps: { stoppedTurns?: number[]; notice?: string } | null = null;
 let inputProps: { onSendMessage: (text: string) => void; onStopSending: () => void; isSending: boolean; disabled?: boolean } | null = null;
 
 jest.mock("swr", () => ({ __esModule: true, default: () => ({ data: [] }) }));
@@ -18,7 +21,7 @@ jest.mock("@/hooks/useApiClient", () => ({
 jest.mock("../contexts/SessionContext", () => ({
   useSessionContext: () => ({
     sessionId: "session-1",
-    messages: [],
+    messages: mockMessages,
     streamState: mockStreamState,
     isLoadingMessages: false,
     uiAction: null,
@@ -46,7 +49,13 @@ jest.mock("@/hooks/useChatStatus", () => ({
   useChatStatus: () => ({ mainStatus: null, subStatus: null, isWaitingForUser: false }),
 }));
 jest.mock("@/lib/api/agent", () => ({ getSessionTodos: jest.fn().mockResolvedValue([]) }));
-jest.mock("../components/ChatMessages", () => ({ __esModule: true, default: () => null }));
+jest.mock("../components/ChatMessages", () => ({
+  __esModule: true,
+  default: (props: NonNullable<typeof messagesProps>) => {
+    messagesProps = props;
+    return null;
+  },
+}));
 jest.mock("../components/ChatInput", () => ({
   __esModule: true,
   default: (props: NonNullable<typeof inputProps>) => {
@@ -55,18 +64,21 @@ jest.mock("../components/ChatInput", () => ({
   },
 }));
 
-const renderChat = () =>
+const renderChat = (props: Partial<React.ComponentProps<typeof ChatInterface>> = {}) =>
   render(
     <ThemeProvider theme={createAppTheme()}>
-      <ChatInterface isVisible />
+      <ChatInterface isVisible {...props} />
     </ThemeProvider>
   );
 
 beforeEach(() => {
   mockStreamAgent.mockClear();
   mockAddMessage.mockClear();
-  mockStopStreaming.mockClear();
+  mockStopStreaming.mockReset();
+  mockMessages = [];
   inputProps = null;
+  messagesProps = null;
+  localStorage.clear();
   useChatContextStore.getState().reset();
 });
 
@@ -85,8 +97,8 @@ describe("ChatInterface pending message", () => {
     expect(useChatContextStore.getState().pendingMessage).toBeNull();
   });
 
-  it("waits while Curri is still answering", async () => {
-    mockStreamState = "streaming";
+  it.each(["streaming", "disconnected"])("waits while Curri is still answering (%s)", async (state) => {
+    mockStreamState = state;
     renderChat();
 
     await act(async () => {
@@ -130,22 +142,72 @@ describe("ChatInterface sending", () => {
     expect(useChatContextStore.getState().items).toEqual([]);
   });
 
-  it("keeps the input open while Curri works, and Stop cancels the run with a note", () => {
+  it("keeps the input open while Curri works, and Stop cancels the run and closes the turn with a note", async () => {
     mockStreamState = "streaming";
+    mockMessages = [{ id: "u1", role: "USER" }, { id: "a1", role: "AGENT" }, { id: "u2", role: "USER" }];
+    mockStopStreaming.mockResolvedValue(true);
     renderChat();
 
     expect(inputProps!.isSending).toBe(true);
     expect(inputProps!.disabled).toBe(false);
 
-    act(() => inputProps!.onStopSending());
+    await act(async () => inputProps!.onStopSending());
 
     expect(mockStopStreaming).toHaveBeenCalledTimes(1);
-    expect(mockAddMessage).toHaveBeenCalledWith(
-      expect.objectContaining({
-        role: "SYSTEM",
-        content: "Stopped. Nothing after the last finished step was kept.",
-        metadata: { type: "stopped_note" },
-      })
+    expect(messagesProps!.stoppedTurns).toEqual([2]);
+    // The note is kept in this browser, so it outlives a refetch.
+    expect(JSON.parse(localStorage.getItem("curri-chat-stopped:session-1")!)).toEqual([2]);
+  });
+
+  it("adds no note when there was no run to stop", async () => {
+    mockStreamState = "connecting";
+    mockMessages = [{ id: "u1", role: "USER" }];
+    mockStopStreaming.mockResolvedValue(false);
+    renderChat();
+
+    await act(async () => inputProps!.onStopSending());
+
+    expect(messagesProps!.stoppedTurns).toEqual([]);
+  });
+
+  it("counts a stream waiting for the network as busy", () => {
+    mockStreamState = "disconnected";
+    renderChat();
+    expect(inputProps!.isSending).toBe(true);
+  });
+
+  it("shows the stream's notice apart from Curri's text", () => {
+    mockStreamState = "error";
+    act(() => {
+      useChatStore.getState().createNewSession("session-1", "auto", "fast");
+      useChatStore.getState().updateSessionState("session-1", { streamNotice: "Connection lost." });
+    });
+    renderChat();
+    expect(messagesProps!.notice).toBe("Connection lost.");
+  });
+});
+
+describe("ChatInterface initial message", () => {
+  const initial = (context?: Record<string, unknown>) => ({ payload: { user_message: "Tailor my CV", context } as never });
+
+  it("sends the payload's own context and keeps the user's chips, which did not go", () => {
+    mockStreamState = "idle";
+    act(() => useChatContextStore.getState().addCvToContext({ id: "cv-9", cv_name: "Design CV" } as never));
+    renderChat({ initialMessage: initial({ cvId: "cv-1", jobTitle: "Staff Engineer" }) });
+
+    expect(mockStreamAgent).toHaveBeenCalledWith(expect.objectContaining({ context: { cvId: "cv-1", jobTitle: "Staff Engineer" } }), undefined);
+    expect(useChatContextStore.getState().items).toHaveLength(1);
+  });
+
+  it("sends the chips when the payload has no context, and clears them", () => {
+    mockStreamState = "idle";
+    act(() => useChatContextStore.getState().addCvToContext({ id: "cv-9", cv_name: "Design CV" } as never));
+    renderChat({ initialMessage: initial() });
+
+    expect(mockStreamAgent).toHaveBeenCalledWith(
+      expect.objectContaining({ context: { items: [expect.objectContaining({ type: "cv", cvId: "cv-9" })] } }),
+      undefined
     );
+    expect(useChatContextStore.getState().items).toEqual([]);
   });
 });

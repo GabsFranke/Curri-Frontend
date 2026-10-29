@@ -57,7 +57,7 @@ export default function MetaLine({ summary, contextGroups }: { summary: TurnSumm
       <ButtonBase
         data-testid="meta-line"
         aria-expanded={open}
-        aria-controls={detailsId}
+        aria-controls={open ? detailsId : undefined}
         onClick={() => setOpen(!open)}
         sx={(theme) => ({
           ...lineSx(theme),

@@ -16,27 +16,23 @@ import PlanCard from "./PlanCard";
 import SentContext from "./SentContext";
 import ToolRow from "./ToolRow";
 import TypingRow from "./TypingRow";
-import {
-  STOPPED_NOTE_TYPE,
-  STREAMING_MESSAGE_ID,
-  isShownByPlan,
-  planInsertIndex,
-  planSteps,
-  summarizeTurn,
-  type Turn,
-  type TurnPart,
-} from "./turnModel";
+import { STOPPED_NOTE_TYPE, isShownByPlan, planInsertIndex, summarizeTurn, type Turn, type TurnPart } from "./turnModel";
 
 export interface ChatTurnProps {
   turn: Turn;
   /** The session's plan, when this turn shows it. */
   plan: TodoItem[] | null;
+  /** The plan steps the closing line counts for this turn (kept once the turn is over); null counts its tool steps. */
+  planStepCount: number | null;
+  /** What went wrong with the stream (the last turn only): shown after Curri's rows. */
+  notice?: string;
   /** This is the last turn and Curri is still working on it. */
   isRunning: boolean;
   streamState: StreamingAgentState;
   status: string | null;
   isWaitingForUser: boolean;
-  animate: boolean;
+  /** Whether a row fades in: only rows that arrive while the chat is open do. `position` is the row's place in the turn. */
+  animateRow: (key: string, position: string) => boolean;
 }
 
 const timeOf = (timestamp?: string) => (timestamp ? format(new Date(timestamp), "p") : undefined);
@@ -45,19 +41,9 @@ const isEmptyText = (part: TurnPart) =>
   part.kind === "text" && typeof part.message.content === "string" && part.message.content.trim() === "";
 
 /** One part of Curri's reply, as its row's content. */
-function PartContent({ part, streamState }: { part: TurnPart; streamState: StreamingAgentState }) {
+function PartContent({ part }: { part: TurnPart }) {
   switch (part.kind) {
     case "text":
-      // A stream error or a dropped connection comes as the streaming text.
-      if (part.message.id === STREAMING_MESSAGE_ID && (streamState === "error" || streamState === "disconnected")) {
-        return (
-          <ErrorMessage
-            message={part.message}
-            tone={streamState === "error" ? "error" : "warning"}
-            title={streamState === "error" ? "Error" : "Connection lost"}
-          />
-        );
-      }
       return <AgentMessage message={part.message} />;
     case "tool":
       return <ToolRow toolCall={part.toolCall} toolResult={part.toolResult} state={part.state} />;
@@ -84,43 +70,61 @@ function PartContent({ part, streamState }: { part: TurnPart; streamState: Strea
  * space after), the plan card after Curri's first paragraph, the tool steps,
  * the answer, and a closing line once the turn is done.
  */
-export default function ChatTurn({ turn, plan, isRunning, streamState, status, isWaitingForUser, animate }: ChatTurnProps) {
-  const rows: Array<{ key: string; content: React.ReactNode; time?: string }> = [];
+export default function ChatTurn({ turn, plan, planStepCount, notice, isRunning, streamState, status, isWaitingForUser, animateRow }: ChatTurnProps) {
+  const rows: Array<{ key: string; position: string; content: React.ReactNode; time?: string }> = [];
   const insertAt = plan ? planInsertIndex(turn) : -1;
+  const planRow = () => ({ key: "plan", position: "plan", content: <PlanCard todos={plan!} isRunning={isRunning} /> });
 
   turn.parts.forEach((part, index) => {
-    if (index === insertAt) rows.push({ key: "plan", content: <PlanCard todos={plan!} /> });
+    if (index === insertAt) rows.push(planRow());
     if (plan && isShownByPlan(part)) return;
     if (isEmptyText(part)) return;
     const time = part.kind === "context" ? undefined : timeOf(part.kind === "tool" ? part.toolCall.timestamp : part.message.timestamp);
-    rows.push({ key: part.key, content: <PartContent part={part} streamState={streamState} />, time });
+    rows.push({ key: part.key, position: `part-${index}`, content: <PartContent part={part} />, time });
   });
-  if (plan && insertAt >= turn.parts.length) rows.push({ key: "plan", content: <PlanCard todos={plan} /> });
+  if (plan && insertAt >= turn.parts.length) rows.push(planRow());
+  if (notice) {
+    // A dropped connection waits for the network or retries; anything else failed.
+    const failed = streamState === "error";
+    rows.push({
+      key: "notice",
+      position: "notice",
+      content: (
+        <ErrorMessage
+          message={{ id: "stream-notice", role: "ERROR", content: notice, timestamp: "", agent_type: null, metadata: null }}
+          tone={failed ? "error" : "warning"}
+          title={failed ? "Error" : "Connection lost"}
+        />
+      ),
+    });
+  }
 
-  const summary = summarizeTurn(turn, plan ? planSteps(plan).length : null);
-  const showMeta = !isRunning && rows.length > 0 && metaLineText(summary) !== "";
+  const summary = summarizeTurn(turn, planStepCount);
+  // While Curri works, the line shows only what it has gathered so far; once done, the whole summary.
+  const showMeta = isRunning ? summary.contextCount > 0 : rows.length > 0 && metaLineText(summary) !== "";
+  const metaSummary = isRunning ? { steps: 0, creditsUsed: null, elapsedTime: null, contextCount: summary.contextCount } : summary;
 
   return (
     <>
       {turn.user && (
         <UserMessage
           message={turn.user}
-          animate={animate}
+          animate={animateRow("user", "user")}
           context={turn.sentContext.length > 0 ? <SentContext items={turn.sentContext} /> : null}
         />
       )}
       {rows.map((row, index) => (
-        <CurriRow key={row.key} avatar={index === 0} animate={animate} title={row.time}>
+        <CurriRow key={row.key} avatar={index === 0} animate={animateRow(row.key, row.position)} title={row.time}>
           {row.content}
         </CurriRow>
       ))}
       {isRunning && (
-        <TypingRow avatar={rows.length === 0} animate={animate} status={status} isWaitingForUser={isWaitingForUser} />
+        <TypingRow avatar={rows.length === 0} animate={animateRow("typing", "typing")} status={status} isWaitingForUser={isWaitingForUser} />
       )}
       {showMeta && (
         // Close under the answer, as one block with it.
-        <CurriRow avatar={false} animate={animate} data-testid="meta-row" sx={{ mt: -0.75 }}>
-          <MetaLine summary={summary} contextGroups={turn.contextGroups} />
+        <CurriRow avatar={false} animate={animateRow("meta", "meta")} data-testid="meta-row" sx={{ mt: -0.75 }}>
+          <MetaLine summary={metaSummary} contextGroups={turn.contextGroups} />
         </CurriRow>
       )}
     </>

@@ -12,14 +12,15 @@ import { CONTEXT_TYPE_LABELS, type ChatContextItem } from "@/store/chatContextSt
  * (text, tool steps, errors, notes), up to the next user message.
  */
 
-export type ToolRunState = "loading" | "success" | "error";
+/** `stopped`: the call never got a result and its run is over (stopped, or it failed). */
+export type ToolRunState = "loading" | "success" | "error" | "stopped";
 
 export type TurnPart =
   | { kind: "text"; key: string; message: ChatMessage }
   | { kind: "tool"; key: string; toolCall: ChatMessage; toolResult?: ChatMessage; state: ToolRunState }
   | { kind: "error"; key: string; message: ChatMessage }
   /** A conversation summary (agent_type "summarizer"). */
-  | { kind: "summary"; key: string; message: ChatMessage; state: ToolRunState }
+  | { kind: "summary"; key: string; message: ChatMessage; state: Exclude<ToolRunState, "stopped"> }
   /** Any other system message: a short note in Curri's column. */
   | { kind: "note"; key: string; message: ChatMessage }
   /** The context a turn without a user message started with (a summarized chat). */
@@ -37,7 +38,7 @@ export interface Turn {
   creditsUsed: number | null;
   /** The run's duration in seconds, the same way. */
   elapsedTime: number | null;
-  /** The turn wrote Curri's plan (a `write_todo` call). */
+  /** The turn wrote Curri's plan (a `write_todo` call that did not fail). */
   writesPlan: boolean;
 }
 
@@ -49,6 +50,11 @@ export const PLAN_TOOL = "write_todo";
 
 /** `metadata.type` of the note the chat adds when the user stops a run. */
 export const STOPPED_NOTE_TYPE = "stopped_note";
+
+export const STOPPED_NOTE_TEXT = "Stopped. Nothing after the last finished step was kept.";
+
+/** Longer outputs are data (a job description, a CV), not an error message: their text is not searched for error words. */
+const ERROR_TEXT_MAX_LENGTH = 500;
 
 const ERROR_PATTERNS = ["error:", "failed to", "exception:"];
 
@@ -88,21 +94,24 @@ function resultText(toolResult: ChatMessage): string {
 
 /**
  * The state of a tool call: from its result when there is one (an error by
- * its status, an `error` field, or error text), else from the tool state
- * manager, else still running.
+ * its status, an `error` field, or error text in a short output), else from
+ * the tool state manager, else still running while its run goes on.
  */
-export function toolRunState(toolResult: ChatMessage | undefined, toolState?: ToolState): ToolRunState {
-  if (!toolResult) return toolState?.state ?? "loading";
+export function toolRunState(toolResult: ChatMessage | undefined, toolState?: ToolState, running = true): ToolRunState {
+  if (!toolResult) {
+    const state = toolState?.state ?? "loading";
+    return state === "loading" && !running ? "stopped" : state;
+  }
   const text = resultText(toolResult).toLowerCase();
   const hasError =
-    ERROR_PATTERNS.some((pattern) => text.includes(pattern)) ||
+    (text.length <= ERROR_TEXT_MAX_LENGTH && ERROR_PATTERNS.some((pattern) => text.includes(pattern))) ||
     toolResult.metadata?.status === "error" ||
     !!(toolResult.metadata?.tool_output as Record<string, unknown> | undefined)?.error;
   return hasError ? "error" : "success";
 }
 
 /** A summary message's state: pending while it runs, an error by its text. */
-function summaryState(message: ChatMessage): ToolRunState {
+function summaryState(message: ChatMessage): Exclude<ToolRunState, "stopped"> {
   if (message.status === "pending") return "loading";
   const text =
     typeof message.content === "string" ? message.content : String((message.content as Record<string, unknown>)?.error ?? "");
@@ -195,11 +204,16 @@ function contextGroupsOf(messages: ChatMessage[]): ContextGroup[] {
   return Array.from(groups.values());
 }
 
-const highest = (messages: ChatMessage[], read: (message: ChatMessage) => number | null | undefined) => {
+/**
+ * The highest positive value in the messages. Live messages carry `credits_used`
+ * as a Prisma Decimal, which arrives as a string ("0.4612"), so values go through Number().
+ */
+const highest = (messages: ChatMessage[], read: (message: ChatMessage) => unknown) => {
   let best: number | null = null;
   for (const message of messages) {
-    const value = read(message);
-    if (typeof value === "number" && value > 0 && (best === null || value > best)) best = value;
+    const raw = read(message);
+    const value = typeof raw === "number" || typeof raw === "string" ? Number(raw) : NaN;
+    if (Number.isFinite(value) && value > 0 && (best === null || value > best)) best = value;
   }
   return best;
 };
@@ -219,7 +233,18 @@ function segments(messages: ChatMessage[]): ChatMessage[][] {
  * `tool_call_id` across all messages; `route_to` steps and the specialists'
  * messages stay out of the parts.
  */
-export function buildTurns(messages: ChatMessage[], getToolState: (id: string) => ToolState | undefined = () => undefined): Turn[] {
+export interface BuildTurnsOptions {
+  /** Curri still works on the last turn: its calls without a result are running, not stopped. */
+  lastTurnRunning?: boolean;
+  /** The turns the user stopped, by their user message's number (1 for the first): each closes with the Stopped note. */
+  stoppedTurns?: number[];
+}
+
+export function buildTurns(
+  messages: ChatMessage[],
+  getToolState: (id: string) => ToolState | undefined = () => undefined,
+  { lastTurnRunning = true, stoppedTurns = [] }: BuildTurnsOptions = {}
+): Turn[] {
   const visible = messages.filter((message) => !isSpecialistToolMessage(message));
   const resultsById = new Map<string, ChatMessage>();
   for (const message of visible) {
@@ -229,8 +254,12 @@ export function buildTurns(messages: ChatMessage[], getToolState: (id: string) =
     }
   }
 
-  return segments(messages).map((segment, turnIndex) => {
+  const allSegments = segments(messages);
+  let userCount = 0;
+  return allSegments.map((segment, turnIndex) => {
     const user = segment[0].role === "USER" ? segment[0] : null;
+    if (user) userCount++;
+    const running = lastTurnRunning && turnIndex === allSegments.length - 1;
     const parts: TurnPart[] = [];
     let contextEvent: unknown = null;
     const curri = segment.filter((message) => message !== user && !isSpecialistToolMessage(message));
@@ -248,7 +277,7 @@ export function buildTurns(messages: ChatMessage[], getToolState: (id: string) =
         if (isToolCallMessage(message)) {
           const id = toolCallId(message);
           const toolResult = resultsById.get(id);
-          parts.push({ kind: "tool", key: `tool-${id}-${parts.length}`, toolCall: message, toolResult, state: toolRunState(toolResult, getToolState(id)) });
+          parts.push({ kind: "tool", key: `tool-${id}-${parts.length}`, toolCall: message, toolResult, state: toolRunState(toolResult, getToolState(id), running) });
         } else if (isToolResultMessage(message)) {
           // Shown with its call; a result without one (or of a route_to call) shows nothing.
           return;
@@ -269,6 +298,13 @@ export function buildTurns(messages: ChatMessage[], getToolState: (id: string) =
     const carried = user?.metadata?.contextItems;
     const sentContext = Array.isArray(carried) ? contextItemsFrom({ items: carried }) : contextItemsFrom(contextEvent);
     if (!user && sentContext.length > 0) parts.unshift({ kind: "context", key: `context-${turnIndex}`, items: sentContext });
+    if (user && stoppedTurns.includes(userCount)) {
+      parts.push({
+        kind: "note",
+        key: `stopped-${userCount}`,
+        message: { id: `stopped-${userCount}`, role: "SYSTEM", content: STOPPED_NOTE_TEXT, timestamp: "", agent_type: null, metadata: { type: STOPPED_NOTE_TYPE } },
+      });
+    }
 
     return {
       id: segment[0].id || `turn-${turnIndex}`,
@@ -278,7 +314,8 @@ export function buildTurns(messages: ChatMessage[], getToolState: (id: string) =
       contextGroups: contextGroupsOf(segment),
       creditsUsed: highest(segment, (message) => message.credits_used),
       elapsedTime: highest(segment, (message) => message.elapsed_time),
-      writesPlan: parts.some((part) => part.kind === "tool" && toolName(part.toolCall) === PLAN_TOOL),
+      // A failed write left the plan as it was: it does not move the plan here.
+      writesPlan: parts.some((part) => part.kind === "tool" && toolName(part.toolCall) === PLAN_TOOL && part.state !== "error"),
     };
   });
 }

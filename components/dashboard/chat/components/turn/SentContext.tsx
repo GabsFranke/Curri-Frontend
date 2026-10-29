@@ -22,7 +22,7 @@ export default function SentContext({ items }: { items: ChatContextItem[] }) {
     <Box sx={{ mt: 0.625 }}>
       <ButtonBase
         aria-expanded={open}
-        aria-controls={detailsId}
+        aria-controls={open ? detailsId : undefined}
         onClick={() => setOpen(!open)}
         sx={(theme) => ({
           ...theme.typography.caption,

@@ -30,6 +30,12 @@ const renderRow = (props: React.ComponentProps<typeof ToolRow>) =>
   );
 
 describe("toolRowLabel", () => {
+  it("marks a step its run left unfinished as stopped", () => {
+    expect(toolRowLabel(call({ tool_name: "get_profile", user_facing_msg: "Reading your profile..." }), undefined, "stopped")).toBe("Reading your profile (stopped)");
+    renderRow({ toolCall: call({ tool_name: "get_profile", user_facing_msg: "Reading your profile" }), state: "stopped" });
+    expect(screen.getByTestId("tool-row")).toHaveTextContent("Reading your profile (stopped)");
+  });
+
   it("says the step's own words", () => {
     expect(toolRowLabel(call({ tool_name: "get_profile", user_facing_msg: "Reading your profile" }), undefined, "loading")).toBe("Reading your profile");
   });
@@ -79,9 +85,12 @@ describe("ToolRow", () => {
 
     const toggle = screen.getByRole("button", { name: "Reading your profile: show details" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
+    // It points at the details only while they are there.
+    expect(toggle).not.toHaveAttribute("aria-controls");
     fireEvent.click(toggle);
 
     expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(document.getElementById(toggle.getAttribute("aria-controls")!)).toBeInTheDocument();
     expect(screen.getByText("Tool Call")).toBeInTheDocument();
     expect(screen.getByText(/"section": "skills"/)).toBeInTheDocument();
     expect(screen.getByText("Output")).toBeInTheDocument();

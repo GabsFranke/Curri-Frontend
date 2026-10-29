@@ -28,6 +28,8 @@ export function toolNameOf(toolCall: ChatMessage): string {
  * its result), the plan's write or update, else the tool's name in words.
  */
 export function toolRowLabel(toolCall: ChatMessage, toolResult: ChatMessage | undefined, state: ToolRunState): string {
+  // A step its run left unfinished: what it was doing, marked stopped.
+  if (state === "stopped") return `${toolRowLabel(toolCall, toolResult, "loading").replace(/(\.\.\.|…)$/, "")} (stopped)`;
   let userFacing = typeof toolCall.metadata?.user_facing_msg === "string" ? toolCall.metadata.user_facing_msg : undefined;
   const output = toolResult?.metadata?.tool_output;
   if (state === "error" && output && typeof output === "object") {
@@ -126,6 +128,8 @@ export default function ToolRow({ toolCall, toolResult, state }: ToolRowProps) {
       <Spinner />
     ) : state === "success" ? (
       <Check />
+    ) : state === "stopped" ? (
+      <Box component="span" aria-hidden="true" sx={{ flex: "none", width: 13, height: 13, borderRadius: "50%", border: "1.5px dashed", borderColor: "text.secondary" }} />
     ) : (
       <Box
         component="span"
@@ -176,7 +180,7 @@ export default function ToolRow({ toolCall, toolResult, state }: ToolRowProps) {
       {expandable ? (
         <ButtonBase
           aria-expanded={open}
-          aria-controls={detailsId}
+          aria-controls={open ? detailsId : undefined}
           aria-label={`${label}${state === "error" ? " (failed)" : ""}: ${open ? "hide" : "show"} details`}
           onClick={() => setOpen(!open)}
           sx={(theme) => ({
