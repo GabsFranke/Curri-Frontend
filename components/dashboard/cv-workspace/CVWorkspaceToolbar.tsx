@@ -17,6 +17,7 @@ import FavoriteIcon from "@mui/icons-material/Favorite";
 import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
 import CheckIcon from "@mui/icons-material/Check";
 import DownloadIcon from "@mui/icons-material/Download";
+import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import AddToChatButton from "@/components/ui/AddToChatButton";
 import EntityMenu from "@/components/ui/EntityMenu";
 import InlineConfirm from "@/components/ui/InlineConfirm";
@@ -50,6 +51,13 @@ export interface CVWorkspaceToolbarProps {
   onAcceptAll: () => void;
   /** How many of the posting's keywords the CV's text holds; null or absent without a posting's keywords. */
   keywordCoverage?: { matched: number; total: number } | null;
+  /** Curri is writing this CV: its status takes the save status's place. */
+  writing?: boolean;
+  /**
+   * After a run that wrote this CV and ended by itself: Apply and track adds the application
+   * (`onApply`), or, once the CV has one, Tracked in Applications opens them.
+   */
+  applyAndTrack?: { tracked: boolean; busy: boolean; onApply: () => void } | null;
 }
 
 /** The CV canvas toolbar: history, zoom, pages, the save status, then the CV's actions. */
@@ -63,6 +71,8 @@ export default function CVWorkspaceToolbar({
   pendingChanges,
   onAcceptAll,
   keywordCoverage,
+  writing = false,
+  applyAndTrack,
 }: CVWorkspaceToolbarProps) {
   const router = useRouter();
   const cvId = cvData.id;
@@ -198,19 +208,33 @@ export default function CVWorkspaceToolbar({
       >
         {totalPages} {totalPages === 1 ? "page" : "pages"}
       </Typography>
-      <Typography role="status" variant="caption" color="text.secondary" sx={{ px: 0.75, whiteSpace: "nowrap" }}>
-        {saveStatus === "saving" && "Saving..."}
-        {saveStatus === "saved" && "Saved"}
-        {saveStatus === "failed" && "Not saved"}
-        {saveStatus === "paused" && "Saves when Curri finishes"}
-        {saveStatus === "conflict" && "Changed elsewhere"}
+      <Typography
+        role="status"
+        variant="caption"
+        color="text.secondary"
+        sx={{ px: 0.75, whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 0.75 }}
+      >
+        {writing ? (
+          <>
+            <CircularProgress size={11} thickness={5} color="inherit" aria-hidden />
+            Curri is writing
+          </>
+        ) : (
+          <>
+            {saveStatus === "saving" && "Saving..."}
+            {saveStatus === "saved" && "Saved"}
+            {saveStatus === "failed" && "Not saved"}
+            {saveStatus === "paused" && "Saves when Curri finishes"}
+            {saveStatus === "conflict" && "Changed elsewhere"}
+          </>
+        )}
       </Typography>
-      {saveStatus === "failed" && (
+      {!writing && saveStatus === "failed" && (
         <Button size="small" color="inherit" onClick={onRetrySave}>
           Retry
         </Button>
       )}
-      {saveStatus === "conflict" && (
+      {!writing && saveStatus === "conflict" && (
         <Tooltip
           title="This CV was saved from another tab or device. Reload it to keep working; changes made here since then are dropped."
           describeChild
@@ -282,6 +306,29 @@ export default function CVWorkspaceToolbar({
           </IconButton>
         </span>
       </Tooltip>
+      {applyAndTrack &&
+        (applyAndTrack.tracked ? (
+          <Button size="small" variant="outlined" onClick={() => router.push(applicationsPath(cvId))}>
+            Tracked in Applications
+          </Button>
+        ) : (
+          <Tooltip
+            title="Download it, then apply on the company site. Curri adds the application to your board."
+            describeChild
+          >
+            <Button
+              size="small"
+              variant="outlined"
+              onClick={applyAndTrack.onApply}
+              disabled={applyAndTrack.busy}
+              endIcon={
+                applyAndTrack.busy ? <CircularProgress size={14} color="inherit" /> : <OpenInNewIcon fontSize="small" />
+              }
+            >
+              Apply and track
+            </Button>
+          </Tooltip>
+        ))}
       <Button
         size="small"
         variant="contained"
