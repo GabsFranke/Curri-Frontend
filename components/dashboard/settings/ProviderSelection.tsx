@@ -4,8 +4,6 @@ import React from "react";
 import {
   Box,
   Typography,
-  ToggleButton,
-  ToggleButtonGroup,
   CircularProgress,
   Alert,
 } from "@mui/material";
@@ -50,62 +48,16 @@ const softLabelSx = (color: "primary" | "success" | "info" | "warning" | "error"
   whiteSpace: "nowrap",
 });
 
+/**
+ * Every fast and quality model, to choose one of each. It sits under
+ * ModelChoice, which holds the default mode and saves the default models.
+ */
 const ProviderSelection: React.FC = () => {
-  const {
-    fastModelId,
-    qualityModelId,
-    setFastModel,
-    setQualityModel,
-    modelGroup,
-    setModelGroup,
-  } = useUserSettingsStore();
+  const { fastModelId, qualityModelId, setFastModel, setQualityModel } = useUserSettingsStore();
 
-  const {
-    models,
-    isLoading,
-    error,
-    getFastModels,
-    getQualityModels,
-    getDefaultFastModel,
-    getDefaultQualityModel,
-  } = useModelConfig();
+  const { models, isLoading, error, getFastModels, getQualityModels } = useModelConfig();
   const fastModels = getFastModels();
   const qualityModels = getQualityModels();
-
-  // Auto-select default models if none selected
-  React.useEffect(() => {
-    if (!isLoading && models.length > 0) {
-      // Set default fast model if not already set or if current selection is invalid
-      if (!fastModelId || !fastModels.find((m) => m.id === fastModelId)) {
-        const defaultFast = getDefaultFastModel() || fastModels[0];
-        if (defaultFast) {
-          setFastModel(defaultFast.id);
-        }
-      }
-
-      // Set default quality model if not already set or if current selection is invalid
-      if (
-        !qualityModelId ||
-        !qualityModels.find((m) => m.id === qualityModelId)
-      ) {
-        const defaultQuality = getDefaultQualityModel() || qualityModels[0];
-        if (defaultQuality) {
-          setQualityModel(defaultQuality.id);
-        }
-      }
-    }
-  }, [
-    isLoading,
-    models,
-    fastModelId,
-    qualityModelId,
-    fastModels,
-    qualityModels,
-    getDefaultFastModel,
-    getDefaultQualityModel,
-    setFastModel,
-    setQualityModel,
-  ]);
 
   if (isLoading) {
     return (
@@ -209,49 +161,6 @@ const ProviderSelection: React.FC = () => {
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-      {/* Model Type Toggle */}
-      <Box
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: 2,
-        }}
-      >
-        <Box sx={{ minWidth: 0 }}>
-          <Typography variant="body2" sx={{ fontWeight: 600 }}>
-            Default model type
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Choose whether to prioritize speed or quality by default
-          </Typography>
-        </Box>
-        <ToggleButtonGroup
-          value={modelGroup}
-          exclusive
-          size="small"
-          onChange={(_e, value) => value && setModelGroup(value)}
-          aria-label="model preference"
-          sx={{
-            "& .MuiToggleButton-root": { gap: 0.75, px: 1.75 },
-            "& .MuiToggleButton-root.Mui-selected, & .MuiToggleButton-root.Mui-selected:hover": {
-              bgcolor: "primary.soft",
-              color: "text.primary",
-            },
-          }}
-        >
-          <ToggleButton value="fast" aria-label="fast model">
-            <FlashOnIcon fontSize="small" />
-            Fast
-          </ToggleButton>
-          <ToggleButton value="quality" aria-label="quality model">
-            <PsychologyIcon fontSize="small" />
-            Quality
-          </ToggleButton>
-        </ToggleButtonGroup>
-      </Box>
-
       {/* Fast Models Section */}
       <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
         <Box>
