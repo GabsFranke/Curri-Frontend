@@ -8,6 +8,13 @@ export const PAGE_GAP_PX = 60;
 /** One pulse of the skeleton that stands for a section Curri has not written yet (a loop, not a transition). */
 export const SKELETON_PULSE_MS = 1400;
 
+/**
+ * What Curri just wrote fading in, and a new line's keyword sweeping in once it settles.
+ * `public/iframe-controller.js` times the same motions with the same values (REVEAL_MS, SWEEP_MS).
+ */
+export const REVEAL_MS = 500;
+export const KEYWORD_SWEEP_MS = 600;
+
 /** What the page's sheets and overlays take from the app's theme. */
 export interface PageTheme {
   paper: DesignTokens["paper"];
@@ -540,11 +547,15 @@ export class StyleGenerator {
       }
 
       /* While Curri writes: the sections still to come, then each section as it arrives */
-      .curri-skeleton {
+      .curri-skeleton,
+      .curri-skeleton-ghost {
         height: 140px;
         margin-top: 20px;
         border-radius: 4px;
         background: repeating-linear-gradient(to bottom, var(--curri-skeleton) 0 11px, transparent 11px 20px);
+      }
+
+      .curri-skeleton {
         animation: curri-shimmer ${SKELETON_PULSE_MS}ms ease-in-out infinite;
       }
 
@@ -556,13 +567,46 @@ export class StyleGenerator {
         50% { opacity: 0.45; }
       }
 
+      /* Moved down under new text: it fades in there (the controller sets both delays) */
+      .curri-skeleton.curri-skeleton-in {
+        animation: curri-skeleton-in ${REVEAL_MS}ms var(--curri-ease) both,
+          curri-shimmer ${SKELETON_PULSE_MS}ms ease-in-out infinite;
+      }
+
+      @keyframes curri-skeleton-in {
+        from { filter: opacity(0); }
+      }
+
+      /* Where the new text appears, the skeleton that stood there fades out over it */
+      .curri-skeleton-ghost {
+        position: absolute;
+        z-index: 1;
+        margin: 0;
+        pointer-events: none;
+        animation: curri-ghost-out ${REVEAL_MS}ms var(--curri-ease) forwards;
+      }
+
+      @keyframes curri-ghost-out {
+        to { opacity: 0; }
+      }
+
+      /* What Curri just wrote: each block fades in with a slight rise and a blur clearing,
+         and its lines rise and clear one after another (the controller sets each delay);
+         the block alone fades, so the separators between its lines come in with them */
       .curri-reveal {
-        animation: curri-reveal var(--curri-slow) var(--curri-ease);
+        animation: curri-reveal ${REVEAL_MS}ms var(--curri-ease) both;
       }
 
       @keyframes curri-reveal {
-        from { opacity: 0; filter: blur(5px); transform: translateY(3px); }
-        to { opacity: 1; filter: none; transform: none; }
+        from { opacity: 0; filter: blur(6px); transform: translateY(6px); }
+      }
+
+      .curri-reveal-line {
+        animation: curri-reveal-line ${REVEAL_MS}ms var(--curri-ease) both;
+      }
+
+      @keyframes curri-reveal-line {
+        from { filter: blur(4px); transform: translateY(5px); }
       }
 
       mark.curri-kw {
@@ -570,21 +614,28 @@ export class StyleGenerator {
         background-color: transparent;
         background-image: linear-gradient(var(--curri-mark), var(--curri-mark));
         background-repeat: no-repeat;
-        background-size: 0% 100%;
+        background-size: 100% 100%;
         border-radius: 2px;
-        transition: background-size var(--curri-slow) var(--curri-ease);
       }
 
-      mark.curri-kw.curri-hit {
-        background-size: 100% 100%;
+      /* A keyword in a new line sweeps in once its line has settled */
+      mark.curri-kw.curri-sweep {
+        animation: curri-sweep ${KEYWORD_SWEEP_MS}ms var(--curri-ease) both;
+      }
+
+      @keyframes curri-sweep {
+        from { background-size: 0% 100%; }
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .editable-content, del.curri-del, ins.curri-ins, .curri-review, .curri-review button, mark.curri-kw {
+        .editable-content, del.curri-del, ins.curri-ins, .curri-review, .curri-review button {
           transition: none !important;
         }
-        .curri-skeleton, .curri-reveal {
+        .curri-skeleton, .curri-reveal, .curri-reveal-line, mark.curri-kw.curri-sweep {
           animation: none !important;
+        }
+        .curri-skeleton-ghost {
+          display: none;
         }
       }
     `;

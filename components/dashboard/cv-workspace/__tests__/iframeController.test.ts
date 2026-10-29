@@ -443,32 +443,181 @@ describe("while Curri writes the CV", () => {
     expect(document.body.classList.contains("curri-writing")).toBe(false);
   });
 
-  it("each section Curri writes fades in, and its keywords sweep in", () => {
-    jest.useFakeTimers();
-    try {
-      page(CV(SECTION("summary", "Frontend developer")));
-      send("WRITING", { active: true, keywords: ["React", "TypeScript"] });
+  describe("what Curri just wrote fades in", () => {
+    const reveals = (element: Element) => element.classList.contains("curri-reveal");
+    const lineDelays = (element: Element) =>
+      [...element.querySelectorAll<HTMLElement>(".curri-reveal-line")].map((item) => item.style.animationDelay);
+    const ENTRY = (index: number, position: string) =>
+      `<div class="item"><p data-path="experience.${index}.position">${position}</p>` +
+      `<p data-path="experience.${index}.company">Company ${index}</p></div>`;
+    const EXPERIENCE = (...positions: string[]) =>
+      CV(
+        '<section class="cv-section"><h2 data-path="section_metadata.experience.title">Experience</h2>' +
+          positions.map((position, index) => ENTRY(index, position)).join("") +
+          "</section>"
+      );
+    /** The page's animationend for one of its motions. */
+    const motionEnds = (element: Element, animationName: string) => {
+      const event = new Event("animationend", { bubbles: true });
+      Object.defineProperty(event, "animationName", { value: animationName });
+      element.dispatchEvent(event);
+    };
 
-      page(CV(SECTION("summary", "Frontend developer") + SECTION("experience", "Built React and TypeScript apps")));
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    it("a new section fades in as one block, its lines one after another; the section already there stays still", () => {
+      page(CV(SECTION("summary", "Frontend developer")));
+      send("WRITING", { active: true, keywords: [] });
+
+      page(CV(SECTION("summary", "Frontend developer") + SECTION("experience", "Built apps")));
 
       const [summary, experience] = document.querySelectorAll("section");
-      expect(summary.classList.contains("curri-reveal")).toBe(false);
-      expect(experience.classList.contains("curri-reveal")).toBe(true);
-      const marks = [...experience.querySelectorAll("mark.curri-kw")];
+      expect(reveals(summary)).toBe(false);
+      expect(lineDelays(summary)).toEqual([]);
+      expect(reveals(experience)).toBe(true);
+      expect((experience as HTMLElement).style.animationDelay).toBe("0ms");
+      expect(lineDelays(experience)).toEqual(["0ms", "45ms"]);
+    });
+
+    it("a later update picks each motion up where it was, and what has settled never plays again", () => {
+      page(CV(SECTION("summary", "Frontend developer")));
+      send("WRITING", { active: true, keywords: [] });
+      page(CV(SECTION("summary", "Frontend developer") + SECTION("experience", "Built apps")));
+
+      jest.advanceTimersByTime(200);
+      page(CV(SECTION("summary", "Frontend developer") + SECTION("experience", "Built apps") + SECTION("education", "BSc")));
+      const [, experience, education] = document.querySelectorAll("section");
+      expect(reveals(experience)).toBe(true);
+      expect((experience as HTMLElement).style.animationDelay).toBe("-200ms");
+      expect(lineDelays(experience)).toEqual(["-200ms", "-155ms"]);
+      expect(reveals(education)).toBe(true);
+      expect((education as HTMLElement).style.animationDelay).toBe("0ms");
+
+      jest.advanceTimersByTime(2000);
+      page(
+        CV(
+          SECTION("summary", "Frontend developer") +
+            SECTION("experience", "Built apps") +
+            SECTION("education", "BSc") +
+            SECTION("skills", "React")
+        )
+      );
+      const later = document.querySelectorAll("section");
+      expect(reveals(later[1])).toBe(false);
+      expect(reveals(later[2])).toBe(false);
+      expect(document.querySelectorAll(".curri-reveal-line")).toHaveLength(2);
+      expect(reveals(later[3])).toBe(true);
+    });
+
+    it("a new entry in a section already there fades in alone", () => {
+      page(EXPERIENCE("Engineer"));
+      send("WRITING", { active: true, keywords: [] });
+
+      page(EXPERIENCE("Engineer", "Lead"));
+
+      const [first, second] = document.querySelectorAll(".item");
+      expect(reveals(document.querySelector("section")!)).toBe(false);
+      expect(reveals(line("section_metadata.experience.title"))).toBe(false);
+      expect(reveals(first)).toBe(false);
+      expect(lineDelays(first)).toEqual([]);
+      expect(reveals(second)).toBe(true);
+      expect(lineDelays(second)).toEqual(["0ms", "45ms"]);
+    });
+
+    it("a new line's keywords sweep in once it settles; the marks already there are drawn at once", () => {
+      page(CV(SECTION("summary", "React developer")));
+      send("WRITING", { active: true, keywords: ["React", "TypeScript"] });
+
+      page(CV(SECTION("summary", "React developer") + SECTION("experience", "Built React and TypeScript apps")));
+
+      const summaryMark = document.querySelector<HTMLElement>('[data-path="summary"] mark.curri-kw')!;
+      expect(summaryMark.textContent).toBe("React");
+      expect(summaryMark.classList.contains("curri-sweep")).toBe(false);
+      const marks = [...line("experience").querySelectorAll<HTMLElement>("mark.curri-kw")];
       expect(marks.map((mark) => mark.textContent)).toEqual(["React", "TypeScript"]);
-      expect(marks.every((mark) => !mark.classList.contains("curri-hit"))).toBe(true);
-      jest.advanceTimersByTime(60);
-      expect(marks.every((mark) => mark.classList.contains("curri-hit"))).toBe(true);
+      // The line starts 45ms in and settles 500ms later.
+      expect(marks.map((mark) => [mark.classList.contains("curri-sweep"), mark.style.animationDelay])).toEqual([
+        [true, "545ms"],
+        [true, "545ms"],
+      ]);
       expect(line("experience").textContent).toBe("Built React and TypeScript apps");
 
-      // The marks stay, without the sweep, on the next update.
+      // Once Curri finishes, the marks stay without the sweep.
       send("WRITING", { active: false, keywords: ["React"] });
-      page(CV(SECTION("summary", "React developer")));
-      expect(document.querySelector("section")!.classList.contains("curri-reveal")).toBe(false);
-      expect(document.querySelector("mark.curri-kw.curri-hit")!.textContent).toBe("React");
-    } finally {
-      jest.useRealTimers();
-    }
+      page(CV(SECTION("summary", "React developer") + SECTION("experience", "Built React apps")));
+      expect(document.querySelectorAll(".curri-reveal, .curri-reveal-line, mark.curri-sweep")).toHaveLength(0);
+      expect(document.querySelectorAll("mark.curri-kw")).toHaveLength(2);
+    });
+
+    it("a motion that ends leaves its element as it was, whatever ends inside it", () => {
+      page(CV(SECTION("summary", "Frontend developer")));
+      send("WRITING", { active: true, keywords: [] });
+      page(CV(SECTION("summary", "Frontend developer") + SECTION("experience", "Built apps")));
+      const experience = document.querySelectorAll<HTMLElement>("section")[1];
+
+      motionEnds(line("experience"), "curri-reveal-line");
+      expect(line("experience").classList.contains("curri-reveal-line")).toBe(false);
+      expect(line("experience").style.animationDelay).toBe("");
+      expect(reveals(experience)).toBe(true);
+
+      motionEnds(experience, "curri-reveal");
+      expect(reveals(experience)).toBe(false);
+      expect(experience.style.animationDelay).toBe("");
+    });
+
+    it("the skeleton where the text appears fades out over it, and fades in again where it moved to", () => {
+      document.body.innerHTML = '<div class="a4-page"><div class="a4-content"><div id="cv-content"></div></div></div>';
+      const ghosts = () => document.querySelectorAll(".a4-page > .curri-skeleton-ghost");
+      page(CV(SECTION("summary", "Frontend developer")));
+      send("WRITING", { active: true, keywords: [] });
+      expect(document.querySelectorAll(".curri-skeleton-in")).toHaveLength(0);
+
+      page(CV(SECTION("summary", "Frontend developer") + SECTION("experience", "Built apps")));
+      expect(ghosts()).toHaveLength(2);
+      expect(
+        [...document.querySelectorAll<HTMLElement>(".curri-skeleton")].map((block) => [
+          block.classList.contains("curri-skeleton-in"),
+          block.style.animationDelay,
+        ])
+      ).toEqual([
+        [true, "0ms, 0ms"],
+        [true, "0ms, 0ms"],
+      ]);
+
+      // The same content again: nothing new, so no new fade; the moved skeleton keeps fading in.
+      jest.advanceTimersByTime(100);
+      page(CV(SECTION("summary", "Frontend developer") + SECTION("experience", "Built apps")));
+      expect(ghosts()).toHaveLength(2);
+      expect(document.querySelector<HTMLElement>(".curri-skeleton")!.style.animationDelay).toBe("-100ms, 0ms");
+
+      motionEnds(ghosts()[0], "curri-ghost-out");
+      expect(ghosts()).toHaveLength(1);
+      send("WRITING", { active: false, keywords: [] });
+      expect(ghosts()).toHaveLength(0);
+    });
+
+    it("under reduced motion nothing moves: the text and its marks are there at once", () => {
+      Object.defineProperty(window, "matchMedia", {
+        configurable: true,
+        value: (query: string) => ({ matches: query === "(prefers-reduced-motion: reduce)" }),
+      });
+      try {
+        document.body.innerHTML = '<div class="a4-page"><div class="a4-content"><div id="cv-content"></div></div></div>';
+        page(CV(SECTION("summary", "Frontend developer")));
+        send("WRITING", { active: true, keywords: ["React"] });
+
+        page(CV(SECTION("summary", "Frontend developer") + SECTION("experience", "Built React apps")));
+
+        expect(document.querySelectorAll(".curri-reveal, .curri-reveal-line, .curri-skeleton-in")).toHaveLength(0);
+        expect(document.querySelectorAll(".curri-skeleton-ghost")).toHaveLength(0);
+        const mark = document.querySelector("mark.curri-kw")!;
+        expect(mark.textContent).toBe("React");
+        expect(mark.classList.contains("curri-sweep")).toBe(false);
+      } finally {
+        delete (window as unknown as { matchMedia?: unknown }).matchMedia;
+      }
+    });
   });
 });
 
