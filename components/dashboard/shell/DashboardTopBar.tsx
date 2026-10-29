@@ -89,11 +89,12 @@ function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
               component="li"
               key={index}
               aria-current={last ? "page" : undefined}
-              // A menu crumb ellipsizes its own label, so its focus ring is not clipped here.
+              // A menu crumb ellipsizes its own label, so its focus ring is not clipped here. Only
+              // the last crumb gives up width: the section's name stays whole.
               sx={
                 menu
                   ? { minWidth: 0, display: "flex", alignItems: "center" }
-                  : { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }
+                  : { minWidth: 0, flexShrink: last ? 1 : 0, overflow: "hidden", textOverflow: "ellipsis" }
               }
             >
               {index > 0 && (

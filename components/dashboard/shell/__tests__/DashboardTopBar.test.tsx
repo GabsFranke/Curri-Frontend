@@ -72,6 +72,8 @@ describe("DashboardTopBar", () => {
     const crumb = (await screen.findByRole("button", { name: "Frontend Developer" })).closest("li") as HTMLElement;
     expect(getComputedStyle(crumb).overflow).not.toBe("hidden");
     expect(getComputedStyle(within(crumb).getByText("Frontend Developer")).overflow).toBe("hidden");
+    // The section's crumb keeps its width; the CV's name is the one ellipsized.
+    expect(getComputedStyle(screen.getByRole("link", { name: "CVs" }).closest("li") as HTMLElement).flexShrink).toBe("0");
   });
 
   it("makes the CVs gallery's crumb a menu of the open CVs while any is open", async () => {
