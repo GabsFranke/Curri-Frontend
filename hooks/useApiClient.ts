@@ -104,6 +104,7 @@ export const useApiClient = () => {
         customization: {
           style_overrides?: Record<string, unknown>;
           section_visibility?: Record<string, boolean>;
+          section_order?: string[];
           template_id?: string;
         }
       ) => callApiWrapper(apiClient.updateCvCustomization, cvId, customization),

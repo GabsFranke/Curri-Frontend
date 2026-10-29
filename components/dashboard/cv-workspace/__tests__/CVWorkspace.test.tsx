@@ -66,6 +66,7 @@ jest.mock("@/hooks/useApiClient", () => ({
 jest.mock("@/hooks/useActiveModel", () => ({ useActiveModel: () => ({ provider: "openai" }) }));
 jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: mockShowSnackbar }) }));
 jest.mock("@/hooks/useTemplates", () => ({ useTemplates: () => ({ templates: [] }) }));
+jest.mock("@/hooks/useComposedTemplate", () => ({ useComposedTemplate: () => ({ composedTemplate: null }) }));
 jest.mock("@/components/dashboard/editor/controls", () => ({
   DynamicStyleControl: ({ config }: { config: { label?: string } }) => <div data-testid="style-control">{config.label}</div>,
 }));
@@ -141,7 +142,7 @@ describe("CVWorkspace", () => {
     expect(screen.getByText("All variables")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: "Outline" }));
-    fireEvent.click(screen.getByRole("switch", { name: "Show Professional Summary" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show Summary" }));
     expect(doc().section_visibility).toEqual(expect.objectContaining({ summary: false }));
   });
 

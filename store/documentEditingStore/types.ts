@@ -202,6 +202,7 @@ export type UpdateCvCustomizationPayload = {
   template_id?: string;
   style_overrides?: Partial<StyleVariables>;
   section_visibility?: CVSectionVisibility;
+  section_order?: string[];
 };
 
 /**

@@ -122,6 +122,7 @@ export const updateCvCustomization = (
   customization: {
     style_overrides?: Record<string, unknown>;
     section_visibility?: Record<string, boolean>;
+    section_order?: string[];
     template_id?: string;
   }
 ) => axiosInstance.put(`/api/v1/cvs/${cvId}/customization`, customization);

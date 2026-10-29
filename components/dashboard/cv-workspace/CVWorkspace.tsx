@@ -26,7 +26,6 @@ import type { CVPreviewDomainActions } from "@/store/cvPreview/types";
 import { useCvSuggestionStore } from "@/store/cvSuggestionStore";
 import { useChatContextStore } from "@/store/chatContextStore";
 import { useUiStore } from "@/store/uiStore";
-import type { CVSectionVisibility } from "@/types/style.types";
 import CVWorkspaceToolbar from "./CVWorkspaceToolbar";
 import JobTab from "./JobTab";
 import DesignTab from "./DesignTab";
@@ -453,13 +452,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
             <Inspector tabs={TABS} value={tab} onChange={setTab} label="CV inspector">
               {cv && tab === "job" && <JobTab cv={cv} />}
               {cv && tab === "design" && <DesignTab cv={cv} onChange={updateCv} onSave={() => saveDocument(false)} />}
-              {cv && tab === "outline" && (
-                <OutlineTab
-                  visibility={cv.section_visibility}
-                  content={cv.preview_content}
-                  onChange={(visibility: CVSectionVisibility) => updateCv({ section_visibility: visibility })}
-                />
-              )}
+              {cv && tab === "outline" && <OutlineTab cv={cv} onChange={updateCv} />}
             </Inspector>
           }
           toolbar={cvData ? <CVWorkspaceToolbar cvData={cvData} onEditModeCancel={(id) => setEditMode(id, false)} /> : null}

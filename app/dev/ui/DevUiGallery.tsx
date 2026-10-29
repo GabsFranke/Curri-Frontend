@@ -23,8 +23,11 @@ import MatchRing from "@/components/ui/MatchRing";
 import PageHeader from "@/components/ui/PageHeader";
 import RequirementChip, { type RequirementStatus } from "@/components/ui/RequirementChip";
 import SettingsSection, { SettingRow } from "@/components/ui/SettingsSection";
+import SliderRow from "@/components/ui/SliderRow";
 import StatusDot, { type EntityStatus } from "@/components/ui/StatusDot";
 import Suggestion from "@/components/ui/Suggestion";
+import SwatchPicker from "@/components/ui/SwatchPicker";
+import SwitchRow from "@/components/ui/SwitchRow";
 import Toolbar from "@/components/ui/Toolbar";
 import CollectionLayout from "@/components/ui/patterns/CollectionLayout";
 import DocumentLayout from "@/components/ui/patterns/DocumentLayout";
@@ -148,6 +151,32 @@ function CvCard({ cv, selected, onSelectedChange }: { cv: SampleCv; selected?: b
       }
       tags={cv.tags}
     />
+  );
+}
+
+/** The controls of an inspector group: a slider with its value, swatches and a switch. */
+function ControlRowsSample() {
+  const [size, setSize] = useState(11);
+  const [accent, setAccent] = useState("#1f3a5f");
+  const [breaks, setBreaks] = useState(false);
+  return (
+    <Box sx={{ maxWidth: 320 }}>
+      <InspectorGroup title="Typography and colors" count={3} defaultOpen>
+        <SliderRow label="Body size" value={size} min={8} max={14} step={0.5} unit="pt" onChange={setSize} />
+        <SwatchPicker
+          label="Accent"
+          swatches={[
+            { value: "#5d6775", name: "Slate" },
+            { value: "#1f3a5f", name: "Navy" },
+            { value: "#0f6e6e", name: "Teal" },
+            { value: "#9b1c1c", name: "Crimson" },
+          ]}
+          value={accent}
+          onChange={setAccent}
+        />
+        <SwitchRow label="Let entries break across pages" checked={breaks} onChange={setBreaks} />
+      </InspectorGroup>
+    </Box>
   );
 }
 
@@ -370,6 +399,10 @@ export default function DevUiGallery() {
 
       <Section title="SettingsSection, SettingRow, InlineConfirm">
         <SettingsSample />
+      </Section>
+
+      <Section title="SliderRow, SwatchPicker, SwitchRow">
+        <ControlRowsSample />
       </Section>
 
       <Section title="Public site: PublicSection, SectionHead, DisplayTitle, Eyebrow, Lede, FaqList, CtaBand, Logo">

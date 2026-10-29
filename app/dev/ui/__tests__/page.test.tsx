@@ -33,7 +33,7 @@ describe("DevUiGallery", () => {
     );
 
     expect(screen.getByRole("heading", { level: 1, name: "Curri UI" })).toBeInTheDocument();
-    for (const section of ["Tokens", "PageHeader", "Toolbar", "EmptyState", "SettingsSection, SettingRow, InlineConfirm", "CollectionLayout", "WorkspaceLayout and Inspector", "DocumentLayout", "FlowLayout"]) {
+    for (const section of ["Tokens", "PageHeader", "Toolbar", "EmptyState", "SettingsSection, SettingRow, InlineConfirm", "SliderRow, SwatchPicker, SwitchRow", "CollectionLayout", "WorkspaceLayout and Inspector", "DocumentLayout", "FlowLayout"]) {
       expect(screen.getByRole("heading", { name: section })).toBeInTheDocument();
     }
     expect(screen.getAllByRole("img", { name: "86% Strong match" }).length).toBeGreaterThan(0);
@@ -48,6 +48,10 @@ describe("DevUiGallery", () => {
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Frontend Developer" }));
     expect(screen.getByRole("region", { name: "Bulk actions" })).toHaveTextContent("1 selected");
+
+    fireEvent.click(screen.getByRole("radio", { name: "Teal" }));
+    expect(screen.getByRole("radio", { name: "Teal" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("slider", { name: "Body size" })).toHaveAttribute("aria-valuetext", "11 pt");
 
     fireEvent.click(screen.getByRole("button", { name: "Delete my account" }));
     expect(screen.getByRole("group", { name: "Delete account" })).toBeInTheDocument();

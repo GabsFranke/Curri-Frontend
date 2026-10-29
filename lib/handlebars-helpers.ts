@@ -206,6 +206,24 @@ export const registerHandlebarsHelpers = async (
     }
   );
 
+  // A run of sections in a template column, in the CV's section_order: the
+  // listed sections first, in that order, then the others in the template's
+  // order. Each item names the inline partial the backend's template
+  // composition made for that section.
+  Handlebars.registerHelper("ordered_sections", (...args: unknown[]) => {
+    const [keys, options] = args as [string, { data?: { root?: { section_order?: unknown } } }];
+    const run = String(keys).split(",");
+    const root = options?.data?.root;
+    const order = Array.isArray(root?.section_order) ? (root.section_order as unknown[]) : [];
+    const listed = order.filter(
+      (key, index): key is string => typeof key === "string" && run.includes(key) && order.indexOf(key) === index
+    );
+    return [...listed, ...run.filter((key) => !listed.includes(key))].map((key) => ({
+      key,
+      partial: `cv_section_${key}`,
+    }));
+  });
+
   Handlebars.registerHelper(
     "findByProperty",
     function (

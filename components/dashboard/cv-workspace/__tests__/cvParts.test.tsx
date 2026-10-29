@@ -2,7 +2,6 @@ import React from "react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
-import OutlineTab from "../OutlineTab";
 import JobTab from "../JobTab";
 import LineToolbar from "../LineToolbar";
 import SuggestedChanges, { changeLabel } from "../SuggestedChanges";
@@ -92,17 +91,6 @@ describe("cvSuggestionStore", () => {
 
     prune("cv-1", { summary: "S2", list: ["B"] });
     expect(changes()).toEqual([{ path: "summary", before: "S", after: "S2" }]);
-  });
-});
-
-describe("OutlineTab", () => {
-  it("hides a section with its switch and keeps required sections on", () => {
-    const onChange = jest.fn();
-    renderUi(<OutlineTab visibility={{ summary: true }} content={{ experience: [{}, {}] }} onChange={onChange} />);
-
-    fireEvent.click(screen.getByRole("switch", { name: "Show Professional Summary" }));
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ summary: false, experience: true }));
-    expect(screen.getByRole("switch", { name: "Work Experience is always shown" })).toBeDisabled();
   });
 });
 

@@ -582,6 +582,7 @@ export class TemplateRenderer {
         ...(cvContent.preview_content || {}),
         section_metadata: cvContent.section_metadata,
         section_visibility: cvContent.section_visibility,
+        section_order: cvContent.section_order,
       },
     };
   }
