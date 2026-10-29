@@ -94,14 +94,16 @@ export const createItem = async <T = unknown>(
   canonicalId?: string
 ): Promise<ProfileItem<T>> => {
   const backendSectionType = toBackendSectionType(sectionType);
-  const endpoint = createdBy === 'AGENT' || canonicalId
+  const isDraft = createdBy === 'AGENT' || Boolean(canonicalId);
+  const endpoint = isDraft
     ? `/api/v1/profile/${backendSectionType}/draft`
     : `/api/v1/profile/${backendSectionType}`;
   
+  // The item endpoint's body (CreateItemDto) takes no creator: the backend rejects unknown properties.
   const response = await axiosInstance.post(endpoint, {
     sectionType: backendSectionType,
     data,
-    createdBy,
+    ...(isDraft && { createdBy }),
     ...(canonicalId && { canonicalId }),
   });
   
@@ -190,7 +192,7 @@ export const resolveConflict = async <T = unknown>(
   chosenVersionId: string
 ): Promise<ProfileItem<T>> => {
   const response = await axiosInstance.post(`/api/v1/profile/conflicts/${canonicalId}/resolve`, {
-    chosen_version_id: chosenVersionId,
+    chosenVersionId,
   });
   
   return response.data;

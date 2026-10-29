@@ -12,6 +12,9 @@ import {
   getConflicts,
   createItem,
   updateDraft,
+  updateActiveItem,
+  deleteItem,
+  getBulkVersionHistory,
   deleteDraft,
   promoteDraft,
   revertToVersion,
@@ -152,10 +155,10 @@ describe('Version API Client', () => {
 
       const result = await createItem('experience', mockData, 'USER');
 
+      // CreateItemDto has no createdBy, and the backend rejects properties its DTO does not declare.
       expect(axiosInstance.post).toHaveBeenCalledWith('/api/v1/profile/EXPERIENCE', {
         sectionType: 'EXPERIENCE',
         data: mockData,
-        createdBy: 'USER',
       });
       expect(result).toEqual(mockResponse.data);
     });
@@ -268,10 +271,61 @@ describe('Version API Client', () => {
 
       const result = await resolveConflict('experience-123', 'version-2');
 
+      // ResolveConflictDto's field is chosenVersionId; any other name is rejected.
       expect(axiosInstance.post).toHaveBeenCalledWith('/api/v1/profile/conflicts/experience-123/resolve', {
-        chosen_version_id: 'version-2',
+        chosenVersionId: 'version-2',
       });
       expect(result).toEqual(mockResponse.data);
+    });
+  });
+
+  describe('request shapes the profile page sends', () => {
+    it('creates a draft of an existing item with its canonical ID and creator', async () => {
+      (axiosInstance.post as jest.Mock).mockResolvedValue({ data: {} });
+
+      await createItem('EXPERIENCE', { job_title: 'Dev' }, 'USER', 'experience-1');
+
+      expect(axiosInstance.post).toHaveBeenCalledWith('/api/v1/profile/EXPERIENCE/draft', {
+        sectionType: 'EXPERIENCE',
+        data: { job_title: 'Dev' },
+        createdBy: 'USER',
+        canonicalId: 'experience-1',
+      });
+    });
+
+    it('saves an active item as a new version with only its data', async () => {
+      (axiosInstance.put as jest.Mock).mockResolvedValue({ data: {} });
+
+      await updateActiveItem('ABOUT_ME', 'about_me-1', { name: 'Maya' });
+
+      expect(axiosInstance.put).toHaveBeenCalledWith('/api/v1/profile/ABOUT_ME/about_me-1', { data: { name: 'Maya' } });
+    });
+
+    it("updates a draft with user_edited, the name UpdateDraftVersionDto declares", async () => {
+      (axiosInstance.put as jest.Mock).mockResolvedValue({ data: {} });
+
+      await updateDraft('version-3', { job_title: 'Dev' }, true);
+
+      expect(axiosInstance.put).toHaveBeenCalledWith('/api/v1/profile/versions/version-3', {
+        data: { job_title: 'Dev' },
+        user_edited: true,
+      });
+    });
+
+    it('deletes an item by section and canonical ID', async () => {
+      (axiosInstance.delete as jest.Mock).mockResolvedValue({});
+
+      await deleteItem('experience', 'experience-1');
+
+      expect(axiosInstance.delete).toHaveBeenCalledWith('/api/v1/profile/EXPERIENCE/experience-1');
+    });
+
+    it('asks for several histories at once by canonical ID', async () => {
+      (axiosInstance.post as jest.Mock).mockResolvedValue({ data: {} });
+
+      await getBulkVersionHistory(['experience-1', 'experience-2']);
+
+      expect(axiosInstance.post).toHaveBeenCalledWith('/api/v1/profile/versions/bulk', { canonicalIds: ['experience-1', 'experience-2'] });
     });
   });
 
