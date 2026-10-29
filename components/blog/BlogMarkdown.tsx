@@ -11,6 +11,7 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import type { BlogImage } from "@/types/blog.types";
+import { createTokens } from "@/styles/tokens";
 import BlogLink from "./BlogLink";
 import ZoomableImage from "./ZoomableImage";
 
@@ -31,6 +32,12 @@ const IMAGE_FRAME_SX = {
   my: 3,
   "& img": { display: "block", maxWidth: "100%", height: "auto", mx: "auto", borderRadius: 2 },
 };
+
+/**
+ * Code's font, read from the tokens: this server component cannot hand MUI an
+ * sx callback. Geist Mono matches the body text's size, so code keeps it.
+ */
+const MONO = createTokens("dark").font.mono;
 
 /** A path on this site (`/pricing`), not a protocol-relative URL (`//host`). */
 const isSitePath = (href: string) => href.startsWith("/") && !href.startsWith("//");
@@ -166,7 +173,7 @@ function blogMarkdownComponents(images: BlogImage[]): Components {
     code: ({ children }) => (
       <Box
         component="code"
-        sx={{ fontFamily: "monospace", fontSize: "0.9em", px: 0.5, borderRadius: 0.5, bgcolor: "action.hover" }}
+        sx={{ fontFamily: MONO, px: 0.5, borderRadius: 0.5, bgcolor: "action.hover" }}
       >
         {children}
       </Box>

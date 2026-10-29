@@ -1,15 +1,14 @@
 import type { Metadata } from "next";
 import { notFound, unstable_rethrow } from "next/navigation";
 import Box from "@mui/material/Box";
-import Container from "@mui/material/Container";
-import Grid from "@mui/material/Grid";
-import Typography from "@mui/material/Typography";
 import ArticleOutlinedIcon from "@mui/icons-material/ArticleOutlined";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
 import type { BlogPostList } from "@/types/blog.types";
 import { EmptyState } from "@/components/jobs";
+import { NARROW, PublicContainer } from "@/components/public";
 import BlogPostCard from "@/components/blog/BlogPostCard";
 import BlogPagination from "@/components/blog/BlogPagination";
+import { DisplayTitle, Eyebrow, Lede } from "@/components/blog/publicClient";
 import { BLOG_MAX_PAGE, fetchBlogPosts } from "@/lib/blog/blogServer";
 import { logError } from "@/lib/logger";
 import { SITE_URL, type RawSearchParams } from "@/app/jobs/jobsRoutes";
@@ -80,9 +79,21 @@ async function loadPosts(page: number): Promise<BlogPostList | null> {
   }
 }
 
+/** Three columns, two below the md breakpoint, one on phones. */
+const GRID_SX = {
+  display: "grid",
+  gap: 3,
+  gridTemplateColumns: {
+    xs: "repeat(2, minmax(0, 1fr))",
+    md: "repeat(3, minmax(0, 1fr))",
+  },
+  [NARROW]: { gridTemplateColumns: "minmax(0, 1fr)" },
+};
+
 /**
- * The blog: its newest posts as cards, 12 to a page. A page past the last
- * one is a 404, and so is one past the backend's largest (no request).
+ * The blog: its newest posts as cards, 12 to a page, the first page's newest
+ * one featured above the grid. A page past the last one is a 404, and so is
+ * one past the backend's largest (no request).
  */
 export default async function BlogPage({ searchParams }: BlogPageProps) {
   const page = parsePage((await searchParams).page);
@@ -90,65 +101,54 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
   const data = await loadPosts(page);
   if (data && data.items.length === 0 && page > 1) notFound();
 
+  const featured = page === 1 ? data?.items[0] : undefined;
+  const gridPosts = (featured ? data?.items.slice(1) : data?.items) ?? [];
+
   return (
-    <Box sx={{ bgcolor: "background.default" }}>
+    <PublicContainer sx={{ pt: 8, pb: 12, [NARROW]: { pt: 5, pb: 8 } }}>
       <Box
         sx={{
-          bgcolor: "background.paper",
-          pt: { xs: 4, md: 6 },
-          pb: { xs: 3, md: 4 },
-          borderBottom: 1,
-          borderColor: "divider",
+          display: "flex",
+          flexDirection: "column",
+          gap: 2,
+          mb: 6,
+          [NARROW]: { mb: 4 },
         }}
       >
-        <Container maxWidth="md">
-          <Typography
-            component="h1"
-            variant="h2"
-            align="center"
-            color="text.primary"
-            gutterBottom
-            sx={{ fontWeight: "bold", fontSize: { xs: "2.5rem", md: "3.5rem" } }}
-          >
-            Curri Blog
-          </Typography>
-          <Typography
-            variant="h5"
-            align="center"
-            color="text.secondary"
-            sx={{ fontSize: { xs: "1.125rem", md: "1.375rem" } }}
-          >
-            Career advice, resume guides and walkthroughs of Curri, written for job seekers.
-          </Typography>
-        </Container>
+        <Eyebrow>Blog</Eyebrow>
+        <DisplayTitle level={1}>Guides for your job search.</DisplayTitle>
+        <Lede>Career advice, resume guides and walkthroughs of Curri, written for job seekers.</Lede>
       </Box>
-      <Container maxWidth="lg" sx={{ py: { xs: 4, md: 6 } }}>
-        {!data ? (
-          <EmptyState
-            icon={<ErrorOutlineIcon />}
-            title="The blog could not be loaded"
-            message="Something went wrong on our side. Please try again in a few minutes."
-          />
-        ) : data.items.length === 0 ? (
-          <EmptyState
-            icon={<ArticleOutlinedIcon />}
-            title="No posts yet"
-            message="Guides and career advice are on their way. In the meantime, see what Curri can do."
-            action={{ label: "Explore features", href: "/features" }}
-          />
-        ) : (
-          <>
-            <Grid container spacing={4}>
-              {data.items.map((post) => (
-                <Grid key={post.slug} size={{ xs: 12, sm: 6, md: 4 }}>
-                  <BlogPostCard post={post} />
-                </Grid>
+      {!data ? (
+        <EmptyState
+          icon={<ErrorOutlineIcon />}
+          title="The blog could not be loaded"
+          message="Something went wrong on our side. Please try again in a few minutes."
+        />
+      ) : data.items.length === 0 ? (
+        <EmptyState
+          icon={<ArticleOutlinedIcon />}
+          title="No posts yet"
+          message="Guides and career advice are on their way. In the meantime, see what Curri can do."
+          action={{ label: "Explore features", href: "/features" }}
+        />
+      ) : (
+        <>
+          {featured && (
+            <Box sx={{ mb: 3 }}>
+              <BlogPostCard post={featured} featured />
+            </Box>
+          )}
+          {gridPosts.length > 0 && (
+            <Box sx={GRID_SX}>
+              {gridPosts.map((post) => (
+                <BlogPostCard key={post.slug} post={post} />
               ))}
-            </Grid>
-            <BlogPagination page={page} pageSize={data.pageSize} total={data.total} />
-          </>
-        )}
-      </Container>
-    </Box>
+            </Box>
+          )}
+          <BlogPagination page={page} pageSize={data.pageSize} total={data.total} />
+        </>
+      )}
+    </PublicContainer>
   );
 }
