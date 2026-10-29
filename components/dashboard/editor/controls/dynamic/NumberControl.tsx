@@ -248,8 +248,7 @@ const NumberControlComponent: React.FC<
             <Typography
               variant="caption"
               sx={{
-                color: theme.palette.warning.main,
-                fontSize: "0.7rem",
+                color: theme.palette.warning.text,
                 fontWeight: 400,
               }}
             >
@@ -297,13 +296,13 @@ const NumberControlComponent: React.FC<
         >
           <Typography
             variant="caption"
-            sx={{ color: theme.palette.text.disabled, fontSize: "0.7rem" }}
+            sx={{ color: theme.palette.text.disabled }}
           >
             {formatValueForDisplay(fixedMin)}
           </Typography>
           <Typography
             variant="caption"
-            sx={{ color: theme.palette.text.disabled, fontSize: "0.7rem" }}
+            sx={{ color: theme.palette.text.disabled }}
           >
             {formatValueForDisplay(fixedMax)}
           </Typography>

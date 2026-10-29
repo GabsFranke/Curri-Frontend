@@ -88,7 +88,7 @@ const TextControlComponent: React.FC<
           placeholder={placeholder}
           sx={{
             "& .MuiOutlinedInput-root": {
-              fontSize: "0.875rem",
+              typography: "body2",
             },
           }}
         />

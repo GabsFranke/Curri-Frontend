@@ -51,7 +51,7 @@ const CVPagePreview: React.FC<CVPagePreviewProps> = ({ cv, size = "tile", classN
         // A sheet on its own (page, small); edge to edge in a card (tile).
         ...(!tile && {
           borderRadius: "2px",
-          boxShadow: theme.palette.mode === "dark" ? "0 1px 3px rgba(0, 0, 0, 0.5)" : theme.shadows[1],
+          boxShadow: theme.tokens.shadow.sm,
         }),
         overflow: "hidden",
         flexShrink: 0,
@@ -77,7 +77,8 @@ const CVPagePreview: React.FC<CVPagePreviewProps> = ({ cv, size = "tile", classN
                 component="span"
                 data-text={heading}
                 sx={(theme) => ({
-                  fontSize: 11,
+                  // A drawing of a page at thumbnail scale, sized like the CV paper (components/landing/paper.ts).
+                  fontSize: theme.typography.pxToRem(11),
                   fontWeight: 700,
                   lineHeight: 1.25,
                   color: theme.palette.grey[900],
@@ -93,7 +94,7 @@ const CVPagePreview: React.FC<CVPagePreviewProps> = ({ cv, size = "tile", classN
                   component="span"
                   data-text={cv.company_name}
                   sx={(theme) => ({
-                    fontSize: 8,
+                    fontSize: theme.typography.pxToRem(8),
                     color: theme.palette.grey[600],
                     lineHeight: 1.3,
                     mb: "4px",

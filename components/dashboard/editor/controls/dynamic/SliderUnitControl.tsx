@@ -286,7 +286,7 @@ const SliderUnitControlComponent: React.FC<ControlComponentProps> = ({
               "& .MuiSelect-select": {
                 py: 0.75,
                 px: 1,
-                fontSize: "0.875rem",
+                typography: "body2",
                 backgroundColor: theme.palette.action.hover,
                 borderLeft: `1px solid ${theme.palette.divider}`,
               },
@@ -317,8 +317,7 @@ const SliderUnitControlComponent: React.FC<ControlComponentProps> = ({
             <Typography
               variant="caption"
               sx={{
-                color: theme.palette.warning.main,
-                fontSize: "0.7rem",
+                color: theme.palette.warning.text,
                 fontWeight: 400,
               }}
             >
@@ -367,14 +366,14 @@ const SliderUnitControlComponent: React.FC<ControlComponentProps> = ({
         >
           <Typography
             variant="caption"
-            sx={{ color: theme.palette.text.disabled, fontSize: "0.7rem" }}
+            sx={{ color: theme.palette.text.disabled }}
           >
             {formatValueForDisplay(fixedMin)}
             {internalUnit}
           </Typography>
           <Typography
             variant="caption"
-            sx={{ color: theme.palette.text.disabled, fontSize: "0.7rem" }}
+            sx={{ color: theme.palette.text.disabled }}
           >
             {formatValueForDisplay(fixedMax)}
             {internalUnit}

@@ -37,7 +37,7 @@ const SelectControlComponent: React.FC<ControlComponentProps> = ({
             onChange={(e) => onChange(e.target.value)}
             disabled={disabled}
             sx={{
-              fontSize: "0.875rem",
+              typography: "body2",
             }}
           >
             {options.map((option) => (

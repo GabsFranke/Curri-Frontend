@@ -227,10 +227,10 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
           height: "100%",
         }}
       >
-        <ErrorIcon sx={{ fontSize: 48, color: "error.main", mb: 2 }} />
+        <ErrorIcon fontSize="large" sx={{ color: "error.main", mb: 2 }} />
         <Alert severity="error" sx={{ maxWidth: 600 }}>
           <Typography variant="h6" gutterBottom>
-            Preview Error
+            Preview error
           </Typography>
           <Typography variant="body2">
             {error?.message ||
