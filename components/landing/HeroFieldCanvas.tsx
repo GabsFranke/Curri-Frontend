@@ -7,7 +7,7 @@
 
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { BufferAttribute, BufferGeometry, Color, ShaderMaterial } from "three";
+import { BufferAttribute, BufferGeometry, Color, ShaderMaterial, Sphere, Vector3 } from "three";
 import { decomposeColor, recomposeColor, useTheme } from "@mui/material/styles";
 import { FIELD_LOOK, type FieldPoints as FieldPointsData } from "./fieldPoints";
 
@@ -47,6 +47,7 @@ uniform vec3 uDot;
 uniform vec3 uJob;
 uniform vec3 uAccent;
 uniform float uAlpha;
+uniform float uWeight;
 varying float vNew;
 varying float vFade;
 varying float vSub;
@@ -54,7 +55,8 @@ void main() {
   float d = length(gl_PointCoord - 0.5);
   float a = smoothstep(0.5, 0.34, d);
   vec3 col = mix(mix(uDot, uJob, 0.55), uAccent, vNew);
-  float alpha = a * uAlpha * vSub * vFade;
+  // A point that stands for uWeight jobs is drawn as that many stacked on one spot: brighter and more opaque.
+  float alpha = 1.0 - pow(1.0 - a * uAlpha * vSub * vFade, uWeight);
   alpha = max(alpha, a * vNew * 0.95 * smoothstep(0.0, 0.12, vFade));
   gl_FragColor = vec4(col, alpha);
   #include <colorspace_fragment>
@@ -78,13 +80,15 @@ interface FieldColors {
 export interface HeroFieldCanvasProps {
   /** The points, built by `HeroField`. */
   points: FieldPointsData;
+  /** Jobs each point stands for (`FieldPlan.weight`): 1 up to the cap. */
+  weight: number;
   /** The pointer over the hero, -0.5 to 0.5 on each axis, for the camera's parallax. */
   pointer: RefObject<{ x: number; y: number }>;
   /** Called when the browser takes the WebGL context away; the field then shows its fallback. */
   onContextLost: () => void;
 }
 
-function FieldPoints({ points, pointer, colors }: Pick<HeroFieldCanvasProps, "points" | "pointer"> & { colors: FieldColors }) {
+function FieldPoints({ points, weight, pointer, colors }: Pick<HeroFieldCanvasProps, "points" | "weight" | "pointer"> & { colors: FieldColors }) {
   const camera = useThree((state) => state.camera);
   const dpr = useThree((state) => state.viewport.dpr);
   const invalidate = useThree((state) => state.invalidate);
@@ -92,10 +96,12 @@ function FieldPoints({ points, pointer, colors }: Pick<HeroFieldCanvasProps, "po
 
   const geometry = useMemo(() => {
     const built = new BufferGeometry();
-    built.setAttribute("position", new BufferAttribute(points.position, 3));
+    built.setAttribute("position", new BufferAttribute(points.position, 1));
     built.setAttribute("aLife", new BufferAttribute(points.life, 1));
     built.setAttribute("aPhase", new BufferAttribute(points.phase, 1));
     built.setAttribute("aSel", new BufferAttribute(points.select, 1));
+    // Every x is within 16 of the origin. Set here, so three.js never loops over every point to compute it on the first frame.
+    built.boundingSphere = new Sphere(new Vector3(), 16);
     return built;
   }, [points]);
 
@@ -107,6 +113,7 @@ function FieldPoints({ points, pointer, colors }: Pick<HeroFieldCanvasProps, "po
           uPx: { value: 1 },
           uSize: { value: FIELD_LOOK.size },
           uAlpha: { value: FIELD_LOOK.alpha },
+          uWeight: { value: 1 },
           uSpeed: { value: FIELD_LOOK.speed },
           uHi: { value: FIELD_LOOK.highlight },
           uDot: { value: new Color() },
@@ -129,8 +136,11 @@ function FieldPoints({ points, pointer, colors }: Pick<HeroFieldCanvasProps, "po
     material.uniforms.uJob.value.set(colors.job);
     material.uniforms.uAccent.value.set(colors.accent);
     material.uniforms.uPx.value = dpr;
+    material.uniforms.uWeight.value = weight;
+    // The same share of jobs flashes amber: when each point stands for more jobs, more of the points flash.
+    material.uniforms.uHi.value = Math.min(1, FIELD_LOOK.highlight * weight);
     invalidate();
-  }, [material, colors, dpr, invalidate]);
+  }, [material, colors, dpr, weight, invalidate]);
 
   useFrame((_, delta) => {
     const step = Math.min(delta, 0.1);
@@ -184,7 +194,7 @@ function ContextLossWatch({ onLost }: { onLost: () => void }) {
  * field's ShaderMaterial, rendered on demand about 30 times a second, only
  * while it is on screen and the tab is shown.
  */
-export default function HeroFieldCanvas({ points, pointer, onContextLost }: HeroFieldCanvasProps) {
+export default function HeroFieldCanvas({ points, weight, pointer, onContextLost }: HeroFieldCanvasProps) {
   const theme = useTheme();
   const hostRef = useRef<HTMLDivElement>(null);
   const [onScreen, setOnScreen] = useState(true);
@@ -225,7 +235,7 @@ export default function HeroFieldCanvas({ points, pointer, onContextLost }: Hero
         camera={{ fov: 38, near: 0.1, far: 100, position: [0, 2.6, 9.5] }}
         style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
       >
-        <FieldPoints points={points} pointer={pointer} colors={colors} />
+        <FieldPoints points={points} weight={weight} pointer={pointer} colors={colors} />
         <FrameCap running={onScreen && tabShown} />
         <ContextLossWatch onLost={onContextLost} />
       </Canvas>

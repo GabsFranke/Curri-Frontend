@@ -4,7 +4,7 @@ import { Component, useCallback, useEffect, useState, type ComponentType, type R
 import Box from "@mui/material/Box";
 import { alpha } from "@mui/material/styles";
 import type { HeroFieldCanvasProps } from "./HeroFieldCanvas";
-import { buildFieldPointsAsync, fieldPointCount, type FieldPoints } from "./fieldPoints";
+import { buildFieldPointsAsync, fieldPlan, fieldSource, type FieldPoints } from "./fieldPoints";
 import { REDUCED_MOTION_QUERY, usePrefersReducedMotion } from "./motion";
 
 /** True when the browser can create a WebGL context (never in jsdom, which has no WebGLRenderingContext). */
@@ -50,7 +50,11 @@ function StaticField() {
 }
 
 export interface HeroFieldProps {
-  /** Open jobs on the board: one point each (a quarter on phones); the prototype's 368,000 when missing. */
+  /**
+   * Open jobs on the board: one point each (a quarter on phones) up to the
+   * cap, past which each point stands for more; the prototype's 368,000 when
+   * missing. In development `NEXT_PUBLIC_DEV_FIELD_JOBS` replaces it (see `fieldSource`).
+   */
   jobs: number | null;
   /** Open jobs per day of age (60 counts), where new points start. */
   ageHistogram?: number[];
@@ -67,7 +71,7 @@ export interface HeroFieldProps {
  */
 export default function HeroField({ jobs, ageHistogram, pointer }: HeroFieldProps) {
   const still = usePrefersReducedMotion();
-  const [field, setField] = useState<{ Canvas: ComponentType<HeroFieldCanvasProps>; points: FieldPoints } | null>(null);
+  const [field, setField] = useState<{ Canvas: ComponentType<HeroFieldCanvasProps>; points: FieldPoints; weight: number } | null>(null);
   const [failed, setFailed] = useState(false);
   const handleContextLost = useCallback(() => setFailed(true), []);
 
@@ -79,12 +83,11 @@ export default function HeroField({ jobs, ageHistogram, pointer }: HeroFieldProp
       return;
     }
     let cancelled = false;
-    Promise.all([
-      import("./HeroFieldCanvas"),
-      buildFieldPointsAsync(fieldPointCount(jobs, window.innerWidth), ageHistogram),
-    ]).then(
+    const source = fieldSource(jobs, ageHistogram);
+    const plan = fieldPlan(source.jobs, window.innerWidth);
+    Promise.all([import("./HeroFieldCanvas"), buildFieldPointsAsync(plan.points, source.ageHistogram)]).then(
       ([module, points]) => {
-        if (!cancelled) setField({ Canvas: module.default, points });
+        if (!cancelled) setField({ Canvas: module.default, points, weight: plan.weight });
       },
       () => {
         if (!cancelled) setFailed(true);
@@ -109,7 +112,7 @@ export default function HeroField({ jobs, ageHistogram, pointer }: HeroFieldProp
       ) : (
         field && (
           <FieldBoundary fallback={<StaticField />}>
-            <field.Canvas points={field.points} pointer={pointer} onContextLost={handleContextLost} />
+            <field.Canvas points={field.points} weight={field.weight} pointer={pointer} onContextLost={handleContextLost} />
           </FieldBoundary>
         )
       )}

@@ -1,14 +1,78 @@
-import { FIELD_FALLBACK_JOBS, FIELD_MAX_POINTS, buildFieldPoints, buildFieldPointsAsync, fieldPointCount } from "../fieldPoints";
+import {
+  FIELD_CAP,
+  FIELD_FALLBACK_JOBS,
+  buildFieldPoints,
+  buildFieldPointsAsync,
+  fieldPlan,
+  fieldSource,
+} from "../fieldPoints";
 
-describe("fieldPointCount", () => {
-  it("draws one point per open job on wide screens and a quarter on phones", () => {
-    expect(fieldPointCount(21509, 1440)).toBe(21509);
-    expect(fieldPointCount(21509, 390)).toBe(5377);
+describe("fieldPlan", () => {
+  it("draws one point per open job on wide screens and one per four on phones, each standing for itself", () => {
+    expect(fieldPlan(21509, 1440)).toEqual({ points: 21509, weight: 1 });
+    expect(fieldPlan(21509, 390)).toEqual({ points: 5377, weight: 1 });
   });
 
-  it("uses 368,000 without stats and caps at 500,000", () => {
-    expect(fieldPointCount(null, 1440)).toBe(FIELD_FALLBACK_JOBS);
-    expect(fieldPointCount(2_000_000, 1440)).toBe(FIELD_MAX_POINTS);
+  it("uses 368,000 jobs without stats", () => {
+    expect(fieldPlan(null, 1440)).toEqual({ points: FIELD_FALLBACK_JOBS, weight: 1 });
+    expect(fieldPlan(0, 390)).toEqual({ points: FIELD_FALLBACK_JOBS / 4, weight: 1 });
+  });
+
+  it("draws every job up to the cap on each device class", () => {
+    expect(fieldPlan(1_000_000, 1440)).toEqual({ points: FIELD_CAP.desktop, weight: 1 });
+    expect(fieldPlan(1_000_000, 390)).toEqual({ points: FIELD_CAP.phone, weight: 1 });
+  });
+
+  it("past the cap, lets each point stand for more jobs, the same on desktop and phone", () => {
+    expect(fieldPlan(3_000_000, 1440)).toEqual({ points: 1_000_000, weight: 3 });
+    expect(fieldPlan(3_000_000, 390)).toEqual({ points: 250_000, weight: 3 });
+    expect(fieldPlan(10_000_000, 1440).weight).toBe(10);
+  });
+
+  it("never lets a point stand for less than one job on a small board", () => {
+    // 30 jobs on a phone are 7.5 points' worth: 8 points, each at weight 1.
+    expect(fieldPlan(30, 390)).toEqual({ points: 8, weight: 1 });
+    expect(fieldPlan(1, 390)).toEqual({ points: 1, weight: 1 });
+  });
+});
+
+describe("fieldSource", () => {
+  const env = process.env as Record<string, string | undefined>;
+  const saved = { NODE_ENV: env.NODE_ENV, NEXT_PUBLIC_DEV_FIELD_JOBS: env.NEXT_PUBLIC_DEV_FIELD_JOBS };
+  const histogram = [3, 2, 1];
+
+  afterEach(() => {
+    env.NODE_ENV = saved.NODE_ENV;
+    env.NEXT_PUBLIC_DEV_FIELD_JOBS = saved.NEXT_PUBLIC_DEV_FIELD_JOBS;
+  });
+
+  it("is the board's count and ages without an override", () => {
+    env.NODE_ENV = "development";
+    delete env.NEXT_PUBLIC_DEV_FIELD_JOBS;
+
+    expect(fieldSource(30, histogram)).toEqual({ jobs: 30, ageHistogram: histogram });
+  });
+
+  it("takes the override's count with uniform ages in development", () => {
+    env.NODE_ENV = "development";
+    env.NEXT_PUBLIC_DEV_FIELD_JOBS = "3000000";
+
+    expect(fieldSource(30, histogram)).toEqual({ jobs: 3_000_000 });
+  });
+
+  it("ignores an override that is not a positive number", () => {
+    env.NODE_ENV = "development";
+    for (const value of ["", "0", "-5", "lots"]) {
+      env.NEXT_PUBLIC_DEV_FIELD_JOBS = value;
+      expect(fieldSource(30, histogram)).toEqual({ jobs: 30, ageHistogram: histogram });
+    }
+  });
+
+  it.each(["production", "test"])("never applies the override in %s", (nodeEnv) => {
+    env.NODE_ENV = nodeEnv;
+    env.NEXT_PUBLIC_DEV_FIELD_JOBS = "3000000";
+
+    expect(fieldSource(30, histogram)).toEqual({ jobs: 30, ageHistogram: histogram });
   });
 });
 
@@ -36,7 +100,8 @@ describe("buildFieldPoints", () => {
   ])("falls back to uniform ages and 5 to 60 day lifetimes with %s", (_label, histogram) => {
     const points = buildFieldPoints(1000, histogram);
 
-    expect(points.position).toHaveLength(3000);
+    // One x a point: the shader places y and z.
+    expect(points.position).toHaveLength(1000);
     expect(Array.from(points.life).every((life) => life >= 5 && life <= 60)).toBe(true);
     expect(Array.from(points.phase).every((phase) => phase >= 0 && phase < 1)).toBe(true);
   });

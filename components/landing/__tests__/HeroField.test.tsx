@@ -83,8 +83,9 @@ describe("HeroField", () => {
 
     await waitFor(() => expect(mockCanvasProps).not.toBeNull());
     expect(loseContext).toHaveBeenCalledTimes(1);
-    // One point per open job.
+    // One point per open job, each standing for one job.
     expect(mockCanvasProps?.points.life).toHaveLength(1200);
+    expect(mockCanvasProps?.weight).toBe(1);
     expect(screen.queryByTestId("hero-field-fallback")).not.toBeInTheDocument();
 
     act(() => mockCanvasProps?.onContextLost());
