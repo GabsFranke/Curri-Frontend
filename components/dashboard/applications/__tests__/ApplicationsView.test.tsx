@@ -774,6 +774,22 @@ describe("ApplicationsView", () => {
       expect(screen.queryByRole("region", { name: "Job search summary" })).not.toBeInTheDocument();
     });
 
+    it("keeps the toolbar over the empty list before the first application, so Board brings the saved jobs back", () => {
+      renderView("view=list", { applications: [] }, SAVED);
+
+      expect(screen.getByText("No applications yet")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Board" }));
+      expect(router.replace).toHaveBeenLastCalledWith(PATH, { scroll: false });
+    });
+
+    it("keeps the toolbar over the empty state of a CV filter, so it can be cleared", () => {
+      renderView("cv=none", { applications: [] }, SAVED);
+
+      expect(screen.getByText("No applications yet")).toBeInTheDocument();
+      expect(screen.getByRole("textbox", { name: "Search applications" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /^CV/ })).toBeInTheDocument();
+    });
+
     it("keeps the board, and a drag on it, when the first application comes", async () => {
       const applyFromSaved = jest.fn().mockResolvedValue(true);
       const view = renderView("", { applications: [], applyFromSaved }, SAVED);

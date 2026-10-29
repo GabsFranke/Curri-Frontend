@@ -388,18 +388,9 @@ const ApplicationsView: React.FC = () => {
     // No application yet: saved jobs to start from (or their loading, or its failure, with a retry)
     // still show the board, with nothing to sum up.
     const boardForSaved = showSaved && (savedLeft.length > 0 || pending.length > 0 || savedLoading || savedFailed);
-    if (!hasApplications && !boardForSaved) {
-      return (
-        <EmptyState
-          icon={<SendIcon />}
-          title="No applications yet"
-          description="Add the jobs you apply to, then move each one along as you hear back."
-          action={{ label: "Add application", onClick: () => setAdding(true) }}
-        />
-      );
-    }
     // The board or the list keeps its place whether or not the panels above it show, so the
-    // first application (or the last one going) never remounts it mid-drag.
+    // first application (or the last one going) never remounts it mid-drag. The toolbar stays
+    // above the empty state too: Board, List and the CV filter are always within reach.
     return (
       <>
         {hasApplications && (
@@ -434,7 +425,14 @@ const ApplicationsView: React.FC = () => {
           view={view}
           onViewChange={setView}
         />
-        {view === "list" ? (
+        {!hasApplications && !boardForSaved ? (
+          <EmptyState
+            icon={<SendIcon />}
+            title="No applications yet"
+            description="Add the jobs you apply to, then move each one along as you hear back."
+            action={{ label: "Add application", onClick: () => setAdding(true) }}
+          />
+        ) : view === "list" ? (
           <ApplicationsList
             applications={listRows}
             sort={listSort}
