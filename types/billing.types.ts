@@ -81,6 +81,8 @@ export interface Transaction {
   subscription_id: string | null;
   created_at: string;
   category?: 'CREDIT' | 'DEDUCTION';
+  /** Context of a usage charge; `modelName` is the model id charged for (several are joined by commas). */
+  metadata?: { modelName?: string | null } | null;
 }
 
 /**

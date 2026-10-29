@@ -12,7 +12,7 @@ import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import AccountBalanceWalletIcon from "@mui/icons-material/AccountBalanceWallet";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
 import { SxProps, Theme, useTheme } from "@mui/material/styles";
-import { formatCurrency } from "@/lib/formatters";
+import { formatCredit } from "@/components/dashboard/shell/shellRoutes";
 import { useBillingStore } from "@/store/billingStore";
 
 interface CompactBalanceDisplayProps {
@@ -72,7 +72,7 @@ const CompactBalanceDisplay: React.FC<CompactBalanceDisplayProps> = memo(({
 
   // Memoized formatted balance
   const formattedBalance = useMemo(
-    () => formatCurrency(balanceCents ?? 0),
+    () => formatCredit(balanceCents ?? 0),
     [balanceCents]
   );
 

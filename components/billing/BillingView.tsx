@@ -2,16 +2,16 @@
 
 import React, { useEffect, useState, useCallback } from "react";
 import Box from "@mui/material/Box";
-import Paper from "@mui/material/Paper";
 import CircularProgress from "@mui/material/CircularProgress";
 import Alert from "@mui/material/Alert";
 import { useBillingStore } from "@/store/billingStore";
 import { useTransactions } from "@/hooks/useTransactions";
+import { useModelConfig } from "@/hooks/useModelConfig";
 import type { TransactionCategory } from "@/types/billing.types";
 import logger from "@/lib/logger";
-import { SubscriptionDisplay } from "./SubscriptionDisplay";
-import TransactionHistory from "./TransactionHistory";
-import { PurchaseOptions } from "./PurchaseOptions";
+import { BalancePanel } from "./BalancePanel";
+import { AddCredit } from "./AddCredit";
+import { UsageReceipt } from "./UsageReceipt";
 import { PaymentStatusAlerts } from "./PaymentStatusAlerts";
 import { useBillingActions } from "@/hooks/useBillingActions";
 
@@ -31,8 +31,9 @@ interface BillingViewProps {
 }
 
 /**
- * BillingView orchestrates all billing data fetching and UI rendering
- * This is the main component for the billing/settings page
+ * BillingView orchestrates all billing data fetching and UI rendering:
+ * the payment alerts, the balance and plan, adding credit, and the usage
+ * receipt (beside the others when the page is wide enough).
  */
 export const BillingView: React.FC<BillingViewProps> = ({
   preselectedPriceId,
@@ -50,6 +51,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
   } = useBillingStore();
 
   const { getManagementUrl, isLoading: isActionLoading } = useBillingActions();
+  const { getModelById } = useModelConfig();
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -181,47 +183,50 @@ export const BillingView: React.FC<BillingViewProps> = ({
         isLoading={isActionLoading}
       />
 
-      {/* Subscription Display with integrated balance breakdown */}
-      <Paper sx={{ mb: 3 }}>
-        <SubscriptionDisplay
-          subscription={displaySubscription}
-          tierConfig={tierConfig}
-          balanceCents={displayBalanceCents}
-          subscriptionBalanceCents={displaySubscriptionBalanceCents}
-          purchasedBalanceCents={displayPurchasedBalanceCents}
-          isLoading={false}
-          error={null}
-          onRefresh={handleRefresh}
-        />
-      </Paper>
+      <Box sx={{ containerType: "inline-size" }}>
+        <Box
+          sx={(theme) => ({
+            display: "grid",
+            gridTemplateColumns: "minmax(0, 1fr) minmax(0, 26rem)",
+            gap: 2.5,
+            alignItems: "start",
+            [theme.containerQueries.down(900)]: { gridTemplateColumns: "minmax(0, 1fr)" },
+          })}
+        >
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5, minWidth: 0 }}>
+            <BalancePanel
+              subscription={displaySubscription}
+              tierConfig={tierConfig}
+              balanceCents={displayBalanceCents}
+              subscriptionBalanceCents={displaySubscriptionBalanceCents}
+              purchasedBalanceCents={displayPurchasedBalanceCents}
+              onRefresh={handleRefresh}
+            />
+            <AddCredit
+              preselectedPriceId={preselectedPriceId}
+              onPurchaseSuccess={() => {
+                // Refresh transactions after successful purchase
+                refreshTransactions();
+                onPurchaseSuccess?.();
+              }}
+              onPurchaseError={onPurchaseError}
+            />
+          </Box>
 
-      {/* Purchase Options - Unified Subscriptions & Top-ups */}
-      <Paper sx={{ p: 2, mb: 2 }}>
-        <PurchaseOptions
-          preselectedPriceId={preselectedPriceId}
-          onPurchaseSuccess={() => {
-            // Refresh transactions after successful purchase
-            refreshTransactions();
-            onPurchaseSuccess?.();
-          }}
-          onPurchaseError={onPurchaseError}
-        />
-      </Paper>
-
-      {/* Transaction History */}
-      <Paper sx={{ mb: 2 }}>
-        <TransactionHistory
-          transactions={transactions}
-          isLoading={transactionsLoading}
-          error={transactionsError?.message || null}
-          category={transactionCategory}
-          onCategoryChange={handleCategoryChange}
-          page={page}
-          rowsPerPage={rowsPerPage}
-          onPageChange={handlePageChange}
-          onRowsPerPageChange={handleRowsPerPageChange}
-        />
-      </Paper>
+          <UsageReceipt
+            transactions={transactions}
+            isLoading={transactionsLoading}
+            error={transactionsError?.message || null}
+            category={transactionCategory}
+            onCategoryChange={handleCategoryChange}
+            page={page}
+            rowsPerPage={rowsPerPage}
+            onPageChange={handlePageChange}
+            onRowsPerPageChange={handleRowsPerPageChange}
+            getModelName={(modelId) => getModelById(modelId)?.name}
+          />
+        </Box>
+      </Box>
     </>
   );
 };

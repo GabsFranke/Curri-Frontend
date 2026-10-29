@@ -16,6 +16,7 @@ import type {
   SubscriptionTierConfig,
 } from "@/types/billing.types";
 import { formatCurrency, formatShortDate } from "@/lib/formatters";
+import { formatCredit } from "@/components/dashboard/shell/shellRoutes";
 
 interface BalanceDisplayProps {
   /**
@@ -82,7 +83,7 @@ const formatBalance = (balanceCents: number | null): string => {
   if (balanceCents === null) {
     return "$0.00";
   }
-  return formatCurrency(balanceCents);
+  return formatCredit(balanceCents);
 };
 
 const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
