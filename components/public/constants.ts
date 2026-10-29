@@ -6,6 +6,9 @@ export const NARROW = "@media (max-width: 760px)";
 /** Wider than `NARROW`. */
 export const WIDE = "@media (min-width: 761px)";
 
+/** The public navbar's height in px (without its 1px bottom border): sticky content sits below it. */
+export const NAV_HEIGHT = 64;
+
 /** Auth0 sign-up, back to the dashboard: every "Start free" button. */
 export const START_FREE_HREF = "/auth/login?screen_hint=signup&returnTo=/dashboard";
 

@@ -11,7 +11,7 @@ import MenuIcon from "@mui/icons-material/Menu";
 import { useUser } from "@auth0/nextjs-auth0";
 import { usePathname, useSearchParams } from "next/navigation";
 import UserProfileMenu from "../common/UserProfileMenu";
-import { focusRing, LOG_IN_HREF, Logo, NARROW, PublicContainer, START_FREE_HREF, WIDE } from "@/components/public";
+import { focusRing, LOG_IN_HREF, Logo, NARROW, NAV_HEIGHT, PublicContainer, START_FREE_HREF, WIDE } from "@/components/public";
 import { BOARD_PATH, carryOverPath, logInHref, parseBoardUrlState } from "@/lib/jobs/boardUrlState";
 
 const LINKS = [
@@ -74,7 +74,7 @@ export default function Navbar() {
         borderColor: "divider",
       })}
     >
-      <PublicContainer sx={{ display: "flex", alignItems: "center", gap: "28px", height: 64 }}>
+      <PublicContainer sx={{ display: "flex", alignItems: "center", gap: "28px", height: NAV_HEIGHT }}>
         <Logo />
         <Box component="nav" aria-label="Main" sx={{ display: "flex", gap: "2px", ...hideWhenNarrow }}>
           {LINKS.map((link) => (

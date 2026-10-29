@@ -16,4 +16,4 @@ export { default as FaqList } from "./FaqList";
 export type { FaqItem, FaqListProps } from "./FaqList";
 export { default as CtaBand } from "./CtaBand";
 export type { CtaBandProps } from "./CtaBand";
-export { NARROW, WIDE, START_FREE_HREF, LOG_IN_HREF, focusRing } from "./constants";
+export { NARROW, WIDE, NAV_HEIGHT, START_FREE_HREF, LOG_IN_HREF, focusRing } from "./constants";

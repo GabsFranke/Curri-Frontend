@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, unstable_rethrow } from "next/navigation";
 import Box from "@mui/material/Box";
 import type { BlogPost, BlogPostSummary } from "@/types/blog.types";
-import { CtaBand, PublicContainer, START_FREE_HREF } from "@/components/public";
+import { CtaBand, NAV_HEIGHT, PublicContainer, START_FREE_HREF } from "@/components/public";
 import BlogMarkdown from "@/components/blog/BlogMarkdown";
 import BlogPostHeader from "@/components/blog/BlogPostHeader";
 import BlogPostNav from "@/components/blog/BlogPostNav";
@@ -143,7 +143,8 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
               flexShrink: 0,
               mt: { xs: 6, md: 0 },
               position: { md: "sticky" },
-              top: { md: 24 },
+              // Below the sticky navbar and its border, with the same 24px of air.
+              top: { md: NAV_HEIGHT + 1 + 24 },
             }}
           >
             <RecentPosts posts={recentPosts} />
