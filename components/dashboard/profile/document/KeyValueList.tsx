@@ -21,7 +21,7 @@ export interface KeyValueListProps {
   rows: KeyValueRow[];
   /** Every row after a change. A row cleared to blank is passed as it is; the caller drops it. */
   onChange: (rows: KeyValueRow[]) => SaveResult;
-  /** What one row is, for accessible names: "Detail", "Link". */
+  /** What one row is, for accessible names: "Link". */
   rowName: string;
   /** What the rows belong to, added to the accessible names when several lists show: "Fact 1 name in Bloom Health". */
   owner?: string;
@@ -47,7 +47,7 @@ const cellSx = (theme: Theme, ruled: boolean) => ({
 });
 
 /**
- * Key and value rows (the Details list, the About links, an entry's facts),
+ * Key and value rows (the About links),
  * each side edited in place, with a remove button per row. "Add" asks for
  * the key, then the value; a row is only passed on once it has both. Focus
  * moves to the next row after a remove and back to the add button after an add.

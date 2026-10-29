@@ -22,7 +22,7 @@ import EntrySuggestions from "./EntrySuggestions";
 import InlineDate from "./InlineDate";
 import InlineError from "./InlineError";
 import KeyValueList, { type KeyValueRow } from "./KeyValueList";
-import { entryLabel, entryLayout, entryName, fieldText, ownMetadataKeys } from "./profileEntryFields";
+import { OWN_METADATA_KEYS, entryLabel, entryLayout, entryMetadata, entryName, fieldText } from "./profileEntryFields";
 import { hasUnreadableMetadata, readEvidence, readMetadata, withMetadata } from "./profileMetadata";
 import type { ProfileChange, ProfileData, ProfileEntryState, ProfileSectionState } from "./useProfileSection";
 
@@ -40,6 +40,9 @@ export interface ProfileEntryProps {
 
 // An empty value of these types is stored as null: the schema rejects an empty URL, date, email or phone.
 const NULL_WHEN_EMPTY = new Set(["url", "date", "email", "phone"]);
+
+/** About's facts table offers these as empty rows until it has them. */
+const ABOUT_FACTS = ["Work authorization", "Open to relocation", "Notice period", "Salary expectation", "Languages"];
 
 const errorText = (err: unknown) => (err instanceof Error && err.message ? err.message : "Could not save. Please try again.");
 
@@ -61,7 +64,7 @@ const quiet = {
 /**
  * One entry of the profile, read and edited where it is shown: its name and
  * the line under it, its paragraphs, its highlights with their evidence,
- * About Me's links and its other facts. Add to chat and the entry menu
+ * About Me's links and its facts table (About Me's details among them). Add to chat and the entry menu
  * (Improve with Curri, History, Delete) sit beside the name. Curri's pending
  * versions show as tracked changes above the entry's text, which waits until
  * they are accepted or undone. A save the server rejects shows its message
@@ -168,11 +171,11 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
     return saveField(field, links);
   };
 
-  const ownKeys = ownMetadataKeys(schema);
+  // Every fact is replaced by the table's, About Me's details too (they are written as plain keys).
   const saveFacts = (facts: Record<string, unknown>) =>
     commit((current) => {
       const metadata = readMetadata(current);
-      const own = Object.fromEntries(Object.entries(metadata).filter(([key]) => ownKeys.includes(key)));
+      const own = Object.fromEntries(Object.entries(metadata).filter(([key]) => OWN_METADATA_KEYS.includes(key)));
       return withMetadata(current, { ...own, ...facts });
     });
 
@@ -272,8 +275,8 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
           return { key: asString(key), value: asString(value) };
         })
       : [];
-  const metadata = readMetadata(data);
-  const facts = Object.fromEntries(Object.entries(metadata).filter(([key]) => !ownKeys.includes(key)));
+  const metadata = entryMetadata(schema, data);
+  const facts = Object.fromEntries(Object.entries(metadata).filter(([key]) => !OWN_METADATA_KEYS.includes(key)));
   const restoreDisabledReason = readOnly ? "Accept or undo the suggestion above to restore a version." : undefined;
 
   return (
@@ -448,7 +451,15 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
             />
           )}
           {!hasUnreadableMetadata(data) && (
-            <EntryFacts facts={facts} onChange={saveFacts} owner={label} canAdd={layout.hasMetadata} disabled={readOnly} />
+            <EntryFacts
+              facts={facts}
+              onChange={saveFacts}
+              onInvalid={refuse}
+              owner={label}
+              canAdd={layout.hasMetadata}
+              suggested={isAbout ? ABOUT_FACTS : undefined}
+              disabled={readOnly}
+            />
           )}
         </>
       )}

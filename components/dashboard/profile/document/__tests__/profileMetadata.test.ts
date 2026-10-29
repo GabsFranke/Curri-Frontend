@@ -4,6 +4,8 @@ import {
   cleanItemData,
   evidenceAfterDelete,
   evidenceAfterMove,
+  factLabel,
+  foldDetails,
   hasUnreadableMetadata,
   readDetails,
   readEvidence,
@@ -129,19 +131,21 @@ describe("profileMetadata", () => {
     }
   });
 
-  it("leaves evidence and details of another shape alone, and cleans details only for About Me", () => {
+  it("leaves evidence and details of another shape alone, and folds details only for About Me", () => {
     const odd = { highlights: [], metadata: { evidence: { 0: "x" }, details: "Visa: EU" } };
     expect(cleanItemData(odd, "ABOUT_ME")).toEqual(odd);
+    const listOfText = { metadata: { details: ["Visa: EU"] } };
+    expect(cleanItemData(listOfText, "ABOUT_ME")).toEqual(listOfText);
     const details = { metadata: { details: [{ key: "Visa", value: "" }] } };
     expect(cleanItemData(details, "EXPERIENCE")).toEqual(details);
-    expect(cleanItemData(details, "ABOUT_ME")).toEqual({ metadata: { details: [] } });
+    expect(cleanItemData(details, "ABOUT_ME")).toEqual({ metadata: {} });
   });
 
   it("reads a detail's number as its text instead of dropping it", () => {
     expect(readDetails({ details: [{ key: "Notice period (days)", value: 30 }] })).toEqual([{ key: "Notice period (days)", value: "30" }]);
   });
 
-  it("cleans evidence and details on save and keeps every other metadata key", () => {
+  it("cleans evidence on save, writes About Me's details as plain keys and keeps every other metadata key", () => {
     const data = {
       highlights: ["Built the app"],
       metadata: {
@@ -161,9 +165,47 @@ describe("profileMetadata", () => {
       metadata: {
         team_size: 4,
         evidence: [{ highlight: 0, skills: ["React"] }],
-        details: [{ key: "Languages", value: "English" }],
+        Languages: "English",
       },
     });
+  });
+
+  it("writes each details row as a plain key, joining a key that already has its label", () => {
+    expect(
+      foldDetails({
+        languages: ["English"],
+        notice: 30,
+        level: { cefr: "C1" },
+        details: [
+          { key: "Work authorization", value: "EU citizen" },
+          { key: "Languages", value: "Spanish" },
+          { key: "languages", value: "english" },
+          { key: "Notice", value: "60 days" },
+          { key: "Level", value: "Senior" },
+          { key: "Visa", value: " " },
+        ],
+      })
+    ).toEqual({
+      languages: ["English", "Spanish"],
+      notice: ["30", "60 days"],
+      level: { cefr: "C1" },
+      "Work authorization": "EU citizen",
+      // A row that cannot join an object stays a detail.
+      details: [{ key: "Level", value: "Senior" }],
+    });
+    const plain = { team_size: 3 };
+    expect(foldDetails(plain)).toBe(plain);
+  });
+
+  it("writes a fact's key in plain words for its label", () => {
+    expect(factLabel("experience_areas")).toBe("Experience areas");
+    expect(factLabel("user_scale")).toBe("User scale");
+    expect(factLabel("teamSize")).toBe("Team size");
+    expect(factLabel("AWS_regions")).toBe("AWS regions");
+    expect(factLabel("GPA")).toBe("GPA");
+    expect(factLabel("Notice period")).toBe("Notice period");
+    expect(factLabel("open to relocation")).toBe("Open to relocation");
+    expect(factLabel("Work_Authorization")).toBe("Work authorization");
   });
 
   it("does not add metadata to data that has none when there is nothing to keep", () => {

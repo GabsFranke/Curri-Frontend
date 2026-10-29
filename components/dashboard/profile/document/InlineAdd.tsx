@@ -26,7 +26,7 @@ export interface InlineAddProps {
 }
 
 /**
- * The field that appears where a new highlight, skill or detail goes: it
+ * The field that appears where a new highlight, skill or fact goes: it
  * takes focus, Enter or leaving it adds the text, Escape (or leaving it
  * empty) takes it away. Looks like InlineEditable while editing.
  */

@@ -39,7 +39,7 @@ interface SaveLine {
 
 /**
  * Save lines by item, shared by every component over the same section
- * (About Me's entry and the Details list save one item). An item's saves run
+ * (two hooks over About Me save one item). An item's saves run
  * one after another, so two of its versions never race for one version
  * number, and each builds on the one before.
  */
@@ -74,8 +74,9 @@ function sortEntries(entries: ProfileEntryState[]): ProfileEntryState[] {
 /**
  * A profile section's entries and what can be done to them, over the same
  * section data (SWR), version history and version store actions the profile
- * used before. Saves go through {@link cleanItemData}, so blank details,
- * empty metrics and evidence of removed highlights never reach the server.
+ * used before. Saves go through {@link cleanItemData}: empty metrics and
+ * evidence of removed highlights never reach the server, and About Me's
+ * details are saved as plain keys.
  */
 export function useProfileSection(sectionType: string) {
   const { active, drafts, isLoading, error, mutate } = useSection<ProfileData>(sectionType, true);

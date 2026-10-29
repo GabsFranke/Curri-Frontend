@@ -45,7 +45,8 @@ const move = <T,>(list: T[], from: number, to: number): T[] => {
 
 /**
  * An entry's highlights as bullets, each edited in place, with the evidence
- * chips under it. Each highlight's menu moves it up or down and deletes it
+ * chips under it ("+ metric" and "+ skill" only while the highlight is
+ * pointed at or focused). Each highlight's menu moves it up or down and deletes it
  * (with the inline confirm); "Add a highlight" adds one at the end. After a
  * delete focus moves to the next highlight; after an add, back to the button.
  */
@@ -96,14 +97,21 @@ export default function EntryHighlights({
               <Box
                 component="li"
                 key={index}
-                sx={{
+                sx={(theme) => ({
                   display: "grid",
                   gridTemplateColumns: "12px minmax(0, 1fr) auto",
                   columnGap: 1,
                   alignItems: "start",
                   "& .highlight-actions": { opacity: 0 },
                   "&:hover .highlight-actions, &:focus-within .highlight-actions": { opacity: 1 },
-                }}
+                  // "+ metric" and "+ skill" show while the highlight is pointed at or focused; an untouched one shows nothing.
+                  // On touch screens, with no pointing, they always show.
+                  "& .evidence-add": { transition: `opacity ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}` },
+                  "@media (hover: hover)": {
+                    "&:not(:hover):not(:focus-within) .evidence-add": { opacity: 0 },
+                    "&:not(:hover):not(:focus-within) .evidence-empty": { gridTemplateRows: "0fr", "& > div": { overflow: "hidden" } },
+                  },
+                })}
               >
                 <Box
                   aria-hidden

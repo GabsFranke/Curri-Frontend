@@ -311,39 +311,99 @@ describe("ProfileEntry", () => {
     expect(savedData(section, data).links).toEqual([{ key: "7", value: "https://maya.dev" }]);
   });
 
-  it("shows the other facts in place: a list as chips, a single value as a row", async () => {
+  it("shows the facts as one table, a list as chips and a single value as one chip", async () => {
     const data = { ...DATA, metadata: { ...(DATA.metadata as object), technologies: ["React", "Node"] } };
     const { section } = renderEntry(entryWith({}, data));
 
     expect(screen.getByRole("heading", { name: "Facts" })).toBeInTheDocument();
-    expect(within(screen.getByRole("list", { name: n("technologies") })).getByText("Node")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: new RegExp(`^${esc(n("Fact 1 value"))}: 3`) })).toBeInTheDocument();
+    const table = screen.getByRole("table", { name: "Facts" });
+    // The evidence is not a fact: it stays under the highlights.
+    expect(within(table).getAllByRole("rowheader").map((cell) => cell.textContent)).toEqual(["Team size", "Technologies"]);
+    expect(within(screen.getByRole("list", { name: n("Technologies") })).getByText("Node")).toBeInTheDocument();
 
     // A number stays a number.
-    type(n("Fact 1 value"), "5");
+    type(`Value 1 for ${n("Team size")}`, "5");
     await waitFor(() => expect(section.save).toHaveBeenCalledTimes(1));
     expect((savedData(section, data).metadata as Record<string, unknown>).team_size).toBe(5);
 
-    fireEvent.click(screen.getByRole("button", { name: `Remove technologies from ${LABEL}` }));
+    fireEvent.click(screen.getByRole("button", { name: `Remove Technologies from ${LABEL}` }));
     await waitFor(() => expect(section.save).toHaveBeenCalledTimes(2));
     const metadata = savedData(section, data).metadata as Record<string, unknown>;
     expect(metadata).not.toHaveProperty("technologies");
     expect(metadata.evidence).toEqual((DATA.metadata as Record<string, unknown>).evidence);
   });
 
-  it("adds a fact as a key and a value", async () => {
+  it("adds a row with a label and a first value", async () => {
     const { section } = renderEntry(entryWith());
 
-    fireEvent.click(screen.getByRole("button", { name: n("Add a fact") }));
-    const key = screen.getByRole("textbox", { name: n("New fact name") });
-    fireEvent.change(key, { target: { value: "languages" } });
+    fireEvent.click(screen.getByRole("button", { name: n("Add a row to the facts") }));
+    const key = screen.getByRole("textbox", { name: n("New row label") });
+    fireEvent.change(key, { target: { value: "Languages" } });
     fireEvent.keyDown(key, { key: "Enter" });
-    const value = screen.getByRole("textbox", { name: n("New fact value") });
+    const value = screen.getByRole("textbox", { name: n("First value of Languages") });
     fireEvent.change(value, { target: { value: "English" } });
     fireEvent.keyDown(value, { key: "Enter" });
 
     await waitFor(() => expect(section.save).toHaveBeenCalled());
-    expect(savedData(section).metadata).toMatchObject({ team_size: 3, languages: "English" });
+    expect(savedData(section).metadata).toMatchObject({ team_size: 3, Languages: "English" });
+  });
+
+  it("says why a row label was not saved and keeps the field open", async () => {
+    const data = { ...DATA, metadata: { team_size: 3, tools: ["Jira"] } };
+    const { section } = renderEntry(entryWith({}, data));
+
+    type(n("Tools label"), "Team Size");
+
+    expect(screen.getByRole("alert")).toHaveTextContent("There is already a row called Team size.");
+    expect(await screen.findByRole("textbox", { name: n("Tools label") })).toHaveValue("Team Size");
+    expect(section.save).not.toHaveBeenCalled();
+  });
+
+  it("shows a highlight's evidence adds only on hover or focus, and nothing under an untouched highlight", () => {
+    const data = { ...DATA, metadata: { evidence: [{ highlight: 1, skills: ["Performance"], metric: "30% faster loads" }] } };
+    renderEntry(entryWith({}, data));
+
+    const untouched = screen.getByRole("list", { name: `Evidence for ${n("Highlight 1")}` });
+    const proven = screen.getByRole("list", { name: `Evidence for ${n("Highlight 2")}` });
+    // Still in the page for Tab and screen readers; the highlight shows them while pointed at or focused.
+    const addMetric = screen.getByRole("button", { name: `Add a metric to ${n("Highlight 1")}` });
+    const addSkill = screen.getByRole("button", { name: `Add a skill to ${n("Highlight 1")}` });
+    expect(addMetric.closest("li")).toHaveClass("evidence-add");
+    expect(addSkill.closest("li")).toHaveClass("evidence-add");
+    expect(within(proven).getByRole("button", { name: `Add a skill to ${n("Highlight 2")}` }).closest("li")).toHaveClass("evidence-add");
+    // An untouched highlight's row folds away; one with evidence keeps its chips.
+    expect(untouched.closest(".evidence-empty")).not.toBeNull();
+    expect(proven.closest(".evidence-empty")).toBeNull();
+    expect(within(proven).getByText("30% faster loads")).toBeInTheDocument();
+    const hoverRules = Array.from(document.styleSheets)
+      .flatMap((sheet) => Array.from(sheet.cssRules))
+      .filter((rule) => rule.cssText.startsWith("@media (hover: hover)"))
+      .map((rule) => rule.cssText.replace(/\s+/g, " "))
+      .join(" ");
+    expect(hoverRules).toMatch(/:not\(:hover\):not\(:focus-within\) \.evidence-add ?\{ ?opacity: ?0;/);
+    expect(hoverRules).toMatch(/:not\(:hover\):not\(:focus-within\) \.evidence-empty ?\{ ?grid-template-rows: ?0fr;/);
+  });
+
+  it("offers About's quick-add rows while they are missing and saves one as a plain key", async () => {
+    const data = { name: "Maya", lastName: "Patel", metadata: { languages: ["English", "Spanish"] } };
+    const section = makeSection();
+    render(wrap(<ProfileEntry schema={aboutMeSchema as SectionSchema} sectionType="ABOUT_ME" entry={entryWith({}, data)} section={section} />));
+
+    const table = screen.getByRole("table", { name: "Facts" });
+    expect(within(table).getAllByRole("rowheader").map((cell) => cell.textContent)).toEqual([
+      "Languages",
+      "Work authorization",
+      "Open to relocation",
+      "Notice period",
+      "Salary expectation",
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Add to Notice period in Maya Patel" }));
+    const input = screen.getByRole("textbox", { name: "New value for Notice period in Maya Patel" });
+    fireEvent.change(input, { target: { value: "30 days" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() => expect(section.save).toHaveBeenCalled());
+    expect(savedData(section, data).metadata).toEqual({ languages: ["English", "Spanish"], "Notice period": "30 days" });
   });
 
   it("shows a rejected save's message at the entry", async () => {
@@ -415,12 +475,12 @@ describe("ProfileEntry", () => {
       await waitFor(() => expect(section.reviseDraft).toHaveBeenCalledWith(entry, draft, { ...DATA, location: "Berlin" }, false));
     });
 
-    it("shows a version that changes only facts as key and value lines", () => {
+    it("shows a version that changes only facts as label and value lines", () => {
       const draft = draftOf({ ...DATA, metadata: { ...(DATA.metadata as object), technologies: ["React", "GraphQL"] } });
       renderEntry(entryWith({ drafts: [draft] }));
 
       expect(screen.getByText("Suggested by Curri · Facts")).toBeInTheDocument();
-      expect(document.querySelector("ins")).toHaveTextContent("technologies: React, GraphQL");
+      expect(document.querySelector("ins")).toHaveTextContent("Technologies: React, GraphQL");
     });
 
     it("closes a field open when Curri's version arrives, keeps the typed text shown and saves nothing", async () => {

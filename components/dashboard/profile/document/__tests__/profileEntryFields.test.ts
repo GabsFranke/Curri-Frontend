@@ -20,9 +20,19 @@ describe("profileEntryFields", () => {
     expect(entryLabel(aboutMeSchema as SectionSchema, { name: "Maya", lastName: "Patel" })).toBe("Maya Patel");
   });
 
-  it("shows every other fact as a key and value line, in any section", () => {
+  it("shows every other fact as a label and value line, in any section", () => {
     const lines = entryLines(skillsSummarySchema as SectionSchema, { description: "x", metadata: { technologies: ["Go", "Rust"], team_size: 3 } });
-    expect(lines.filter((line) => line.group === "Facts").map((line) => line.text)).toEqual(["technologies: Go, Rust", "team_size: 3"]);
+    expect(lines.filter((line) => line.group === "Facts").map((line) => line.text)).toEqual(["Technologies: Go, Rust", "Team size: 3"]);
+  });
+
+  it("reads About Me's details as facts, so a version that moved them to plain keys changes nothing", () => {
+    const about = aboutMeSchema as SectionSchema;
+    const before = { name: "Maya", metadata: { details: [{ key: "Notice period", value: "30 days" }] } };
+    const after = { name: "Maya", metadata: { "Notice period": "30 days" } };
+
+    expect(entryLines(about, before).map((line) => [line.id, line.text])).toContainEqual(["meta:Notice period", "Notice period: 30 days"]);
+    expect(changedUnits(about, before, after)).toEqual([]);
+    expect(withUnit(about, { name: "Maya", metadata: {} }, before, "meta:Notice period")).toEqual(after);
   });
 
   it("lists a version's changes one part at a time; the highlights bring their evidence", () => {

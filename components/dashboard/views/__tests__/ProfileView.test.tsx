@@ -27,13 +27,6 @@ jest.mock("@/components/dashboard/profile/document/ProfileSection", () => ({
     return <section id={id} aria-label={id} />;
   },
 }));
-jest.mock("@/components/dashboard/profile/document/ProfileDetails", () => ({
-  __esModule: true,
-  default: function MockDetails({ id, onCount }: { id: string; onCount?: (count: number) => void }) {
-    useEffect(() => onCount?.(1), [onCount]);
-    return <section id={id} aria-label={id} />;
-  },
-}));
 
 const renderView = () =>
   render(
@@ -66,8 +59,9 @@ describe("ProfileView", () => {
       ["#profile-publications", "Publications2"],
       ["#profile-awards", "Awards & Honors2"],
       ["#profile-volunteer", "Volunteer Experience2"],
-      ["#profile-details", "Details1"],
     ]);
+    // About's facts table holds the details: there is no Details section any more.
+    expect(screen.queryByRole("region", { name: "Details" })).not.toBeInTheDocument();
   });
 
   it("adds the gaps panel and its outline link when saved jobs ask for something missing", () => {

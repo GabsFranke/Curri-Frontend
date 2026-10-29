@@ -169,19 +169,22 @@ describe("useProfileSection", () => {
     expect(mockMutate.mock.calls.filter((call) => call.length === 0)).toHaveLength(1);
   });
 
-  it("shares the line between components over the same item: About Me's entry and the Details list", async () => {
+  it("shares the line between components over the same item, and writes About Me's details as plain keys", async () => {
     const about = { name: "Maya", description: "Old", metadata: { details: [{ key: "Visa", value: "EU" }] } };
     mockSectionData.active = [item("a1", "about_me-1", "ACTIVE", about)];
     const first = deferred();
     store.updateActiveItem.mockReturnValueOnce(first.promise);
     const entryHook = renderHook(() => useProfileSection("ABOUT_ME"));
-    const detailsHook = renderHook(() => useProfileSection("ABOUT_ME"));
+    const otherHook = renderHook(() => useProfileSection("ABOUT_ME"));
 
     let one: Promise<string> = Promise.resolve("");
     let two: Promise<string> = Promise.resolve("");
     act(() => {
       one = entryHook.result.current.save(entryHook.result.current.entries[0], (current) => ({ ...current, description: "New" }));
-      two = detailsHook.result.current.save(detailsHook.result.current.entries[0], (current) => ({ ...current, metadata: { details: [] } }));
+      two = otherHook.result.current.save(otherHook.result.current.entries[0], (current) => ({
+        ...current,
+        metadata: { ...(current.metadata as object), languages: ["English"] },
+      }));
     });
     await act(async () => {
       first.resolve({});
@@ -190,7 +193,8 @@ describe("useProfileSection", () => {
     });
 
     expect(store.updateActiveItem).toHaveBeenCalledTimes(2);
-    expect(store.updateActiveItem.mock.calls[1][2]).toEqual({ name: "Maya", description: "New", metadata: { details: [] } });
+    expect(store.updateActiveItem.mock.calls[0][2]).toEqual({ name: "Maya", description: "New", metadata: { Visa: "EU" } });
+    expect(store.updateActiveItem.mock.calls[1][2]).toEqual({ name: "Maya", description: "New", metadata: { Visa: "EU", languages: ["English"] } });
   });
 
   it("does not repeat a failed save's change in the next one", async () => {

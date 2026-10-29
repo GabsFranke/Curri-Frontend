@@ -2,8 +2,9 @@
  * ProfileView
  *
  * The profile as one document (`DocumentLayout`), read and edited in place:
- * About, the gaps from saved jobs, every section with its entries, and the
- * Details list. Each section loads its own data (see `useProfileSection`).
+ * About (its facts table holds the details: work authorization, notice
+ * period ...), the gaps from saved jobs and every section with its entries.
+ * Each section loads its own data (see `useProfileSection`).
  */
 
 "use client";
@@ -21,7 +22,6 @@ import DocumentLayout, { type DocumentOutlineItem } from "@/components/ui/patter
 import { useAddToChat } from "@/components/ui/AddToChatButton";
 import ProfilePdfImportButton from "@/components/dashboard/profile/ProfilePdfImportButton";
 import ProfileSection from "@/components/dashboard/profile/document/ProfileSection";
-import ProfileDetails from "@/components/dashboard/profile/document/ProfileDetails";
 import GapsPanel from "@/components/dashboard/profile/document/GapsPanel";
 import { useSavedGaps } from "@/components/dashboard/profile/document/useSavedGaps";
 import {
@@ -73,7 +73,6 @@ const SECTIONS: SectionConfig[] = [
 ];
 
 const GAPS_ID = "profile-gaps";
-const DETAILS_ID = "profile-details";
 
 const ProfileView: React.FC = () => {
   const { user: auth0User, isLoading: isAuthLoading } = useUser();
@@ -87,7 +86,7 @@ const ProfileView: React.FC = () => {
   const countSetters = useMemo(
     () =>
       Object.fromEntries(
-        [...SECTIONS.map((section) => section.id), DETAILS_ID].map((id) => [
+        SECTIONS.map(({ id }) => [
           id,
           (count: number) => setCounts((current) => (current[id] === count ? current : { ...current, [id]: count })),
         ])
@@ -99,7 +98,6 @@ const ProfileView: React.FC = () => {
     { id: ABOUT.id, label: ABOUT.label },
     ...(showGaps ? [{ id: GAPS_ID, label: "Gaps", count: gaps.length }] : []),
     ...SECTIONS.map((section) => ({ id: section.id, label: section.label, count: counts[section.id] })),
-    { id: DETAILS_ID, label: "Details", count: counts[DETAILS_ID] },
   ];
 
   if (isAuthLoading) {
@@ -158,7 +156,6 @@ const ProfileView: React.FC = () => {
             onCount={countSetters[section.id]}
           />
         ))}
-        <ProfileDetails sectionType={ABOUT.sectionType} id={DETAILS_ID} onCount={countSetters[DETAILS_ID]} />
       </DocumentLayout>
     </Box>
   );

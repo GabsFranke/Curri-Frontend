@@ -3,9 +3,10 @@
  * `profile-data/schemas/item-metadata.schema.ts`):
  * - `evidence`: per highlight, the skills it shows and the number it proves,
  *   pointing at the highlight by its index in `data.highlights`
- * - `details` (About Me only): short key and value rows
- * Every other metadata key is kept as it is, and metadata of a shape the page
- * cannot read is never written over.
+ * - `details` (About Me, written before facts were plain keys): short key and
+ *   value rows, shown and saved as plain keys (see {@link foldDetails})
+ * Every other key is a fact (technologies, notice period ...), kept as it is,
+ * and metadata of a shape the page cannot read is never written over.
  */
 
 export interface HighlightEvidence {
@@ -20,7 +21,7 @@ export interface ProfileDetail {
   value: string;
 }
 
-/** The backend's limits, used as input lengths and list sizes so a save is not rejected for them. */
+/** The backend's limits, used as input lengths and list sizes so a save is not rejected for them (facts reuse the details ones). */
 export const METADATA_LIMITS = {
   evidenceSkills: 20,
   skillLength: 80,
@@ -118,6 +119,57 @@ export function cleanDetails(details: ProfileDetail[]): ProfileDetail[] {
 }
 
 /**
+ * A fact's key in plain words, for its label: "experience_areas" and
+ * "experienceAreas" read "Experience areas", and an acronym stays ("AWS
+ * regions"). A key already written as words keeps them ("Notice period").
+ */
+export function factLabel(key: string): string {
+  const trimmed = key.trim();
+  const text = /\s/.test(trimmed)
+    ? trimmed
+    : trimmed
+        .replace(/([a-z\d])([A-Z])/g, "$1 $2")
+        .split(/[_ ]+/)
+        .filter(Boolean)
+        .map((word, index) => (index > 0 && /^[A-Z][a-z]/.test(word) ? word.toLowerCase() : word))
+        .join(" ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** Two keys that read as the same label ("languages" and "Languages"), so they are one row. */
+export const sameFactLabel = (a: string, b: string) => factLabel(a).toLowerCase() === factLabel(b).toLowerCase();
+
+type Scalar = string | number | boolean;
+const isScalar = (value: unknown): value is Scalar =>
+  typeof value === "string" || typeof value === "number" || typeof value === "boolean";
+const sameText = (a: unknown, b: string) => String(a).trim().toLowerCase() === b.toLowerCase();
+
+/**
+ * About Me's `details` rows as plain keys, the way every other fact is kept:
+ * "Notice period: 30 days" becomes `{ "Notice period": "30 days" }`. A row
+ * whose label a key already has joins that key's values (a single value
+ * becomes a list); a blank row is dropped, as the backend rejected those.
+ * A row that cannot join (that key holds an object) stays in `details`, and
+ * `details` of any other shape is left as it is.
+ */
+export function foldDetails(metadata: Record<string, unknown>): Record<string, unknown> {
+  if (!Array.isArray(metadata.details) || !metadata.details.every(isRecord)) return metadata;
+  const next: Record<string, unknown> = { ...metadata };
+  delete next.details;
+  const left: ProfileDetail[] = [];
+  for (const row of cleanDetails(readDetails(metadata))) {
+    const key = Object.keys(next).find((other) => sameFactLabel(other, row.key)) ?? row.key;
+    const current = next[key];
+    if (current === undefined || current === null || current === "") next[key] = row.value;
+    else if (isScalar(current)) next[key] = sameText(current, row.value) ? current : [String(current), row.value];
+    else if (Array.isArray(current) && current.every(isScalar))
+      next[key] = current.some((value) => sameText(value, row.value)) ? current : [...current, row.value];
+    else left.push(row);
+  }
+  return left.length > 0 ? { ...next, details: left } : next;
+}
+
+/**
  * Evidence the backend accepts: one entry per highlight (repeats merged,
  * see {@link mergeEvidence}), skills trimmed with blanks and repeats dropped,
  * a blank metric dropped, and only entries that point at an existing
@@ -189,19 +241,17 @@ export function withMetadata<T>(data: T, metadata: Record<string, unknown>): T {
 
 /**
  * The item's data ready to save: a `metadata.evidence` list cleaned (see
- * {@link cleanEvidence}), About Me's `metadata.details` list cleaned (see
- * {@link cleanDetails}), and everything else as it was, a value of another
- * shape included.
+ * {@link cleanEvidence}), About Me's `metadata.details` rows written as plain
+ * keys (see {@link foldDetails}), and everything else as it was, a value of
+ * another shape included.
  */
 export function cleanItemData<T>(data: T, sectionType?: string): T {
   if (!isRecord(data) || !isRecord(data.metadata)) return data;
-  const metadata: Record<string, unknown> = { ...data.metadata };
+  let metadata: Record<string, unknown> = { ...data.metadata };
   if (Array.isArray(metadata.evidence)) {
     const highlightCount = Array.isArray(data.highlights) ? data.highlights.length : 0;
     metadata.evidence = cleanEvidence(readEvidence(metadata), highlightCount);
   }
-  if (sectionType === "ABOUT_ME" && Array.isArray(metadata.details)) {
-    metadata.details = cleanDetails(readDetails(metadata));
-  }
+  if (sectionType === "ABOUT_ME") metadata = foldDetails(metadata);
   return { ...data, metadata } as T;
 }

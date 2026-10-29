@@ -1,6 +1,6 @@
 import { format, isValid, parseISO } from "date-fns";
 import type { FieldDefinition, SectionSchema } from "@/types/profile-schema.types";
-import { readDetails, readEvidence, readMetadata, withMetadata } from "./profileMetadata";
+import { factLabel, foldDetails, readEvidence, readMetadata, withMetadata } from "./profileMetadata";
 
 /** Where each of a section's fields sits in an entry. */
 export interface EntryLayout {
@@ -78,9 +78,13 @@ export function entryLabel(schema: SectionSchema, data: Record<string, unknown> 
   return entryName(schema, data) || schema.title;
 }
 
-/** Metadata keys edited elsewhere: evidence under the highlights, and About Me's details in the Details list. */
-export function ownMetadataKeys(schema: SectionSchema): string[] {
-  return schema.id === "aboutMe" ? ["evidence", "details"] : ["evidence"];
+/** Metadata keys that are not facts: evidence, edited under the highlights. */
+export const OWN_METADATA_KEYS: readonly string[] = ["evidence"];
+
+/** The entry's metadata as the page shows it: About Me's `details` rows read as plain facts (see {@link foldDetails}). */
+export function entryMetadata(schema: SectionSchema, data: unknown): Record<string, unknown> {
+  const metadata = readMetadata(data);
+  return schema.id === "aboutMe" ? foldDetails(metadata) : metadata;
 }
 
 /** A metadata value as one line: a list joined with commas, anything else as its text. */
@@ -92,7 +96,7 @@ export function metadataText(value: unknown): string {
 
 /** One line of an entry, for comparing a suggestion with the current version. */
 export interface EntryLine {
-  /** Stable across versions: the field, highlight, link, evidence, detail or fact it shows. */
+  /** Stable across versions: the field, highlight, link, evidence or fact it shows. */
   id: string;
   /**
    * The part of the data it comes from, which a change is accepted or undone
@@ -132,22 +136,16 @@ export function entryLines(schema: SectionSchema, data: Record<string, unknown> 
       if (text) lines.push({ id: `link:${index}`, unit: layout.links!.key, group: layout.links!.label, text });
     });
   }
-  const metadata = readMetadata(data);
-  const own = ownMetadataKeys(schema);
+  const metadata = entryMetadata(schema, data);
   for (const entry of readEvidence(metadata)) {
     const text = [...entry.skills, ...(entry.metric ? [entry.metric] : [])].join(", ");
     const unit = layout.highlights?.key ?? "meta:evidence";
     if (text) lines.push({ id: `evidence:${entry.highlight}`, unit, group: "Evidence", text });
   }
-  if (own.includes("details")) {
-    readDetails(metadata).forEach((row, index) => {
-      lines.push({ id: `detail:${index}`, unit: "meta:details", group: "Details", text: `${row.key}: ${row.value}` });
-    });
-  }
-  // Every other fact (technologies, team size ...) as "key: value".
+  // Every other fact (technologies, team size ...) as "Label: value", About Me's details included.
   for (const [key, value] of Object.entries(metadata)) {
-    const text = own.includes(key) ? "" : metadataText(value);
-    if (text) lines.push({ id: `meta:${key}`, unit: `meta:${key}`, group: "Facts", text: `${key}: ${text}` });
+    const text = OWN_METADATA_KEYS.includes(key) ? "" : metadataText(value);
+    if (text) lines.push({ id: `meta:${key}`, unit: `meta:${key}`, group: "Facts", text: `${factLabel(key)}: ${text}` });
   }
   return lines;
 }
@@ -212,7 +210,7 @@ export function withUnit(
   const metaKey = isMeta ? unit.slice("meta:".length) : unit === entryLayout(schema).highlights?.key ? "evidence" : null;
   if (!isMeta) take(next, from, unit);
   if (metaKey === null) return next;
-  const metadata = { ...readMetadata(next) };
-  take(metadata, readMetadata(from), metaKey);
+  const metadata = { ...entryMetadata(schema, next) };
+  take(metadata, entryMetadata(schema, from), metaKey);
   return withMetadata(next, metadata);
 }
