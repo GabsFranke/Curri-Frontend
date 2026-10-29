@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { fetchBoardStats } from "@/lib/jobs/publicJobsServer";
+import { fetchBoardStats, fetchNewestBoardJobs } from "@/lib/jobs/publicJobsServer";
 import HomePageClient from "./HomePageClient";
 
 export const metadata: Metadata = {
@@ -55,7 +55,12 @@ export const metadata: Metadata = {
   },
 };
 
-/** The home page; the hero names the job board's size when its stats load (kept 5 minutes by the server). */
+/**
+ * The home page. The board's stats (the hero's job count and field) and its
+ * newest jobs (the jobs strip) are fetched in parallel, the same for every
+ * visitor and kept 5 minutes by the server; either can be missing.
+ */
 export default async function HomePage() {
-  return <HomePageClient boardStats={await fetchBoardStats()} />;
+  const [boardStats, newestJobs] = await Promise.all([fetchBoardStats(), fetchNewestBoardJobs()]);
+  return <HomePageClient boardStats={boardStats} newestJobs={newestJobs} />;
 }

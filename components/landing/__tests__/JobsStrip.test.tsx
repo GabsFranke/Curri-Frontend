@@ -1,0 +1,72 @@
+import React from "react";
+import { render, screen, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
+import type { FeedItem } from "@/types/jobs.types";
+import JobsStrip from "../JobsStrip";
+
+const item = (id: string, overrides: Partial<FeedItem["job"]> = {}): FeedItem =>
+  ({
+    postingId: `posting-${id}`,
+    job: {
+      id,
+      source: "greenhouse",
+      title: `Frontend Engineer ${id}`,
+      company: `Company ${id}`,
+      description: "A long description that the strip leaves out.",
+      url: "https://jobs.example.com/apply",
+      location: "Remote",
+      postedDate: "2026-10-27T00:00:00.000Z",
+      descriptionComplete: false,
+      ...overrides,
+    },
+    state: "new",
+    isNew: true,
+    isStale: false,
+    providerLastSeenAt: "2026-10-27T00:00:00.000Z",
+    match: null,
+    scoreOutdated: false,
+    outdatedReason: null,
+    requirements: null,
+  }) as unknown as FeedItem;
+
+const renderStrip = (items: FeedItem[], jobs: number | null = 368000) =>
+  render(
+    <ThemeProvider theme={createAppTheme("dark")}>
+      <JobsStrip jobs={jobs} items={items} />
+    </ThemeProvider>
+  );
+
+describe("JobsStrip", () => {
+  it("shows the newest jobs as job cards linking to their pages, with Tailor CV and a safe Apply", () => {
+    renderStrip([item("a"), item("b", { url: "javascript:alert(1)" })]);
+
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("368,000 open jobs, updated daily.");
+    expect(screen.getByRole("link", { name: /Browse all jobs/ })).toHaveAttribute("href", "/jobs");
+    const marquee = screen.getByRole("region", { name: "Newest jobs" });
+    // The loop's second copy of the track is hidden from assistive tech.
+    const cards = within(marquee).getAllByRole("article");
+    expect(cards).toHaveLength(2);
+
+    const first = cards[0];
+    expect(within(first).getByRole("link", { name: "Frontend Engineer a" })).toHaveAttribute("href", "/jobs/greenhouse/a");
+    expect(within(first).getByRole("link", { name: "Tailor CV" })).toHaveAttribute("href", "/jobs/greenhouse/a");
+    const apply = within(first).getByRole("link", { name: "Apply" });
+    expect(apply).toHaveAttribute("href", "https://jobs.example.com/apply");
+    expect(apply).toHaveAttribute("target", "_blank");
+    expect(apply).toHaveAttribute("rel", "noopener noreferrer");
+    expect(within(cards[1]).queryByRole("link", { name: "Apply" })).not.toBeInTheDocument();
+
+    expect(screen.queryByText(/description that the strip leaves out/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/short description/i)).not.toBeInTheDocument();
+  });
+
+  it("keeps the heading and the link but leaves the marquee out with no jobs", () => {
+    renderStrip([], null);
+
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Open jobs, updated daily.");
+    expect(screen.getByRole("link", { name: /Browse all jobs/ })).toBeInTheDocument();
+    expect(screen.queryByTestId("jobs-marquee")).not.toBeInTheDocument();
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
+  });
+});

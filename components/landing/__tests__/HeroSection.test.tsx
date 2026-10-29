@@ -1,12 +1,10 @@
 import React from "react";
 import { render, screen } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import HeroSection from "../HeroSection";
 
-jest.mock("@/hooks/useWaitlistEnabled", () => ({ useWaitlistEnabled: () => ({ enabled: false }) }));
-jest.mock("@/components/common/VideoPlayer", () => ({
-  __esModule: true,
-  default: () => null,
-}));
+jest.mock("../HeroField", () => ({ __esModule: true, default: () => null }));
 
 const STATS = {
   jobs: 21509,
@@ -15,21 +13,39 @@ const STATS = {
   computedAt: "2026-10-15T20:00:00.000Z",
 };
 
-describe("HeroSection", () => {
-  it("links the job board's size to /jobs", () => {
-    render(<HeroSection boardStats={STATS} />);
+const renderHero = (boardStats: typeof STATS | null) =>
+  render(
+    <ThemeProvider theme={createAppTheme("dark")}>
+      <HeroSection boardStats={boardStats} />
+    </ThemeProvider>
+  );
 
-    const link = screen.getByRole("link", { name: "21,509 open jobs from 1,966 companies" });
-    expect(link).toHaveAttribute("href", "/jobs");
-    expect(link.closest("p")).toHaveTextContent(
-      /^Browse 21,509 open jobs from 1,966 companies on our free job board\.$/
+describe("HeroSection", () => {
+  it("shows the title, the sign-up button and the board's real job count", () => {
+    renderHero(STATS);
+
+    // A non-breaking space keeps "to." off a line of its own.
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("A resume tailored to every job you apply to.");
+    expect(screen.getByRole("link", { name: "Start free with $5 credit" })).toHaveAttribute(
+      "href",
+      "/auth/login?screen_hint=signup&returnTo=/dashboard"
     );
+    expect(screen.getByRole("link", { name: /Browse 21,509 open jobs/ })).toHaveAttribute("href", "/jobs");
+    expect(screen.getByText(/CVs from about/)).toHaveTextContent("CVs from about $0.46 · Every feature on every account");
   });
 
-  it.each([null, undefined])("says nothing about the job board without its stats (%s)", (value) => {
-    render(<HeroSection boardStats={value} />);
+  it("links the board without a count when its stats are missing", () => {
+    renderHero(null);
 
-    expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
-    expect(screen.queryByText(/open jobs from/)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Browse open jobs/ })).toHaveAttribute("href", "/jobs");
+  });
+
+  it("renders the base CV on the first paint", () => {
+    renderHero(STATS);
+
+    const cv = screen.getByTestId("hero-cv");
+    expect(cv).toHaveTextContent("Maya Patel");
+    expect(cv).toHaveTextContent("Developed 5+ client websites in React from Figma designs");
+    expect(cv).toHaveTextContent("Keywords 2/6");
   });
 });

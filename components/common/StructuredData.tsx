@@ -17,7 +17,8 @@ export function WebsiteStructuredData() {
       "AI-powered content generation",
       "Professional CV templates",
       "ATS-friendly formatting",
-      "Multiple AI models (OpenAI, Anthropic, Google & Zai)",
+      // The models the home page's pricing toggle names.
+      "Multiple AI models (GLM, Claude Sonnet)",
       "Profile optimization",
       "Job-specific CV tailoring",
       "PDF generation",
@@ -74,7 +75,7 @@ export function OrganizationStructuredData() {
     contactPoint: {
       "@type": "ContactPoint",
       contactType: "Customer Support",
-      // The footer's Contact Us address.
+      // The footer's Contact address.
       email: "contact@curri-ai.com",
       availableLanguage: "English",
     },
