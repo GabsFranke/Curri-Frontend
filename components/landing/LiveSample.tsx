@@ -3,43 +3,38 @@
 import { useEffect, useRef, useState, type Ref } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import CircularProgress from "@mui/material/CircularProgress";
+import ButtonBase from "@mui/material/ButtonBase";
 import Typography from "@mui/material/Typography";
-import type { Theme } from "@mui/material/styles";
+import { alpha, keyframes, type Theme } from "@mui/material/styles";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
+import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import PauseIcon from "@mui/icons-material/Pause";
+import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import ReplayIcon from "@mui/icons-material/Replay";
+import SendOutlinedIcon from "@mui/icons-material/SendOutlined";
+import WorkOutlineIcon from "@mui/icons-material/WorkOutline";
 import { LogoMark, PublicSection, SectionHead } from "@/components/public";
-import ChatStatusBar from "@/components/dashboard/chat/components/ChatStatusBar";
-import { TodoPanel } from "@/components/dashboard/chat/components/TodoPanel";
-import SuggestedChanges from "@/components/dashboard/cv-workspace/SuggestedChanges";
-import MatchRing from "@/components/ui/MatchRing";
-import RequirementChip from "@/components/ui/RequirementChip";
-import type { TodoItem } from "@/hooks/useTodoState";
-import type { ContextGroup } from "@/types/context-gathering.types";
+import { formatMoney } from "@/lib/pricing";
+import { SAMPLE_JOBS, toSegments, type SampleJob } from "./heroData";
 import { REDUCED_MOTION, createLoop, ignoreStop, inBlur, usePrefersReducedMotion, watchVisibility } from "./motion";
-import { cvPaperSx } from "./paper";
+import { CV_TEMPLATES, cvPaperSx, cvTemplateSx, type CvTemplate } from "./paper";
 import {
+  CV_PARTS,
   FIRST_FRAME,
-  LAST_FRAME,
-  SAMPLE_CHANGES,
-  SAMPLE_CONTEXT,
-  SAMPLE_COST,
+  PLAN_STEPS,
   SAMPLE_CV,
-  SAMPLE_JOB,
-  SAMPLE_MESSAGES,
-  SAMPLE_REQUIREMENTS,
-  SAMPLE_SESSION,
-  SAMPLE_STEPS,
-  SAMPLE_SUMMARY,
+  SAMPLE_MODEL,
+  STEP_COSTS,
+  balanceAfter,
+  finalFrame,
+  messagesFor,
+  sampleSummary,
+  sessionFor,
+  stepMeta,
   type SampleFrame,
 } from "./sampleSession";
-
-/** The New CV page's line while a posting is scored. */
-const SCORING_MESSAGE = "Scoring the posting against your profile...";
-
-const noop = () => {};
 
 const visuallyHidden = {
   position: "absolute",
@@ -53,179 +48,231 @@ const visuallyHidden = {
   whiteSpace: "nowrap",
 } as const;
 
+/** A skeleton line breathing while Curri has not written its section yet. */
+const shimmer = keyframes`
+  50% { opacity: 0.45; }
+`;
+
+/** The running plan step's ring. */
+const spin = keyframes`
+  to { transform: rotate(360deg); }
+`;
+
+const templateLabel = (template: CvTemplate) => template.charAt(0).toUpperCase() + template.slice(1);
+
 /*
- * Nothing in the frame moves by layout while the session plays, so it adds
- * no layout shift: the frame and its columns have fixed heights, every chat
- * message is laid out from the start and shown when it is sent, the task
- * list and status bar have slots of their own, each rewritten CV line holds
- * its old and new text in one cell, and the CV slides under the suggested
- * changes with a transform.
+ * Nothing outside the sample moves while it plays, so it adds no layout
+ * shift: the frame has fixed heights, every CV section is laid out from the
+ * start (a skeleton draws over it until it is written), and chat messages
+ * arrive inside the chat's own scrolling column.
  */
-
-/** The suggested changes' slot over the CV (about the 40% of the canvas the workspace gives them). */
-const CHANGES_HEIGHT = 28;
-
 const appSx = (theme: Theme) => {
   const { radius, shadow, font, paper, motion } = theme.tokens;
+  const rem = theme.typography.pxToRem;
   const line = `1px solid ${theme.palette.divider}`;
   const stacked = theme.breakpoints.down("md");
-  const changesHeight = theme.spacing(CHANGES_HEIGHT);
+  const templates = cvTemplateSx(theme);
   return {
     border: line,
     borderRadius: `${radius.xl}px`,
     bgcolor: "background.paper",
     boxShadow: shadow.lg,
     overflow: "hidden",
-    [REDUCED_MOTION]: { "& *": { animation: "none !important", transition: "none !important" } },
-    "&[data-paused] *": { animationPlayState: "paused !important" },
+    [REDUCED_MOTION]: { "& *, & *::after": { animation: "none !important", transition: "none !important" } },
+    "&[data-paused] *, &[data-paused] *::after": { animationPlayState: "paused !important" },
     "& .top": {
       display: "flex",
+      flexWrap: "wrap",
       alignItems: "center",
-      gap: 1.25,
-      minHeight: 48,
+      gap: 1.5,
+      minHeight: 50,
       px: 1.75,
+      py: 0.75,
       borderBottom: line,
       typography: "body2",
       color: "text.secondary",
       "& b": { color: "text.primary", fontWeight: 500 },
     },
+    "& .tpl": {
+      display: "flex",
+      gap: "2px",
+      ml: "auto",
+      p: "3px",
+      border: line,
+      borderRadius: `${radius.md}px`,
+      bgcolor: "background.default",
+      [stacked]: { ml: 0 },
+      "& button": {
+        minHeight: 30,
+        px: 1.25,
+        borderRadius: `${radius.sm}px`,
+        typography: "body2",
+        fontSize: rem(13),
+        fontWeight: 500,
+        color: "text.secondary",
+        transition: `background-color ${motion.fast}ms, color ${motion.fast}ms`,
+      },
+      "& button[aria-pressed='true']": {
+        bgcolor: "background.alternate",
+        color: "text.primary",
+        boxShadow: `0 0 0 1px ${theme.palette.divider}`,
+      },
+      "& button.Mui-focusVisible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 1 },
+    },
     "& .body": {
       display: "grid",
-      gridTemplateColumns: "256px minmax(0, 1fr) 340px",
+      gridTemplateColumns: "52px minmax(0, 1.35fr) minmax(300px, 1fr)",
       gridTemplateRows: "minmax(0, 1fr)",
-      height: 600,
+      height: 640,
       [stacked]: { gridTemplateColumns: "minmax(0, 1fr)", gridTemplateRows: "none", height: "auto" },
     },
-    "& .job": {
+    "& .rail": {
       display: "flex",
       flexDirection: "column",
-      gap: 1.5,
-      p: 2,
-      minWidth: 0,
-      overflow: "hidden",
-      borderRight: line,
-      [stacked]: { order: 1, borderRight: 0, borderBottom: line },
-    },
-    "& .job-head": { display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: 1, alignItems: "start" },
-    "& .job-co": { typography: "caption", color: "text.secondary", m: 0 },
-    "& .job-title": { typography: "subtitle1", fontWeight: 600, lineHeight: 1.3, m: 0 },
-    "& .job-meta": { typography: "caption", color: "text.secondary", m: 0 },
-    "& .ring": { transition: `opacity ${motion.base}ms ${motion.easing}`, "& circle": { transition: `stroke-dasharray ${motion.base}ms ${motion.easing}` } },
-    "& .ring.waiting": { opacity: 0 },
-    "& .score-note": {
-      display: "flex",
       alignItems: "center",
-      gap: 1,
-      minHeight: theme.spacing(2.5),
-      typography: "caption",
+      gap: 2.25,
+      pt: 2,
+      borderRight: line,
       color: "text.secondary",
-    },
-    "& .reqs": {
-      display: "flex",
-      flexWrap: "wrap",
-      gap: 0.75,
-      transition: `opacity ${motion.slow}ms ${motion.easing}`,
-      "&.waiting": { opacity: 0 },
+      "& .on": { color: "primary.main" },
+      [stacked]: { display: "none" },
     },
     "& .canvas": {
-      position: "relative",
-      p: 2.5,
       minWidth: 0,
       minHeight: 0,
-      overflow: "hidden",
+      overflow: "auto",
+      p: 3.25,
       bgcolor: "background.default",
-      [stacked]: { order: 3, height: 600, p: 1.5 },
-    },
-    "& .changes": {
-      position: "absolute",
-      zIndex: 1,
-      top: theme.spacing(2.5),
-      left: theme.spacing(2.5),
-      right: theme.spacing(2.5),
-      height: changesHeight,
-      [stacked]: { top: theme.spacing(1.5), left: theme.spacing(1.5), right: theme.spacing(1.5) },
-      "& > section": { height: "100%", maxHeight: "100%", boxSizing: "border-box" },
-    },
-    "& .changes[data-pressing] li:first-of-type .MuiButton-outlined": {
-      bgcolor: "primary.soft",
-      borderColor: "primary.main",
-      color: "primary.text",
+      [stacked]: { height: 560, p: 2 },
     },
     "& .cv": {
-      ...cvPaperSx(theme),
-      width: "100%",
-      maxWidth: 520,
+      ...cvPaperSx(theme, "full"),
+      maxWidth: 560,
       mx: "auto",
-      transition: `transform ${motion.slow}ms ${motion.easing}`,
+      "& section, & .cv-title": { position: "relative" },
+      // A section Curri has not written yet: laid out but hidden, with a skeleton over it.
+      "& .pending": { visibility: "hidden" },
+      "& .pending::after": {
+        content: '""',
+        visibility: "visible",
+        position: "absolute",
+        inset: "6px 0 2px",
+        background: `repeating-linear-gradient(to bottom, ${alpha(paper.ink, 0.1)} 0 9px, transparent 9px 17px)`,
+        borderRadius: "3px",
+        animation: `${shimmer} 1.4s ease-in-out infinite`,
+      },
+      "& .in": { animation: `${inBlur} 450ms ${motion.easing}` },
+      "& .m": {
+        backgroundImage: `linear-gradient(${paper.mark}, ${paper.mark})`,
+        backgroundRepeat: "no-repeat",
+        backgroundSize: "0% 100%",
+        transition: "background-size 450ms ease-out",
+        borderRadius: "2px",
+        px: "1px",
+      },
+      "& .m.hit": { backgroundSize: "100% 100%" },
+      "& [contenteditable='true']": {
+        borderRadius: "3px",
+        outline: "1px dashed transparent",
+        outlineOffset: "2px",
+        transition: `outline-color ${motion.base}ms`,
+        cursor: "text",
+      },
+      "& [contenteditable='true']:hover": { outlineColor: paper.rule },
+      "& [contenteditable='true']:focus": { outline: `2px solid ${theme.palette.primary.main}`, bgcolor: paper.tipBg },
+      ...Object.fromEntries(CV_TEMPLATES.map((template) => [`&[data-template="${template}"]`, templates[template]])),
     },
-    "& .canvas[data-open] .cv": { transform: `translateY(calc(${changesHeight} + ${theme.spacing(1.5)}))` },
-    // The old and new text share one cell, so the line keeps the height of the longer one.
-    "& .cv .swap": {
-      display: "inline-grid",
-      width: "100%",
-      verticalAlign: "top",
-      "& > span": { gridArea: "1 / 1" },
-    },
-    "& .cv .changed": { bgcolor: paper.mark, borderRadius: `${radius.sm / 2}px` },
-    "& .cv .in": { animation: `${inBlur} 500ms ease-out` },
-    "& .gone": { visibility: "hidden" },
     "& .chat": {
       display: "flex",
       flexDirection: "column",
       minWidth: 0,
       minHeight: 0,
-      overflow: "hidden",
       borderLeft: line,
-      [stacked]: { order: 2, height: 540, borderLeft: 0, borderBottom: line },
+      [stacked]: { order: -1, height: 400, borderLeft: 0, borderBottom: line },
     },
-    "& .chat-top": { px: 1.75, py: 1.25, borderBottom: line, typography: "body2", fontWeight: 600 },
-    // The task list's height when it shows (collapsed): its slot keeps it before Curri lists the steps.
-    "& .todo-slot": { flex: "none", minHeight: theme.spacing(9) },
+    "& .chat-top": {
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between",
+      px: 1.75,
+      py: 1.25,
+      borderBottom: line,
+      typography: "body2",
+      fontWeight: 500,
+    },
+    "& .bal": {
+      px: 1,
+      py: 0.5,
+      border: line,
+      borderRadius: `${radius.sm}px`,
+      bgcolor: "background.alternate",
+      typography: "caption",
+      fontFamily: font.mono,
+      fontWeight: 500,
+    },
     "& .msgs": {
       flex: 1,
       minHeight: 0,
-      overflow: "hidden",
+      overflowY: "auto",
       display: "flex",
       flexDirection: "column",
       gap: 1.5,
-      p: 1.75,
+      px: 1.75,
+      py: 2,
     },
     "& .msg": { typography: "body2", lineHeight: 1.5, m: 0 },
-    "& .msg:not(.gone)": { animation: `${inBlur} 350ms ease-out` },
+    "&[data-playing] .msg": { animation: `${inBlur} 350ms ${motion.easing}` },
     "& .msg.user": {
       alignSelf: "flex-end",
       maxWidth: "86%",
       px: 1.5,
       py: 1,
-      fontWeight: 500,
       bgcolor: "background.alternate",
       border: line,
       borderRadius: `${radius.lg}px ${radius.lg}px ${radius.sm / 2}px ${radius.lg}px`,
     },
-    "& .msg.curri": { display: "flex", gap: 1.25, alignItems: "flex-start", "& > div": { flex: 1, minWidth: 0 } },
-    "& .msg p": { m: 0 },
-    "& .cost": {
-      display: "block",
-      mt: 0.75,
-      typography: "caption",
-      fontFamily: font.mono,
-      color: "text.secondary",
-      "& b": { color: "primary.text", fontWeight: 500 },
+    "& .msg.curri": {
+      display: "flex",
+      gap: 1.25,
+      alignItems: "flex-start",
+      "& > :last-child": { flex: 1, minWidth: 0 },
+      "& > p": { m: 0 },
     },
-    // The status bar fills a fixed slot, and its row keeps the slot's height whether it shows
-    // a two-line status or "Context gathered", so its context chip stays put.
-    "& .status-slot": {
-      flex: "none",
-      height: theme.spacing(8),
-      overflow: "hidden",
-      "& > div": { height: "100%", boxSizing: "border-box" },
-      "& > div > div:first-of-type": { minHeight: "100%", boxSizing: "border-box" },
+    "& .plan": {
+      px: 1.5,
+      py: 1.25,
+      border: line,
+      borderRadius: `${radius.lg}px`,
+      bgcolor: "background.default",
+      fontSize: rem(13.3),
     },
+    "& .plan-h": {
+      display: "flex",
+      justifyContent: "space-between",
+      fontSize: rem(12.8),
+      fontWeight: 600,
+      "& span:last-of-type": { fontFamily: font.mono, fontWeight: 400, color: "text.secondary" },
+    },
+    "& .plan ol": { listStyle: "none", m: "8px 0 0", p: 0, display: "grid", gap: 1 },
+    "& .plan li": { display: "grid", gridTemplateColumns: "16px minmax(0, 1fr) auto auto", gap: 1, alignItems: "center" },
+    "& .plan li[data-st='wait'] .lbl": { color: "text.secondary" },
+    "& .st": { display: "grid", placeItems: "center", width: 16, height: 16 },
+    "& .st .ring": { width: 14, height: 14, boxSizing: "border-box", borderRadius: "50%", border: `1.5px solid ${theme.palette.divider}` },
+    "& li[data-st='run'] .ring": {
+      borderColor: theme.palette.primary.main,
+      borderTopColor: "transparent",
+      animation: `${spin} 800ms linear infinite`,
+    },
+    "& .st .done": { fontSize: rem(17), color: "success.main" },
+    "& .meta, & .cost": { fontFamily: font.mono, fontSize: rem(11.5), whiteSpace: "nowrap" },
+    "& .meta": { color: "text.secondary" },
+    "& .cost": { minWidth: "3.2em", textAlign: "right", color: "primary.text" },
+    "& .plan-note": { mt: 1, typography: "caption", color: "text.secondary" },
     "& .input": {
       display: "flex",
       alignItems: "center",
       gap: 1,
-      m: 1.5,
+      m: "12px 14px 14px",
       py: 0.75,
       pl: 1.5,
       pr: 0.75,
@@ -246,168 +293,210 @@ const appSx = (theme: Theme) => {
   } as const;
 };
 
+/** The job chips above the sample: a single choice, pressed when picked. */
+const chipSx = (theme: Theme) => ({
+  minHeight: 40,
+  px: 1.75,
+  py: 1,
+  justifyContent: "flex-start",
+  textAlign: "left",
+  border: `1px solid ${theme.palette.divider}`,
+  borderRadius: `${theme.tokens.radius.pill}px`,
+  bgcolor: "background.paper",
+  color: "text.primary",
+  typography: "body2",
+  fontWeight: 500,
+  transition: `background-color ${theme.tokens.motion.fast}ms, border-color ${theme.tokens.motion.fast}ms`,
+  "& span": { color: "text.secondary", fontWeight: 400 },
+  "&:hover": { borderColor: "text.secondary" },
+  "&[aria-pressed='true']": { bgcolor: "primary.soft", borderColor: theme.palette.primary.line },
+  "&.Mui-focusVisible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
+});
+
 interface SampleAppProps {
+  job: SampleJob;
   frame: SampleFrame;
+  template: CvTemplate;
+  onTemplate: (template: CvTemplate) => void;
+  /** Changes when the CV starts over (a replay or another job), so edits made to it are dropped. */
+  cvKey: string;
+  playing: boolean;
   paused: boolean;
   ref: Ref<HTMLDivElement>;
 }
 
 /**
- * One frame of the session drawn as the app: the job with its match ring and
- * requirements, the CV with Curri's tracked changes, and the chat. It is a
- * picture of the app, so it is inert and hidden from screen readers.
+ * One frame of the session drawn as the app: a rail, the CV Curri writes,
+ * and the chat with its plan. The CV is real text; once the session ends,
+ * its lines can be edited. The chat is a picture, hidden from screen readers.
  */
-function SampleApp({ frame, paused, ref }: SampleAppProps) {
-  const todos: TodoItem[] = frame.steps.map((status, index) => ({
-    id: String(index + 1),
-    content: SAMPLE_STEPS[index],
-    status,
-    owner: null,
-    details: null,
-  }));
-  const contextGroups: ContextGroup[] =
-    frame.context > 0
-      ? [
-          {
-            category: "application",
-            agent: "application_coordinator",
-            expanded: false,
-            items: SAMPLE_CONTEXT.slice(0, frame.context).map((item) => ({
-              id: item.messageType,
-              agent: "application_coordinator",
-              category: "application",
-              itemLabel: item.label,
-              messageType: item.messageType,
-              rawData: {},
-              timestamp: 0,
-            })),
-          },
-        ]
-      : [];
-  const open = SAMPLE_CHANGES.slice(frame.accepted, frame.changed);
+function SampleApp({ job, frame, template, onTemplate, cvKey, playing, paused, ref }: SampleAppProps) {
+  const msgsRef = useRef<HTMLDivElement>(null);
+  const { request, reply, note } = messagesFor(job);
+  const meta = stepMeta(job, templateLabel(template));
+  const done = frame.steps.filter((state) => state === "done").length;
 
-  /** A CV line Curri rewrites: the old text until the change, then the new text, marked until accepted. */
-  const changedLine = (index: number, Tag: "p" | "li") => {
-    const change = SAMPLE_CHANGES[index];
-    const made = index < frame.changed;
-    const marked = made && index >= frame.accepted;
-    return (
-      <Tag>
-        <span className="swap">
-          <span className={made ? "gone" : undefined}>{change.before}</span>
-          <span className={made ? (marked ? "in changed" : "in") : "gone"}>{change.after}</span>
+  // The newest message stays in view when the chat is too short for all of them (phones).
+  useEffect(() => {
+    const msgs = msgsRef.current;
+    if (msgs) msgs.scrollTop = msgs.scrollHeight;
+  }, [frame.messages, frame.words, job]);
+
+  /** A CV part: a skeleton until Curri writes it, then fading in while the session plays. */
+  const part = (name: (typeof CV_PARTS)[number]) =>
+    CV_PARTS.indexOf(name) < frame.written ? (playing ? "in" : undefined) : "pending";
+
+  /** Lines of the CV, editable once the session ends. */
+  const editable = playing
+    ? { suppressContentEditableWarning: true }
+    : { suppressContentEditableWarning: true, contentEditable: true, spellCheck: false };
+
+  // Keyword marks sweep in in page order: the summary's, then the bullets'.
+  let markIndex = 0;
+  const withMarks = (source: string) =>
+    toSegments(source).map((segment, index) => {
+      if (!segment.key) return segment.text;
+      const hit = markIndex < frame.marked;
+      markIndex += 1;
+      return (
+        <span key={index} className={hit ? "m hit" : "m"}>
+          {segment.text}
         </span>
-      </Tag>
-    );
-  };
+      );
+    });
+
+  /** Curri's part of the chat while it types: the words written so far. */
+  const typed = (text: string, position: number) =>
+    frame.messages === position && frame.words !== null ? text.split(" ").slice(0, frame.words).join(" ") : text;
 
   return (
-    <Box ref={ref} inert aria-hidden data-testid="sample-app" data-paused={paused || undefined} sx={appSx}>
+    <Box ref={ref} data-testid="sample-app" data-playing={playing || undefined} data-paused={paused || undefined} sx={appSx}>
       <div className="top">
         <LogoMark size="sm" />
         <span>
-          My CVs / <b>{SAMPLE_JOB.company}</b>
+          My CVs / <b>{job.company}</b>
         </span>
+        <div className="tpl" role="group" aria-label="Template">
+          {CV_TEMPLATES.map((option) => (
+            <ButtonBase key={option} aria-pressed={option === template} onClick={() => onTemplate(option)}>
+              {templateLabel(option)}
+            </ButtonBase>
+          ))}
+        </div>
       </div>
       <div className="body">
-        <section className="job">
-          <div className="job-head">
-            <div>
-              <p className="job-co">{SAMPLE_JOB.company}</p>
-              <p className="job-title">{SAMPLE_JOB.title}</p>
-              <p className="job-meta">{SAMPLE_JOB.meta}</p>
-            </div>
-            <div className={frame.score === null ? "ring waiting" : "ring"}>
-              <MatchRing score={frame.score ?? 0} />
-            </div>
-          </div>
-          <div className="score-note">
-            {frame.scoring && <CircularProgress size={14} />}
-            {frame.scoring ? SCORING_MESSAGE : frame.score === null ? "Not scored yet" : "Scored against your profile"}
-          </div>
-          <div className={frame.score === null ? "reqs waiting" : "reqs"}>
-            {SAMPLE_REQUIREMENTS.map((requirement) => (
-              <RequirementChip key={requirement.label} label={requirement.label} status={requirement.status} />
-            ))}
-          </div>
-        </section>
+        <div className="rail" aria-hidden>
+          <PersonOutlineIcon fontSize="small" />
+          <DescriptionOutlinedIcon fontSize="small" className="on" />
+          <WorkOutlineIcon fontSize="small" />
+          <SendOutlinedIcon fontSize="small" />
+        </div>
 
-        <div className="canvas" data-open={open.length > 0 || undefined}>
-          {open.length > 0 && (
-            <div className="changes" data-pressing={frame.pressing || undefined}>
-              <SuggestedChanges changes={open} onAccept={noop} onUndo={noop} onAcceptAll={noop} />
-            </div>
-          )}
-          <article className="cv">
+        <div className="canvas">
+          <article key={cvKey} className="cv" data-template={template} aria-label="Sample CV">
             <header>
               <div className="cv-name">{SAMPLE_CV.name}</div>
-              <div className="cv-title">{SAMPLE_CV.title}</div>
+              <div className={`cv-title ${part("title") ?? ""}`} {...editable}>
+                {job.cv.title}
+              </div>
               <div className="cv-contact">{SAMPLE_CV.contact}</div>
             </header>
-            <div className="cv-h">Summary</div>
-            {changedLine(0, "p")}
-            <div className="cv-h">Experience</div>
-            <div className="cv-role">
-              <div>
-                <b>{SAMPLE_CV.company}</b>
+            <section className={part("summary")}>
+              <div className="cv-h">Summary</div>
+              <p {...editable}>{withMarks(job.cv.summary)}</p>
+            </section>
+            <section className={part("experience")}>
+              <div className="cv-h">Experience</div>
+              <div className="cv-role">
+                <div>
+                  <b>{SAMPLE_CV.role.title}</b>, {SAMPLE_CV.role.company}
+                </div>
+                <span>{SAMPLE_CV.role.dates}</span>
               </div>
-              <span>{SAMPLE_CV.dates}</span>
-            </div>
-            <ul>
-              <li>{SAMPLE_CV.bullets[0]}</li>
-              {changedLine(1, "li")}
-              {changedLine(2, "li")}
-            </ul>
-            <div className="cv-h">Skills</div>
-            <p>{SAMPLE_CV.skills}</p>
-            <div className="cv-h">Education</div>
-            <div className="cv-role">
-              <div>
-                <b>{SAMPLE_CV.education.degree}</b>, {SAMPLE_CV.education.school}
+              <ul>
+                {job.cv.bullets.map((bullet) => (
+                  <li key={bullet} {...editable}>
+                    {withMarks(bullet)}
+                  </li>
+                ))}
+              </ul>
+              <div className="cv-role">
+                <div>
+                  <b>{SAMPLE_CV.internship.title}</b>, {SAMPLE_CV.internship.company}
+                </div>
+                <span>{SAMPLE_CV.internship.dates}</span>
               </div>
-              <span>{SAMPLE_CV.education.dates}</span>
-            </div>
+              <ul>
+                <li {...editable}>{SAMPLE_CV.internship.bullet}</li>
+              </ul>
+            </section>
+            <section className={part("skills")}>
+              <div className="cv-h">Skills</div>
+              <p {...editable}>{job.cv.skills}</p>
+            </section>
+            <section className={part("education")}>
+              <div className="cv-h">Education</div>
+              {SAMPLE_CV.education.map((entry) => (
+                <div key={entry.degree} className="cv-role">
+                  <div>
+                    <b>{entry.degree}</b>, {entry.school}
+                  </div>
+                  <span>{entry.dates}</span>
+                </div>
+              ))}
+            </section>
           </article>
         </div>
 
-        <aside className="chat">
-          <div className="chat-top">Chat</div>
-          <div className="todo-slot">
-            <TodoPanel todos={todos} />
+        <aside className="chat" aria-hidden>
+          <div className="chat-top">
+            <span>Chat</span>
+            <span className="bal">{formatMoney(balanceAfter(frame.steps))}</span>
           </div>
-          <div className="msgs">
-            {SAMPLE_MESSAGES.map((message, index) => {
-              const sent = index < frame.messages ? "" : " gone";
-              return message.from === "user" ? (
-                <p key={message.text} className={`msg user${sent}`}>
-                  {message.text}
-                </p>
-              ) : (
-                <div key={message.text} className={`msg curri${sent}`}>
-                  <LogoMark size="sm" />
-                  <div>
-                    <p>{message.text}</p>
-                    {message.cost && (
-                      <span className="cost">
-                        Estimated cost: <b>{SAMPLE_COST.amount}</b> with {SAMPLE_COST.model}
-                      </span>
-                    )}
+          <div className="msgs" ref={msgsRef}>
+            {frame.messages >= 1 && <p className="msg user">{request}</p>}
+            {frame.messages >= 2 && (
+              <div className="msg curri">
+                <LogoMark size="sm" />
+                <p>{typed(reply, 2)}</p>
+              </div>
+            )}
+            {frame.messages >= 3 && (
+              <div className="msg curri">
+                <LogoMark size="sm" />
+                <div className="plan">
+                  <div className="plan-h">
+                    <span>Plan</span>
+                    <span>{done}/3</span>
                   </div>
+                  <ol>
+                    {PLAN_STEPS.map((label, index) => {
+                      const state = frame.steps[index];
+                      return (
+                        <li key={label} data-st={state}>
+                          <span className="st">
+                            {state === "done" ? <CheckCircleIcon className="done" /> : <span className="ring" />}
+                          </span>
+                          <span className="lbl">{label}</span>
+                          <span className="meta">{state === "done" ? meta[index] : ""}</span>
+                          <span className="cost">{state === "done" ? formatMoney(STEP_COSTS[index]) : ""}</span>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                  <p className="plan-note">Costs are estimates with {SAMPLE_MODEL}.</p>
                 </div>
-              );
-            })}
-          </div>
-          <div className="status-slot">
-            <ChatStatusBar
-              statusMessage={frame.status}
-              subStatusMessage={null}
-              isVisible={frame.status !== null}
-              isWaitingForUser={false}
-              contextGroups={contextGroups}
-            />
+              </div>
+            )}
+            {frame.messages >= 4 && (
+              <div className="msg curri">
+                <LogoMark size="sm" />
+                <p>{typed(note, 4)}</p>
+              </div>
+            )}
           </div>
           <div className="input">
-            <span className="placeholder">Type your message...</span>
+            <span className="placeholder">Ask Curri to change anything…</span>
             <span className="send">
               <ArrowUpwardIcon fontSize="inherit" />
             </span>
@@ -419,30 +508,37 @@ function SampleApp({ frame, paused, ref }: SampleAppProps) {
 }
 
 /**
- * The home page's sample session: a recorded run of Curri scoring a posting
- * and tailoring Maya Patel's CV for it (`sampleSession.ts`), played in a
+ * The home page's sample session: a recorded run of Curri writing Maya
+ * Patel's CV for one of three sample jobs (`sampleSession.ts`), played in a
  * picture of the app. The first paint is the session's end, so the page
  * reads the same without JavaScript and under reduced motion. It plays from
  * the start once the sample comes into view, and pauses while it is off
- * screen, the tab is hidden or the visitor pauses it; Replay plays it again
- * (also under reduced motion, without the animations). Screen readers get a
- * summary in words.
+ * screen, the tab is hidden or the visitor pauses it. Picking a job plays
+ * that job's session (under reduced motion it shows its end); Replay plays
+ * the current one again (also under reduced motion, without the animations).
+ * The template switch restyles the paper at any time, and once the session
+ * ends every line of the CV can be edited. Screen readers get a summary in
+ * words.
  */
 export default function LiveSample() {
   const reduced = usePrefersReducedMotion();
-  const [frame, setFrame] = useState<SampleFrame>(LAST_FRAME);
-  /** 0 plays the session once when it first comes into view; each Replay adds one. */
+  const [jobIndex, setJobIndex] = useState(0);
+  const [template, setTemplate] = useState<CvTemplate>("classic");
+  const [frame, setFrame] = useState<SampleFrame>(() => finalFrame(SAMPLE_JOBS[0]));
+  /** 0 plays the session once when it first comes into view; each replay or job pick adds one. */
   const [run, setRun] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
   const appRef = useRef<HTMLDivElement>(null);
+  const job = SAMPLE_JOBS[jobIndex];
 
   useEffect(() => {
     const app = appRef.current;
     if (!app) return;
+    const sample = SAMPLE_JOBS[jobIndex];
     if (reduced && run === 0) {
-      setFrame(LAST_FRAME);
+      setFrame(finalFrame(sample));
       setPlaying(false);
       return;
     }
@@ -454,7 +550,7 @@ export default function LiveSample() {
       started = true;
       setFrame(FIRST_FRAME);
       setPlaying(true);
-      for (const step of SAMPLE_SESSION) {
+      for (const step of sessionFor(sample)) {
         await loop.wait(step.delay);
         setFrame((current) => ({ ...current, ...step.patch }));
       }
@@ -469,17 +565,21 @@ export default function LiveSample() {
       unwatch();
       loop.stop();
     };
-  }, [reduced, run]);
+  }, [reduced, run, jobIndex]);
 
   const togglePause = () => {
     pausedRef.current = !pausedRef.current;
     setPaused(pausedRef.current);
   };
 
-  const replay = () => {
+  /** Starts `index`'s session over, or shows its end under reduced motion. */
+  const start = (index: number, play: boolean) => {
     pausedRef.current = false;
     setPaused(false);
-    setRun((current) => current + 1);
+    setJobIndex(index);
+    setFrame(play ? FIRST_FRAME : finalFrame(SAMPLE_JOBS[index]));
+    setPlaying(play);
+    setRun((current) => (play ? current + 1 : 0));
   };
 
   return (
@@ -488,21 +588,21 @@ export default function LiveSample() {
         eyebrow="Sample session"
         title="Watch Curri tailor a CV."
         titleId="sample-title"
-        text="Curri scores a posting against your profile, then tailors your CV for it. Each change comes back marked, for you to accept or undo."
+        text="Curri scores the posting, then writes the CV from your profile. Pick one of three sample jobs. When it finishes, switch the template or click any line to edit it."
       />
-      <Box
-        sx={{
-          display: "flex",
-          flexWrap: "wrap",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 1.5,
-          mb: 2,
-        }}
-      >
-        <Typography variant="body2" color="text.secondary">
-          A recorded session with sample data. No AI runs here, and costs are estimates.
-        </Typography>
+      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1.5, mb: 2 }}>
+        <Box role="group" aria-label="Sample job" sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
+          {SAMPLE_JOBS.map((sample, index) => (
+            <ButtonBase
+              key={sample.company}
+              aria-pressed={index === jobIndex}
+              onClick={() => start(index, !reduced)}
+              sx={chipSx}
+            >
+              {sample.company}&nbsp;<span>· {sample.title}</span>
+            </ButtonBase>
+          ))}
+        </Box>
         <Box sx={{ display: "flex", gap: 1 }}>
           <Button
             variant="outlined"
@@ -514,14 +614,29 @@ export default function LiveSample() {
           >
             {paused ? "Play" : "Pause"}
           </Button>
-          <Button variant="outlined" color="inherit" size="small" startIcon={<ReplayIcon />} onClick={replay}>
+          <Button variant="outlined" color="inherit" size="small" startIcon={<ReplayIcon />} onClick={() => start(jobIndex, true)}>
             Replay
           </Button>
         </Box>
       </Box>
-      <SampleApp ref={appRef} frame={frame} paused={paused} />
+      <SampleApp
+        ref={appRef}
+        job={job}
+        frame={frame}
+        template={template}
+        onTemplate={setTemplate}
+        cvKey={`${jobIndex}-${run}`}
+        playing={playing}
+        paused={paused}
+      />
+      <Typography variant="body2" color="text.secondary" sx={{ mt: 1.75 }}>
+        A recorded session with sample data: no AI runs here.{" "}
+        <Box component="span" sx={{ color: "text.primary", fontWeight: 500, visibility: playing ? "hidden" : "visible" }}>
+          Click any line of the CV to edit it.
+        </Box>
+      </Typography>
       <Box component="p" sx={visuallyHidden}>
-        {SAMPLE_SUMMARY}
+        {sampleSummary(job)}
       </Box>
     </PublicSection>
   );

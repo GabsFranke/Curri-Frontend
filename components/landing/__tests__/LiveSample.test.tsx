@@ -3,10 +3,13 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import LiveSample from "../LiveSample";
-import { SAMPLE_CHANGES, SAMPLE_MESSAGES, SAMPLE_SESSION } from "../sampleSession";
+import { SAMPLE_JOBS, type SampleJob } from "../heroData";
+import { sessionFor } from "../sampleSession";
 
-/** Playing time of the whole session, with room for each step to end up to a slice late. */
-const SESSION_MS = SAMPLE_SESSION.reduce((total, step) => total + step.delay + 100, 0);
+const [BLOOM, LEDGERLINE, OPENSHELF] = SAMPLE_JOBS;
+
+/** Playing time of `job`'s session, with room for each step to end up to a slice late. */
+const sessionMs = (job: SampleJob) => sessionFor(job).reduce((total, step) => total + step.delay + 100, 0);
 
 const renderSample = () =>
   render(
@@ -16,12 +19,19 @@ const renderSample = () =>
   );
 
 const app = () => screen.getByTestId("sample-app");
+const cv = () => screen.getByRole("article", { name: "Sample CV" });
+const chat = () => app().querySelector("aside.chat") as HTMLElement;
+const editableLines = () => cv().querySelectorAll('[contenteditable="true"]');
+const summaryLine = (job: SampleJob) => within(cv()).getByText(job.cv.summary.slice(0, 20), { exact: false });
 
-/**
- * The elements of the frame showing `text`. Text that is laid out but not shown yet
- * (a chat message not sent, a CV line's other version) sits inside `.gone`.
- */
-const shown = (text: string) => within(app()).queryAllByText(text).filter((element) => !element.closest(".gone"));
+const preferReducedMotion = () => {
+  window.matchMedia = jest.fn().mockImplementation((query: string) => ({
+    matches: query === "(prefers-reduced-motion: reduce)",
+    media: query,
+    addEventListener: jest.fn(),
+    removeEventListener: jest.fn(),
+  }));
+};
 
 /**
  * Plays `ms` of fake time in 50ms slices, letting the session's awaits run
@@ -36,22 +46,33 @@ const advance = async (ms: number) => {
   }
 };
 
-/** The session's end: the posting scored, three messages, the summary accepted, two changes left to review. */
-const expectFinalState = () => {
-  expect(within(app()).getByRole("img", { hidden: true, name: "78% Strong match" })).toBeInTheDocument();
-  expect(shown(SAMPLE_MESSAGES[0].text)).toHaveLength(1);
-  expect(shown(SAMPLE_MESSAGES[2].text)).toHaveLength(1);
-  expect(app()).toHaveTextContent("Estimated cost: $0.46 with GLM");
-  expect(app()).toHaveTextContent("3/3 steps complete");
-  expect(app()).toHaveTextContent("Suggested changes 2");
-  // The accepted summary stays rewritten on the CV, unmarked. An open change shows its old
-  // text struck out in the list and its new text in the list and, marked, on the CV.
-  expect(shown(SAMPLE_CHANGES[0].after)).toHaveLength(1);
-  expect(shown(SAMPLE_CHANGES[0].after)[0]).not.toHaveClass("changed");
-  expect(shown(SAMPLE_CHANGES[0].before)).toHaveLength(0);
-  expect(shown(SAMPLE_CHANGES[1].after)).toHaveLength(2);
-  expect(shown(SAMPLE_CHANGES[1].after)[1]).toHaveClass("changed");
-  expect(shown(SAMPLE_CHANGES[1].before)).toEqual([expect.objectContaining({ tagName: "DEL" })]);
+/** The session's end for `job`: the CV written and marked, the plan done with its costs, the lines editable. */
+const expectFinalState = (job: SampleJob, template = "Classic") => {
+  expect(cv().querySelectorAll(".pending")).toHaveLength(0);
+  expect(cv().querySelectorAll(".m")).toHaveLength(job.total);
+  expect(cv().querySelectorAll(".m.hit")).toHaveLength(job.total);
+  expect(cv()).toHaveTextContent(job.cv.title);
+  expect(cv()).toHaveTextContent(job.cv.skills);
+  expect(chat()).toHaveTextContent(`Tailor my CV for the ${job.title} role at ${job.company}`);
+  expect(chat()).toHaveTextContent(job.note);
+  expect(chat()).toHaveTextContent("Plan3/3");
+  expect(chat()).toHaveTextContent(`${job.requirements.length} requirements$0.08`);
+  expect(chat()).toHaveTextContent(`${job.total} of ${job.total} matched$0.14`);
+  expect(chat()).toHaveTextContent(`${template} template$0.24`);
+  expect(chat()).toHaveTextContent("Costs are estimates with GLM.");
+  expect(within(chat()).getByText("$4.54")).toBeInTheDocument();
+  // The title, the summary, four bullets and the skills.
+  expect(editableLines()).toHaveLength(7);
+  expect(screen.getByRole("button", { name: "Pause" })).toBeDisabled();
+};
+
+/** The session's first moment: every CV section a skeleton, an empty chat, nothing editable. */
+const expectFirstFrame = () => {
+  expect(cv().querySelectorAll(".pending")).toHaveLength(5);
+  expect(chat().querySelector(".msgs")).toBeEmptyDOMElement();
+  expect(within(chat()).getByText("$5.00")).toBeInTheDocument();
+  expect(editableLines()).toHaveLength(0);
+  expect(screen.getByRole("button", { name: "Pause" })).toBeEnabled();
 };
 
 describe("LiveSample", () => {
@@ -61,70 +82,140 @@ describe("LiveSample", () => {
   });
 
   it("shows the session's end without playing it under reduced motion", () => {
-    window.matchMedia = jest.fn().mockImplementation((query: string) => ({
-      matches: query === "(prefers-reduced-motion: reduce)",
-      media: query,
-      addEventListener: jest.fn(),
-      removeEventListener: jest.fn(),
-    }));
-
+    preferReducedMotion();
     renderSample();
 
-    expectFinalState();
-    expect(screen.getByRole("button", { name: "Pause" })).toBeDisabled();
+    expectFinalState(BLOOM);
+    expect(screen.getByRole("button", { name: /^Bloom Health Tech/ })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "Replay" })).toBeEnabled();
   });
 
-  it("hides the playback from screen readers and describes it in words", () => {
+  it("writes the CV without tracked changes, and describes the session to screen readers", () => {
     renderSample();
 
-    expect(app()).toHaveAttribute("aria-hidden", "true");
-    expect(app()).toHaveAttribute("inert");
-    const paper = app().querySelector("article.cv") as HTMLElement;
-    expect(paper.querySelectorAll("h1, h2, h3, h4, h5, h6")).toHaveLength(0);
-    expect([...paper.querySelectorAll(".cv-h")].map((title) => title.textContent)).toEqual(["Summary", "Experience", "Skills", "Education"]);
+    expect(app().querySelector("del, ins")).toBeNull();
+    expect(app()).not.toHaveTextContent("Suggested changes");
+    expect(chat()).toHaveAttribute("aria-hidden", "true");
+    expect(app().querySelector(".rail")).toHaveAttribute("aria-hidden", "true");
+    expect(cv().querySelectorAll("h1, h2, h3, h4, h5, h6")).toHaveLength(0);
+    expect([...cv().querySelectorAll(".cv-h")].map((title) => title.textContent)).toEqual([
+      "Summary",
+      "Experience",
+      "Skills",
+      "Education",
+    ]);
     expect(screen.getByRole("heading", { level: 2, name: "Watch Curri tailor a CV." })).toBeInTheDocument();
+    expect(screen.getByText(/^Curri scores the posting, then writes the CV from your profile\./)).toBeInTheDocument();
     expect(
-      screen.getByText(/^A recorded session with sample data\. Curri scores the Junior Frontend Engineer posting/)
-    ).toHaveTextContent("Maya accepts the summary change. Estimated cost: $0.46 with GLM.");
+      screen.getByText(/^A recorded session with sample data\. Maya Patel asks Curri to tailor her CV for the Junior Frontend Engineer role at Bloom Health Tech\./)
+    ).toHaveTextContent("Estimated cost: $0.46 with GLM.");
+  });
+
+  it("shows another job's end when it is picked under reduced motion", () => {
+    preferReducedMotion();
+    renderSample();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Ledgerline/ }));
+
+    expect(screen.getByRole("button", { name: /^Ledgerline/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /^Bloom Health Tech/ })).toHaveAttribute("aria-pressed", "false");
+    expect(app()).toHaveTextContent("My CVs / Ledgerline");
+    expectFinalState(LEDGERLINE);
+    expect(screen.getByText(/^A recorded session with sample data\./)).toHaveTextContent("UI Engineer role at Ledgerline");
+  });
+
+  it("plays a job's session from the start when it is picked", async () => {
+    jest.useFakeTimers();
+    renderSample();
+
+    fireEvent.click(screen.getByRole("button", { name: /^OpenShelf/ }));
+
+    expect(app()).toHaveTextContent("My CVs / OpenShelf");
+    expectFirstFrame();
+
+    await advance(sessionMs(OPENSHELF));
+
+    expectFinalState(OPENSHELF);
+  });
+
+  it("restyles the paper with the template switch", () => {
+    renderSample();
+    expect(cv()).toHaveAttribute("data-template", "classic");
+
+    fireEvent.click(screen.getByRole("button", { name: "Modern" }));
+
+    expect(cv()).toHaveAttribute("data-template", "modern");
+    expect(screen.getByRole("button", { name: "Modern" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Classic" })).toHaveAttribute("aria-pressed", "false");
+    expectFinalState(BLOOM, "Modern");
+
+    fireEvent.click(screen.getByRole("button", { name: "Compact" }));
+
+    expect(cv()).toHaveAttribute("data-template", "compact");
+    expect(chat()).toHaveTextContent("Compact template$0.24");
   });
 
   it("restarts the session on Replay and plays it to the end", async () => {
     jest.useFakeTimers();
     renderSample();
-    expectFinalState();
+    expectFinalState(BLOOM);
 
     fireEvent.click(screen.getByRole("button", { name: "Replay" }));
 
-    expect(shown(SAMPLE_MESSAGES[0].text)).toHaveLength(0);
-    expect(shown(SAMPLE_CHANGES[0].before)).toHaveLength(1);
-    expect(app()).not.toHaveTextContent("Suggested changes");
-    expect(app()).toHaveTextContent("Not scored yet");
-    expect(screen.getByRole("button", { name: "Pause" })).toBeEnabled();
+    expectFirstFrame();
 
-    await advance(SESSION_MS);
+    // Reading the posting is done: the CV has its title, the sections are still skeletons.
+    await advance(4000);
+    expect(chat()).toHaveTextContent("Plan1/3");
+    expect(within(chat()).getByText("$4.92")).toBeInTheDocument();
+    expect(cv().querySelector(".cv-title")).not.toHaveClass("pending");
+    expect(cv().querySelectorAll("section.pending")).toHaveLength(4);
 
-    expectFinalState();
-    expect(screen.getByRole("button", { name: "Pause" })).toBeDisabled();
+    await advance(sessionMs(BLOOM));
+
+    expectFinalState(BLOOM);
   });
 
   it("stops on Pause and goes on from the same step on Play", async () => {
     jest.useFakeTimers();
     renderSample();
     fireEvent.click(screen.getByRole("button", { name: "Replay" }));
-    await advance(5000);
-    expect(shown(SAMPLE_MESSAGES[0].text)).toHaveLength(1);
+    await advance(2500);
+    expect(chat()).toHaveTextContent(`Tailor my CV for the ${BLOOM.title} role at ${BLOOM.company}`);
 
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(app()).toHaveAttribute("data-paused");
     const paused = app().innerHTML;
-    await advance(SESSION_MS);
+    await advance(sessionMs(BLOOM));
 
     expect(app().innerHTML).toBe(paused);
-    expect(app()).not.toHaveTextContent("Suggested changes");
 
     fireEvent.click(screen.getByRole("button", { name: "Play" }));
-    await advance(SESSION_MS);
+    expect(app()).not.toHaveAttribute("data-paused");
+    await advance(sessionMs(BLOOM));
 
-    expectFinalState();
+    expectFinalState(BLOOM);
+  });
+
+  it("lets the visitor edit the CV's lines once the session ends, until it starts over", () => {
+    jest.useFakeTimers();
+    renderSample();
+    const summary = summaryLine(BLOOM);
+    expect(summary).toHaveAttribute("contenteditable", "true");
+    expect(cv().querySelector(".cv-title")).toHaveAttribute("contenteditable", "true");
+
+    summary.textContent = "My own summary.";
+    fireEvent.input(summary);
+    fireEvent.click(screen.getByRole("button", { name: "Compact" }));
+
+    // Switching the template keeps the edit.
+    expect(within(cv()).getByText("My own summary.")).toBe(summary);
+
+    fireEvent.click(screen.getByRole("button", { name: "Replay" }));
+
+    // A replay starts from Curri's CV again, and nothing can be edited while it plays.
+    expect(within(cv()).queryByText("My own summary.")).toBeNull();
+    expect(summaryLine(BLOOM)).not.toHaveAttribute("contenteditable");
+    expect(editableLines()).toHaveLength(0);
   });
 });

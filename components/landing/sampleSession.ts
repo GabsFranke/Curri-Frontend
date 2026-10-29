@@ -1,130 +1,73 @@
-import type { RequirementStatus } from "@/components/ui/RequirementChip";
-import { getMatchTier } from "@/components/ui/MatchRing";
-import type { TodoItem } from "@/hooks/useTodoState";
 import { tailorCvMessage } from "@/lib/chat/cvAgentMessages";
-import { MODEL_PRICES, formatMoney } from "@/lib/pricing";
-import { BASE_CV, SAMPLE_JOBS, toSegments } from "./heroData";
+import { MODEL_PRICES, SIGNUP_CREDIT, formatMoney } from "@/lib/pricing";
+import { keysOf, type SampleJob } from "./heroData";
 
 /*
- * The home page's sample session: a recorded run of Curri tailoring Maya
- * Patel's CV for the Bloom Health Tech posting (the hero's first sample job),
- * played back by `LiveSample`. Static data: no network and no AI calls.
+ * The home page's sample session: a recorded run of Curri writing Maya
+ * Patel's CV for one of the hero's three sample jobs, played back by
+ * `LiveSample`. Static data: no network and no AI calls.
  *
- * Each step is one the app takes, named the way the app shows it:
- * - Score job scores the posting against the profile (the New CV page's
- *   scoring message, the match ring, the requirement chips).
  * - The chat's first message is the one Tailor sends (`tailorCvMessage`).
- * - The steps are the application coordinator's three (analyze the job,
- *   tailor the content, update the CV), shown in the chat's task list.
- * - The context labels are the ones the chat gives a job analysis and
- *   tailored content.
- * - Curri's edits to the CV come back as tracked changes, each accepted or
- *   undone on its own.
+ * - Curri lists a three step plan and works through it. Each step's cost is
+ *   a share of what a CV costs with the cheaper model: an estimate.
+ * - The CV starts as skeleton sections. Curri writes them one by one, each
+ *   fading in, then marks the posting's keywords in it. Nothing comes back as
+ *   a tracked change: a new CV has nothing to compare with.
  */
 
-const BLOOM = SAMPLE_JOBS[0];
-
-/** A sample string without its keyword marks. */
-const plain = (source: string) =>
-  toSegments(source)
-    .map((segment) => segment.text)
-    .join("");
-
-export const SAMPLE_JOB = { title: BLOOM.title, company: BLOOM.company, meta: BLOOM.meta };
-
-/** The posting's score against Maya's profile. */
-export const SAMPLE_SCORE = 78;
-
-/** How Maya's profile meets each of the posting's requirements, in the posting's order. */
-const REQUIREMENT_STATUS: RequirementStatus[] = ["met", "met", "met", "partial", "met"];
-
-export const SAMPLE_REQUIREMENTS = BLOOM.requirements.map((requirement, index) => ({
-  label: plain(requirement),
-  status: REQUIREMENT_STATUS[index],
-}));
-
-/** Maya's CV as it stands before Curri tailors it (the hero's base CV). */
+/** The parts of Maya's CV that stay the same for every job. */
 export const SAMPLE_CV = {
   name: "Maya Patel",
-  title: BASE_CV.title,
-  contact: "Brooklyn, NY · mayapatel.dev",
-  company: "Digital Studio Co",
-  dates: "Aug 2023 to now",
-  bullets: BASE_CV.bullets,
-  skills: BASE_CV.skills,
-  education: { degree: "BA, Graphic Design", school: "New York University", dates: "2018 to 2022" },
+  contact: "Brooklyn, NY · mayapatel.dev · github.com/mayapatel",
+  /** Her current role; its bullets are the ones Curri writes for the job. */
+  role: { title: "Junior Frontend Developer", company: "Digital Studio Co", dates: "Aug 2023 to now" },
+  internship: {
+    title: "Frontend Development Intern",
+    company: "TechStart Bootcamp",
+    dates: "Mar to Jul 2023",
+    bullet: "Built 8 portfolio projects, including an e-commerce site and a task manager",
+  },
+  education: [
+    { degree: "BA, Graphic Design", school: "New York University", dates: "2018 to 2022" },
+    { degree: "Certificate, Full Stack Web Development", school: "TechStart", dates: "2023" },
+  ],
 };
 
-/** One field Curri rewrote, at its path in the CV's content (as the CV workspace names it). */
-export interface SampleChange {
-  path: string;
-  before: string;
-  after: string;
-}
+/** The plan Curri lists in the chat. */
+export const PLAN_STEPS = ["Read the posting", "Match your profile", "Write the CV"];
 
-/** Curri's edits, in the order they sit on the page: the summary, then the second and third bullets. */
-export const SAMPLE_CHANGES: SampleChange[] = [
-  { path: "summary", before: BASE_CV.summary, after: plain(BLOOM.cv.summary) },
-  { path: "experience.0.highlights.1", before: BASE_CV.bullets[1], after: plain(BLOOM.cv.bullets[2]) },
-  { path: "experience.0.highlights.2", before: BASE_CV.bullets[2], after: plain(BLOOM.cv.bullets[1]) },
-];
+/** The model the costs are estimated with. */
+export const SAMPLE_MODEL = MODEL_PRICES.glm.label;
 
-/** The tasks Curri lists in the chat, one per specialist it hands the work to. */
-export const SAMPLE_STEPS = ["Analyze the job requirements", "Tailor your CV content", "Update your CV"];
+/** How a CV's price splits across the plan's steps. */
+const STEP_SHARES = [8, 14, 24];
 
-/** What the chat's status line says while each step runs. */
-const STEP_STATUS = [
-  "Analyzing the job requirements...",
-  "Tailoring your CV content to match the job requirements...",
-  "Updating your CV...",
-];
+const cvCents = Math.round(MODEL_PRICES.glm.cv * 100);
+const shareTotal = STEP_SHARES.reduce((sum, share) => sum + share, 0);
+const leadingCents = STEP_SHARES.slice(0, -1).map((share) => Math.round((cvCents * share) / shareTotal));
 
-/** What Curri hands from one step to the next, labelled as the chat labels a job analysis and tailored content. */
-export const SAMPLE_CONTEXT = [
-  { label: `Analysis: ${BLOOM.title}`, messageType: "job_analysis" },
-  { label: `Content for ${BLOOM.title}`, messageType: "tailored_content" },
-];
+/** Each plan step's estimated cost in dollars; together they make one CV with the cheaper model. */
+export const STEP_COSTS = [...leadingCents, cvCents - leadingCents.reduce((sum, cents) => sum + cents, 0)].map(
+  (cents) => cents / 100
+);
 
-/** What tailoring a CV costs with the cheaper model, from the price list: an estimate. */
-export const SAMPLE_COST = { amount: formatMoney(MODEL_PRICES.glm.cv), model: MODEL_PRICES.glm.label };
+/** The CV's parts in the order Curri writes them: the title, then each section. */
+export const CV_PARTS = ["title", "summary", "experience", "skills", "education"] as const;
 
-export interface SampleMessage {
-  from: "user" | "curri";
-  text: string;
-  /** Shows the estimated cost under the message. */
-  cost?: boolean;
-}
-
-export const SAMPLE_MESSAGES: SampleMessage[] = [
-  { from: "user", text: tailorCvMessage(BLOOM.title, BLOOM.company) },
-  { from: "curri", text: "I'll analyze the job requirements and tailor your CV." },
-  {
-    from: "curri",
-    text: `Your CV is tailored for ${BLOOM.company}. I rewrote the summary and two bullets using facts from your profile, and marked each change for you to accept or undo.`,
-    cost: true,
-  },
-];
+export type StepState = "wait" | "run" | "done";
 
 /** One moment of the session. */
 export interface SampleFrame {
-  /** The posting is being scored. */
-  scoring: boolean;
-  /** The match score shown in the ring; null until the posting is scored. */
-  score: number | null;
-  /** Chat messages shown, from the start of `SAMPLE_MESSAGES`. */
+  /** Chat messages shown: the request, Curri's reply, the plan, then the closing note. */
   messages: number;
-  /** Each of `SAMPLE_STEPS`' status; empty before Curri lists them. */
-  steps: TodoItem["status"][];
-  /** The chat's status line while Curri works; null when it is idle. */
-  status: string | null;
-  /** Context items handed on, from the start of `SAMPLE_CONTEXT`. */
-  context: number;
-  /** Changes made to the CV, from the start of `SAMPLE_CHANGES`. */
-  changed: number;
-  /** Changes accepted, from the start of `SAMPLE_CHANGES`. */
-  accepted: number;
-  /** Accept is being pressed on the first open change. */
-  pressing: boolean;
+  /** Words shown of the last message while Curri types it; null once it is whole. */
+  words: number | null;
+  /** Each of `PLAN_STEPS`' state. */
+  steps: StepState[];
+  /** CV parts written, from the start of `CV_PARTS`; the rest are skeletons. */
+  written: number;
+  /** Keyword marks swept in, in page order. */
+  marked: number;
 }
 
 export interface SessionStep {
@@ -134,50 +77,82 @@ export interface SessionStep {
 }
 
 export const FIRST_FRAME: SampleFrame = {
-  scoring: false,
-  score: null,
   messages: 0,
-  steps: [],
-  status: null,
-  context: 0,
-  changed: 0,
-  accepted: 0,
-  pressing: false,
+  words: null,
+  steps: ["wait", "wait", "wait"],
+  written: 0,
+  marked: 0,
 };
 
-/** The ring filling to the score in six steps. */
-const SCORE_FILL: SessionStep[] = Array.from({ length: 6 }, (_, index) => ({
-  delay: 70,
-  patch: { score: Math.round((SAMPLE_SCORE * (index + 1)) / 6) },
-}));
+const REPLY = "I'll read the posting, match it to your profile, then write the CV.";
 
-/** The recorded session, step by step. */
-export const SAMPLE_SESSION: SessionStep[] = [
-  { delay: 900, patch: { scoring: true } },
-  { delay: 1300, patch: { scoring: false, score: 0 } },
-  ...SCORE_FILL,
-  { delay: 1100, patch: { messages: 1 } },
-  { delay: 800, patch: { messages: 2, steps: ["in_progress", "pending", "pending"], status: STEP_STATUS[0] } },
-  { delay: 1600, patch: { steps: ["completed", "in_progress", "pending"], status: STEP_STATUS[1], context: 1 } },
-  { delay: 1600, patch: { steps: ["completed", "completed", "in_progress"], status: STEP_STATUS[2], context: 2 } },
-  { delay: 900, patch: { changed: 1 } },
-  { delay: 600, patch: { changed: 2 } },
-  { delay: 600, patch: { changed: 3 } },
-  { delay: 700, patch: { steps: ["completed", "completed", "completed"], status: null, messages: 3 } },
-  { delay: 1600, patch: { pressing: true } },
-  { delay: 450, patch: { pressing: false, accepted: 1 } },
+/** The session's chat messages for `job`. */
+export const messagesFor = (job: SampleJob) => ({
+  request: tailorCvMessage(job.title, job.company),
+  reply: REPLY,
+  note: job.note,
+});
+
+/** What each plan step reports once done; the last names the template the CV is in. */
+export const stepMeta = (job: SampleJob, template: string) => [
+  `${job.requirements.length} requirements`,
+  `${job.total} of ${job.total} matched`,
+  `${template} template`,
 ];
 
-/** The session's end: what shows before it plays, without JavaScript and under reduced motion. */
-export const LAST_FRAME: SampleFrame = SAMPLE_SESSION.reduce<SampleFrame>(
-  (frame, step) => ({ ...frame, ...step.patch }),
-  FIRST_FRAME
-);
+/** The sign-up credit left after the steps done so far. */
+export const balanceAfter = (steps: StepState[]) =>
+  (Math.round(SIGNUP_CREDIT * 100) -
+    steps.reduce((cents, state, index) => cents + (state === "done" ? Math.round(STEP_COSTS[index] * 100) : 0), 0)) /
+  100;
 
-/** The session in words, for screen readers (the playback itself is hidden from them). */
-export const SAMPLE_SUMMARY =
-  `A recorded session with sample data. Curri scores the ${BLOOM.title} posting at ${BLOOM.company} against ` +
-  `Maya Patel's profile: ${SAMPLE_SCORE}, a ${getMatchTier(SAMPLE_SCORE).toLowerCase()} match. Maya asks Curri to ` +
-  `tailor her CV. Curri analyzes the job requirements, tailors her CV content and updates the CV, rewriting her ` +
-  `summary and two bullets as tracked changes, with the old text struck out and the new text marked. Maya accepts ` +
-  `the summary change. Estimated cost: ${SAMPLE_COST.amount} with ${SAMPLE_COST.model}.`;
+const WORD_MS = 32;
+
+/** Curri typing `text` a word at a time, starting `delay` ms in with `first` applied. */
+const typing = (delay: number, first: Partial<SampleFrame>, text: string): SessionStep[] => {
+  const count = text.split(" ").length;
+  return Array.from({ length: count }, (_, index) => ({
+    delay: index === 0 ? delay : WORD_MS,
+    patch: { ...(index === 0 ? first : {}), words: index === count - 1 ? null : index + 1 },
+  }));
+};
+
+/** The recorded session for `job`, step by step. */
+export function sessionFor(job: SampleJob): SessionStep[] {
+  const { reply, note } = messagesFor(job);
+  const session: SessionStep[] = [
+    { delay: 500, patch: { messages: 1 } },
+    ...typing(700, { messages: 2 }, reply),
+    { delay: 300, patch: { messages: 3, steps: ["run", "wait", "wait"] } },
+    // Reading the posting gives the CV its title.
+    { delay: 1300, patch: { steps: ["done", "run", "wait"], written: 1 } },
+  ];
+  // Then each section, its keywords marked one after another once it is in.
+  const sectionMarks = [keysOf(job.cv.summary).length, job.cv.bullets.flatMap(keysOf).length, 0, 0];
+  let marked = 0;
+  sectionMarks.forEach((marks, index) => {
+    session.push(
+      index === 0
+        ? { delay: 1400, patch: { steps: ["done", "done", "run"], written: 2 } }
+        : { delay: 420, patch: { written: index + 2 } }
+    );
+    for (let mark = 0; mark < marks; mark += 1) {
+      marked += 1;
+      session.push({ delay: 150, patch: { marked } });
+    }
+  });
+  session.push({ delay: 420, patch: { steps: ["done", "done", "done"] } });
+  session.push(...typing(400, { messages: 4 }, note));
+  return session;
+}
+
+/** The session's end for `job`: what shows before it plays, without JavaScript and under reduced motion. */
+export const finalFrame = (job: SampleJob): SampleFrame =>
+  sessionFor(job).reduce<SampleFrame>((frame, step) => ({ ...frame, ...step.patch }), FIRST_FRAME);
+
+/** The session in words, for screen readers (the chat is hidden from them). */
+export const sampleSummary = (job: SampleJob) =>
+  `A recorded session with sample data. Maya Patel asks Curri to tailor her CV for the ${job.title} role at ` +
+  `${job.company}. Curri reads the posting's ${job.requirements.length} requirements, matches them to her profile, ` +
+  `then writes the CV section by section and marks the ${job.total} keywords it covers. It ends with: "${job.note}" ` +
+  `Estimated cost: ${formatMoney(MODEL_PRICES.glm.cv)} with ${SAMPLE_MODEL}. Once it finishes, every line of the CV can be edited.`;
