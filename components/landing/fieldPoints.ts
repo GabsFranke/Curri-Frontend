@@ -152,13 +152,20 @@ export function buildFieldPoints(count: number, ageHistogram?: number[], seed = 
 /**
  * The same points as `buildFieldPoints`, built a chunk at a time with a
  * yield to the browser between chunks, so half a million points never hold
- * the main thread for long.
+ * the main thread for long. Aborting `signal` stops the build at the next
+ * chunk, and the promise rejects.
  */
-export async function buildFieldPointsAsync(count: number, ageHistogram?: number[], seed = SEED): Promise<FieldPoints> {
+export async function buildFieldPointsAsync(
+  count: number,
+  ageHistogram?: number[],
+  signal?: AbortSignal,
+  seed = SEED
+): Promise<FieldPoints> {
   const builder = pointsBuilder(count, ageHistogram, seed, BUILD_CHUNK);
   let step = builder.next();
   while (!step.done) {
     await new Promise((resolve) => setTimeout(resolve, 0));
+    if (signal?.aborted) throw new Error("The field build was cancelled");
     step = builder.next();
   }
   return step.value;

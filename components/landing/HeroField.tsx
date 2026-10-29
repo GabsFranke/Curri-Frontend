@@ -73,7 +73,11 @@ export default function HeroField({ jobs, ageHistogram, pointer }: HeroFieldProp
   const still = usePrefersReducedMotion();
   const [field, setField] = useState<{ Canvas: ComponentType<HeroFieldCanvasProps>; points: FieldPoints; weight: number } | null>(null);
   const [failed, setFailed] = useState(false);
-  const handleContextLost = useCallback(() => setFailed(true), []);
+  // The static field takes over, and the points (megabytes of arrays) are let go.
+  const handleContextLost = useCallback(() => {
+    setFailed(true);
+    setField(null);
+  }, []);
 
   useEffect(() => {
     // While hydrating, `still` is still the server's false: ask the browser too, so reduced motion never loads three.js.
@@ -82,20 +86,19 @@ export default function HeroField({ jobs, ageHistogram, pointer }: HeroFieldProp
       setFailed(true);
       return;
     }
-    let cancelled = false;
+    const build = new AbortController();
     const source = fieldSource(jobs, ageHistogram);
     const plan = fieldPlan(source.jobs, window.innerWidth);
-    Promise.all([import("./HeroFieldCanvas"), buildFieldPointsAsync(plan.points, source.ageHistogram)]).then(
+    Promise.all([import("./HeroFieldCanvas"), buildFieldPointsAsync(plan.points, source.ageHistogram, build.signal)]).then(
       ([module, points]) => {
-        if (!cancelled) setField({ Canvas: module.default, points, weight: plan.weight });
+        if (!build.signal.aborted) setField({ Canvas: module.default, points, weight: plan.weight });
       },
       () => {
-        if (!cancelled) setFailed(true);
+        if (!build.signal.aborted) setFailed(true);
       }
     );
-    return () => {
-      cancelled = true;
-    };
+    // Stops the chunked build too, not only its result.
+    return () => build.abort();
   }, [still, failed, field, jobs, ageHistogram]);
 
   return (

@@ -5,7 +5,7 @@
  */
 
 import React from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import CostEstimate, { type CostEstimateProps } from "../CostEstimate";
@@ -21,6 +21,9 @@ const renderCard = (props: CostEstimateProps = {}) =>
 /** The amount in the lines table's row named `label`. */
 const line = (label: string) =>
   within(screen.getByRole("table")).getByRole("rowheader", { name: label }).nextElementSibling?.textContent;
+
+/** The live region screen readers hear the estimate from. */
+const live = () => document.querySelector('[aria-live="polite"]') as HTMLElement;
 
 /** The width of one part of the credit meter, in percent. */
 const part = (name: "used" | "left" | "over") =>
@@ -89,6 +92,46 @@ describe("CostEstimate", () => {
 
     expect(screen.getByRole("radio", { name: "Claude Sonnet" })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("radio", { name: "Claude Sonnet" })).toHaveFocus();
+  });
+
+  it("hatches the part past the credit in the error colour, set off from the used credit by a gap", () => {
+    renderCard();
+    fireEvent.click(screen.getByRole("radio", { name: "Claude Sonnet" }));
+    const over = getComputedStyle(screen.getByRole("meter").querySelector('[data-part="over"]') as HTMLElement);
+
+    expect(over.backgroundImage).toContain(theme.palette.error.main);
+    expect(over.backgroundImage).toContain(theme.palette.background.paper);
+    expect(over.backgroundImage).not.toContain(theme.palette.warning.main);
+    const [r, g, b] = [1, 3, 5].map((at) => parseInt(theme.palette.background.paper.slice(at, at + 2), 16));
+    expect(over.borderLeft).toBe(`2px solid rgb(${r}, ${g}, ${b})`);
+    expect(over.boxSizing).toBe("border-box");
+  });
+
+  it("announces the estimate once the slider rests, not at every step", () => {
+    jest.useFakeTimers();
+    try {
+      renderCard();
+      const slider = screen.getByRole("slider", { name: "CVs this month" });
+      expect(live()).toHaveTextContent("$3.06: 6 CVs with GLM, covered by your $5 credit");
+
+      for (const value of ["5", "4", "3", "2"]) {
+        fireEvent.change(slider, { target: { value } });
+        act(() => {
+          jest.advanceTimersByTime(200);
+        });
+      }
+      expect(live()).toHaveTextContent("$3.06: 6 CVs with GLM, covered by your $5 credit");
+
+      fireEvent.change(slider, { target: { value: "1" } });
+      act(() => {
+        jest.advanceTimersByTime(500);
+      });
+      expect(live()).toHaveTextContent("$0.76: 1 CV with GLM, covered by your $5 credit");
+      // The visible total is not read twice.
+      expect(screen.getByText("$0.76").closest("[aria-hidden]")).not.toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("follows the CV slider and the import switch", () => {

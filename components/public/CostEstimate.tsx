@@ -1,11 +1,11 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import NextLink from "next/link";
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
-import { alpha, type Theme } from "@mui/material/styles";
+import type { Theme } from "@mui/material/styles";
 import { visuallyHidden } from "@mui/utils";
 import SliderRow from "@/components/ui/SliderRow";
 import SwitchRow from "@/components/ui/SwitchRow";
@@ -19,6 +19,8 @@ const MODEL_OPTIONS = (Object.keys(MODEL_PRICES) as PricedModel[]).map((key) => 
 }));
 const MIN_CVS = 1;
 const MAX_CVS = 30;
+/** How long the estimate rests before screen readers hear it, in ms: dragging the slider announces only where it stops. */
+const ANNOUNCE_DELAY_MS = 500;
 
 /** "6 CVs" or "1 CV". */
 const cvCount = (cvs: number) => `${cvs} CV${cvs === 1 ? "" : "s"}`;
@@ -74,6 +76,12 @@ export default function CostEstimate({ model: pageModel, plansHref = "/pricing",
   const summary = covered
     ? `${cvCount(cvs)} with ${prices.label}, covered by your ${credit} credit`
     : `${cvCount(cvs)} with ${prices.label}, ${formatMoney(estimate.due)} past your ${credit} credit`;
+  const spoken = `${formatMoney(estimate.subtotal)}: ${summary}`;
+  const [announced, setAnnounced] = useState(spoken);
+  useEffect(() => {
+    const timer = setTimeout(() => setAnnounced(spoken), ANNOUNCE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [spoken]);
 
   const lines = [
     ...(withImport ? [{ id: "import", label: "Profile import", amount: estimate.importCost }] : []),
@@ -136,7 +144,11 @@ export default function CostEstimate({ model: pageModel, plansHref = "/pricing",
         </Box>
 
         <Box sx={{ gridArea: "result", minWidth: 0 }}>
-          <Box aria-live="polite" aria-atomic="true">
+          <Box aria-live="polite" aria-atomic="true" sx={visuallyHidden}>
+            {announced}
+          </Box>
+          {/* Read through the live region above, once the numbers settle. */}
+          <Box aria-hidden>
             <Typography
               component="p"
               sx={(theme) => ({
@@ -187,9 +199,11 @@ export default function CostEstimate({ model: pageModel, plansHref = "/pricing",
               data-part="over"
               sx={(theme) => ({
                 width: share(estimate.due),
-                // Striped, and set off by a gap, so it never reads as more of the credit when warning and primary are close.
-                ml: covered ? 0 : "2px",
-                backgroundImage: `repeating-linear-gradient(-45deg, ${theme.palette.warning.main} 0 4px, ${alpha(theme.palette.warning.main, 0.6)} 4px 7px)`,
+                boxSizing: "border-box",
+                // Hatched in the error colour on the card's colour, and set off from the used credit by a gap of
+                // the card's colour, so it never reads as more of the credit, whatever the theme's primary.
+                borderLeft: covered ? 0 : `2px solid ${theme.palette.background.paper}`,
+                backgroundImage: `repeating-linear-gradient(-45deg, ${theme.palette.error.main} 0 3px, ${theme.palette.background.paper} 3px 6px)`,
               })}
             />
           </Box>
@@ -211,7 +225,7 @@ export default function CostEstimate({ model: pageModel, plansHref = "/pricing",
             {covered ? (
               <span>{formatMoney(estimate.left)} left</span>
             ) : (
-              <Box component="span" sx={{ color: "warning.text" }}>
+              <Box component="span" sx={{ color: "error.text" }}>
                 you&apos;d pay {formatMoney(estimate.due)}
               </Box>
             )}

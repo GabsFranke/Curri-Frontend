@@ -137,7 +137,8 @@ function FieldPoints({ points, weight, pointer, colors }: Pick<HeroFieldCanvasPr
     material.uniforms.uAccent.value.set(colors.accent);
     material.uniforms.uPx.value = dpr;
     material.uniforms.uWeight.value = weight;
-    // The same share of jobs flashes amber: when each point stands for more jobs, more of the points flash.
+    // As many points flash amber as with one point per job: the share of points that flash grows with the
+    // jobs each point stands for (points x weight is the jobs drawn), up to every point.
     material.uniforms.uHi.value = Math.min(1, FIELD_LOOK.highlight * weight);
     invalidate();
   }, [material, colors, dpr, weight, invalidate]);

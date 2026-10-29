@@ -119,4 +119,17 @@ describe("buildFieldPointsAsync", () => {
     expect(chunked.phase).toEqual(whole.phase);
     expect(chunked.select).toEqual(whole.select);
   });
+
+  it("stops at the next chunk when its signal is aborted", async () => {
+    const build = new AbortController();
+    const timeouts = jest.spyOn(global, "setTimeout");
+
+    const points = buildFieldPointsAsync(500_000, undefined, build.signal);
+    build.abort();
+
+    await expect(points).rejects.toThrow("cancelled");
+    // One yield, then it stopped: not the twenty a whole build takes.
+    expect(timeouts).toHaveBeenCalledTimes(1);
+    timeouts.mockRestore();
+  });
 });
