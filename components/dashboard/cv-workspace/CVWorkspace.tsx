@@ -13,7 +13,7 @@ import { useCvData } from "@/hooks/useCvData";
 import { useCvActions } from "@/hooks/useCvActions";
 import { useEditingData } from "@/hooks/useEditingData";
 import { useSnackbar } from "@/hooks/useSnackbar";
-import { useActiveModel } from "@/hooks/useActiveModel";
+import { useAskCurri } from "@/hooks/useAskCurri";
 import { useApiClient } from "@/hooks/useApiClient";
 import { useIframeBridge, type ElementHoverPayload } from "@/hooks/useIframeBridge";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
@@ -23,8 +23,6 @@ import { CVPreviewProvider } from "@/store/cvPreview/CVPreviewProvider";
 import type { CVPreviewDomainActions } from "@/store/cvPreview/types";
 import { useCvSuggestionStore } from "@/store/cvSuggestionStore";
 import { useChatContextStore } from "@/store/chatContextStore";
-import { useChatSessionStore } from "@/store/chatSessionStore";
-import { useUserSettingsStore } from "@/store/userSettingsStore";
 import { useUiStore } from "@/store/uiStore";
 import type { CVSectionVisibility } from "@/types/style.types";
 import CVWorkspaceToolbar from "./CVWorkspaceToolbar";
@@ -96,12 +94,9 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   const suggestions = useCvSuggestionStore((state) => state.byCv[cvId]) ?? NO_CHANGES;
 
   const addLineToContext = useChatContextStore((state) => state.addLineToContext);
-  const requestMessage = useChatContextStore((state) => state.requestMessage);
-  const createSessionWithInitialAction = useChatSessionStore((state) => state.createSessionWithInitialAction);
+  const askCurri = useAskCurri();
   const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
-  const { modelGroup, fastModelId, qualityModelId } = useUserSettingsStore();
   const { updateCvContent } = useApiClient();
-  const activeModel = useActiveModel(modelGroup, fastModelId, qualityModelId);
 
   // Load the CV into the editing store once fetched; drop it on leave.
   useEffect(() => {
@@ -144,18 +139,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
           showSnackbar("Added the line to the chat", "success");
           return;
         }
-        const message = `Rewrite this line: "${lineText}"`;
-        if (useChatSessionStore.getState().focusedSessionId) {
-          requestMessage(message);
-        } else {
-          createSessionWithInitialAction({
-            target_agent_id: "supervisor",
-            user_message: message,
-            model_group: modelGroup,
-            provider: activeModel.provider || "openai",
-            context: { type: "line", cvId, cvName, lineText },
-          });
-        }
+        askCurri(`Rewrite this line: "${lineText}"`, { type: "line", cvId, cvName, lineText });
         return;
       }
       if (action === "bullet") {
@@ -185,10 +169,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
       addLineToContext,
       setChatDrawerOpen,
       showSnackbar,
-      requestMessage,
-      createSessionWithInitialAction,
-      modelGroup,
-      activeModel.provider,
+      askCurri,
       setEditMode,
     ]
   );
