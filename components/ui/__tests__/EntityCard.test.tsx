@@ -79,6 +79,24 @@ describe("EntityCard", () => {
     expect(ring?.style.getPropertyValue("outline-offset")).toBe("-2px");
   });
 
+  it("shows the whole title in a tooltip only when the clamp cuts it, never in a native one", async () => {
+    renderUi(<EntityCard title="Senior Staff Platform Engineer for Payments Infrastructure" thumbnail={<div>page</div>} onOpen={jest.fn()} />);
+    const heading = screen.getByRole("heading", { name: "Senior Staff Platform Engineer for Payments Infrastructure" });
+    expect(heading).not.toHaveAttribute("title");
+
+    // jsdom lays nothing out: the title fits until its clamped text reports more content than its two lines.
+    fireEvent.mouseOver(heading);
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    expect(heading).not.toHaveAttribute("title");
+    fireEvent.mouseLeave(heading);
+
+    const clamped = heading.querySelector("span") as HTMLElement;
+    Object.defineProperty(clamped, "scrollHeight", { configurable: true, value: 60 });
+    Object.defineProperty(clamped, "clientHeight", { configurable: true, value: 36 });
+    fireEvent.mouseOver(heading);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Senior Staff Platform Engineer for Payments Infrastructure");
+  });
+
   it("shows tags up to maxTags, then +N whose tooltip lists the rest", async () => {
     renderUi(<EntityCard title="Frontend Developer" tags={["Senior", "Senior", "react", "remote", "urgent"]} maxTags={3} />);
 

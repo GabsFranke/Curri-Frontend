@@ -165,7 +165,9 @@ export default function EntityCard({
       <Box sx={{ display: "flex", flexDirection: "column", gap: 0.875, p: 1.5, pt: 1.375 }}>
         <Box sx={{ display: "flex", alignItems: "flex-start", gap: 0.5 }}>
           <Tooltip
-            title={title}
+            // A node, not the string: MUI copies a string title onto the heading as a native
+            // tooltip, which would show on titles the clamp didn't cut.
+            title={<>{title}</>}
             open={titleTipOpen}
             onOpen={openTitleTip}
             onClose={() => setTitleTipOpen(false)}
