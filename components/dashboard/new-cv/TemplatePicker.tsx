@@ -140,7 +140,7 @@ export default function TemplatePicker({ templates, value, onChange, disabled = 
                 "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
               })}
             >
-              <TemplateThumbnail template={template} selected={selected} showActions={false} size="small" />
+              <TemplateThumbnail template={template} selected={selected} size="small" />
               <Typography
                 variant="body2"
                 noWrap

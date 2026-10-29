@@ -60,7 +60,7 @@ const TemplateCard: React.FC<TemplateCardProps> = ({ template, curri, onOpen, on
             pointerEvents: "none",
           })}
         >
-          <TemplateThumbnail template={template} variant="image" showActions={false} />
+          <TemplateThumbnail template={template} variant="image" />
         </Box>
       }
       href={templatePath(template.id)}
