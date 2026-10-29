@@ -69,21 +69,27 @@ export interface RequirementChipProps {
   note?: string;
 }
 
-/** One job requirement with its mark: met (filled check), partial (half filled) or missing (empty ring). */
+/**
+ * One job requirement with its mark: met (filled check), partial (half filled) or missing (empty ring).
+ * One line at most: a long requirement ends in an ellipsis, its whole text in the chip's title.
+ */
 export default function RequirementChip({ label, status, note }: RequirementChipProps) {
   return (
     <Box
       component="span"
       data-status={status}
+      title={note ? `${label} · ${note}` : label}
       sx={(theme) => ({
         display: "inline-flex",
         alignItems: "center",
         gap: 0.75,
-        minHeight: 26,
+        maxWidth: "100%",
+        minWidth: 0,
+        minHeight: theme.spacing(3.25),
         py: 0.375,
         pl: 0.625,
         pr: 1.125,
-        borderRadius: "999px",
+        borderRadius: `${theme.tokens.radius.pill}px`,
         border: 1,
         borderColor: "divider",
         typography: "caption",
@@ -96,12 +102,15 @@ export default function RequirementChip({ label, status, note }: RequirementChip
       <Box component="span" sx={visuallyHidden}>
         {STATUS_TEXT[status]}:{" "}
       </Box>
-      {label}
-      {note && (
-        <Box component="span" sx={{ color: "text.secondary" }}>
-          {"·"} {note}
-        </Box>
-      )}
+      <Box component="span" sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        {label}
+        {note && (
+          <Box component="span" sx={{ color: "text.secondary" }}>
+            {" · "}
+            {note}
+          </Box>
+        )}
+      </Box>
     </Box>
   );
 }

@@ -56,12 +56,15 @@ export function experienceChipEntry(experience: MatchExperience | null | undefin
  * The chips of a scored job, from its stored match: the must-have
  * requirements, the experience, then the nice-to-have requirements, each met
  * or missing (the experience is partial when the judge found it close).
- * Without repeats (case-insensitive, the first wins). Empty for a score
- * without requirements (an older score).
+ * Without repeats (case-insensitive): a must-have wins over a nice-to-have,
+ * else the first wins.
+ * Empty for a score with neither requirements nor an experience chip (an
+ * older score).
  */
 export function requirementChipEntries(match: Pick<JobMatchScore, "requirements" | "experience"> | null | undefined): RequirementChipEntry[] {
   const requirements = match?.requirements ?? [];
-  if (requirements.length === 0) return [];
+  const experience = experienceChipEntry(match?.experience);
+  if (requirements.length === 0 && !experience) return [];
   const seen = new Set<string>();
   const toEntries = (kind: "must" | "nice") =>
     requirements
@@ -74,7 +77,6 @@ export function requirementChipEntries(match: Pick<JobMatchScore, "requirements"
       })
       .map((requirement): RequirementChipEntry => ({ label: requirement.text, status: requirement.met ? "met" : "missing" }));
   const musts = toEntries("must");
-  const experience = experienceChipEntry(match?.experience);
   return [...musts, ...(experience ? [experience] : []), ...toEntries("nice")];
 }
 
@@ -91,6 +93,10 @@ const visuallyHiddenSx = {
 } as const;
 
 const STATUS_WORD: Record<RequirementStatus, string> = { met: "met", partial: "partly met", missing: "missing" };
+
+/** A requirement in the "+N" tooltip: "5+ years (partly met, you have 1.5 years)". */
+const restText = (entry: RequirementChipEntry) =>
+  `${entry.label} (${STATUS_WORD[entry.status]}${entry.note ? `, ${entry.note}` : ""})`;
 
 export interface JobRequirementChipsProps {
   entries: RequirementChipEntry[];
@@ -110,15 +116,12 @@ export default function JobRequirementChips({ entries, max = MAX_REQUIREMENT_CHI
   const rest = entries.slice(max);
   return (
     <>
-      {shown.map((entry) => (
-        <RequirementChip key={skillKey(entry.label)} label={entry.label} status={entry.status} note={entry.note} />
+      {shown.map((entry, index) => (
+        // The experience chip can read like a requirement ("5+ years"): the index keeps keys apart.
+        <RequirementChip key={`${index}:${entry.label}`} label={entry.label} status={entry.status} note={entry.note} />
       ))}
       {rest.length > 0 && (
-        <Tooltip
-          title={rest.map((entry) => `${entry.label} (${STATUS_WORD[entry.status]})`).join(", ")}
-          describeChild
-          arrow
-        >
+        <Tooltip title={rest.map(restText).join(", ")} describeChild arrow>
           <Box
             component="span"
             tabIndex={0}
@@ -129,9 +132,9 @@ export default function JobRequirementChips({ entries, max = MAX_REQUIREMENT_CHI
               zIndex: 1,
               display: "inline-flex",
               alignItems: "center",
-              minHeight: 26,
+              minHeight: theme.spacing(3.25),
               px: 1.125,
-              borderRadius: "999px",
+              borderRadius: `${theme.tokens.radius.pill}px`,
               border: 1,
               borderColor: "divider",
               typography: "caption",

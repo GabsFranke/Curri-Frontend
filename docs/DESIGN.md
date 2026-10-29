@@ -41,7 +41,7 @@ Use Typography variants (`h3` for a page title, `h6` for a panel title, `body2` 
 
 ### Radius, shadows, motion
 
-- `theme.tokens.radius`: `sm` 6 (chips, inputs), `md` 10 (buttons, search), `lg` 14 (cards, panels, menus), `xl` 18 (dialogs). In `sx`, write `` `${theme.tokens.radius.lg}px` ``: a bare number in `sx` is multiplied by `shape.borderRadius`.
+- `theme.tokens.radius`: `sm` 6 (chips, inputs), `md` 10 (buttons, search), `lg` 14 (cards, panels, menus), `xl` 18 (dialogs), `pill` 999 (fully round tags and requirement chips). In `sx`, write `` `${theme.tokens.radius.lg}px` ``: a bare number in `sx` is multiplied by `shape.borderRadius`.
 - `theme.tokens.shadow`: `sm` for a card at rest, `md` for menus and popovers, `lg` for floating bars and panels.
 - `theme.tokens.motion`: `fast` 150, `base` 200, `slow` 300 ms, and one `easing`. Anything that moves uses these.
 - Spacing is MUI's 8px `theme.spacing`.

@@ -667,6 +667,80 @@ describe("JobCard: skill chips", () => {
     expect(Array.from(row.querySelectorAll("[data-status]"), (chip) => chip.textContent)).toEqual(["Met: React"]);
   });
 
+  it("keeps a must-have over the same nice-to-have listed before it", () => {
+    render(
+      <JobCard
+        job={job}
+        match={{
+          ...match,
+          experience: null,
+          requirements: [
+            { text: "react", kind: "nice", met: false, evidence: null },
+            { text: "React", kind: "must", met: true, evidence: null },
+          ],
+        }}
+        now={NOW}
+      />
+    );
+    const row = screen.getByRole("group", { name: "Requirements" });
+    expect(Array.from(row.querySelectorAll("[data-status]"), (chip) => chip.textContent)).toEqual(["Met: React"]);
+  });
+
+  it("marks experience above what the posting asks as met", () => {
+    render(<JobCard job={job} match={{ ...match, experience: { ...match.experience!, verdict: "above" } }} now={NOW} />);
+
+    expect(screen.getByText("5+ years").closest("[data-status]")).toHaveAttribute("data-status", "met");
+  });
+
+  it("shows the experience chip of a score whose posting lists no requirements, instead of the skills", () => {
+    const { container } = render(
+      <JobCard
+        job={job}
+        requirements={requirements}
+        match={{ ...match, requirements: [], experience: { ...match.experience!, verdict: "below", candidateYears: 2 } }}
+        now={NOW}
+      />
+    );
+
+    const row = screen.getByRole("group", { name: "Requirements" });
+    expect(Array.from(row.querySelectorAll<HTMLElement>("[data-status]"), (chip) => [chip.textContent, chip.dataset.status])).toEqual([
+      ["Missing: 5+ years · you have 2 years", "missing"],
+    ]);
+    expect(screen.queryByRole("group", { name: "Skills" })).not.toBeInTheDocument();
+    expect(container.querySelectorAll("[data-matched]")).toHaveLength(0);
+  });
+
+  it("keeps the experience note in the +N tooltip when the experience chip is hidden there", async () => {
+    const musts = ["React", "TypeScript", "GraphQL", "Node"].map((text) => ({ text, kind: "must" as const, met: true, evidence: null }));
+    render(
+      <JobCard
+        job={job}
+        match={{ ...match, requirements: musts, experience: { ...match.experience!, verdict: "close", candidateYears: 1.5 } }}
+        now={NOW}
+      />
+    );
+
+    const more = within(screen.getByRole("group", { name: "Requirements" })).getByText("+1").closest("[data-more]") as HTMLElement;
+    fireEvent.mouseOver(more);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("5+ years (partly met, you have 1.5 years)");
+  });
+
+  it("keeps a long requirement to one line, its whole text in the chip's title", () => {
+    const long = "Experience designing and operating event-driven systems on Kafka with exactly-once delivery";
+    render(
+      <JobCard
+        job={job}
+        match={{ ...match, experience: null, requirements: [{ text: long, kind: "must", met: false, evidence: null }] }}
+        now={NOW}
+      />
+    );
+
+    const chip = screen.getByText(long).closest("[data-status]") as HTMLElement;
+    expect(chip).toHaveAttribute("title", long);
+    expect(chip).toHaveStyle({ maxWidth: "100%" });
+    expect(screen.getByText(long)).toHaveStyle({ whiteSpace: "nowrap", textOverflow: "ellipsis", overflow: "hidden" });
+  });
+
   it("keeps the extracted requirements, plain, for an older score (no requirements of its own)", () => {
     const old = {
       ...match,

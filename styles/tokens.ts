@@ -5,8 +5,8 @@ import type { PaletteMode } from "@mui/material";
  * (typed in `styles/mui.d.ts`). Spacing stays MUI's 8px `theme.spacing`.
  */
 export const createTokens = (mode: PaletteMode) => ({
-  /** Corner radii in px: sm for chips and inputs, md for buttons and cards, lg for panels, xl for dialogs. */
-  radius: { sm: 6, md: 10, lg: 14, xl: 18 },
+  /** Corner radii in px: sm for chips and inputs, md for buttons and cards, lg for panels, xl for dialogs, pill for fully round tags. */
+  radius: { sm: 6, md: 10, lg: 14, xl: 18, pill: 999 },
   /** Elevation: sm for a card at rest, md for menus and popovers, lg for dialogs and floating panels. */
   shadow:
     mode === "dark"

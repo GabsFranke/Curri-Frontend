@@ -94,7 +94,7 @@ describe("design tokens", () => {
   it("are on the theme", () => {
     const { tokens } = createAppTheme("dark");
 
-    expect(tokens.radius).toEqual({ sm: 6, md: 10, lg: 14, xl: 18 });
+    expect(tokens.radius).toEqual({ sm: 6, md: 10, lg: 14, xl: 18, pill: 999 });
     expect(tokens.shadow.lg).toContain("rgba(0, 0, 0");
     expect(createAppTheme("light").tokens.shadow.lg).toContain("rgba(17, 22, 29");
   });
