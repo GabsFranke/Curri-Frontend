@@ -196,7 +196,8 @@ export default function OutlineTab({ cv, onChange }: OutlineTabProps) {
                   color: shown ? "primary.text" : "text.secondary",
                   bgcolor: shown ? "primary.soft" : "transparent",
                   "&:hover": { bgcolor: shown ? "primary.soft" : "background.alternate" },
-                  "&.Mui-disabled": { color: "primary.text", bgcolor: "primary.soft", opacity: 0.6 },
+                  // A section that is always on shows the eye as on, without the hover.
+                  "&.Mui-disabled": { color: "primary.text", bgcolor: "primary.soft" },
                 }}
               >
                 {shown ? <VisibilityOutlinedIcon fontSize="small" /> : <VisibilityOffOutlinedIcon fontSize="small" />}
