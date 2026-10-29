@@ -44,7 +44,6 @@ jest.mock(
     }
 );
 jest.mock("@/components/auth/ConsentModal", () => () => null);
-jest.mock("@/components/dashboard/panels/PanelContainer", () => () => null);
 
 const theme = createAppTheme();
 /** A new element per render, so a rerender after a route change renders the shell again. */

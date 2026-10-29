@@ -3,7 +3,6 @@ import { TourProvider, useTour } from '@reactour/tour';
 import { useTheme, useMediaQuery, IconButton } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import type { StepType } from '@reactour/tour';
-import { usePanelStore } from '@/store/panelStore';
 
 interface TourWrapperProps {
   tour: 'onboarding' | null;
@@ -34,7 +33,6 @@ const TourWrapper: React.FC<TourWrapperProps> = ({
 }) => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
-  const { closePanels } = usePanelStore();
 
   // Unified onboarding tour - seamless flow through the entire dashboard
   const onboardingSteps: StepType[] = useMemo(
@@ -59,39 +57,6 @@ const TourWrapper: React.FC<TourWrapperProps> = ({
         selector: '.main-content-area',
         content: 'This is your main workspace where you\'ll manage your profile, customize CVs, and preview templates.',
         position: 'center',
-      },
-      {
-        selector: isMobile ? '.panel-container' : '.panel-button-strip',
-        content: 'These side panels are your persistent toolkit - always accessible for managing CVs and browsing templates. Let\'s explore each one!',
-        position: isMobile 
-          ? 'top' 
-          : ((positionProps: { top: number; right: number; bottom: number; left: number; width: number; height: number }) => {
-              return [positionProps.right, positionProps.top] as [number, number];
-            }) as ((positionProps: { top: number; right: number; bottom: number; left: number; width: number; height: number }) => [number, number]),
-      },
-      {
-        selector: '[data-panel-button="cv-lists"]',
-        content: 'CV List: View and manage all your generated CVs in one place.',
-        position: 'right',
-        mutationObservables: ['.panel-container', '[data-panel-button="cv-lists"]'],
-        resizeObservables: ['.panel-container', '[data-panel-button="cv-lists"]'],
-        stepInteraction: false,
-        action: (elem) => {
-          const button = elem as HTMLElement;
-          button?.click();
-        },
-      },
-      {
-        selector: '[data-panel-button="cv-templates"]',
-        content: 'Templates: Browse and select from professional CV templates.',
-        position: 'right',
-        mutationObservables: ['.panel-container', '[data-panel-button="cv-templates"]'],
-        resizeObservables: ['.panel-container', '[data-panel-button="cv-templates"]'],
-        stepInteraction: false,
-        action: (elem) => {
-          const button = elem as HTMLElement;
-          button?.click();
-        },
       },
     ],
     [isMobile]
@@ -179,12 +144,10 @@ const TourWrapper: React.FC<TourWrapperProps> = ({
       }}
       onClickMask={({ setIsOpen }) => {
         setIsOpen(false);
-        closePanels();
         onSkip();
       }}
       onClickClose={({ setIsOpen }) => {
         setIsOpen(false);
-        closePanels();
         onSkip();
       }}
       afterOpen={(target) => {
@@ -230,7 +193,6 @@ const TourWrapper: React.FC<TourWrapperProps> = ({
             onClick={() => {
               if (isLastStep) {
                 setIsOpen(false);
-                closePanels();
                 onComplete();
               } else {
                 setCurrentStep(Math.min(steps.length - 1, currentStep + 1));

@@ -10,7 +10,6 @@ import { useUser } from "@auth0/nextjs-auth0/client";
 
 import ConsentModal from "@/components/auth/ConsentModal";
 import { bottomNavHeight } from "@/styles/theme";
-import PanelContainer from "@/components/dashboard/panels/PanelContainer";
 import DashboardNav from "@/components/dashboard/shell/DashboardNav";
 import DashboardTopBar from "@/components/dashboard/shell/DashboardTopBar";
 import MobileBottomNav from "@/components/dashboard/shell/MobileBottomNav";
@@ -125,11 +124,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       <TutorialDebugPanel />
 
       <Box sx={{ display: "flex", width: "100%", height: "100dvh", overflow: "hidden" }}>
-        {/* Nav, with the side panels opening next to it */}
-        <Box sx={{ position: "relative", display: "flex", height: "100%", maxWidth: "95vw" }}>
-          {!isMobile && <DashboardNav collapsed={route.isWorkspace || isNarrow} />}
-          <PanelContainer />
-        </Box>
+        {!isMobile && <DashboardNav collapsed={route.isWorkspace || isNarrow} />}
 
         <Box
           component="main"

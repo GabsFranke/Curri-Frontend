@@ -1,7 +1,7 @@
 import React from "react";
 import { act, render } from "@testing-library/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import CVListPanel from "../panels/CVListPanel";
+import CVListPanel from "../CVListPanel";
 import { APPLICATIONS_PATH, MY_CVS_PATH } from "@/components/dashboard/cv-management/cvRoutes";
 import { useCVManagementStore } from "@/store/cvManagementStore";
 
