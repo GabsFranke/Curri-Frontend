@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { mutate } from "swr";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -82,6 +82,8 @@ export default function DesignTab(props: DesignTabProps) {
   const cv = cvProps?.cv ?? null;
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState(false);
+  // The copy Save as my template made before a later step failed, and the template it copies.
+  const madeCopy = useRef<{ sourceId: string; copy: Template } | null>(null);
   const { templates = [] } = useTemplates({}, cv !== null);
   const { duplicateTemplate, updateTemplate } = useApiClient();
   const { showSnackbar } = useSnackbar();
@@ -122,14 +124,23 @@ export default function DesignTab(props: DesignTabProps) {
   };
 
   const saveAsTemplate = async () => {
-    if (!cvProps?.cv.template_id) return;
+    const templateId = cvProps?.cv.template_id;
+    if (!cvProps || !templateId) return;
     setSaving(true);
     try {
-      const response = await duplicateTemplate(cvProps.cv.template_id, { name: `${templateName} (mine)` });
-      const copy = ((response as { data?: Template })?.data ?? response) as Template;
+      // A retry reuses the copy already made (the CV may already use it) instead of making a second one.
+      const made = madeCopy.current;
+      const reuse = made && (made.sourceId === templateId || made.copy.id === templateId) ? made : null;
+      let copy = reuse?.copy;
+      if (!copy) {
+        const response = await duplicateTemplate(templateId, { name: `${templateName} (mine)` });
+        copy = ((response as { data?: Template })?.data ?? response) as Template;
+      }
+      madeCopy.current = { sourceId: reuse?.sourceId ?? templateId, copy };
       await updateTemplate(copy.id, { style_variables: styles });
       cvProps.onChange({ template_id: copy.id, template: { ...copy, style_variables: styles }, style_overrides: {} });
       await cvProps.onSave();
+      madeCopy.current = null;
       mutate((key) => typeof key === "string" && key.includes("/api/v1/templates"), undefined, { revalidate: true });
       showSnackbar(`Saved as "${copy.name}". This CV now uses it.`, "success");
     } catch {
