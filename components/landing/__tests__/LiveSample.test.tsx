@@ -63,7 +63,7 @@ const expectFinalState = (job: SampleJob, template = "Classic") => {
   expect(within(chat()).getByText("$4.54")).toBeInTheDocument();
   // The title, the summary, four bullets and the skills.
   expect(editableLines()).toHaveLength(7);
-  expect(screen.getByRole("button", { name: "Pause" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Pause" })).toHaveAttribute("aria-disabled", "true");
 };
 
 /** The session's first moment: every CV section a skeleton, an empty chat, nothing editable. */
@@ -72,13 +72,31 @@ const expectFirstFrame = () => {
   expect(chat().querySelector(".msgs")).toBeEmptyDOMElement();
   expect(within(chat()).getByText("$5.00")).toBeInTheDocument();
   expect(editableLines()).toHaveLength(0);
-  expect(screen.getByRole("button", { name: "Pause" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Pause" })).toHaveAttribute("aria-disabled", "false");
+};
+
+const balance = () => app().querySelector(".bal")?.textContent;
+
+/** An IntersectionObserver whose reports the test makes: `report(ratio)` tells every observer that share is in view. */
+const mockIntersection = () => {
+  const callbacks: IntersectionObserverCallback[] = [];
+  (window as { IntersectionObserver?: unknown }).IntersectionObserver = jest.fn((callback: IntersectionObserverCallback) => {
+    callbacks.push(callback);
+    return { observe: jest.fn(), disconnect: jest.fn() };
+  });
+  return (ratio: number) =>
+    act(() => {
+      callbacks.forEach((callback) =>
+        callback([{ isIntersecting: ratio > 0, intersectionRatio: ratio } as IntersectionObserverEntry], {} as IntersectionObserver)
+      );
+    });
 };
 
 describe("LiveSample", () => {
   afterEach(() => {
     jest.useRealTimers();
     delete (window as { matchMedia?: unknown }).matchMedia;
+    delete (window as { IntersectionObserver?: unknown }).IntersectionObserver;
   });
 
   it("shows the session's end without playing it under reduced motion", () => {
@@ -88,6 +106,82 @@ describe("LiveSample", () => {
     expectFinalState(BLOOM);
     expect(screen.getByRole("button", { name: /^Bloom Health Tech/ })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "Replay" })).toBeEnabled();
+  });
+
+  it("shows the session's end on Replay under reduced motion, dropping the visitor's edits", () => {
+    preferReducedMotion();
+    renderSample();
+    const summary = summaryLine(BLOOM);
+    summary.textContent = "My own summary.";
+    fireEvent.input(summary);
+
+    fireEvent.click(screen.getByRole("button", { name: "Replay" }));
+
+    expectFinalState(BLOOM);
+    expect(within(cv()).queryByText("My own summary.")).toBeNull();
+    expect(summaryLine(BLOOM)).toHaveAttribute("contenteditable", "true");
+  });
+
+  it("starts once 35% of the sample is in view, and pauses only once none of it is", async () => {
+    jest.useFakeTimers();
+    const report = mockIntersection();
+    renderSample();
+
+    report(0.2);
+    expectFinalState(BLOOM);
+
+    report(0.4);
+    expectFirstFrame();
+    await advance(2500);
+    expect(chat()).toHaveTextContent(`Tailor my CV for the ${BLOOM.title} role at ${BLOOM.company}`);
+
+    // Mostly scrolled away, it goes on.
+    report(0.1);
+    const partly = app().innerHTML;
+    await advance(1500);
+    expect(app().innerHTML).not.toBe(partly);
+
+    report(0);
+    const hidden = app().innerHTML;
+    await advance(sessionMs(BLOOM));
+    expect(app().innerHTML).toBe(hidden);
+
+    report(0.1);
+    await advance(sessionMs(BLOOM));
+    expectFinalState(BLOOM);
+  });
+
+  it("keeps the focus on Pause when the session ends under it, and it does nothing then", async () => {
+    jest.useFakeTimers();
+    renderSample();
+    fireEvent.click(screen.getByRole("button", { name: "Replay" }));
+    const pause = screen.getByRole("button", { name: "Pause" });
+    pause.focus();
+
+    await advance(sessionMs(BLOOM));
+
+    expectFinalState(BLOOM);
+    expect(pause).toHaveFocus();
+    fireEvent.click(pause);
+    expect(app()).not.toHaveAttribute("data-paused");
+    expect(screen.getByRole("button", { name: "Pause" })).toBe(pause);
+  });
+
+  it("counts the balance down to each charge, and jumps back up on a replay", async () => {
+    jest.useFakeTimers();
+    renderSample();
+    fireEvent.click(screen.getByRole("button", { name: "Replay" }));
+    expect(balance()).toBe("$5.00");
+
+    for (let elapsed = 0; elapsed < 6000 && !chat().textContent?.includes("Plan1/3"); elapsed += 50) await advance(50);
+    expect(chat()).toHaveTextContent("Plan1/3");
+    expect(balance()).not.toBe("$4.92");
+
+    await advance(600);
+    expect(balance()).toBe("$4.92");
+
+    fireEvent.click(screen.getByRole("button", { name: "Replay" }));
+    expect(balance()).toBe("$5.00");
   });
 
   it("writes the CV without tracked changes, and describes the session to screen readers", () => {

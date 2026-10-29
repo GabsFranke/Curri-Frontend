@@ -60,6 +60,38 @@ const spin = keyframes`
 
 const templateLabel = (template: CvTemplate) => template.charAt(0).toUpperCase() + template.slice(1);
 
+/** The share of the sample in view that starts it, as in the prototype. It pauses only once none of it is. */
+const START_SHARE = 0.35;
+
+/** How long the chat's balance takes to count down to a new value, in ms. */
+const BALANCE_TWEEN_MS = 550;
+
+/**
+ * The balance the chat shows: it counts down to each new value over
+ * BALANCE_TWEEN_MS, and jumps when it goes up (the session starting over)
+ * or under reduced motion.
+ */
+function useBalance(target: number, reduced: boolean): number {
+  const [tween, setTween] = useState({ from: target, to: target, value: target });
+  if (tween.to !== target) {
+    const from = reduced || target > tween.value ? target : tween.value;
+    setTween({ from, to: target, value: from });
+  }
+  const { from, to } = tween;
+  useEffect(() => {
+    if (from === to) return;
+    const begin = performance.now();
+    let frame = requestAnimationFrame(function tick() {
+      const t = Math.min(1, (performance.now() - begin) / BALANCE_TWEEN_MS);
+      const value = t === 1 ? to : from + (to - from) * (1 - (1 - t) ** 3);
+      setTween((current) => (current.to === to ? { ...current, value } : current));
+      if (t < 1) frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [from, to]);
+  return tween.value;
+}
+
 /*
  * Nothing outside the sample moves while it plays, so it adds no layout
  * shift: the frame has fixed heights, every CV section is laid out from the
@@ -322,6 +354,7 @@ interface SampleAppProps {
   cvKey: string;
   playing: boolean;
   paused: boolean;
+  reduced: boolean;
   ref: Ref<HTMLDivElement>;
 }
 
@@ -330,8 +363,9 @@ interface SampleAppProps {
  * and the chat with its plan. The CV is real text; once the session ends,
  * its lines can be edited. The chat is a picture, hidden from screen readers.
  */
-function SampleApp({ job, frame, template, onTemplate, cvKey, playing, paused, ref }: SampleAppProps) {
+function SampleApp({ job, frame, template, onTemplate, cvKey, playing, paused, reduced, ref }: SampleAppProps) {
   const msgsRef = useRef<HTMLDivElement>(null);
+  const balance = useBalance(balanceAfter(frame.steps), reduced);
   const { request, reply, note } = messagesFor(job);
   const meta = stepMeta(job, templateLabel(template));
   const done = frame.steps.filter((state) => state === "done").length;
@@ -451,7 +485,7 @@ function SampleApp({ job, frame, template, onTemplate, cvKey, playing, paused, r
         <aside className="chat" aria-hidden>
           <div className="chat-top">
             <span>Chat</span>
-            <span className="bal">{formatMoney(balanceAfter(frame.steps))}</span>
+            <span className="bal">{formatMoney(balance)}</span>
           </div>
           <div className="msgs" ref={msgsRef}>
             {frame.messages >= 1 && <p className="msg user">{request}</p>}
@@ -512,10 +546,10 @@ function SampleApp({ job, frame, template, onTemplate, cvKey, playing, paused, r
  * Patel's CV for one of three sample jobs (`sampleSession.ts`), played in a
  * picture of the app. The first paint is the session's end, so the page
  * reads the same without JavaScript and under reduced motion. It plays from
- * the start once the sample comes into view, and pauses while it is off
- * screen, the tab is hidden or the visitor pauses it. Picking a job plays
- * that job's session (under reduced motion it shows its end); Replay plays
- * the current one again (also under reduced motion, without the animations).
+ * the start once 35% of the sample is in view, and pauses while none of it
+ * is, the tab is hidden or the visitor pauses it. Picking a job plays that
+ * job's session, and Replay plays the current one again; under reduced
+ * motion both show the session's end (dropping the visitor's edits).
  * The template switch restyles the paper at any time, and once the session
  * ends every line of the CV can be edited. Screen readers get a summary in
  * words.
@@ -537,7 +571,7 @@ export default function LiveSample() {
     const app = appRef.current;
     if (!app) return;
     const sample = SAMPLE_JOBS[jobIndex];
-    if (reduced && run === 0) {
+    if (reduced) {
       setFrame(finalFrame(sample));
       setPlaying(false);
       return;
@@ -556,9 +590,9 @@ export default function LiveSample() {
       }
       setPlaying(false);
     };
-    const unwatch = watchVisibility(app, 0, (next) => {
+    const unwatch = watchVisibility(app, [0, START_SHARE], (next, ratio) => {
       visible = next;
-      if (next && !started) play().catch(ignoreStop);
+      if (ratio >= START_SHARE && !started) play().catch(ignoreStop);
     });
     if (run > 0) play().catch(ignoreStop);
     return () => {
@@ -573,13 +607,13 @@ export default function LiveSample() {
   };
 
   /** Starts `index`'s session over, or shows its end under reduced motion. */
-  const start = (index: number, play: boolean) => {
+  const start = (index: number) => {
     pausedRef.current = false;
     setPaused(false);
     setJobIndex(index);
-    setFrame(play ? FIRST_FRAME : finalFrame(SAMPLE_JOBS[index]));
-    setPlaying(play);
-    setRun((current) => (play ? current + 1 : 0));
+    setFrame(reduced ? finalFrame(SAMPLE_JOBS[index]) : FIRST_FRAME);
+    setPlaying(!reduced);
+    setRun((current) => current + 1);
   };
 
   return (
@@ -596,7 +630,7 @@ export default function LiveSample() {
             <ButtonBase
               key={sample.company}
               aria-pressed={index === jobIndex}
-              onClick={() => start(index, !reduced)}
+              onClick={() => start(index)}
               sx={chipSx}
             >
               {sample.company}&nbsp;<span>· {sample.title}</span>
@@ -609,12 +643,17 @@ export default function LiveSample() {
             color="inherit"
             size="small"
             startIcon={paused ? <PlayArrowIcon /> : <PauseIcon />}
-            onClick={togglePause}
-            disabled={!playing}
+            onClick={playing ? togglePause : undefined}
+            // Not disabled: the button keeps the focus when the session ends under it.
+            aria-disabled={!playing}
+            sx={{
+              "&[aria-disabled='true']": { color: "action.disabled", borderColor: "action.disabledBackground", cursor: "default" },
+              "&[aria-disabled='true']:hover": { bgcolor: "transparent" },
+            }}
           >
             {paused ? "Play" : "Pause"}
           </Button>
-          <Button variant="outlined" color="inherit" size="small" startIcon={<ReplayIcon />} onClick={() => start(jobIndex, true)}>
+          <Button variant="outlined" color="inherit" size="small" startIcon={<ReplayIcon />} onClick={() => start(jobIndex)}>
             Replay
           </Button>
         </Box>
@@ -628,6 +667,7 @@ export default function LiveSample() {
         cvKey={`${jobIndex}-${run}`}
         playing={playing}
         paused={paused}
+        reduced={reduced}
       />
       <Typography variant="body2" color="text.secondary" sx={{ mt: 1.75 }}>
         A recorded session with sample data: no AI runs here.{" "}

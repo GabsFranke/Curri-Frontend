@@ -25,13 +25,21 @@ export function usePrefersReducedMotion(): boolean {
 }
 
 /**
- * Calls `onChange` when `element` comes into view or leaves it. Without
+ * Calls `onChange` when `element` comes into view or leaves it, or crosses
+ * one of the thresholds, with the share of it in view. Without
  * IntersectionObserver (old browsers, jsdom) nothing is ever reported, so
  * loops that wait for visibility stay on their first, finished frame.
  */
-export function watchVisibility(element: Element, threshold: number, onChange: (visible: boolean) => void): () => void {
+export function watchVisibility(
+  element: Element,
+  threshold: number | number[],
+  onChange: (visible: boolean, ratio: number) => void
+): () => void {
   if (typeof IntersectionObserver === "undefined") return () => {};
-  const observer = new IntersectionObserver((entries) => onChange(entries[0]?.isIntersecting ?? false), { threshold });
+  const observer = new IntersectionObserver((entries) => {
+    const entry = entries.at(-1);
+    onChange(entry?.isIntersecting ?? false, entry?.intersectionRatio ?? 0);
+  }, { threshold });
   observer.observe(element);
   return () => observer.disconnect();
 }
