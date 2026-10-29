@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import InlineEditable from "../InlineEditable";
@@ -159,5 +159,62 @@ describe("InlineEditable", () => {
     fireEvent.click(screen.getByRole("button", { name: /CV name/ }));
 
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+
+  it("opens again with the text when the save it started fails", async () => {
+    let finish: (ok: boolean) => void = () => {};
+    const onSave = jest.fn(() => new Promise<boolean>((resolve) => (finish = resolve)));
+    renderUi(<InlineEditable label="CV name" value="Frontend Developer" onSave={onSave} />);
+
+    const input = startEditing();
+    fireEvent.change(input, { target: { value: "Rejected name" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    await act(async () => finish(false));
+
+    expect(screen.getByRole("textbox", { name: "CV name" })).toHaveValue("Rejected name");
+  });
+
+  it("stays closed with the new text when the save succeeds", async () => {
+    renderUi(<InlineEditable label="CV name" value="Frontend Developer" onSave={() => Promise.resolve(true)} />);
+
+    const input = startEditing();
+    fireEvent.change(input, { target: { value: "Frontend Engineer" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await act(async () => {});
+
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.getByText("Frontend Engineer")).toBeInTheDocument();
+  });
+
+  it("ends an edit without saving when it turns disabled, and keeps the typed text shown", () => {
+    const onSave = jest.fn();
+    const { rerender } = renderUi(<InlineEditable label="CV name" value="Frontend Developer" onSave={onSave} />);
+
+    fireEvent.change(startEditing(), { target: { value: "Typed meanwhile" } });
+    rerender(
+      <ThemeProvider theme={createAppTheme()}>
+        <InlineEditable label="CV name" value="Frontend Developer" onSave={onSave} disabled />
+      </ThemeProvider>
+    );
+
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.getByText("Not saved: Typed meanwhile")).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("calls onCancel on Escape", () => {
+    const onCancel = jest.fn();
+    renderUi(<InlineEditable label="CV name" value="" onSave={jest.fn()} onCancel={onCancel} />);
+
+    fireEvent.keyDown(startEditing(), { key: "Escape" });
+
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("limits the input to maxLength", () => {
+    renderUi(<InlineEditable label="CV name" value="Frontend Developer" onSave={jest.fn()} maxLength={80} />);
+
+    expect(startEditing()).toHaveAttribute("maxLength", "80");
   });
 });

@@ -7,8 +7,14 @@ import type { TypographyProps } from "@mui/material/Typography";
 
 export interface InlineEditableProps {
   value: string;
-  /** Called with the new text when it changed: on Enter or when focus leaves. */
-  onSave: (value: string) => void;
+  /**
+   * Called with the new text when it changed: on Enter or when focus leaves.
+   * It may return a promise: when that resolves to false (or rejects), the
+   * save failed and the field opens again with the text, so nothing typed is lost.
+   */
+  onSave: (value: string) => void | Promise<unknown>;
+  /** Called when Escape ends the edit. */
+  onCancel?: () => void;
   /** Accessible name, e.g. "CV name". */
   label: string;
   /** Shown when the value is empty. */
@@ -17,7 +23,12 @@ export interface InlineEditableProps {
   multiline?: boolean;
   /** Typography of the text and the input, so editing keeps the same look. */
   variant?: TypographyProps["variant"];
+  /**
+   * The field cannot be edited. Turning disabled while it is open ends the
+   * edit without saving; the typed text stays shown under it, to copy.
+   */
   disabled?: boolean;
+  maxLength?: number;
 }
 
 /**
@@ -30,17 +41,23 @@ export interface InlineEditableProps {
 export default function InlineEditable({
   value,
   onSave,
+  onCancel,
   label,
   placeholder,
   multiline = false,
   variant = "body1",
   disabled = false,
+  maxLength,
 }: InlineEditableProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
   // The text last saved and the value it replaced: shown until the value prop changes.
   const [saved, setSaved] = useState<{ text: string; over: string } | null>(null);
   const shown = saved && saved.over === value ? saved.text : value;
+  // Typed text the field could not save because it turned disabled while open.
+  const [unsaved, setUnsaved] = useState<string | null>(null);
+  // Whether the input takes focus when it opens: not when it opens again after a failed save while focus is elsewhere.
+  const [focusInput, setFocusInput] = useState(true);
   // Set when Enter or Escape already ended the edit, so the blur that follows does nothing.
   const endedRef = useRef(false);
   // Set when Enter or Escape ended the edit, so focus goes back to the text (not after a click elsewhere).
@@ -53,9 +70,18 @@ export default function InlineEditable({
     displayRef.current?.focus();
   }, [editing]);
 
+  useEffect(() => {
+    if (!disabled || !editing) return;
+    endedRef.current = true;
+    setEditing(false);
+    if (draft !== shown) setUnsaved(draft);
+  }, [disabled, editing, draft, shown]);
+
   const start = () => {
     if (disabled) return;
     endedRef.current = false;
+    setUnsaved(null);
+    setFocusInput(true);
     setDraft(shown);
     setEditing(true);
   };
@@ -64,10 +90,19 @@ export default function InlineEditable({
     if (endedRef.current) return;
     endedRef.current = true;
     setEditing(false);
-    if (save && draft !== shown) {
-      setSaved({ text: draft, over: value });
-      onSave(draft);
-    }
+    if (!save || draft === shown) return;
+    const text = draft;
+    setSaved({ text, over: value });
+    const failed = () => {
+      setSaved(null);
+      setDraft(text);
+      const active = document.activeElement;
+      setFocusInput(!active || active === document.body || active === displayRef.current);
+      endedRef.current = false;
+      setEditing(true);
+    };
+    const result = onSave(text);
+    if (result instanceof Promise) void result.then((ok) => ok === false && failed(), failed);
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -80,12 +115,13 @@ export default function InlineEditable({
     event.stopPropagation();
     refocusRef.current = true;
     finish(save);
+    if (event.key === "Escape") onCancel?.();
   };
 
   if (editing) {
     return (
       <InputBase
-        autoFocus
+        autoFocus={focusInput}
         fullWidth
         multiline={multiline}
         value={draft}
@@ -93,14 +129,14 @@ export default function InlineEditable({
         onKeyDown={onKeyDown}
         onBlur={() => finish(true)}
         placeholder={placeholder}
-        inputProps={{ "aria-label": label }}
+        inputProps={{ "aria-label": label, maxLength }}
         sx={(theme) => ({
           typography: variant,
           color: "inherit",
           p: 0,
           px: 0.5,
           mx: -0.5,
-          borderRadius: `${theme.tokens.radius.sm / 2}px`,
+          borderRadius: `${theme.tokens.radius.sm}px`,
           bgcolor: "background.paper",
           boxShadow: `0 0 0 2px ${theme.palette.primary.main}`,
           "& .MuiInputBase-input": { p: 0, font: "inherit", letterSpacing: "inherit" },
@@ -109,7 +145,7 @@ export default function InlineEditable({
     );
   }
 
-  return (
+  const display = (
     <Box
       ref={displayRef}
       role="button"
@@ -127,7 +163,7 @@ export default function InlineEditable({
         typography: variant,
         px: 0.5,
         mx: -0.5,
-        borderRadius: `${theme.tokens.radius.sm / 2}px`,
+        borderRadius: `${theme.tokens.radius.sm}px`,
         cursor: disabled ? "default" : "text",
         // Empty with no placeholder, it keeps one line's height so it can still be clicked.
         minHeight: "1lh",
@@ -140,5 +176,15 @@ export default function InlineEditable({
     >
       {shown || placeholder}
     </Box>
+  );
+
+  if (unsaved === null) return display;
+  return (
+    <>
+      {display}
+      <Box component="span" sx={{ display: "block", typography: "caption", color: "text.secondary", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+        Not saved: {unsaved}
+      </Box>
+    </>
   );
 }
