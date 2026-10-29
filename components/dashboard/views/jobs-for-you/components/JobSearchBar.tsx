@@ -543,7 +543,7 @@ export default function JobSearchBar({
             }}
           >
             <Box inert={describing} sx={facePanelSx(!describing)}>
-              <SearchIcon aria-hidden sx={{ color: "text.secondary", fontSize: 20, ml: 1.5, mr: 0.5, flexShrink: 0 }} />
+              <SearchIcon aria-hidden fontSize="small" sx={{ color: "text.secondary", ml: 1.5, mr: 0.5, flexShrink: 0 }} />
               <InputBase
                 inputRef={inputRef}
                 value={text}
@@ -581,7 +581,6 @@ export default function JobSearchBar({
                   borderRadius: 1.5,
                   px: 1.25,
                   "&:hover": { transform: "none" },
-                  "& .MuiButton-startIcon > *:nth-of-type(1)": { fontSize: 18 },
                 }}
               />
               {/* A disabled button gets no pointer events: each tooltip sits on a wrapper (kept, so no button remounts). */}
@@ -600,7 +599,7 @@ export default function JobSearchBar({
                       <CircularProgress size={16} color="inherit" aria-label="Getting suggestions" />
                     ) : (
                       // The colour of the app's AI actions (as Tailor CV's), while it can be pressed.
-                      <AutoAwesomeIcon sx={{ fontSize: 18, color: suggestDisabled ? undefined : "primary.main" }} />
+                      <AutoAwesomeIcon fontSize="inherit" sx={{ color: suggestDisabled ? undefined : "primary.main" }} />
                     )}
                   </IconButton>
                 </Box>
@@ -619,7 +618,8 @@ export default function JobSearchBar({
             >
               <AutoAwesomeIcon
                 aria-hidden
-                sx={{ color: "primary.main", fontSize: 20, ml: 1.5, mr: 0.5, flexShrink: 0 }}
+                fontSize="small"
+                sx={{ color: "primary.main", ml: 1.5, mr: 0.5, flexShrink: 0 }}
               />
               <InputBase
                 inputRef={describeRef}
@@ -641,7 +641,7 @@ export default function JobSearchBar({
                 <LockedIconButton
                   feature="suggest"
                   label={suggestName}
-                  icon={<SendIcon sx={{ fontSize: 18, color: "primary.main" }} />}
+                  icon={<SendIcon fontSize="inherit" sx={{ color: "primary.main" }} />}
                   sx={barIconButtonSx}
                 />
               ) : (
@@ -664,7 +664,7 @@ export default function JobSearchBar({
                       {suggesting ? (
                         <CircularProgress size={16} color="inherit" aria-label="Getting suggestions" />
                       ) : (
-                        <SendIcon sx={{ fontSize: 18, color: suggestDisabled ? undefined : "primary.main" }} />
+                        <SendIcon fontSize="inherit" sx={{ color: suggestDisabled ? undefined : "primary.main" }} />
                       )}
                     </IconButton>
                   </Box>
@@ -679,7 +679,7 @@ export default function JobSearchBar({
                   aria-keyshortcuts="Escape"
                   sx={barIconButtonSx}
                 >
-                  <CloseIcon sx={{ fontSize: 18 }} />
+                  <CloseIcon fontSize="inherit" />
                 </IconButton>
               </Tooltip>
             </Box>

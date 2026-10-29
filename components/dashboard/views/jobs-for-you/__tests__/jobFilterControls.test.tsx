@@ -1,6 +1,8 @@
 import React from "react";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render as rtlRender, screen, waitFor, within, type RenderOptions } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
 import { SWRConfig } from "swr";
+import { createAppTheme } from "@/styles/theme";
 import * as jobsApi from "@/lib/api/jobs";
 import type { FeedFacets, FeedResponse, FeedView, JobSearchFilters, SalaryOptions } from "@/types/jobs.types";
 import JobFilterBar from "../components/JobFilterBar";
@@ -17,6 +19,16 @@ jest.setTimeout(30_000);
 
 /** The debounced count can take a while to show during a full parallel run. */
 const SLOW = { timeout: 5000 };
+
+const appTheme = createAppTheme();
+/** Renders in the app theme, around the test's own wrapper when it has one. */
+const render = (ui: React.ReactElement, { wrapper: Inner, ...options }: RenderOptions = {}) =>
+  rtlRender(ui, {
+    ...options,
+    wrapper: ({ children }) => (
+      <ThemeProvider theme={appTheme}>{Inner ? <Inner>{children}</Inner> : children}</ThemeProvider>
+    ),
+  });
 
 const api = jobsApi as jest.Mocked<typeof jobsApi>;
 

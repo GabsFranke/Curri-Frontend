@@ -53,7 +53,7 @@ export default function EmptyState({
     >
       <Box
         aria-hidden
-        sx={{
+        sx={(theme) => ({
           width: 80,
           height: 80,
           borderRadius: "50%",
@@ -63,8 +63,8 @@ export default function EmptyState({
           alignItems: "center",
           justifyContent: "center",
           mb: 2,
-          "& svg": { fontSize: 40 },
-        }}
+          "& svg": { fontSize: theme.typography.h1.fontSize },
+        })}
       >
         {icon ?? <WorkOutlineIcon />}
       </Box>

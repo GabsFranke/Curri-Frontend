@@ -107,7 +107,7 @@ export default function JobDetailClient({ job }: JobDetailClientProps) {
           </Typography>
         )}
         {job.description ? (
-          <JobDescriptionText text={job.description} headingComponent="h3" sx={{ fontSize: "1rem" }} />
+          <JobDescriptionText text={job.description} headingComponent="h3" />
         ) : (
           <Typography variant="body1" color="text.secondary">
             No description was provided for this listing.

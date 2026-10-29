@@ -336,7 +336,7 @@ function JobBoard({ signedIn, stats }: { signedIn: boolean; stats: BoardStats | 
                     <LockedIconButton
                       feature="autoScore"
                       label="Auto-score"
-                      icon={<InsightsIcon sx={{ fontSize: 18 }} />}
+                      icon={<InsightsIcon fontSize="inherit" />}
                       sx={barIconButtonSx}
                     />
                   }

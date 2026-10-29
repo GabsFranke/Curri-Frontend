@@ -333,7 +333,7 @@ export default function AutoScoreControl({
             // No hover lift (the theme's): the toggle stays inside the search box.
             sx={{ borderRadius: 0, px: 0.75, "&:hover": { transform: "none" } }}
           >
-            <InsightsIcon sx={{ fontSize: 18 }} />
+            <InsightsIcon fontSize="small" />
           </IconButton>
         </Tooltip>
         <Tooltip title={loading ? "" : AUTO_SCORE_OPTIONS_TOOLTIP} describeChild>

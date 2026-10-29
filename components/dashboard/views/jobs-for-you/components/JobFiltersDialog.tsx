@@ -262,7 +262,7 @@ function NavItem({
       <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 0.5, flexShrink: 0 }}>
         {count > 0 && <CountBadge count={count} strong={strong} />}
         {locked ? (
-          <LockIcon aria-hidden sx={{ fontSize: 16, color: "text.secondary" }} />
+          <LockIcon aria-hidden fontSize="small" sx={{ color: "text.secondary" }} />
         ) : (
           showChevron && <ChevronRightIcon fontSize="small" sx={{ color: "text.secondary" }} />
         )}
@@ -330,7 +330,7 @@ function LockedOption({ label, feature }: { label: string; feature: LockedFeatur
       >
         {/* The checkbox's box: 24 px plus its 9 px padding. */}
         <Box component="span" sx={{ display: "inline-flex", p: "11px", color: "text.secondary" }}>
-          <LockIcon aria-hidden sx={{ fontSize: 20 }} />
+          <LockIcon aria-hidden fontSize="small" />
         </Box>
         {label}
       </ButtonBase>
