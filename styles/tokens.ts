@@ -40,7 +40,11 @@ export const createTokens = (mode: PaletteMode) => ({
   /**
    * CV paper colours, the same in every theme: the page, its ink, muted text,
    * hairlines, accent and highlighter mark; the coverage badge (ok), the
-   * receipt's tip box and its dashed rules.
+   * receipt's tip box and its dashed rules. The editing overlays on the
+   * paper: the hover ring, the edited line's fill, Curri's tracked changes
+   * (inserted and deleted text, the Accept and Undo buttons' outline), the
+   * skeleton of a section Curri has not written yet and the rule joining
+   * pages when page breaks are hidden.
    */
   paper: {
     bg: "#fbfaf8",
@@ -54,6 +58,15 @@ export const createTokens = (mode: PaletteMode) => ({
     tipBg: "#fff4dc",
     tipInk: "#5a3a00",
     rule: "#c9c3b6",
+    hover: "#efe7d6",
+    editBg: "#fff8e8",
+    insBg: "#fff1cc",
+    insLine: "#d9a440",
+    delInk: "#b42318",
+    delBg: "rgba(180, 35, 24, 0.08)",
+    reviewLine: "#d8d3c8",
+    skeleton: "rgba(28, 34, 43, 0.1)",
+    pageRule: "#d5d0c4",
   },
 });
 

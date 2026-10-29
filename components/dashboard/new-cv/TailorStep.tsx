@@ -44,6 +44,7 @@ import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useChatContextStore } from "@/store/chatContextStore";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
 import TemplatePicker, { hasPreview } from "./TemplatePicker";
+import { useCvSuggestionStore } from "@/store/cvSuggestionStore";
 
 const CV_NAME_MAX_LENGTH = 120;
 
@@ -146,6 +147,8 @@ export default function TailorStep({ item }: TailorStepProps) {
     };
 
     createSessionWithInitialAction(payload);
+    // The CV fills in section by section as Curri writes it, with no tracked changes.
+    useCvSuggestionStore.getState().markWriting(result.cvId);
     setChatDrawerOpen(true);
   };
 

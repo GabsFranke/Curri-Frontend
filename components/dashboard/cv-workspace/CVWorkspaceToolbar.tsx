@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -10,7 +10,6 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import UndoIcon from "@mui/icons-material/Undo";
 import RedoIcon from "@mui/icons-material/Redo";
-import RestartAltIcon from "@mui/icons-material/RestartAlt";
 import ZoomInIcon from "@mui/icons-material/ZoomIn";
 import ZoomOutIcon from "@mui/icons-material/ZoomOut";
 import ViewDayOutlinedIcon from "@mui/icons-material/ViewDayOutlined";
@@ -24,23 +23,35 @@ import { CvStatus, type CvWithTemplate } from "@/components/dashboard/cv-view/ty
 import { applicationsPath } from "@/components/dashboard/cv-management/cvRoutes";
 import { useCVPreviewStore, useCVPreviewStoreInstance } from "@/store/cvPreview/CVPreviewProvider";
 import * as selectors from "@/store/cvPreview/selectors";
-import { ZOOM_LEVELS } from "@/store/cvPreview/types";
+import { MAX_ZOOM, MIN_ZOOM } from "@/store/cvPreview/types";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
-import { selectCanRedo, selectCanReset, selectCanUndo } from "@/store/documentEditingStore/selectors";
+import { selectCanRedo, selectCanUndo } from "@/store/documentEditingStore/selectors";
+
+/** Where the CV's changes are: on their way, saved, or not saved (with Retry). */
+export type CvSaveStatus = "saving" | "saved" | "failed";
 
 export interface CVWorkspaceToolbarProps {
   cvData: CvWithTemplate;
   /** Turns off edit mode on the page for this element (before undo, redo or reset). */
   onEditModeCancel: (elementId: string) => void;
+  saveStatus: CvSaveStatus;
+  onRetrySave: () => void;
+  /** Curri's changes waiting on the page for Accept or Undo. */
+  pendingChanges: number;
+  onAcceptAll: () => void;
 }
 
-/** The CV canvas toolbar: history, zoom, pages, then the CV's actions. */
-export default function CVWorkspaceToolbar({ cvData, onEditModeCancel }: CVWorkspaceToolbarProps) {
+/** The CV canvas toolbar: history, zoom, pages, the save status, then the CV's actions. */
+export default function CVWorkspaceToolbar({
+  cvData,
+  onEditModeCancel,
+  saveStatus,
+  onRetrySave,
+  pendingChanges,
+  onAcceptAll,
+}: CVWorkspaceToolbarProps) {
   const router = useRouter();
   const cvId = cvData.id;
-  const [confirmingReset, setConfirmingReset] = useState(false);
-  const resetRef = useRef<HTMLButtonElement>(null);
-  const wasConfirmingReset = useRef(false);
 
   const zoom = useCVPreviewStore(selectors.selectZoom);
   const totalPages = useCVPreviewStore(selectors.selectTotalPages);
@@ -53,7 +64,6 @@ export default function CVWorkspaceToolbar({ cvData, onEditModeCancel }: CVWorks
 
   const canUndo = useDocumentEditingStore(selectCanUndo(cvId));
   const canRedo = useDocumentEditingStore(selectCanRedo(cvId));
-  const canReset = useDocumentEditingStore(selectCanReset(cvId));
 
   /** Leaves edit mode on the page, then runs a history action. */
   const withEditEnded = useCallback(
@@ -73,6 +83,13 @@ export default function CVWorkspaceToolbar({ cvData, onEditModeCancel }: CVWorks
   const handleRedo = useCallback(() => {
     if (canRedo) withEditEnded(useDocumentEditingStore.getState().redo);
   }, [canRedo, withEditEnded]);
+  // The CV saves as it changes, so Reset undoes every change made since it opened (Redo brings them back).
+  const handleReset = useCallback(() => {
+    withEditEnded((docId) => {
+      const state = useDocumentEditingStore.getState();
+      while (state.canUndo(docId)) state.undo(docId);
+    });
+  }, [withEditEnded]);
 
   // Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y, outside text fields.
   useEffect(() => {
@@ -94,19 +111,12 @@ export default function CVWorkspaceToolbar({ cvData, onEditModeCancel }: CVWorks
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [handleUndo, handleRedo]);
 
-  // Keep or Escape on the reset confirm puts the focus back on Reset.
-  useEffect(() => {
-    if (!confirmingReset && wasConfirmingReset.current) resetRef.current?.focus();
-    wasConfirmingReset.current = confirmingReset;
-  }, [confirmingReset]);
-
   const run = (action: () => Promise<void>) => {
     action().catch(() => undefined);
   };
 
   const isFinalized = cvData.status === CvStatus.FINALIZED;
   const applications = cvData.application_count ?? 0;
-  const zoomIndex = ZOOM_LEVELS.indexOf(zoom);
 
   return (
     <>
@@ -124,63 +134,20 @@ export default function CVWorkspaceToolbar({ cvData, onEditModeCancel }: CVWorks
           </IconButton>
         </span>
       </Tooltip>
-      {confirmingReset ? (
-        <Box
-          role="group"
-          aria-label="Reset all changes"
-          onKeyDown={(event) => {
-            if (event.key !== "Escape") return;
-            event.preventDefault();
-            setConfirmingReset(false);
-          }}
-          sx={{ display: "flex", alignItems: "center", gap: 0.5 }}
-        >
-          <Typography variant="caption">Reset all changes?</Typography>
-          <Button
-            size="small"
-            color="error"
-            onClick={() => {
-              withEditEnded(useDocumentEditingStore.getState().reset);
-              setConfirmingReset(false);
-            }}
-          >
-            Reset
-          </Button>
-          <Button size="small" color="inherit" autoFocus onClick={() => setConfirmingReset(false)}>
-            Keep
-          </Button>
-        </Box>
-      ) : (
-        <Tooltip title="Reset all changes">
-          <span>
-            <IconButton
-              ref={resetRef}
-              size="small"
-              aria-label="Reset all changes"
-              onClick={() => setConfirmingReset(true)}
-              disabled={!canReset}
-            >
-              <RestartAltIcon fontSize="small" />
-            </IconButton>
-          </span>
-        </Tooltip>
-      )}
-
-      <Box sx={{ width: "1px", alignSelf: "stretch", bgcolor: "divider", mx: 0.5 }} />
 
       <Tooltip title="Zoom out">
         <span>
-          <IconButton size="small" aria-label="Zoom out" onClick={zoomOut} disabled={zoomIndex <= 0}>
+          <IconButton size="small" aria-label="Zoom out" onClick={zoomOut} disabled={zoom <= MIN_ZOOM}>
             <ZoomOutIcon fontSize="small" />
           </IconButton>
         </span>
       </Tooltip>
-      <Tooltip title="Reset zoom">
+      <Tooltip title="Fit to width">
         <Button
           size="small"
           color="inherit"
           onClick={resetZoom}
-          aria-label={`Zoom ${Math.round(zoom * 100)}%, reset`}
+          aria-label={`Zoom ${Math.round(zoom * 100)}%, fit to width`}
           sx={(theme) => ({ minWidth: 0, px: 0.75, fontFamily: theme.tokens.font.mono, typography: "caption" })}
         >
           {Math.round(zoom * 100)}%
@@ -188,7 +155,7 @@ export default function CVWorkspaceToolbar({ cvData, onEditModeCancel }: CVWorks
       </Tooltip>
       <Tooltip title="Zoom in">
         <span>
-          <IconButton size="small" aria-label="Zoom in" onClick={zoomIn} disabled={zoomIndex >= ZOOM_LEVELS.length - 1}>
+          <IconButton size="small" aria-label="Zoom in" onClick={zoomIn} disabled={zoom >= MAX_ZOOM}>
             <ZoomInIcon fontSize="small" />
           </IconButton>
         </span>
@@ -200,6 +167,7 @@ export default function CVWorkspaceToolbar({ cvData, onEditModeCancel }: CVWorks
           aria-pressed={showPageBreaks}
           onClick={togglePageBreaks}
           color={showPageBreaks ? "primary" : "default"}
+          sx={{ bgcolor: showPageBreaks ? "primary.soft" : undefined }}
         >
           <ViewDayOutlinedIcon fontSize="small" />
         </IconButton>
@@ -211,6 +179,26 @@ export default function CVWorkspaceToolbar({ cvData, onEditModeCancel }: CVWorks
       >
         {totalPages} {totalPages === 1 ? "page" : "pages"}
       </Typography>
+      <Typography role="status" variant="caption" color="text.secondary" sx={{ px: 0.75, whiteSpace: "nowrap" }}>
+        {saveStatus === "saving" && "Saving..."}
+        {saveStatus === "saved" && "Saved"}
+        {saveStatus === "failed" && "Not saved"}
+      </Typography>
+      {saveStatus === "failed" && (
+        <Button size="small" color="inherit" onClick={onRetrySave}>
+          Retry
+        </Button>
+      )}
+      {pendingChanges > 0 && (
+        <Tooltip
+          title={`Accept Curri's ${pendingChanges === 1 ? "change" : `${pendingChanges} changes`} on the page`}
+          describeChild
+        >
+          <Button size="small" variant="text" onClick={onAcceptAll} sx={{ minWidth: 0, px: 0.75 }}>
+            Accept all
+          </Button>
+        </Tooltip>
+      )}
 
       <Box sx={{ flex: 1 }} />
 
@@ -265,6 +253,7 @@ export default function CVWorkspaceToolbar({ cvData, onEditModeCancel }: CVWorks
       <EntityMenu
         entityName="CV"
         actions={[
+          { label: "Reset all changes", onClick: handleReset, disabled: !canUndo },
           { label: "Duplicate", onClick: () => run(duplicate) },
           { label: `Applications (${applications})`, onClick: () => router.push(applicationsPath(cvId)) },
           { label: "Archive", onClick: () => run(archive) },

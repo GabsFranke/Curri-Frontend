@@ -1,13 +1,12 @@
 import { produce } from "immer";
-import isEqual from "lodash/isEqual";
 
-/** One field of a CV's content that changed, at a dotted path like `experience.0.highlights.2`. */
+/** A line of a CV's content Curri rewrote, at a dotted path like `experience.0.highlights.2`. */
 export interface CvFieldChange {
   path: string;
-  /** Undefined when the field was added. */
-  before: unknown;
-  /** Undefined when the field was removed. */
-  after: unknown;
+  /** The line's text before Curri's rewrite. */
+  before: string;
+  /** Curri's text, which the CV holds while the change is pending. */
+  after: string;
 }
 
 type Container = Record<string, unknown> | unknown[];
@@ -18,29 +17,52 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
 const join = (base: string, key: string | number) => (base ? `${base}.${key}` : String(key));
 
 /**
- * The fields that differ between two versions of a CV's content, down to
- * the smallest changed value: objects are compared key by key, and arrays of
- * the same length index by index, so a rewritten bullet is one change at its
- * own path. An array whose length changed (an item added, removed or moved)
- * is one change for the whole array, since its indexes no longer line up.
+ * The lines Curri rewrote between two versions of a CV's content: strings
+ * that had text before and read differently now. Objects are compared key by
+ * key, never by their `id`. List items are matched by their `id`, or by
+ * position when the items have no ids and the list kept its length. New
+ * items, removed items and fields that were empty are not rewrites. Each
+ * path names the line in the new version.
  */
-export function diffContent(before: unknown, after: unknown, base = ""): CvFieldChange[] {
-  if (isEqual(before, after)) return [];
+export function rewrittenLines(before: unknown, after: unknown, base = ""): CvFieldChange[] {
+  if (typeof before === "string" && typeof after === "string") {
+    return before.trim() && after.trim() && before !== after ? [{ path: base, before, after }] : [];
+  }
+
+  if (Array.isArray(before) && Array.isArray(after)) {
+    if (after.some((item) => itemId(item) !== null)) {
+      const earlier = new Map(before.map((item) => [itemId(item), item]));
+      return after.flatMap((item, index) => {
+        const id = itemId(item);
+        return id !== null && earlier.has(id) ? rewrittenLines(earlier.get(id), item, join(base, index)) : [];
+      });
+    }
+    if (before.length !== after.length) return [];
+    return after.flatMap((item, index) => rewrittenLines(before[index], item, join(base, index)));
+  }
 
   if (isPlainObject(before) && isPlainObject(after)) {
-    const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
-    return [...keys].flatMap((key) => diffContent(before[key], after[key], join(base, key)));
+    return Object.keys(after)
+      .filter((key) => key !== "id")
+      .flatMap((key) => rewrittenLines(before[key], after[key], join(base, key)));
   }
 
-  if (Array.isArray(before) && Array.isArray(after) && before.length === after.length) {
-    return before.flatMap((item, index) => diffContent(item, after[index], join(base, index)));
-  }
-
-  return [{ path: base, before, after }];
+  return [];
 }
 
-/** True when `path` is `base` or a field inside it. */
-export const isWithinPath = (path: string, base: string) => path === base || path.startsWith(`${base}.`);
+/** The `id` of a list item, or null for an item without one. */
+function itemId(item: unknown): string | null {
+  if (!isPlainObject(item)) return null;
+  return typeof item.id === "string" || typeof item.id === "number" ? String(item.id) : null;
+}
+
+/** True when the content has some text (a string that is not blank), `id` keys aside. */
+export function hasText(value: unknown): boolean {
+  if (typeof value === "string") return value.trim() !== "";
+  if (Array.isArray(value)) return value.some(hasText);
+  if (isPlainObject(value)) return Object.entries(value).some(([key, item]) => key !== "id" && hasText(item));
+  return false;
+}
 
 const segments = (path: string) => path.split(".").map((part) => (/^\d+$/.test(part) ? Number(part) : part));
 
@@ -76,13 +98,4 @@ export function setAtPath<T extends object>(source: T, path: string, value: unkn
       (parent as Record<string | number, unknown>)[last] = value;
     }
   });
-}
-
-/** A changed value as one line of text: strings as they are, entries as their text joined. */
-export function changeText(value: unknown): string {
-  if (value === undefined || value === null) return "";
-  if (typeof value === "string") return value;
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
-  const values = Array.isArray(value) ? value : Object.values(value as Record<string, unknown>);
-  return values.map(changeText).filter(Boolean).join(" · ");
 }

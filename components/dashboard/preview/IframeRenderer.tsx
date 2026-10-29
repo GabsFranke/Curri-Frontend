@@ -7,12 +7,11 @@ import React, {
   useCallback,
   useState,
 } from "react";
-import { Box, useTheme, Fab } from "@mui/material";
-import { Save as SaveIcon } from "@mui/icons-material";
+import { Box, useTheme } from "@mui/material";
 import { StyleVariables } from "@/types/style.types";
 import type { ZoomLevel } from "@/store/cvPreviewStore";
-import { StyleGenerator } from "./StyleGenerator";
-import { useIframeBridge, type ElementClickCallback } from "@/hooks/useIframeBridge";
+import { StyleGenerator, type PageTheme } from "./StyleGenerator";
+import { useIframeBridge, type ElementClickCallback, type FitZoomCallback } from "@/hooks/useIframeBridge";
 
 interface IframeRendererProps {
   /** Rendered HTML content to display */
@@ -51,8 +50,8 @@ interface IframeRendererProps {
   onIframeReset?: () => void;
   /** Callback when iframe is loaded */
   onIframeLoad?: () => void;
-  onSave?: () => Promise<void>;
-  isDirty?: boolean;
+  /** The page measured the zoom that fits its width (the default zoom). */
+  onFitZoom?: FitZoomCallback;
   /** Iframe event handlers for inline editing */
   onElementHover?: (
     elementId: string,
@@ -103,8 +102,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
   onError,
   onIframeReset,
   onIframeLoad,
-  onSave,
-  isDirty,
+  onFitZoom,
   onElementHover,
   onElementLeave,
   onElementDoubleClick,
@@ -116,9 +114,6 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
 }) => {
   const theme = useTheme();
   const iframeRef = useRef<HTMLIFrameElement>(null);
-
-  // Track saving state locally since it's specific to this component's async operations
-  const [isSaving, setIsSaving] = useState(false);
 
   // Track iframe visibility for fade-in effect
   const [iframeVisible, setIframeVisible] = useState(false);
@@ -152,7 +147,21 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     onEditCancel,
     onContainerHover,
     onContainerLeave,
+    onFitZoom,
   });
+
+  // The sheets and the overlays on the paper take their colours and motion from the theme.
+  const pageTheme = useMemo<PageTheme>(
+    () => ({
+      paper: theme.tokens.paper,
+      motion: theme.tokens.motion,
+      canvas: theme.palette.background.default,
+      canvasMuted: theme.palette.text.secondary,
+      accent: theme.palette.primary.main,
+      shadow: theme.tokens.shadow.lg,
+    }),
+    [theme]
+  );
 
   // Throttled style update function for better performance
   const sendThrottledStyleUpdate = useCallback(
@@ -219,11 +228,8 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
       "a4-constraints": StyleGenerator.generateA4ConstraintCSS(styles),
       "base-styles": baseCSS, // Base template styles (lower priority)
       "generated-styles": StyleGenerator.generateCSS(styles), // Generated overrides (higher priority)
-      "inline-editor-styles": StyleGenerator.generateInlineEditCSS(
-        enableInlineEdit,
-        theme.palette.primary.main
-      ),
-      "page-break-styles": StyleGenerator.generatePageBreakCSS(showPageBreaks),
+      "inline-editor-styles": StyleGenerator.generateInlineEditCSS(enableInlineEdit),
+      "page-break-styles": StyleGenerator.generatePageBreakCSS(showPageBreaks, pageTheme),
       "zoom-styles": StyleGenerator.generateZoomCSS(zoomLevel),
       "additional-styles": additionalCSS,
     };
@@ -239,7 +245,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     styles,
     enableInlineEdit,
     showPageBreaks,
-    theme.palette.primary.main,
+    pageTheme,
   ]);
 
   // Send content updates to iframe when renderedHtml changes
@@ -284,26 +290,6 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
   // Use stable iframe content (no renderedHtml dependency)
   const iframeContent = stableIframeContent;
 
-  // Handle save changes - only use isDirty prop from parent
-  const handleSaveChanges = useCallback(async () => {
-    if (!isDirty) {
-      return;
-    }
-
-    setIsSaving(true);
-
-    try {
-      // Call the onSave prop passed down from CVPreview
-      if (onSave) await onSave();
-      // isDirty state is managed by parent component
-    } catch (error) {
-      console.error("Failed to save changes:", error);
-      if (onError) onError("Failed to save changes. Please try again.");
-    } finally {
-      setIsSaving(false);
-    }
-  }, [isDirty, onError, onSave]);
-
   return (
     <Box
       sx={{
@@ -323,9 +309,9 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
           width: "100%",
           height: "100%",
           border: "none",
-          backgroundColor: theme.palette.background.paper,
+          backgroundColor: theme.palette.background.default,
           opacity: iframeVisible ? 1 : 0,
-          transition: "opacity 0.2s ease-in-out",
+          transition: `opacity ${theme.tokens.motion.base}ms ${theme.tokens.motion.easing}`,
         }}
         sandbox="allow-same-origin allow-scripts"
         onLoad={() => {
@@ -337,31 +323,6 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
           }
         }}
       />
-
-      {/* Floating Save Changes Button: not primary, the page's toolbar has the one primary action */}
-      {isDirty && (
-        <Fab
-          onClick={handleSaveChanges}
-          disabled={isSaving}
-          sx={(theme) => ({
-            position: "absolute",
-            bottom: 24,
-            right: 24,
-            zIndex: 1000,
-            color: "text.primary",
-            bgcolor: "background.paper",
-            border: 1,
-            borderColor: "divider",
-            boxShadow: theme.tokens.shadow.lg,
-            "&:hover": {
-              bgcolor: "background.alternate",
-            },
-          })}
-          aria-label="Save changes"
-        >
-          <SaveIcon />
-        </Fab>
-      )}
     </Box>
   );
 };

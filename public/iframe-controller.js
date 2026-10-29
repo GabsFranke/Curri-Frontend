@@ -7,7 +7,11 @@ let lastHoveredElement = null; // Track last hovered element to prevent duplicat
 let toolbarHovered = false; // Track if toolbar is being hovered
 let pendingEditPath = null; // Element to edit once the next content update renders it
 let editOriginal = null; // { path, html, text } of the element in edit mode, as it was before typing
-let highlightPaths = []; // data-paths of Curri's suggested changes, marked on the page
+let suggestions = []; // Curri's pending rewrites ({ path, before }), drawn inside their lines
+let suggestionsCanUndo = true; // Undo waits while Curri writes to the CV
+const decorated = new Map(); // path -> { element, html, before, settled, undo } of each drawn rewrite
+let writing = false; // Curri is writing this CV: no line can be edited
+let keywords = []; // the posting's keywords, marked on the page
 
 // Send ready message to parent
 function sendMessage(type, payload) {
@@ -183,6 +187,12 @@ function handleElementClick(e) {
   if (e.target.closest("[data-editable]") !== element) return;
   // Clicks inside the element being edited move the caret.
   if (element.contentEditable === "true") return;
+  // A line with a pending change waits for its Accept or Undo.
+  if (element.hasAttribute("data-curri-pending")) return;
+  if (writing) {
+    sendMessage("EDIT_BLOCKED", { elementId: getElementId(element) });
+    return;
+  }
 
   const rect = element.getBoundingClientRect();
   if (rect.width === 0 && rect.height === 0) return;
@@ -336,12 +346,17 @@ function handleEditModeToggle(elementId, enabled, pending) {
       return;
     }
     
+    // A line with a pending change waits for its Accept or Undo.
+    if (enabled && element.hasAttribute("data-curri-pending")) return;
+
     element.contentEditable = enabled ? "true" : "false";
 
     if (enabled) {
       editOriginal = { path: elementId, html: element.innerHTML, text: element.textContent.trim() };
+      // An empty bullet (a new one) says what goes there.
+      if (/\.\d+$/.test(elementId)) element.setAttribute("data-placeholder", "New bullet");
       element.focus();
-      selectElementText(element);
+      placeCaretAtEnd(element);
       element.classList.add("editing");
     } else {
       if (editOriginal && editOriginal.path === elementId) editOriginal = null;
@@ -373,15 +388,6 @@ function findElementById(elementId) {
   
   // If none have data-editable, return the first one
   return elements[0];
-}
-
-// Select all text in an element
-function selectElementText(element) {
-  const range = document.createRange();
-  range.selectNodeContents(element);
-  const selection = window.getSelection();
-  selection.removeAllRanges();
-  selection.addRange(range);
 }
 
 // Put the caret after the element's last character
@@ -573,11 +579,16 @@ window.addEventListener("message", function (event) {
       initInlineEdit();
     }
 
-    // Initialize page counting now that we can send messages
-    setTimeout(() => {
-      addPageBoundaries();
-      countPages();
-    }, 0);
+    // The pages, and the zoom that fits the frame's width (again whenever the frame resizes)
+    lastPageCount = 0;
+    lastFitZoom = 0;
+    sendFitZoom();
+    window.addEventListener("resize", sendFitZoom);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(schedulePaginate);
+      document.fonts.addEventListener("loadingdone", schedulePaginate);
+    }
+    schedulePaginate();
   } else if (type === "INLINE_EDIT_TOGGLE") {
     inlineEditEnabled = payload.enabled;
     if (inlineEditEnabled) {
@@ -588,9 +599,14 @@ window.addEventListener("message", function (event) {
   } else if (type === "EDIT_MODE_TOGGLE") {
     // Handle edit mode toggle from parent (from action toolbar)
     handleEditModeToggle(payload.elementId, payload.enabled, payload.pending);
-  } else if (type === "HIGHLIGHT_PATHS") {
-    highlightPaths = Array.isArray(payload.paths) ? payload.paths : [];
-    applyHighlights();
+  } else if (type === "SUGGESTIONS") {
+    suggestions = Array.isArray(payload.items) ? payload.items : [];
+    suggestionsCanUndo = payload.canUndo !== false;
+    applySuggestions();
+  } else if (type === "WRITING") {
+    keywords = Array.isArray(payload.keywords) ? payload.keywords : [];
+    if (!!payload.active !== writing) setWriting(!!payload.active);
+    else markKeywords(new Set());
   } else if (type === "TRIGGER_SAVE") {
     // Handle save trigger from parent toolbar
     handleTriggerSave(payload.elementId);
@@ -627,6 +643,9 @@ function updateContent(newContent) {
       : null;
     const pendingPath = pendingEditPath;
     pendingEditPath = null;
+    // What each section said, so the ones Curri just wrote can fade in.
+    const earlier = writing ? sectionTexts() : null;
+    decorated.clear();
 
     // Clean up existing event listeners before updating content
     if (inlineEditEnabled) {
@@ -640,7 +659,9 @@ function updateContent(newContent) {
       initInlineEdit();
     }
 
-    applyHighlights();
+    applySuggestions();
+    placeSkeleton();
+    markKeywords(earlier ? revealChanged(earlier) : new Set());
     if (pendingPath) {
       handleEditModeToggle(pendingPath, true);
     } else if (editing) {
@@ -656,29 +677,222 @@ function updateContent(newContent) {
       }
     }
 
-    // Recalculate page count after content change (only if initialized)
-    if (iframeId) {
-      setTimeout(() => {
-        addPageBoundaries();
-        countPages();
-      }, 0);
-    }
+    schedulePaginate();
   }
 }
 
-// Mark the elements Curri changed: an element whose data-path is a changed
-// path or sits inside one (a whole new entry).
-function applyHighlights() {
-  document.querySelectorAll(".curri-changed").forEach((el) => {
-    el.classList.remove("curri-changed");
+// ---- Curri's changes on the page ----
+
+// Curri's rewrites, drawn inside their lines: the old text struck through,
+// the new text marked, then Accept and Undo. A pending line can't be edited.
+// Each decorated line keeps its own markup, put back once the change settles.
+function applySuggestions() {
+  const wanted = new Map(suggestions.map((item) => [item.path, item]));
+  decorated.forEach((entry, path) => {
+    if (wanted.has(path) && entry.element.isConnected) return;
+    decorated.delete(path);
+    if (!entry.element.isConnected) return;
+    if (entry.settled) {
+      restoreLine(entry);
+      return;
+    }
+    // Settled from outside (Accept all): folds away like an Accept.
+    entry.settled = "accept";
+    entry.element.classList.add("curri-accepting");
+    afterMotion(() => restoreLine(entry));
   });
-  if (highlightPaths.length === 0) return;
-  document.querySelectorAll("[data-path]").forEach((el) => {
-    const path = el.getAttribute("data-path");
-    if (highlightPaths.some((p) => path === p || path.startsWith(p + "."))) {
-      el.classList.add("curri-changed");
+  wanted.forEach((item, path) => {
+    const entry = decorated.get(path);
+    if (entry) {
+      setUndoState(entry);
+      return;
+    }
+    const element = findElementById(path);
+    if (element && element.contentEditable !== "true") decorateLine(element, item);
+  });
+  schedulePaginate();
+}
+
+function decorateLine(element, item) {
+  const entry = { element: element, html: element.innerHTML, before: item.before, settled: null };
+  element.setAttribute("data-curri-pending", "");
+  const del = document.createElement("del");
+  del.className = "curri-del";
+  del.textContent = plainText(item.before);
+  const ins = document.createElement("ins");
+  ins.className = "curri-ins";
+  ins.innerHTML = entry.html;
+  const review = document.createElement("span");
+  review.className = "curri-review";
+  review.setAttribute("contenteditable", "false");
+  const accept = document.createElement("button");
+  accept.type = "button";
+  accept.className = "curri-accept";
+  accept.textContent = "Accept";
+  const undo = document.createElement("button");
+  undo.type = "button";
+  undo.className = "curri-undo";
+  undo.textContent = "Undo";
+  review.append(accept, undo);
+  element.replaceChildren(del, document.createTextNode(" "), ins, review);
+  accept.addEventListener("click", (event) => {
+    event.stopPropagation();
+    settleSuggestion(item.path, "accept");
+  });
+  undo.addEventListener("click", (event) => {
+    event.stopPropagation();
+    settleSuggestion(item.path, "undo");
+  });
+  entry.undo = undo;
+  decorated.set(item.path, entry);
+  setUndoState(entry);
+}
+
+// Undo waits while Curri writes to the CV.
+function setUndoState(entry) {
+  entry.undo.disabled = !suggestionsCanUndo;
+  entry.undo.title = suggestionsCanUndo ? "" : "Undo is available when Curri finishes";
+}
+
+// Accept folds the old text away, Undo Curri's; the parent hears once the motion ends.
+function settleSuggestion(path, action) {
+  const entry = decorated.get(path);
+  if (!entry || entry.settled) return;
+  entry.settled = action;
+  entry.element.classList.add(action === "accept" ? "curri-accepting" : "curri-undoing");
+  afterMotion(() => sendMessage("SUGGESTION_ACTION", { path: path, action: action }));
+}
+
+// The line as it reads once settled: Curri's markup, or the old text after Undo
+// (the content update that follows renders it the template's way).
+function restoreLine(entry) {
+  const element = entry.element;
+  if (!element.isConnected) return;
+  element.classList.remove("curri-accepting", "curri-undoing");
+  element.removeAttribute("data-curri-pending");
+  if (entry.settled === "undo") element.textContent = plainText(entry.before);
+  else element.innerHTML = entry.html;
+  schedulePaginate();
+}
+
+function plainText(html) {
+  const template = document.createElement("template");
+  template.innerHTML = String(html);
+  return template.content.textContent;
+}
+
+function prefersReducedMotion() {
+  return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+// Runs `done` once the theme's base motion has played (at once under reduced motion).
+function afterMotion(done) {
+  const ms = prefersReducedMotion()
+    ? 0
+    : parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--curri-base")) || 0;
+  if (ms > 0) setTimeout(done, ms);
+  else done();
+}
+
+// While Curri writes the CV: the sections still to come shimmer after the
+// last one, and no line can be edited.
+function setWriting(active) {
+  writing = active;
+  document.body.classList.toggle("curri-writing", active);
+  placeSkeleton();
+  schedulePaginate();
+}
+
+function placeSkeleton() {
+  document.querySelectorAll(".curri-skeleton").forEach((element) => element.remove());
+  const content = document.getElementById("cv-content");
+  if (!writing || !content) return;
+  const sections = content.querySelectorAll("section, .cv-section");
+  const last = sections[sections.length - 1];
+  const host = last ? last.parentNode : content.querySelector(".cv-container") || content;
+  const next = last ? last.nextSibling : null;
+  for (let i = 0; i < 2; i++) {
+    const block = document.createElement("div");
+    block.className = "curri-skeleton";
+    block.setAttribute("aria-hidden", "true");
+    host.insertBefore(block, next);
+  }
+}
+
+// The section a path belongs to: "experience.0.highlights.1" and
+// "section_metadata.experience.title" are both "experience".
+function sectionKey(path) {
+  const parts = path.split(".");
+  return parts[0] === "section_metadata" ? parts[1] : parts[0];
+}
+
+function sectionTexts() {
+  const texts = new Map();
+  document.querySelectorAll("#cv-content [data-path]").forEach((element) => {
+    const key = sectionKey(element.getAttribute("data-path"));
+    texts.set(key, (texts.get(key) || "") + "\u0001" + element.textContent);
+  });
+  return texts;
+}
+
+// The sections Curri just wrote fade in (opacity, a light blur and a small rise).
+function revealChanged(earlier) {
+  const now = sectionTexts();
+  const containers = new Set();
+  document.querySelectorAll("#cv-content [data-path]").forEach((element) => {
+    const key = sectionKey(element.getAttribute("data-path"));
+    if (now.get(key) !== earlier.get(key)) containers.add(element.closest("section, .cv-section, header") || element);
+  });
+  containers.forEach((container) => {
+    container.classList.add("curri-reveal");
+    container.addEventListener("animationend", () => container.classList.remove("curri-reveal"), { once: true });
+  });
+  return containers;
+}
+
+// The posting's keywords, marked in the CV's text; those in `sweep` sweep in.
+function markKeywords(sweep) {
+  const content = document.getElementById("cv-content");
+  if (!content || keywords.length === 0) return;
+  const words = keywords
+    .filter((word) => typeof word === "string" && word.trim())
+    .map((word) => word.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .sort((a, b) => b.length - a.length);
+  if (words.length === 0) return;
+  const pattern = new RegExp("(^|[^\\p{L}\\p{N}])(" + words.join("|") + ")(?=$|[^\\p{L}\\p{N}])", "giu");
+  const nodes = [];
+  content.querySelectorAll("[data-editable]").forEach((line) => {
+    if (line.contentEditable === "true") return;
+    const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (!node.parentElement.closest("mark, del, .curri-review")) nodes.push(node);
     }
   });
+  const fresh = [];
+  nodes.forEach((node) => {
+    const text = node.nodeValue;
+    pattern.lastIndex = 0;
+    if (!pattern.test(text)) return;
+    pattern.lastIndex = 0;
+    const fragment = document.createDocumentFragment();
+    let from = 0;
+    let match;
+    while ((match = pattern.exec(text))) {
+      const start = match.index + match[1].length;
+      fragment.append(text.slice(from, start));
+      const mark = document.createElement("mark");
+      mark.className = "curri-kw";
+      mark.textContent = match[2];
+      fragment.append(mark);
+      from = start + match[2].length;
+      if (Array.from(sweep).some((container) => container.contains(node))) fresh.push(mark);
+      else mark.classList.add("curri-hit");
+    }
+    fragment.append(text.slice(from));
+    node.replaceWith(fragment);
+  });
+  if (fresh.length) setTimeout(() => fresh.forEach((mark) => mark.classList.add("curri-hit")), 60);
 }
 
 // Update styles dynamically with batched DOM updates
@@ -746,149 +960,276 @@ function updateStyles(styles) {
       }
     });
 
-    // Trigger layout recalculation after style updates (only if initialized)
-    if (iframeId) {
-      setTimeout(() => {
-        countPages();
-      }, 0);
-    }
+    // The styles move the content: the pages flow again.
+    schedulePaginate();
   });
 }
 
-// Count pages with simplified height calculation
-function countPages() {
-  // Don't send messages if not initialized yet
-  if (!iframeId) {
+// ---- Pages ----
+//
+// The content flows over A4 sheets the way the PDF prints it: whatever does
+// not fit above a sheet's bottom margin moves to the next sheet, pushed down
+// by a spacer. The PDF's rules come from the page's own CSS: an element with
+// `break-inside: avoid` (an entry, unless entry breaks are on) moves whole, a
+// heading (`break-after: avoid`) moves with what follows it, and a short row
+// (a flex row or grid) moves whole; a list item, a paragraph or any block
+// without blocks inside it is one line of the flow. The sheets, the gaps
+// between them and their "Page N" labels are drawn around the content.
+
+const MM = 96 / 25.4;
+const SHEET_HEIGHT_PX = 297 * MM;
+const SHEET_WIDTH_PX = 210 * MM;
+// The body's side padding (around the sheets, zoomed with them).
+const PAGE_SIDE_PX = 16;
+// The fit-to-width zoom stays between these.
+const FIT_MIN = 0.4;
+const FIT_MAX = 1;
+const MAX_PAGES = 30;
+const EPSILON = 0.5;
+
+let paginateFrame = null;
+let lastPageCount = 0;
+let lastFitZoom = 0;
+// Rect units per CSS px of the page (the zoom), and the page's top, while paginating.
+let pageScale = 1;
+let pageTop = 0;
+
+function schedulePaginate() {
+  if (paginateFrame !== null || typeof window.requestAnimationFrame !== "function") return;
+  paginateFrame = window.requestAnimationFrame(() => {
+    paginateFrame = null;
+    paginate();
+  });
+}
+
+function paginate() {
+  const pageElement = document.querySelector(".a4-page");
+  const content = document.getElementById("cv-content");
+  if (!pageElement || !content) return;
+  clearPages(pageElement, content);
+
+  const geometry = pageGeometry(pageElement);
+  pageScale = geometry.scale;
+  pageTop = pageElement.getBoundingClientRect().top;
+  const stride = geometry.sheet + geometry.gap;
+  const room = geometry.sheet - geometry.top - geometry.bottom;
+  const contentHeight = room > 0 ? room : geometry.sheet;
+
+  let pages = 1;
+  for (let index = 0; index < MAX_PAGES; index++) {
+    const page = {
+      top: index * stride + geometry.top,
+      limit: index * stride + geometry.sheet - geometry.bottom,
+      next: (index + 1) * stride + geometry.top,
+      content: contentHeight,
+    };
+    for (let pushes = 0; pushes < 200 && pushOne(content, page); pushes++);
+    if (contentBottom(content) <= page.limit + EPSILON) break;
+    pages = index + 2;
+  }
+
+  // The sheets take the template's page colour, when it has one, else the paper's.
+  const container = content.querySelector(".cv-container");
+  const fill = container ? getComputedStyle(container).backgroundColor : "";
+  pageElement.style.backgroundColor = fill && fill !== "transparent" && !/^rgba\(.*,\s*0\)$/.test(fill) ? fill : "";
+  drawSheets(pageElement, pages, geometry);
+  if (pages !== lastPageCount) {
+    lastPageCount = pages;
+    sendMessage("PAGE_COUNT", { totalPages: pages });
+  }
+}
+
+function clearPages(pageElement, content) {
+  content.querySelectorAll(".curri-page-gap").forEach((spacer) => spacer.remove());
+  content.querySelectorAll("[data-curri-push]").forEach((element) => {
+    element.style.marginTop = element.getAttribute("data-curri-push");
+    element.removeAttribute("data-curri-push");
+  });
+  pageElement
+    .querySelectorAll(":scope > .curri-sheet, :scope > .curri-page-band, :scope > .curri-page-label, :scope > .curri-page-rule")
+    .forEach((element) => element.remove());
+  pageElement.style.minHeight = "";
+}
+
+// The sheet, the gap between sheets and the page margins, in rect units.
+function pageGeometry(pageElement) {
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:absolute;left:0;top:0;width:0;visibility:hidden;pointer-events:none";
+  pageElement.appendChild(probe);
+  const measure = (height) => {
+    probe.style.height = height;
+    return probe.getBoundingClientRect().height;
+  };
+  const sheet = measure("297mm");
+  const geometry = {
+    scale: sheet > 0 ? sheet / SHEET_HEIGHT_PX : 1,
+    sheet: sheet > 0 ? sheet : SHEET_HEIGHT_PX,
+    gap: measure("var(--curri-page-gap, 0px)"),
+    top: measure("var(--curri-page-mt, 15mm)"),
+    bottom: measure("var(--curri-page-mb, 15mm)"),
+  };
+  probe.remove();
+  return geometry;
+}
+
+function box(element) {
+  const rect = element.getBoundingClientRect();
+  return { top: rect.top - pageTop, bottom: rect.bottom - pageTop, height: rect.height };
+}
+
+const BLOCK_DISPLAYS = ["block", "flex", "grid", "table", "list-item", "flow-root", "table-row", "table-row-group"];
+
+// The children that take part in the flow: blocks, not spacers, positioned or hidden elements.
+function flowChildren(element) {
+  return Array.from(element.children).filter((child) => {
+    if (child.classList.contains("curri-page-gap")) return false;
+    const style = getComputedStyle(child);
+    return BLOCK_DISPLAYS.includes(style.display) && style.position !== "absolute" && style.position !== "fixed";
+  });
+}
+
+function previousInFlow(element) {
+  const siblings = element.parentElement ? flowChildren(element.parentElement) : [];
+  const index = siblings.indexOf(element);
+  return index > 0 ? siblings[index - 1] : null;
+}
+
+function isRow(style) {
+  return (
+    ((style.display === "flex" || style.display === "inline-flex") && !String(style.flexDirection).startsWith("column")) ||
+    style.display === "grid" ||
+    style.display === "inline-grid" ||
+    style.display === "table-row"
+  );
+}
+
+// One unit of the flow: it moves to the next sheet whole.
+function isAtomic(element, height, contentHeight) {
+  if (flowChildren(element).length === 0) return true;
+  const style = getComputedStyle(element);
+  const avoid = style.breakInside === "avoid" || style.breakInside === "avoid-page" || style.pageBreakInside === "avoid";
+  // Too tall for a sheet: it breaks inside after all (the PDF does too). A tall row is columns.
+  if (avoid) return height <= contentHeight;
+  if (isRow(style)) return height <= contentHeight / 2;
+  return false;
+}
+
+function keepsWithNext(element, depth) {
+  const style = getComputedStyle(element);
+  if (/^H[1-6]$/.test(element.tagName) || style.breakAfter === "avoid" || style.breakAfter === "avoid-page" || style.pageBreakAfter === "avoid") {
+    return true;
+  }
+  const children = flowChildren(element);
+  return (depth || 0) < 3 && children.length > 0 && keepsWithNext(children[children.length - 1], (depth || 0) + 1);
+}
+
+// Moves the first unit that crosses the page's bottom margin to the next sheet; false when none does.
+function pushOne(container, page) {
+  for (const child of flowChildren(container)) {
+    const childBox = box(child);
+    if (childBox.bottom <= page.limit + EPSILON || childBox.top >= page.next - EPSILON) continue;
+    if (isAtomic(child, childBox.height, page.content)) {
+      // First on its sheet and still too tall: it stays.
+      if (childBox.top <= page.top + EPSILON) continue;
+      pushDown(keptWithPrevious(child, page), page);
+      return true;
+    }
+    if (pushOne(child, page)) return true;
+  }
+  return false;
+}
+
+// What moves with the unit: the block it starts (when it is a first child)
+// and the headings right before it.
+function keptWithPrevious(element, page) {
+  let target = element;
+  for (let guard = 0; guard < 20; guard++) {
+    while (!previousInFlow(target)) {
+      const parent = target.parentElement;
+      if (!parent || parent.id === "cv-content" || isRow(getComputedStyle(parent)) || box(parent).top <= page.top + EPSILON) break;
+      target = parent;
+    }
+    const previous = previousInFlow(target);
+    if (!previous || !keepsWithNext(previous)) return target;
+    const previousBox = box(previous);
+    if (previousBox.top <= page.top + EPSILON || previousBox.height > page.content / 3) return target;
+    target = previous;
+  }
+  return target;
+}
+
+function pushDown(element, page) {
+  const distance = page.next - box(element).top;
+  if (distance <= 0) return;
+  if (isRow(getComputedStyle(element.parentElement))) {
+    // A spacer would sit beside it: its margin moves it instead.
+    element.setAttribute("data-curri-push", element.style.marginTop);
+    element.style.marginTop = "calc(" + getComputedStyle(element).marginTop + " + " + distance / pageScale + "px)";
     return;
   }
-
-  // Use adjusted page height to match PDF output
-  const usablePageHeight = 1070;
-
-  // Get the content container (should be .a4-content)
-  const contentContainer =
-    document.querySelector(".a4-content") || document.body;
-  const contentHeight = contentContainer.scrollHeight;
-
-  // Calculate page count based on actual content height
-  const estimatedPages = Math.max(
-    1,
-    Math.ceil(contentHeight / usablePageHeight)
-  );
-
-  // Refresh page boundaries when page count changes
-  addPageBoundaries();
-
-  sendMessage("PAGE_COUNT", { totalPages: estimatedPages });
+  const spacer = document.createElement("div");
+  spacer.className = "curri-page-gap";
+  spacer.setAttribute("aria-hidden", "true");
+  spacer.style.height = distance / pageScale + "px";
+  element.parentNode.insertBefore(spacer, element);
+  // Margins no longer collapse across the spacer: take back what that added.
+  const over = box(element).top - page.next;
+  if (over > EPSILON) spacer.style.height = Math.max(0, distance - over) / pageScale + "px";
 }
 
-// Add visual page boundaries for preview with PDF-accurate dimensions
-function addPageBoundaries() {
-  // const body = document.body;
+// The bottom of the last unit of the flow.
+function contentBottom(element) {
+  let bottom = 0;
+  for (const child of flowChildren(element)) {
+    bottom = Math.max(bottom, flowChildren(child).length === 0 ? box(child).bottom : contentBottom(child));
+  }
+  return bottom;
+}
 
-  // Adjust page height to match PDF output more precisely
-  // PDF shows page break after Education section, preview shows it before
-  // Need to increase page height to fit more content per page
-  const usablePageHeight = 1070; // Increased from 1000 to fit more content per page
-
-  // Get the content container and calculate pages
-  const contentContainer =
-    document.querySelector(".a4-content") || document.body;
-  const contentHeight = contentContainer.scrollHeight;
-  const pageCount = Math.max(1, Math.ceil(contentHeight / usablePageHeight));
-
-  // Remove existing page indicators
-  const existingIndicators = document.querySelectorAll(
-    ".page-break-indicator, .page-container"
-  );
-  existingIndicators.forEach((indicator) => indicator.remove());
-
-  // Add page break indicators with improved positioning
-  for (let i = 1; i < pageCount; i++) {
-    const breakPosition = i * usablePageHeight;
-
-    // Find all block-level elements that could be good insertion points
-    const blockElements = Array.from(
-      contentContainer.querySelectorAll(
-        "div, p, h1, h2, h3, h4, h5, h6, section, article, ul, ol, li"
-      )
-    );
-    let bestElement = null;
-    let minDistance = Infinity;
-
-    for (const element of blockElements) {
-      const rect = element.getBoundingClientRect();
-      const containerRect = contentContainer.getBoundingClientRect();
-      const elementTop =
-        rect.top - containerRect.top + contentContainer.scrollTop;
-      const elementBottom = elementTop + rect.height;
-
-      // Prefer elements that start close to the page break position
-      if (
-        elementTop >= breakPosition - 20 &&
-        elementTop <= breakPosition + 20
-      ) {
-        const distance = Math.abs(elementTop - breakPosition);
-        if (distance < minDistance) {
-          minDistance = distance;
-          bestElement = element;
-        }
-      }
-      // Also consider elements that span across the page break
-      else if (elementTop < breakPosition && elementBottom > breakPosition) {
-        const distance = Math.abs(elementTop - breakPosition);
-        if (distance < minDistance && minDistance > 50) {
-          // Only if we haven't found a better candidate
-          minDistance = distance;
-          bestElement = element;
-        }
-      }
-    }
-
-    // If we found a suitable element, insert the page break indicator
-    if (bestElement && bestElement.parentNode) {
-      const pageBreakIndicator = document.createElement("div");
-      pageBreakIndicator.className = "page-break-indicator";
-      pageBreakIndicator.setAttribute("data-page", String(i + 1));
-
-      bestElement.parentNode.insertBefore(pageBreakIndicator, bestElement);
+function drawSheets(pageElement, pages, geometry) {
+  const sheet = geometry.sheet / geometry.scale;
+  const gap = geometry.gap / geometry.scale;
+  const add = (className, top, height, text) => {
+    const element = document.createElement("div");
+    element.className = className;
+    element.setAttribute("aria-hidden", "true");
+    element.style.top = top + "px";
+    if (height !== undefined) element.style.height = height + "px";
+    if (text) element.textContent = text;
+    pageElement.appendChild(element);
+  };
+  for (let index = 0; index < pages; index++) {
+    const top = index * (sheet + gap);
+    if (gap > 0) {
+      add("curri-sheet", top, sheet);
+      add("curri-page-label", top, undefined, "Page " + (index + 1));
+      if (index > 0) add("curri-page-band", top - gap, gap);
+    } else if (index > 0) {
+      add("curri-page-rule", top);
     }
   }
+  pageElement.style.minHeight = pages * sheet + (pages - 1) * gap + "px";
 }
 
-// Scroll to a specific page with simplified calculation
+// The zoom that fits the sheet and its side padding to the frame's width.
+function sendFitZoom() {
+  const width = document.documentElement.clientWidth;
+  if (!width) return;
+  const fit = Math.floor((width / (SHEET_WIDTH_PX + 2 * PAGE_SIDE_PX)) * 100) / 100;
+  const zoom = Math.min(FIT_MAX, Math.max(FIT_MIN, fit));
+  if (zoom === lastFitZoom) return;
+  lastFitZoom = zoom;
+  sendMessage("FIT_ZOOM", { zoom: zoom });
+}
+
+// Scroll to a page's sheet.
 function scrollToPage(pageNumber) {
-  if (!pageNumber || pageNumber < 1) return;
-
-  // Use the same page height as page break calculation
-  const pageHeight = 1150;
-
-  // Calculate scroll position for the target page
-  const targetScrollY = (pageNumber - 1) * pageHeight;
-
-  // Smooth scroll to the target page
-  window.scrollTo({
-    top: targetScrollY,
-    behavior: "smooth",
-  });
+  const pageElement = document.querySelector(".a4-page");
+  if (!pageNumber || pageNumber < 1 || !pageElement) return;
+  const geometry = pageGeometry(pageElement);
+  const sheetTop = pageElement.getBoundingClientRect().top + window.scrollY + (pageNumber - 1) * (geometry.sheet + geometry.gap);
+  window.scrollTo({ top: Math.max(0, sheetTop - geometry.gap), behavior: "smooth" });
 }
-
-// Debug function to verify page break accuracy
-window.debugPageBreaks = function () {
-  // const contentContainer =
-  //   document.querySelector(".a4-content") || document.body;
-  // const usablePageHeight = 1070;
-  // const contentHeight = contentContainer.scrollHeight;
-  // const pageCount = Math.max(1, Math.ceil(contentHeight / usablePageHeight));
-
-  // Highlight page break positions
-  const indicators = document.querySelectorAll(".page-break-indicator");
-  indicators.forEach((indicator) => {
-    indicator.style.borderTop = "3px solid red";
-    indicator.style.position = "relative";
-    indicator.style.zIndex = "1000";
-  });
-};
 
 // Initialize when DOM is ready
 document.addEventListener("DOMContentLoaded", function () {

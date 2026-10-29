@@ -46,7 +46,7 @@ Use Typography variants (`h3` for a page title, `h6` for a panel title, `body2` 
 - `theme.tokens.motion`: `fast` 150, `base` 200, `slow` 300 ms, and one `easing`. Anything that moves uses these.
 - Spacing is MUI's 8px `theme.spacing`.
 - `theme.tokens.publicType` (public site only): `hero` for the h1 title, `section` for each section's h2, `lede` for the paragraph under a title.
-- `theme.tokens.paper`: CV paper colours, the same in every theme (`bg`, `ink`, `muted`, `line`, `accent`, `mark`), plus `okBg`/`okInk` for the coverage badge, `tipBg`/`tipInk` for the receipt tip and `rule` for receipt rules.
+- `theme.tokens.paper`: CV paper colours, the same in every theme (`bg`, `ink`, `muted`, `line`, `accent`, `mark`), plus `okBg`/`okInk` for the coverage badge, `tipBg`/`tipInk` for the receipt tip and `rule` for receipt rules. The overlays on the CV paper use the rest: `hover` (the 2px ring on a hovered line), `editBg` (the edited line's fill, with a `primary.main` ring), `insBg`/`insLine` and `delInk`/`delBg` (Curri's inserted and deleted text), `reviewLine` (the outline of its Accept and Undo buttons, Accept filled with `ink`), `skeleton` (a section Curri has not written yet) and `pageRule` (the dashed rule between pages when page breaks are hidden). The line toolbar is an `ink` pill over the line.
 
 ## Components
 
@@ -101,7 +101,7 @@ Workspace and Document collapse by their container's width, not the window's, so
 - **Edit in place.** Text changes where it is shown, with `InlineEditable`. There is no Edit button and no edit dialog.
 - **No forms in modals.** A form is a page (`FlowLayout`) or a panel, never a dialog.
 - **Delete is confirmed inline.** The menu's Delete turns into "Delete this X? Delete / Keep" inside the menu, never a dialog.
-- **Curri's suggestions are tracked changes.** Old text struck out, new text inserted, Accept and Undo (`Suggestion`), on the CV and in the profile.
+- **Curri's suggestions are tracked changes.** Old text struck out, new text inserted, Accept and Undo: inside the line itself on the CV paper, and with `Suggestion` in the profile. A line with a pending change can't be edited until it is accepted or undone.
 - **Every entity has Add to chat and the standard menu.** Jobs, CVs, templates, profile entries and application cards each show `AddToChatButton` and `EntityMenu`.
 - **The chat is open in workspaces and closed on collections.** Its progress shows in the top bar while it is closed.
 - **Money is dollars and cents.** Show amounts like `$4.82`, in the mono font.

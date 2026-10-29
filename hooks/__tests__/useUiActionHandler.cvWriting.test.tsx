@@ -1,0 +1,102 @@
+/**
+ * Curri's writes to a CV (UPDATE_CV_SECTION, FOCUS_CV): which become tracked
+ * changes, which are a CV being written, and that they are not unsaved changes.
+ */
+
+import { act, renderHook } from "@testing-library/react";
+import { useUiActionHandler } from "../useUiActionHandler";
+import { useUiStore } from "@/store/uiStore";
+import { useChatStore } from "@/store/chatStore";
+import { useCvSuggestionStore } from "@/store/cvSuggestionStore";
+import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
+import type { DocumentData } from "@/store/documentEditingStore/types";
+import type { UiAction } from "@/lib/api/agent";
+
+jest.mock("swr", () => ({ ...jest.requireActual("swr"), mutate: jest.fn() }));
+jest.mock("@/store/uiStore");
+jest.mock("@/store/cvViewStore", () => ({
+  useCvViewStore: jest.fn(() => ({ optimisticallyUpdateCvData: jest.fn() })),
+}));
+jest.mock("../useChatSessionState", () => ({
+  useChatSessionState: jest.fn(() => ({ setActiveAgentId: jest.fn() })),
+}));
+jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }));
+
+const SESSION = "session-1";
+const setRun = (streamState: "streaming" | "idle") =>
+  act(() => {
+    useChatStore.setState({
+      sessions: { [SESSION]: { streamState, messages: [] } } as unknown as ReturnType<typeof useChatStore.getState>["sessions"],
+    });
+  });
+
+const loadCv = (cvId: string, content: Record<string, unknown>) =>
+  useDocumentEditingStore
+    .getState()
+    .initializeDocument(cvId, { id: cvId, preview_content: content } as unknown as DocumentData, "cv");
+
+const section = (cvId: string, name: string, content: unknown): UiAction => ({
+  id: `${cvId}-${name}`,
+  type: "UPDATE_CV_SECTION",
+  payload: { cvId, section: name, content },
+});
+
+describe("useUiActionHandler - Curri writing a CV", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    (useUiStore as unknown as jest.Mock).mockReturnValue({ showSnackbar: jest.fn() });
+    useCvSuggestionStore.setState({ byCv: {}, writing: {} });
+    ["cv-1", "cv-2", "cv-3"].forEach((id) => useDocumentEditingStore.getState().cleanupDocument(id));
+    setRun("streaming");
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  const run = (actions: UiAction[]) => {
+    const { result } = renderHook(() => useUiActionHandler(SESSION));
+    act(() => {
+      actions.forEach((action) => result.current.processUiAction(action));
+      jest.advanceTimersByTime(60);
+    });
+  };
+
+  it("records a rewrite of a CV with text as a tracked change, which is not an unsaved change", () => {
+    loadCv("cv-1", { summary: "Old summary", experience: [] });
+
+    run([section("cv-1", "summary", "New summary")]);
+
+    expect(useCvSuggestionStore.getState().byCv["cv-1"]).toEqual([
+      { path: "summary", before: "Old summary", after: "New summary" },
+    ]);
+    const state = useDocumentEditingStore.getState().getDocumentState("cv-1");
+    expect((state?.current as unknown as { preview_content: { summary: string } }).preview_content.summary).toBe(
+      "New summary"
+    );
+    expect(state?.isDirty).toBe(false);
+  });
+
+  it("records nothing for a CV the run made (FOCUS_CV), and the run's end ends the writing", () => {
+    loadCv("cv-2", { summary: "Old summary" });
+
+    run([
+      { id: "focus", type: "FOCUS_CV", payload: { cvId: "cv-2" } },
+      section("cv-2", "summary", "Tailored summary"),
+    ]);
+    expect(useCvSuggestionStore.getState().byCv["cv-2"]).toBeUndefined();
+    expect(useCvSuggestionStore.getState().writing["cv-2"]).toBe(true);
+
+    setRun("idle");
+    expect(useCvSuggestionStore.getState().writing["cv-2"]).toBeUndefined();
+  });
+
+  it("treats a blank CV's first update as Curri writing it", () => {
+    loadCv("cv-3", { about_me: { full_name: "" }, summary: "", experience: [] });
+
+    run([section("cv-3", "summary", "Frontend developer"), section("cv-3", "experience", [{ id: "e1", job_title: "Dev" }])]);
+
+    expect(useCvSuggestionStore.getState().byCv["cv-3"]).toBeUndefined();
+    expect(useCvSuggestionStore.getState().writing["cv-3"]).toBe(true);
+  });
+});

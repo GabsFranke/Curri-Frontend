@@ -1,17 +1,26 @@
 import { create } from "zustand";
-import isEqual from "lodash/isEqual";
-import { diffContent, getAtPath, isWithinPath, setAtPath, type CvFieldChange } from "@/lib/cvDiff";
+import { getAtPath, hasText, rewrittenLines, type CvFieldChange } from "@/lib/cvDiff";
 
 /**
- * Curri's edits to a CV, shown as tracked changes until the user accepts or
- * undoes them. One entry per changed field; the path is its id. A suggestion
- * holds only while the CV still has its `after` value at its path.
+ * Curri's rewrites of a CV's lines, shown as tracked changes on the page
+ * until the user accepts or undoes them. One entry per rewritten line; the
+ * path is its id. A suggestion holds only while the CV still has its
+ * `after` text at its path.
+ *
+ * A CV Curri is writing (it made the CV in this run, or the CV was blank)
+ * gets no suggestions: its sections appear as Curri writes them.
  */
 export interface CvSuggestionState {
   byCv: Record<string, CvFieldChange[]>;
+  /** CVs Curri is writing in the current run. */
+  writing: Record<string, true>;
   /** Records an agent update of a CV's content (before and after the update). */
   record: (cvId: string, before: unknown, after: unknown) => void;
-  /** Drops the suggestions whose path no longer holds their `after` value in `content`. */
+  /** Curri is writing this CV (FOCUS_CV, or a tailor that starts on a new CV). */
+  markWriting: (cvId: string) => void;
+  /** The run that was writing this CV ended. */
+  endWriting: (cvId: string) => void;
+  /** Drops the suggestions whose path no longer holds their `after` text in `content`. */
   prune: (cvId: string, content: unknown) => void;
   /** Drops one suggestion (accepted or undone). */
   resolve: (cvId: string, path: string) => void;
@@ -20,39 +29,40 @@ export interface CvSuggestionState {
 
 export const useCvSuggestionStore = create<CvSuggestionState>((set) => ({
   byCv: {},
+  writing: {},
 
   record: (cvId, before, after) =>
     set((state) => {
+      if (state.writing[cvId]) return state;
+      // A blank CV is being written, not rewritten.
+      if (!hasText(before)) return { writing: { ...state.writing, [cvId]: true } };
       let pending = state.byCv[cvId] ?? [];
-      for (const change of diffContent(before, after)) {
-        // A field Curri changes again keeps its first "before"; a change
-        // inside an earlier one updates that one's "after".
-        const outer = pending.find((item) => isWithinPath(change.path, item.path));
-        if (outer) {
-          pending = pending.map((item) => (item === outer ? { ...item, after: getAtPath(after, item.path) } : item));
-          continue;
-        }
-        // Earlier changes inside this one fold into it, with their first "before".
-        const inner = pending.filter((item) => isWithinPath(item.path, change.path));
-        const first =
-          typeof change.before === "object" && change.before !== null
-            ? inner.reduce(
-                (value, item) => setAtPath(value, item.path.slice(change.path.length + 1), item.before),
-                change.before
-              )
-            : change.before;
-        pending = [...pending.filter((item) => !inner.includes(item)), { ...change, before: first }];
+      for (const change of rewrittenLines(before, after)) {
+        // A line Curri rewrites again keeps its first text.
+        const earlier = pending.find((item) => item.path === change.path);
+        pending = [
+          ...pending.filter((item) => item !== earlier),
+          earlier ? { ...change, before: earlier.before } : change,
+        ];
       }
-      return {
-        byCv: { ...state.byCv, [cvId]: pending.filter((item) => !isEqual(item.before, item.after)) },
-      };
+      return { byCv: { ...state.byCv, [cvId]: pending.filter((item) => item.before !== item.after) } };
+    }),
+
+  markWriting: (cvId) =>
+    set((state) => (state.writing[cvId] ? state : { writing: { ...state.writing, [cvId]: true } })),
+
+  endWriting: (cvId) =>
+    set((state) => {
+      if (!state.writing[cvId]) return state;
+      const { [cvId]: _ended, ...rest } = state.writing;
+      return { writing: rest };
     }),
 
   prune: (cvId, content) =>
     set((state) => {
       const pending = state.byCv[cvId];
       if (!pending) return state;
-      const valid = pending.filter((item) => isEqual(getAtPath(content, item.path), item.after));
+      const valid = pending.filter((item) => getAtPath(content, item.path) === item.after);
       return valid.length === pending.length ? state : { byCv: { ...state.byCv, [cvId]: valid } };
     }),
 

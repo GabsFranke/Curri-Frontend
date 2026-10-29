@@ -4,48 +4,106 @@ import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import JobTab from "../JobTab";
 import LineToolbar from "../LineToolbar";
-import SuggestedChanges, { changeLabel } from "../SuggestedChanges";
-import { diffContent, getAtPath, setAtPath } from "@/lib/cvDiff";
+import { getAtPath, hasText, rewrittenLines, setAtPath } from "@/lib/cvDiff";
 import { useCvSuggestionStore } from "@/store/cvSuggestionStore";
+import type { FeedItem } from "@/types/jobs.types";
 
 jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: jest.fn() }) }));
 
+let mockPosting: FeedItem | null = null;
+jest.mock("@/components/dashboard/views/jobs-for-you/hooks/usePostingDetail", () => ({
+  usePostingDetail: (postingId: string | null) => ({ item: postingId ? mockPosting : null }),
+}));
+
 const renderUi = (ui: React.ReactElement) => render(<ThemeProvider theme={createAppTheme()}>{ui}</ThemeProvider>);
 
-describe("cvDiff", () => {
-  const before = { summary: "Old summary", experience: [{ position: "Dev", highlights: ["A", "B"] }] };
-  const after = { summary: "New summary", experience: [{ position: "Dev", highlights: ["A", "B2"] }] };
+/** A CV's content as the server keeps it: entries with ids, bullets without. */
+const BEFORE = {
+  about_me: { full_name: "Maya Patel", email: "" },
+  summary: "Frontend developer with 1.5 years of React.",
+  experience: [
+    {
+      id: "exp-a",
+      job_title: "Junior Developer",
+      description: "Built client sites",
+      highlights: ["Built dashboards", "Led the migration"],
+    },
+    { id: "exp-b", job_title: "Intern", description: "", highlights: [] as string[] },
+  ],
+};
 
-  it("lists each changed field at its own path when no list changed length", () => {
-    expect(diffContent(before, after)).toEqual([
-      { path: "summary", before: "Old summary", after: "New summary" },
-      { path: "experience.0.highlights.1", before: "B", after: "B2" },
+describe("rewrittenLines", () => {
+  it("records a rewrite of a line that had text, at its own path", () => {
+    const after = { ...BEFORE, summary: "Frontend developer building accessible React apps." };
+
+    expect(rewrittenLines(BEFORE, after)).toEqual([
+      {
+        path: "summary",
+        before: "Frontend developer with 1.5 years of React.",
+        after: "Frontend developer building accessible React apps.",
+      },
     ]);
   });
 
-  it("records a list whose length changed as one change for the whole list", () => {
-    const appended = { ...before, experience: [{ position: "Dev", highlights: ["A", "B", "C"] }] };
-    expect(diffContent(before, appended)).toEqual([
-      { path: "experience.0.highlights", before: ["A", "B"], after: ["A", "B", "C"] },
-    ]);
+  it("skips fields that were empty, id keys and new entries", () => {
+    const after = {
+      ...BEFORE,
+      about_me: { full_name: "Maya Patel", email: "maya@example.com" },
+      experience: [
+        { ...BEFORE.experience[0], id: "exp-a" },
+        { ...BEFORE.experience[1], description: "Built an internal tool" },
+        { id: "exp-new", job_title: "Freelancer", description: "Sites for local shops", highlights: [] },
+      ],
+    };
+    const regeneratedIds = { ...BEFORE, experience: BEFORE.experience.map((item, index) => ({ ...item, id: `new-${index}` })) };
 
-    const deleted = { ...before, experience: [{ position: "Dev", highlights: ["B"] }] };
-    expect(diffContent(before, deleted)).toEqual([{ path: "experience.0.highlights", before: ["A", "B"], after: ["B"] }]);
+    expect(rewrittenLines(BEFORE, after)).toEqual([]);
+    expect(rewrittenLines(BEFORE, regeneratedIds)).toEqual([]);
+  });
+
+  it("matches entries by id, so a moved entry's rewrite is named at its new place", () => {
+    const after = {
+      ...BEFORE,
+      experience: [
+        { id: "exp-new", job_title: "Freelancer", description: "Sites for local shops", highlights: [] },
+        { ...BEFORE.experience[0], highlights: ["Built five dashboards", "Led the migration"] },
+        BEFORE.experience[1],
+      ],
+    };
+
+    expect(rewrittenLines(BEFORE, after)).toEqual([
+      { path: "experience.1.highlights.0", before: "Built dashboards", after: "Built five dashboards" },
+    ]);
+  });
+
+  it("matches bullets by position only while the list keeps its length", () => {
+    const rewritten = { ...BEFORE, experience: [{ ...BEFORE.experience[0], highlights: ["Built dashboards", "Led the React migration"] }, BEFORE.experience[1]] };
+    const appended = { ...BEFORE, experience: [{ ...BEFORE.experience[0], highlights: ["Built dashboards", "Led the React migration", "Cut load time"] }, BEFORE.experience[1]] };
+
+    expect(rewrittenLines(BEFORE, rewritten)).toEqual([
+      { path: "experience.0.highlights.1", before: "Led the migration", after: "Led the React migration" },
+    ]);
+    expect(rewrittenLines(BEFORE, appended)).toEqual([]);
+  });
+
+  it("knows a blank CV from one with text", () => {
+    expect(hasText({ about_me: { full_name: "" }, summary: " ", experience: [], id: "x" })).toBe(false);
+    expect(hasText(BEFORE)).toBe(true);
   });
 
   it("reads and writes a dotted path without touching the source", () => {
-    expect(getAtPath(after, "experience.0.highlights.1")).toBe("B2");
-    const restored = setAtPath(after, "experience.0.highlights", ["A"]);
+    expect(getAtPath(BEFORE, "experience.0.highlights.1")).toBe("Led the migration");
+    const restored = setAtPath(BEFORE, "experience.0.highlights", ["A"]);
     expect(getAtPath(restored, "experience.0.highlights")).toEqual(["A"]);
-    expect(after.experience[0].highlights).toEqual(["A", "B2"]);
+    expect(BEFORE.experience[0].highlights).toEqual(["Built dashboards", "Led the migration"]);
   });
 });
 
 describe("cvSuggestionStore", () => {
-  beforeEach(() => useCvSuggestionStore.setState({ byCv: {} }));
+  beforeEach(() => useCvSuggestionStore.setState({ byCv: {}, writing: {} }));
   const changes = () => useCvSuggestionStore.getState().byCv["cv-1"];
 
-  it("keeps the first before when Curri changes a field twice, and drops it when changed back", () => {
+  it("keeps the first text when Curri rewrites a line twice, and drops it when changed back", () => {
     const { record } = useCvSuggestionStore.getState();
     record("cv-1", { summary: "A" }, { summary: "B" });
     record("cv-1", { summary: "B" }, { summary: "C" });
@@ -55,24 +113,24 @@ describe("cvSuggestionStore", () => {
     expect(changes()).toEqual([]);
   });
 
-  it("appended bullets are one change, and undoing it puts the old list back", () => {
-    const before = { skills: { items: ["TypeScript", "React"] } };
-    const after = { skills: { items: ["TypeScript", "React", "Node", "SQL"] } };
-    useCvSuggestionStore.getState().record("cv-1", before, after);
+  it("records nothing for a CV Curri writes from blank, and marks it as being written", () => {
+    const blank = { about_me: { full_name: "" }, summary: "", experience: [] };
+    useCvSuggestionStore.getState().record("cv-1", blank, { ...blank, summary: "Frontend developer" });
+    useCvSuggestionStore.getState().record("cv-1", { ...blank, summary: "Frontend developer" }, { ...blank, summary: "Frontend engineer" });
 
-    expect(changes()).toEqual([{ path: "skills.items", before: ["TypeScript", "React"], after: after.skills.items }]);
-    expect(setAtPath(after, changes()[0].path, changes()[0].before)).toEqual(before);
+    expect(changes()).toBeUndefined();
+    expect(useCvSuggestionStore.getState().writing["cv-1"]).toBe(true);
   });
 
-  it("folds a rewritten bullet into a later change of its whole list, with the first before", () => {
-    const { record } = useCvSuggestionStore.getState();
-    record("cv-1", { list: ["A", "B"] }, { list: ["A", "B2"] });
-    record("cv-1", { list: ["A", "B2"] }, { list: ["A", "B2", "C"] });
-    expect(changes()).toEqual([{ path: "list", before: ["A", "B"], after: ["A", "B2", "C"] }]);
+  it("records nothing for a CV the run made (FOCUS_CV) until the run ends", () => {
+    const { markWriting, endWriting, record } = useCvSuggestionStore.getState();
+    markWriting("cv-1");
+    record("cv-1", BEFORE, { ...BEFORE, summary: "Tailored summary" });
+    expect(changes()).toBeUndefined();
 
-    // A rewrite inside the list's change updates that change.
-    record("cv-1", { list: ["A", "B2", "C"] }, { list: ["A", "B2", "C2"] });
-    expect(changes()).toEqual([{ path: "list", before: ["A", "B"], after: ["A", "B2", "C2"] }]);
+    endWriting("cv-1");
+    record("cv-1", BEFORE, { ...BEFORE, summary: "Shorter summary" });
+    expect(changes()).toEqual([{ path: "summary", before: BEFORE.summary, after: "Shorter summary" }]);
   });
 
   it("drops a bullet's suggestion once a bullet inserted before it moves another line to its path", () => {
@@ -85,7 +143,7 @@ describe("cvSuggestionStore", () => {
     expect(changes()).toEqual([]);
   });
 
-  it("keeps the suggestions whose path still holds Curri's value and drops the deleted ones", () => {
+  it("keeps the suggestions whose path still holds Curri's text and drops the deleted ones", () => {
     const { record, prune } = useCvSuggestionStore.getState();
     record("cv-1", { summary: "S", list: ["A", "B"] }, { summary: "S2", list: ["A2", "B"] });
 
@@ -95,6 +153,10 @@ describe("cvSuggestionStore", () => {
 });
 
 describe("JobTab", () => {
+  beforeEach(() => {
+    mockPosting = null;
+  });
+
   it("shows the job stored on the CV with a link to the posting", () => {
     renderUi(
       <JobTab
@@ -111,6 +173,44 @@ describe("JobTab", () => {
     expect(screen.getByText("Acme")).toBeInTheDocument();
     expect(screen.getByText("Build the web app.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /View the full posting/ })).toHaveAttribute("href", "https://example.com/job");
+    expect(screen.queryByRole("img", { name: /match/ })).not.toBeInTheDocument();
+  });
+
+  it("shows the posting a CV was tailored for: its match ring and requirement chips", () => {
+    mockPosting = {
+      postingId: "posting-1",
+      job: { title: "Full Stack Developer", company: "Sablewind Games", location: "Toronto", url: "https://jobs.example.com/1" },
+      match: {
+        overall: 82,
+        summary: "Matches the React and TypeScript side.",
+        requirements: [
+          { text: "React", kind: "must", met: true },
+          { text: "PostgreSQL", kind: "must", met: false },
+        ],
+        experience: { verdict: "close", requiredYears: 2, requiredLevel: null, candidateYears: 1.5 },
+      },
+    } as unknown as FeedItem;
+
+    renderUi(
+      <JobTab
+        cv={{
+          job_title: "Full Stack Developer",
+          company_name: "Sablewind Games",
+          job_description: "Build the player portal.",
+          job_post_url: "https://example.com/stored",
+          posting_id: "posting-1",
+        }}
+      />
+    );
+
+    expect(screen.getByRole("img", { name: "82% Strong match" })).toBeInTheDocument();
+    expect(screen.getByText("Matches the React and TypeScript side.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Requirements" })).toBeInTheDocument();
+    expect(screen.getByText("React")).toBeInTheDocument();
+    expect(screen.getByText("PostgreSQL")).toBeInTheDocument();
+    expect(screen.getByText("2+ years")).toBeInTheDocument();
+    expect(screen.getByText("Sablewind Games · Toronto")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /View the full posting/ })).toHaveAttribute("href", "https://jobs.example.com/1");
   });
 
   it("points a CV without a job to Jobs", () => {
@@ -148,6 +248,15 @@ describe("LineToolbar", () => {
     expect(onAction.mock.calls).toEqual([["delete"], ["rewrite"], ["bullet"]]);
   });
 
+  it("is the dark ink pill of the paper, whatever the theme", () => {
+    const theme = createAppTheme();
+    renderUi(<LineToolbar top={100} left={10} isBullet={false} canDeleteEntry={false} onAction={jest.fn()} />);
+
+    expect(getComputedStyle(screen.getByRole("toolbar", { name: "Line" })).backgroundColor).toBe(
+      hexToRgb(theme.tokens.paper.ink)
+    );
+  });
+
   it("deletes a whole entry after an inline confirm, and Keep or Escape puts the focus back", () => {
     const onAction = jest.fn();
     renderUi(<LineToolbar top={100} left={10} isBullet={false} canDeleteEntry onAction={onAction} />);
@@ -175,28 +284,7 @@ describe("LineToolbar", () => {
   });
 });
 
-describe("SuggestedChanges", () => {
-  it("names where each change is and accepts or undoes it", () => {
-    const onAccept = jest.fn();
-    const onUndo = jest.fn();
-    renderUi(
-      <SuggestedChanges
-        changes={[{ path: "experience.0.highlights.2", before: "Did things", after: "Cut load time by 40%" }]}
-        onAccept={onAccept}
-        onUndo={onUndo}
-        onAcceptAll={jest.fn()}
-      />
-    );
-
-    expect(screen.getByText("Work Experience 1 · highlights 3")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Accept" }));
-    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    expect(onAccept).toHaveBeenCalledWith("experience.0.highlights.2");
-    expect(onUndo).toHaveBeenCalledWith("experience.0.highlights.2");
-    expect(screen.getByRole("button", { name: "Undo" })).toHaveAccessibleDescription("Work Experience 1 · highlights 3");
-  });
-
-  it("labels a top-level field by its section", () => {
-    expect(changeLabel("summary")).toBe("Professional Summary");
-  });
-});
+function hexToRgb(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16));
+  return `rgb(${r}, ${g}, ${b})`;
+}

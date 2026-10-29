@@ -40,11 +40,8 @@ export interface LivePreviewProps {
   placeholderData?: Record<string, unknown>;
   /** Additional CSS to inject */
   additionalCSS?: string;
-  onSave?: () => Promise<void>;
   /** CV Data for actions, passed down to containers */
   cvData?: CvWithTemplate;
-  /** Whether the CV has unsaved changes in the store */
-  isDirty?: boolean;
   /** Iframe event handlers for inline editing */
   onElementHover?: (
     elementId: string,
@@ -72,7 +69,6 @@ export interface LivePreviewProps {
 export const LivePreview: React.FC<LivePreviewProps> = (props) => {
   const {
     previewType,
-    isDirty,
     styleRevision,
     contentRevision,
     onElementHover,
@@ -92,7 +88,6 @@ export const LivePreview: React.FC<LivePreviewProps> = (props) => {
       {previewType === "cv" ? (
         <CVPreviewContainer
           {...rest}
-          isDirty={isDirty}
           styleRevision={styleRevision}
           contentRevision={contentRevision}
           onElementHover={onElementHover}

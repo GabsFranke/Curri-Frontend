@@ -10,15 +10,20 @@ import { StyleVariables } from "@/types/style.types";
 import { PreviewContent } from "@/components/dashboard/preview/TemplateRenderer";
 import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 
-// Re-export ZoomLevel from PreviewToolbar
-export type ZoomLevel = 0.5 | 0.75 | 1 | 1.25 | 1.5 | 2;
+/** The page's scale: 1 is A4 at its real size, from MIN_ZOOM to MAX_ZOOM. */
+export type ZoomLevel = number;
 
 /**
  * Core state managed by the store
  */
 export interface CVPreviewState {
   // Zoom and viewport
+  /** The scale the page shows at. */
   zoom: ZoomLevel;
+  /** The page follows the canvas width (the default); zooming in or out ends it, Reset zoom brings it back. */
+  zoomFit: boolean;
+  /** The scale that fits the page to the canvas width, as the page last measured it. */
+  fitZoom: ZoomLevel;
   readonly minZoom: ZoomLevel;
   readonly maxZoom: ZoomLevel;
 
@@ -73,7 +78,10 @@ export interface CVPreviewActions {
   setZoom: (zoom: ZoomLevel) => void;
   zoomIn: () => void;
   zoomOut: () => void;
+  /** Back to fitting the canvas width. */
   resetZoom: () => void;
+  /** The page measured the scale that fits the canvas width. */
+  setFitZoom: (zoom: ZoomLevel) => void;
 
   // Page controls
   setCurrentPage: (page: number) => void;
@@ -179,9 +187,12 @@ export interface ActionStateSelectors {
 /**
  * Constants
  */
-export const ZOOM_LEVELS: readonly ZoomLevel[] = [
-  0.5, 0.75, 1, 1.25, 1.5, 2,
-] as const;
 export const DEFAULT_ZOOM: ZoomLevel = 1;
-export const MIN_ZOOM: ZoomLevel = 0.5;
-export const MAX_ZOOM: ZoomLevel = 2;
+export const MIN_ZOOM: ZoomLevel = 0.4;
+export const MAX_ZOOM: ZoomLevel = 1.5;
+/** Zoom in and out move by this much. */
+export const ZOOM_STEP = 0.1;
+
+/** `zoom` moved by `steps` zoom steps, kept between MIN_ZOOM and MAX_ZOOM. */
+export const stepZoom = (zoom: ZoomLevel, steps: number): ZoomLevel =>
+  Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round((zoom + steps * ZOOM_STEP) * 10) / 10));

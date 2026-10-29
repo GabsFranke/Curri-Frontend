@@ -28,8 +28,6 @@ export interface CVPreviewContainerProps {
   isLoading?: boolean;
   error?: Error | null;
   additionalCSS?: string;
-  onSave?: () => Promise<void>;
-  isDirty?: boolean;
   /** Iframe event handlers for inline editing */
   onElementHover?: (
     elementId: string,
@@ -59,8 +57,6 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   isLoading = false,
   error = null,
   additionalCSS = "",
-  onSave,
-  isDirty,
   onElementHover,
   onElementLeave,
   onElementDoubleClick,
@@ -83,7 +79,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   const showPageBreaks = useCVPreviewStore(selectors.selectShowPageBreaks);
   const inlineEditMode = useCVPreviewStore(selectors.selectEnableInlineEdit);
   const storeInstance = useCVPreviewStoreInstance();
-  const { setTotalPages, setError } = storeInstance.getState();
+  const { setTotalPages, setError, setFitZoom } = storeInstance.getState();
 
   // Get template ID from CV content
   const templateId = useMemo(() => {
@@ -287,8 +283,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
       onError={handleError}
       onIframeReset={handleIframeReset}
       onIframeLoad={handleIframeLoad}
-      onSave={onSave}
-      isDirty={isDirty}
+      onFitZoom={setFitZoom}
       onElementHover={onElementHover}
       onElementLeave={onElementLeave}
       onElementDoubleClick={onElementDoubleClick}

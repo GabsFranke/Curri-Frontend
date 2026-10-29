@@ -23,6 +23,7 @@ const CV = {
   job_title: "Frontend Engineer",
   company_name: "Acme",
   job_description: "Build the web app.",
+  posting_id: "posting-1",
   preview_content: {
     summary: "Old summary",
     experience: [{ position: "Developer", highlights: ["Built dashboards", "Led the migration"] }],
@@ -35,10 +36,12 @@ const CV = {
 
 const mockUpdateCvContent = jest.fn().mockResolvedValue({});
 const mockShowSnackbar = jest.fn();
+const mockPush = jest.fn();
+const mockCreateApplication = jest.fn().mockResolvedValue({ application: { id: "app-1" }, created: true });
 let previewProps: LivePreviewProps;
 
 jest.mock("next/navigation", () => ({
-  useRouter: () => ({ push: jest.fn() }),
+  useRouter: () => ({ push: mockPush }),
   usePathname: () => "/dashboard/my-cvs/cv-1",
 }));
 jest.mock("@/hooks/useCvData", () => ({
@@ -69,6 +72,23 @@ jest.mock("@/hooks/useTemplates", () => ({ useTemplates: () => ({ templates: [] 
 jest.mock("@/hooks/useComposedTemplate", () => ({ useComposedTemplate: () => ({ composedTemplate: null }) }));
 jest.mock("@/components/dashboard/editor/controls", () => ({
   DynamicStyleControl: ({ config }: { config: { label?: string } }) => <div data-testid="style-control">{config.label}</div>,
+}));
+jest.mock("@/lib/api/applications", () => ({
+  ...jest.requireActual("@/lib/api/applications"),
+  createApplication: (...args: unknown[]) => mockCreateApplication(...args),
+}));
+// The Jobs posting the CV was tailored for: its keywords are marked on the page.
+jest.mock("@/components/dashboard/views/jobs-for-you/hooks/usePostingDetail", () => ({
+  usePostingDetail: (postingId: string | null) => ({
+    item: postingId
+      ? {
+          postingId,
+          job: { title: "Frontend Engineer", company: "Acme", location: "", url: "" },
+          match: null,
+          requirements: { mustHaveSkills: ["React"], niceToHaveSkills: ["TypeScript"], minYearsExperience: 0, seniority: "mid" },
+        }
+      : null,
+  }),
 }));
 // The page itself: an iframe, with the props the workspace passes to it.
 jest.mock("@/components/dashboard/preview/LivePreview", () => ({
@@ -118,13 +138,22 @@ const agentUpdate = (changes: Record<string, unknown>) => {
 };
 
 const lineToolbar = () => screen.queryByRole("toolbar", { name: "Line" });
-const suggestionButton = (name: string) =>
-  within(screen.getByRole("region", { name: "Suggested changes" })).getByRole("button", { name });
+const canvasToolbar = () => screen.getByRole("toolbar", { name: "Canvas" });
+
+/** Curri runs (or stops) in the focused chat session. */
+const setRunning = (running: boolean) =>
+  act(() => {
+    useChatStore.setState({
+      sessions: { "session-1": { streamState: running ? "streaming" : "idle", messages: [] } } as unknown as ReturnType<
+        typeof useChatStore.getState
+      >["sessions"],
+    });
+  });
 
 beforeEach(() => {
   jest.clearAllMocks();
   useDocumentEditingStore.getState().cleanupDocument(CV_ID);
-  useCvSuggestionStore.setState({ byCv: {} });
+  useCvSuggestionStore.setState({ byCv: {}, writing: {} });
   useChatContextStore.getState().reset();
   useChatSessionStore.setState({ focusedSessionId: "session-1" });
   useUiStore.setState({ isChatDrawerOpen: false });
@@ -228,72 +257,70 @@ describe("CVWorkspace", () => {
     );
   });
 
-  it("shows Curri's edits as suggested changes: Undo saves the old text back, Accept keeps the new", async () => {
+  it("draws Curri's rewrites on the page: Undo there puts the old text back, Accept keeps the new", () => {
     renderWorkspace();
-    const before = doc().preview_content as Record<string, unknown>;
-    const after = { ...before, summary: "Agent summary" };
-    act(() => {
-      useCvSuggestionStore.getState().record(CV_ID, before, after);
-      useDocumentEditingStore.getState().updateDocument(CV_ID, { preview_content: after });
-    });
+    const post = spyOnPage();
+    agentUpdate({ summary: "Agent summary" });
 
-    const strip = screen.getByRole("region", { name: "Suggested changes" });
-    expect(within(strip).getByText("Agent summary")).toBeInTheDocument();
+    expect(post).toHaveBeenLastCalledWith(
+      { type: "SUGGESTIONS", payload: { items: [{ path: "summary", before: "Old summary" }], canUndo: true } },
+      expect.anything()
+    );
+    expect(within(canvasToolbar()).getByRole("button", { name: "Accept all" })).toBeInTheDocument();
 
-    await act(async () => {
-      fireEvent.click(within(strip).getByRole("button", { name: "Undo" }));
-    });
+    fromPage({ type: "SUGGESTION_ACTION", payload: { path: "summary", action: "undo" } });
     expect(doc().preview_content?.summary).toBe("Old summary");
-    expect(mockUpdateCvContent).toHaveBeenCalledWith(CV_ID, {
-      preview_content: expect.objectContaining({ summary: "Old summary" }),
-    });
-    expect(screen.queryByRole("region", { name: "Suggested changes" })).not.toBeInTheDocument();
+    expect(useCvSuggestionStore.getState().byCv[CV_ID]).toEqual([]);
+    expect(within(canvasToolbar()).queryByRole("button", { name: "Accept all" })).not.toBeInTheDocument();
 
-    act(() => {
-      useCvSuggestionStore.getState().record(CV_ID, before, after);
-      useDocumentEditingStore.getState().updateDocument(CV_ID, { preview_content: after });
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+    agentUpdate({ summary: "Agent summary" });
+    fromPage({ type: "SUGGESTION_ACTION", payload: { path: "summary", action: "accept" } });
     expect(doc().preview_content?.summary).toBe("Agent summary");
-    expect(screen.queryByRole("region", { name: "Suggested changes" })).not.toBeInTheDocument();
+    expect(useCvSuggestionStore.getState().byCv[CV_ID]).toEqual([]);
   });
-  it("marks Curri's changes with the paper's highlighter colour", () => {
-    renderWorkspace();
 
-    expect(previewProps.additionalCSS).toContain(`.curri-changed{background:${createAppTheme().tokens.paper.mark};}`);
+  it("Accept all in the canvas toolbar keeps every change", () => {
+    renderWorkspace();
+    agentUpdate({
+      summary: "Agent summary",
+      experience: [{ position: "Developer", highlights: ["Built five dashboards", "Led the migration"] }],
+    });
+    expect(useCvSuggestionStore.getState().byCv[CV_ID]).toHaveLength(2);
+
+    fireEvent.click(within(canvasToolbar()).getByRole("button", { name: "Accept all" }));
+
+    expect(useCvSuggestionStore.getState().byCv[CV_ID]).toBeUndefined();
+    expect(doc().preview_content?.summary).toBe("Agent summary");
   });
 
   it("drops a suggestion when the user edits its line or undoes Curri's update", () => {
     renderWorkspace();
     spyOnPage();
     agentUpdate({ summary: "Agent summary" });
-    expect(screen.getByRole("region", { name: "Suggested changes" })).toBeInTheDocument();
+    expect(useCvSuggestionStore.getState().byCv[CV_ID]).toHaveLength(1);
 
     clickLine("summary");
     act(() => previewProps.onEditSave?.("summary", "My own summary"));
-    expect(screen.queryByRole("region", { name: "Suggested changes" })).not.toBeInTheDocument();
+    expect(useCvSuggestionStore.getState().byCv[CV_ID]).toEqual([]);
 
     agentUpdate({ summary: "Agent summary again" });
-    expect(screen.getByRole("region", { name: "Suggested changes" })).toBeInTheDocument();
-    fireEvent.click(within(screen.getByRole("toolbar", { name: "Canvas" })).getByRole("button", { name: "Undo" }));
+    expect(useCvSuggestionStore.getState().byCv[CV_ID]).toHaveLength(1);
+    fireEvent.click(within(canvasToolbar()).getByRole("button", { name: "Undo" }));
     expect(doc().preview_content?.summary).toBe("My own summary");
-    expect(screen.queryByRole("region", { name: "Suggested changes" })).not.toBeInTheDocument();
+    expect(useCvSuggestionStore.getState().byCv[CV_ID]).toEqual([]);
   });
 
-  it("refuses Undo when the CV no longer holds Curri's value at that path", async () => {
+  it("refuses Undo when the CV no longer holds Curri's text at that path", () => {
     renderWorkspace();
     act(() => {
       useCvSuggestionStore.setState({ byCv: { [CV_ID]: [{ path: "summary", before: "Older", after: "Not on the CV" }] } });
     });
 
-    await act(async () => {
-      fireEvent.click(suggestionButton("Undo"));
-    });
+    fromPage({ type: "SUGGESTION_ACTION", payload: { path: "summary", action: "undo" } });
 
     expect(doc().preview_content?.summary).toBe("Old summary");
-    expect(mockUpdateCvContent).not.toHaveBeenCalled();
     expect(mockShowSnackbar).toHaveBeenCalledWith(expect.stringContaining("can't be undone"), "warning");
-    expect(screen.queryByRole("region", { name: "Suggested changes" })).not.toBeInTheDocument();
+    expect(useCvSuggestionStore.getState().byCv[CV_ID]).toEqual([]);
   });
 
   it("moves the page's style revision on when Ctrl+Z and Ctrl+Y undo and redo a style change", () => {
@@ -314,46 +341,94 @@ describe("CVWorkspace", () => {
     expect(previewProps.styleRevision).toBe(changed + 2);
   });
 
-  it("undoes an appended bullet as one change for the whole list", async () => {
+  it("records no change for an appended bullet or a field that was empty", () => {
     renderWorkspace();
     agentUpdate({
+      headline: "Frontend engineer",
       experience: [{ position: "Developer", highlights: ["Built dashboards", "Led the migration", "Cut load time by 40%"] }],
     });
 
-    await act(async () => {
-      fireEvent.click(suggestionButton("Undo"));
-    });
-
-    expect(doc().preview_content?.experience).toEqual([
-      { position: "Developer", highlights: ["Built dashboards", "Led the migration"] },
-    ]);
+    expect(useCvSuggestionStore.getState().byCv[CV_ID] ?? []).toEqual([]);
   });
 
-  it("puts Curri's version and its suggestion back when saving the undo fails", async () => {
-    mockUpdateCvContent.mockRejectedValueOnce(new Error("offline"));
-    renderWorkspace();
-    agentUpdate({ summary: "Agent summary" });
+  it("saves a moment after a change: Saving..., then Saved; a failed save offers Retry", async () => {
+    jest.useFakeTimers();
+    try {
+      renderWorkspace();
+      spyOnPage();
+      expect(within(canvasToolbar()).getByRole("status")).toHaveTextContent("Saved");
 
-    await act(async () => {
-      fireEvent.click(suggestionButton("Undo"));
-    });
+      clickLine("summary");
+      act(() => previewProps.onEditSave?.("summary", "New summary"));
+      expect(within(canvasToolbar()).getByRole("status")).toHaveTextContent("Saving...");
 
-    expect(doc().preview_content?.summary).toBe("Agent summary");
-    expect(within(screen.getByRole("region", { name: "Suggested changes" })).getByText("Agent summary")).toBeInTheDocument();
-    expect(mockShowSnackbar).toHaveBeenCalledWith("Could not save the undo. Try again.", "error");
+      await act(async () => {
+        jest.advanceTimersByTime(800);
+      });
+      expect(mockUpdateCvContent).toHaveBeenCalledWith(CV_ID, expect.objectContaining({
+        preview_content: expect.objectContaining({ summary: "New summary" }),
+      }));
+      expect(within(canvasToolbar()).getByRole("status")).toHaveTextContent("Saved");
+
+      mockUpdateCvContent.mockRejectedValueOnce(new Error("offline"));
+      clickLine("summary");
+      act(() => previewProps.onEditSave?.("summary", "Newer summary"));
+      await act(async () => {
+        jest.advanceTimersByTime(800);
+      });
+      expect(within(canvasToolbar()).getByRole("status")).toHaveTextContent("Not saved");
+
+      await act(async () => {
+        fireEvent.click(within(canvasToolbar()).getByRole("button", { name: "Retry" }));
+      });
+      expect(mockUpdateCvContent).toHaveBeenLastCalledWith(CV_ID, expect.objectContaining({
+        preview_content: expect.objectContaining({ summary: "Newer summary" }),
+      }));
+      expect(within(canvasToolbar()).getByRole("status")).toHaveTextContent("Saved");
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
-  it("disables Undo while Curri is working", () => {
-    useChatStore.setState({
-      sessions: { "session-1": { streamState: "streaming", messages: [] } } as unknown as ReturnType<
-        typeof useChatStore.getState
-      >["sessions"],
-    });
+  it("disables Undo on the page while Curri is working", () => {
+    setRunning(true);
     renderWorkspace();
+    const post = spyOnPage();
     agentUpdate({ summary: "Agent summary" });
 
-    expect(suggestionButton("Undo")).toBeDisabled();
-    expect(screen.getByLabelText("Undo is available when Curri finishes")).toBeInTheDocument();
+    expect(post).toHaveBeenLastCalledWith(
+      { type: "SUGGESTIONS", payload: { items: [{ path: "summary", before: "Old summary" }], canUndo: false } },
+      expect.anything()
+    );
+  });
+
+  it("while Curri writes a new CV: the page fills in, edits wait, and then it is ready to send", async () => {
+    setRunning(true);
+    renderWorkspace();
+    const post = spyOnPage();
+    act(() => useCvSuggestionStore.getState().markWriting(CV_ID));
+
+    expect(screen.getByText("Curri is still writing this CV.")).toBeInTheDocument();
+    expect(post).toHaveBeenCalledWith({ type: "WRITING", payload: { active: true, keywords: ["React", "TypeScript"] } }, expect.anything());
+    // No tracked changes while it writes.
+    agentUpdate({ summary: "Tailored summary" });
+    expect(useCvSuggestionStore.getState().byCv[CV_ID] ?? []).toEqual([]);
+
+    fromPage({ type: "EDIT_BLOCKED", payload: { elementId: "summary" } });
+    expect(mockShowSnackbar).toHaveBeenCalledWith(expect.stringContaining("Curri is still writing this CV"), "info");
+
+    setRunning(false);
+    expect(post).toHaveBeenCalledWith({ type: "WRITING", payload: { active: false, keywords: ["React", "TypeScript"] } }, expect.anything());
+    expect(screen.queryByText("Curri is still writing this CV.")).not.toBeInTheDocument();
+    const ready = screen.getByRole("region", { name: "Ready to send" });
+    await act(async () => {
+      fireEvent.click(within(ready).getByRole("button", { name: "Apply and track" }));
+    });
+    expect(mockCreateApplication).toHaveBeenCalledWith(
+      expect.objectContaining({ posting_id: "posting-1", cv_id: CV_ID, status: "APPLIED" })
+    );
+    expect(mockPush).toHaveBeenCalledWith("/dashboard/applications?cv=cv-1");
+    expect(within(ready).getByText("Tracked in Applications.")).toBeInTheDocument();
   });
 
   it("deletes a whole entry from a line inside it, after an inline confirm", () => {
@@ -472,13 +547,16 @@ describe("CVWorkspace", () => {
     ]);
   });
 
-  it("marks Curri's changes again on a new page (READY)", () => {
+  it("draws Curri's changes again on a new page (READY)", () => {
     renderWorkspace();
     agentUpdate({ summary: "Agent summary" });
     const post = spyOnPage();
 
     fromPage({ type: "READY", payload: { timestamp: 1 } });
-    expect(post).toHaveBeenCalledWith({ type: "HIGHLIGHT_PATHS", payload: { paths: ["summary"] } }, expect.anything());
+    expect(post).toHaveBeenCalledWith(
+      { type: "SUGGESTIONS", payload: { items: [{ path: "summary", before: "Old summary" }], canUndo: true } },
+      expect.anything()
+    );
   });
 
   it("moves the toolbar with the page's scroll and hides it while the line is out of view", () => {
@@ -505,19 +583,19 @@ describe("CVWorkspace", () => {
     }
   });
 
-  it("asks before resetting all changes; Escape keeps them and puts the focus back on Reset", () => {
+  it("Reset all changes, in the More menu, undoes every change since the CV opened; Redo brings them back", () => {
     renderWorkspace();
     act(() => {
       useDocumentEditingStore.getState().updateDocument(CV_ID, { preview_content: { summary: "Changed" } });
+      useDocumentEditingStore.getState().updateDocument(CV_ID, { preview_content: { summary: "Changed again" } });
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Reset all changes" }));
-    const confirm = screen.getByRole("group", { name: "Reset all changes" });
-    expect(within(confirm).getByRole("button", { name: "Keep" })).toHaveFocus();
+    fireEvent.click(within(canvasToolbar()).getByRole("button", { name: /more/i }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Reset all changes" }));
 
-    fireEvent.keyDown(confirm, { key: "Escape" });
-    expect(screen.queryByRole("group", { name: "Reset all changes" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Reset all changes" })).toHaveFocus();
+    expect(doc().preview_content?.summary).toBe("Old summary");
+    fireEvent.keyDown(document.body, { key: "y", ctrlKey: true });
     expect(doc().preview_content?.summary).toBe("Changed");
   });
+
 });

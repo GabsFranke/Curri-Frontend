@@ -19,7 +19,7 @@ import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEd
 import { selectCanRedo, selectCanReset, selectCanUndo } from "@/store/documentEditingStore/selectors";
 import { useTemplatePreviewStore, useTemplatePreviewStoreInstance } from "@/store/templatePreview/TemplatePreviewProvider";
 import { selectZoom } from "@/store/templatePreview/selectors";
-import { ZOOM_LEVELS } from "@/store/cvPreview/types";
+import { MAX_ZOOM, MIN_ZOOM } from "@/store/cvPreview/types";
 import type { Template } from "@/types/style.types";
 
 /** Where the template's changes are: on their way, saved, or not saved (with Retry). */
@@ -72,7 +72,6 @@ export default function TemplateWorkspaceToolbar({
 
   const zoom = useTemplatePreviewStore(selectZoom);
   const { zoomIn, zoomOut, resetZoom } = useTemplatePreviewStoreInstance().getState();
-  const zoomIndex = ZOOM_LEVELS.indexOf(zoom);
 
   const canUndo = useDocumentEditingStore(selectCanUndo(historyId));
   const canRedo = useDocumentEditingStore(selectCanRedo(historyId));
@@ -201,17 +200,17 @@ export default function TemplateWorkspaceToolbar({
 
       <Tooltip title="Zoom out">
         <span>
-          <IconButton size="small" aria-label="Zoom out" onClick={zoomOut} disabled={zoomIndex <= 0}>
+          <IconButton size="small" aria-label="Zoom out" onClick={zoomOut} disabled={zoom <= MIN_ZOOM}>
             <ZoomOutIcon fontSize="small" />
           </IconButton>
         </span>
       </Tooltip>
-      <Tooltip title="Reset zoom">
+      <Tooltip title="Fit to width">
         <Button
           size="small"
           color="inherit"
           onClick={resetZoom}
-          aria-label={`Zoom ${Math.round(zoom * 100)}%, reset`}
+          aria-label={`Zoom ${Math.round(zoom * 100)}%, fit to width`}
           sx={(theme) => ({ minWidth: 0, px: 0.75, fontFamily: theme.tokens.font.mono, typography: "caption" })}
         >
           {Math.round(zoom * 100)}%
@@ -219,7 +218,7 @@ export default function TemplateWorkspaceToolbar({
       </Tooltip>
       <Tooltip title="Zoom in">
         <span>
-          <IconButton size="small" aria-label="Zoom in" onClick={zoomIn} disabled={zoomIndex >= ZOOM_LEVELS.length - 1}>
+          <IconButton size="small" aria-label="Zoom in" onClick={zoomIn} disabled={zoom >= MAX_ZOOM}>
             <ZoomInIcon fontSize="small" />
           </IconButton>
         </span>

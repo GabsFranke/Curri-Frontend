@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useUiStore } from "@/store/uiStore";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
@@ -8,6 +8,7 @@ import logger from "@/lib/logger";
 import { useChatSessionState } from "./useChatSessionState";
 import { mutate } from "swr";
 import { produce } from "immer";
+import isEqual from "lodash/isEqual";
 import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import { revalidateSection } from "./useSection";
 import { isCvListKey } from "./useCvList";
@@ -22,6 +23,19 @@ export const useUiActionHandler = (sessionId: string | null) => {
   const { updateDocument, getDocumentState, initializeDocument, refreshDocument } =
     useDocumentEditingStore();
   const { optimisticallyUpdateCvData } = useCvViewStore();
+
+  // CVs this session's run wrote to or opened: when the run ends, Curri is no longer writing them.
+  const runCvIdsRef = useRef(new Set<string>());
+  const isRunning = useChatStore((state) => {
+    const streamState = sessionId ? state.sessions[sessionId]?.streamState : undefined;
+    return streamState === "connecting" || streamState === "streaming" || streamState === "reconnecting";
+  });
+  useEffect(() => {
+    if (isRunning) return;
+    const { endWriting } = useCvSuggestionStore.getState();
+    runCvIdsRef.current.forEach(endWriting);
+    runCvIdsRef.current.clear();
+  }, [isRunning]);
 
   // Batch UPDATE_CV_SECTION actions to prevent overwhelming React
   const cvSectionBatchRef = useRef<{
@@ -59,7 +73,8 @@ export const useUiActionHandler = (sessionId: string | null) => {
       `[UiActionHandler] Flushing ${updates.size} batched CV section updates for ${cvId}`
     );
 
-    // Curri's edit shows as tracked changes in the CV workspace.
+    // Curri's rewrites show as tracked changes in the CV workspace.
+    runCvIdsRef.current.add(cvId);
     useCvSuggestionStore
       .getState()
       .record(
@@ -71,6 +86,14 @@ export const useUiActionHandler = (sessionId: string | null) => {
     // Single optimistic update for all sections
     optimisticallyUpdateCvData(cvId, newDocumentState);
     updateDocument(cvId, newDocumentState);
+    // Curri saved these sections on the server already: they are not unsaved changes.
+    useDocumentEditingStore.setState((state) => {
+      const doc = state.documents.get(cvId);
+      if (!doc) return;
+      const original = doc.original as unknown as CvWithTemplate;
+      original.preview_content = { ...(original.preview_content ?? {}), ...Object.fromEntries(updates) };
+      doc.isDirty = !isEqual(doc.current, doc.original);
+    });
   }, [getDocumentState, optimisticallyUpdateCvData, updateDocument]);
 
   const batchCvSectionUpdate = useCallback(
@@ -157,6 +180,9 @@ export const useUiActionHandler = (sessionId: string | null) => {
         case "FOCUS_CV":
           if (uiAction.payload && typeof uiAction.payload.cvId === "string") {
             const { cvId } = uiAction.payload;
+            // Curri made (or is tailoring) this CV: its sections appear as it writes them.
+            runCvIdsRef.current.add(cvId);
+            useCvSuggestionStore.getState().markWriting(cvId);
             // Revalidate the CVs list to ensure it's up-to-date. No data
             // argument: `undefined` would empty every CV key until it reloads.
             mutate(isCvListKey);

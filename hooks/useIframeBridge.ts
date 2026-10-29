@@ -80,6 +80,12 @@ interface EditCancelPayload {
   elementId: string;
 }
 
+/** A line Curri rewrote, drawn on the page with its old text (the CV holds the new one). */
+export interface PageSuggestion {
+  path: string;
+  before: string;
+}
+
 // Create a discriminated union for iframe messages
 export type IframeMessage =
   | { type: "INIT"; payload: InitPayload }
@@ -97,7 +103,11 @@ export type IframeMessage =
   | { type: "CONTAINER_LEAVE"; payload: Record<string, never> }
   | { type: "ELEMENT_DOUBLE_CLICK"; payload: ElementDoubleClickPayload }
   | { type: "ELEMENT_CLICK"; payload: ElementHoverPayload }
-  | { type: "HIGHLIGHT_PATHS"; payload: { paths: string[] } }
+  | { type: "SUGGESTIONS"; payload: { items: PageSuggestion[]; canUndo: boolean } }
+  | { type: "SUGGESTION_ACTION"; payload: { path: string; action: "accept" | "undo" } }
+  | { type: "WRITING"; payload: { active: boolean; keywords: string[] } }
+  | { type: "EDIT_BLOCKED"; payload: { elementId: string } }
+  | { type: "FIT_ZOOM"; payload: { zoom: number } }
   | { type: "EDIT_MODE_TOGGLE"; payload: EditModeTogglePayload }
   | { type: "EDIT_SAVE"; payload: EditSavePayload }
   | { type: "EDIT_CANCEL"; payload: EditCancelPayload }
@@ -134,6 +144,7 @@ export type ElementDoubleClickCallback = (elementId: string) => void;
 export type ElementClickCallback = (payload: ElementHoverPayload) => void;
 export type EditSaveCallback = (elementId: string, content: string) => void;
 export type EditCancelCallback = (elementId: string) => void;
+export type FitZoomCallback = (zoom: number) => void;
 
 export interface UseIframeBridgeOptions {
   enableInlineEdit?: boolean; // Not directly used by the hook, but for the script generator
@@ -150,6 +161,8 @@ export interface UseIframeBridgeOptions {
   onElementClick?: ElementClickCallback;
   onEditSave?: EditSaveCallback;
   onEditCancel?: EditCancelCallback;
+  /** The page measured the zoom that fits its width. */
+  onFitZoom?: FitZoomCallback;
 }
 
 export const useIframeBridge = (
@@ -170,6 +183,7 @@ export const useIframeBridge = (
     onElementClick,
     onEditSave,
     onEditCancel,
+    onFitZoom,
   } = options;
 
   const iframeId = useMemo(
@@ -299,6 +313,11 @@ export const useIframeBridge = (
             onEditCancel(event.data.payload.elementId);
           }
           break;
+        case "FIT_ZOOM":
+          if (onFitZoom) {
+            onFitZoom(event.data.payload.zoom);
+          }
+          break;
         default:
           break;
       }
@@ -317,6 +336,7 @@ export const useIframeBridge = (
       onElementClick,
       onEditSave,
       onEditCancel,
+      onFitZoom,
       iframeId,
       options.enableInlineEdit,
       sendMessage,
@@ -395,10 +415,18 @@ export const useIframeBridge = (
     [sendMessage]
   );
 
-  /** Marks the elements at these data-paths as changed by Curri. */
-  const sendHighlightPaths = useCallback(
-    (paths: string[]): boolean => {
-      return sendMessage({ type: "HIGHLIGHT_PATHS", payload: { paths } });
+  /** Draws Curri's rewrites inside their lines, with Accept and Undo (Undo disabled unless `canUndo`). */
+  const sendSuggestions = useCallback(
+    (items: PageSuggestion[], canUndo: boolean): boolean => {
+      return sendMessage({ type: "SUGGESTIONS", payload: { items, canUndo } });
+    },
+    [sendMessage]
+  );
+
+  /** Curri is writing the CV (its sections still to come shimmer); `keywords` are marked on the page. */
+  const sendWriting = useCallback(
+    (active: boolean, keywords: string[]): boolean => {
+      return sendMessage({ type: "WRITING", payload: { active, keywords } });
     },
     [sendMessage]
   );
@@ -429,7 +457,8 @@ export const useIframeBridge = (
     sendInlineEditToggle,
     sendEditModeToggle,
     sendTriggerSave,
-    sendHighlightPaths,
+    sendSuggestions,
+    sendWriting,
     generateIframeHTML,
   };
 };

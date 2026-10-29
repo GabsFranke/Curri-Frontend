@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import { alpha, type Theme } from "@mui/material/styles";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import AddCommentOutlinedIcon from "@mui/icons-material/AddCommentOutlined";
 import AddIcon from "@mui/icons-material/Add";
@@ -23,15 +24,40 @@ export interface LineToolbarProps {
   onAction: (action: LineAction) => void;
 }
 
-const BUTTONS: { action: LineAction; label: string; icon: ReactNode; bulletOnly?: boolean }[] = [
+interface ToolbarButton {
+  action: LineAction;
+  label: string;
+  /** The accessible name when it says more than the label. */
+  name?: string;
+  icon: ReactNode;
+  bulletOnly?: boolean;
+}
+
+const BUTTONS: ToolbarButton[] = [
   { action: "rewrite", label: "Rewrite with Curri", icon: <AutoAwesomeIcon fontSize="inherit" /> },
   { action: "chat", label: "Add to chat", icon: <AddCommentOutlinedIcon fontSize="inherit" /> },
-  { action: "bullet", label: "Add bullet", icon: <AddIcon fontSize="inherit" />, bulletOnly: true },
+  { action: "bullet", label: "Bullet", name: "Add bullet", icon: <AddIcon fontSize="inherit" />, bulletOnly: true },
   { action: "delete", label: "Delete", icon: <DeleteOutlineIcon fontSize="inherit" />, bulletOnly: true },
 ];
-const DONE = { action: "done" as const, label: "Done", icon: <CheckIcon fontSize="inherit" /> };
+const DONE: ToolbarButton = { action: "done", label: "Done", icon: <CheckIcon fontSize="inherit" /> };
 
-const buttonSx = { typography: "caption", fontWeight: 600, px: 1, py: 0.5, minWidth: 0, whiteSpace: "nowrap" };
+/** A button of the ink pill: white text, a faint white fill on hover and a white focus ring. */
+const buttonSx = (theme: Theme) => ({
+  typography: "caption",
+  fontWeight: 600,
+  lineHeight: 1.2,
+  px: 1,
+  py: 0.625,
+  minWidth: 0,
+  gap: 0.25,
+  borderRadius: `${theme.tokens.radius.sm}px`,
+  color: "common.white",
+  whiteSpace: "nowrap",
+  transition: `background-color ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
+  "& .MuiButton-startIcon": { mr: 0.5, ml: 0, "& svg": { fontSize: theme.typography.pxToRem(13) } },
+  "&:hover": { bgcolor: alpha(theme.palette.common.white, 0.12) },
+  "&.Mui-focusVisible": { outline: `2px solid ${theme.palette.common.white}`, outlineOffset: -2 },
+});
 
 /** Keeps the focus in the page, so the line stays in edit mode. */
 const keepFocus = (event: MouseEvent) => event.preventDefault();
@@ -53,6 +79,9 @@ export default function LineToolbar({ top, left, isBullet, canDeleteEntry, onAct
     wasConfirming.current = confirming;
   }, [confirming]);
 
+  // Opens over the line when there is room for it, under the line otherwise.
+  const opensAbove = (theme: Theme) => top > parseFloat(theme.spacing(6));
+
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== "Escape") return;
     event.preventDefault();
@@ -60,12 +89,13 @@ export default function LineToolbar({ top, left, isBullet, canDeleteEntry, onAct
     else onAction("done");
   };
 
-  const actionButton = (button: { action: LineAction; label: string; icon: ReactNode }) => (
+  const actionButton = (button: ToolbarButton) => (
     <Button
       key={button.action}
       size="small"
       variant="text"
       color="inherit"
+      aria-label={button.name}
       startIcon={button.icon}
       onMouseDown={keepFocus}
       onClick={() => onAction(button.action)}
@@ -84,8 +114,7 @@ export default function LineToolbar({ top, left, isBullet, canDeleteEntry, onAct
         position: "absolute",
         top: Math.max(0, top),
         left: `max(${theme.spacing(0.5)}, ${left}px)`,
-        // Opens over the line when there is room for it, under the line otherwise.
-        transform: top > parseFloat(theme.spacing(6)) ? `translateY(calc(-100% - ${theme.spacing(0.75)}))` : "none",
+        transform: opensAbove(theme) ? `translateY(calc(-100% - ${theme.spacing(0.75)}))` : "none",
         zIndex: theme.zIndex.speedDial,
         display: "flex",
         flexWrap: "wrap",
@@ -93,16 +122,28 @@ export default function LineToolbar({ top, left, isBullet, canDeleteEntry, onAct
         gap: 0.25,
         p: 0.375,
         maxWidth: `calc(100% - ${theme.spacing(1)})`,
+        // The dark ink pill over the line, the same in every theme.
         borderRadius: `${theme.tokens.radius.md}px`,
-        border: 1,
-        borderColor: "divider",
-        bgcolor: "background.paper",
+        bgcolor: theme.tokens.paper.ink,
+        color: "common.white",
         boxShadow: theme.tokens.shadow.lg,
+        animation: `curri-line-toolbar-in ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
+        "@keyframes curri-line-toolbar-in": {
+          from: {
+            opacity: 0,
+            transform: opensAbove(theme) ? `translateY(calc(-100% - ${theme.spacing(0.25)}))` : `translateY(${theme.spacing(0.25)})`,
+          },
+        },
+        "@media (prefers-reduced-motion: reduce)": { animation: "none" },
       })}
     >
       {confirming ? (
         <Box role="group" aria-labelledby={questionId} sx={{ display: "flex", alignItems: "center", gap: 0.25 }}>
-          <Box component="span" id={questionId} sx={{ px: 1, color: "text.secondary", typography: "caption" }}>
+          <Box
+            component="span"
+            id={questionId}
+            sx={(theme) => ({ px: 1, color: alpha(theme.palette.common.white, 0.72), typography: "caption" })}
+          >
             Delete this entry?
           </Box>
           <Button
@@ -111,7 +152,7 @@ export default function LineToolbar({ top, left, isBullet, canDeleteEntry, onAct
             color="inherit"
             onMouseDown={keepFocus}
             onClick={() => onAction("deleteEntry")}
-            sx={{ ...buttonSx, color: "error.text" }}
+            sx={(theme) => ({ ...buttonSx(theme), color: "error.light" })}
           >
             Delete
           </Button>

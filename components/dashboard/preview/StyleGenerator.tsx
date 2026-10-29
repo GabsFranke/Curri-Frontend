@@ -1,5 +1,22 @@
 import { AVAILABLE_FONTS, FontDefinition } from "@/config/fonts";
 import { StyleVariables } from "@/types/style.types";
+import type { DesignTokens } from "@/styles/tokens";
+
+/** The gap between two sheets while page breaks show, in CSS px of the page. */
+export const PAGE_GAP_PX = 28;
+
+/** What the page's sheets and overlays take from the app's theme. */
+export interface PageTheme {
+  paper: DesignTokens["paper"];
+  motion: DesignTokens["motion"];
+  /** The canvas around the sheets (`background.default`) and the muted text on it (the page labels). */
+  canvas: string;
+  canvasMuted: string;
+  /** The edited line's ring and focus outlines (`primary.main`). */
+  accent: string;
+  /** The sheets' shadow. */
+  shadow: string;
+}
 
 /**
  * Utility class for generating CSS from style variables and preview modes
@@ -154,15 +171,16 @@ export class StyleGenerator {
   }
 
   /**
-   * Generate A4 page constraint CSS to match PDF output exactly
-   * A4 dimensions: 210mm x 297mm (8.27" x 11.69")
-   * Extracts page margins and break behavior from styleVariables
+   * The A4 page as the PDF prints it: 210mm wide with the template's page
+   * margins (on `.cv-container`, as `--curri-page-mt`/`--curri-page-mb` for
+   * the controller's pagination) and the PDF's break rules. The controller
+   * (`public/iframe-controller.js`) flows the content over A4 sheets.
    */
   static generateA4ConstraintCSS(styleVars?: StyleVariables): string {
     // Extract page settings from style variables
     const layout = styleVars?.layout as Record<string, unknown> | undefined;
     const page = (layout?.page as Record<string, unknown>) || {};
-    
+
     // Extract page margins with fallback defaults
     const pageMargins = {
       top: (page.marginTop as string) || (page.margin_top as string) || '15mm',
@@ -174,57 +192,60 @@ export class StyleGenerator {
     // Extract page break behavior settings with defaults
     const allowSectionBreaks = Boolean(page.allow_section_breaks ?? page.allowSectionBreaks ?? true);
     const allowItemBreaks = Boolean(page.allow_item_breaks ?? page.allowItemBreaks ?? false);
-    
+
     // Build page break rules based on settings
     const sectionBreakRule = allowSectionBreaks ? 'auto' : 'avoid';
     const itemBreakRule = allowItemBreaks ? 'auto' : 'avoid';
-    
+
     return `
       /* A4 Constraint CSS */
+      :root {
+        --curri-page-mt: var(--layout-page-margin-top, ${pageMargins.top});
+        --curri-page-mb: var(--layout-page-margin-bottom, ${pageMargins.bottom});
+      }
+
+      /* A steady width for the fit-to-width zoom, with or without a scrollbar */
+      html {
+        scrollbar-gutter: stable;
+      }
+
       body {
-        margin: 0;
-        padding: 0;
-        background: #f5f5f5;
         font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         /* Ensure consistent font rendering */
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
         text-rendering: optimizeLegibility;
       }
-      
-      /* A4 page container */
+
+      /* The pages: one flow of content; the controller draws the sheets and the gaps between them */
       .a4-page {
+        position: relative;
         width: 210mm;
         min-height: 297mm;
-        margin: 20px auto;
-        background: white;
-        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
-        position: relative;
-        overflow: hidden;
+        margin: 0 auto;
+        background: var(--curri-paper, #ffffff);
       }
-      
-      /* Content area - no padding here, margins applied to .cv-container instead */
+
       .a4-content {
         width: 100%;
-        min-height: 297mm;
         box-sizing: border-box;
         overflow-wrap: break-word;
         word-wrap: break-word;
       }
-      
+
       /* Apply page margins to the actual CV container */
       /* This is the single source of truth for page margins in the preview */
       .cv-container {
-        padding: var(--layout-page-margin-top, ${pageMargins.top}) var(--layout-page-margin-right, ${pageMargins.right}) var(--layout-page-margin-bottom, ${pageMargins.bottom}) var(--layout-page-margin-left, ${pageMargins.left}) !important;
+        padding: var(--curri-page-mt) var(--layout-page-margin-right, ${pageMargins.right}) var(--curri-page-mb) var(--layout-page-margin-left, ${pageMargins.left}) !important;
         box-sizing: border-box;
       }
-      
+
       /* Page break handling for sections - user configurable */
       .cv-section, section {
         page-break-inside: ${sectionBreakRule};
         break-inside: ${sectionBreakRule};
       }
-      
+
       /* Page break handling for individual items - user configurable */
       .experience-item, .education-item, .project-item,
       .certification-item, .award-item, .publication-item,
@@ -232,13 +253,13 @@ export class StyleGenerator {
         page-break-inside: ${itemBreakRule};
         break-inside: ${itemBreakRule};
       }
-      
+
       /* Prevent headings from being orphaned at bottom of page */
       h1, h2, h3, h4, h5, h6 {
         page-break-after: avoid;
         break-after: avoid;
       }
-      
+
       /* Print optimizations */
       @media print {
         /* Critical: @page rules don't support CSS custom properties, so we use computed values */
@@ -249,15 +270,14 @@ export class StyleGenerator {
           margin-left: ${pageMargins.left};
           margin-right: ${pageMargins.right};
         }
-        
+
         body {
+          padding: 0;
           background: white;
         }
-        
-        .a4-page {
-          margin: 0;
-          box-shadow: none;
-          page-break-after: always;
+
+        .curri-page-gap, .curri-sheet, .curri-page-band, .curri-page-label, .curri-page-rule {
+          display: none !important;
         }
       }
     `;
@@ -272,146 +292,286 @@ export class StyleGenerator {
   }
 
   /**
-   * Generate page break visualization CSS with accurate PDF dimensions
+   * The sheets around the content and the paper's colours. With page breaks
+   * shown, the sheets stand apart (a gap, a soft shadow, a mono "Page N"
+   * above each); hidden, they join with a dashed rule. The gap is read by the
+   * controller (`--curri-page-gap`), which places the sheets.
    */
-  static generatePageBreakCSS(showPageBreaks: boolean = true): string {
-    if (!showPageBreaks) {
-      return `
-        .page-break-indicator {
-          display: none !important;
-        }
-      `;
-    }
-
-    // Calculate exact content height matching PDF generation
-    // A4: 297mm height - 10mm top margin - 10mm bottom margin = 277mm content height
-    const contentHeightMm = 277;
-
+  static generatePageBreakCSS(showPageBreaks: boolean, theme: PageTheme): string {
+    const { paper } = theme;
     return `
-      /* Page break visualization with PDF-accurate dimensions */
-      .page-break-indicator {
-        position: relative;
-        height: 0;
-        border-top: 2px dashed #ff5722;
-        margin: 0;
-        z-index: 10;
-        width: 100%;
-        box-sizing: border-box;
+      @import url('https://fonts.googleapis.com/css2?family=Geist:wght@500;600&family=Geist+Mono:wght@500&display=swap');
+
+      :root {
+        --curri-page-gap: ${showPageBreaks ? PAGE_GAP_PX : 0}px;
+        --curri-canvas: ${theme.canvas};
+        --curri-canvas-muted: ${theme.canvasMuted};
+        --curri-accent: ${theme.accent};
+        --curri-paper: ${paper.bg};
+        --curri-ink: ${paper.ink};
+        --curri-muted: ${paper.muted};
+        --curri-mark: ${paper.mark};
+        --curri-hover: ${paper.hover};
+        --curri-edit-bg: ${paper.editBg};
+        --curri-ins-bg: ${paper.insBg};
+        --curri-ins-line: ${paper.insLine};
+        --curri-del-ink: ${paper.delInk};
+        --curri-del-bg: ${paper.delBg};
+        --curri-review-line: ${paper.reviewLine};
+        --curri-skeleton: ${paper.skeleton};
+        --curri-fast: ${theme.motion.fast}ms;
+        --curri-base: ${theme.motion.base}ms;
+        --curri-ease: ${theme.motion.easing};
+        --curri-ui-font: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
       }
-      
-      .page-break-indicator::before {
-        content: 'PDF Page Break';
+
+      /* The canvas around the sheets, over any page background a template sets on body */
+      @media screen {
+        body {
+          margin: 0 !important;
+          /* Room above the first sheet for its "Page 1" label, whatever the zoom */
+          padding: calc(26px / var(--curri-zoom, 1)) 16px 48px !important;
+          background: var(--curri-canvas) !important;
+        }
+      }
+
+      .curri-page-gap {
+        display: block;
+      }
+
+      .curri-sheet {
         position: absolute;
-        right: 8px;
-        top: -12px;
-        background: #ff5722;
-        color: white;
-        font-size: 10px;
-        padding: 2px 6px;
-        border-radius: 3px;
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-        font-weight: 500;
+        left: 0;
+        right: 0;
+        z-index: 3;
+        border-radius: 2px;
+        box-shadow: ${theme.shadow};
+        pointer-events: none;
       }
-      
-      /* Page container styling with exact PDF content height */
-      .page-container {
-        position: relative;
-        min-height: ${contentHeightMm}mm;
-        page-break-after: always;
-      }
-      
-      .page-container:not(:last-child) {
-        border-bottom: 2px dashed #e0e0e0;
-        margin-bottom: 20px;
-        padding-bottom: 20px;
-      }
-      
-      /* Page number indicator */
-      .page-number {
+
+      .curri-page-band {
         position: absolute;
-        top: -15px;
-        left: 8px;
-        background: #2196F3;
-        color: white;
-        font-size: 10px;
-        padding: 2px 8px;
-        border-radius: 12px;
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-        font-weight: 500;
+        left: 0;
+        right: 0;
+        z-index: 2;
+        background: var(--curri-canvas);
+        pointer-events: none;
+      }
+
+      /* Above its sheet, at one size whatever the zoom */
+      .curri-page-label {
+        position: absolute;
+        left: 0;
+        z-index: 4;
+        padding-bottom: calc(7px / var(--curri-zoom, 1));
+        transform: translateY(-100%);
+        font: 500 calc(11px / var(--curri-zoom, 1)) / 1 "Geist Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+        color: var(--curri-canvas-muted);
+        pointer-events: none;
+        user-select: none;
+      }
+
+      .curri-page-rule {
+        position: absolute;
+        left: 0;
+        right: 0;
+        z-index: 2;
+        border-top: 1px dashed ${paper.pageRule};
+        pointer-events: none;
       }
     `;
   }
 
   /**
-   * Generate preview-specific CSS styles
+   * The overlays on the paper: hover and editing rings (only lines respond,
+   * never whole entries), Curri's tracked changes with their Accept and Undo,
+   * the skeleton and reveal while Curri writes, and the keyword marks. They
+   * read the paper colours `generatePageBreakCSS` sets and move with the
+   * theme's motion, or not at all under reduced motion.
    */
-  static generateInlineEditCSS(
-    enableInlineEdit: boolean,
-    primaryColor: string = "#1976d2"
-  ): string {
-    if (!enableInlineEdit) {
-      return `
-        /* Inline edit disabled */
-        .editable-content {
-          cursor: default;
-          position: relative;
-        }
-      `;
-    }
-
-    // Extract RGB values from hex color for rgba usage
-    const hexToRgb = (hex: string) => {
-      const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-      return result
-        ? {
-            r: parseInt(result[1], 16),
-            g: parseInt(result[2], 16),
-            b: parseInt(result[3], 16),
-          }
-        : { r: 25, g: 118, b: 210 }; // fallback to default blue
-    };
-
-    const rgb = hexToRgb(primaryColor);
-
-    return `
-      /* Inline edit styles - elegant and professional */
+  static generateInlineEditCSS(enableInlineEdit: boolean): string {
+    const lines = enableInlineEdit
+      ? `
       .editable-content {
-        transition: background-color 0.15s cubic-bezier(0.4, 0, 0.2, 1),
-                    box-shadow 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-        cursor: text;
         position: relative;
         min-height: 1.2em;
-        border-radius: 4px;
-        /* Use box-shadow instead of border to avoid layout shift */
-        box-shadow: 0 0 0 1px transparent;
-      }
-      
-      .editable-content:hover {
-        transform: scale(1.01);
-        cursor: pointer;
-        background-color: rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.08);
-        box-shadow: 0 0 0 1px rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.2);
-      }
-        
-      .editable-content.editing {
+        border-radius: 2px;
         cursor: text;
-        background-color: #ffffff !important;
-        box-shadow: 0 0 0 1px ${primaryColor}, 
-                    0 0 0 4px rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.08),
-                    0 2px 8px rgba(0, 0, 0, 0.08) !important;
-        z-index: 10;
-        border-radius: 4px;
+        transition: box-shadow var(--curri-fast) var(--curri-ease), background-color var(--curri-fast) var(--curri-ease);
       }
-      
+
+      /* The rings stay 2px on screen at any zoom */
+      .editable-content:hover {
+        box-shadow: 0 0 0 calc(2px / var(--curri-zoom, 1)) var(--curri-hover);
+      }
+
+      .editable-content.editing {
+        z-index: 1;
+        background-color: var(--curri-edit-bg);
+        box-shadow: 0 0 0 calc(2px / var(--curri-zoom, 1)) var(--curri-accent) !important;
+        cursor: text;
+      }
+
       .editable-content:focus {
         outline: none;
       }
 
-     [data-deletable-item]:hover {
-       background-color: rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.08);
-       box-shadow: 0 0 0 1px rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.2);
-       border-radius: 4px;
-     }
+      .editable-content.editing:empty::before {
+        content: attr(data-placeholder);
+        color: var(--curri-muted);
+      }
+
+      /* A line with a pending change, and every line while Curri writes, waits */
+      .editable-content[data-curri-pending],
+      body.curri-writing .editable-content {
+        cursor: default;
+      }
+
+      .editable-content[data-curri-pending]:hover,
+      body.curri-writing .editable-content:hover {
+        box-shadow: none;
+      }
+    `
+      : `
+      .editable-content {
+        cursor: default;
+        position: relative;
+      }
+    `;
+
+    return `${lines}
+      del.curri-del {
+        font-size: 1em;
+        color: var(--curri-del-ink);
+        background: var(--curri-del-bg);
+        text-decoration: line-through;
+        transition: font-size var(--curri-base) var(--curri-ease), opacity var(--curri-base) var(--curri-ease),
+          color var(--curri-base) var(--curri-ease), background-color var(--curri-base) var(--curri-ease);
+      }
+
+      ins.curri-ins {
+        font-size: 1em;
+        text-decoration: none;
+        background: var(--curri-ins-bg);
+        box-shadow: inset 0 -1px 0 var(--curri-ins-line);
+        transition: font-size var(--curri-base) var(--curri-ease), opacity var(--curri-base) var(--curri-ease),
+          background-color var(--curri-base) var(--curri-ease), box-shadow var(--curri-base) var(--curri-ease);
+      }
+
+      /* Sized to the CV's text, which runs about 4/3 larger in CSS px than the prototype's points */
+      .curri-review {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-left: 8px;
+        vertical-align: 1px;
+        white-space: nowrap;
+        transition: opacity var(--curri-fast) var(--curri-ease);
+      }
+
+      .curri-review button {
+        height: 25px;
+        padding: 0 9px;
+        border-radius: 7px;
+        border: 1px solid var(--curri-review-line);
+        background: #ffffff;
+        color: var(--curri-ink);
+        font: 600 12.5px/1 var(--curri-ui-font);
+        cursor: pointer;
+        transition: background-color var(--curri-fast) var(--curri-ease), border-color var(--curri-fast) var(--curri-ease);
+      }
+
+      .curri-review button:hover {
+        border-color: var(--curri-muted);
+      }
+
+      .curri-review button.curri-accept {
+        background: var(--curri-ink);
+        border-color: var(--curri-ink);
+        color: #ffffff;
+      }
+
+      .curri-review button:focus-visible {
+        outline: 2px solid var(--curri-accent);
+        outline-offset: 2px;
+      }
+
+      .curri-review button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+
+      /* Accept folds the old text away; Undo folds Curri's away and clears the strike */
+      .curri-accepting del.curri-del,
+      .curri-undoing ins.curri-ins {
+        font-size: 0;
+        opacity: 0;
+      }
+
+      .curri-accepting ins.curri-ins {
+        background-color: transparent;
+        box-shadow: none;
+      }
+
+      .curri-undoing del.curri-del {
+        color: inherit;
+        background-color: transparent;
+        text-decoration-color: transparent;
+      }
+
+      .curri-accepting .curri-review,
+      .curri-undoing .curri-review {
+        opacity: 0;
+      }
+
+      /* While Curri writes: the sections still to come, then each section as it arrives */
+      .curri-skeleton {
+        height: 140px;
+        margin-top: 20px;
+        border-radius: 4px;
+        background: repeating-linear-gradient(to bottom, var(--curri-skeleton) 0 11px, transparent 11px 20px);
+        animation: curri-shimmer 1.4s ease-in-out infinite;
+      }
+
+      .curri-skeleton + .curri-skeleton {
+        height: 100px;
+      }
+
+      @keyframes curri-shimmer {
+        50% { opacity: 0.45; }
+      }
+
+      .curri-reveal {
+        animation: curri-reveal 450ms ease-out;
+      }
+
+      @keyframes curri-reveal {
+        from { opacity: 0; filter: blur(5px); transform: translateY(3px); }
+        to { opacity: 1; filter: none; transform: none; }
+      }
+
+      mark.curri-kw {
+        color: inherit;
+        background-color: transparent;
+        background-image: linear-gradient(var(--curri-mark), var(--curri-mark));
+        background-repeat: no-repeat;
+        background-size: 0% 100%;
+        border-radius: 2px;
+        transition: background-size 450ms ease-out;
+      }
+
+      mark.curri-kw.curri-hit {
+        background-size: 100% 100%;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .editable-content, del.curri-del, ins.curri-ins, .curri-review, .curri-review button, mark.curri-kw {
+          transition: none !important;
+        }
+        .curri-skeleton, .curri-reveal {
+          animation: none !important;
+        }
+      }
     `;
   }
 
@@ -423,7 +583,11 @@ export class StyleGenerator {
     // Keep body at normal size and let the .a4-page handle centering
     
     return `
-      /* Zoom CSS - scales document content */
+      /* Zoom CSS - scales document content; --curri-zoom keeps the page labels one size */
+      :root {
+        --curri-zoom: ${zoomLevel};
+      }
+
       body {
         zoom: ${zoomLevel};
       }

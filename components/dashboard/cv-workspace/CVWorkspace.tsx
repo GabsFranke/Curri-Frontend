@@ -1,15 +1,23 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import isEqual from "lodash/isEqual";
+import { useRouter } from "next/navigation";
+import { mutate } from "swr";
+import { format } from "date-fns";
 import Box from "@mui/material/Box";
-import { useTheme } from "@mui/material/styles";
+import Button from "@mui/material/Button";
+import CircularProgress from "@mui/material/CircularProgress";
+import Typography from "@mui/material/Typography";
+import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import Inspector from "@/components/ui/Inspector";
 import WorkspaceLayout from "@/components/ui/patterns/WorkspaceLayout";
 import { CvSwrWrapper } from "@/components/ui/SwrWrapper";
 import LivePreview from "@/components/dashboard/preview/LivePreview";
 import type { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
+import { applicationsPath } from "@/components/dashboard/cv-management/cvRoutes";
+import { usePostingDetail } from "@/components/dashboard/views/jobs-for-you/hooks/usePostingDetail";
 import { getEffectiveStyles } from "@/utils/styleUtils";
+import { createApplication, type CreateApplicationRequest } from "@/lib/api/applications";
 import { useCvData } from "@/hooks/useCvData";
 import { useCvActions } from "@/hooks/useCvActions";
 import { useEditingData } from "@/hooks/useEditingData";
@@ -17,6 +25,8 @@ import { useSnackbar } from "@/hooks/useSnackbar";
 import { useAskCurri } from "@/hooks/useAskCurri";
 import { useCurriRunStatus } from "@/hooks/useCurriRunStatus";
 import { useApiClient } from "@/hooks/useApiClient";
+import { APPLICATIONS_KEY } from "@/hooks/useApplications";
+import { isCvListKey } from "@/hooks/useCvList";
 import { useIframeBridge, type ElementHoverPayload } from "@/hooks/useIframeBridge";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
 import { selectDocument, selectInlineEditState } from "@/store/documentEditingStore/selectors";
@@ -26,12 +36,11 @@ import type { CVPreviewDomainActions } from "@/store/cvPreview/types";
 import { useCvSuggestionStore } from "@/store/cvSuggestionStore";
 import { useChatContextStore } from "@/store/chatContextStore";
 import { useUiStore } from "@/store/uiStore";
-import CVWorkspaceToolbar from "./CVWorkspaceToolbar";
+import CVWorkspaceToolbar, { type CvSaveStatus } from "./CVWorkspaceToolbar";
 import JobTab from "./JobTab";
 import DesignTab from "./DesignTab";
 import OutlineTab from "./OutlineTab";
 import LineToolbar, { type LineAction } from "./LineToolbar";
-import SuggestedChanges from "./SuggestedChanges";
 import { getAtPath, setAtPath, type CvFieldChange } from "@/lib/cvDiff";
 
 const TABS = [
@@ -41,12 +50,16 @@ const TABS = [
 ];
 
 const NO_CHANGES: CvFieldChange[] = [];
+const NO_KEYWORDS: string[] = [];
 
 /** A list item ("experience.0.highlights.2"): it can be deleted and gets a new bullet after it. */
 const isBulletPath = (path: string) => /\.\d+$/.test(path);
 
 /** How long a toolbar action waits for the page to send the line's text before it is dropped. */
 const PENDING_ACTION_MS = 1000;
+
+/** The CV saves this long after its last change. */
+const AUTOSAVE_MS = 800;
 
 const LINE_TOOLBAR = '[role="toolbar"][aria-label="Line"]';
 
@@ -66,13 +79,26 @@ export interface CVWorkspaceProps {
   cvId: string;
 }
 
+/** A note above the pages, as wide as a page at most. */
+const canvasNoteSx = {
+  width: "100%",
+  maxWidth: 640,
+  mx: "auto",
+  display: "flex",
+  alignItems: "center",
+  gap: 1.5,
+  flexWrap: "wrap",
+  border: 1,
+} as const;
+
 /**
  * The CV workspace: the inspector (Job, Design, Outline) beside the A4 pages.
- * Click a line on the page to edit it in place; Curri's edits show as
- * suggested changes above the pages.
+ * Click a line on the page to edit it in place. Curri's rewrites show inside
+ * their lines with Accept and Undo; a CV Curri is writing fills in section
+ * by section. The CV saves as it changes.
  */
 const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
-  const theme = useTheme();
+  const router = useRouter();
   const { showSnackbar } = useSnackbar();
   const [tab, setTab] = useState("job");
   const [line, setLine] = useState<EditedLine | null>(null);
@@ -84,7 +110,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   // The iframe is rendered deep inside LivePreview; the bridge sends to it.
   const canvasRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
-  const { sendEditModeToggle, sendTriggerSave, sendHighlightPaths } = useIframeBridge(iframeRef, {});
+  const { sendEditModeToggle, sendTriggerSave, sendSuggestions, sendWriting } = useIframeBridge(iframeRef, {});
   const syncIframe = useCallback(() => {
     iframeRef.current = canvasRef.current?.querySelector("iframe") ?? null;
   }, []);
@@ -98,48 +124,117 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
 
   const { data: cvData, isLoading, error: cvError, mutate: mutateCvData } = useCvData(cvId, true);
   const { finalizeCv, downloadCv, toggleFavorite, duplicateCv, archiveCv, deleteCv } = useCvActions();
-  const { isDirty, error: editingError, saveDocument, styleRevision, contentRevision } = useEditingData({
+  const {
+    isDirty,
+    isSaving,
+    error: saveError,
+    saveDocument,
+    styleRevision,
+    contentRevision,
+  } = useEditingData({
     documentId: cvId,
     documentType: "cv",
   });
   const content = useDocumentEditingStore(selectDocument(cvId)) as CvWithTemplate | null;
   const inlineEdit = useDocumentEditingStore(selectInlineEditState(cvId));
   const suggestions = useCvSuggestionStore((state) => state.byCv[cvId]) ?? NO_CHANGES;
+  const writingFlag = useCvSuggestionStore((state) => !!state.writing[cvId]);
   const { isRunning: curriRunning } = useCurriRunStatus();
+  // Curri is writing this CV: its sections fill in as they arrive and no line can be edited.
+  const writing = writingFlag && curriRunning;
 
   const addLineToContext = useChatContextStore((state) => state.addLineToContext);
   const askCurri = useAskCurri();
   const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
-  const { updateCvContent } = useApiClient();
+  const apiClient = useApiClient();
+  const apiClientRef = useRef(apiClient);
+  apiClientRef.current = apiClient;
 
-  // Load the CV into the editing store once fetched; drop it on leave.
+  // Load the CV into the editing store once fetched; on leave, send what is not saved yet and drop it.
   useEffect(() => {
     const store = useDocumentEditingStore.getState();
     if (cvData && !store.getDocumentState(cvId)) {
       store.initializeDocument(cvId, cvData as unknown as DocumentData, "cv");
     }
   }, [cvId, cvData]);
-  useEffect(() => () => useDocumentEditingStore.getState().cleanupDocument(cvId), [cvId]);
+  useEffect(
+    () => () => {
+      const store = useDocumentEditingStore.getState();
+      if (store.getDocumentState(cvId)?.isDirty) {
+        store.saveDocument(cvId, "cv", apiClientRef.current, false).catch(() => undefined);
+      }
+      store.cleanupDocument(cvId);
+    },
+    [cvId]
+  );
 
   const cv = content ?? cvData ?? null;
   const cvName = cv?.cv_name || "Untitled CV";
+  const postingId = cv?.posting_id ?? null;
+  const { item: posting } = usePostingDetail(postingId);
 
   const styles = useMemo(
     () => getEffectiveStyles(cv?.template?.style_variables, cv?.style_overrides),
     [cv?.template?.style_variables, cv?.style_overrides]
   );
 
-  // The canvas around the pages follows the theme; Curri's changes are marked on the paper.
-  const canvasCss = useMemo(
-    () => `body{background:${theme.palette.background.default};}.curri-changed{background:${theme.tokens.paper.mark};}`,
-    [theme]
+  // ---- Saving ----
+
+  const saveNow = useCallback(() => {
+    const store = useDocumentEditingStore.getState();
+    if (!store.getDocumentState(cvId)?.isDirty) return;
+    // A failure shows as "Not saved" with Retry.
+    store.saveDocument(cvId, "cv", apiClientRef.current, true).catch(() => undefined);
+  }, [cvId]);
+
+  // The CV saves a moment after each change; while Curri writes to it, once Curri finishes.
+  useEffect(() => {
+    if (!isDirty || curriRunning) return;
+    const timer = window.setTimeout(saveNow, AUTOSAVE_MS);
+    return () => window.clearTimeout(timer);
+  }, [content, isDirty, curriRunning, saveNow]);
+
+  const saveStatus: CvSaveStatus = saveError && !isSaving ? "failed" : isDirty || isSaving ? "saving" : "saved";
+
+  // ---- Curri's changes on the page ----
+
+  // The posting's keywords are marked on the page once Curri has written the CV here.
+  const [marksShown, setMarksShown] = useState(false);
+  useEffect(() => {
+    if (writing) setMarksShown(true);
+  }, [writing]);
+  const keywords = useMemo(() => {
+    const requirements = posting?.requirements;
+    return requirements ? [...requirements.mustHaveSkills, ...requirements.niceToHaveSkills] : NO_KEYWORDS;
+  }, [posting?.requirements]);
+  const pageKeywords = marksShown ? keywords : NO_KEYWORDS;
+
+  // When the run that wrote the CV ends, Curri is done writing it and the CV is ready to send.
+  const [readyToSend, setReadyToSend] = useState(false);
+  const wasWriting = useRef(false);
+  useEffect(() => {
+    if (wasWriting.current && !writing) setReadyToSend(true);
+    wasWriting.current = writing;
+  }, [writing]);
+  useEffect(() => {
+    if (!curriRunning) useCvSuggestionStore.getState().endWriting(cvId);
+  }, [curriRunning, cvId]);
+
+  // The page draws Curri's rewrites inside their lines; Undo waits while Curri works.
+  const pageSuggestions = useMemo(
+    () => suggestions.map((change) => ({ path: change.path, before: change.before })),
+    [suggestions]
   );
   useEffect(() => {
     syncIframe();
-    sendHighlightPaths(suggestions.map((change) => change.path));
-  }, [suggestions, contentRevision, styleRevision, syncIframe, sendHighlightPaths]);
+    sendSuggestions(pageSuggestions, !curriRunning);
+  }, [pageSuggestions, curriRunning, contentRevision, styleRevision, syncIframe, sendSuggestions]);
+  useEffect(() => {
+    syncIframe();
+    sendWriting(writing, pageKeywords);
+  }, [writing, pageKeywords, syncIframe, sendWriting]);
 
-  // A suggestion holds while the CV still has Curri's value at its path:
+  // A suggestion holds while the CV still has Curri's text at its path:
   // edits, added or deleted bullets, undo, redo, reset and newer agent
   // updates drop the ones they replace.
   const previewContent = content?.preview_content;
@@ -147,22 +242,97 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
     if (previewContent) useCvSuggestionStore.getState().prune(cvId, previewContent);
   }, [cvId, previewContent]);
 
+  /** Puts the line's text from before Curri's rewrite back; the CV saves it. */
+  const undoSuggestion = useCallback(
+    (path: string) => {
+      const change = (useCvSuggestionStore.getState().byCv[cvId] ?? []).find((item) => item.path === path);
+      const store = useDocumentEditingStore.getState();
+      const doc = store.getDocumentState(cvId)?.current as CvWithTemplate | undefined;
+      useCvSuggestionStore.getState().resolve(cvId, path);
+      if (!change || !doc) return;
+      // The CV changed there since Curri's edit: putting the old text back would overwrite that.
+      if (getAtPath(doc.preview_content, path) !== change.after) {
+        showSnackbar("That part of the CV changed since Curri's edit, so it can't be undone.", "warning");
+        return;
+      }
+      store.updateDocument(cvId, { preview_content: setAtPath(doc.preview_content ?? {}, path, change.before) });
+    },
+    [cvId, showSnackbar]
+  );
+
   // Messages from the page the bridge does not pass on: READY (a new page
-  // has no marks yet) and EDIT_TAB (Tab from the edited line reaches the toolbar).
+  // has no changes drawn yet), EDIT_TAB (Tab from the edited line reaches the
+  // toolbar), Accept or Undo of a change, and a click while Curri writes.
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       const frame = canvasRef.current?.querySelector("iframe");
       if (event.origin !== window.origin || !frame || event.source !== frame.contentWindow) return;
-      if (event.data?.type === "READY") {
+      const { type, payload } = event.data ?? {};
+      if (type === "READY") {
         syncIframe();
-        sendHighlightPaths((useCvSuggestionStore.getState().byCv[cvId] ?? []).map((change) => change.path));
-      } else if (event.data?.type === "EDIT_TAB") {
+        sendSuggestions(pageSuggestions, !curriRunning);
+        sendWriting(writing, pageKeywords);
+      } else if (type === "EDIT_TAB") {
         canvasRef.current?.querySelector<HTMLElement>(`${LINE_TOOLBAR} button`)?.focus();
+      } else if (type === "SUGGESTION_ACTION" && typeof payload?.path === "string") {
+        if (payload.action === "undo") undoSuggestion(payload.path);
+        else useCvSuggestionStore.getState().resolve(cvId, payload.path);
+      } else if (type === "EDIT_BLOCKED") {
+        showSnackbar("Curri is still writing this CV. You can edit it when it finishes.", "info");
       }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [cvId, syncIframe, sendHighlightPaths]);
+  }, [
+    cvId,
+    syncIframe,
+    sendSuggestions,
+    sendWriting,
+    pageSuggestions,
+    pageKeywords,
+    curriRunning,
+    writing,
+    undoSuggestion,
+    showSnackbar,
+  ]);
+
+  // ---- Ready to send ----
+
+  const [applying, setApplying] = useState(false);
+  const [tracked, setTracked] = useState(false);
+  const alreadyTracked = tracked || (cvData?.application_count ?? 0) > 0;
+  const applyAndTrack = useCallback(async () => {
+    if (!cv) return;
+    const fields = {
+      cv_id: cvId,
+      // Today, as a calendar day: the board shows the day an application names.
+      application_date: format(new Date(), "yyyy-MM-dd"),
+      status: "APPLIED" as const,
+    };
+    // A Jobs posting gives the company, job title and link; otherwise the CV's job does.
+    const request: CreateApplicationRequest = postingId
+      ? { ...fields, posting_id: postingId }
+      : {
+          ...fields,
+          company_name: cv.company_name || cvName,
+          ...(cv.job_title ? { job_title: cv.job_title } : {}),
+          ...(cv.job_post_url ? { application_url: cv.job_post_url } : {}),
+        };
+    setApplying(true);
+    try {
+      await createApplication(request);
+      setTracked(true);
+      void mutate(APPLICATIONS_KEY);
+      void mutate(isCvListKey);
+      void mutateCvData();
+      showSnackbar("Added to Applications with this CV.", "success");
+      router.push(applicationsPath(cvId));
+    } catch {
+      showSnackbar("Could not add the application. Please try again.", "error");
+    } finally {
+      setApplying(false);
+    }
+  }, [cv, cvId, cvName, postingId, mutateCvData, router, showSnackbar]);
 
   // The toolbar follows its line when the page scrolls, and hides while the line is out of view.
   const lineId = line?.elementId;
@@ -341,41 +511,6 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
     [cvId, setEditMode]
   );
 
-  // ---- Suggested changes ----
-
-  const undoSuggestion = useCallback(
-    async (path: string) => {
-      const change = suggestions.find((item) => item.path === path);
-      const store = useDocumentEditingStore.getState();
-      const doc = store.getDocumentState(cvId)?.current as CvWithTemplate | undefined;
-      if (!change || !doc) return;
-      // The CV changed there since Curri's edit: putting the old value back would overwrite that.
-      if (!isEqual(getAtPath(doc.preview_content, path), change.after)) {
-        useCvSuggestionStore.getState().resolve(cvId, path);
-        showSnackbar("That part of the CV changed since Curri's edit, so it can't be undone.", "warning");
-        return;
-      }
-      const restored = setAtPath(doc.preview_content ?? {}, path, change.before);
-      store.updateDocument(cvId, { preview_content: restored });
-      useCvSuggestionStore.getState().resolve(cvId, path);
-      // Curri already saved its version on the server, so the old value is saved back directly.
-      try {
-        await updateCvContent(cvId, { preview_content: restored });
-      } catch {
-        // Back to Curri's version (what the server has) with its suggestion, so Undo can be tried again.
-        const latest = store.getDocumentState(cvId)?.current as CvWithTemplate | undefined;
-        if (latest && isEqual(getAtPath(latest.preview_content, path), change.before)) {
-          store.updateDocument(cvId, { preview_content: setAtPath(latest.preview_content ?? {}, path, change.after) });
-          useCvSuggestionStore.setState((state) => ({
-            byCv: { ...state.byCv, [cvId]: [...(state.byCv[cvId] ?? []), change] },
-          }));
-        }
-        showSnackbar("Could not save the undo. Try again.", "error");
-      }
-    },
-    [suggestions, cvId, updateCvContent, showSnackbar]
-  );
-
   // ---- Store wiring ----
 
   const cvIdRef = useRef(cvId);
@@ -392,30 +527,9 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
       onArchive: async () => archiveCv(cvIdRef.current),
       onDelete: async () => deleteCv(cvIdRef.current),
       onToggleFavorite: async () => toggleFavorite(cvIdRef.current, content?.is_favorite ?? false),
-      onSave: async () => {
-        if (!isDirty) return;
-        try {
-          await saveDocument(true);
-          showSnackbar("CV saved", "success");
-          mutateCvData();
-        } catch {
-          showSnackbar("Failed to save CV", "error");
-        }
-      },
+      onSave: async () => saveNow(),
     }),
-    [
-      finalizeCv,
-      downloadCv,
-      duplicateCv,
-      archiveCv,
-      deleteCv,
-      toggleFavorite,
-      content?.is_favorite,
-      isDirty,
-      saveDocument,
-      showSnackbar,
-      mutateCvData,
-    ]
+    [finalizeCv, downloadCv, duplicateCv, archiveCv, deleteCv, toggleFavorite, content?.is_favorite, mutateCvData, saveNow]
   );
 
   const storeConfig = useMemo(
@@ -423,7 +537,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
       domainActions,
       storeId: `cv-workspace-${cvId}`,
       initialShowToolbar: true,
-      initialShowPageBreaks: false,
+      initialShowPageBreaks: true,
       // Every line on the page is editable with a click.
       initialEnableInlineEdit: true,
     }),
@@ -435,7 +549,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
     [cvId]
   );
 
-  const error = (cvError || editingError) as Error | null;
+  const error = cvError as Error | null;
   const editingLine = !!line && !!inlineEdit?.isEditingMode && inlineEdit.currentEditElement === line.elementId;
 
   // A selected line no longer in edit mode (after Tab) keeps the toolbar while the CV is as the line last saw it.
@@ -443,6 +557,8 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   useEffect(() => {
     if (line && !editingLine && previewContent !== keptContentRef.current) setLine(null);
   }, [line, editingLine, previewContent]);
+
+  const showReadyCard = readyToSend && !writing && !!(postingId || cv?.company_name);
 
   return (
     <CvSwrWrapper isLoading={isLoading} error={error} cvData={cvData || null} onRetry={() => mutateCvData()}>
@@ -455,7 +571,18 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
               {cv && tab === "outline" && <OutlineTab cv={cv} onChange={updateCv} />}
             </Inspector>
           }
-          toolbar={cvData ? <CVWorkspaceToolbar cvData={cvData} onEditModeCancel={(id) => setEditMode(id, false)} /> : null}
+          toolbar={
+            cvData ? (
+              <CVWorkspaceToolbar
+                cvData={cvData}
+                onEditModeCancel={(id) => setEditMode(id, false)}
+                saveStatus={saveStatus}
+                onRetrySave={saveNow}
+                pendingChanges={suggestions.length}
+                onAcceptAll={() => useCvSuggestionStore.getState().clear(cvId)}
+              />
+            ) : null
+          }
         >
           <Box
             sx={(theme) => ({
@@ -467,15 +594,73 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
               minHeight: theme.spacing(75),
             })}
           >
-            {suggestions.length > 0 && (
-              <SuggestedChanges
-                changes={suggestions}
-                onAccept={(path) => useCvSuggestionStore.getState().resolve(cvId, path)}
-                onUndo={undoSuggestion}
-                onAcceptAll={() => useCvSuggestionStore.getState().clear(cvId)}
-                // Undo saves the whole CV, so it waits until Curri stops writing to it.
-                undoDisabledReason={curriRunning ? "Undo is available when Curri finishes" : undefined}
-              />
+            {writing && (
+              <Box
+                role="status"
+                sx={(theme) => ({
+                  ...canvasNoteSx,
+                  px: 1.5,
+                  py: 1.25,
+                  borderColor: "divider",
+                  borderRadius: `${theme.tokens.radius.md}px`,
+                  bgcolor: "background.paper",
+                  color: "text.secondary",
+                  typography: "body2",
+                })}
+              >
+                <CircularProgress size={13} thickness={5} aria-hidden />
+                <span>
+                  <Box component="b" sx={{ color: "text.primary", fontWeight: 600 }}>
+                    Curri is still writing this CV.
+                  </Box>{" "}
+                  You can edit it when it finishes.
+                </span>
+              </Box>
+            )}
+            {showReadyCard && (
+              <Box
+                role="region"
+                aria-label="Ready to send"
+                sx={(theme) => ({
+                  ...canvasNoteSx,
+                  px: 1.75,
+                  py: 1.5,
+                  borderColor: "success.line",
+                  borderRadius: `${theme.tokens.radius.lg}px`,
+                  bgcolor: "success.soft",
+                  animation: `curri-ready-in ${theme.tokens.motion.slow}ms ${theme.tokens.motion.easing}`,
+                  "@keyframes curri-ready-in": {
+                    from: { opacity: 0, filter: "blur(5px)", transform: "translateY(3px)" },
+                  },
+                  "@media (prefers-reduced-motion: reduce)": { animation: "none" },
+                })}
+              >
+                <Box sx={{ flex: 1, minWidth: "12rem" }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                    Ready to send
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary" component="p">
+                    {alreadyTracked
+                      ? "Tracked in Applications."
+                      : "Download it, then apply on the company site. Curri adds the application to your board."}
+                  </Typography>
+                </Box>
+                {alreadyTracked ? (
+                  <Button size="small" variant="outlined" onClick={() => router.push(applicationsPath(cvId))}>
+                    Open Applications
+                  </Button>
+                ) : (
+                  <Button
+                    size="small"
+                    variant="contained"
+                    onClick={() => void applyAndTrack()}
+                    disabled={applying}
+                    endIcon={applying ? <CircularProgress size={14} color="inherit" /> : <OpenInNewIcon fontSize="small" />}
+                  >
+                    Apply and track
+                  </Button>
+                )}
+              </Box>
             )}
             <Box
               ref={canvasRef}
@@ -487,12 +672,9 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
                 styleRevision={styleRevision}
                 contentRevision={contentRevision}
                 previewType="cv"
-                additionalCSS={canvasCss}
                 isLoading={isLoading}
                 error={error}
                 cvData={cvData ?? undefined}
-                onSave={domainActions.onSave}
-                isDirty={isDirty}
                 onElementClick={handleElementClick}
                 onEditSave={handleEditSave}
                 onEditCancel={handleEditCancel}
