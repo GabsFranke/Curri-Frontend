@@ -320,7 +320,7 @@ export const ErrorBoundaryFallback: React.FC<{
       <Card sx={{ maxWidth: 500, ...stylePatterns.card(theme) }}>
         <CardContent>
           <Stack spacing={2} alignItems="center" textAlign="center">
-            <ErrorIcon color="error" sx={{ fontSize: 60 }} />
+            <ErrorIcon color="error" fontSize="large" />
             <Typography variant="h5" gutterBottom>
               Application Error
             </Typography>

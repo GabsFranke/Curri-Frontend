@@ -72,12 +72,12 @@ const WaitlistSection = () => {
       >
         <Container maxWidth="sm">
           <Box sx={{ textAlign: "center" }}>
-            <CheckCircleOutlineIcon 
-              sx={{ 
-                fontSize: 80, 
-                color: state === "duplicate" ? "info.main" : "success.main", 
-                mb: 2 
-              }} 
+            <CheckCircleOutlineIcon
+              fontSize="large"
+              sx={{
+                color: state === "duplicate" ? "info.main" : "success.main",
+                mb: 2
+              }}
             />
             <Typography variant="h4" gutterBottom sx={{ fontWeight: "bold" }}>
               {state === "duplicate" ? "You're already on the list!" : "You're on the list!"}
@@ -125,10 +125,10 @@ const WaitlistSection = () => {
             sx={{ 
               mb: 2,
               fontWeight: "bold",
-              bgcolor: "rgba(255, 255, 255, 0.2)",
+              bgcolor: theme.palette.primary.soft,
               py: 1,
               px: 2,
-              borderRadius: 1,
+              borderRadius: `${theme.tokens.radius.md}px`,
               display: "inline-block"
             }}
           >
@@ -179,7 +179,6 @@ const WaitlistSection = () => {
             disabled={state === "submitting"}
             sx={{
               py: 1.5,
-              fontSize: "1.1rem",
             }}
           >
             {state === "submitting" ? (

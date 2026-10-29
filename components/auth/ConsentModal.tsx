@@ -117,7 +117,7 @@ export default function ConsentModal({ open, onAccept }: ConsentModalProps) {
           size="large"
           sx={{
             py: 1.5,
-            fontSize: '1rem',
+            typography: 'body1',
             fontWeight: 600,
             color: 'common.black',
             '&:hover': {

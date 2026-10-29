@@ -10,6 +10,7 @@ import {
   useTheme,
   useMediaQuery,
 } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import CloseIcon from '@mui/icons-material/Close';
 import { TutorialStep } from '@/types/tutorial.types';
 
@@ -85,7 +86,7 @@ const TutorialModal: React.FC<TutorialModalProps> = ({
           backdropFilter: isMobile ? 'none' : 'blur(4px)',
           backgroundColor: isMobile
             ? theme.palette.background.default
-            : 'rgba(0, 0, 0, 0.5)',
+            : alpha(theme.palette.common.black, 0.5),
         },
       }}
     >

@@ -95,7 +95,7 @@ export const TutorialErrorDialog: React.FC<TutorialErrorDialogProps> = ({
     >
       <DialogTitle>
         <Stack direction="row" alignItems="center" spacing={2}>
-          <ErrorIcon color="error" sx={{ fontSize: 32 }} />
+          <ErrorIcon color="error" fontSize="large" />
           <Typography variant="h6" component="div" sx={{ flex: 1 }}>
             {getErrorTitle()}
           </Typography>
