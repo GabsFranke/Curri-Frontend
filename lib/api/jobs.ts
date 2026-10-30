@@ -493,8 +493,9 @@ export const scorePosting = async (postingId: string): Promise<PostingScoreRespo
  * POST /dashboard/jobs/postings/manual (202, ManualPostingScoreResponse):
  * stores a job the user pasted as a posting only they see (the same text
  * reuses its posting), saves it, and scores it like a card's Score; no run
- * when that posting already has a current score. Read the score from
- * `GET postings/:postingId` as for a card. May reject with 400 (invalid body),
+ * when that posting already has a current score. With `score: false` it only
+ * stores the posting and its state, and queues no run (`run` null). Read the
+ * score from `GET postings/:postingId` as for a card. May reject with 400 (invalid body),
  * 402, 404 ACCOUNT_NOT_FOUND, 409 MATCH_QUEUE_FULL or MANUAL_POSTINGS_LIMIT
  * (details.maxPostings), 422 PROFILE_EMPTY, or 429 (more than 10 pastes in a
  * minute).

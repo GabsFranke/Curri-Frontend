@@ -89,7 +89,7 @@ function PostingSteps({ postingId, runId }: { postingId: string; runId: string |
       <EmptyState
         icon={<WorkOutlineIcon />}
         title={JOB_NOT_FOUND_MESSAGE}
-        description="Paste the job posting to score it and tailor a CV for it."
+        description="Paste the job posting to tailor a CV for it."
         action={{ label: "Paste a posting", href: NEW_CV_PATH }}
       />
     );
@@ -151,8 +151,8 @@ export default function NewCvView({ postingId, runId = null }: NewCvViewProps) {
             title="New CV"
             description={
               postingId
-                ? "Curri scores the job against your profile, then tailors a CV."
-                : "Paste any job posting, from our board or anywhere else. Curri scores it against your profile, then tailors a CV."
+                ? "Tailor a CV for the job. Scoring it against your profile is optional."
+                : "Paste any job posting, from our board or anywhere else, then tailor a CV for it. Scoring it against your profile is optional."
             }
           />
         }
