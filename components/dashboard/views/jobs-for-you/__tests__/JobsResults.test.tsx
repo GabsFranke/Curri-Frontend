@@ -5,6 +5,7 @@ import { createAppTheme } from "@/styles/theme";
 import { SWRConfig } from "swr";
 import * as jobsApi from "@/lib/api/jobs";
 import type { BoardFeedResponse, FeedFacets, FeedItem, FeedQuery, SalaryOptions } from "@/types/jobs.types";
+import JobFiltersPanel from "../components/JobFiltersPanel";
 import JobsResults from "../components/JobsResults";
 import { JobsDataContext, type JobsData } from "../context/JobsDataContext";
 import { useDrawerStack } from "../hooks/useDrawerStack";
@@ -172,9 +173,9 @@ function BoardShell() {
       stackBar={drawer.renderStackBar()}
       onSeen={() => undefined}
     >
-      {({ list, overlays }) => (
+      {({ list, overlays, filters }) => (
         <>
-          {list}
+          <JobFiltersPanel {...filters}>{list}</JobFiltersPanel>
           {overlays}
         </>
       )}

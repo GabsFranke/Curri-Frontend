@@ -618,13 +618,15 @@ describe("JobFiltersPanel", () => {
     for (const wrapper of wrappers.slice(1)) expect(wrapper).toHaveStyle({ borderTopWidth: "1px" });
   });
 
-  it("comes before the results in the DOM, so Tab reaches it without the job cards, and still sits on their right", () => {
+  it("comes before the page in the DOM and on its left, so Tab reaches it without the job cards", () => {
     renderPanel();
     const region = screen.getByRole("region", { name: "Filters" });
     const results = screen.getByText("Job list");
     expect(region.compareDocumentPosition(results) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // The slot around the panel is ordered after the results.
-    expect(region.parentElement).toHaveStyle({ order: "1" });
+    // The slot around the panel is the row's first box, and nothing reorders it.
+    const slot = region.parentElement!;
+    expect(slot.parentElement?.firstElementChild).toBe(slot);
+    expect(slot).not.toHaveStyle({ order: "1" });
   });
 
   it("counts the active values of each group and opens the groups that have any", () => {

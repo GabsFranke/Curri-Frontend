@@ -31,7 +31,7 @@ import { feedKey, useFeedFacets } from "../hooks/useJobsFeed";
 import ActionBar, { BOARD_BASE_CAP, cappedTotalLabel } from "./ActionBar";
 import JobDetailDrawer from "./JobDetailDrawer";
 import JobFilterBar from "./JobFilterBar";
-import JobFiltersPanel, { type FiltersReveal } from "./JobFiltersPanel";
+import type { FiltersReveal, JobFiltersProps } from "./JobFiltersPanel";
 import StackBatchLoader from "./StackBatchLoader";
 import StatusViewTabs, { statusViewTabId } from "./StatusViewTabs";
 
@@ -104,12 +104,13 @@ export interface JobsResultsProps {
   /** The drawer job's "Did you apply?" panel. */
   renderApplyPanel?: (item: FeedItem) => React.ReactNode;
   /**
-   * Places the two parts in the page: `list` (status tabs, filter bar,
-   * action bar, cards, credit line and pages, with the filters panel beside
-   * them) and `overlays` (the job drawer, which stays mounted wherever the
-   * list is not shown).
+   * Places the parts in the page: `list` (status tabs, filter bar, action
+   * bar, cards, credit line and pages), `overlays` (the job drawer, which
+   * stays mounted wherever the list is not shown) and `filters`, the props
+   * of the filters panel the page wraps itself in (`JobFiltersPanel`, on
+   * the page's left).
    */
-  children: (parts: { list: React.ReactNode; overlays: React.ReactNode }) => React.ReactNode;
+  children: (parts: { list: React.ReactNode; overlays: React.ReactNode; filters: JobFiltersProps }) => React.ReactNode;
 }
 
 /**
@@ -343,7 +344,7 @@ export default function JobsResults({
     );
   };
 
-  const column = (
+  const list = (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
       <StatusViewTabs
         view={state.view}
@@ -396,24 +397,20 @@ export default function JobsResults({
     </Box>
   );
 
-  // The results narrow beside the docked panel, which applies the filters as they change.
-  const list = (
-    <JobFiltersPanel
-      id={FILTERS_PANEL_ID}
-      open={filtersOpen}
-      onClose={() => setFiltersPanel({ open: false, reveal: null })}
-      onExited={() => setFiltersShown(false)}
-      filters={state.filters}
-      onFiltersChange={setFilters}
-      facets={facets}
-      total={feed.dataIsCurrent ? feed.total : null}
-      newestOf={board && baseCapped ? (board.baseTotal ?? BOARD_BASE_CAP) : undefined}
-      reveal={filtersPanel.reveal}
-      boardSearch={boardSearch}
-    >
-      {column}
-    </JobFiltersPanel>
-  );
+  // The page narrows beside the docked panel, which applies the filters as they change.
+  const filters: JobFiltersProps = {
+    id: FILTERS_PANEL_ID,
+    open: filtersOpen,
+    onClose: () => setFiltersPanel({ open: false, reveal: null }),
+    onExited: () => setFiltersShown(false),
+    filters: state.filters,
+    onFiltersChange: setFilters,
+    facets,
+    total: feed.dataIsCurrent ? feed.total : null,
+    newestOf: board && baseCapped ? (board.baseTotal ?? BOARD_BASE_CAP) : undefined,
+    reveal: filtersPanel.reveal,
+    boardSearch,
+  };
 
   const overlays = (
     <>
@@ -434,5 +431,5 @@ export default function JobsResults({
     </>
   );
 
-  return <>{children({ list, overlays })}</>;
+  return <>{children({ list, overlays, filters })}</>;
 }

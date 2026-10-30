@@ -51,16 +51,14 @@ import type { JobsSearch } from "../context/JobsDataContext";
 
 /** Delay between the last change in the panel and applying the filters: one list request per pause. */
 export const FILTER_APPLY_DEBOUNCE_MS = 300;
-/** Containers at least this wide dock the panel beside the results; narrower ones get it over them. */
-export const DOCKED_MIN_WIDTH = 1100;
+/** Pages at least this wide dock the panel on their left; narrower ones get it over their left side. */
+export const DOCKED_MIN_WIDTH = 960;
 /** How long a group heading stays marked after a toolbar chip opened the panel at it. */
 export const HIGHLIGHT_MS = 1400;
 
-const PANEL_WIDTH = 320;
-/** The space left of the panel: the gap to the docked results, room for the floating panel's shadow. */
-const PANEL_GAP = 24;
-/** The space kept above and below the sticky panel. */
-const PANEL_INSET = 16;
+const PANEL_WIDTH = 400;
+/** Room right of the floating panel for its shadow. */
+const SHADOW_ROOM = 24;
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 const DATE_WINDOWS: DatePosted[] = ["day", "3days", "week", "2weeks", "month"];
 const YEARS_OPTIONS = [0, 1, 2, 3, 4, 5, 7, 10];
@@ -84,7 +82,7 @@ export interface FiltersReveal {
 }
 
 export interface JobFiltersPanelProps {
-  /** The results column: it narrows beside the docked panel. */
+  /** The page: it narrows beside the docked panel. */
   children: React.ReactNode;
   open: boolean;
   onClose: () => void;
@@ -121,36 +119,40 @@ function useWidthAtLeast(ref: React.RefObject<HTMLElement | null>, min: number):
   return wide;
 }
 
+/** The props a page passes on to the panel: all of them but the page itself. */
+export type JobFiltersProps = Omit<JobFiltersPanelProps, "children">;
+
 interface StickyFrame {
   top: number;
-  maxHeight?: number;
+  height?: number;
 }
 
 /**
- * Where the sticky panel sits: 16px under the top of the box that scrolls
- * it, as tall as that box allows. The dashboard scrolls its page in a box;
- * the public board scrolls the window, under the public navbar.
+ * Where the sticky panel sits: at the top of the box that scrolls it, as
+ * tall as that box. The dashboard scrolls its page in a box; the public
+ * board scrolls the window, under the public navbar.
  */
 function measureStickyFrame(element: HTMLElement): StickyFrame {
   for (let node = element.parentElement; node && node !== document.body; node = node.parentElement) {
     const { overflowY } = window.getComputedStyle(node);
     if (overflowY === "auto" || overflowY === "scroll") {
-      const height = node.clientHeight - 2 * PANEL_INSET;
-      return { top: PANEL_INSET, maxHeight: height > 0 ? height : undefined };
+      return { top: 0, height: node.clientHeight > 0 ? node.clientHeight : undefined };
     }
   }
-  const top = NAV_HEIGHT + 1 + PANEL_INSET;
-  const height = window.innerHeight - top - PANEL_INSET;
-  return { top, maxHeight: height > 0 ? height : undefined };
+  const top = NAV_HEIGHT + 1;
+  const height = window.innerHeight - top;
+  return { top, height: height > 0 ? height : undefined };
 }
 
 /**
  * The filters side panel (E). It replaces the old filters dialog: one
- * column of the five filter groups, applied as they change.
+ * column of the five filter groups, applied as they change. It wraps the
+ * page and opens on its left, like a workspace's inspector.
  *
- * - In a container 1100px or wider it docks as a 320px sticky panel to the
- *   right of `children`, which narrow to make room.
- * - In a narrower one it floats over the results from the right.
+ * - On a page 960px or wider it docks as a 400px column, as tall as the
+ *   page's viewport and sticky, on the left of `children`, which narrow to
+ *   make room.
+ * - On a narrower one it floats over the page's left side.
  * - On a phone it is a full-height sheet with "Show N jobs".
  *
  * Opening and closing slide (the docked panel also widens its column), and
@@ -177,7 +179,7 @@ export default function JobFiltersPanel({ children, open, onClose, onExited, id,
   const mounted = side || present;
   /** The side panel is at its open position (one frame after it mounts, so the opening slides). */
   const [shown, setShown] = useState(side);
-  const [frame, setFrame] = useState<StickyFrame>({ top: PANEL_INSET });
+  const [frame, setFrame] = useState<StickyFrame>({ top: 0 });
   const onExitedRef = useRef(onExited);
   onExitedRef.current = onExited;
   /** The Filters button, found while it points at the open panel (it stops once the panel closes). */
@@ -222,29 +224,26 @@ export default function JobFiltersPanel({ children, open, onClose, onExited, id,
     return () => window.removeEventListener("resize", remeasure);
   }, [mounted]);
 
-  const slot = PANEL_WIDTH + PANEL_GAP;
+  const slot = docked ? PANEL_WIDTH : PANEL_WIDTH + SHADOW_ROOM;
   const motion = (properties: string[]) =>
     properties.map((property) => `${property} ${theme.tokens.motion.slow}ms ${theme.tokens.motion.easing}`).join(", ");
 
   return (
     <Box ref={rowRef} sx={{ display: "flex", alignItems: "flex-start", minWidth: 0 }}>
       {mounted && (
-        // The slot: docked, it widens and the results narrow; floating, it lies over their right side. It comes
-        // before the results in the DOM, so Tab reaches the panel without going through every job card, and
-        // `order` keeps it on their right.
+        // The slot: docked, it widens and the page narrows; floating, it lies over the page's left side. It comes
+        // before the page in the DOM, so Tab reaches the panel without going through every job card.
         <Box
           sx={{
-            order: 1,
             flex: "none",
             alignSelf: "stretch",
             display: "flex",
-            justifyContent: "flex-end",
             overflowX: "clip",
             pointerEvents: "none",
             position: "relative",
             zIndex: docked ? "auto" : theme.zIndex.appBar - 1,
             width: docked && !shown ? 0 : slot,
-            ml: docked ? 0 : `-${slot}px`,
+            mr: docked ? 0 : `-${slot}px`,
             transition: motion(["width"]),
             "@media (prefers-reduced-motion: reduce)": { transition: "none" },
           }}
@@ -265,17 +264,16 @@ export default function JobFiltersPanel({ children, open, onClose, onExited, id,
               alignSelf: "flex-start",
               flex: "none",
               width: PANEL_WIDTH,
-              maxHeight: frame.maxHeight,
+              height: frame.height,
               display: "flex",
               flexDirection: "column",
               bgcolor: "background.paper",
-              border: 1,
+              borderRight: 1,
               borderColor: "divider",
-              borderRadius: `${theme.tokens.radius.lg}px`,
-              boxShadow: docked ? theme.tokens.shadow.sm : theme.tokens.shadow.lg,
-              opacity: shown ? 1 : 0,
-              transform: shown ? "none" : `translateX(${docked ? PANEL_GAP : slot}px)`,
-              transition: motion(["transform", "opacity"]),
+              boxShadow: docked ? "none" : theme.tokens.shadow.lg,
+              // It slides in from the left edge (clipped by the slot), pushing the docked page along.
+              transform: shown ? "none" : `translateX(calc(-100% - ${slot - PANEL_WIDTH}px))`,
+              transition: motion(["transform"]),
               "@media (prefers-reduced-motion: reduce)": { transition: "none" },
             }}
           >
