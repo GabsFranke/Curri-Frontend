@@ -3,13 +3,10 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import { useBillingStore } from "@/store/billingStore";
-import DashboardNav from "../DashboardNav";
+import DashboardNav, { NAV_WIDTH } from "../DashboardNav";
 
 let mockPathname = "/dashboard/my-cvs";
 jest.mock("next/navigation", () => ({ usePathname: () => mockPathname }));
-jest.mock("@/components/common/ThemeSelector", () => function ThemeSelector() {
-  return <button type="button">Theme</button>;
-});
 jest.mock("@/components/common/UserProfileMenu", () => function UserProfileMenu({ menuPlacement }: { menuPlacement?: string }) {
   return <button type="button">{`Account ${menuPlacement}`}</button>;
 });
@@ -106,11 +103,29 @@ describe("DashboardNav", () => {
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
 
-  it("keeps the account avatar (its menu opening to the right) and the theme selector in the footer", () => {
+  it("keeps the account avatar (its menu opening to the right) after the credit in the footer, with no theme button", () => {
     renderNav();
     const account = screen.getByRole("button", { name: "Account right" });
-    const theme = screen.getByRole("button", { name: "Theme" });
 
-    expect(account.compareDocumentPosition(theme) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId("nav-credit").compareDocumentPosition(account) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /theme/i })).not.toBeInTheDocument();
+  });
+
+  it("is 72px wide", () => {
+    renderNav();
+
+    expect(NAV_WIDTH).toBe(72);
+    expect(getComputedStyle(screen.getByRole("navigation", { name: "Main" })).width).toBe("72px");
+  });
+
+  it("puts the active fill on the icon's tile, not on the whole button", () => {
+    mockPathname = "/dashboard/jobs-for-you";
+    renderNav();
+    const bg = (el: Element) => getComputedStyle(el).backgroundColor;
+    const jobs = screen.getByRole("link", { name: "Jobs" });
+    const cvs = screen.getByRole("link", { name: "CVs" });
+
+    expect(bg(jobs.querySelector(".nav-tile") as Element)).not.toBe(bg(cvs.querySelector(".nav-tile") as Element));
+    expect(bg(jobs)).toBe(bg(cvs));
   });
 });

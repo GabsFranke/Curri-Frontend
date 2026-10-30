@@ -1,8 +1,9 @@
 import React from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import { useBillingStore } from "@/store/billingStore";
+import { useUiStore } from "@/store/uiStore";
 import UserProfileMenu from "../UserProfileMenu";
 
 const mockPush = jest.fn();
@@ -26,11 +27,12 @@ beforeEach(() => {
   mockLoading = false;
   mockPush.mockClear();
   mockFetchBalance.mockClear();
+  useUiStore.setState({ theme: "github-dark" });
   useBillingStore.setState({ balanceCents: 482, fetchBalance: mockFetchBalance });
 });
 
 describe("UserProfileMenu", () => {
-  it("opens from the avatar on who is signed in, Settings, Billing with the balance, and Log out", () => {
+  it("opens from the avatar on who is signed in, Settings, Billing with the balance, Theme and Log out", () => {
     renderMenu();
 
     fireEvent.click(screen.getByRole("button", { name: "Account: Maya Patel" }));
@@ -41,11 +43,70 @@ describe("UserProfileMenu", () => {
     expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
       "Settings",
       "Billing$4.82",
+      "ThemeGitHub Dark",
       "Log out",
     ]);
     expect(within(menu).getByRole("menuitem", { name: "Settings" })).toHaveAttribute("href", "/dashboard/settings");
     expect(within(menu).getByRole("menuitem", { name: /Billing/ })).toHaveAttribute("href", "/dashboard/billing");
     expect(mockFetchBalance).toHaveBeenCalled();
+  });
+
+  it("lists the themes under a Back row when Theme is chosen, with the current one marked", () => {
+    renderMenu();
+    fireEvent.click(screen.getByRole("button", { name: "Account: Maya Patel" }));
+
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Theme/ }));
+
+    const menu = screen.getByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: "Back" })).toBeInTheDocument();
+    expect(within(menu).queryByRole("menuitem", { name: "Settings" })).not.toBeInTheDocument();
+    expect(within(menu).getByRole("menuitemradio", { name: "GitHub Dark" })).toHaveAttribute("aria-checked", "true");
+    expect(within(menu).getAllByRole("menuitemradio").filter((item) => item.getAttribute("aria-checked") === "true")).toHaveLength(1);
+    // Focus moves into the list, onto the current theme.
+    expect(within(menu).getByRole("menuitemradio", { name: "GitHub Dark" })).toHaveFocus();
+  });
+
+  it("sets the chosen theme through the store and keeps the list open", () => {
+    renderMenu();
+    fireEvent.click(screen.getByRole("button", { name: "Account: Maya Patel" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Theme/ }));
+    // The current theme's group is the one open; open every group to find a light one.
+    for (const heading of screen.getAllByRole("menuitem", { expanded: false })) fireEvent.click(heading);
+    const other = screen.getAllByRole("menuitemradio").find((item) => item.getAttribute("aria-checked") === "false") as HTMLElement;
+
+    fireEvent.click(other);
+
+    expect(useUiStore.getState().theme).not.toBe("github-dark");
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    expect(other).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("goes back to the account view with Back or Escape, and Escape there closes the menu", () => {
+    renderMenu();
+    fireEvent.click(screen.getByRole("button", { name: "Account: Maya Patel" }));
+
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Theme/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Back" }));
+    expect(screen.getByRole("menuitem", { name: "Settings" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /^Theme/ })).toHaveFocus();
+
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Theme/ }));
+    fireEvent.keyDown(screen.getByRole("menuitem", { name: "Back" }), { key: "Escape" });
+    expect(screen.getByRole("menuitem", { name: "Settings" })).toBeInTheDocument();
+
+    fireEvent.keyDown(screen.getByRole("menuitem", { name: "Settings" }), { key: "Escape" });
+    return waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+  });
+
+  it("has no Theme item when showTheme is off (the public pages)", () => {
+    renderMenu({ showTheme: false });
+    fireEvent.click(screen.getByRole("button", { name: "Account: Maya Patel" }));
+
+    expect(within(screen.getByRole("menu")).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      "Settings",
+      "Billing$4.82",
+      "Log out",
+    ]);
   });
 
   it("logs out from its last item", () => {

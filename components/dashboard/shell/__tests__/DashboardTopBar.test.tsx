@@ -15,9 +15,6 @@ jest.mock("@/lib/swrFetchers", () => ({
   fetcherCvs: jest.fn().mockResolvedValue([{ id: "cv-1", cv_name: "Frontend Developer" }]),
   swrFetcher: jest.fn().mockResolvedValue(undefined),
 }));
-jest.mock("@/components/common/ThemeSelector", () => function ThemeSelector() {
-  return <button type="button">Theme</button>;
-});
 jest.mock("@/components/common/UserProfileMenu", () => function UserProfileMenu() {
   return <button type="button">Account</button>;
 });
@@ -178,13 +175,13 @@ describe("DashboardTopBar", () => {
     expect(screen.queryByTestId("curri-run-status")).not.toBeInTheDocument();
   });
 
-  it("keeps only the spinner in the compact bar, with the theme and account menu", () => {
+  it("keeps only the spinner in the compact bar, with the account menu and no theme button", () => {
     renderBar(true);
     act(() => startRun());
 
     expect(screen.getByRole("progressbar", { hidden: true })).toBeInTheDocument();
     expect(screen.queryByText("Processing your request...")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Theme" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /theme/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Account" })).toBeInTheDocument();
   });
 });

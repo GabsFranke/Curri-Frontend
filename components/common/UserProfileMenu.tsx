@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useId, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useUser } from "@auth0/nextjs-auth0";
@@ -14,14 +14,18 @@ import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import Skeleton from "@mui/material/Skeleton";
 import Typography from "@mui/material/Typography";
-import type { PopoverOrigin } from "@mui/material/Popover";
+import type { PopoverActions, PopoverOrigin } from "@mui/material/Popover";
 import type { SxProps, Theme } from "@mui/material/styles";
 import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalanceWalletOutlined";
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import LogoutIcon from "@mui/icons-material/Logout";
+import PaletteOutlinedIcon from "@mui/icons-material/PaletteOutlined";
 import TuneIcon from "@mui/icons-material/Tune";
 import { SHELL_PATHS } from "@/components/dashboard/shell/shellRoutes";
 import { formatCredit } from "@/lib/formatters";
 import { useBillingStore } from "@/store/billingStore";
+import { useUiStore } from "@/store/uiStore";
+import { categoryOf, themeMenuItems, themeName, type ThemeCategory } from "./ThemeMenuItems";
 
 type MenuPlacement = "up" | "right" | "down";
 
@@ -31,6 +35,8 @@ interface UserProfileMenuProps {
   sx?: SxProps<Theme>;
   /** Where Login goes when signed out; the dashboard by default. */
   loginHref?: string;
+  /** Show the Theme item. Off on the public pages, which always use the default theme. */
+  showTheme?: boolean;
 }
 
 const ORIGINS: Record<MenuPlacement, { anchor: PopoverOrigin; transform: PopoverOrigin; gap: object }> = {
@@ -51,18 +57,27 @@ const itemSx = (theme: Theme) => ({
 
 /**
  * The account menu: who is signed in, Settings, Billing (with the credit
- * balance) and Log out. Its trigger is the avatar. Signed out, it is a Login button.
+ * balance), Theme (the menu turns into the list of themes, under a Back row)
+ * and Log out. Its trigger is the avatar. Signed out, it is a Login button.
  */
 export default function UserProfileMenu({
   menuPlacement = "down",
   sx,
   loginHref = "/auth/login?returnTo=/dashboard",
+  showTheme = true,
 }: UserProfileMenuProps) {
   const { user, isLoading } = useUser();
   const router = useRouter();
   const balanceCents = useBillingStore((state) => state.balanceCents);
   const fetchBalance = useBillingStore((state) => state.fetchBalance);
+  const currentTheme = useUiStore((state) => state.theme);
+  const setTheme = useUiStore((state) => state.setTheme);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [view, setView] = useState<"account" | "themes">("account");
+  const [expanded, setExpanded] = useState<ThemeCategory | null>(null);
+  // Set when Back returns to the account view, so focus lands on the Theme item it came from.
+  const [returned, setReturned] = useState(false);
+  const popover = useRef<PopoverActions>(null);
   const menuId = useId();
   const triggerId = useId();
   const open = Boolean(anchor);
@@ -71,6 +86,11 @@ export default function UserProfileMenu({
   useEffect(() => {
     if (open) fetchBalance();
   }, [open, fetchBalance]);
+
+  // The menu changes height between its views: keep it on screen.
+  useEffect(() => {
+    popover.current?.updatePosition();
+  }, [view, expanded]);
 
   if (isLoading) {
     return <Skeleton variant="circular" width={32} height={32} sx={sx} />;
@@ -88,6 +108,14 @@ export default function UserProfileMenu({
   const name = (user.name && !user.name.includes("@") ? user.name : user.nickname) || user.email || "Your account";
   const email = user.email && user.email !== name ? user.email : null;
   const close = () => setAnchor(null);
+  const showThemes = () => {
+    setExpanded(categoryOf(currentTheme));
+    setView("themes");
+  };
+  const showAccount = () => {
+    setReturned(true);
+    setView("account");
+  };
   const { anchor: anchorOrigin, transform: transformOrigin, gap } = ORIGINS[menuPlacement];
 
   const avatar = (size: number) => (
@@ -100,7 +128,11 @@ export default function UserProfileMenu({
     <>
       <ButtonBase
         id={triggerId}
-        onClick={(event) => setAnchor(event.currentTarget)}
+        onClick={(event) => {
+          setView("account");
+          setReturned(false);
+          setAnchor(event.currentTarget);
+        }}
         aria-label={`Account: ${name}`}
         aria-haspopup="menu"
         aria-controls={open ? menuId : undefined}
@@ -121,7 +153,9 @@ export default function UserProfileMenu({
         id={menuId}
         anchorEl={anchor}
         open={open}
-        onClose={close}
+        // Escape in the theme list goes back to the account view; anywhere else it closes the menu.
+        onClose={(_event, reason) => (view === "themes" && reason === "escapeKeyDown" ? showAccount() : close())}
+        action={popover}
         anchorOrigin={anchorOrigin}
         transformOrigin={transformOrigin}
         slotProps={{
@@ -140,54 +174,86 @@ export default function UserProfileMenu({
           },
         }}
       >
-        {/* Who is signed in: not an item, so the arrow keys skip it. */}
-        <Box component="li" role="none" sx={{ display: "flex", alignItems: "center", gap: 1.25, px: 2, pt: 0.75, pb: 1.25 }}>
-          {avatar(32)}
-          <Box sx={{ minWidth: 0 }}>
-            <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>
-              {name}
-            </Typography>
-            {email && (
-              <Typography variant="caption" component="div" noWrap sx={{ color: "text.secondary" }}>
-                {email}
-              </Typography>
-            )}
-          </Box>
-        </Box>
-        <Divider sx={{ my: 0.75 }} />
-        <MenuItem component={Link} href={SHELL_PATHS.settings} onClick={close} sx={itemSx}>
-          <ListItemIcon>
-            <TuneIcon fontSize="small" />
-          </ListItemIcon>
-          Settings
-        </MenuItem>
-        <MenuItem component={Link} href={SHELL_PATHS.billing} onClick={close} sx={itemSx}>
-          <ListItemIcon>
-            <AccountBalanceWalletOutlinedIcon fontSize="small" />
-          </ListItemIcon>
-          Billing
-          {balanceCents !== null && (
-            <Box
-              component="span"
-              sx={(theme) => ({ ml: "auto", pl: 2, fontFamily: theme.tokens.font.mono, typography: "caption", color: "text.secondary" })}
-            >
-              {formatCredit(balanceCents)}
-            </Box>
-          )}
-        </MenuItem>
-        <Divider sx={{ my: 0.75 }} />
-        <MenuItem
-          onClick={() => {
-            close();
-            router.push("/auth/logout");
-          }}
-          sx={itemSx}
-        >
-          <ListItemIcon>
-            <LogoutIcon fontSize="small" />
-          </ListItemIcon>
-          Log out
-        </MenuItem>
+        {view === "themes"
+          ? [
+              <MenuItem key="back" onClick={showAccount} sx={itemSx}>
+                <ListItemIcon>
+                  <ArrowBackIcon fontSize="small" />
+                </ListItemIcon>
+                Back
+              </MenuItem>,
+              <Divider key="back-divider" sx={{ my: 0.75 }} />,
+              ...themeMenuItems({
+                currentTheme,
+                expanded,
+                onToggle: (category) => setExpanded((prev) => (prev === category ? null : category)),
+                onSelect: setTheme,
+              }),
+            ]
+          : [
+              // Who is signed in: not an item, so the arrow keys skip it.
+              <Box key="who" component="li" role="none" sx={{ display: "flex", alignItems: "center", gap: 1.25, px: 2, pt: 0.75, pb: 1.25 }}>
+                {avatar(32)}
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>
+                    {name}
+                  </Typography>
+                  {email && (
+                    <Typography variant="caption" component="div" noWrap sx={{ color: "text.secondary" }}>
+                      {email}
+                    </Typography>
+                  )}
+                </Box>
+              </Box>,
+              <Divider key="who-divider" sx={{ my: 0.75 }} />,
+              <MenuItem key="settings" component={Link} href={SHELL_PATHS.settings} onClick={close} sx={itemSx}>
+                <ListItemIcon>
+                  <TuneIcon fontSize="small" />
+                </ListItemIcon>
+                Settings
+              </MenuItem>,
+              <MenuItem key="billing" component={Link} href={SHELL_PATHS.billing} onClick={close} sx={itemSx}>
+                <ListItemIcon>
+                  <AccountBalanceWalletOutlinedIcon fontSize="small" />
+                </ListItemIcon>
+                Billing
+                {balanceCents !== null && (
+                  <Box
+                    component="span"
+                    sx={(theme) => ({ ml: "auto", pl: 2, fontFamily: theme.tokens.font.mono, typography: "caption", color: "text.secondary" })}
+                  >
+                    {formatCredit(balanceCents)}
+                  </Box>
+                )}
+              </MenuItem>,
+              ...(showTheme
+                ? [
+                    <MenuItem key="theme" onClick={showThemes} autoFocus={returned} aria-haspopup="menu" sx={itemSx}>
+                      <ListItemIcon>
+                        <PaletteOutlinedIcon fontSize="small" />
+                      </ListItemIcon>
+                      Theme
+                      <Box component="span" sx={{ ml: "auto", pl: 2, typography: "caption", color: "text.secondary" }}>
+                        {themeName(currentTheme)}
+                      </Box>
+                    </MenuItem>,
+                  ]
+                : []),
+              <Divider key="out-divider" sx={{ my: 0.75 }} />,
+              <MenuItem
+                key="logout"
+                onClick={() => {
+                  close();
+                  router.push("/auth/logout");
+                }}
+                sx={itemSx}
+              >
+                <ListItemIcon>
+                  <LogoutIcon fontSize="small" />
+                </ListItemIcon>
+                Log out
+              </MenuItem>,
+            ]}
       </Menu>
     </>
   );

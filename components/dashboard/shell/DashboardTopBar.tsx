@@ -11,7 +11,6 @@ import ChatBubbleOutlineRounded from "@mui/icons-material/ChatBubbleOutlineRound
 import ChatBubbleRounded from "@mui/icons-material/ChatBubbleRounded";
 import Typography from "@mui/material/Typography";
 
-import ThemeSelector from "@/components/common/ThemeSelector";
 import UserProfileMenu from "@/components/common/UserProfileMenu";
 import type { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
 import { CV_LIST_KEY } from "@/hooks/useCvList";
@@ -191,7 +190,7 @@ function ChatToggle({ compact }: { compact: boolean }) {
 
 /**
  * The main column's top bar: breadcrumbs and the chat toggle. `compact` is
- * the phone version, with the logo, the theme and the account menu.
+ * the phone version, with the logo and the account menu.
  */
 export default function DashboardTopBar({ compact = false }: { compact?: boolean }) {
   const crumbs = useCrumbs();
@@ -220,10 +219,7 @@ export default function DashboardTopBar({ compact = false }: { compact?: boolean
       <Breadcrumbs crumbs={crumbs} />
       <ChatToggle compact={compact} />
       {compact && (
-        <>
-          <ThemeSelector sx={{ minWidth: 32, minHeight: 32, width: 32, height: 32, p: 0.25 }} />
-          <UserProfileMenu />
-        </>
+        <UserProfileMenu />
       )}
     </Box>
   );

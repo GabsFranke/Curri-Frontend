@@ -152,6 +152,15 @@ describe("Navbar: signed in", () => {
     expect(screen.queryByRole("link", { name: "Start free" })).not.toBeInTheDocument();
   });
 
+  it("keeps the Theme item out of the account menu: public pages always use the default theme", () => {
+    mockUseUser.mockReturnValue(MEMBER);
+
+    render(app());
+    fireEvent.click(screen.getByRole("button", { name: "Account: Ada" }));
+
+    expect(within(screen.getByRole("menu")).queryByRole("menuitem", { name: /theme/i })).not.toBeInTheDocument();
+  });
+
   it("shows neither Log in nor the dashboard while the session loads", () => {
     mockUseUser.mockReturnValue(LOADING);
 

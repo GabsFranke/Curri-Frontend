@@ -6,7 +6,6 @@ import MobileBottomNav from "../MobileBottomNav";
 
 let mockPathname = "/dashboard/applications";
 jest.mock("next/navigation", () => ({ usePathname: () => mockPathname }));
-jest.mock("@/components/common/ThemeSelector", () => () => null);
 jest.mock("@/components/common/UserProfileMenu", () => () => null);
 
 const renderNav = () =>

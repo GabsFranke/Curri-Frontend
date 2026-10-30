@@ -4,12 +4,11 @@ import React, { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Box from "@mui/material/Box";
-import ButtonBase from "@mui/material/ButtonBase";
 import Divider from "@mui/material/Divider";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import type { SvgIconComponent } from "@mui/icons-material";
-import { alpha, type Theme } from "@mui/material/styles";
+import type { Theme } from "@mui/material/styles";
 import AddIcon from "@mui/icons-material/Add";
 import WorkOutlineIcon from "@mui/icons-material/WorkOutline";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
@@ -19,7 +18,6 @@ import DashboardOutlinedIcon from "@mui/icons-material/DashboardOutlined";
 import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalanceWalletOutlined";
 import TuneIcon from "@mui/icons-material/Tune";
 
-import ThemeSelector from "@/components/common/ThemeSelector";
 import UserProfileMenu from "@/components/common/UserProfileMenu";
 import { useBillingStore } from "@/store/billingStore";
 import { NEW_CV_PATH } from "@/components/dashboard/cv-management/cvRoutes";
@@ -27,8 +25,8 @@ import CurriMark from "./CurriMark";
 import { formatCredit, formatCreditCompact } from "@/lib/formatters";
 import { SECTION_LABELS, SHELL_PATHS, getShellRoute, type ShellSection } from "./shellRoutes";
 
-/** The nav's width: the longest label ("Applications") fits with room to spare. */
-export const NAV_WIDTH = 92;
+/** The nav's width: the longest label ("Applications") fits with a few pixels each side. */
+export const NAV_WIDTH = 72;
 
 export const NAV_ICONS: Record<ShellSection, SvgIconComponent> = {
   jobs: WorkOutlineIcon,
@@ -42,25 +40,41 @@ export const NAV_ICONS: Record<ShellSection, SvgIconComponent> = {
 
 const MAIN_SECTIONS: ShellSection[] = ["jobs", "cvs", "applications", "profile"];
 
-/** A nav button: its icon over a short label, centred. */
+/** A nav button: its icon in a tile over a short label, centred. Only the tile takes the active and hover fills. */
 const itemSx = (theme: Theme) => ({
   display: "flex",
   flexDirection: "column",
   alignItems: "center",
   justifyContent: "center",
-  gap: 0.5,
-  px: 0.25,
-  py: 1,
+  gap: 0.25,
+  py: 0.5,
   borderRadius: `${theme.tokens.radius.md}px`,
   color: "text.secondary",
   textDecoration: "none",
   whiteSpace: "nowrap",
-  transition: `background-color ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
-  "&:hover": { bgcolor: "background.alternate", color: "text.primary" },
+  "&:hover": { color: "text.primary" },
+  "&:hover .nav-tile": { bgcolor: "background.alternate" },
   "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
 });
 
-const labelSx = { fontWeight: 500, lineHeight: 1.2 };
+/** The icon's tile: 40 by 32, the shape the active item's fill takes. */
+const tileSx = (theme: Theme) => ({
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  width: 40,
+  height: 32,
+  borderRadius: `${theme.tokens.radius.md}px`,
+  transition: `background-color ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
+});
+
+function NavLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <Typography variant="navLabel" component="span">
+      {children}
+    </Typography>
+  );
+}
 
 function NavItem({ section, active }: { section: ShellSection; active: boolean }) {
   const Icon = NAV_ICONS[section];
@@ -71,17 +85,19 @@ function NavItem({ section, active }: { section: ShellSection; active: boolean }
       aria-current={active ? "page" : undefined}
       sx={(theme) => ({
         ...itemSx(theme),
-        ...(active && {
-          bgcolor: "primary.soft",
-          color: "text.primary",
-          "& .MuiSvgIcon-root": { color: "primary.text" },
-        }),
+        ...(active && { color: "text.primary", "&:hover .nav-tile": { bgcolor: "primary.soft" } }),
       })}
     >
-      <Icon />
-      <Typography variant="caption" component="span" sx={labelSx}>
-        {SECTION_LABELS[section]}
-      </Typography>
+      <Box
+        className="nav-tile"
+        sx={(theme) => ({
+          ...tileSx(theme),
+          ...(active && { bgcolor: "primary.soft", color: "primary.text" }),
+        })}
+      >
+        <Icon fontSize="small" />
+      </Box>
+      <NavLabel>{SECTION_LABELS[section]}</NavLabel>
     </Box>
   );
 }
@@ -104,6 +120,7 @@ function CreditBalance() {
         data-testid="nav-credit"
         sx={(theme) => ({
           ...itemSx(theme),
+          py: 0.75,
           border: 1,
           borderColor: "divider",
           bgcolor: "background.paper",
@@ -111,15 +128,13 @@ function CreditBalance() {
       >
         <Typography
           component="b"
-          variant="body2"
+          variant="caption"
           sx={(theme) => ({ fontFamily: theme.tokens.font.mono, fontWeight: 500, color: "text.primary" })}
         >
           {/* The rail is too narrow for every amount: a short one here, the full one in the tooltip. */}
           {balanceCents === null ? amount : formatCreditCompact(balanceCents)}
         </Typography>
-        <Typography variant="caption" component="span" sx={labelSx}>
-          Credit
-        </Typography>
+        <NavLabel>Credit</NavLabel>
       </Box>
     </Tooltip>
   );
@@ -127,8 +142,8 @@ function CreditBalance() {
 
 /**
  * The dashboard's main nav, one narrow rail: logo, New CV, the sections and
- * Templates as buttons (icon over label), and a footer with the credit, the
- * account menu (Settings, Billing, Log out) and the theme.
+ * Templates as buttons (icon over label), and a footer with the credit and the
+ * account menu (Settings, Billing, Theme, Log out).
  */
 export default function DashboardNav() {
   const pathname = usePathname() ?? "";
@@ -167,24 +182,24 @@ export default function DashboardNav() {
         <CurriMark />
       </Box>
 
-      <ButtonBase
-        component={Link}
-        href={NEW_CV_PATH}
-        sx={(theme) => ({
-          ...itemSx(theme),
-          mb: 1.25,
-          border: 1,
-          borderColor: "primary.line",
-          bgcolor: "primary.soft",
-          color: "primary.text",
-          "&:hover": { bgcolor: alpha(theme.palette.primary.main, 0.22) },
-        })}
-      >
-        <AddIcon />
-        <Typography variant="caption" component="span" sx={{ ...labelSx, fontWeight: 600 }}>
-          New CV
-        </Typography>
-      </ButtonBase>
+      <Box component={Link} href={NEW_CV_PATH} sx={(theme) => ({ ...itemSx(theme), mb: 1.25, color: "text.primary" })}>
+        <Box
+          sx={(theme) => ({
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            width: 40,
+            height: 40,
+            borderRadius: "50%",
+            bgcolor: "primary.main",
+            color: "primary.contrastText",
+            transition: `background-color ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
+          })}
+        >
+          <AddIcon />
+        </Box>
+        <NavLabel>New CV</NavLabel>
+      </Box>
 
       {MAIN_SECTIONS.map(item)}
       <Divider sx={{ my: 1, mx: 0.75 }} />
@@ -192,9 +207,8 @@ export default function DashboardNav() {
 
       <Box sx={{ mt: "auto", pt: 1, display: "flex", flexDirection: "column", alignItems: "stretch", gap: 1 }}>
         <CreditBalance />
-        <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 1 }}>
+        <Box sx={{ display: "flex", justifyContent: "center" }}>
           <UserProfileMenu menuPlacement="right" />
-          <ThemeSelector sx={{ minWidth: 36, minHeight: 36 }} />
         </Box>
       </Box>
     </Box>

@@ -34,11 +34,14 @@ declare module "@mui/material/styles" {
     eyebrow: React.CSSProperties;
     /** The letter in a company's tile. */
     monogram: React.CSSProperties;
+    /** The label under an icon in the nav rail. */
+    navLabel: React.CSSProperties;
   }
 
   interface TypographyVariantsOptions {
     eyebrow?: React.CSSProperties;
     monogram?: React.CSSProperties;
+    navLabel?: React.CSSProperties;
   }
 
   interface ThemeOptions {
@@ -50,5 +53,6 @@ declare module "@mui/material/Typography" {
   interface TypographyPropsVariantOverrides {
     eyebrow: true;
     monogram: true;
+    navLabel: true;
   }
 }

@@ -178,6 +178,12 @@ const getDesignTokens = (variant: ThemeVariant) => {
         lineHeight: 1.2,
         textTransform: "uppercase" as const,
       },
+      // The label under an icon in the nav rail: "Applications" fits 72px.
+      navLabel: {
+        fontSize: "0.656rem",
+        fontWeight: 500,
+        lineHeight: 1.2,
+      },
       // The letter in a company's tile.
       monogram: {
         fontFamily: tokens.font.display,
