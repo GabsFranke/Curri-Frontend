@@ -263,6 +263,15 @@ describe("SkillsSection", () => {
     await waitFor(() => expect(store.rejectDraft).toHaveBeenCalledWith("d-go"));
   });
 
+  it("marks each suggestion as a focusable target for the section's suggestions chip, in the order shown", () => {
+    renderSkills(ACTIVE, DRAFTS);
+
+    const targets = Array.from(document.querySelectorAll<HTMLElement>("[data-suggested]"));
+    expect(targets.map((target) => target.getAttribute("aria-label"))).toEqual(["Suggestion for React", "Suggestion for Go"]);
+    targets[0].focus();
+    expect(targets[0]).toHaveFocus();
+  });
+
   it("accepts all suggestions once even when clicked twice, and reports a partial failure", async () => {
     let finish: (value: Awaited<ReturnType<typeof versionApi.bulkPromoteDrafts>>) => void = () => undefined;
     mockedApi.bulkPromoteDrafts.mockReturnValue(new Promise((resolve) => (finish = resolve)));

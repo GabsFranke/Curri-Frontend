@@ -322,11 +322,13 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
       ref={rootRef}
       component="article"
       aria-label={label}
-      // Focus lands here when the entry before it is deleted.
+      // Focus lands here when the entry before it is deleted, or when the section's suggestions chip shows its first one.
       tabIndex={-1}
+      data-suggested={readOnly ? "" : undefined}
       sx={(theme) => ({
         // Holds the empty fields that are only visually hidden.
         position: "relative",
+        scrollMarginTop: 16,
         display: "flex",
         flexDirection: "column",
         gap: 1,

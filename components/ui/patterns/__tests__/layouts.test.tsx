@@ -224,6 +224,40 @@ describe("DocumentLayout", () => {
     expect(screen.getByRole("link", { name: /Experience/ })).toHaveTextContent("2");
   });
 
+  it("marks a section with suggestions pending by a dot and their count, and nothing at 0", () => {
+    renderUi(
+      <DocumentLayout
+        outline={[
+          { id: "experience", label: "Experience", count: 5, pending: 3 },
+          { id: "education", label: "Education", count: 1, pending: 1 },
+          { id: "skills", label: "Skills", count: 2, pending: 0 },
+          { id: "about", label: "About" },
+        ]}
+      >
+        <section id="experience">Experience</section>
+      </DocumentLayout>
+    );
+
+    const marker = screen.getByRole("img", { name: "3 suggestions" });
+    expect(marker).toHaveTextContent("3");
+    expect(screen.getByRole("link", { name: /Experience/ })).toContainElement(marker);
+    // The entry count stays.
+    expect(screen.getByRole("link", { name: /Experience/ })).toHaveTextContent("Experience35");
+    expect(screen.getByRole("img", { name: "1 suggestion" })).toHaveTextContent("1");
+    expect(screen.getAllByRole("img")).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "Skills 2" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "About" })).toBeInTheDocument();
+
+    // The select names them too, with the count in brackets; a section with none reads as before.
+    const select = screen.getByRole("combobox", { name: "Outline", hidden: true });
+    expect(Array.from((select as HTMLSelectElement).options).map((option) => option.textContent)).toEqual([
+      "Experience (5) · 3 suggestions",
+      "Education (1) · 1 suggestion",
+      "Skills (2)",
+      "About",
+    ]);
+  });
+
   it("puts the header and the outline and document grid in one wrapper, so the header ends where the document does", () => {
     renderUi(
       <DocumentLayout header={<h1>Profile</h1>} outline={[{ id: "experience", label: "Experience" }]}>

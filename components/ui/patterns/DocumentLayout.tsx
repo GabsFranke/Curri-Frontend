@@ -11,6 +11,8 @@ export interface DocumentOutlineItem {
   id: string;
   label: string;
   count?: number;
+  /** How many of Curri's suggestions wait in the section: shown as a dot and the number beside the label. */
+  pending?: number;
 }
 
 export interface DocumentLayoutProps {
@@ -47,6 +49,8 @@ const flash = keyframes`
     box-shadow: ${FLASH_SHADOW};
   }
 `;
+
+const suggestions = (pending: number) => `${pending} ${pending === 1 ? "suggestion" : "suggestions"}`;
 
 const prefersReducedMotion = () =>
   typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -132,7 +136,8 @@ function useCurrentSection(ids: string[]) {
 /**
  * A long page read and edited in place (the profile): a sticky outline on the
  * left and one document column up to 820px. The outline marks the section in
- * view. Following a link (or choosing in the select) scrolls smoothly to the
+ * view, and a section with suggestions pending (`pending`) with a dot and their
+ * count. Following a link (or choosing in the select) scrolls smoothly to the
  * section and focuses it, the link stays marked while the page scrolls there,
  * and the section's heading row lights briefly once the scroll ends. Below 1000px of container width the
  * outline becomes a select above the document, which takes the full width.
@@ -254,6 +259,26 @@ export default function DocumentLayout({ header, outline, children }: DocumentLa
                   })}
                 >
                   {item.label}
+                  {item.pending !== undefined && item.pending > 0 && (
+                    <Box
+                      component="span"
+                      role="img"
+                      aria-label={suggestions(item.pending)}
+                      sx={(theme) => ({
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 0.5,
+                        // Beside the label, whatever follows (the entry count) stays at the right.
+                        mr: "auto",
+                        typography: "caption",
+                        fontFamily: theme.tokens.font.mono,
+                        color: theme.palette.primary.text,
+                      })}
+                    >
+                      <Box component="span" sx={{ width: 6, height: 6, borderRadius: "50%", bgcolor: "primary.main" }} />
+                      {item.pending}
+                    </Box>
+                  )}
                   {item.count !== undefined && (
                     <Box component="span" sx={(theme) => ({ typography: "caption", fontFamily: theme.tokens.font.mono })}>
                       {item.count}
@@ -280,7 +305,7 @@ export default function DocumentLayout({ header, outline, children }: DocumentLa
               >
                 {outline.map((item) => (
                   <option key={item.id} value={item.id}>
-                    {item.count !== undefined ? `${item.label} (${item.count})` : item.label}
+                    {`${item.label}${item.count !== undefined ? ` (${item.count})` : ""}${item.pending ? ` · ${suggestions(item.pending)}` : ""}`}
                   </option>
                 ))}
               </TextField>

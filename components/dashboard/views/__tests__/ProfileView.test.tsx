@@ -19,11 +19,23 @@ jest.mock("@/components/dashboard/profile/document/GapsPanel", () => ({
   __esModule: true,
   default: ({ id, error }: { id: string; error?: Error }) => <section id={id} aria-label="Gaps">{error?.message}</section>,
 }));
-// Each section stands in with its id and reports two entries.
+// The real layout, with the outline it was given kept for the test to read.
+let mockOutline: Array<{ id: string; pending?: number }> = [];
+jest.mock("@/components/ui/patterns/DocumentLayout", () => {
+  const Actual = jest.requireActual("@/components/ui/patterns/DocumentLayout").default;
+  return {
+    __esModule: true,
+    default: (props: { outline: Array<{ id: string; pending?: number }> }) => {
+      mockOutline = props.outline;
+      return <Actual {...props} />;
+    },
+  };
+});
+// Each section stands in with its id and reports two entries, three suggestions pending in Experience.
 jest.mock("@/components/dashboard/profile/document/ProfileSection", () => ({
   __esModule: true,
-  default: function MockSection({ id, onCount }: { id: string; onCount?: (count: number) => void }) {
-    useEffect(() => onCount?.(2), [onCount]);
+  default: function MockSection({ id, onCount }: { id: string; onCount?: (count: number, pending: number) => void }) {
+    useEffect(() => onCount?.(2, id === "profile-experience" ? 3 : 0), [id, onCount]);
     return <section id={id} aria-label={id} />;
   },
 }));
@@ -50,7 +62,7 @@ describe("ProfileView", () => {
     const links = outline.getAllByRole("link").map((link) => [link.getAttribute("href"), link.textContent]);
     expect(links).toEqual([
       ["#profile-about", "About"],
-      ["#profile-experience", "Experience2"],
+      ["#profile-experience", "Experience32"],
       ["#profile-education", "Education2"],
       ["#profile-skills-summary", "Skills Summary2"],
       ["#profile-skills", "Skills2"],
@@ -62,6 +74,18 @@ describe("ProfileView", () => {
     ]);
     // About's facts table holds the details: there is no Details section any more.
     expect(screen.queryByRole("region", { name: "Details" })).not.toBeInTheDocument();
+  });
+
+  it("gives the outline each section's pending suggestion count", () => {
+    renderView();
+
+    const pending = Object.fromEntries(mockOutline.map((item) => [item.id, item.pending]));
+    expect(pending["profile-experience"]).toBe(3);
+    expect(pending["profile-education"]).toBe(0);
+    expect(pending["profile-about"]).toBe(0);
+    // Rendered as a dot and the number next to the label, before the entry count.
+    expect(screen.getByRole("img", { name: "3 suggestions" })).toBeInTheDocument();
+    expect(screen.getAllByRole("img")).toHaveLength(1);
   });
 
   it("adds the gaps panel and its outline link when saved jobs ask for something missing", () => {
