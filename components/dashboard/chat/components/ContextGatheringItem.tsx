@@ -44,7 +44,6 @@ export function ContextGatheringItem({ item }: ContextGatheringItemProps) {
         <Typography
           variant="body2"
           sx={{
-            fontSize: '0.8125rem',
             color: theme.palette.text.primary,
             fontWeight: 500,
             flex: 1,

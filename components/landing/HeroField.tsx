@@ -1,0 +1,124 @@
+"use client";
+
+import { Component, useCallback, useEffect, useState, type ComponentType, type ReactNode, type RefObject } from "react";
+import Box from "@mui/material/Box";
+import { alpha } from "@mui/material/styles";
+import type { HeroFieldCanvasProps } from "./HeroFieldCanvas";
+import { buildFieldPointsAsync, fieldPlan, fieldSource, type FieldPoints } from "./fieldPoints";
+import { REDUCED_MOTION_QUERY, usePrefersReducedMotion } from "./motion";
+
+/** True when the browser can create a WebGL context (never in jsdom, which has no WebGLRenderingContext). */
+function supportsWebGL(): boolean {
+  if (typeof window === "undefined" || typeof window.WebGLRenderingContext === "undefined") return false;
+  try {
+    const canvas = document.createElement("canvas");
+    const gl = canvas.getContext("webgl2") ?? canvas.getContext("webgl");
+    // Release the probe's context at once: a page may hold only a few live ones.
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return Boolean(gl);
+  } catch {
+    return false;
+  }
+}
+
+/** Shows the static fallback if the WebGL canvas throws after loading (a refused context). */
+class FieldBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+function StaticField() {
+  return (
+    <Box
+      data-testid="hero-field-fallback"
+      sx={(theme) => ({
+        position: "absolute",
+        inset: 0,
+        backgroundImage: `radial-gradient(${alpha(theme.palette.text.secondary, 0.28)} 1px, transparent 1.6px)`,
+        backgroundSize: "18px 18px",
+        maskImage: `radial-gradient(ellipse 70% 60% at 65% 55%, ${theme.palette.common.black}, transparent 75%)`,
+      })}
+    />
+  );
+}
+
+export interface HeroFieldProps {
+  /**
+   * Open jobs on the board: one point each (a quarter on phones) up to the
+   * cap, past which each point stands for more; the prototype's 368,000 when
+   * missing. In development `NEXT_PUBLIC_DEV_FIELD_JOBS` replaces it (see `fieldSource`).
+   */
+  jobs: number | null;
+  /** Open jobs per day of age (60 counts), where new points start. */
+  ageHistogram?: number[];
+  /** The pointer over the hero, for the camera's parallax. */
+  pointer: RefObject<{ x: number; y: number }>;
+}
+
+/**
+ * The WebGL field behind the hero, client only. The canvas module (and
+ * three.js with it) is imported, and the points built in chunks, only after
+ * a WebGL check passes and only without reduced motion. With reduced motion,
+ * without WebGL or after the context is lost, a quiet dotted gradient shows
+ * instead; turning reduced motion off loads (or brings back) the moving field.
+ */
+export default function HeroField({ jobs, ageHistogram, pointer }: HeroFieldProps) {
+  const still = usePrefersReducedMotion();
+  const [field, setField] = useState<{ Canvas: ComponentType<HeroFieldCanvasProps>; points: FieldPoints; weight: number } | null>(null);
+  const [failed, setFailed] = useState(false);
+  // The static field takes over, and the points (megabytes of arrays) are let go.
+  const handleContextLost = useCallback(() => {
+    setFailed(true);
+    setField(null);
+  }, []);
+
+  useEffect(() => {
+    // While hydrating, `still` is still the server's false: ask the browser too, so reduced motion never loads three.js.
+    if (still || failed || field || window.matchMedia?.(REDUCED_MOTION_QUERY).matches) return;
+    if (!supportsWebGL()) {
+      setFailed(true);
+      return;
+    }
+    const build = new AbortController();
+    const source = fieldSource(jobs, ageHistogram);
+    const plan = fieldPlan(source.jobs, window.innerWidth);
+    Promise.all([import("./HeroFieldCanvas"), buildFieldPointsAsync(plan.points, source.ageHistogram, build.signal)]).then(
+      ([module, points]) => {
+        if (!build.signal.aborted) setField({ Canvas: module.default, points, weight: plan.weight });
+      },
+      () => {
+        if (!build.signal.aborted) setFailed(true);
+      }
+    );
+    // Stops the chunked build too, not only its result.
+    return () => build.abort();
+  }, [still, failed, field, jobs, ageHistogram]);
+
+  return (
+    <Box
+      aria-hidden
+      sx={(theme) => {
+        const opaque = theme.palette.common.black;
+        const mask = `linear-gradient(to bottom, transparent 0%, ${opaque} 30%, ${opaque} 72%, transparent 100%)`;
+        return { position: "absolute", inset: 0, zIndex: -1, pointerEvents: "none", maskImage: mask, WebkitMaskImage: mask };
+      }}
+    >
+      {still || failed ? (
+        <StaticField />
+      ) : (
+        field && (
+          <FieldBoundary fallback={<StaticField />}>
+            <field.Canvas points={field.points} weight={field.weight} pointer={pointer} onContextLost={handleContextLost} />
+          </FieldBoundary>
+        )
+      )}
+    </Box>
+  );
+}

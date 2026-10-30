@@ -1,5 +1,7 @@
 import React from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import type { ApplicationStage, ApplicationStatus } from "../../cv-management/types";
 import JobSearchSummary, {
   SUMMARY_CHART_HEIGHT,
@@ -7,6 +9,14 @@ import JobSearchSummary, {
   SUMMARY_COLLAPSED_KEY,
   type JobSearchSummaryProps,
 } from "../summary/JobSearchSummary";
+
+/** The app theme (its tokens) around every render, as in the app. */
+const appTheme = createAppTheme();
+const ThemeWrapper = ({ children }: { children: React.ReactNode }) => (
+  <ThemeProvider theme={appTheme}>{children}</ThemeProvider>
+);
+const render = (ui: React.ReactElement, options?: Parameters<typeof rtlRender>[1]) =>
+  rtlRender(ui, { wrapper: ThemeWrapper, ...options });
 
 const many = (n: number, status: ApplicationStatus, stage: ApplicationStage = "APPLIED") =>
   Array.from({ length: n }, () => ({ status, stage }));
@@ -27,7 +37,6 @@ const renderSummary = (props: Partial<JobSearchSummaryProps> = {}) => {
     applications: APPLICATIONS,
     selectedNodeId: null,
     onSelectNode: jest.fn(),
-    caption: "All your applications",
     ...props,
   };
   return { ...allProps, ...render(<JobSearchSummary {...allProps} />) };
@@ -46,11 +55,52 @@ afterEach(() => {
 });
 
 describe("JobSearchSummary", () => {
-  it("titles the card and says what is in it", () => {
-    renderSummary({ caption: "Applications sent with Main CV" });
+  it("titles the panel and says what is in it only while a filter narrows it", () => {
+    const { rerender } = renderSummary();
+    const panel = screen.getByRole("region", { name: "Job search summary" });
 
     expect(screen.getByRole("heading", { level: 2, name: "Job search summary" })).toBeInTheDocument();
+    expect(panel).not.toHaveTextContent("Applications sent with");
+
+    rerender(
+      <JobSearchSummary
+        applications={APPLICATIONS}
+        selectedNodeId={null}
+        onSelectNode={jest.fn()}
+        caption="Applications sent with Main CV"
+      />
+    );
     expect(screen.getByText("Applications sent with Main CV")).toBeInTheDocument();
+  });
+
+  it("draws 8px bars, translucent links in their outcome's colour, and each count in mono after its label", () => {
+    renderSummary();
+
+    const offers = screen.getByTestId("flow-node-offers");
+    expect(offers.querySelector(".flow-node-bar")).toHaveAttribute("width", "8");
+    expect(screen.getByTestId("flow-link-offers")).toHaveAttribute("fill-opacity", "0.38");
+    const [label, count] = Array.from(offers.querySelectorAll("tspan"));
+    expect(label).toHaveTextContent("Offers");
+    expect(count).toHaveTextContent("3");
+    expect(count.getAttribute("font-family")).toBe(appTheme.tokens.font.mono);
+  });
+
+  it("strengthens the hovered path's links and fades the rest", () => {
+    renderSummary();
+
+    fireEvent.mouseEnter(screen.getByTestId("flow-link-interviews"));
+
+    expect(screen.getByTestId("flow-link-interviews")).toHaveAttribute("fill-opacity", "0.62");
+    expect(screen.getByTestId("flow-link-no-reply")).toHaveAttribute("fill-opacity", "0.1");
+    fireEvent.mouseLeave(screen.getByTestId("flow-link-interviews"));
+    expect(screen.getByTestId("flow-link-no-reply")).toHaveAttribute("fill-opacity", "0.38");
+  });
+
+  it("rings the selected node by fading its ring in", () => {
+    renderSummary({ selectedNodeId: "offers" });
+
+    expect(screen.getByTestId("flow-node-offers").querySelector(".flow-node-ring")).toHaveAttribute("stroke-opacity", "1");
+    expect(screen.getByTestId("flow-node-interviews").querySelector(".flow-node-ring")).toHaveAttribute("stroke-opacity", "0");
   });
 
   it("labels each node with its outcome and count", () => {
@@ -194,21 +244,32 @@ describe("JobSearchSummary", () => {
     expect(screen.queryByRole("button", { name: "Table" })).not.toBeInTheDocument();
   });
 
-  it("collapses, and stays collapsed for this viewer", () => {
+  it("collapses to its header from a small button there, and stays collapsed for this viewer", () => {
     const { unmount } = renderSummary();
-    const collapse = screen.getByRole("button", { name: "Job search summary" });
+    const panel = screen.getByRole("region", { name: "Job search summary" });
+    const collapse = within(panel).getByRole("button", { name: "Job search summary" });
     expect(collapse).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("heading", { level: 2 }).parentElement).toContainElement(collapse);
+    expect(panel).not.toHaveStyle({ alignSelf: "start" });
 
     fireEvent.click(collapse);
 
     expect(collapse).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("group", { name: "Job search summary" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Table" })).not.toBeInTheDocument();
+    // As tall as its header, not as the row it shares with Needs attention.
+    expect(panel).toHaveStyle({ alignSelf: "start" });
     expect(window.localStorage.getItem(SUMMARY_COLLAPSED_KEY)).toBe("1");
 
     unmount();
     renderSummary();
     expect(screen.getByRole("button", { name: "Job search summary" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("group", { name: "Job search summary" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Job search summary" }));
+    expect(screen.getByRole("group", { name: "Job search summary" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Table" })).toBeInTheDocument();
+    expect(window.localStorage.getItem(SUMMARY_COLLAPSED_KEY)).toBe("0");
   });
 
   it("still collapses when storage is blocked", () => {
@@ -223,5 +284,6 @@ describe("JobSearchSummary", () => {
     fireEvent.click(screen.getByRole("button", { name: "Job search summary" }));
 
     expect(screen.getByRole("button", { name: "Job search summary" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("group", { name: "Job search summary" })).not.toBeInTheDocument();
   });
 });

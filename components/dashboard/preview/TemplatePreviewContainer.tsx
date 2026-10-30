@@ -10,7 +10,7 @@ import {
   PreviewContent,
   DEFAULT_PLACEHOLDER_DATA,
 } from "./TemplateRenderer";
-import { useTemplatePreviewStore } from "@/store/templatePreview/TemplatePreviewProvider";
+import { useTemplatePreviewStore, useTemplatePreviewStoreInstance } from "@/store/templatePreview/TemplatePreviewProvider";
 import { selectZoom } from "@/store/templatePreview/selectors";
 import { useComposedTemplate } from "@/hooks/useComposedTemplate";
 
@@ -24,7 +24,6 @@ export interface TemplatePreviewContainerProps {
   error?: Error | null;
   placeholderData?: Record<string, unknown>;
   additionalCSS?: string;
-  onSave?: () => Promise<void>;
 }
 
 export const TemplatePreviewContainer: React.FC<
@@ -39,7 +38,6 @@ export const TemplatePreviewContainer: React.FC<
   error = null,
   placeholderData,
   additionalCSS = "",
-  onSave,
 }) => {
   // Local state for rendering
   const [renderedHtml, setRenderedHtml] = useState<string>("");
@@ -49,6 +47,7 @@ export const TemplatePreviewContainer: React.FC<
 
   // Get UI state from the TemplatePreviewStore
   const zoomLevel = useTemplatePreviewStore(selectZoom);
+  const { setFitZoom } = useTemplatePreviewStoreInstance().getState();
 
   // Get template ID from content
   const templateId = useMemo(() => {
@@ -157,10 +156,10 @@ export const TemplatePreviewContainer: React.FC<
           height: "100%",
         }}
       >
-        <ErrorIcon sx={{ fontSize: 48, color: "error.main", mb: 2 }} />
+        <ErrorIcon fontSize="large" sx={{ color: "error.main", mb: 2 }} />
         <Alert severity="error" sx={{ maxWidth: 600 }}>
           <Typography variant="h6" gutterBottom>
-            Preview Error
+            Preview error
           </Typography>
           <Typography variant="body2">
             {error?.message ||
@@ -204,8 +203,9 @@ export const TemplatePreviewContainer: React.FC<
       baseCSS={templateData.baseCSS}
       additionalCSS={additionalCSS}
       zoomLevel={zoomLevel}
-      currentPage={1} // Templates are single-page
-      showPageBreaks={false} // No page breaks in template view
+      currentPage={1}
+      // The same A4 sheets as the CV workspace
+      showPageBreaks
       enableInlineEdit={false} // No inline edit in template view
       isTemplate={true}
       isIframeReady={isIframeReady}
@@ -214,7 +214,7 @@ export const TemplatePreviewContainer: React.FC<
       onStyleChange={handleStyleChange}
       onPageCountChange={() => {}} // No page count for templates
       onError={handleError}
-      onSave={onSave}
+      onFitZoom={setFitZoom}
     />
   );
 };

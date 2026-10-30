@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { notFound, unstable_rethrow } from "next/navigation";
-import { Container } from "@mui/material";
+import ScheduleIcon from "@mui/icons-material/Schedule";
 import type { JobListing } from "@/types/jobs.types";
-import { EmptyState } from "@/components/jobs";
+import EmptyState from "@/components/ui/EmptyState";
+import { NARROW, PublicContainer } from "@/components/public";
 import { PublicJobsRequestError, fetchPublicJob } from "@/lib/jobs/publicJobsServer";
 import { decodeJobIdParam, getPublicJobPath } from "@/lib/jobs/jobUtils";
 import JobDetailClient from "./JobDetailClient";
@@ -69,13 +70,14 @@ export default async function JobDetailPage({ params }: JobDetailPageProps) {
   } catch (error) {
     if (!(error instanceof PublicJobsRequestError && error.status === 429)) throw error;
     return (
-      <Container maxWidth="md" sx={{ py: { xs: 3, md: 5 } }}>
+      <PublicContainer sx={{ pt: 8, pb: 12, [NARROW]: { pt: 5, pb: 8 } }}>
         <EmptyState
+          icon={<ScheduleIcon />}
           title="Too many requests right now"
-          message="Please try again in a minute."
+          description="Please try again in a minute."
           action={{ label: "Back to jobs", href: "/jobs" }}
         />
-      </Container>
+      </PublicContainer>
     );
   }
   if (!job) notFound();

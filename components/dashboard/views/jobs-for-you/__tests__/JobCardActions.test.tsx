@@ -1,5 +1,5 @@
 import React from "react";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { SWRConfig } from "swr";
 import type { FeedItem, JobListing, JobMatchScore, JobState } from "@/types/jobs.types";
 import JobCardActions, { type JobCardActionsProps } from "../components/JobCardActions";
@@ -34,7 +34,7 @@ jest.mock("@/store/chatSessionStore", () => ({
     selector({ createSessionWithInitialAction: jest.fn() }),
 }));
 jest.mock("@/store/chatContextStore", () => ({
-  useChatContextStore: (selector: (state: unknown) => unknown) => selector({ addJobToContext: jest.fn() }),
+  useChatContextStore: (selector: (state: unknown) => unknown) => selector({ addJobToContext: jest.fn(() => true) }),
 }));
 jest.mock("@/store/userSettingsStore", () => ({
   useUserSettingsStore: () => ({ modelGroup: "fast", fastModelId: "m", qualityModelId: "m" }),
@@ -89,7 +89,6 @@ const makeItem = (
   state: makeState(overrides.state),
   isNew: false,
   isStale: false,
-  providerLastSeenAt: FOUND_AT,
   match: overrides.match ?? null,
   scoreOutdated: false,
   outdatedReason: null,
@@ -219,23 +218,23 @@ describe("JobCardActions: Tailor", () => {
     expect(screen.getByRole("button", { name: "Tailor a new CV" })).toHaveTextContent(/^New CV$/);
   });
 
-  it("sends forceNew from Tailor a new CV", async () => {
-    const item = makeItem("tailor-3", { state: { tailoredCvId: "cv-tailored" } });
-    mockTailorPosting.mockResolvedValue({
-      cvId: "cv-second",
-      cvName: "Second CV",
-      created: true,
-      reused: false,
-      job: { jobTitle: item.job.title, companyName: item.job.company, jobDescription: "d", jobPostUrl: item.job.url },
-    });
-    renderActions({ item });
+  it("opens the New CV page for the job from Tailor CV", () => {
+    renderActions({ item: makeItem("tailor-3") });
+
+    fireEvent.click(screen.getByRole("button", { name: "Tailor CV" }));
+
+    expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/new?postingId=posting-tailor-3");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(mockTailorPosting).not.toHaveBeenCalled();
+  });
+
+  it("opens the New CV page for the job from Tailor a new CV", () => {
+    renderActions({ item: makeItem("tailor-6", { state: { tailoredCvId: "cv-tailored" } }) });
 
     fireEvent.click(screen.getByRole("button", { name: "Tailor a new CV" }));
-    const dialog = await screen.findByRole("dialog", { name: "Tailor your CV" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Create CV" }));
 
-    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/cv-second"));
-    expect(mockTailorPosting).toHaveBeenCalledWith("posting-tailor-3", { templateId: "tpl-1", forceNew: true });
+    expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/new?postingId=posting-tailor-6");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
 

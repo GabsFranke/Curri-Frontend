@@ -1,6 +1,14 @@
-import { type HistorySlice, type SliceCreator } from "../types";
+import { type DocumentData, type HistorySlice, type SliceCreator } from "../types";
 import isEqual from "lodash/isEqual";
 import cloneDeep from "lodash/cloneDeep";
+
+const STYLE_FIELDS = ["style_overrides", "style_variables"] as const;
+
+/** Whether undo, redo or reset changed the styles; the previews' style revision then moves on, as for any style change. */
+const stylesDiffer = (before: DocumentData, after: DocumentData) =>
+  STYLE_FIELDS.some(
+    (field) => !isEqual((before as Record<string, unknown>)[field], (after as Record<string, unknown>)[field])
+  );
 
 export const createHistorySlice: SliceCreator<HistorySlice> = (set, get) => ({
   undo: (docId) => {
@@ -21,11 +29,13 @@ export const createHistorySlice: SliceCreator<HistorySlice> = (set, get) => ({
           docState.inlineEdit.originalContent = null;
         }
 
+        const before = docState.current;
         const previousState = docState.history.past.pop()!;
         docState.history.future.unshift(docState.history.present);
         docState.history.present = previousState;
         docState.current = previousState.data;
         docState.isDirty = !isEqual(docState.current, docState.original);
+        if (stylesDiffer(before, docState.current)) docState.styleRevision += 1;
       }
     });
   },
@@ -41,11 +51,13 @@ export const createHistorySlice: SliceCreator<HistorySlice> = (set, get) => ({
           docState.inlineEdit.originalContent = null;
         }
 
+        const before = docState.current;
         const nextState = docState.history.future.shift()!;
         docState.history.past.push(docState.history.present);
         docState.history.present = nextState;
         docState.current = nextState.data;
         docState.isDirty = !isEqual(docState.current, docState.original);
+        if (stylesDiffer(before, docState.current)) docState.styleRevision += 1;
       }
     });
   },
@@ -61,6 +73,7 @@ export const createHistorySlice: SliceCreator<HistorySlice> = (set, get) => ({
           docState.inlineEdit.originalContent = null;
         }
 
+        const before = docState.current;
         docState.history.past.push(docState.history.present);
         docState.history.future = [];
         const originalData = cloneDeep(docState.original);
@@ -70,6 +83,7 @@ export const createHistorySlice: SliceCreator<HistorySlice> = (set, get) => ({
           timestamp: new Date(),
         };
         docState.isDirty = false;
+        if (stylesDiffer(before, docState.current)) docState.styleRevision += 1;
       }
     });
   },

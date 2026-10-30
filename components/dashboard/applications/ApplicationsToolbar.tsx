@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef } from "react";
-import { Box, Divider, IconButton, InputAdornment, TextField, ToggleButton, ToggleButtonGroup } from "@mui/material";
+import { Box, Divider, IconButton, InputBase, ToggleButton, ToggleButtonGroup } from "@mui/material";
 import {
   Clear as ClearIcon,
   DescriptionOutlined as CvIcon,
@@ -11,7 +11,7 @@ import {
 } from "@mui/icons-material";
 import type { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
 import FilterPill from "../views/jobs-for-you/components/FilterPill";
-import { getCvLabel } from "../views/jobs-for-you/components/TailorCvDialog";
+import { getCvLabel } from "../views/jobs-for-you/components/cvOptions";
 import { ChoiceItem, MenuButton } from "../cv-gallery/CVGalleryToolbar";
 import { NO_CV_FILTER } from "../cv-management/cvRoutes";
 import { flowNodeFullLabel, type FlowNodeId } from "./summary/jobSearchFlow";
@@ -46,12 +46,12 @@ export function cvFilterLabel(cvFilter: string | null, cvs: readonly CvMetadata[
 /**
  * ApplicationsToolbar Component
  *
- * The Applications page's filters, in the gallery's toolbar style: search
- * over company, job title and CV name; "CV: All CVs", a menu of All CVs, No
- * CV and each CV by name; and, while the board follows a node of the chart,
- * a pill naming it with its own remove button; at the right, Board or
- * List. Search and CV filter the chart and the applications; the chart's
- * pill filters the applications only.
+ * The slim row of filters right above the board or list: search over
+ * company, job title and CV name; "CV: All CVs", a menu of All CVs, No CV
+ * and each CV by name; and, while the board follows a node of the chart, a
+ * pill naming it with its own remove button; at the right, a Board / List
+ * segment. Search and CV filter the panels above and the applications; the
+ * chart's pill filters the applications only.
  */
 export default function ApplicationsToolbar({
   search,
@@ -68,37 +68,48 @@ export default function ApplicationsToolbar({
   const searchRef = useRef<HTMLInputElement>(null);
   return (
     <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
-      <TextField
-        size="small"
-        placeholder="Search by company, job title or CV"
-        value={search}
-        onChange={(event) => onSearchChange(event.target.value)}
-        inputRef={searchRef}
-        slotProps={{
-          htmlInput: { "aria-label": "Search applications" },
-          input: {
-            startAdornment: (
-              <InputAdornment position="start">
-                <SearchIcon fontSize="small" color="action" />
-              </InputAdornment>
-            ),
-            endAdornment: search ? (
-              <InputAdornment position="end">
-                <IconButton size="small" aria-label="Clear search" onClick={() => onSearchChange("")}>
-                  <ClearIcon fontSize="small" />
-                </IconButton>
-              </InputAdornment>
-            ) : undefined,
-          },
-        }}
-        sx={{ flex: "1 1 260px", maxWidth: { sm: 380 }, "& .MuiInputBase-root": { height: 36 } }}
-      />
+      <Box
+        sx={(theme) => ({
+          display: "flex",
+          alignItems: "center",
+          gap: 1,
+          height: 34,
+          flex: "1 1 15rem",
+          maxWidth: "24rem",
+          minWidth: 0,
+          pl: 1.25,
+          pr: 0.5,
+          borderRadius: `${theme.tokens.radius.md}px`,
+          border: 1,
+          borderColor: "divider",
+          bgcolor: "background.paper",
+          color: "text.secondary",
+          transition: `border-color ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
+          "&:focus-within": { borderColor: "primary.main" },
+        })}
+      >
+        <SearchIcon fontSize="small" aria-hidden />
+        <InputBase
+          value={search}
+          onChange={(event) => onSearchChange(event.target.value)}
+          inputRef={searchRef}
+          placeholder="Search by company, job title or CV"
+          inputProps={{ "aria-label": "Search applications" }}
+          sx={{ flex: 1, minWidth: 0, color: "text.primary", typography: "body2" }}
+        />
+        {search && (
+          <IconButton size="small" aria-label="Clear search" onClick={() => onSearchChange("")} sx={{ p: 0.5 }}>
+            <ClearIcon fontSize="small" />
+          </IconButton>
+        )}
+      </Box>
 
       <MenuButton
         label="CV"
         value={cvFilterLabel(cvFilter, cvs, cvFilterName)}
         icon={<CvIcon />}
         menuLabel="Show applications sent with"
+        sx={{ height: 34 }}
       >
         {(close) => {
           const choose = (next: string | null) => () => {
@@ -134,18 +145,34 @@ export default function ApplicationsToolbar({
         value={view}
         onChange={(_event, next: ApplicationsViewMode | null) => next && onViewChange(next)}
         aria-label="Show the applications as"
-        sx={{
+        sx={(theme) => ({
           ml: "auto",
+          p: 0.375,
+          gap: 0.25,
+          borderRadius: `${theme.tokens.radius.md - 1}px`,
+          border: 1,
+          borderColor: "divider",
+          bgcolor: "background.default",
           "& .MuiToggleButton-root": {
-            height: 36,
+            height: 26,
             px: 1.25,
             gap: 0.75,
+            border: 0,
+            borderRadius: `${theme.tokens.radius.sm}px !important`,
             textTransform: "none",
+            typography: "caption",
+            fontWeight: 500,
+            "& .MuiSvgIcon-root": { fontSize: theme.typography.body2.fontSize },
             // The chosen view reads strongest (the theme's default action colour is brighter than its text in some dark themes).
             color: "text.secondary",
-            "&.Mui-selected": { color: "text.primary" },
+            transition: `background-color ${theme.tokens.motion.base}ms ${theme.tokens.motion.easing}`,
+            "&.Mui-selected, &.Mui-selected:hover": {
+              color: "text.primary",
+              bgcolor: "background.alternate",
+              boxShadow: `0 0 0 1px ${theme.palette.divider}`,
+            },
           },
-        }}
+        })}
       >
         <ToggleButton value="board">
           <BoardIcon fontSize="small" />

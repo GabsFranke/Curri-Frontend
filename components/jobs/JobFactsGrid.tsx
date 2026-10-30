@@ -127,13 +127,13 @@ export default function JobFactsGrid({ job, experience: experienceProp, now, sx 
   else if (eligibility?.scope === "unknown") whoCanApply = "Not stated";
 
   const facts: Fact[] = [];
-  if (location) facts.push({ term: "Location", icon: <PlaceOutlinedIcon />, detail: location });
-  if (whoCanApply) facts.push({ term: "Who can apply", icon: <PublicOutlinedIcon />, detail: whoCanApply });
-  if (timeZones) facts.push({ term: "Time zones", icon: <ScheduleOutlinedIcon />, detail: timeZones });
-  if (experience) facts.push({ term: "Experience", icon: <WorkHistoryOutlinedIcon />, detail: experience });
-  if (employmentType) facts.push({ term: "Job type", icon: <WorkOutlineIcon />, detail: employmentType });
-  if (posted) facts.push({ term: "Posted", icon: <EventOutlinedIcon />, detail: posted });
-  if (hasSalary) facts.push({ term: "Salary", icon: <PaymentsOutlinedIcon />, detail: <Salary job={job} /> });
+  if (location) facts.push({ term: "Location", icon: <PlaceOutlinedIcon fontSize="small" />, detail: location });
+  if (whoCanApply) facts.push({ term: "Who can apply", icon: <PublicOutlinedIcon fontSize="small" />, detail: whoCanApply });
+  if (timeZones) facts.push({ term: "Time zones", icon: <ScheduleOutlinedIcon fontSize="small" />, detail: timeZones });
+  if (experience) facts.push({ term: "Experience", icon: <WorkHistoryOutlinedIcon fontSize="small" />, detail: experience });
+  if (employmentType) facts.push({ term: "Job type", icon: <WorkOutlineIcon fontSize="small" />, detail: employmentType });
+  if (posted) facts.push({ term: "Posted", icon: <EventOutlinedIcon fontSize="small" />, detail: posted });
+  if (hasSalary) facts.push({ term: "Salary", icon: <PaymentsOutlinedIcon fontSize="small" />, detail: <Salary job={job} /> });
   if (facts.length === 0) return null;
 
   return (
@@ -157,7 +157,7 @@ export default function JobFactsGrid({ job, experience: experienceProp, now, sx 
             <Box
               component="span"
               aria-hidden
-              sx={{ position: "absolute", left: 0, top: 2, display: "flex", "& svg": { fontSize: 20 } }}
+              sx={{ position: "absolute", left: 0, top: 2, display: "flex" }}
             >
               {icon}
             </Box>

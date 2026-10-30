@@ -1,5 +1,7 @@
 import React from "react";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { format, subDays } from "date-fns";
 import type { Application, SavedJob } from "@/lib/api/applications";
@@ -8,6 +10,14 @@ import { useApplications, type PendingApplication } from "@/hooks/useApplication
 import { useSavedJobs } from "@/hooks/useSavedJobs";
 import { SAVED_COLLAPSED_KEY } from "../board/SavedColumn";
 import ApplicationsView from "../../views/ApplicationsView";
+
+/** The app theme (its tokens) around every render, as in the app. */
+const appTheme = createAppTheme();
+const ThemeWrapper = ({ children }: { children: React.ReactNode }) => (
+  <ThemeProvider theme={appTheme}>{children}</ThemeProvider>
+);
+const render = (ui: React.ReactElement, options?: Parameters<typeof rtlRender>[1]) =>
+  rtlRender(ui, { wrapper: ThemeWrapper, ...options });
 
 jest.mock("next/navigation", () => ({ useRouter: jest.fn(), usePathname: jest.fn(), useSearchParams: jest.fn() }));
 jest.mock("@/hooks/useApplications", () => ({ useApplications: jest.fn() }));
@@ -124,13 +134,48 @@ afterEach(() => {
 });
 
 describe("ApplicationsView", () => {
-  it("shows every application, the summary and the board, without a CV card", () => {
+  it("shows every application, the summary and the board, without a CV card or a caption", () => {
     renderView();
 
     expect(screen.getByRole("heading", { level: 1, name: "Applications" })).toBeInTheDocument();
-    expect(screen.getByText("All your applications")).toBeInTheDocument();
+    expect(screen.queryByText("All your applications")).not.toBeInTheDocument();
     expect(boardCompanies()).toEqual(["Stripe", "Linear", "Vercel"]);
     expect(screen.queryByTestId("cv-header")).not.toBeInTheDocument();
+  });
+
+  it("puts the slim toolbar right above the board, after the two panels", () => {
+    renderView();
+
+    const top = screen.getByRole("region", { name: "Job search summary" }).closest("[data-applications-top]") as HTMLElement;
+    const search = screen.getByRole("textbox", { name: "Search applications" });
+    const board = screen.getByRole("region", { name: /^Applied/ });
+    expect(top.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(search.compareDocumentPosition(board) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^CV/ })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Show the applications as" })).toBeInTheDocument();
+  });
+
+  it("puts Needs attention next to the summary, with the board below them at full width", () => {
+    renderView("", { applications: [{ ...APPLICATIONS[0], follow_up_date: "2000-01-01" }, ...APPLICATIONS.slice(1)] });
+
+    const attention = screen.getByRole("region", { name: "Needs attention" });
+    const summary = screen.getByRole("region", { name: "Job search summary" });
+    // One row holds both, each in its own slot; the board is not in it and comes after it.
+    const row = attention.parentElement?.parentElement as HTMLElement;
+    expect(row).toHaveAttribute("data-applications-top");
+    expect(summary.parentElement?.parentElement).toBe(row);
+    const board = screen.getByRole("region", { name: /^Applied/ });
+    expect(row).not.toContainElement(board);
+    expect(row.compareDocumentPosition(board) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("keeps Needs attention in the grid when nothing needs it, saying so", () => {
+    renderView();
+
+    const attention = screen.getByRole("region", { name: "Needs attention" });
+    expect(attention).toHaveTextContent("Nothing needs you right now.");
+    const grid = attention.parentElement as HTMLElement;
+    expect(Array.from(grid.children)).toEqual([attention, screen.getByRole("region", { name: "Job search summary" })]);
   });
 
   it("filters the chart and the board to the CV in the URL, and shows that CV's card", () => {
@@ -206,19 +251,20 @@ describe("ApplicationsView", () => {
     expect(router.replace).toHaveBeenCalledWith(PATH, { scroll: false });
   });
 
-  it("asks before deleting an application, then deletes it", async () => {
+  it("asks in a card's menu before deleting an application, then deletes it, with no dialog", async () => {
     const remove = jest.fn().mockResolvedValue(undefined);
     renderView("", { remove });
 
     fireEvent.click(screen.getByRole("button", { name: "More for Vercel" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
-    const dialog = screen.getByRole("dialog", { name: "Delete the application to Vercel?" });
+    const confirm = within(screen.getByRole("menu")).getByRole("group", { name: "Delete the application to Vercel?" });
     expect(remove).not.toHaveBeenCalled();
 
-    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(confirm).getByRole("menuitem", { name: "Delete" }));
 
     await waitFor(() => expect(remove).toHaveBeenCalledWith("a3"));
     expect(mockShowSnackbar).toHaveBeenCalledWith("Deleted the application to Vercel", "success");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   describe("filtered to a deleted CV", () => {
@@ -349,7 +395,7 @@ describe("ApplicationsView", () => {
       expect(screen.getByRole("button", { name: "List" })).toHaveAttribute("aria-pressed", "true");
       expect(listCompanies()).toEqual(["Stripe", "Linear", "Vercel"]);
       expect(screen.queryByRole("region", { name: /^Applied/ })).not.toBeInTheDocument();
-      expect(screen.getByText("All your applications")).toBeInTheDocument();
+      expect(screen.getByRole("region", { name: "Job search summary" })).toBeInTheDocument();
     });
 
     it("follows the toolbar's filters and the chart's", () => {
@@ -483,20 +529,38 @@ describe("ApplicationsView", () => {
         await waitFor(() => expect(within(bar()).getByRole("button", { name: "Move to" })).toHaveFocus());
       });
 
-      it("asks before deleting them, naming the count, then deletes them", async () => {
+      it("asks in the bar before deleting them, naming the count, then deletes them", async () => {
         const bulk = jest.fn().mockResolvedValue({ succeeded: ["a1", "a2"], failed: [], applications: [] });
         renderView("view=list", { bulk });
         selectStripeAndLinear();
 
         fireEvent.click(within(bar()).getByRole("button", { name: "Delete" }));
-        const dialog = screen.getByRole("dialog", { name: "Delete 2 applications?" });
+        const confirm = within(bar()).getByRole("group", { name: "Delete 2 applications?" });
+        expect(confirm).toHaveAccessibleDescription("Their history goes with them. You can't undo this.");
+        expect(within(confirm).getByRole("button", { name: "Keep" })).toHaveFocus();
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
         expect(bulk).not.toHaveBeenCalled();
 
-        fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+        fireEvent.click(within(confirm).getByRole("button", { name: "Delete" }));
 
         expect(bulk).toHaveBeenCalledWith({ action: "delete", ids: ["a1", "a2"] });
         await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith("Deleted 2 applications", "success"));
-        await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete 2 applications?" })).not.toBeInTheDocument());
+        await waitFor(() => expect(screen.queryByRole("toolbar", { name: "Selected applications" })).not.toBeInTheDocument());
+        expect(screen.getByRole("heading", { level: 1, name: "Applications" })).toHaveFocus();
+      });
+
+      it("keeps them on the confirm's Keep, focus back on Delete", () => {
+        const bulk = jest.fn();
+        renderView("view=list", { bulk });
+        selectStripeAndLinear();
+
+        fireEvent.click(within(bar()).getByRole("button", { name: "Delete" }));
+        fireEvent.click(within(bar()).getByRole("button", { name: "Keep" }));
+
+        expect(bulk).not.toHaveBeenCalled();
+        expect(within(bar()).queryByRole("group")).not.toBeInTheDocument();
+        expect(within(bar()).getByRole("button", { name: "Delete" })).toHaveFocus();
+        expect(bar()).toHaveTextContent("2 selected");
       });
 
       it("puts focus on the checkbox of the row toggled last when the bar's Clear takes the bar away", () => {
@@ -536,23 +600,18 @@ describe("ApplicationsView", () => {
         expect(screen.getByRole("heading", { level: 1, name: "Applications" })).toHaveFocus();
       });
 
-      it("keeps them selected on Escape while the delete dialog is open", async () => {
+      it("closes only the bar's delete confirm on Escape in it, the rows staying selected", () => {
         renderView("view=list");
         selectStripeAndLinear();
         fireEvent.click(within(bar()).getByRole("button", { name: "Delete" }));
-        const dialog = screen.getByRole("dialog", { name: "Delete 2 applications?" });
-        // The open dialog hides the page from the accessibility tree.
-        const hiddenCheckbox = (company: string) =>
-          screen.getByRole("checkbox", { name: new RegExp(`^Select ${company}(,|$)`), hidden: true });
+        const keep = within(bar()).getByRole("button", { name: "Keep" });
 
-        fireEvent.keyDown(hiddenCheckbox("Linear"), { key: "Escape" });
-        expect(hiddenCheckbox("Stripe")).toBeChecked();
-        expect(hiddenCheckbox("Linear")).toBeChecked();
+        fireEvent.keyDown(keep, { key: "Escape" });
 
-        // Escape in the dialog closes it, and only it.
-        fireEvent.keyDown(dialog, { key: "Escape" });
-        await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete 2 applications?" })).not.toBeInTheDocument());
+        expect(within(bar()).queryByRole("group")).not.toBeInTheDocument();
         expect(bar()).toHaveTextContent("2 selected");
+        expect(checkbox("Stripe")).toBeChecked();
+        expect(checkbox("Linear")).toBeChecked();
       });
 
       it("clears them from the bar", () => {
@@ -600,7 +659,8 @@ describe("ApplicationsView", () => {
     expect(router.push).toHaveBeenCalledWith(`${PATH}?application=a4`, { scroll: false });
 
     fireEvent.change(screen.getByRole("textbox", { name: "Search applications" }), { target: { value: "linear" } });
-    expect(screen.queryByRole("region", { name: "Needs attention" })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Needs attention" })).toHaveTextContent("Nothing needs you right now.");
+    expect(screen.getByText('All your applications, matching "linear"')).toBeInTheDocument();
   });
 
   describe("with saved jobs", () => {
@@ -632,15 +692,17 @@ describe("ApplicationsView", () => {
     });
 
     beforeEach(() => {
-      // The viewer opened the Saved column (it starts folded).
+      // The viewer kept the Saved column open (it starts open).
       window.localStorage.setItem(SAVED_COLLAPSED_KEY, "0");
     });
 
-    it("starts the Saved column folded, with its count", () => {
+    it("starts the Saved column open, with its count, and folds it on request", () => {
       window.localStorage.clear();
       renderView("", {}, SAVED);
 
-      expect(screen.getByRole("button", { name: "Show saved jobs" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Hide saved jobs" })).toBeInTheDocument();
+      expect(savedCompanies()).toEqual(["Notion", "Ramp"]);
+      fireEvent.click(screen.getByRole("button", { name: "Hide saved jobs" }));
       expect(savedColumn()).toHaveTextContent("2");
       expect(within(savedColumn() as HTMLElement).queryByRole("article")).not.toBeInTheDocument();
     });
@@ -651,7 +713,7 @@ describe("ApplicationsView", () => {
       expect(savedCompanies()).toEqual(["Notion", "Ramp"]);
       expect(boardCompanies()).toEqual(["Notion", "Ramp", "Stripe", "Linear", "Vercel"]);
       expect(screen.getByRole("button", { name: /^Applications: 3 applications/ })).toBeInTheDocument();
-      expect(screen.queryByRole("region", { name: "Needs attention" })).not.toBeInTheDocument();
+      expect(screen.getByRole("region", { name: "Needs attention" })).not.toHaveTextContent(/Notion|Ramp/);
       view.unmount();
 
       renderView("view=list", {}, SAVED);
@@ -712,6 +774,22 @@ describe("ApplicationsView", () => {
       expect(screen.queryByRole("region", { name: "Job search summary" })).not.toBeInTheDocument();
     });
 
+    it("keeps the toolbar over the empty list before the first application, so Board brings the saved jobs back", () => {
+      renderView("view=list", { applications: [] }, SAVED);
+
+      expect(screen.getByText("No applications yet")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Board" }));
+      expect(router.replace).toHaveBeenLastCalledWith(PATH, { scroll: false });
+    });
+
+    it("keeps the toolbar over the empty state of a CV filter, so it can be cleared", () => {
+      renderView("cv=none", { applications: [] }, SAVED);
+
+      expect(screen.getByText("No applications yet")).toBeInTheDocument();
+      expect(screen.getByRole("textbox", { name: "Search applications" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /^CV/ })).toBeInTheDocument();
+    });
+
     it("keeps the board, and a drag on it, when the first application comes", async () => {
       const applyFromSaved = jest.fn().mockResolvedValue(true);
       const view = renderView("", { applications: [], applyFromSaved }, SAVED);
@@ -733,8 +811,8 @@ describe("ApplicationsView", () => {
     });
 
     it("shows the board before the first application while the saved jobs load, or with a retry when they failed", () => {
-      // As the viewer finds it: the Saved column folded.
-      window.localStorage.clear();
+      // Folded by the viewer: the rail says it.
+      window.localStorage.setItem(SAVED_COLLAPSED_KEY, "1");
       const view = renderView("", { applications: [] }, { savedJobs: [], isLoading: true });
       expect(savedColumn()).toBeInTheDocument();
       expect(screen.queryByText("No applications yet")).not.toBeInTheDocument();
@@ -795,11 +873,9 @@ describe("ApplicationsView", () => {
     });
     const card = () => screen.queryByRole("region", { name: "Needs attention" });
 
-    it("puts focus on the page's title, without scrolling, when its last item is done", () => {
+    it("keeps focus on its own title when its last item is done, and says nothing needs you now", () => {
       const moveApplication = jest.fn().mockResolvedValue(true);
       const view = renderView("", { applications: [...APPLICATIONS, figma], moveApplication });
-      const heading = screen.getByRole("heading", { level: 1, name: "Applications" });
-      const focus = jest.spyOn(heading, "focus");
 
       fireEvent.click(within(card() as HTMLElement).getByRole("button", { name: "Mark rejected" }));
       expect(moveApplication).toHaveBeenCalledWith(figma.id, "REJECTED");
@@ -810,9 +886,8 @@ describe("ApplicationsView", () => {
       });
       view.rerender(<ApplicationsView />);
 
-      expect(card()).not.toBeInTheDocument();
-      expect(heading).toHaveFocus();
-      expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+      expect(card()).toHaveTextContent("Nothing needs you right now.");
+      expect(within(card() as HTMLElement).getByRole("heading", { name: "Needs attention" })).toHaveFocus();
     });
 
     it("puts focus back on an item's Open, without scrolling, when the drawer it opened closes", () => {
@@ -843,5 +918,57 @@ describe("ApplicationsView", () => {
     expect(screen.queryByRole("region", { name: /^Applied/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getAllByRole("button", { name: "Add application" })[1]);
     expect(screen.getByRole("dialog", { name: "Add application" })).toBeInTheDocument();
+  });
+
+  describe("Add application", () => {
+    const addButton = () => screen.getAllByRole("button", { name: "Add application" })[0];
+
+    it("opens the drawer's empty form, not a modal, and adds the application, then shows it there", async () => {
+      const created = makeApplication({ id: uuid("a9"), company_name: "Ramp" });
+      const create = jest.fn().mockResolvedValue(created);
+      renderView("", { create });
+
+      fireEvent.click(addButton());
+
+      const panel = screen.getByRole("dialog", { name: "Add application" });
+      // A panel on the right over the page: it does not dim it.
+      expect(document.querySelector(".MuiBackdrop-root")).toHaveClass("MuiBackdrop-invisible");
+      expect(within(panel).getByRole("textbox", { name: "Company" })).toHaveValue("");
+      expect(within(panel).getByRole("combobox", { name: "Sent with" })).toHaveTextContent("No CV");
+
+      fireEvent.change(within(panel).getByRole("textbox", { name: "Company" }), { target: { value: "Ramp" } });
+      await act(async () => {
+        fireEvent.click(within(panel).getByRole("button", { name: "Add application" }));
+      });
+
+      expect(create).toHaveBeenCalledWith(expect.objectContaining({ company_name: "Ramp", status: "APPLIED" }));
+      expect(mockShowSnackbar).toHaveBeenCalledWith("Added Ramp", "success");
+      expect(router.push).toHaveBeenCalledWith(`${PATH}?application=${created.id}`, { scroll: false });
+    });
+
+    it("stays open and says so when the application could not be added", async () => {
+      const create = jest.fn().mockRejectedValue(new Error("500"));
+      renderView("", { create });
+      fireEvent.click(addButton());
+      const panel = screen.getByRole("dialog", { name: "Add application" });
+
+      fireEvent.change(within(panel).getByRole("textbox", { name: "Company" }), { target: { value: "Ramp" } });
+      await act(async () => {
+        fireEvent.click(within(panel).getByRole("button", { name: "Add application" }));
+      });
+
+      expect(mockShowSnackbar).toHaveBeenCalledWith("Could not add the application. Please try again.", "error");
+      expect(screen.getByRole("dialog", { name: "Add application" })).toBeInTheDocument();
+    });
+
+    it("closes on Cancel with focus back on Add application", async () => {
+      renderView();
+      fireEvent.click(addButton());
+
+      fireEvent.click(within(screen.getByRole("dialog", { name: "Add application" })).getByRole("button", { name: "Cancel" }));
+
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add application" })).not.toBeInTheDocument());
+      expect(addButton()).toHaveFocus();
+    });
   });
 });

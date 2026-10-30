@@ -14,9 +14,6 @@ export const BLOG_DESCRIPTION =
   "Career advice, resume guides and walkthroughs of Curri for job seekers: " +
   "tailor your CV to each job, get past ATS checks and land more interviews.";
 
-/** The landing page's sign-up link. */
-export const BLOG_SIGN_UP_HREF = "/auth/login?screen_hint=signup&returnTo=/dashboard";
-
 /** The root layout's share image, for a page without a cover (a page's `openGraph` replaces the layout's). */
 export const BLOG_SHARE_IMAGE = {
   url: `${SITE_URL}/og-image.png`,

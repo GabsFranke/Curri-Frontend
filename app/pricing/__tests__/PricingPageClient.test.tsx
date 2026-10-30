@@ -1,64 +1,384 @@
 /**
- * The pricing page renders its content without the URL's search params (the
- * static prerender), and still applies them in the browser.
+ * The pricing page: plans above the fold priced for the chosen model (every
+ * subscription tier the billing config sells), buying through the billing
+ * hooks, a subscriber's plan shown as active, the payment result from the URL
+ * and the checkout, and an FAQ whose JSON-LD matches what the page shows.
  */
 
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import PricingPageClient from "../PricingPageClient";
 
+let mockUser: { sub: string } | undefined;
 jest.mock("@auth0/nextjs-auth0", () => ({
-  useUser: () => ({ user: undefined, isLoading: false }),
-}));
-jest.mock("@/components/common/StructuredData", () => ({
-  FAQStructuredData: () => null,
-}));
-jest.mock("@/components/billing", () => ({
-  PurchaseOptions: ({ preselectedPriceId }: { preselectedPriceId?: string }) => (
-    <div data-testid="purchase-options" data-price={preselectedPriceId ?? ""} />
-  ),
+  useUser: () => ({ user: mockUser, isLoading: false }),
 }));
 
 let mockSearch = "";
 /** Search params not known yet: what the static prerender sees. */
 let mockSearchPending = false;
+const mockPush = jest.fn();
+/** Stable across renders, like Next's router. */
+const mockRouter = { push: mockPush };
 jest.mock("next/navigation", () => ({
   useSearchParams: () => {
     if (mockSearchPending) throw new Promise(() => {});
     return new URLSearchParams(mockSearch);
   },
-  useRouter: () => ({ push: jest.fn() }),
+  useRouter: () => mockRouter,
 }));
 
+const MONTHLY_TIER = {
+  tier: "BASIC",
+  monthlyCreditsCents: 1100,
+  pricePerMonth: 10,
+  variantId: "variant-monthly",
+  description: "",
+  totalCreditsCents: 1100,
+  billingIntervalMonths: 1,
+  totalPrice: 10,
+};
+const QUARTERLY_TIER = {
+  ...MONTHLY_TIER,
+  tier: "STANDARD",
+  variantId: "variant-quarterly",
+  totalCreditsCents: 3500,
+  billingIntervalMonths: 3,
+  totalPrice: 30,
+};
+const YEARLY_TIER = {
+  ...MONTHLY_TIER,
+  tier: "PREMIUM",
+  variantId: "variant-yearly",
+  totalCreditsCents: 15000,
+  billingIntervalMonths: 12,
+  totalPrice: 120,
+};
+// Out of order, as a config may list them: the card's amounts go smallest first.
+const TOP_UPS = [
+  { amountCents: 10000, label: "$100", variantId: "variant-100" },
+  { amountCents: 1000, label: "$10", variantId: "variant-10" },
+];
+let mockBillingLoaded = true;
+jest.mock("@/hooks/useBillingConfig", () => ({
+  useBillingConfig: () =>
+    mockBillingLoaded
+      ? {
+          config: { fundingOptions: TOP_UPS, lowBalanceThresholdCents: 100 },
+          tiers: [MONTHLY_TIER, QUARTERLY_TIER, YEARLY_TIER],
+          isLoading: false,
+        }
+      : { config: null, tiers: [], isLoading: true },
+}));
+
+const mockSubscribeToPlan = jest.fn();
+const mockPurchaseCredits = jest.fn();
+jest.mock("@/hooks/useBillingActions", () => ({
+  useBillingActions: () => ({
+    subscribeToPlan: mockSubscribeToPlan,
+    purchaseCredits: mockPurchaseCredits,
+    isLoading: false,
+  }),
+}));
+
+let mockSubscription: { tier: string } | null = null;
+const mockFetchSubscription = jest.fn(() => Promise.resolve());
+jest.mock("@/store/billingStore", () => ({
+  useBillingStore: (select: (state: { subscription: unknown; fetchSubscription: () => Promise<void> }) => unknown) =>
+    select({ subscription: mockSubscription, fetchSubscription: mockFetchSubscription }),
+}));
+
+const mockCheckoutHandlers: Record<string, (data?: unknown) => void> = {};
+jest.mock("@/lib/lemon-squeezy", () => ({
+  subscribeToLemonSqueezyEvent: (event: string, handler: (data?: unknown) => void) => {
+    mockCheckoutHandlers[event] = handler;
+    return () => delete mockCheckoutHandlers[event];
+  },
+}));
+
+jest.mock("@/lib/logger", () => ({ __esModule: true, default: { info: jest.fn(), error: jest.fn(), debug: jest.fn() } }));
+
+const theme = createAppTheme("dark");
+const renderPage = () =>
+  render(
+    <ThemeProvider theme={theme}>
+      <PricingPageClient />
+    </ThemeProvider>
+  );
+
+const card = (name: string) => screen.getByRole("article", { name });
+
 beforeEach(() => {
+  mockUser = undefined;
   mockSearch = "";
   mockSearchPending = false;
+  mockBillingLoaded = true;
+  mockSubscription = null;
+  jest.clearAllMocks();
 });
 
 describe("PricingPageClient", () => {
   it("renders the page while the search params are not known", () => {
     mockSearchPending = true;
 
-    render(<PricingPageClient />);
+    renderPage();
 
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Affordable AI Resume Builder");
-    expect(screen.getByTestId("purchase-options")).toHaveAttribute("data-price", "");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Pay for the CVs you make.");
+    expect(card("Free")).toBeInTheDocument();
+    expect(card("Monthly")).toBeInTheDocument();
+    expect(card("One-time")).toBeInTheDocument();
   });
 
-  it("preselects the URL's price and shows the payment result", () => {
-    mockSearch = "priceId=variant-42&success=true";
+  it("shows every subscription tier the billing config sells", () => {
+    renderPage();
 
-    render(<PricingPageClient />);
+    expect(screen.getAllByRole("article").map((article) => article.getAttribute("aria-labelledby"))).toEqual([
+      "plan-free-title",
+      "plan-basic-title",
+      "plan-standard-title",
+      "plan-premium-title",
+      "plan-one-time-title",
+    ]);
+    expect(within(card("Quarterly")).getByText("$30.00")).toBeInTheDocument();
+    expect(within(card("Quarterly")).getByText("/quarter")).toBeInTheDocument();
+    expect(within(card("Quarterly")).getByText("$35.00 in credits each quarter, cancel any time")).toBeInTheDocument();
+    expect(within(card("Yearly")).getByText("$120.00")).toBeInTheDocument();
+    expect(within(card("Yearly")).getByText("/year")).toBeInTheDocument();
+    expect(within(card("Yearly")).getByText("$150.00 in credits each year, cancel any time")).toBeInTheDocument();
+  });
 
-    expect(screen.getByTestId("purchase-options")).toHaveAttribute("data-price", "variant-42");
-    expect(screen.getByText("Payment successful! Redirecting to dashboard...")).toBeInTheDocument();
+  it("prices one-time credits from the configured amounts, never as any amount", () => {
+    const { container } = renderPage();
+
+    expect(within(card("One-time")).getByText("From $10.00")).toBeInTheDocument();
+    expect(
+      within(card("One-time"))
+        .getAllByRole("radio")
+        .map((radio) => radio.textContent)
+    ).toEqual(["$10.00", "$100.00"]);
+    expect(container).not.toHaveTextContent(/any amount/i);
+  });
+
+  it("shows the URL's payment success", () => {
+    mockSearch = "success=true";
+
+    renderPage();
+
+    expect(screen.getByRole("alert")).toHaveTextContent(/^Payment successful\.$/);
+    expect(screen.queryByText(/Redirecting/)).not.toBeInTheDocument();
   });
 
   it("shows the URL's payment error", () => {
     mockSearch = "error=true&error_message=Card%20declined";
 
-    render(<PricingPageClient />);
+    renderPage();
 
     expect(screen.getByText("Card declined")).toBeInTheDocument();
+  });
+
+  it("preselects the URL's top-up amount and marks its card", () => {
+    mockSearch = "priceId=variant-100";
+
+    renderPage();
+
+    expect(within(card("One-time")).getByRole("radio", { name: "$100.00" })).toHaveAttribute("aria-checked", "true");
+    expect(card("One-time")).toHaveAttribute("data-preselected", "true");
+    expect(card("Monthly")).toHaveAttribute("data-preselected", "false");
+  });
+
+  it.each([
+    ["Monthly", "variant-monthly"],
+    ["Quarterly", "variant-quarterly"],
+    ["Yearly", "variant-yearly"],
+  ])("marks the %s card when the URL names its variant", (name, variantId) => {
+    mockSearch = `priceId=${variantId}`;
+
+    renderPage();
+
+    expect(card(name)).toHaveAttribute("data-preselected", "true");
+    expect(card("One-time")).toHaveAttribute("data-preselected", "false");
+    expect(within(card("One-time")).getByRole("radio", { name: "$10.00" })).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("counts CVs on every card for the chosen model", () => {
+    renderPage();
+
+    expect(screen.getByRole("radio", { name: "GLM" })).toHaveAttribute("aria-checked", "true");
+    // $5.00 less the $0.30 import, at $0.46 a CV.
+    expect(within(card("Free")).getByText("about 10 CVs after your profile import")).toBeInTheDocument();
+    expect(within(card("Monthly")).getByText("about 23 CVs a month")).toBeInTheDocument();
+    expect(within(card("Quarterly")).getByText("about 76 CVs a quarter")).toBeInTheDocument();
+    expect(within(card("One-time")).getByText("about 21 CVs per $10.00")).toBeInTheDocument();
+    expect(screen.getByText(/about \$0\.46 per CV, \$0\.30 per profile import/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("radio", { name: "Claude Sonnet" }));
+
+    expect(screen.getByRole("radio", { name: "Claude Sonnet" })).toHaveAttribute("aria-checked", "true");
+    // $5.00 less the $1.00 import, at $1.56 a CV.
+    expect(within(card("Free")).getByText("about 2 CVs after your profile import")).toBeInTheDocument();
+    expect(within(card("Monthly")).getByText("about 7 CVs a month")).toBeInTheDocument();
+    expect(within(card("One-time")).getByText("about 6 CVs per $10.00")).toBeInTheDocument();
+
+    fireEvent.click(within(card("One-time")).getByRole("radio", { name: "$100.00" }));
+    expect(within(card("One-time")).getByText("about 64 CVs per $100.00")).toBeInTheDocument();
+    expect(screen.getByText(/about \$1\.56 per CV, \$1\.00 per profile import/)).toBeInTheDocument();
+  });
+
+  it("estimates a first month under the plans with the page's model, linking up to the plans", () => {
+    renderPage();
+
+    const section = screen.getByRole("region", { name: "What will my CVs cost?" });
+    const estimate = within(section).getByRole("group", { name: "What will my CVs cost?" });
+    // One model control on the page: the estimate follows it.
+    expect(within(estimate).queryByRole("radiogroup")).not.toBeInTheDocument();
+    expect(within(estimate).getByText("6 CVs with GLM, covered by your $5 credit")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("radio", { name: "Claude Sonnet" }));
+
+    expect(within(estimate).getByText("6 CVs with Claude Sonnet, $5.36 past your $5 credit")).toBeInTheDocument();
+    expect(within(estimate).getByRole("link", { name: "See the plans" })).toHaveAttribute("href", "#plans");
+    expect(document.getElementById("plans")).toContainElement(card("Monthly"));
+  });
+
+  it("renders the plans from the constants while billing config loads", () => {
+    mockBillingLoaded = false;
+
+    renderPage();
+
+    expect(screen.getAllByRole("article")).toHaveLength(3);
+    expect(within(card("Monthly")).getByText("$10.00")).toBeInTheDocument();
+    expect(within(card("Monthly")).getByText("$11.00 in credits each month, cancel any time")).toBeInTheDocument();
+    expect(within(card("One-time")).getByText("From $10.00")).toBeInTheDocument();
+    expect(within(card("One-time")).getByRole("button", { name: "Buy credits" })).toBeEnabled();
+  });
+
+  it("sends visitors to log in, coming back to the plan they picked", () => {
+    renderPage();
+
+    expect(within(card("Free")).getByRole("link", { name: "Start free" })).toHaveAttribute(
+      "href",
+      "/auth/login?screen_hint=signup&returnTo=/dashboard"
+    );
+
+    fireEvent.click(within(card("Monthly")).getByRole("button", { name: "Subscribe" }));
+    expect(mockPush).toHaveBeenLastCalledWith(
+      `/auth/login?returnTo=${encodeURIComponent("/pricing?priceId=variant-monthly")}`
+    );
+
+    fireEvent.click(within(card("Yearly")).getByRole("button", { name: "Subscribe" }));
+    expect(mockPush).toHaveBeenLastCalledWith(
+      `/auth/login?returnTo=${encodeURIComponent("/pricing?priceId=variant-yearly")}`
+    );
+
+    fireEvent.click(within(card("One-time")).getByRole("radio", { name: "$100.00" }));
+    fireEvent.click(within(card("One-time")).getByRole("button", { name: "Buy $100.00" }));
+    expect(mockPush).toHaveBeenLastCalledWith(`/auth/login?returnTo=${encodeURIComponent("/pricing?priceId=variant-100")}`);
+    expect(mockSubscribeToPlan).not.toHaveBeenCalled();
+    expect(mockPurchaseCredits).not.toHaveBeenCalled();
+    expect(mockFetchSubscription).not.toHaveBeenCalled();
+  });
+
+  it("buys through the billing actions when signed in, once the subscription is known", async () => {
+    mockUser = { sub: "auth0|1" };
+    let finishCheck = () => {};
+    mockFetchSubscription.mockImplementationOnce(() => new Promise<void>((resolve) => (finishCheck = resolve)));
+
+    renderPage();
+
+    expect(mockFetchSubscription).toHaveBeenCalledTimes(1);
+    expect(within(card("Free")).getByText("Given at sign-up")).toBeInTheDocument();
+    // A subscriber pressing Subscribe would start a second subscription.
+    expect(within(card("Monthly")).getByRole("button", { name: "Subscribe" })).toBeDisabled();
+
+    await act(async () => finishCheck());
+    fireEvent.click(within(card("Monthly")).getByRole("button", { name: "Subscribe" }));
+    expect(mockSubscribeToPlan).toHaveBeenCalledWith("variant-monthly", "BASIC");
+
+    fireEvent.click(within(card("One-time")).getByRole("button", { name: "Buy $10.00" }));
+    expect(mockPurchaseCredits).toHaveBeenCalledWith("variant-10");
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it("shows the active plan to its subscriber, with Upgrade and Switch plan on the others", async () => {
+    mockUser = { sub: "auth0|1" };
+    mockSubscription = { tier: "STANDARD" };
+
+    renderPage();
+
+    expect(within(card("Quarterly")).getByText("Active plan")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Subscribe" })).not.toBeInTheDocument();
+    const upgrade = within(card("Yearly")).getByRole("button", { name: "Upgrade" });
+    await waitFor(() => expect(upgrade).toBeEnabled());
+    fireEvent.click(upgrade);
+    expect(mockSubscribeToPlan).toHaveBeenLastCalledWith("variant-yearly", "PREMIUM");
+    fireEvent.click(within(card("Monthly")).getByRole("button", { name: "Switch plan" }));
+    expect(mockSubscribeToPlan).toHaveBeenLastCalledWith("variant-monthly", "BASIC");
+    // No primary Subscribe for someone who already has a plan.
+    expect(screen.getAllByRole("article").flatMap((plan) => [...plan.querySelectorAll(".MuiButton-contained")])).toHaveLength(0);
+  });
+
+  it("has one contained button among the plans: Monthly's", () => {
+    renderPage();
+
+    const contained = screen.getAllByRole("article").flatMap((plan) => [...plan.querySelectorAll(".MuiButton-contained")]);
+    expect(contained).toHaveLength(1);
+    expect(within(card("Monthly")).getByRole("button", { name: "Subscribe" })).toHaveClass("MuiButton-contained");
+  });
+
+  it("goes to the dashboard after a checkout succeeds", () => {
+    jest.useFakeTimers();
+    try {
+      renderPage();
+
+      act(() => mockCheckoutHandlers["Checkout.Success"]());
+      expect(screen.getByText("Payment successful! Redirecting to dashboard...")).toBeInTheDocument();
+      expect(mockPush).not.toHaveBeenCalled();
+
+      act(() => jest.advanceTimersByTime(2000));
+      expect(mockPush).toHaveBeenCalledWith("/dashboard");
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("shows a checkout error", () => {
+    renderPage();
+
+    act(() => mockCheckoutHandlers["Checkout.Error"]({ message: "Card declined" }));
+
+    expect(screen.getByText("Checkout failed: Card declined")).toBeInTheDocument();
+  });
+
+  it("does not promise unlimited generations", () => {
+    const { container } = renderPage();
+
+    expect(container).not.toHaveTextContent(/unlimited generations/i);
+  });
+});
+
+describe("pricing FAQ structured data", () => {
+  it("holds exactly the questions and answers the page shows", () => {
+    const { container } = renderPage();
+
+    const blocks = [...container.querySelectorAll('script[type="application/ld+json"]')].map((script) =>
+      JSON.parse(script.textContent ?? "")
+    );
+    const faqPages = blocks.filter((block) => block["@type"] === "FAQPage");
+    expect(faqPages).toHaveLength(1);
+    const jsonLd = faqPages[0].mainEntity.map((entry: { name: string; acceptedAnswer: { text: string } }) => ({
+      question: entry.name,
+      answer: entry.acceptedAnswer.text,
+    }));
+
+    const faqSection = screen.getByRole("region", { name: "Questions about pricing." });
+    const shown = [...faqSection.querySelectorAll("details")].map((details) => ({
+      question: details.querySelector("summary")?.textContent ?? "",
+      answer: details.querySelector("p")?.textContent ?? "",
+    }));
+
+    expect(shown.length).toBeGreaterThan(0);
+    expect(jsonLd).toEqual(shown);
   });
 });

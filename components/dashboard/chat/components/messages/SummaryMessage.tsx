@@ -27,11 +27,11 @@ const SummaryMessage: React.FC<SummaryMessageProps> = ({
   const getIcon = () => {
     switch (state) {
       case "success":
-        return <AutoAwesomeIcon sx={{ fontSize: "0.875rem" }} />;
+        return <AutoAwesomeIcon sx={{ fontSize: theme.typography.body2.fontSize }} />;
       case "error":
-        return <ErrorIcon sx={{ fontSize: "0.875rem" }} />;
+        return <ErrorIcon sx={{ fontSize: theme.typography.body2.fontSize }} />;
       default:
-        return <AutoAwesomeIcon sx={{ fontSize: "0.875rem" }} />;
+        return <AutoAwesomeIcon sx={{ fontSize: theme.typography.body2.fontSize }} />;
     }
   };
 
@@ -67,7 +67,7 @@ const SummaryMessage: React.FC<SummaryMessageProps> = ({
           content={content}
           className="summary-message-content"
           style={{
-            fontSize: "0.8125rem",
+            fontSize: theme.typography.body2.fontSize,
             color:
               state === "error"
                 ? theme.palette.error.dark

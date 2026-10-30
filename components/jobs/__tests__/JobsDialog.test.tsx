@@ -47,6 +47,14 @@ describe("JobsDialog", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it("cannot be dismissed without onClose: no Close button, and Escape keeps it open", () => {
+    renderDialog({ onClose: undefined });
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
   it("is a centered dialog on a desktop viewport", () => {
     renderDialog();
     expect(screen.getByRole("dialog")).not.toHaveClass("MuiDialog-paperFullScreen");

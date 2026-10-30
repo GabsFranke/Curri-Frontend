@@ -133,7 +133,8 @@ export const useChatSessionStore = create<
             content: payload.user_message,
             timestamp: new Date().toISOString(),
             agent_type: null,
-            metadata: null,
+            // The context it carries, so the chat says so under the message like it does for a normal send
+            metadata: payload.context?.items?.length ? { contextItems: payload.context.items } : null,
           };
           addMessage(newSessionId, optimisticMessage);
           // Optimistically update the messages for the new session

@@ -1,5 +1,7 @@
 import React from "react";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import useSWR, { SWRConfig } from "swr";
 import type { FeedItem, JobListing, JobState } from "@/types/jobs.types";
 import ApplyPanel, { APPLIED_NOTICE_MS, type ApplyPanelProps } from "../components/ApplyPanel";
@@ -9,11 +11,20 @@ import { fetcherCvs } from "@/lib/swrFetchers";
 import { APPLICATIONS_KEY } from "@/hooks/useApplications";
 import { SAVED_JOBS_KEY } from "@/hooks/useSavedJobs";
 
+/** The app theme (its tokens) around every render, as in the app. */
+const appTheme = createAppTheme();
+const ThemeWrapper = ({ children }: { children: React.ReactNode }) => (
+  <ThemeProvider theme={appTheme}>{children}</ThemeProvider>
+);
+const render = (ui: React.ReactElement, options?: Parameters<typeof rtlRender>[1]) =>
+  rtlRender(ui, { wrapper: ThemeWrapper, ...options });
+
+const mockPush = jest.fn();
 jest.mock("next/navigation", () => ({
-  useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn(), prefetch: jest.fn() }),
+  useRouter: () => ({ push: mockPush, replace: jest.fn(), back: jest.fn(), prefetch: jest.fn() }),
 }));
 
-// The panel mounts an MUI select (and the Tailor dialog) in jsdom; a full parallel run is slower.
+// The panel mounts an MUI select in jsdom; a full parallel run is slower.
 jest.setTimeout(15_000);
 
 jest.mock("@/lib/api/jobs", () => ({ tailorPosting: jest.fn(), markApplied: jest.fn() }));
@@ -39,7 +50,7 @@ jest.mock("@/store/chatSessionStore", () => ({
     selector({ createSessionWithInitialAction: jest.fn() }),
 }));
 jest.mock("@/store/chatContextStore", () => ({
-  useChatContextStore: (selector: (state: unknown) => unknown) => selector({ addJobToContext: jest.fn() }),
+  useChatContextStore: (selector: (state: unknown) => unknown) => selector({ addJobToContext: jest.fn(() => true) }),
 }));
 jest.mock("@/store/userSettingsStore", () => ({
   useUserSettingsStore: () => ({ modelGroup: "fast", fastModelId: "m", qualityModelId: "m" }),
@@ -92,7 +103,6 @@ const makeItem = (overrides: { job?: Partial<JobListing>; state?: Partial<JobSta
   state: makeState(overrides.state),
   isNew: false,
   isStale: false,
-  providerLastSeenAt: FOUND_AT,
   match: null,
   scoreOutdated: false,
   outdatedReason: null,
@@ -532,7 +542,7 @@ describe("ApplyPanel", () => {
     const tailor = await within(panel()).findByRole("button", { name: "Tailor a CV for this job" });
     expect(within(panel()).queryByRole("combobox")).not.toBeInTheDocument();
     fireEvent.click(tailor);
-    expect(await screen.findByRole("dialog", { name: "Tailor your CV" })).toBeInTheDocument();
+    expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/new?postingId=posting-1");
     expect(mockCreateApplication).not.toHaveBeenCalled();
     expect(mockMarkApplied).not.toHaveBeenCalled();
   });

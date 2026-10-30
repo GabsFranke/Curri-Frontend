@@ -16,6 +16,7 @@ import {
 import * as selectors from "@/store/cvPreview/selectors";
 import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import { useComposedTemplate } from "@/hooks/useComposedTemplate";
+import type { ElementClickCallback } from "@/hooks/useIframeBridge";
 
 export interface CVPreviewContainerProps {
   content: PreviewContent | null;
@@ -27,8 +28,6 @@ export interface CVPreviewContainerProps {
   isLoading?: boolean;
   error?: Error | null;
   additionalCSS?: string;
-  onSave?: () => Promise<void>;
-  isDirty?: boolean;
   /** Iframe event handlers for inline editing */
   onElementHover?: (
     elementId: string,
@@ -44,7 +43,8 @@ export interface CVPreviewContainerProps {
   ) => void;
   onElementLeave?: () => void;
   onElementDoubleClick?: (elementId: string) => void;
-  onEditSave?: (elementId: string, content: string) => void;
+  onElementClick?: ElementClickCallback;
+  onEditSave?: (elementId: string, content: string, unchanged?: boolean) => void;
   onEditCancel?: (elementId: string) => void;
 }
 
@@ -57,11 +57,10 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   isLoading = false,
   error = null,
   additionalCSS = "",
-  onSave,
-  isDirty,
   onElementHover,
   onElementLeave,
   onElementDoubleClick,
+  onElementClick,
   onEditSave,
   onEditCancel,
 }) => {
@@ -80,7 +79,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   const showPageBreaks = useCVPreviewStore(selectors.selectShowPageBreaks);
   const inlineEditMode = useCVPreviewStore(selectors.selectEnableInlineEdit);
   const storeInstance = useCVPreviewStoreInstance();
-  const { setTotalPages, setError } = storeInstance.getState();
+  const { setTotalPages, setError, setFitZoom } = storeInstance.getState();
 
   // Get template ID from CV content
   const templateId = useMemo(() => {
@@ -224,10 +223,10 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
           height: "100%",
         }}
       >
-        <ErrorIcon sx={{ fontSize: 48, color: "error.main", mb: 2 }} />
+        <ErrorIcon fontSize="large" sx={{ color: "error.main", mb: 2 }} />
         <Alert severity="error" sx={{ maxWidth: 600 }}>
           <Typography variant="h6" gutterBottom>
-            Preview Error
+            Preview error
           </Typography>
           <Typography variant="body2">
             {error?.message ||
@@ -284,11 +283,11 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
       onError={handleError}
       onIframeReset={handleIframeReset}
       onIframeLoad={handleIframeLoad}
-      onSave={onSave}
-      isDirty={isDirty}
+      onFitZoom={setFitZoom}
       onElementHover={onElementHover}
       onElementLeave={onElementLeave}
       onElementDoubleClick={onElementDoubleClick}
+      onElementClick={onElementClick}
       onEditSave={onEditSave}
       onEditCancel={onEditCancel}
     />

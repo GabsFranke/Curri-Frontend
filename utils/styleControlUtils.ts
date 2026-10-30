@@ -1,17 +1,22 @@
 /**
- * Utility functions for analyzing style values and determining appropriate UI controls
- * This enables the StyleEditor to dynamically generate appropriate inputs for any style structure
+ * What control each style variable gets, from its name, its path and its value.
+ * The Design tab of the CV and template workspaces renders one control per
+ * variable from this.
  */
 
-// Control types that the StyleEditor can render
+import { AVAILABLE_FONTS } from "@/config/fonts";
+
+// Control types the Design tab renders
 export type StyleControlType =
-  | "SLIDER_UNIT" // For values with numeric + unit (e.g., "16px", "1.5rem")
-  | "COLOR" // For color values (#hex, rgb(), hsl(), named colors)
-  | "FONT_SELECT" // For font family properties
-  | "TEXT" // Fallback for any other string values
-  | "NUMBER" // For pure numeric values
-  | "BOOLEAN" // For boolean values (true/false)
-  | "SELECT"; // For predefined option sets
+  | "SLIDER_UNIT" // A number with a unit ("16px", "15mm"): a slider and a number field, keeping the unit
+  | "COLOR" // A colour (#hex, rgb(), hsl(), named colours)
+  | "FONT_SELECT" // A font family
+  | "TEXT" // Anything else
+  | "NUMBER" // A plain number (a line height): a slider and a number field
+  | "BOOLEAN" // true or false
+  | "SELECT" // A CSS keyword out of a known set (text-transform, text-align and the like)
+  | "WEIGHT" // A font weight: one of the named weights
+  | "MULTI_VALUE"; // Two or four lengths ("4px 8px"): a slider for each
 
 // Parsed value structure for controls that need both value and unit
 export interface ParsedUnitValue {
@@ -29,13 +34,14 @@ export interface SelectOption {
 export interface StyleControlConfig {
   type: StyleControlType;
 
-  // For SLIDER_UNIT controls
+  // For SLIDER_UNIT and NUMBER controls: the slider's range, and the unit the value keeps ("" for none)
   supportedUnits?: readonly string[];
   min?: number;
   max?: number;
   step?: number;
+  unit?: string;
 
-  // For SELECT controls
+  // For SELECT and WEIGHT controls
   options?: SelectOption[];
 
   // General properties
@@ -51,11 +57,8 @@ const PATTERNS = {
   UNIT_VALUE:
     /^(-?\d*\.?\d+)\s*(px|rem|em|%|vh|vw|pt|pc|in|cm|mm|ex|ch|vmin|vmax)$/i,
 
-  // Unitless numbers (like line-height multipliers)
-  UNITLESS_NUMBER: /^-?\d*\.?\d+$/,
-
   // Color patterns
-  HEX_COLOR: /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/,
+  HEX_COLOR: /^#([A-Fa-f0-9]{8}|[A-Fa-f0-9]{6}|[A-Fa-f0-9]{3,4})$/,
   RGB_COLOR: /^rgb\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\)$/i,
   RGBA_COLOR: /^rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*[\d.]+\s*\)$/i,
   HSL_COLOR: /^hsl\(\s*\d+\s*,\s*\d+%\s*,\s*\d+%\s*\)$/i,
@@ -68,8 +71,6 @@ const PATTERNS = {
   FONT_FAMILY:
     /font.*family|serif|sans.*serif|monospace|cursive|fantasy|"[^"]*"|'[^']*'/i,
 } as const;
-
-import { AVAILABLE_FONTS } from "@/config/fonts";
 
 /**
  * Named CSS colors for validation and suggestions
@@ -102,59 +103,72 @@ const NAMED_COLORS = new Set([
 
 /**
  * Unit configurations for different measurement types
- * Note: step values here will be overridden by dynamic calculation when used
  */
 const UNIT_CONFIGS = {
-  // Font sizes
-  fontSize: {
-    supportedUnits: ["px", "rem", "em", "pt", "%"] as const,
-    defaultUnit: "pt",
-    min: 1,
-    max: 72,
-    step: 1, // Will be overridden by calculateDynamicStep
-  },
-  // Spacing values (margin, padding, gap, etc.)
-  spacing: {
-    supportedUnits: ["px", "rem", "em", "%"] as const,
-    defaultUnit: "rem",
-    min: 0,
-    max: 1000,
-    step: 0.25, // Will be overridden by calculateDynamicStep
-  },
-  // Line height (usually unitless or em)
-  lineHeight: {
-    supportedUnits: ["", "em"] as const,
-    defaultUnit: "",
-    min: 0.8,
-    max: 3,
-    step: 0.1, // Will be overridden by calculateDynamicStep
-  },
-  // Border radius
-  borderRadius: {
-    supportedUnits: ["px", "rem", "em", "%"] as const,
-    defaultUnit: "px",
-    min: 0,
-    max: 50,
-    step: 1, // Will be overridden by calculateDynamicStep
-  },
-  // Border width
-  borderWidth: {
-    supportedUnits: ["px", "rem", "em"] as const,
-    defaultUnit: "px",
-    min: 0,
-    max: 10,
-    step: 0.5, // Will be overridden by calculateDynamicStep
-  },
+  fontSize: { supportedUnits: ["px", "rem", "em", "pt", "%"] as const },
+  spacing: { supportedUnits: ["px", "rem", "em", "%"] as const },
+  lineHeight: { supportedUnits: ["", "em"] as const },
+  borderRadius: { supportedUnits: ["px", "rem", "em", "%"] as const },
+  borderWidth: { supportedUnits: ["px", "rem", "em"] as const },
 } as const;
 
+/** The named font weights, by their number. */
+export const FONT_WEIGHTS: SelectOption[] = [
+  { value: "100", label: "Thin" },
+  { value: "200", label: "Extra light" },
+  { value: "300", label: "Light" },
+  { value: "400", label: "Regular" },
+  { value: "500", label: "Medium" },
+  { value: "600", label: "Semibold" },
+  { value: "700", label: "Bold" },
+  { value: "800", label: "Extra bold" },
+  { value: "900", label: "Black" },
+];
+
+/** Weight keywords and the number each stands for. */
+const WEIGHT_KEYWORDS: Record<string, string> = { normal: "400", bold: "700" };
+
+/** A font weight as one of FONT_WEIGHTS' values ("700"), or null when it is not one. */
+export function weightValue(value: unknown): string | null {
+  const text = String(value).trim().toLowerCase();
+  const number = WEIGHT_KEYWORDS[text] ?? text;
+  return FONT_WEIGHTS.some((weight) => weight.value === number) ? number : null;
+}
+
 /**
- * Main function to analyze a key-value pair and return appropriate control configuration
- * Implements the dynamic range strategy from slider_dynamic_range_strategy.md
+ * CSS keywords a variable can take, by the property its name suggests. A
+ * value found in one set only needs no hint ("uppercase", "italic").
+ */
+const KEYWORD_SETS: { hint: RegExp; values: string[] }[] = [
+  { hint: /transform|case/i, values: ["none", "uppercase", "lowercase", "capitalize"] },
+  { hint: /text.?align|alignment/i, values: ["left", "center", "right", "justify"] },
+  { hint: /font.?style|italic/i, values: ["normal", "italic", "oblique"] },
+  { hint: /decoration|underline/i, values: ["none", "underline", "line-through", "overline"] },
+  { hint: /border.?style|line.?style|rule.?style|divider.?style/i, values: ["solid", "dashed", "dotted", "double", "none"] },
+  { hint: /variant|caps/i, values: ["normal", "small-caps"] },
+];
+
+/** The options of a keyword variable, or null when its value is no keyword it can tell. */
+function keywordOptions(key: string, value: string, fullPath?: string): SelectOption[] | null {
+  const context = `${fullPath ?? ""} ${key}`;
+  const current = value.toLowerCase();
+  const sets = KEYWORD_SETS.filter((set) => set.values.includes(current));
+  // "center" for a flex alignment is not a text alignment.
+  const unhinted = sets.length === 1 && !/items|content|self|flex/i.test(context) ? sets[0] : undefined;
+  const set = sets.find((candidate) => candidate.hint.test(context)) ?? unhinted;
+  return set ? set.values.map((keyword) => ({ value: keyword, label: humanizeKey(keyword.replace(/-/g, " ")) })) : null;
+}
+
+/**
+ * Main function to analyze a key-value pair and return appropriate control configuration.
+ * Pass the variable's full path: it tells a font size or a weight by its group
+ * ("typography.font_size.body"). Give it the template's own value, so a
+ * slider's range stays put while the value moves.
  */
 export function getControlType(
   key: string,
   value: string | number | boolean,
-  fullPath?: string // Add optional full path parameter for context
+  fullPath?: string
 ): StyleControlConfig {
   // Handle boolean values
   if (typeof value === "boolean") {
@@ -167,19 +181,14 @@ export function getControlType(
   // Handle non-string values
   if (typeof value !== "string") {
     if (typeof value === "number") {
-      // If a raw number is passed, check if it's a font weight
-      if (isFontWeightContext(key, fullPath)) {
-        return {
-          type: "NUMBER",
-          label: humanizeKey(key),
-          min: 100,
-          max: 900,
-          step: 100,
-        };
+      if (isFontWeightContext(key, fullPath) && weightValue(value)) {
+        return { type: "WEIGHT", label: humanizeKey(key), options: FONT_WEIGHTS };
       }
       return {
         type: "NUMBER",
         label: humanizeKey(key),
+        unit: "",
+        ...calculateDynamicRange(value, "", key, fullPath),
       };
     }
     // For objects or other types, fall back to text representation
@@ -200,7 +209,7 @@ export function getControlType(
   }
 
   // Check for font family
-  if (isFontFamilyKey(key) || PATTERNS.FONT_FAMILY.test(stringValue)) {
+  if (isFontFamilyKey(key) || isFontFamilyKey(fullPath ?? "") || PATTERNS.FONT_FAMILY.test(stringValue)) {
     return {
       type: "FONT_SELECT",
       options: AVAILABLE_FONTS.map(({ label, value }) => ({ label, value })),
@@ -216,75 +225,44 @@ export function getControlType(
     };
   }
 
-  // Check for multi-value properties first (e.g., "4px 8px")
-  const multiValues = parseMultiValue(stringValue);
-  if (multiValues) {
-    // Return a special type that will be handled by the parent component
-    // The parent will render multiple SLIDER_UNIT controls
+  // Font weights, as numbers or keywords
+  if (isFontWeightContext(key, fullPath) && weightValue(stringValue)) {
+    return { type: "WEIGHT", label: humanizeKey(key), options: FONT_WEIGHTS };
+  }
+
+  // Keywords out of a known set
+  const keywords = keywordOptions(key, stringValue, fullPath);
+  if (keywords) {
+    return { type: "SELECT", label: humanizeKey(key), options: keywords };
+  }
+
+  // Two or four lengths (e.g., "4px 8px")
+  if (parseMultiValue(stringValue)) {
     return {
-      type: "TEXT", // Placeholder - parent component will handle multi-value rendering
+      type: "MULTI_VALUE",
       label: humanizeKey(key),
-      placeholder: "Multi-value property",
     };
   }
 
   // Check for unit values (size, spacing, etc.)
-  const unitMatch = stringValue.match(PATTERNS.UNIT_VALUE);
-  if (unitMatch) {
-    const [, valueStr, unit] = unitMatch;
-    const numericValue = parseFloat(valueStr);
-    const parsedValue: ParsedUnitValue = {
-      value: numericValue,
-      unit: unit.toLowerCase(),
-    };
-
-    // STRATEGY: If value is 0, use TEXT input only (no slider)
-    if (numericValue === 0) {
-      return {
-        type: "TEXT",
-        label: humanizeKey(key),
-        placeholder: "Enter value...",
-      };
-    }
-
-    // Determine unit configuration based on key name
-    const unitConfig = getUnitConfigForKey(key);
-
-    // Calculate dynamic range based on the strategy - ONLY ONCE with original value
-    const { min, max, step } = calculateDynamicRange(
-      numericValue,
-      parsedValue.unit,
-      key,
-      unitConfig
-    );
-
+  const parsedValue = parseUnitValue(stringValue);
+  if (parsedValue) {
     return {
       type: "SLIDER_UNIT",
-      supportedUnits: unitConfig.supportedUnits,
-      min,
-      max,
-      step,
+      supportedUnits: getUnitConfigForKey(`${fullPath ?? ""} ${key}`).supportedUnits,
+      unit: parsedValue.unit,
       label: humanizeKey(key),
+      ...calculateDynamicRange(parsedValue.value, parsedValue.unit, key, fullPath),
     };
   }
 
-  // Check for pure numbers BEFORE unit values to catch unitless properties
+  // Plain numbers (a line height written as a string)
   if (PATTERNS.NUMBER.test(stringValue)) {
-    // Check if this is a font weight context
-    if (isFontWeightContext(key, fullPath)) {
-      return {
-        type: "NUMBER",
-        label: humanizeKey(key),
-        min: 100,
-        max: 900,
-        step: 100,
-      };
-    }
-
-    // Default to a simple number control for other unitless numbers
     return {
       type: "NUMBER",
       label: humanizeKey(key),
+      unit: "",
+      ...calculateDynamicRange(parseFloat(stringValue), "", key, fullPath),
     };
   }
 
@@ -325,65 +303,122 @@ function isFontWeightContext(key: string, fullPath?: string): boolean {
   return false;
 }
 
+/** What a length measures, from its name and path: it sets the slider's range. */
+type LengthKind = "fontSize" | "lineHeight" | "letterSpacing" | "borderWidth" | "borderRadius" | "spacing";
+
+function lengthKind(key: string, fullPath?: string): LengthKind {
+  const context = `${fullPath ?? ""} ${key}`.toLowerCase();
+  if (/font.?size/.test(context)) return "fontSize";
+  if (/line.?(height|spacing)/.test(context)) return "lineHeight";
+  if (/letter.?spacing|tracking/.test(context)) return "letterSpacing";
+  if (/border.?width|rule.?width|stroke/.test(context)) return "borderWidth";
+  if (/radius/.test(context)) return "borderRadius";
+  return "spacing";
+}
+
+/** The step of a length slider by unit. */
+const UNIT_STEP: Record<string, number> = {
+  px: 1,
+  pt: 0.5,
+  pc: 0.1,
+  mm: 0.5,
+  cm: 0.05,
+  in: 0.02,
+  em: 0.05,
+  rem: 0.05,
+  ex: 0.1,
+  ch: 0.1,
+  "%": 1,
+  vh: 1,
+  vw: 1,
+  vmin: 1,
+  vmax: 1,
+};
+
+/** The least a spacing slider reaches up to, by unit. */
+const SPACING_MAX: Record<string, number> = { px: 48, pt: 36, pc: 3, mm: 30, cm: 3, in: 1.2, em: 4, rem: 4, ex: 8, ch: 8 };
+
+/** The range of a font size slider, by unit. */
+const FONT_SIZE_RANGE: Record<string, [number, number]> = {
+  pt: [6, 48],
+  px: [8, 64],
+  pc: [0.5, 4],
+  mm: [2, 17],
+  em: [0.5, 4],
+  rem: [0.5, 4],
+  "%": [50, 400],
+};
+
+/** A round number at or above `value` (48 becomes 50, 2750 becomes 3000). */
+function niceCeil(value: number): number {
+  if (value <= 0) return 0;
+  const power = 10 ** Math.floor(Math.log10(value));
+  return (Math.ceil((value / power) * 2) / 2) * power;
+}
+
 /**
- * Calculate dynamic range for slider based on the strategy document
- * Implements the algorithm from slider_dynamic_range_strategy.md
+ * The slider's range for a number, from its unit and what it measures: from
+ * 0 (or a sensible least font size) up to well past the value, so a 0mm
+ * margin still gets a slider.
  */
 function calculateDynamicRange(
   numericValue: number,
   unit: string,
   key: string,
-  baseConfig: { min: number; max: number; step: number }
+  fullPath?: string
 ): { min: number; max: number; step: number } {
-  // Rule A: Unit-Based Overrides
-  if (unit === "%") {
-    return { min: 0, max: 100, step: 1 };
+  const kind = lengthKind(key, fullPath);
+
+  if (kind === "lineHeight" && (unit === "" || unit === "em")) {
+    return { min: Math.min(0.8, numericValue), max: Math.max(3, niceCeil(numericValue * 1.5)), step: 0.05 };
   }
 
-  // Rule B: Key-Based Overrides
-  if (isFontWeightContext(key)) {
-    return { min: 100, max: 900, step: 100 };
-  }
-
-  // Rule C: Negative Value Logic
-  if (numericValue < 0) {
-    const absValue = Math.abs(numericValue);
+  if (kind === "letterSpacing") {
+    const relative = unit === "em" || unit === "rem";
+    const span = relative ? 0.5 : unit === "pt" ? 4.5 : 6;
+    const step = relative ? 0.005 : 0.1;
+    // On a multiple of the step, so the slider can land on 0 (a -0.1667 start would step past it).
+    const low = Math.min(-span / 3, numericValue);
     return {
-      min: numericValue * 4,
-      max: absValue * 4,
-      step: baseConfig.step,
+      min: Number((Math.floor(low / step + 1e-9) * step).toFixed(4)),
+      max: Math.max(span, niceCeil(numericValue * 2)),
+      step,
     };
   }
 
-  // Rule D: Standard Relative Calculation (Default)
-  let min = numericValue / 2;
-  let max = numericValue * 3;
-
-  // Minimum Range Check: Ensure the range is useful
-  const rangeSize = max - min;
-  const minRangeThreshold = unit === "px" ? 20 : unit === "%" ? 20 : 1;
-
-  if (rangeSize < minRangeThreshold) {
-    // Expand to sensible default
-    if (unit === "px") {
-      min = 0;
-      max = 50;
-    } else if (unit === "%") {
-      min = 0;
-      max = 100;
-    } else if (unit === "rem" || unit === "em") {
-      min = 0;
-      max = 5;
-    } else {
-      min = 0;
-      max = 10;
-    }
+  if (unit === "%" && kind !== "fontSize") {
+    return { min: Math.min(0, numericValue), max: Math.max(100, niceCeil(numericValue)), step: 1 };
   }
 
-  // Calculate dynamic step based on the max value
-  const dynamicStep = calculateDynamicStep(max);
+  // A plain number that is not a line height (an opacity, a count)
+  if (unit === "") {
+    if (numericValue >= 0 && numericValue <= 1 && /opacity|alpha/i.test(`${fullPath ?? ""} ${key}`)) {
+      return { min: 0, max: 1, step: 0.01 };
+    }
+    const max = niceCeil(Math.max(10, Math.abs(numericValue) * 3));
+    const step = Number.isInteger(numericValue) && max > 10 ? 1 : calculateDynamicStep(max);
+    return { min: numericValue < 0 ? -max : 0, max, step };
+  }
 
-  return { min, max, step: dynamicStep };
+  // Negative lengths (a pull-up margin) range as far either way
+  if (numericValue < 0) {
+    const max = niceCeil(Math.abs(numericValue) * 4);
+    return { min: -max, max, step: UNIT_STEP[unit] ?? calculateDynamicStep(max) };
+  }
+
+  const spacingMax = SPACING_MAX[unit] ?? 10;
+  const [min, floor] =
+    kind === "fontSize"
+      ? (FONT_SIZE_RANGE[unit] ?? [0, spacingMax])
+      : kind === "borderWidth"
+        ? [0, spacingMax / 6]
+        : kind === "borderRadius"
+          ? [0, spacingMax / 2]
+          : [0, spacingMax];
+  const max = Math.max(floor, niceCeil(numericValue * 2.5));
+  let step = UNIT_STEP[unit] ?? calculateDynamicStep(max);
+  if ((max - min) / step > 500) step = calculateDynamicStep(max);
+  return { min: Math.min(min, numericValue), max, step };
 }
 
 /**
@@ -413,13 +448,7 @@ function isColor(value: string): boolean {
 /**
  * Get unit configuration based on key name patterns
  */
-function getUnitConfigForKey(key: string): {
-  supportedUnits: readonly string[];
-  defaultUnit: string;
-  min: number;
-  max: number;
-  step: number;
-} {
+function getUnitConfigForKey(key: string): { supportedUnits: readonly string[] } {
   const lowerKey = key.toLowerCase();
 
   if (lowerKey.includes("font") && lowerKey.includes("size")) {
@@ -475,27 +504,9 @@ export function parseUnitValue(valueStr: string): ParsedUnitValue | null {
 /**
  * Combine a numeric value and unit back into a CSS value string
  */
-export function formatUnitValue(parsedValue: ParsedUnitValue): string {
+function formatUnitValue(parsedValue: ParsedUnitValue): string {
   const { value, unit } = parsedValue;
   return `${value}${unit}`;
-}
-
-/**
- * Validate if a unit is supported for a given control type
- */
-export function isUnitSupported(
-  unit: string,
-  supportedUnits: string[]
-): boolean {
-  return supportedUnits.includes(unit.toLowerCase());
-}
-
-/**
- * Get suggested units based on the key name
- */
-export function getSuggestedUnits(key: string): readonly string[] {
-  const config = getUnitConfigForKey(key);
-  return config.supportedUnits;
 }
 
 /**
@@ -540,19 +551,6 @@ export function getMultiValueLabels(count: number): string[] {
 }
 
 /**
- * Format a number for display with consistent decimal places
- * @param value The number to format
- * @param decimals Number of decimal places (default: 2)
- * @returns Formatted string representation
- */
-export function formatValueForDisplay(
-  value: number,
-  decimals: number = 2
-): string {
-  return parseFloat(value.toFixed(decimals)).toString();
-}
-
-/**
  * Calculate dynamic step value based on the max value range
  * @param max The maximum value of the range
  * @param min The minimum value of the range (optional, default 0)
@@ -563,7 +561,7 @@ export function formatValueForDisplay(
  * - max <= 100: step = 1
  * - max > 100: step = 10
  */
-export function calculateDynamicStep(max: number): number {
+function calculateDynamicStep(max: number): number {
   // Handle edge cases
   if (max === undefined || max === null || isNaN(max)) {
     return 1; // Default step for invalid max

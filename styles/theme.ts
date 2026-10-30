@@ -1,6 +1,8 @@
 import { createTheme, responsiveFontSizes, Theme } from "@mui/material/styles";
 import { getThemeConfig, getDefaultTheme, DEFAULT_THEME_ID } from "./themes/registry";
+import { getFilledShade, getReadableContrastText, getReadableText, getTint } from "./themes/tint";
 import type { ThemeVariant } from "./themes/types";
+import { createTokens } from "./tokens";
 
 // Re-export theme types and utilities
 export type { ThemeVariant, ThemeConfig, ThemeMetadata } from "./themes/types";
@@ -14,11 +16,13 @@ export {
   isValidThemeId,
   getDefaultTheme,
 } from "./themes/registry";
+export { getTint, getReadableText, getFilledShade } from "./themes/tint";
+export type { DesignTokens } from "./tokens";
 
 // Shared layout constants - Modern compact design
 export const drawerWidth = 72;
 export const headerHeight = 48;
-export const bottomNavHeight = 48;
+export const bottomNavHeight = 64;
 
 // Common styling utilities
 export const commonStyles = {
@@ -72,30 +76,61 @@ export const commonStyles = {
   },
 };
 
+/**
+ * The outline a button shows under keyboard focus (MUI's `Mui-focusVisible`,
+ * never on a mouse click): the 2px primary ring of `focusRing`, drawn close.
+ */
+const keyboardFocusRing = (theme: Theme) => ({
+  outline: `2px solid ${theme.palette.primary.main}`,
+  outlineOffset: 2,
+});
+
 const getDesignTokens = (variant: ThemeVariant) => {
   const themeConfig = getThemeConfig(variant) || getDefaultTheme();
+  const { mode } = themeConfig.metadata;
+  const { primary, success, warning, error, info, background } = themeConfig.palette;
+  const tokens = createTokens(mode);
+  // Each colour carries its tint (soft fill and line), a text shade that
+  // reads on every surface and a label that reads on main; see styles/mui.d.ts.
+  const withRoles = (color: typeof primary) => ({
+    ...color,
+    contrastText: getReadableContrastText(color),
+    ...getTint(color, mode),
+    text: getReadableText(color, background, mode),
+  });
+  const accent = withRoles(primary);
 
   return {
     palette: {
-      mode: themeConfig.metadata.mode,
+      mode,
       ...themeConfig.palette,
+      primary: accent,
+      // Themes have no secondary colour: a stray color="secondary" shows the main one.
+      secondary: accent,
+      success: withRoles(success),
+      warning: withRoles(warning),
+      error: withRoles(error),
+      info: withRoles(info),
     },
+    tokens,
     typography: {
-      fontFamily:
-        '"Inter", "Segoe UI", "Roboto", system-ui, -apple-system, sans-serif',
+      fontFamily: tokens.font.body,
       h1: {
+        fontFamily: tokens.font.display,
         fontSize: "2.25rem",
         fontWeight: 600,
         letterSpacing: "-0.02em",
         lineHeight: 1.2,
       },
       h2: {
+        fontFamily: tokens.font.display,
         fontSize: "1.875rem",
         fontWeight: 600,
         letterSpacing: "-0.01em",
         lineHeight: 1.25,
       },
       h3: {
+        fontFamily: tokens.font.display,
         fontSize: "1.5rem",
         fontWeight: 600,
         letterSpacing: "-0.01em",
@@ -134,6 +169,28 @@ const getDesignTokens = (variant: ThemeVariant) => {
         fontWeight: 500,
         letterSpacing: "0.01em",
       },
+      // The small mono label above a group: "Requirements".
+      eyebrow: {
+        fontFamily: tokens.font.mono,
+        fontSize: "0.656rem",
+        fontWeight: 500,
+        letterSpacing: "0.12em",
+        lineHeight: 1.2,
+        textTransform: "uppercase" as const,
+      },
+      // The label under an icon in the nav rail: "Applications" fits 72px.
+      navLabel: {
+        fontSize: "0.656rem",
+        fontWeight: 500,
+        lineHeight: 1.2,
+      },
+      // The letter in a company's tile.
+      monogram: {
+        fontFamily: tokens.font.display,
+        fontSize: "0.875rem",
+        fontWeight: 650,
+        lineHeight: 1,
+      },
     },
     components: {
       MuiButton: {
@@ -146,20 +203,19 @@ const getDesignTokens = (variant: ThemeVariant) => {
             fontWeight: 500,
             textTransform: "none" as const,
             transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
+            "&.Mui-focusVisible": keyboardFocusRing(theme),
           }),
+          // The label only ever sits on main and the shade it reads on (getFilledShade).
           containedPrimary: ({ theme }: { theme: Theme }) => ({
-            background:
-              theme.palette.mode === "light"
-                ? `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${theme.palette.primary.dark} 100%)`
-                : `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${theme.palette.primary.light} 100%)`,
+            background: `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${getFilledShade(theme.palette.primary)} 100%)`,
             color: theme.palette.primary.contrastText,
             fontWeight: 600,
             transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
             "&:hover": {
               background:
                 theme.palette.mode === "light"
-                  ? theme.palette.primary.dark
-                  : `linear-gradient(135deg, ${theme.palette.primary.light} 0%, ${theme.palette.primary.main} 100%)`,
+                  ? getFilledShade(theme.palette.primary)
+                  : `linear-gradient(135deg, ${getFilledShade(theme.palette.primary)} 0%, ${theme.palette.primary.main} 100%)`,
               transform: "translateY(-2px)",
               boxShadow: `0 6px 12px ${theme.palette.primary.main}40`,
             },
@@ -169,15 +225,6 @@ const getDesignTokens = (variant: ThemeVariant) => {
               color: theme.palette.action.disabled,
               boxShadow: "none",
               transform: "none",
-            },
-          }),
-          containedSecondary: ({ theme }: { theme: Theme }) => ({
-            backgroundColor: theme.palette.secondary.main,
-            color: theme.palette.secondary.contrastText,
-            "&:hover": {
-              backgroundColor: theme.palette.secondary.dark,
-              transform: "translateY(-1px)",
-              boxShadow: `0 4px 8px ${theme.palette.secondary.main}4D`,
             },
           }),
           text: ({ theme }: { theme: Theme }) => ({
@@ -192,14 +239,6 @@ const getDesignTokens = (variant: ThemeVariant) => {
             "&:hover": {
               backgroundColor: `${theme.palette.primary.main}15`,
               borderColor: theme.palette.primary.dark,
-            },
-          }),
-          outlinedSecondary: ({ theme }: { theme: Theme }) => ({
-            borderColor: theme.palette.secondary.main,
-            color: theme.palette.secondary.main,
-            "&:hover": {
-              backgroundColor: `${theme.palette.secondary.main}15`,
-              borderColor: theme.palette.secondary.dark,
             },
           }),
         },
@@ -228,7 +267,6 @@ const getDesignTokens = (variant: ThemeVariant) => {
           root: ({ theme }: { theme: Theme }) => ({
             marginBottom: 0,
             "& .MuiOutlinedInput-root": {
-              borderRadius: theme.shape.borderRadius,
               transition: "all 0.2s ease-in-out",
               "&:hover .MuiOutlinedInput-notchedOutline": {
                 borderColor: theme.palette.primary.main,
@@ -247,6 +285,15 @@ const getDesignTokens = (variant: ThemeVariant) => {
           }),
         },
       },
+      // Every outlined input (text fields, selects, autocompletes) takes the input radius.
+      // Inputs with their own radius set it in `sx`, which wins over this.
+      MuiOutlinedInput: {
+        styleOverrides: {
+          root: {
+            borderRadius: `${tokens.radius.sm}px`,
+          },
+        },
+      },
       MuiIconButton: {
         styleOverrides: {
           root: ({ theme }: { theme: Theme }) => ({
@@ -256,6 +303,7 @@ const getDesignTokens = (variant: ThemeVariant) => {
               backgroundColor: theme.palette.action.hover,
               transform: "scale(1.05)",
             },
+            "&.Mui-focusVisible": keyboardFocusRing(theme),
           }),
           sizeSmall: {
             padding: 6,
@@ -385,7 +433,7 @@ const getDesignTokens = (variant: ThemeVariant) => {
                 backgroundColor: theme.palette.primary.main,
                 color: theme.palette.primary.contrastText,
                 "&:hover": {
-                  backgroundColor: theme.palette.primary.dark,
+                  backgroundColor: getFilledShade(theme.palette.primary),
                 },
               },
             },
@@ -465,11 +513,6 @@ export const getThemeStyles = (theme: Theme) => ({
   // Get color with specific opacity levels
   primaryWithOpacity: (opacity: 0.05 | 0.1 | 0.15 | 0.2 | 0.3) =>
     `${theme.palette.primary.main}${Math.round(opacity * 255)
-      .toString(16)
-      .padStart(2, "0")}`,
-
-  secondaryWithOpacity: (opacity: 0.05 | 0.1 | 0.15 | 0.2 | 0.3) =>
-    `${theme.palette.secondary.main}${Math.round(opacity * 255)
       .toString(16)
       .padStart(2, "0")}`,
 });

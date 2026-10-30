@@ -2,10 +2,11 @@
 
 import React, { useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import Typography from "@mui/material/Typography";
 import Box from "@mui/material/Box";
 import Alert from "@mui/material/Alert";
 import { BillingView as BillingViewComponent } from "@/components/billing";
+import PageHeader from "@/components/ui/PageHeader";
+import Page from "@/components/ui/patterns/Page";
 import { useBillingStore } from "@/store/billingStore";
 import logger from "@/lib/logger";
 
@@ -62,33 +63,18 @@ const BillingView = () => {
   };
 
   return (
-    <Box
-      sx={{ height: "100vh", overflow: "auto", bgcolor: "background.default" }}
-    >
-      <Box sx={{ maxWidth: 1400, mx: "auto", p: { xs: 2, sm: 3, md: 4 } }}>
-        {/* Header */}
-        <Box sx={{ mb: 4 }}>
-          <Typography variant="h4" fontWeight={600} gutterBottom>
-            Billing & Subscription
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Manage your subscription, balance, and transaction history
-          </Typography>
-        </Box>
+    <Box sx={{ height: "100%", overflow: "auto", bgcolor: "background.default" }}>
+      <Page>
+        <PageHeader title="Billing" description="Your balance, subscription and usage history." />
 
-        {/* Alerts */}
         {showError && (
-          <Alert severity="error" onClose={handleDismissError} sx={{ mb: 3 }}>
+          <Alert severity="error" onClose={handleDismissError}>
             {errorMessage}
           </Alert>
         )}
 
         {showSuccess && (
-          <Alert
-            severity="success"
-            onClose={handleDismissSuccess}
-            sx={{ mb: 3 }}
-          >
+          <Alert severity="success" onClose={handleDismissSuccess}>
             Payment successful! Your balance has been updated.
           </Alert>
         )}
@@ -99,7 +85,7 @@ const BillingView = () => {
           onPurchaseSuccess={handlePurchaseSuccess}
           onPurchaseError={handlePurchaseError}
         />
-      </Box>
+      </Page>
     </Box>
   );
 };

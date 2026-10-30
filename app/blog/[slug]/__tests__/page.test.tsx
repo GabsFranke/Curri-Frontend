@@ -1,5 +1,7 @@
 import React from "react";
-import { render, screen, within } from "@testing-library/react";
+import { render as rtlRender, screen, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import { notFound } from "next/navigation";
 import type { BlogPost, BlogPostSummary } from "@/types/blog.types";
 import { BlogRequestError, fetchBlogPost, fetchBlogPosts } from "@/lib/blog/blogServer";
@@ -19,6 +21,9 @@ jest.mock("@/components/blog/BlogMarkdown", () => ({
 
 const mockFetchBlogPost = fetchBlogPost as jest.Mock;
 const mockFetchBlogPosts = fetchBlogPosts as jest.Mock;
+
+const theme = createAppTheme("dark");
+const render = (ui: React.ReactElement) => rtlRender(<ThemeProvider theme={theme}>{ui}</ThemeProvider>);
 
 const post: BlogPost = {
   slug: "tailor-your-cv",
@@ -156,7 +161,7 @@ describe("BlogPostPage", () => {
     await expect(BlogPostPage(props("tailor-your-cv"))).rejects.toBe(error);
   });
 
-  it("renders the title as the only H1, the dates, the sized cover, the body and the sign-up call", async () => {
+  it("renders the title as the only H1, the dates, the reading time, the sized cover, the body and the sign-up call", async () => {
     mockFetchBlogPost.mockResolvedValue(post);
 
     render(await BlogPostPage(props("tailor-your-cv")));
@@ -165,17 +170,30 @@ describe("BlogPostPage", () => {
     expect(headings.map((heading) => heading.textContent)).toEqual([post.title]);
     expect(screen.getByText("October 19, 2026")).toHaveAttribute("datetime", post.publishedAt);
     expect(screen.getByText("October 21, 2026")).toHaveAttribute("datetime", post.updatedAt);
+    expect(screen.getByText("· 1 min read")).toBeInTheDocument();
     const cover = screen.getByRole("img", { name: "The CV editor next to a job description" });
     expect(cover).toHaveAttribute("src", "/blog/images/tailor-your-cv/cover.webp");
     expect(cover).toHaveAttribute("width", "1440");
     expect(cover).toHaveAttribute("height", "900");
+    expect(screen.getByRole("button", { name: "Open image full size: The CV editor next to a job description" })).toContainElement(cover);
     expect(screen.getByTestId("blog-markdown")).toHaveTextContent("## Why tailor Because.");
     expect(screen.getByRole("link", { name: "Blog" })).toHaveAttribute("href", "/blog");
-    expect(screen.getByRole("heading", { level: 2, name: "Tailor your CV to every job with Curri" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Get Started" })).toHaveAttribute(
+    const cta = within(screen.getByRole("region", { name: "Tailor your next CV to the job." }));
+    expect(cta.getByRole("heading", { level: 2 })).toHaveTextContent("Tailor your next CV to the job.");
+    expect(cta.getByRole("link", { name: "Start free with $5 credit" })).toHaveAttribute(
       "href",
       "/auth/login?screen_hint=signup&returnTo=/dashboard"
     );
+    expect(cta.getByText("No subscription needed")).toBeInTheDocument();
+  });
+
+  it("reads the body at 230 words a minute, rounded up", async () => {
+    const body = Array.from({ length: 461 }, () => "word").join(" ");
+    mockFetchBlogPost.mockResolvedValue({ ...post, bodyMarkdown: body });
+
+    render(await BlogPostPage(props("tailor-your-cv")));
+
+    expect(screen.getByText("· 3 min read")).toBeInTheDocument();
   });
 
   it("shows one date when the post was not updated on a later day", async () => {

@@ -16,8 +16,9 @@ jest.mock("@/store/uiStore", () => ({
   useUiStore: (selector: (state: unknown) => unknown) => selector({ setChatDrawerOpen: mockSetChatDrawerOpen }),
 }));
 
-const mockAddJobToContext = jest.fn();
+const mockAddJobToContext = jest.fn().mockReturnValue(true);
 jest.mock("@/store/chatContextStore", () => ({
+  ...jest.requireActual("@/store/chatContextStore"),
   useChatContextStore: (selector: (state: unknown) => unknown) => selector({ addJobToContext: mockAddJobToContext }),
 }));
 
@@ -56,7 +57,6 @@ const cardItem = (overrides: Partial<FeedItem["job"]> = {}, postingId = POSTING)
   state: state(),
   isNew: false,
   isStale: false,
-  providerLastSeenAt: FOUND_AT,
   match: null,
   scoreOutdated: false,
   outdatedReason: null,
@@ -210,6 +210,20 @@ describe("Add to Chat on a job", () => {
     const { button } = renderButton(cardItem(), undefined, onAdded);
     fireEvent.click(button);
     await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith(expect.any(String), "error"));
+    expect(onAdded).not.toHaveBeenCalled();
+  });
+
+  it("says the chat is full when the cap refuses the job, opens the chat and does not tell its caller", () => {
+    mockAddJobToContext.mockReturnValueOnce(false);
+    const item = cardItem();
+    const onAdded = jest.fn();
+    const { button } = renderButton(item, detailOf(item), onAdded);
+
+    fireEvent.click(button);
+
+    expect(mockSetChatDrawerOpen).toHaveBeenCalledWith(true);
+    expect(mockShowSnackbar).toHaveBeenCalledTimes(1);
+    expect(mockShowSnackbar).toHaveBeenCalledWith("The chat holds up to 20 items. Remove one to add another.", "warning");
     expect(onAdded).not.toHaveBeenCalled();
   });
 

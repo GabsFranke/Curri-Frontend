@@ -1,10 +1,17 @@
 import React from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
 import { useRouter } from "next/navigation";
 import type { Application, ApplicationDetail } from "@/lib/api/applications";
 import { CvStatus, type CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
 import { useApplication } from "@/hooks/useApplication";
+import { createAppTheme } from "@/styles/theme";
 import ApplicationDrawer, { type ApplicationDrawerProps } from "../ApplicationDrawer";
+
+const appTheme = createAppTheme();
+const ThemeWrapper = ({ children }: { children: React.ReactNode }) => (
+  <ThemeProvider theme={appTheme}>{children}</ThemeProvider>
+);
 
 jest.mock("next/navigation", () => ({ useRouter: jest.fn() }));
 jest.mock("@/hooks/useApplication", () => ({ useApplication: jest.fn() }));
@@ -60,7 +67,7 @@ const renderDrawer = (props: Partial<ApplicationDrawerProps> = {}) => {
     onDelete: jest.fn(),
     ...props,
   };
-  const view = render(<ApplicationDrawer {...allProps} />);
+  const view = render(<ApplicationDrawer {...allProps} />, { wrapper: ThemeWrapper });
   const rerender = (changes: Partial<ApplicationDrawerProps>) =>
     view.rerender(<ApplicationDrawer {...allProps} {...changes} />);
   return { ...allProps, rerender };
@@ -281,11 +288,148 @@ describe("ApplicationDrawer", () => {
     expect(within(drawer()).getByRole("combobox", { name: "Priority" })).toHaveTextContent("Not set");
   });
 
-  it("asks the page to delete it", () => {
-    const { onDelete } = renderDrawer();
+  it("asks in place before deleting it, with no dialog, then deletes it", async () => {
+    const onDelete = jest.fn().mockResolvedValue(true);
+    renderDrawer({ onDelete });
 
     fireEvent.click(within(drawer()).getByRole("button", { name: "Delete application" }));
+    const confirm = within(drawer()).getByRole("group", { name: "Delete the application to Stripe?" });
+    expect(confirm).toHaveTextContent("Its history goes with it. You can't undo this.");
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(within(confirm).getByRole("button", { name: "Delete" })).toHaveFocus();
+    expect(onDelete).not.toHaveBeenCalled();
+
+    fireEvent.click(within(confirm).getByRole("button", { name: "Delete" }));
 
     expect(onDelete).toHaveBeenCalledWith(application);
+    await waitFor(() => expect(within(drawer()).queryByRole("group", { name: /^Delete the application/ })).not.toBeInTheDocument());
+  });
+
+  it("keeps it on Keep or Escape, focus back on Delete application", () => {
+    const { onDelete } = renderDrawer();
+    const deleteButton = within(drawer()).getByRole("button", { name: "Delete application" });
+
+    fireEvent.click(deleteButton);
+    fireEvent.click(within(drawer()).getByRole("button", { name: "Keep" }));
+    expect(within(drawer()).queryByRole("group", { name: /^Delete the application/ })).not.toBeInTheDocument();
+    expect(deleteButton).toHaveFocus();
+
+    fireEvent.click(deleteButton);
+    fireEvent.keyDown(within(drawer()).getByRole("button", { name: "Delete" }), { key: "Escape" });
+    expect(within(drawer()).queryByRole("group", { name: /^Delete the application/ })).not.toBeInTheDocument();
+    expect(deleteButton).toHaveFocus();
+    expect(onDelete).not.toHaveBeenCalled();
+  });
+
+  it("keeps the confirm open, focus on Delete, while the delete is on its way and when it fails", async () => {
+    let finish: (deleted: boolean) => void = () => undefined;
+    const onDelete = jest.fn(() => new Promise<boolean>((resolve) => (finish = resolve)));
+    renderDrawer({ onDelete });
+
+    fireEvent.click(within(drawer()).getByRole("button", { name: "Delete application" }));
+    const deleteButton = within(drawer()).getByRole("button", { name: "Delete" });
+    fireEvent.click(deleteButton);
+    expect(deleteButton).toHaveAttribute("aria-disabled", "true");
+    expect(deleteButton).toHaveFocus();
+    fireEvent.click(deleteButton);
+    expect(onDelete).toHaveBeenCalledTimes(1);
+
+    await act(async () => finish(false));
+
+    expect(within(drawer()).getByRole("group", { name: "Delete the application to Stripe?" })).toBeInTheDocument();
+    expect(deleteButton).not.toHaveAttribute("aria-disabled");
+  });
+  it("is a panel on the right with a 56px header: the company's tile, the company, the job title and Close", () => {
+    const { onClose } = renderDrawer();
+
+    const header = within(drawer()).getByRole("heading", { level: 2, name: "Stripe" }).parentElement?.parentElement as HTMLElement;
+    expect(header).toHaveStyle({ height: "56px" });
+    expect(header).toHaveTextContent("SStripeFrontend Engineer");
+    expect(document.querySelector(".MuiBackdrop-root")).toHaveClass("MuiBackdrop-invisible");
+    fireEvent.click(within(header).getByRole("button", { name: "Close application details" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  describe("adding", () => {
+    const renderAdding = (props: Partial<ApplicationDrawerProps> = {}) =>
+      renderDrawer({
+        applicationId: null,
+        application: undefined,
+        adding: true,
+        onCreate: jest.fn().mockResolvedValue({ ...application, id: "new", company_name: "Linear" }),
+        onCreated: jest.fn(),
+        onCancelAdd: jest.fn(),
+        ...props,
+      });
+    const panel = () => screen.getByRole("dialog", { name: "Add application" });
+
+    it("opens empty, with Sent with on the page's CV and that CV's job filled in", () => {
+      renderAdding({ defaultCvId: null });
+      expect(within(panel()).getByRole("textbox", { name: "Company" })).toHaveValue("");
+      expect(within(panel()).getByRole("combobox", { name: "Sent with" })).toHaveTextContent("No CV");
+    });
+
+    it("adds the application sent with the CV chosen, then hands it to the page", async () => {
+      const { onCreate, onCreated } = renderAdding();
+      fireEvent.change(within(panel()).getByRole("textbox", { name: "Company" }), { target: { value: "Linear" } });
+      fireEvent.mouseDown(within(panel()).getByRole("combobox", { name: "Sent with" }));
+      fireEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: "Backend CV" }));
+
+      await act(async () => {
+        fireEvent.click(within(panel()).getByRole("button", { name: "Add application" }));
+      });
+
+      expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ company_name: "Linear", cv_id: "cv-2" }));
+      expect(mockShowSnackbar).toHaveBeenCalledWith("Added Linear", "success");
+      expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ id: "new" }));
+    });
+
+    it("asks for a company before adding", async () => {
+      const { onCreate } = renderAdding();
+
+      await act(async () => {
+        fireEvent.click(within(panel()).getByRole("button", { name: "Add application" }));
+      });
+
+      expect(onCreate).not.toHaveBeenCalled();
+      expect(within(panel()).getByText("Company name is required")).toBeInTheDocument();
+    });
+
+    it("cancels from its foot or its header", () => {
+      const { onCancelAdd, onClose } = renderAdding();
+
+      fireEvent.click(within(panel()).getByRole("button", { name: "Cancel" }));
+      fireEvent.click(within(panel()).getByRole("button", { name: "Close Add application" }));
+
+      expect(onCancelAdd).toHaveBeenCalledTimes(2);
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it("ignores Escape and the Close button while it is saving, and closes again after", async () => {
+      let finish: (created: Application) => void = () => {};
+      const onCreate = jest.fn().mockReturnValue(new Promise<Application>((resolve) => (finish = resolve)));
+      const { onCancelAdd } = renderAdding({ onCreate });
+      fireEvent.change(within(panel()).getByRole("textbox", { name: "Company" }), { target: { value: "Linear" } });
+      await act(async () => {
+        fireEvent.click(within(panel()).getByRole("button", { name: "Add application" }));
+      });
+      expect(within(panel()).getByRole("button", { name: "Adding..." })).toBeDisabled();
+
+      fireEvent.keyDown(panel(), { key: "Escape" });
+      fireEvent.click(within(panel()).getByRole("button", { name: "Close Add application" }));
+      expect(onCancelAdd).not.toHaveBeenCalled();
+
+      await act(async () => finish({ ...application, id: "new", company_name: "Linear" }));
+      fireEvent.click(within(panel()).getByRole("button", { name: "Close Add application" }));
+      expect(onCancelAdd).toHaveBeenCalledTimes(1);
+    });
+
+    it("gives its place to the application once one is open", () => {
+      const { rerender } = renderAdding();
+      rerender({ applicationId: "a1", application });
+
+      expect(screen.queryByRole("dialog", { name: "Add application" })).not.toBeInTheDocument();
+      expect(drawer()).toBeInTheDocument();
+    });
   });
 });

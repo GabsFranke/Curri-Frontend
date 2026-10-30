@@ -1,0 +1,384 @@
+"use client";
+
+import React, { useState } from "react";
+import Box from "@mui/material/Box";
+import Typography from "@mui/material/Typography";
+import IconButton from "@mui/material/IconButton";
+import Collapse from "@mui/material/Collapse";
+import { useTheme, alpha, Theme } from "@mui/material/styles";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import ChecklistIcon from "@mui/icons-material/Checklist";
+import { TodoItem } from "@/hooks/useTodoState";
+import { getLeafTasks } from "@/lib/chat/taskUtils";
+
+export interface TodoPanelProps {
+  todos: TodoItem[];
+}
+
+/**
+ * TodoPanel component displays a persistent, collapsible todo list at the top of the chat interface.
+ *
+ * Features:
+ * - Collapsed state: Shows active task and progress indicator
+ * - Expanded state: Shows all tasks in hierarchical order
+ * - Smooth animations for expand/collapse and status changes
+ * - Environment-based display (hides technical details in production)
+ *
+ */
+export function TodoPanel({ todos }: TodoPanelProps) {
+  const theme = useTheme();
+  const [isExpanded, setIsExpanded] = useState(false);
+  const isDev = process.env.NODE_ENV === "development";
+
+  // If no todos, don't render anything
+  if (todos.length === 0) {
+    return null;
+  }
+
+  // Find active task (prioritize in_progress over pending)
+  // This ensures we show the actual work being done (subtask) rather than parent task
+  // When multiple tasks are in_progress, prioritize the deepest subtask (most specific work)
+  const inProgressTasks = todos.filter((t) => t.status === "in_progress");
+  const activeTask =
+    inProgressTasks.length > 0
+      ? inProgressTasks.reduce((deepest, current) => {
+          const deepestLevel = deepest.id.split(".").length;
+          const currentLevel = current.id.split(".").length;
+          return currentLevel > deepestLevel ? current : deepest;
+        })
+      : todos.find((t) => t.status === "pending") || // Then try pending
+        todos[todos.length - 1]; // Fallback to last task
+
+  // Safety check - if no active task found, don't render
+  if (!activeTask) {
+    return null;
+  }
+
+  // Calculate progress with parent task context
+  // Find the parent task of the active task to show context
+  const getParentTask = (taskId: string) => {
+    const parts = taskId.split(".");
+    if (parts.length === 1) return null; // Top-level task, no parent
+    const parentId = parts.slice(0, -1).join(".");
+    return todos.find((t) => t.id === parentId);
+  };
+
+  const parentTask = getParentTask(activeTask.id);
+
+  // If there's a parent, count only siblings (subtasks of the same parent)
+  // Otherwise, count all leaf tasks
+  let displayCompleted: number;
+  let displayTotal: number;
+  let taskContext: string = "";
+
+  if (parentTask) {
+    // Count siblings (tasks that share the same parent)
+    const parentPrefix = `${parentTask.id}.`;
+    const siblings = todos.filter(
+      (t) =>
+        t.id.startsWith(parentPrefix) &&
+        t.id.split(".").length === parentTask.id.split(".").length + 1,
+    );
+    displayCompleted = siblings.filter((t) => t.status === "completed").length;
+    displayTotal = siblings.length;
+    taskContext = `Task ${parentTask.id}: `;
+  } else {
+    // No parent - either flat list or top-level task
+    // Count all leaf tasks (tasks with no children) using O(N) algorithm
+    const leafTasks = getLeafTasks(todos);
+    displayCompleted = leafTasks.filter((t) => t.status === "completed").length;
+    displayTotal = leafTasks.length;
+
+    // If no leaf tasks found, fall back to all tasks
+    if (displayTotal === 0) {
+      displayCompleted = todos.filter((t) => t.status === "completed").length;
+      displayTotal = todos.length;
+    }
+  }
+
+  const handleToggle = () => {
+    setIsExpanded(!isExpanded);
+  };
+
+  return (
+    <Box
+      sx={{
+        borderBottom: `1px solid ${theme.palette.divider}`,
+        backgroundColor: alpha(theme.palette.primary.main, 0.04),
+        transition: "all 0.3s ease-in-out",
+      }}
+    >
+      {/* Header - Always visible, clickable to toggle */}
+      <Box
+        onClick={handleToggle}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            handleToggle();
+          }
+        }}
+        aria-expanded={isExpanded}
+        aria-label="Toggle task list"
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          gap: 1.5,
+          p: 1.5,
+          cursor: "pointer",
+          "&:hover": {
+            backgroundColor: alpha(theme.palette.primary.main, 0.08),
+          },
+          transition: "background-color 0.2s ease",
+        }}
+      >
+        <ChecklistIcon
+          fontSize="small"
+          sx={{
+            color: theme.palette.primary.main,
+          }}
+        />
+
+        {/* Collapsed: Show active task */}
+        {!isExpanded && (
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Typography
+              variant="body2"
+              sx={{
+                color: theme.palette.text.primary,
+                fontWeight: 500,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {getStatusIcon(activeTask.status)}{" "}
+              {activeTask.content?.trim() || `Task ${activeTask.id}`}
+            </Typography>
+            <Typography
+              variant="caption"
+              sx={{
+                color: theme.palette.text.secondary,
+              }}
+            >
+              {taskContext}
+              {displayCompleted}/{displayTotal}{" "}
+              {displayTotal === 1 ? "step" : "steps"} complete
+            </Typography>
+          </Box>
+        )}
+
+        {/* Expanded: Show title */}
+        {isExpanded && (
+          <Box sx={{ flex: 1 }}>
+            <Typography
+              variant="body2"
+              sx={{
+                color: theme.palette.text.primary,
+                fontWeight: 600,
+              }}
+            >
+              Task Progress
+            </Typography>
+            <Typography
+              variant="caption"
+              sx={{
+                color: theme.palette.text.secondary,
+              }}
+            >
+              {taskContext}
+              {displayCompleted}/{displayTotal}{" "}
+              {displayTotal === 1 ? "step" : "steps"} complete
+            </Typography>
+          </Box>
+        )}
+
+        <IconButton
+          size="small"
+          sx={{
+            color: theme.palette.text.secondary,
+            transition: "transform 0.3s ease",
+            transform: isExpanded ? "rotate(180deg)" : "rotate(0deg)",
+          }}
+          aria-label={isExpanded ? "Collapse task list" : "Expand task list"}
+        >
+          <ExpandMoreIcon fontSize="small" />
+        </IconButton>
+      </Box>
+
+      {/* Expanded task list */}
+      <Collapse in={isExpanded}>
+        <Box sx={{ px: 2, pb: 2 }}>
+          {/* Task list */}
+          {todos.map((todo, index) => (
+            <TodoItemRow
+              key={todo.id}
+              todo={todo}
+              isActive={todo.id === activeTask.id}
+              isDev={isDev}
+              index={index}
+            />
+          ))}
+        </Box>
+      </Collapse>
+    </Box>
+  );
+}
+
+/**
+ * TodoItemRow component displays a single todo item in the expanded view
+ *
+ * Features:
+ * - Hierarchical indentation based on ID
+ * - Status icons with appropriate colors
+ * - Strikethrough for completed/cancelled tasks
+ * - Shows owner and details in development mode only
+ *
+ */
+interface TodoItemRowProps {
+  todo: TodoItem;
+  isActive: boolean;
+  isDev: boolean;
+  index: number;
+}
+
+function TodoItemRow({ todo, isActive, isDev }: TodoItemRowProps) {
+  const theme = useTheme();
+  const indentLevel = getIndentationLevel(todo.id);
+
+  return (
+    <Box
+      sx={{
+        display: "flex",
+        alignItems: "flex-start",
+        gap: 1,
+        ml: indentLevel * 3,
+        py: 0.75,
+        px: 1,
+        borderRadius: 1,
+        backgroundColor: isActive
+          ? alpha(theme.palette.primary.main, 0.08)
+          : "transparent",
+        // Pulse animation for active task
+        animation: isActive ? "pulse 2s ease-in-out infinite" : "none",
+        "@keyframes pulse": {
+          "0%, 100%": {
+            backgroundColor: alpha(theme.palette.primary.main, 0.08),
+          },
+          "50%": {
+            backgroundColor: alpha(theme.palette.primary.main, 0.12),
+          },
+        },
+        // Smooth transitions
+        transition: "all 0.3s ease",
+      }}
+    >
+      <Typography
+        component="span"
+        sx={{
+          fontSize: theme.typography.body2.fontSize,
+          fontWeight: 600,
+          color: getStatusColor(todo.status, theme),
+          lineHeight: 1.5,
+          flexShrink: 0,
+          mt: 0.25,
+        }}
+      >
+        {getStatusIcon(todo.status)}
+      </Typography>
+
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: theme.palette.text.primary,
+            lineHeight: 1.5,
+            textDecoration:
+              todo.status === "completed" || todo.status === "cancelled"
+                ? "line-through"
+                : "none",
+            opacity:
+              todo.status === "completed" || todo.status === "cancelled"
+                ? 0.7
+                : 1,
+          }}
+        >
+          <Typography
+            component="span"
+            sx={{
+              fontSize: theme.typography.caption.fontSize,
+              fontWeight: 600,
+              color: theme.palette.text.secondary,
+              mr: 0.5,
+              textDecoration: "none", // Don't strike through the ID
+            }}
+          >
+            {todo.id}
+          </Typography>
+          {todo.content?.trim() || `Task ${todo.id}`}
+        </Typography>
+
+        {/* Show owner and details only in dev mode */}
+        {isDev && todo.owner && (
+          <Typography
+            variant="caption"
+            sx={{
+              color: theme.palette.text.secondary,
+              display: "block",
+              mt: 0.25,
+            }}
+          >
+            Owner: {todo.owner}
+          </Typography>
+        )}
+        {isDev && todo.details && (
+          <Typography
+            variant="caption"
+            sx={{
+              color: theme.palette.text.secondary,
+              display: "block",
+              mt: 0.25,
+              fontStyle: "italic",
+            }}
+          >
+            {todo.details}
+          </Typography>
+        )}
+      </Box>
+    </Box>
+  );
+}
+
+/**
+ * Get status icon for a todo item
+ */
+function getStatusIcon(status: TodoItem["status"]): string {
+  const iconMap: Record<TodoItem["status"], string> = {
+    pending: "○",
+    in_progress: "⋯",
+    completed: "✓",
+    cancelled: "✗",
+  };
+  return iconMap[status];
+}
+
+/**
+ * Get status color for a todo item
+ */
+function getStatusColor(status: TodoItem["status"], theme: Theme): string {
+  const colorMap: Record<TodoItem["status"], string> = {
+    pending: theme.palette.text.secondary,
+    in_progress: theme.palette.info.main,
+    completed: theme.palette.success.main,
+    cancelled: theme.palette.error.main,
+  };
+  return colorMap[status];
+}
+
+/**
+ * Get indentation level from hierarchical ID
+ */
+function getIndentationLevel(id: string): number {
+  return id.split(".").length - 1;
+}

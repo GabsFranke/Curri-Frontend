@@ -1,7 +1,7 @@
 /**
- * First chat messages of the CV buttons that start the AI (Tailor CV in
- * Jobs For You, Generate CV in the CV Generator panel). The job itself goes
- * in the session's context; the message says what to do with it.
+ * First chat messages of the CV buttons that start the AI (Tailor CV on the
+ * New CV page). The job itself goes in the session's context; the message
+ * says what to do with it.
  */
 
 /** Longest instructions for the AI a CV button sends. */
@@ -15,16 +15,6 @@ export function tailorCvMessage(jobTitle: string, companyName: string): string {
   if (title) return `Tailor my CV for the ${title} role`;
   if (company) return `Tailor my CV for a position at ${company}`;
   return "Tailor my CV for this job opportunity";
-}
-
-/** "Generate a CV for the Senior Engineer role at Acme", or what is known of it. */
-export function generateCvMessage(jobTitle: string, companyName: string): string {
-  const title = jobTitle.trim();
-  const company = companyName.trim();
-  if (title && company) return `Generate a CV for the ${title} role at ${company}`;
-  if (title) return `Generate a CV for the ${title} role`;
-  if (company) return `Generate a CV for a position at ${company}`;
-  return "Generate a CV tailored for this job opportunity";
 }
 
 /** The user wrote instructions for the AI (not only spaces). */

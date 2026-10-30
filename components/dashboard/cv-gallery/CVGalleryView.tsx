@@ -1,36 +1,45 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import NextLink from "next/link";
 import { useRouter } from "next/navigation";
-import { Alert, Box, Button, Link, Skeleton, Typography } from "@mui/material";
+import { Alert, Box, Button, Skeleton } from "@mui/material";
+import AddIcon from "@mui/icons-material/Add";
+import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
+import EmptyState from "@/components/ui/EmptyState";
+import PageHeader from "@/components/ui/PageHeader";
+import CollectionLayout from "@/components/ui/patterns/CollectionLayout";
 import { CvMetadata, CvStatus } from "../cv-view/types/cv.types";
-import CVListEmpty from "../cv-management/CVListEmpty";
 import { useCVTags } from "../cv-management/hooks/useCVTags";
 import { CVSearchField, useCVFiltering } from "../cv-management/hooks/useCVFiltering";
-import { applicationsPath, cvPath } from "../cv-management/cvRoutes";
+import { NEW_CV_PATH, applicationsPath, cvPath } from "../cv-management/cvRoutes";
 import { useCvList } from "@/hooks/useCvList";
 import { useCvActions } from "@/hooks/useCvActions";
 import { useCVManagementStore } from "@/store/cvManagementStore";
-import { useCvViewStore } from "@/store/cvViewStore";
 import { groupCvs } from "./groupCvs";
 import { isEditableTarget, useSelection } from "@/hooks/useSelection";
 import { useBulkCvActions } from "./useBulkCvActions";
 import CVGalleryToolbar from "./CVGalleryToolbar";
-import CVGalleryGroup, { GALLERY_GRID_SX } from "./CVGalleryGroup";
+import CVGalleryGroup, { CV_CARD_MIN_WIDTH, CV_GRID_SX } from "./CVGalleryGroup";
 import CVGalleryCard, { CVGalleryCardActions } from "./CVGalleryCard";
-import CVBulkActionBar, { CVBulkDeleteDialog, galleryBottomPadding } from "./CVBulkActionBar";
-import CVTagsDialog, { TagsMode } from "./CVTagsDialog";
+import CVBulkActionBar, { galleryBottomPadding } from "./CVBulkActionBar";
+import CVTagsPopover, { TagsMode } from "./CVTagsPopover";
 
 /** The gallery's search also matches the job title and company (the panel: the name only). */
 const GALLERY_SEARCH_FIELDS: readonly CVSearchField[] = ["cv_name", "job_title", "company_name"];
 
+/** Spans every column of the collection's grid (a group, a message). */
+const fullRowSx = { gridColumn: "1 / -1", minWidth: 0 } as const;
+
 /**
  * CVGalleryView Component
  *
- * The All CVs tab of My CVs: every CV as a tile, in collapsible groups
- * (Latest first by default), with search, filters, sort, group by and
- * multi-select bulk actions. Archived CVs stay hidden unless the status
- * filter asks for them.
+ * The All CVs page of My CVs (`CollectionLayout`): every CV as a card
+ * (`CVGalleryCard`), in one grid or, when the View menu groups them, in
+ * collapsible groups; with search, the status chips, the View menu (sort,
+ * group by, favorites and tags) and multi-select bulk actions. Archived CVs
+ * stay hidden unless the Archived chip asks for them. A card's Delete is
+ * confirmed inline in its menu.
  *
  * Selection: click a tile's checkbox (or Shift / Ctrl / Cmd click a tile);
  * while anything is selected a click toggles, Shift+click adds a range,
@@ -41,14 +50,12 @@ const CVGalleryView: React.FC = () => {
   const { data: cvs, error, isLoading, mutate } = useCvList();
   const gallery = useCVManagementStore((state) => state.gallery);
   const setSelectedCv = useCVManagementStore((state) => state.setSelectedCv);
-  const setStatusFilter = useCVManagementStore((state) => state.setGalleryStatusFilter);
   const toggleGroupCollapsed = useCVManagementStore((state) => state.toggleGalleryGroupCollapsed);
-  const openCvIds = useCvViewStore((state) => state.openCvIds);
-  const { duplicateCv, archiveCv, deleteCv, toggleFavorite } = useCvActions();
+  const { duplicateCv, archiveCv, deleteCv, toggleFavorite, downloadCv } = useCvActions();
   const { availableTags } = useCVTags(cvs);
 
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [tagsDialogOpen, setTagsDialogOpen] = useState(false);
+  // The Tags button the tags panel hangs from, while the panel is open.
+  const [tagsAnchor, setTagsAnchor] = useState<HTMLElement | null>(null);
 
   const { filteredAndSortedCvs } = useCVFiltering({
     cvs,
@@ -67,7 +74,6 @@ const CVGalleryView: React.FC = () => {
         : filteredAndSortedCvs.filter((cv) => cv.status !== CvStatus.ARCHIVED),
     [filteredAndSortedCvs, showArchived]
   );
-  const hiddenArchivedCount = filteredAndSortedCvs.length - shownCvs.length;
 
   const groups = useMemo(
     () => groupCvs(shownCvs, gallery.groupBy, gallery.sortBy, new Date()),
@@ -106,8 +112,8 @@ const CVGalleryView: React.FC = () => {
   const { run: runBulk, running } = useBulkCvActions({ onSucceeded: deselect });
 
   // A finished action can take the focused control with it (the bar once
-  // nothing is selected, a dialog, a tile): the focus then comes back here
-  // instead of falling to the page.
+  // nothing is selected, the bar's delete confirm, the tags panel, a tile):
+  // the focus then comes back here instead of falling to the page.
   const containerRef = useRef<HTMLDivElement>(null);
   const [refocusPending, setRefocusPending] = useState(false);
   const run: typeof runBulk = async (...args) => {
@@ -116,11 +122,11 @@ const CVGalleryView: React.FC = () => {
     return result;
   };
   useEffect(() => {
-    if (!refocusPending || deleteDialogOpen || tagsDialogOpen) return;
+    if (!refocusPending || tagsAnchor) return;
     setRefocusPending(false);
     const container = containerRef.current;
     if (container && !container.contains(document.activeElement)) container.focus();
-  }, [refocusPending, deleteDialogOpen, tagsDialogOpen]);
+  }, [refocusPending, tagsAnchor]);
 
   const selectedCvs = useMemo(
     () => (cvs ?? []).filter((cv) => selectedIds.has(cv.id)),
@@ -154,6 +160,7 @@ const CVGalleryView: React.FC = () => {
     },
     onApplications: (cvId) => router.push(applicationsPath(cvId)),
     onFavoriteToggle: handleFavoriteToggle,
+    onDownload: (cvId) => void downloadCv(cvId),
     onDuplicate: (cvId) => void duplicateCv(cvId),
     onArchive: (cvId) => void archiveCv(cvId),
     onRestore: (cvId) => void run("restore", [cvId]),
@@ -162,19 +169,14 @@ const CVGalleryView: React.FC = () => {
 
   const handleTagsSubmit = async (mode: TagsMode, tags: string[]) => {
     const result = await run(mode === "add" ? "add_tags" : "remove_tags", allSelectedIds(), tags);
-    if (result) setTagsDialogOpen(false);
-  };
-
-  const handleDeleteConfirm = async () => {
-    await run("delete", allSelectedIds());
-    setDeleteDialogOpen(false);
+    if (result) setTagsAnchor(null);
   };
 
   // Esc and Ctrl/Cmd+A, for keys pressed in the gallery itself: not in a
-  // field, and not in a dialog or menu (those render outside this box).
+  // field, and not in a dialog, panel or menu (those render outside this box).
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
-    if (deleteDialogOpen || tagsDialogOpen || running) return;
+    if (tagsAnchor || running) return;
     if (!event.currentTarget.contains(target) || isEditableTarget(target)) return;
     if (event.key === "Escape" && selecting) {
       event.preventDefault();
@@ -188,10 +190,18 @@ const CVGalleryView: React.FC = () => {
   const renderContent = () => {
     if (isLoading && !cvs) {
       return (
-        <Box sx={GALLERY_GRID_SX}>
+        <Box aria-busy sx={{ ...fullRowSx, ...CV_GRID_SX }}>
           {Array.from({ length: 8 }, (_, i) => (
-            <Box key={i} sx={{ border: 1, borderColor: "divider", borderRadius: 1, overflow: "hidden" }}>
-              <Skeleton variant="rectangular" sx={{ aspectRatio: "5 / 4", height: "auto" }} />
+            <Box
+              key={i}
+              sx={(theme) => ({
+                border: 1,
+                borderColor: "divider",
+                borderRadius: `${theme.tokens.radius.lg}px`,
+                overflow: "hidden",
+              })}
+            >
+              <Skeleton variant="rectangular" height={210} />
               <Box sx={{ p: 1.5 }}>
                 <Skeleton variant="text" width="80%" />
                 <Skeleton variant="text" width="45%" />
@@ -205,6 +215,7 @@ const CVGalleryView: React.FC = () => {
       return (
         <Alert
           severity="error"
+          sx={fullRowSx}
           action={
             <Button color="inherit" size="small" onClick={() => mutate()} sx={{ fontWeight: 600 }}>
               Retry
@@ -216,7 +227,24 @@ const CVGalleryView: React.FC = () => {
       );
     }
     if (groups.length === 0) {
-      return <CVListEmpty hasActiveFilters={(cvs?.length ?? 0) > 0} />;
+      return (
+        <Box sx={fullRowSx}>
+          {(cvs?.length ?? 0) > 0 ? (
+            <EmptyState
+              icon={<DescriptionOutlinedIcon />}
+              title="No CVs match these filters"
+              description="Try adjusting your filters."
+            />
+          ) : (
+            <EmptyState
+              icon={<DescriptionOutlinedIcon />}
+              title="No CVs yet"
+              description="Create your first CV to get started."
+              action={{ label: "New CV", href: NEW_CV_PATH }}
+            />
+          )}
+        </Box>
+      );
     }
     return groups.map((group) => (
       <CVGalleryGroup
@@ -234,22 +262,12 @@ const CVGalleryView: React.FC = () => {
             position={(groupOffsets.get(group.key) ?? 0) + index}
             selected={selectedIds.has(cv.id)}
             selecting={selecting}
-            isOpen={openCvIds.includes(cv.id)}
             actions={cardActions}
           />
         )}
       />
     ));
   };
-
-  // The count leaves out the archived CVs it hides (they have their own "Show N archived").
-  const baseCount = (cvs?.length ?? 0) - (showArchived ? 0 : (cvs ?? []).filter((cv) => cv.status === CvStatus.ARCHIVED).length);
-  const countText =
-    shownCvs.length === baseCount
-      ? `${baseCount} ${baseCount === 1 ? "CV" : "CVs"}`
-      : `Showing ${shownCvs.length} of ${baseCount} CVs`;
-  /** The page column, as on Jobs For You. */
-  const columnSx = { maxWidth: 1400, mx: "auto", width: "100%" } as const;
 
   return (
     <Box
@@ -266,44 +284,31 @@ const CVGalleryView: React.FC = () => {
         outline: "none",
       }}
     >
-      <Box sx={{ px: { xs: 2, sm: 3 }, pt: { xs: 2, sm: 3 }, pb: 2 }}>
-        <Box sx={{ ...columnSx, display: "flex", flexDirection: "column", gap: 2 }}>
-          <Box sx={{ display: "flex", alignItems: "baseline", flexWrap: "wrap", columnGap: 1.5, rowGap: 0.5 }}>
-            <Typography variant="h5" component="h1" sx={{ fontWeight: 600 }}>
-              My CVs
-            </Typography>
-            {cvs && (
-              <Typography variant="body2" color="text.secondary">
-                {countText}
-              </Typography>
-            )}
-            {hiddenArchivedCount > 0 && (
-              <Link
-                component="button"
-                variant="body2"
-                onClick={() => setStatusFilter([CvStatus.ARCHIVED])}
-                sx={{ verticalAlign: "baseline" }}
-              >
-                Show {hiddenArchivedCount} archived
-              </Link>
-            )}
-          </Box>
-          <CVGalleryToolbar gallery={gallery} availableTags={availableTags} />
-        </Box>
-      </Box>
-
       <Box
         sx={{
           flex: 1,
           overflow: "auto",
-          px: { xs: 2, sm: 3 },
-          pt: 1,
-          // Below md the bottom navigation, below lg the chat button cover the page's bottom;
-          // while selecting, the floating selection bar too.
+          // While selecting, the floating selection bar covers the bottom: the last row stays clear of it.
           pb: galleryBottomPadding(selecting),
         }}
       >
-        <Box sx={columnSx}>{renderContent()}</Box>
+        <CollectionLayout
+          minCardWidth={CV_CARD_MIN_WIDTH}
+          header={
+            <PageHeader
+              title="CVs"
+              description="Every CV you made, with the job it was for and where you sent it."
+              actions={
+                <Button component={NextLink} href={NEW_CV_PATH} variant="contained" startIcon={<AddIcon />}>
+                  New CV
+                </Button>
+              }
+            />
+          }
+          toolbar={<CVGalleryToolbar gallery={gallery} availableTags={availableTags} />}
+        >
+          {renderContent()}
+        </CollectionLayout>
       </Box>
 
       {selecting && (
@@ -314,28 +319,20 @@ const CVGalleryView: React.FC = () => {
           onClear={selection.clear}
           onFavorite={() => void run("favorite", allSelectedIds())}
           onUnfavorite={() => void run("unfavorite", allSelectedIds())}
-          onTags={() => setTagsDialogOpen(true)}
+          onTags={setTagsAnchor}
           onArchive={() => void run("archive", idsWhere((cv) => cv.status !== CvStatus.ARCHIVED))}
           onRestore={() => void run("restore", idsWhere((cv) => cv.status === CvStatus.ARCHIVED))}
-          onDelete={() => setDeleteDialogOpen(true)}
+          onDelete={() => void run("delete", allSelectedIds())}
         />
       )}
 
-      <CVBulkDeleteDialog
-        open={deleteDialogOpen}
-        cvs={selectedCvs}
-        running={running}
-        onCancel={() => setDeleteDialogOpen(false)}
-        onConfirm={handleDeleteConfirm}
-      />
-
-      <CVTagsDialog
-        open={tagsDialogOpen}
+      <CVTagsPopover
+        anchorEl={tagsAnchor}
         cvCount={selectedCvs.length}
         availableTags={availableTags}
         selectionTags={selectionTags}
         running={running}
-        onClose={() => setTagsDialogOpen(false)}
+        onClose={() => setTagsAnchor(null)}
         onSubmit={handleTagsSubmit}
       />
     </Box>

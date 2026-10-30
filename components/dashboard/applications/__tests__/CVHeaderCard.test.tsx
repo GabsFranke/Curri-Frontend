@@ -1,9 +1,11 @@
 import React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { SWRConfig } from "swr";
+import { ThemeProvider } from "@mui/material/styles";
 import { useRouter } from "next/navigation";
 import { CvStatus, type CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
 import { swrFetcher } from "@/lib/swrFetchers";
+import { createAppTheme } from "@/styles/theme";
 import CVHeaderCard from "../CVHeaderCard";
 
 jest.mock("next/navigation", () => ({ useRouter: jest.fn() }));
@@ -36,9 +38,11 @@ const cv: CvMetadata = {
 const renderCard = async (data: CvMetadata = cv) => {
   mockFetcher.mockResolvedValue(data);
   render(
-    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
-      <CVHeaderCard cvId="cv-1" />
-    </SWRConfig>
+    <ThemeProvider theme={createAppTheme()}>
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+        <CVHeaderCard cvId="cv-1" />
+      </SWRConfig>
+    </ThemeProvider>
   );
   await screen.findByText(data.cv_name ?? "Untitled CV");
 };
@@ -49,6 +53,18 @@ beforeEach(() => {
 });
 
 describe("CVHeaderCard", () => {
+  it("is a one-line banner: the name, status and job, then Job details, Open CV and the PDF action on the same row", async () => {
+    await renderCard();
+
+    const banner = screen.getByRole("region", { name: "The CV this page shows" });
+    const row = screen.getByRole("button", { name: "Edit CV name" }).closest("section > div") as HTMLElement;
+    expect(banner).toContainElement(row);
+    for (const name of ["Job details", "Open CV", "Finalize PDF"]) {
+      expect(row).toContainElement(screen.getByRole("button", { name }));
+    }
+    expect(row).toContainElement(screen.getByText("Junior Frontend Developer at Talent Journey"));
+  });
+
   it("shows the CV's name, status and job, and opens the CV", async () => {
     await renderCard();
 

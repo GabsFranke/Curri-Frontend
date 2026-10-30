@@ -28,7 +28,7 @@ export * from "./models";
 // Testing APIs
 export * from "./testing";
 
-// Waitlist APIs
+// Invite APIs
 export * from "./waitlist";
 
 // User APIs (consent, data export, account deletion)

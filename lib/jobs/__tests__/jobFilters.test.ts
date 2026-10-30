@@ -6,7 +6,7 @@ import {
   activeCategories,
   clearCategory,
   countActiveValues,
-  countCategoryValues,
+  countGroupValues,
   describeExperience,
   describeRequiredExperience,
   describeFilters,
@@ -25,7 +25,6 @@ import {
   removeFilterChip,
   removeFilterField,
   normalizeTerms,
-  searchFilterCategories,
   toEmploymentType,
 } from "../jobFilters";
 
@@ -156,7 +155,7 @@ describe("filtersEqual", () => {
 });
 
 describe("categories", () => {
-  it("groups the categories as in the dialog nav (D8)", () => {
+  it("groups the categories as in the filters panel (D8)", () => {
     const byGroup = FILTER_GROUPS.map((group) => [
       group.label,
       FILTER_CATEGORIES.filter((category) => category.group === group.id).map((category) => category.label),
@@ -174,17 +173,6 @@ describe("categories", () => {
     const keys = FILTER_CATEGORIES.flatMap((category) => category.keys);
     expect(new Set(keys).size).toBe(keys.length);
     expect([...keys].sort()).toEqual(Object.keys(EVERY_FILTER).sort());
-  });
-
-  it("narrows the categories by label, group and keywords", () => {
-    expect(searchFilterCategories("").map((category) => category.id)).toHaveLength(FILTER_CATEGORIES.length);
-    expect(searchFilterCategories("  SAL ").map((category) => category.id)).toEqual(["salary"]);
-    expect(searchFilterCategories("remote").map((category) => category.id)).toEqual(["workplace"]);
-    expect(searchFilterCategories("role title").map((category) => category.id)).toEqual(["jobTitle"]);
-    expect(searchFilterCategories("seniority").map((category) => category.id)).toEqual(["experience"]);
-    expect(searchFilterCategories("worldwide").map((category) => category.id)).toEqual(["location"]);
-    expect(searchFilterCategories("country").map((category) => category.id)).toEqual(["location"]);
-    expect(searchFilterCategories("zzz")).toEqual([]);
   });
 
   it("looks up a category by id", () => {
@@ -235,7 +223,7 @@ describe("describeFilters", () => {
     [{ datePosted: "2weeks" }, ["Past 2 weeks"]],
     [{ datePosted: "month" }, ["Past month"]],
     [{ datePosted: "any" }, ["Any time"]],
-    [{ matchTiers: ["moderate", "weak"] }, ["Moderate match", "Weak match"]],
+    [{ matchTiers: ["moderate", "weak"] }, ["Good match", "Stretch"]],
   ])("labels %j", (filters, labels) => {
     expect(describeFilters(filters).map((chip) => chip.label)).toEqual(labels);
   });
@@ -265,14 +253,19 @@ describe("describeFilters", () => {
 });
 
 describe("counts and clearing", () => {
-  it("counts active values overall and per category", () => {
+  it("counts active values overall", () => {
     expect(countActiveValues(EVERY_FILTER)).toBe(24);
     expect(countActiveValues({})).toBe(0);
     expect(countActiveValues({ sources: ["fixture"] })).toBe(0);
-    expect(countCategoryValues(EVERY_FILTER, "exclude")).toBe(2);
-    expect(countCategoryValues(EVERY_FILTER, "experience")).toBe(3);
-    expect(countCategoryValues(EVERY_FILTER, "location")).toBe(4);
-    expect(countCategoryValues({ remote: true }, "salary")).toBe(0);
+  });
+
+  it("counts active values per group of the filters panel", () => {
+    expect(countGroupValues(EVERY_FILTER, "results")).toBe(5);
+    expect(countGroupValues(EVERY_FILTER, "role")).toBe(10);
+    expect(countGroupValues(EVERY_FILTER, "location")).toBe(5);
+    expect(countGroupValues(EVERY_FILTER, "pay")).toBe(2);
+    expect(countGroupValues(EVERY_FILTER, "company")).toBe(2);
+    expect(countGroupValues({ sources: ["fixture"] }, "results")).toBe(0);
   });
 
   it("lists the active categories in nav order", () => {
@@ -305,7 +298,6 @@ describe("counts and clearing", () => {
     const chips = describeFilters({ salaryMin: 2000000, salaryCurrency: "ARS", salaryPeriod: "month", remote: true });
     expect(chips.map((chip) => chip.label.replace(/\u00a0/g, " "))).toEqual(["Remote", "ARS 2M+/month"]);
     expect(chips[1].remove()).toEqual({ remote: true });
-    expect(countCategoryValues({ salaryMin: 2000000, salaryCurrency: "ARS", salaryPeriod: "month" }, "salary")).toBe(1);
     expect(clearCategory({ salaryMin: 1, salaryCurrency: "EUR", salaryPeriod: "month", remote: true }, "salary")).toEqual({
       remote: true,
     });
@@ -529,7 +521,7 @@ describe("groupFilterChips", () => {
       })
     );
     expect(groups.map((group) => [group.name, group.label])).toEqual([
-      ["Match score", "Strong match, Moderate match"],
+      ["Match score", "Strong match, Good match"],
       ["Title not", "Title not: Senior, Lead"],
       ["Seniority", "Entry level, Mid level +1"],
       ["Job type", "Full-time, Contract"],

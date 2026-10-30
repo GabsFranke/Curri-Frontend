@@ -1,11 +1,21 @@
 import React from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import { createTheme, decomposeColor, getContrastRatio, type Theme } from "@mui/material/styles";
 import JobCard from "../JobCard";
 import { matchedTextColor } from "../JobSkillChips";
 import JobStateChips from "../JobStateChips";
 import type { JobListing, JobMatchScore, JobRequirements, JobState } from "@/types/jobs.types";
 import { SHORT_DESCRIPTION_NOT_SCORED_NOTE } from "@/lib/jobs/jobUtils";
+
+/** The app theme (its tokens) around every render, as in the app. */
+const appTheme = createAppTheme();
+const ThemeWrapper = ({ children }: { children: React.ReactNode }) => (
+  <ThemeProvider theme={appTheme}>{children}</ThemeProvider>
+);
+const render = (ui: React.ReactElement, options?: Parameters<typeof rtlRender>[1]) =>
+  rtlRender(ui, { wrapper: ThemeWrapper, ...options });
 
 const NOW = new Date("2026-10-07T12:00:00.000Z");
 const daysAgo = (days: number) => new Date(NOW.getTime() - days * 24 * 60 * 60 * 1000).toISOString();
@@ -103,7 +113,7 @@ describe("JobCard", () => {
     expect(meta()).toHaveTextContent(/^Acme Corp · Berlin, DE$/);
     expect(screen.getByText("$120K - $150K/yr")).toBeInTheDocument();
 
-    expect(screen.queryByText(/% (Strong|Moderate|Weak) match/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/% (Strong match|Good match|Stretch)/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /score breakdown/i })).not.toBeInTheDocument();
     expect(screen.queryByText("New")).not.toBeInTheDocument();
     expect(meta()).not.toHaveTextContent("Viewed");
@@ -157,10 +167,12 @@ describe("JobCard", () => {
     expect(description).toHaveStyle({ whiteSpace: "pre-line" });
   });
 
-  it("renders the match area in dashboard mode: the badge and the summary sentence", () => {
+  it("renders the match area in dashboard mode: the ring and the summary sentence", () => {
     render(<JobCard job={job} match={match} now={NOW} />);
 
-    expect(screen.getByText("85% Strong match")).toBeInTheDocument();
+    // The score is a ring with a plain label, never a red pill.
+    expect(screen.getByRole("img", { name: "85% Strong match" })).toBeInTheDocument();
+    expect(screen.queryByText(/% Stretch/)).not.toBeInTheDocument();
     expect(screen.getByText(match.summary)).toBeInTheDocument();
     // Where the fit insight was: after the divider, with a decorative checklist icon.
     const summary = screen.getByText(match.summary);
@@ -240,7 +252,7 @@ describe("JobCard", () => {
   it("does not render the match area for a null match", () => {
     render(<JobCard job={job} match={null} now={NOW} />);
     expect(screen.queryByText(match.summary)).not.toBeInTheDocument();
-    expect(screen.queryByText(/% (Strong|Moderate|Weak) match/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/% (Strong match|Good match|Stretch)/)).not.toBeInTheDocument();
   });
 
   it("shows no New chip, even when isNew", () => {
@@ -386,16 +398,16 @@ describe("JobCard", () => {
 
       const rescore = screen.getByRole("button", { name: "Re-score" });
       const save = screen.getByRole("button", { name: "Save" });
-      const more = screen.getByText("+1").closest(".MuiChip-root") as HTMLElement;
+      const more = screen.getByText("+2").closest("[data-more]") as HTMLElement;
       const age = screen.getByText("3d ago").closest(".MuiChip-root") as HTMLElement;
       // jsdom has no hit testing: these check the stacking styles, the browser check covers the clicks.
       for (const control of [rescore, save, more, age]) {
         expect(stacking(control)).toEqual({ position: "relative", zIndex: "1" });
       }
-      // The actions box, the skills row and its plain chips stay under the overlay: a click there opens the job.
+      // The actions box, the requirements row and its chips stay under the overlay: a click there opens the job.
       const actionsBox = save.parentElement as HTMLElement;
-      const skills = screen.getByRole("group", { name: "Skills" });
-      const plainSkill = skills.querySelector(".MuiChip-root:not([tabindex])") as HTMLElement;
+      const skills = screen.getByRole("group", { name: "Requirements" });
+      const plainSkill = skills.querySelector("[data-status]") as HTMLElement;
       for (const surface of [actionsBox, skills, plainSkill]) {
         expect(stacking(surface).position).not.toMatch(/relative|absolute|fixed|sticky/);
       }
@@ -484,14 +496,10 @@ describe("JobCard", () => {
       expect(screen.queryByText("Hidden")).not.toBeInTheDocument();
     });
 
-    it("shows a May be closed chip whose tooltip gives the posted and last returned dates", async () => {
+    it("shows a May be closed chip whose tooltip gives the posted date", async () => {
       const staleJob = { ...job, postedDate: "2026-08-01T12:00:00.000Z" };
-      render(
-        <JobCard job={staleJob} stale providerLastSeenAt="2026-09-20T12:00:00.000Z" now={NOW} />
-      );
-      const tooltip =
-        "This job may no longer accept applications. Posted Aug 1, 2026. " +
-        "Last returned by a job source on Sep 20, 2026.";
+      render(<JobCard job={staleJob} stale now={NOW} />);
+      const tooltip = "This job may no longer accept applications. Posted Aug 1, 2026.";
 
       const chip = screen.getByText("May be closed").closest(".MuiChip-root") as HTMLElement;
       expect(chip).toHaveAttribute("title", tooltip);
@@ -542,7 +550,7 @@ describe("JobCard", () => {
       const { rerender } = render(<JobCard job={job} match={match} updating now={NOW} />);
       expect(screen.getByText("Updating...")).toBeInTheDocument();
       // The score shown until then stays, with its summary.
-      expect(screen.getByText("85% Strong match")).toBeInTheDocument();
+      expect(screen.getByRole("img", { name: "85% Strong match" })).toBeInTheDocument();
       expect(screen.getByText(match.summary)).toBeInTheDocument();
 
       rerender(<JobCard job={job} match={match} updating scoreOutdated onRescore={jest.fn()} now={NOW} />);
@@ -599,42 +607,69 @@ describe("JobCard: skill chips", () => {
     expect(await screen.findByRole("tooltip")).toHaveTextContent("WebGL, Figma");
   });
 
-  it("shows the match's skills instead: must-haves first, met ones checked with a primary tint, missing ones plain", () => {
+  it("shows requirement chips instead when scored: must-haves, the experience, then nice-to-haves, at most 4 and +N", async () => {
     const { container } = render(<JobCard job={job} requirements={requirements} match={match} now={NOW} />);
 
-    const skills = screen.getByRole("group", { name: "Skills" });
-    // Must-haves in the judge's order, then nice-to-haves.
-    expect(chipLabels(skills)).toEqual([
-      "TypeScript, in your profile",
-      "React, in your profile",
-      "GraphQL",
-      "Storybook, in your profile",
-      "+1 more skill",
+    expect(screen.queryByRole("group", { name: "Skills" })).not.toBeInTheDocument();
+    const row = screen.getByRole("group", { name: "Requirements" });
+    const chips = Array.from(row.querySelectorAll<HTMLElement>("[data-status]"));
+    expect(chips.map((chip) => [chip.textContent, chip.dataset.status])).toEqual([
+      ["Met: TypeScript", "met"],
+      ["Met: React", "met"],
+      ["Missing: GraphQL", "missing"],
+      ["Met: 5+ years", "met"],
     ]);
-    const typescript = within(skills).getByText("TypeScript").closest(".MuiChip-root") as HTMLElement;
-    expect(typescript).toHaveAttribute("data-matched", "true");
-    expect(typescript).toHaveClass("MuiChip-colorPrimary");
-    expect(typescript.querySelector("[data-testid='CheckIcon']")).not.toBeNull();
-    const graphql = within(skills).getByText("GraphQL").closest(".MuiChip-root") as HTMLElement;
-    expect(graphql).not.toHaveAttribute("data-matched");
-    expect(graphql).not.toHaveClass("MuiChip-colorPrimary");
-    expect(graphql).toHaveTextContent(/^GraphQL$/);
-    expect(container.querySelectorAll("[data-matched]")).toHaveLength(3);
+    // No skill chips with a primary tint any more.
+    expect(container.querySelectorAll("[data-matched]")).toHaveLength(0);
+    const more = within(row).getByText("+2").closest("[data-more]") as HTMLElement;
+    expect(more).toHaveTextContent("+2 more requirements");
+    expect(more).toHaveAttribute("tabindex", "0");
+    fireEvent.mouseOver(more);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Storybook (met), WebGL (missing)");
   });
 
-  it("lists the rest of the match's skills in the +N tooltip", async () => {
-    render(<JobCard job={job} match={match} now={NOW} />);
-    const more = screen.getByText("+1").closest(".MuiChip-root") as HTMLElement;
-    fireEvent.mouseOver(more);
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("WebGL");
+  it("marks the experience partial only when the judge found it close, and says what the user has", () => {
+    const close = { ...match, experience: { ...match.experience!, verdict: "close" as const, candidateYears: 1.5 } };
+    const { rerender } = render(<JobCard job={job} match={close} now={NOW} />);
+    const experience = () => screen.getByText("5+ years").closest("[data-status]") as HTMLElement;
+    expect(experience()).toHaveAttribute("data-status", "partial");
+    expect(experience()).toHaveTextContent(/^Partly met: 5\+ years\s*· you have 1\.5 years$/);
+
+    rerender(<JobCard job={job} match={{ ...close, experience: { ...close.experience, verdict: "below" } }} now={NOW} />);
+    expect(experience()).toHaveAttribute("data-status", "missing");
+
+    // Every other requirement is met or missing, never partial.
+    rerender(<JobCard job={job} match={{ ...close, experience: { ...close.experience, verdict: "not_stated" } }} now={NOW} />);
+    expect(screen.queryByText("5+ years")).not.toBeInTheDocument();
+    expect(document.querySelectorAll('[data-status="partial"]')).toHaveLength(0);
   });
 
   it("shows a requirement once, the first time it comes", () => {
-    const { container } = render(
+    render(
       <JobCard
         job={job}
         match={{
           ...match,
+          experience: null,
+          requirements: [
+            { text: "React", kind: "must", met: true, evidence: null },
+            { text: "react", kind: "nice", met: false, evidence: null },
+          ],
+        }}
+        now={NOW}
+      />
+    );
+    const row = screen.getByRole("group", { name: "Requirements" });
+    expect(Array.from(row.querySelectorAll("[data-status]"), (chip) => chip.textContent)).toEqual(["Met: React"]);
+  });
+
+  it("keeps a must-have over the same nice-to-have listed before it", () => {
+    render(
+      <JobCard
+        job={job}
+        match={{
+          ...match,
+          experience: null,
           requirements: [
             { text: "react", kind: "nice", met: false, evidence: null },
             { text: "React", kind: "must", met: true, evidence: null },
@@ -643,8 +678,63 @@ describe("JobCard: skill chips", () => {
         now={NOW}
       />
     );
-    expect(chipLabels(screen.getByRole("group", { name: "Skills" }))).toEqual(["React, in your profile"]);
-    expect(container.querySelectorAll("[data-matched]")).toHaveLength(1);
+    const row = screen.getByRole("group", { name: "Requirements" });
+    expect(Array.from(row.querySelectorAll("[data-status]"), (chip) => chip.textContent)).toEqual(["Met: React"]);
+  });
+
+  it("marks experience above what the posting asks as met", () => {
+    render(<JobCard job={job} match={{ ...match, experience: { ...match.experience!, verdict: "above" } }} now={NOW} />);
+
+    expect(screen.getByText("5+ years").closest("[data-status]")).toHaveAttribute("data-status", "met");
+  });
+
+  it("shows the experience chip of a score whose posting lists no requirements, instead of the skills", () => {
+    const { container } = render(
+      <JobCard
+        job={job}
+        requirements={requirements}
+        match={{ ...match, requirements: [], experience: { ...match.experience!, verdict: "below", candidateYears: 2 } }}
+        now={NOW}
+      />
+    );
+
+    const row = screen.getByRole("group", { name: "Requirements" });
+    expect(Array.from(row.querySelectorAll<HTMLElement>("[data-status]"), (chip) => [chip.textContent, chip.dataset.status])).toEqual([
+      ["Missing: 5+ years · you have 2 years", "missing"],
+    ]);
+    expect(screen.queryByRole("group", { name: "Skills" })).not.toBeInTheDocument();
+    expect(container.querySelectorAll("[data-matched]")).toHaveLength(0);
+  });
+
+  it("keeps the experience note in the +N tooltip when the experience chip is hidden there", async () => {
+    const musts = ["React", "TypeScript", "GraphQL", "Node"].map((text) => ({ text, kind: "must" as const, met: true, evidence: null }));
+    render(
+      <JobCard
+        job={job}
+        match={{ ...match, requirements: musts, experience: { ...match.experience!, verdict: "close", candidateYears: 1.5 } }}
+        now={NOW}
+      />
+    );
+
+    const more = within(screen.getByRole("group", { name: "Requirements" })).getByText("+1").closest("[data-more]") as HTMLElement;
+    fireEvent.mouseOver(more);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("5+ years (partly met, you have 1.5 years)");
+  });
+
+  it("keeps a long requirement to one line, its whole text in the chip's title", () => {
+    const long = "Experience designing and operating event-driven systems on Kafka with exactly-once delivery";
+    render(
+      <JobCard
+        job={job}
+        match={{ ...match, experience: null, requirements: [{ text: long, kind: "must", met: false, evidence: null }] }}
+        now={NOW}
+      />
+    );
+
+    const chip = screen.getByText(long).closest("[data-status]") as HTMLElement;
+    expect(chip).toHaveAttribute("title", long);
+    expect(chip).toHaveStyle({ maxWidth: "100%" });
+    expect(screen.getByText(long)).toHaveStyle({ whiteSpace: "nowrap", textOverflow: "ellipsis", overflow: "hidden" });
   });
 
   it("keeps the extracted requirements, plain, for an older score (no requirements of its own)", () => {

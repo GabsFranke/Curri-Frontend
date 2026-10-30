@@ -79,6 +79,10 @@ To test Lemon Squeezy webhooks, you need to expose your local development server
 3.  **Configure Lemon Squeezy:**
     Update the webhook notification URL in your Lemon Squeezy dashboard to point to the public URL provided by your tunneling service.
 
+## 🎨 Design Rules
+
+Before building or changing UI, read [docs/DESIGN.md](docs/DESIGN.md): the theme tokens, the shared components in `components/ui/`, the page patterns, and the interaction rules every page follows. In development, `/dev/ui` renders every component and pattern with sample data.
+
 ## 📁 Project Structure
 
 The project follows a feature-driven structure, organized for clarity and scalability within the Next.js App Router paradigm.

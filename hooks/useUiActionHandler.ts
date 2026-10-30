@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useUiStore } from "@/store/uiStore";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
@@ -8,11 +8,14 @@ import logger from "@/lib/logger";
 import { useChatSessionState } from "./useChatSessionState";
 import { mutate } from "swr";
 import { produce } from "immer";
+import isEqual from "lodash/isEqual";
 import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import { revalidateSection } from "./useSection";
 import { isCvListKey } from "./useCvList";
 import { getSessionTodos } from "@/lib/api/agent";
 import { useChatStore } from "@/store/chatStore";
+import { useCvSuggestionStore } from "@/store/cvSuggestionStore";
+import { isRunAlive } from "./useCurriRunStatus";
 
 export const useUiActionHandler = (sessionId: string | null) => {
   const router = useRouter();
@@ -22,17 +25,40 @@ export const useUiActionHandler = (sessionId: string | null) => {
     useDocumentEditingStore();
   const { optimisticallyUpdateCvData } = useCvViewStore();
 
+  // When this session's run ends, Curri is no longer writing the CVs it wrote to or opened.
+  // Only a run that ends counts: a session that has not started yet keeps them.
+  const isRunning = useChatStore((state) => isRunAlive(sessionId ? state.sessions[sessionId]?.streamState : undefined));
+  const wasRunningRef = useRef(false);
+  useEffect(() => {
+    if (isRunning) {
+      wasRunningRef.current = true;
+      return;
+    }
+    if (wasRunningRef.current && sessionId) useCvSuggestionStore.getState().endRun(sessionId);
+    wasRunningRef.current = false;
+  }, [isRunning, sessionId]);
+  // A chat Curri ran in the background closes as its run ends, before it sees the end.
+  useEffect(
+    () => () => {
+      const ended = !isRunAlive(sessionId ? useChatStore.getState().sessions[sessionId]?.streamState : undefined);
+      if (wasRunningRef.current && ended && sessionId) useCvSuggestionStore.getState().endRun(sessionId);
+    },
+    [sessionId]
+  );
+
   // Batch UPDATE_CV_SECTION actions to prevent overwhelming React
   const cvSectionBatchRef = useRef<{
     cvId: string;
     updates: Map<string, unknown>;
+    /** The CV's `updated_at` after Curri's latest write in the batch. */
+    updatedAt: string | null;
     timeoutId: NodeJS.Timeout | null;
   } | null>(null);
 
   const flushCvSectionBatch = useCallback(() => {
     if (!cvSectionBatchRef.current) return;
 
-    const { cvId, updates } = cvSectionBatchRef.current;
+    const { cvId, updates, updatedAt } = cvSectionBatchRef.current;
     cvSectionBatchRef.current = null;
 
     const docState = getDocumentState(cvId);
@@ -58,13 +84,33 @@ export const useUiActionHandler = (sessionId: string | null) => {
       `[UiActionHandler] Flushing ${updates.size} batched CV section updates for ${cvId}`
     );
 
+    // Curri's rewrites show as tracked changes in the CV workspace.
+    useCvSuggestionStore
+      .getState()
+      .record(
+        cvId,
+        (docState.current as unknown as CvWithTemplate).preview_content,
+        (newDocumentState as unknown as CvWithTemplate).preview_content,
+        sessionId ?? ""
+      );
+
     // Single optimistic update for all sections
     optimisticallyUpdateCvData(cvId, newDocumentState);
     updateDocument(cvId, newDocumentState);
-  }, [getDocumentState, optimisticallyUpdateCvData, updateDocument]);
+    // Curri saved these sections on the server already: they are not unsaved changes.
+    useDocumentEditingStore.setState((state) => {
+      const doc = state.documents.get(cvId);
+      if (!doc) return;
+      const original = doc.original as unknown as CvWithTemplate;
+      original.preview_content = { ...(original.preview_content ?? {}), ...Object.fromEntries(updates) };
+      doc.isDirty = !isEqual(doc.current, doc.original);
+      // The CV's version moved on with Curri's write: the next save expects it.
+      if (updatedAt) doc.serverUpdatedAt = updatedAt;
+    });
+  }, [getDocumentState, optimisticallyUpdateCvData, updateDocument, sessionId]);
 
   const batchCvSectionUpdate = useCallback(
-    (cvId: string, section: string, content: unknown) => {
+    (cvId: string, section: string, content: unknown, updatedAt: string | null) => {
       // If this is a different CV, flush the previous batch immediately
       if (cvSectionBatchRef.current && cvSectionBatchRef.current.cvId !== cvId) {
         if (cvSectionBatchRef.current.timeoutId) {
@@ -78,11 +124,13 @@ export const useUiActionHandler = (sessionId: string | null) => {
         cvSectionBatchRef.current = {
           cvId,
           updates: new Map(),
+          updatedAt: null,
           timeoutId: null,
         };
       }
 
       cvSectionBatchRef.current.updates.set(section, content);
+      if (updatedAt) cvSectionBatchRef.current.updatedAt = updatedAt;
 
       // Clear existing timeout
       if (cvSectionBatchRef.current.timeoutId) {
@@ -138,15 +186,17 @@ export const useUiActionHandler = (sessionId: string | null) => {
             typeof uiAction.payload.section === "string" &&
             uiAction.payload.content
           ) {
-            const { cvId, section, content } = uiAction.payload;
+            const { cvId, section, content, updated_at } = uiAction.payload;
             
             // Batch updates to prevent overwhelming React with rapid updates
-            batchCvSectionUpdate(cvId, section, content);
+            batchCvSectionUpdate(cvId, section, content, typeof updated_at === "string" ? updated_at : null);
           }
           break;
         case "FOCUS_CV":
           if (uiAction.payload && typeof uiAction.payload.cvId === "string") {
             const { cvId } = uiAction.payload;
+            // Curri made (or is tailoring) this CV: its sections appear as it writes them.
+            if (sessionId) useCvSuggestionStore.getState().markWriting(cvId, sessionId);
             // Revalidate the CVs list to ensure it's up-to-date. No data
             // argument: `undefined` would empty every CV key until it reloads.
             mutate(isCvListKey);
@@ -350,6 +400,7 @@ export const useUiActionHandler = (sessionId: string | null) => {
       refreshDocument,
       initializeDocument,
       batchCvSectionUpdate,
+      sessionId,
     ]
   );
 

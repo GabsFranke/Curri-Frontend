@@ -70,7 +70,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
         className={`markdown-renderer ${className}`}
         style={style}
       >
-        <p style={{ color: '#666', fontStyle: 'italic' }}>
+        <p style={{ color: theme.palette.text.secondary, fontStyle: 'italic' }}>
           No content to display
         </p>
       </div>
@@ -107,11 +107,11 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
       >
         <div style={{ 
           padding: '0.75rem',
-          backgroundColor: '#fff3cd',
-          border: '1px solid #ffeaa7',
-          borderRadius: '4px',
+          backgroundColor: theme.palette.warning.soft,
+          border: `1px solid ${theme.palette.warning.line}`,
+          borderRadius: `${theme.tokens.radius.sm}px`,
           marginBottom: '1rem',
-          color: '#856404'
+          color: theme.palette.warning.text
         }}>
           <strong>Markdown rendering failed.</strong> Displaying as plain text.
         </div>

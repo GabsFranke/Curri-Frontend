@@ -1,4 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import React from "react";
+import { render as rtlRender, screen, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import { notFound } from "next/navigation";
 import type { BlogPostList, BlogPostSummary } from "@/types/blog.types";
 import { BlogRequestError, fetchBlogPosts } from "@/lib/blog/blogServer";
@@ -11,6 +14,9 @@ jest.mock("@/lib/blog/blogServer", () => ({
 jest.mock("@/lib/logger", () => ({ logError: jest.fn() }));
 
 const mockFetchBlogPosts = fetchBlogPosts as jest.Mock;
+
+const theme = createAppTheme("dark");
+const render = (ui: React.ReactElement) => rtlRender(<ThemeProvider theme={theme}>{ui}</ThemeProvider>);
 
 const DESCRIPTION =
   "Career advice, resume guides and walkthroughs of Curri for job seekers: " +
@@ -119,14 +125,15 @@ describe("blog list generateMetadata", () => {
 });
 
 describe("BlogPage", () => {
-  it("lists the posts as cards linking to each post, with cover, title, excerpt and date", async () => {
+  it("heads the list with its title, then lists the posts as cards with cover, title, excerpt and date", async () => {
     mockFetchBlogPosts.mockResolvedValue(
       list([summary("tailor-your-cv", "Tailor your CV"), summary("ats-basics", "ATS basics")])
     );
 
     render(await BlogPage(props()));
 
-    expect(screen.getByRole("heading", { level: 1, name: "Curri Blog" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Blog Guides for your job search." })).toBeInTheDocument();
+    expect(screen.getByText("Career advice, resume guides and walkthroughs of Curri, written for job seekers.")).toBeInTheDocument();
     const card = screen.getByRole("link", { name: /Tailor your CV/ });
     expect(card).toHaveAttribute("href", "/blog/tailor-your-cv");
     expect(within(card).getByRole("heading", { level: 2, name: "Tailor your CV" })).toBeInTheDocument();
@@ -139,6 +146,49 @@ describe("BlogPage", () => {
     expect(within(card).getByText("October 19, 2026")).toHaveAttribute("datetime", "2026-10-19T01:00:00.000Z");
     expect(screen.getByRole("link", { name: /ATS basics/ })).toHaveAttribute("href", "/blog/ats-basics");
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+  });
+
+  it("features the first page's newest post above the grid, its cover loaded first", async () => {
+    mockFetchBlogPosts.mockResolvedValue(list([summary("newest", "Newest"), summary("a", "A"), summary("b", "B")]));
+
+    render(await BlogPage(props()));
+
+    const articles = screen.getAllByRole("article");
+    expect(articles.map((article) => within(article).getByRole("heading", { level: 2 }).textContent)).toEqual([
+      "Newest",
+      "A",
+      "B",
+    ]);
+    expect(within(articles[0]).getByRole("img")).toHaveAttribute("loading", "eager");
+    expect(within(articles[0]).getByRole("img")).toHaveAttribute("fetchpriority", "high");
+    for (const article of articles.slice(1)) {
+      expect(within(article).getByRole("img")).toHaveAttribute("loading", "lazy");
+    }
+  });
+
+  it("features no post past the first page", async () => {
+    mockFetchBlogPosts.mockResolvedValue(list([summary("a", "A"), summary("b", "B")], 2, 14));
+
+    render(await BlogPage(props({ page: "2" })));
+
+    const images = screen.getAllByRole("img");
+    expect(images).toHaveLength(2);
+    expect(images.every((image) => image.getAttribute("loading") === "lazy")).toBe(true);
+  });
+
+  it("gives a post without a cover image the decorative branded cover", async () => {
+    mockFetchBlogPosts.mockResolvedValue(
+      list([summary("newest", "Newest"), { ...summary("plain", "Plain"), coverImageUrl: null, coverImageAlt: null }])
+    );
+
+    render(await BlogPage(props()));
+
+    const plain = screen.getByRole("link", { name: /Plain/ });
+    expect(within(plain).queryByRole("img")).not.toBeInTheDocument();
+    expect(within(plain).getByTestId("blog-cover-fallback")).toHaveAttribute("aria-hidden", "true");
+    const newest = screen.getByRole("link", { name: /Newest/ });
+    expect(within(newest).getByRole("img", { name: "Newest cover" })).toBeInTheDocument();
+    expect(within(newest).queryByTestId("blog-cover-fallback")).not.toBeInTheDocument();
   });
 
   it("links every page of the list when the posts fill more than one", async () => {

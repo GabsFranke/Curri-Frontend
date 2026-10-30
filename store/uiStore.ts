@@ -23,6 +23,8 @@ interface RecentlyUpdatedItem {
 
 interface UiState {
   theme: ThemeVariant;
+  /** True once the user picked a theme (or one was saved before): only then is it persisted. */
+  explicitTheme: boolean;
   setTheme: (theme: ThemeVariant) => void;
   openModalId: string | null;
   modalPayload: unknown;
@@ -30,11 +32,19 @@ interface UiState {
   closeModal: () => void;
   selectedModelGroup: "fast" | "quality";
   setSelectedModelGroup: (group: "fast" | "quality") => void;
-  sidebarCompact: boolean;
-  toggleSidebarCompact: () => void;
-  setSidebarCompact: (isCompact: boolean) => void;
+  /** Whether the chat panel is open on the current route. */
   isChatDrawerOpen: boolean;
+  /** Opens or closes the chat, and remembers that choice for the current route. */
   setChatDrawerOpen: (isOpen: boolean) => void;
+  /** The route the chat's open state is remembered under (set by the dashboard shell). */
+  chatRouteKey: string | null;
+  /** The user's open or closed choice per route, for this session only (never persisted). */
+  chatOpenByRoute: Record<string, boolean>;
+  /**
+   * Enters a route: the chat takes the choice remembered for it, or `defaultOpen`.
+   * A chat opened on purpose on the previous route stays open on a route with no choice yet.
+   */
+  setChatRoute: (routeKey: string, defaultOpen: boolean) => void;
   snackbar: SnackbarState;
   showSnackbar: (message: string, severity?: SnackbarState["severity"]) => void;
   hideSnackbar: () => void;
@@ -45,11 +55,29 @@ interface UiState {
   clearRecentlyUpdatedItem: (sectionKey: string, itemId?: string) => void;
 }
 
+/** Whether a stored (serialized) UI state holds a theme. */
+const hasSavedTheme = (value: string | null): boolean => {
+  if (value === null) return false;
+  try {
+    return Boolean((JSON.parse(value) as { state?: { theme?: unknown } } | null)?.state?.theme);
+  } catch {
+    return false;
+  }
+};
+
+/** The value this tab last read from or wrote to storage (null after a theme choice here). */
+let lastSyncedValue: string | null = null;
+
 export const useUiStore = create<UiState>()(
   persist(
     (set) => ({
       theme: DEFAULT_THEME_VARIANT,
-      setTheme: (theme) => set({ theme }),
+      explicitTheme: false,
+      setTheme: (theme) => {
+        // A theme picked here must be written even if it equals what this tab last wrote.
+        lastSyncedValue = null;
+        set({ theme, explicitTheme: true });
+      },
       openModalId: null,
       modalPayload: null,
       openModal: (modalId, payload) =>
@@ -57,12 +85,38 @@ export const useUiStore = create<UiState>()(
       closeModal: () => set({ openModalId: null, modalPayload: null }),
       selectedModelGroup: "fast",
       setSelectedModelGroup: (group) => set({ selectedModelGroup: group }),
-      sidebarCompact: false,
-      toggleSidebarCompact: () =>
-        set((state) => ({ sidebarCompact: !state.sidebarCompact })),
-      setSidebarCompact: (isCompact) => set({ sidebarCompact: isCompact }),
       isChatDrawerOpen: false,
-      setChatDrawerOpen: (isOpen) => set({ isChatDrawerOpen: isOpen }),
+      setChatDrawerOpen: (isOpen) =>
+        set((state) => ({
+          isChatDrawerOpen: isOpen,
+          chatOpenByRoute:
+            state.chatRouteKey === null
+              ? state.chatOpenByRoute
+              : { ...state.chatOpenByRoute, [state.chatRouteKey]: isOpen },
+        })),
+      chatRouteKey: null,
+      chatOpenByRoute: {},
+      setChatRoute: (routeKey, defaultOpen) =>
+        set((state) => {
+          const saved = state.chatOpenByRoute[routeKey];
+          // Entering a new route with no choice of its own while the chat was
+          // opened on purpose on the last one (by the user, or by Curri before
+          // it navigated): keep it open, and remember that for this route.
+          const keepOpen =
+            saved === undefined &&
+            state.chatRouteKey !== null &&
+            state.chatRouteKey !== routeKey &&
+            state.chatOpenByRoute[state.chatRouteKey] === true &&
+            state.isChatDrawerOpen;
+          if (keepOpen) {
+            return {
+              chatRouteKey: routeKey,
+              isChatDrawerOpen: true,
+              chatOpenByRoute: { ...state.chatOpenByRoute, [routeKey]: true },
+            };
+          }
+          return { chatRouteKey: routeKey, isChatDrawerOpen: saved ?? defaultOpen };
+        }),
       snackbar: {
         isOpen: false,
         message: "",
@@ -105,7 +159,15 @@ export const useUiStore = create<UiState>()(
     }),
     {
       name: UI_STORAGE_KEY,
-      partialize: (state) => ({ theme: state.theme }),
+      // Only a theme the user chose is saved, so the default is never saved
+      // implicitly and a later change of default reaches everyone who never chose.
+      partialize: (state): { theme?: ThemeVariant } =>
+        state.explicitTheme ? { theme: state.theme } : {},
+      // A saved theme (including one saved before this rule) counts as chosen and stays as it is.
+      merge: (persisted, current) => {
+        const theme = (persisted as { theme?: ThemeVariant } | undefined)?.theme;
+        return theme ? { ...current, theme, explicitTheme: true } : current;
+      },
       // The stored theme changes the markup: ThemeRegistry rehydrates after
       // mount, so the first client render matches the server HTML.
       skipHydration: true,
@@ -117,6 +179,7 @@ export const useUiStore = create<UiState>()(
           if (value === null) return null;
           try {
             JSON.parse(value);
+            lastSyncedValue = value;
             return value;
           } catch {
             localStorage.removeItem(name);
@@ -125,9 +188,15 @@ export const useUiStore = create<UiState>()(
         },
         // Until the stored theme loads, a write would replace it.
         setItem: (name, value) => {
-          if (useUiStore.persist.hasHydrated()) {
-            localStorage.setItem(name, value);
-          }
+          if (!useUiStore.persist.hasHydrated()) return;
+          // Unchanged since this tab last synced: another tab may have saved
+          // a newer theme since, which this write would overwrite.
+          if (value === lastSyncedValue) return;
+          // Another tab may have saved a theme after this one loaded: a
+          // write without a theme would erase that choice.
+          if (!hasSavedTheme(value) && hasSavedTheme(localStorage.getItem(name))) return;
+          localStorage.setItem(name, value);
+          lastSyncedValue = value;
         },
         removeItem: (name) => localStorage.removeItem(name),
       })),

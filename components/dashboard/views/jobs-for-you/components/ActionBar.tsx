@@ -6,7 +6,7 @@ import type { SxProps, Theme } from "@mui/material/styles";
 import { formatCount } from "@/components/jobs/BoardStatsLine";
 
 /** The cap of the board's latest jobs (the backend's `BOARD_BASE_MAX_ROWS`): only for a backend without `baseTotal`. */
-const BOARD_BASE_CAP = 2000;
+export const BOARD_BASE_CAP = 2000;
 
 /**
  * The count of a board list cut to its newest jobs (`baseCapped`), so it

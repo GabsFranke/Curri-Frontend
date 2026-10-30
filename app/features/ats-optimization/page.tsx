@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
-import AtsOptimizationPageClient from "./AtsOptimizationPageClient";
+import FeaturePage from "@/components/features/FeaturePage";
+import DiffWidget from "@/components/landing/widgets/DiffWidget";
+import { atsOptimizationContent } from "../featureContent";
+import { loadRelatedPosts } from "../loadRelatedPosts";
 import { FeatureStructuredData } from "@/components/common/FeatureStructuredData";
 
 export const metadata: Metadata = {
@@ -37,7 +40,11 @@ export const metadata: Metadata = {
   },
 };
 
-export default function AtsOptimizationPage() {
+/** Related posts are read from the blog, kept by the Next server as long as its answers. */
+export const revalidate = 300;
+
+export default async function AtsOptimizationPage() {
+  const relatedPosts = await loadRelatedPosts(atsOptimizationContent.blogKeywords);
   return (
     <>
       <FeatureStructuredData
@@ -53,7 +60,7 @@ export default function AtsOptimizationPage() {
           "STAR method achievement framing",
         ]}
       />
-      <AtsOptimizationPageClient />
+      <FeaturePage content={atsOptimizationContent} visual={<DiffWidget />} relatedPosts={relatedPosts} />
     </>
   );
 }

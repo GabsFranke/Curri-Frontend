@@ -46,8 +46,25 @@ export const useDebouncedStyleChange = (
 
       timeoutRef.current = setTimeout(() => {
         // Process all pending updates at once
-        const updates = pendingUpdatesRef.current;
+        // The last value written to each path, leaving out the ones that are
+        // already in the styles (a drag that ends where it began changes nothing)
+        const latest = new Map<string, string | number | boolean>();
+        pendingUpdatesRef.current.forEach(({ path, value }) =>
+          latest.set(path, value)
+        );
         pendingUpdatesRef.current = [];
+        const updates = [...latest]
+          .filter(
+            ([path, value]) =>
+              path
+                .split(".")
+                .reduce<unknown>(
+                  (node, key) =>
+                    (node as Record<string, unknown> | null | undefined)?.[key],
+                  currentStylesRef.current
+                ) !== value
+          )
+          .map(([path, value]) => ({ path, value }));
 
         if (updates.length > 0) {
           // Start with a deep copy of current styles to preserve existing structure

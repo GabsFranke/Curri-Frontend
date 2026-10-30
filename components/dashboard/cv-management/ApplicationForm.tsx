@@ -19,7 +19,7 @@ import {
 } from "../applications/applicationStatus";
 
 interface ApplicationFormProps {
-  /** Id of the form element: the host's submit button names it (`form`), e.g. in a dialog's footer. */
+  /** Id of the form element: the host's submit button names it (`form`), e.g. in a panel's footer. */
   id: string;
   /** The fields once they are valid; the host saves them. */
   onSubmit: (data: CreateCvApplicationDto) => void;
@@ -49,9 +49,9 @@ const priorityOptions: ApplicationPriority[] = [
  * ApplicationForm Component
  *
  * The fields of a new application, as a form without a frame or buttons:
- * the host (the Add application dialog) gives it a title and its Cancel and
- * submit buttons, which submit it through `id`. Company and date applied are
- * required; a posting link must be a full URL.
+ * the host (the Applications drawer's Add application panel) gives it a
+ * title and its Cancel and submit buttons, which submit it through `id`.
+ * Company and date applied are required; a posting link must be a full URL.
  */
 const ApplicationForm: React.FC<ApplicationFormProps> = ({
   id,

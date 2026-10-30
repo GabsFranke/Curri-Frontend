@@ -1,0 +1,406 @@
+"use client";
+
+import React, { useId, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useSWRConfig } from "swr";
+import {
+  Alert,
+  Box,
+  Button,
+  CircularProgress,
+  MenuItem,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
+  Typography,
+} from "@mui/material";
+import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
+import type { FeedItem, TailorCvRequest, TailorCvResponse } from "@/types/jobs.types";
+import CvInstructionsField from "@/components/dashboard/chat/CvInstructionsField";
+import { cvPath } from "@/components/dashboard/cv-management/cvRoutes";
+import {
+  JOBS_SELECT_MENU_PROPS,
+  describeJob,
+  getCvLabel,
+  getPreferredCvId,
+} from "@/components/dashboard/views/jobs-for-you/components/cvOptions";
+import {
+  CollapsedFullDescriptionField,
+  SAVE_DESCRIPTION_FAILED,
+  fullDescriptionError,
+} from "@/components/dashboard/views/jobs-for-you/components/FullDescriptionField";
+import { usePostingDescription } from "@/components/dashboard/views/jobs-for-you/hooks/usePostingDescription";
+import type { InvokeAgentPayload } from "@/lib/apiClient";
+import { tailorPosting } from "@/lib/api/jobs";
+import { hasInstructions, tailorCvMessage, withInstructions } from "@/lib/chat/cvAgentMessages";
+import { getJobsErrorCode, getJobsErrorMessage, needsFullDescription } from "@/lib/jobs/jobUtils";
+import { isCvListKey, useCvList } from "@/hooks/useCvList";
+import { SAVED_JOBS_KEY } from "@/hooks/useSavedJobs";
+import { useTemplates } from "@/hooks/useTemplates";
+import { useSnackbar } from "@/hooks/useSnackbar";
+import { useActiveModel } from "@/hooks/useActiveModel";
+import { useUiStore } from "@/store/uiStore";
+import { useChatSessionStore } from "@/store/chatSessionStore";
+import { CONTEXT_FULL_MESSAGE, useChatContextStore } from "@/store/chatContextStore";
+import { useUserSettingsStore } from "@/store/userSettingsStore";
+import TemplatePicker, { hasPreview } from "./TemplatePicker";
+import { useCvSuggestionStore } from "@/store/cvSuggestionStore";
+
+const CV_NAME_MAX_LENGTH = 120;
+
+type TailorMode = "new" | "existing";
+
+export interface TailorStepProps {
+  item: FeedItem;
+}
+
+/**
+ * The Tailor step of the New CV page: the job is written onto a new CV (from
+ * a template, picked by its thumbnail) or an existing CV (`POST
+ * postings/:postingId/tailor`), AI tailoring starts in the chat panel, and
+ * the CV's workspace opens. The user's optional instructions for the AI go
+ * in the chat's first message. For a job that only has a short description,
+ * the user can paste its full text, saved first and then used for the CV.
+ * A job that already has a tailored CV gets a new one (`forceNew`); else the
+ * server returns the CV already tailored for it (`reused`), which opens
+ * without starting the AI unless the user wrote instructions. Errors show
+ * under the button; the step stays so the user can retry. Once the CV's
+ * workspace is on its way, every action stays off until the page changes.
+ */
+export default function TailorStep({ item }: TailorStepProps) {
+  const { job } = item;
+  const forceNew = item.state.tailoredCvId !== null;
+  const router = useRouter();
+  const { mutate } = useSWRConfig();
+  const { showSnackbar } = useSnackbar();
+  const id = useId();
+  const headingId = `${id}-heading`;
+  const templateLabelId = `${id}-template`;
+
+  const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
+  const createSessionWithInitialAction = useChatSessionStore((state) => state.createSessionWithInitialAction);
+  const addJobToContext = useChatContextStore((state) => state.addJobToContext);
+  const { modelGroup, fastModelId, qualityModelId } = useUserSettingsStore();
+  const activeModel = useActiveModel(modelGroup, fastModelId, qualityModelId);
+
+  const {
+    templates,
+    isLoading: templatesLoading,
+    error: templatesError,
+    mutate: refreshTemplates,
+  } = useTemplates({ limit: 100 });
+  const { data: cvs, error: cvsError, isLoading: cvsLoading } = useCvList();
+
+  const [mode, setMode] = useState<TailorMode>("new");
+  const [templateChoice, setTemplateChoice] = useState<string | null>(null);
+  const [cvChoice, setCvChoice] = useState<string | null>(null);
+  const [cvName, setCvName] = useState("");
+  const [instructions, setInstructions] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Set once the backend has written the job onto a CV; a retry then only
+  // repeats the remaining steps, so it never creates a second CV.
+  const [tailored, setTailored] = useState<TailorCvResponse | null>(null);
+  // Starting the AI threw after the CV was written: Open CV tries again.
+  const [aiStartFailed, setAiStartFailed] = useState(false);
+  // The CV's workspace is opening: nothing may start a second AI session meanwhile.
+  const [navigating, setNavigating] = useState(false);
+
+  // Optional full description of a job that only has a short one, saved before tailoring.
+  const [offerDescription] = useState(() => needsFullDescription(item));
+  const { save: saveDescription } = usePostingDescription();
+  const [description, setDescription] = useState("");
+  const [descriptionError, setDescriptionError] = useState<string | null>(null);
+  const [descriptionSaved, setDescriptionSaved] = useState(false);
+
+  // Defaults until the user picks: the first template, the preferred CV.
+  const templateId = templateChoice ?? templates[0]?.id ?? "";
+  const cvId = cvChoice ?? getPreferredCvId(cvs, item);
+  const cvList = cvs ?? [];
+
+  // Something to tailor with: the CV already written, or the chosen template or CV.
+  const ready = tailored !== null || (mode === "new" ? templateId !== "" : cvId !== "");
+  const busy = submitting || navigating;
+  const canSubmit = !busy && ready;
+
+  const startAiTailoring = (result: TailorCvResponse) => {
+    const { jobTitle, companyName, jobDescription, jobPostUrl } = result.job;
+    // The run below carries the job in its own context, so a full chat only costs the job its chip.
+    const added = addJobToContext({
+      jobTitle: jobTitle || undefined,
+      companyName: companyName || undefined,
+      jobDescription,
+      jobPostUrl: jobPostUrl || undefined,
+    });
+    if (!added) showSnackbar(CONTEXT_FULL_MESSAGE, "warning");
+
+    const payload: Omit<InvokeAgentPayload, "session_id"> = {
+      target_agent_id: "application_coordinator",
+      user_message: withInstructions(tailorCvMessage(jobTitle, companyName), instructions),
+      model_group: modelGroup,
+      provider: activeModel.provider || "openai",
+      context: {
+        cvId: result.cvId,
+        jobTitle: jobTitle || undefined,
+        companyName: companyName || undefined,
+        jobDescription,
+        jobPostUrl: jobPostUrl || undefined,
+      },
+    };
+
+    const { sessionId } = createSessionWithInitialAction(payload);
+    // The CV fills in section by section as this run writes it, with no tracked changes.
+    useCvSuggestionStore.getState().markWriting(result.cvId, sessionId);
+    setChatDrawerOpen(true);
+  };
+
+  const handleSubmit = async () => {
+    if (!canSubmit) return;
+    const pastedError = descriptionSaved ? null : fullDescriptionError(description);
+    setDescriptionError(pastedError);
+    if (pastedError) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      if (offerDescription && !descriptionSaved && description.trim()) {
+        try {
+          await saveDescription(item.postingId, description);
+        } catch (err) {
+          setDescriptionError(getJobsErrorMessage(err, SAVE_DESCRIPTION_FAILED));
+          return;
+        }
+        setDescriptionSaved(true);
+      }
+
+      let result = tailored;
+      if (!result) {
+        const trimmedName = cvName.trim();
+        const body: TailorCvRequest = {
+          ...(mode === "new" ? { templateId, ...(trimmedName ? { cvName: trimmedName } : {}) } : { cvId }),
+          ...(forceNew ? { forceNew: true } : {}),
+        };
+        result = await tailorPosting(item.postingId, body);
+        setTailored(result);
+        // The saved jobs name the job's tailored CV (a saved job made an application is sent with it).
+        void mutate(SAVED_JOBS_KEY);
+        if (result.reused) {
+          showSnackbar("Opening your tailored CV", "info");
+        } else {
+          showSnackbar("CV ready", "success");
+          void mutate(isCvListKey);
+        }
+      }
+
+      // A reused CV was tailored before: open it without spending AI credits
+      // again, unless the user wrote instructions for the AI to apply to it.
+      if (!result.reused || hasInstructions(instructions)) {
+        try {
+          startAiTailoring(result);
+        } catch {
+          setAiStartFailed(true);
+          return;
+        }
+      }
+
+      setAiStartFailed(false);
+      setNavigating(true);
+      router.push(cvPath(result.cvId));
+    } catch (err) {
+      // The tailor endpoint is not billed (no 402 here), and the AI run only
+      // starts when the chat window sends the queued initial message. A 409
+      // TAILOR_IN_PROGRESS gets its own message from getJobsErrorMessage.
+      setError(getJobsErrorMessage(err, "Could not tailor your CV. Please try again."));
+      setNavigating(false);
+      // The chosen CV or template is gone: the lists load again without it, and a
+      // hand-picked choice is dropped so the next try uses the default one.
+      const code = getJobsErrorCode(err);
+      if (code === "CV_NOT_FOUND") {
+        setCvChoice(null);
+        void mutate(isCvListKey);
+      } else if (code === "TEMPLATE_NOT_FOUND") {
+        setTemplateChoice(null);
+        void refreshTemplates();
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const locked = submitting || navigating || tailored !== null;
+
+  const renderTemplates = () => {
+    if (templatesLoading) {
+      return <CircularProgress size={24} aria-label="Loading templates" sx={{ alignSelf: "center" }} />;
+    }
+    if (templatesError) {
+      return <Alert severity="error">Could not load templates. Reload the page and try again.</Alert>;
+    }
+    if (templates.length === 0) return <Alert severity="info">No templates available yet.</Alert>;
+    if (templates.some(hasPreview)) {
+      return (
+        <Box>
+          <Typography id={templateLabelId} variant="subtitle2" component="h3" sx={{ mb: 1 }}>
+            Template
+          </Typography>
+          <TemplatePicker
+            templates={templates}
+            value={templateId}
+            onChange={setTemplateChoice}
+            disabled={locked}
+            labelId={templateLabelId}
+          />
+        </Box>
+      );
+    }
+    // No previews to show: the names in a select.
+    return (
+      <TextField
+        select
+        fullWidth
+        label="Template"
+        value={templateId}
+        onChange={(event) => setTemplateChoice(event.target.value)}
+        disabled={locked}
+        slotProps={{ select: { MenuProps: JOBS_SELECT_MENU_PROPS } }}
+      >
+        {templates.map((template) => (
+          <MenuItem key={template.id} value={template.id}>
+            {template.name}
+          </MenuItem>
+        ))}
+      </TextField>
+    );
+  };
+
+  const renderExistingCv = () => {
+    if (cvsLoading) return <CircularProgress size={24} aria-label="Loading your CVs" sx={{ alignSelf: "center" }} />;
+    if (cvsError) return <Alert severity="error">Could not load your CVs. Reload the page and try again.</Alert>;
+    if (cvList.length === 0) {
+      return <Alert severity="info">You have no CVs yet. Create a new one from a template instead.</Alert>;
+    }
+    return (
+      <TextField
+        select
+        fullWidth
+        label="CV"
+        value={cvId}
+        onChange={(event) => setCvChoice(event.target.value)}
+        disabled={locked}
+        helperText="The job title, company, description and link are written onto this CV."
+        slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true, MenuProps: JOBS_SELECT_MENU_PROPS } }}
+      >
+        <MenuItem value="" disabled>
+          Choose a CV
+        </MenuItem>
+        {cvList.map((cv) => (
+          <MenuItem key={cv.id} value={cv.id}>
+            {getCvLabel(cv)}
+          </MenuItem>
+        ))}
+      </TextField>
+    );
+  };
+
+  return (
+    <Box component="section" aria-labelledby={headingId} sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+      <Typography id={headingId} variant="h6" component="h2">
+        Tailor your CV
+      </Typography>
+
+      <ToggleButtonGroup
+        exclusive
+        fullWidth
+        size="small"
+        color="primary"
+        value={mode}
+        onChange={(_event, value: TailorMode | null) => {
+          if (value) setMode(value);
+        }}
+        disabled={locked}
+        aria-label="Tailor target"
+      >
+        <ToggleButton value="new">New CV</ToggleButton>
+        <ToggleButton value="existing">Existing CV</ToggleButton>
+      </ToggleButtonGroup>
+
+      {mode === "new" ? (
+        <>
+          {renderTemplates()}
+          <TextField
+            fullWidth
+            label="CV name (optional)"
+            value={cvName}
+            placeholder={describeJob(job).slice(0, CV_NAME_MAX_LENGTH)}
+            onChange={(event) => setCvName(event.target.value)}
+            disabled={locked}
+            slotProps={{ htmlInput: { maxLength: CV_NAME_MAX_LENGTH }, inputLabel: { shrink: true } }}
+          />
+        </>
+      ) : (
+        renderExistingCv()
+      )}
+
+      <CvInstructionsField value={instructions} onChange={setInstructions} disabled={submitting || navigating} />
+
+      {offerDescription &&
+        !tailored &&
+        (descriptionSaved ? (
+          <Typography variant="body2" color="text.secondary">
+            Full description saved. It is written onto the CV and used for tailoring.
+          </Typography>
+        ) : (
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+            <Typography variant="body2" color="text.secondary">
+              This job only has a short description.
+            </Typography>
+            <CollapsedFullDescriptionField
+              label="Full description (optional)"
+              value={description}
+              onChange={(value) => {
+                setDescription(value);
+                setDescriptionError(null);
+              }}
+              error={descriptionError}
+              disabled={submitting}
+              minRows={4}
+            />
+          </Box>
+        ))}
+
+      {tailored && aiStartFailed && (
+        <Alert severity="info">
+          Your CV &quot;{tailored.cvName}&quot; is ready, but the AI assistant did not start. Select Open CV to try
+          again.
+        </Alert>
+      )}
+
+      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1.5 }}>
+        <Button
+          variant="contained"
+          onClick={() => void handleSubmit()}
+          disabled={!ready}
+          // Not disabled while it runs, so focus stays on it; handleSubmit ignores a second press.
+          aria-disabled={busy || undefined}
+          startIcon={
+            busy ? (
+              <CircularProgress size={18} color="inherit" />
+            ) : (
+              <AutoAwesomeOutlinedIcon fontSize="small" />
+            )
+          }
+        >
+          {aiStartFailed ? "Open CV" : "Tailor CV"}
+        </Button>
+        <Typography variant="caption" color="text.secondary">
+          The AI assistant then tailors the content in the chat panel. This uses AI credits.
+        </Typography>
+      </Box>
+
+      {error && (
+        <Typography role="alert" variant="body2" color="error">
+          {error}
+        </Typography>
+      )}
+    </Box>
+  );
+}

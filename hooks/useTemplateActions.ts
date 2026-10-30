@@ -5,6 +5,10 @@ import { useApiClient } from "@/hooks/useApiClient";
 import { useUiStore } from "@/store/uiStore";
 import { useTemplateViewStore } from "@/store/templateViewStore";
 import { useActiveDocumentStore } from "@/store/activeDocumentStore";
+import { templateKey } from "@/hooks/useTemplateData";
+import { revalidateTemplateLists } from "@/hooks/useTemplates";
+import { SHELL_PATHS } from "@/components/dashboard/shell/shellRoutes";
+import { serverMessage, templatePath } from "@/components/dashboard/templates/templateUtils";
 import { Template } from "@/types/style.types";
 
 /**
@@ -43,12 +47,7 @@ export const useTemplateActions = () => {
         const duplicatedTemplate =
           (response as { data: Template })?.data || response;
 
-        // Revalidate templates list
-        mutate(
-          (key) => typeof key === "string" && key.includes("/api/v1/templates"),
-          undefined,
-          { revalidate: true }
-        );
+        void revalidateTemplateLists();
 
         showSnackbar(
           `Template duplicated as "${
@@ -59,7 +58,7 @@ export const useTemplateActions = () => {
 
         // Optionally navigate to edit the new template
         if (duplicatedTemplate?.id) {
-          router.push(`/dashboard/cv-templates/${duplicatedTemplate.id}`);
+          router.push(templatePath(duplicatedTemplate.id));
         }
 
         return duplicatedTemplate;
@@ -72,48 +71,29 @@ export const useTemplateActions = () => {
   );
 
   /**
-   * Delete a template
+   * Delete a template. The server decides whether it may go (only the
+   * owner's, and not while CVs use it) and its reason is shown when it
+   * refuses. Only after it is gone does the page move to the gallery.
    */
   const deleteTemplate = useCallback(
-    async (templateId: string, template?: Template) => {
-      // Check if template is public
-      if (template?.is_public) {
-        showSnackbar("Cannot delete public templates", "error");
-        return;
-      }
-
+    async (templateId: string) => {
       try {
-        // Step 1: Set deletion in progress state
         setIsDeletingTemplate(true);
+        await deleteTemplateApi(templateId);
 
-        // Step 2: Clear the active template ID FIRST to prevent race conditions
         if (activeDocument?.id === templateId) {
           clearActiveDocument();
         }
-
-        // Step 3: Navigate to the base templates page to remove the deleted template ID from URL
-        // This should happen BEFORE the API call to prevent the component from trying to fetch the deleted template
-        router.push("/dashboard/cv-templates");
-
-        // Step 4: Invalidate the specific template cache to prevent 404 errors
-        mutate(`/api/v1/templates/${templateId}`, null, { revalidate: false });
-
-        // Step 5: Call the delete API
-        await deleteTemplateApi(templateId);
-
-        // Step 6: Revalidate the templates list to update the UI
-        mutate(
-          (key) => typeof key === "string" && key.includes("/api/v1/templates"),
-          undefined,
-          { revalidate: true }
-        );
+        router.push(SHELL_PATHS.templates);
+        // The deleted template must not come back from the cache on a later visit.
+        mutate(templateKey(templateId), null, { revalidate: false });
+        void revalidateTemplateLists();
 
         showSnackbar("Template deleted successfully", "success");
       } catch (error) {
-        showSnackbar("Failed to delete template", "error");
+        showSnackbar(serverMessage(error) ?? "Failed to delete template", "error");
         throw error;
       } finally {
-        // Step 7: Always clear the deletion state
         setIsDeletingTemplate(false);
       }
     },
@@ -133,7 +113,7 @@ export const useTemplateActions = () => {
   const previewTemplate = useCallback(
     (template: Template) => {
       // For now, just set active and navigate - could open a modal in the future
-      router.push(`/dashboard/cv-templates/${template.id}`);
+      router.push(templatePath(template.id));
     },
     [router]
   );

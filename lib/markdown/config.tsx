@@ -188,9 +188,8 @@ export const createMarkdownComponents = (theme: Theme): Components => ({
           backgroundColor: theme.palette.action.hover,
           padding: "0.125rem 0.25rem",
           borderRadius: theme.shape.borderRadius,
-          fontSize: "0.75em",
-          fontFamily:
-            'Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
+          fontSize: theme.typography.caption.fontSize,
+          fontFamily: theme.tokens.font.mono,
           color: theme.palette.text.primary,
         }}
         {...restProps}
@@ -228,7 +227,7 @@ export const createMarkdownComponents = (theme: Theme): Components => ({
   h1: ({ children, ...props }) => (
     <h1
       style={{
-        fontSize: "2rem",
+        fontSize: theme.typography.h2.fontSize,
         fontWeight: 600,
         margin: "1.5rem 0 1rem 0",
         lineHeight: 1.2,
@@ -243,7 +242,7 @@ export const createMarkdownComponents = (theme: Theme): Components => ({
   h2: ({ children, ...props }) => (
     <h2
       style={{
-        fontSize: "1.5rem",
+        fontSize: theme.typography.h3.fontSize,
         fontWeight: 600,
         margin: "1.25rem 0 0.75rem 0",
         lineHeight: 1.3,
@@ -258,7 +257,7 @@ export const createMarkdownComponents = (theme: Theme): Components => ({
   h3: ({ children, ...props }) => (
     <h3
       style={{
-        fontSize: "1.25rem",
+        fontSize: theme.typography.h4.fontSize,
         fontWeight: 600,
         margin: "1rem 0 0.5rem 0",
         lineHeight: 1.4,
@@ -342,7 +341,7 @@ export const createMarkdownComponents = (theme: Theme): Components => ({
           width: "100%",
           borderCollapse: "separate",
           borderSpacing: "0.5rem",
-          fontSize: "0.875rem",
+          fontSize: theme.typography.body2.fontSize,
         }}
         {...props}
       >
@@ -382,7 +381,7 @@ export const createMarkdownComponents = (theme: Theme): Components => ({
         padding: "1rem 1.25rem",
         textAlign: "left",
         fontWeight: 600,
-        fontSize: "0.8125rem",
+        fontSize: theme.typography.caption.fontSize,
         textTransform: "uppercase",
         letterSpacing: "0.5px",
         color: theme.palette.text.secondary,

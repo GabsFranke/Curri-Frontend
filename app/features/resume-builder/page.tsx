@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
-import ResumeBuilderPageClient from "./ResumeBuilderPageClient";
+import FeaturePage from "@/components/features/FeaturePage";
+import ImportWidget from "@/components/landing/widgets/ImportWidget";
+import { resumeBuilderContent } from "../featureContent";
+import { loadRelatedPosts } from "../loadRelatedPosts";
 import { FeatureStructuredData } from "@/components/common/FeatureStructuredData";
 
 export const metadata: Metadata = {
@@ -36,7 +39,11 @@ export const metadata: Metadata = {
   },
 };
 
-export default function ResumeBuilderPage() {
+/** Related posts are read from the blog, kept by the Next server as long as its answers. */
+export const revalidate = 300;
+
+export default async function ResumeBuilderPage() {
+  const relatedPosts = await loadRelatedPosts(resumeBuilderContent.blogKeywords);
   return (
     <>
       <FeatureStructuredData
@@ -52,7 +59,7 @@ export default function ResumeBuilderPage() {
           "STAR method achievement framing",
         ]}
       />
-      <ResumeBuilderPageClient />
+      <FeaturePage content={resumeBuilderContent} visual={<ImportWidget />} relatedPosts={relatedPosts} />
     </>
   );
 }

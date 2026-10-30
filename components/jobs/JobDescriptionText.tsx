@@ -28,7 +28,7 @@ export default function JobDescriptionText({ text, headingComponent = "h4", sx }
       sx={[
         {
           maxWidth: "72ch",
-          fontSize: "0.9375rem",
+          typography: "body1",
           lineHeight: 1.7,
           color: "text.primary",
           overflowWrap: "anywhere",

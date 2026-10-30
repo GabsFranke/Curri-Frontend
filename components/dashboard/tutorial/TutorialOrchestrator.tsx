@@ -28,10 +28,13 @@ import { handleFileUpload } from '@/lib/tutorial/fileUploadHandler';
 import { useHasExistingProfileData } from '@/lib/tutorial/profileDetection';
 
 interface TutorialOrchestratorProps {
+  /** The terms are known to be accepted: until then nothing of the tutorial starts. */
+  ready: boolean;
   onComplete?: () => void;
 }
 
 const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
+  ready,
   onComplete,
 }) => {
   const [isUploading, setIsUploading] = React.useState(false);
@@ -86,8 +89,8 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
 
   // Open modal when on an active tutorial step (only after initialization)
   useEffect(() => {
-    // Don't open modal until tutorial progress is loaded
-    if (!isInitialized) {
+    // Don't open modal until the terms are settled and tutorial progress is loaded
+    if (!ready || !isInitialized) {
       return;
     }
 
@@ -102,7 +105,7 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
     if (!isTourActive) {
       openModal();
     }
-  }, [currentStep, isTourActive, openModal, isInitialized]);
+  }, [ready, currentStep, isTourActive, openModal, isInitialized]);
 
   // Handle API errors
   useEffect(() => {
@@ -221,6 +224,7 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
   // Don't render modal if not authenticated or tutorial is complete/skipped
   // But still render TourWrapper to allow tour restart
   const shouldRenderModal = !(
+    !ready ||
     isAuthLoading ||
     !auth0User ||
     currentStep === 'complete' ||
@@ -279,7 +283,7 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
 
       <TourWrapper
         tour={activeTour}
-        isActive={isTourActive}
+        isActive={ready && isTourActive}
         onComplete={handleTourComplete}
         onSkip={handleSkip}
       />

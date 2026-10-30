@@ -316,7 +316,6 @@ export interface FeedItem {
   state: JobState;
   isNew: boolean;                // D11: entered the feed with the latest completed/partial run, not seen, not hidden, not applied
   isStale: boolean;              // D12 "May be closed"
-  providerLastSeenAt: string;    // job_postings.last_seen_at
   match: JobMatchScore | null;
   scoreOutdated: boolean;        // D13; always false when match is null
   outdatedReason: ScoreOutdatedReason | null;   // null when the score is not outdated
@@ -373,6 +372,7 @@ export interface BoardStats {
   companies: number;             // distinct companies among them (names folded, placeholders left out)
   checkedAt: string | null;      // the oldest last run among the company job board sites; null before any
   computedAt: string;
+  ageHistogram?: number[];       // exactly 60 counts: index d = open jobs d days old; absent from older backends
 }
 
 /** item.job.description = full text; the pasted description may come on the response or on the item. */
@@ -564,6 +564,17 @@ export interface ActiveMatchRunResponse { run: MatchRun | null; runs: MatchRun[]
 /** `POST postings/:postingId/score` (202): the posting's place in the run that holds it. */
 export interface PostingScoreResponse { postingId: string; scoring: PostingScoringState; run: MatchRun; }
 
+/**
+ * `POST postings/manual` (202): the card's answer, or no run (`scoring` and
+ * `run` null) when the same text was pasted and scored before and that score
+ * is current: nothing was queued or charged.
+ */
+export interface ManualPostingScoreResponse {
+  postingId: string;
+  scoring: PostingScoringState | null;
+  run: MatchRun | null;
+}
+
 export interface SearchStatus {
   freeScoresLeft?: number;       // 0..freeScoresTotal: any Score uses them first; absent from older backends
   freeScoresTotal?: number;      // 25
@@ -624,6 +635,7 @@ export type JobsErrorCode =
   | 'CV_NOT_FOUND'             // 404: tailor onto a cvId that is not the user's
   | 'ACCOUNT_NOT_FOUND'        // 404: no account row for the signed-in user
   | 'DESCRIPTION_TOO_SHORT'    // 422: the card's Score of a job that only has a short description (FeedItem.scorable false)
+  | 'MANUAL_POSTINGS_LIMIT'    // 409: details.maxPostings; the user keeps that many pasted jobs and this text is not one of them
   | 'PROFILE_EMPTY';           // 422: a score with no filled profile section (a score compares the job with the profile), or a suggestion with nothing described and nothing in the profile to suggest from
 
 // ==================== ERROR ENVELOPE (v1 contract 3.2, unchanged) ====================
@@ -753,3 +765,15 @@ export interface SalaryOptions {
 
 /** `PUT postings/:postingId/description`: trimmed, control characters removed, 200..12000 chars. */
 export interface PutPostingDescriptionRequest { text: string; }
+
+/**
+ * `POST postings/manual`: a job the user pasted on the New CV page. Strings are
+ * trimmed and stripped of control characters; description 200..12000 chars,
+ * title and company at most 300, url at most 2048 (kept only when http(s)).
+ */
+export interface ScoreManualPostingRequest {
+  title?: string;
+  company?: string;
+  description: string;
+  url?: string;
+}

@@ -1,6 +1,7 @@
 /**
  * The inline <head> theme script: hides the page while a stored non-default
  * theme loads, so the server's default-theme HTML never shows in its place.
+ * Only on app routes: the public site always uses the default theme.
  */
 
 import { useUiStore } from "@/store/uiStore";
@@ -31,14 +32,19 @@ const cssColor = (color: string) => {
   return probe.style.backgroundColor;
 };
 
+/** Puts the page at `path`, as the browser has it when the script runs. */
+const visit = (path: string) => window.history.replaceState(null, "", path);
+
 beforeEach(() => {
   jest.useFakeTimers();
   localStorage.clear();
   html.removeAttribute("style");
+  visit("/dashboard");
 });
 
 afterEach(() => {
   jest.useRealTimers();
+  visit("/");
 });
 
 describe("themeInitScript", () => {
@@ -74,6 +80,27 @@ describe("themeInitScript", () => {
 
     expect(html.getAttribute("style")).toBeNull();
   });
+
+  it.each(["/dashboard/cvs/1", "/dev", "/dev/ui"])("hides the page on the app route %s too", (path) => {
+    storeTheme("dracula");
+    visit(path);
+
+    runScript();
+
+    expect(html.style.visibility).toBe("hidden");
+  });
+
+  it.each(["/", "/pricing", "/jobs?q=react", "/dashboards", "/developers"])(
+    "leaves the public page %s alone: it always uses the default theme",
+    (path) => {
+      storeTheme("dracula");
+      visit(path);
+
+      runScript();
+
+      expect(html.getAttribute("style")).toBeNull();
+    }
+  );
 
   it("shows the page on its own after the safety timeout", () => {
     storeTheme("dracula");

@@ -1,5 +1,7 @@
 import React from "react";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import { SWRConfig } from "swr";
 import { useUser } from "@auth0/nextjs-auth0";
 import * as jobsApi from "@/lib/api/jobs";
@@ -12,6 +14,14 @@ import PublicJobsView, {
   BOARD_POLL_LIMIT_MS,
   STILL_LOOKING_MESSAGE,
 } from "../PublicJobsView";
+
+/** The app theme (its tokens) around every render, as in the app. */
+const appTheme = createAppTheme();
+const ThemeWrapper = ({ children }: { children: React.ReactNode }) => (
+  <ThemeProvider theme={appTheme}>{children}</ThemeProvider>
+);
+const render = (ui: React.ReactElement, options?: Parameters<typeof rtlRender>[1]) =>
+  rtlRender(ui, { wrapper: ThemeWrapper, ...options });
 
 jest.mock("@/lib/api/jobs");
 jest.mock("@auth0/nextjs-auth0");
@@ -89,7 +99,6 @@ const makeItem = (postingId: string, index: number, company: string, job: Partia
   },
   isNew: false,
   isStale: false,
-  providerLastSeenAt: "2026-10-07T00:00:00.000Z",
   match: null,
   scoreOutdated: false,
   outdatedReason: null,
@@ -364,9 +373,8 @@ describe("PublicJobsView: locked features", () => {
     await expectTooltip(await screen.findByRole("menuitemradio", { name: "Best match" }), "match");
 
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
-    const filters = await screen.findByRole("dialog", { name: /filters/i });
+    const filters = await screen.findByRole("region", { name: "Filters" });
     await expectTooltip(within(filters).getByRole("button", { name: "Match score" }), "match");
-    fireEvent.click(within(filters).getByRole("button", { name: "Exclude jobs" }));
     await expectTooltip(within(filters).getByRole("button", { name: "Hide jobs I've viewed" }), "viewed");
   });
 
@@ -402,13 +410,12 @@ describe("PublicJobsView: locked features", () => {
     renderBoard(SEARCH);
 
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
-    const filters = await screen.findByRole("dialog", { name: /filters/i });
+    const filters = await screen.findByRole("region", { name: "Filters" });
     fireEvent.click(within(filters).getByRole("button", { name: "Match score" }));
     await expectPrompt("match", CARRY_OVER);
 
-    fireEvent.click(within(filters).getByRole("button", { name: "Exclude jobs" }));
-    expect(within(filters).getByRole("checkbox", { name: "Hide jobs that may be closed" })).toBeInTheDocument();
-    expect(within(filters).queryByRole("checkbox", { name: "Hide jobs I've viewed" })).not.toBeInTheDocument();
+    expect(within(filters).getByRole("switch", { name: "Hide jobs that may be closed" })).toBeInTheDocument();
+    expect(within(filters).queryByRole("switch", { name: "Hide jobs I've viewed" })).not.toBeInTheDocument();
     fireEvent.click(within(filters).getByRole("button", { name: "Hide jobs I've viewed" }));
     await expectPrompt("viewed", CARRY_OVER);
     expect(within(filters).queryByRole("button", { name: "Hide jobs I've applied to" })).not.toBeInTheDocument();
@@ -548,7 +555,7 @@ describe("PublicJobsView: search", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Latest jobs" })).toBeInTheDocument();
   });
 
-  it("carries the words and the Location in a stack's next batch and in the filters' count", async () => {
+  it("carries the words and the Location in a stack's next batch and in the filters panel", async () => {
     renderBoard("q=react&where=AR", boardFeed({}, 25));
 
     await waitFor(() =>
@@ -558,11 +565,15 @@ describe("PublicJobsView: search", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
-    await screen.findByRole("dialog", { name: /filters/i });
-    await waitFor(() =>
-      expect(api.getBoardFeed).toHaveBeenCalledWith(expect.objectContaining({ q: ["react"], where: "AR", limit: 1 }))
-    );
+    const filters = await screen.findByRole("region", { name: "Filters" });
     await waitFor(() => expect(api.getBoardFeedFacets).toHaveBeenCalledWith({ q: ["react"], where: "AR" }));
+    // A change applies to the list, which keeps the search.
+    fireEvent.click(within(filters).getByRole("button", { name: /^Remote/ }));
+    await waitFor(() =>
+      expect(api.getBoardFeed).toHaveBeenCalledWith(
+        expect.objectContaining({ q: ["react"], where: "AR", remote: "true", stack: true })
+      )
+    );
   });
 
   it("drops a press of › waiting for more jobs when a locked control opens the prompt", async () => {
@@ -623,38 +634,38 @@ describe("PublicJobsView: a search still looking", () => {
     expect(api.getBoardFeed).toHaveBeenCalledTimes(2);
   });
 
-  it("stops after 90 s, says nothing of the sites that did not answer, and with 10 filter counts stays under 60 requests a minute", async () => {
+  it("stops after 90 s, says nothing of the sites that did not answer, and with 10 filter changes stays under 60 requests a minute", async () => {
     jest.useFakeTimers();
     const askedAt: number[] = [];
-    api.getBoardFeed.mockImplementation(async (query?: FeedQuery) => {
+    api.getBoardFeed.mockImplementation(async () => {
       askedAt.push(Date.now());
-      return query?.limit === 1 ? { ...boardFeed(), items: [], total: 1 } : boardFeed({ search: PENDING });
+      return boardFeed({ search: PENDING });
     });
     const start = Date.now();
     renderBoard("q=react", boardFeed({ search: PENDING }));
 
-    // Ten counts in the filters dialog, while the search polls.
+    // Ten changes in the filters panel, while the search polls: each applies to the list itself.
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
-    const filters = await screen.findByRole("dialog", { name: /filters/i });
-    fireEvent.click(within(filters).getByRole("button", { name: "Workplace" }));
-    for (let count = 0; count < 10; count += 1) {
-      fireEvent.click(within(filters).getByRole("radio", { name: count % 2 === 0 ? /^Remote/ : /^On-site/ }));
+    const filters = await screen.findByRole("region", { name: "Filters" });
+    for (let change = 0; change < 10; change += 1) {
+      fireEvent.click(within(filters).getByRole("button", { name: change % 2 === 0 ? /^Remote/ : /^On-site/ }));
       await advance(400);
     }
 
-    // Closed: its focus trap no longer ticks every 50 ms.
     fireEvent.keyDown(filters, { key: "Escape" });
     await advance(1000);
-    expect(screen.queryByRole("dialog", { name: /filters/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Filters" })).not.toBeInTheDocument();
     await advance(BOARD_POLL_LIMIT_MS + 30_000);
     expect(screen.queryByText(STILL_LOOKING_MESSAGE)).not.toBeInTheDocument();
     expect(screen.queryByText(/did not respond|incomplete/i)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Engineer 1" })).toBeInTheDocument();
 
-    const polls = askedAt.filter((at, index) => feedQueries()[index].limit !== 1);
-    expect(polls.length).toBeGreaterThanOrEqual(17);
-    expect(Math.max(...polls) - start).toBeLessThanOrEqual(BOARD_POLL_LIMIT_MS + BOARD_POLL_INTERVAL_MS);
-    expect(askedAt.length - polls.length).toBe(10);
+    expect(askedAt.length).toBeGreaterThanOrEqual(17);
+    expect(Math.max(...askedAt) - start).toBeLessThanOrEqual(BOARD_POLL_LIMIT_MS + BOARD_POLL_INTERVAL_MS);
+    // The changes asked for lists, never for counts of their own.
+    expect(feedQueries().some((query) => query.remote === "true")).toBe(true);
+    expect(feedQueries().some((query) => query.remote === "false")).toBe(true);
+    expect(feedQueries().filter((query) => query.limit === 1)).toHaveLength(0);
     for (const at of askedAt) {
       expect(askedAt.filter((other) => other >= at && other < at + 60_000).length).toBeLessThan(60);
     }
@@ -797,13 +808,19 @@ describe("PublicJobsView: the board's stats", () => {
     expect(dialog).toHaveAccessibleDescription(LOCKED_FEATURES.save.line);
   });
 
-  it("says the latest jobs are the newest ones when the board cut them, one size with or without filters", () => {
+  it("says the latest jobs are the newest ones when the board cut them, one size with or without filters", async () => {
     const { unmount } = renderBoard("", boardFeed({ baseCapped: true, total: 1987, baseTotal: 1987 }));
     expect(screen.getByText("Newest 1,987 jobs")).toBeInTheDocument();
     unmount();
 
     const filtered = renderBoard("remote=true", boardFeed({ baseCapped: true, total: 45, baseTotal: 1987 }));
     expect(screen.getByText("45 of the newest 1,987 jobs")).toBeInTheDocument();
+    // The filters panel's count says so too.
+    fireEvent.click(screen.getByRole("button", { name: "Filters, 1 active" }));
+    const panel = await screen.findByRole("region", { name: "Filters" });
+    expect(within(panel).getByRole("heading", { name: "Filters" }).nextElementSibling).toHaveTextContent(
+      /^45 jobsof the newest 1,987$/
+    );
     filtered.unmount();
 
     renderBoard("q=react", boardFeed({ baseCapped: true, total: 3, baseTotal: 1987 }));

@@ -2,9 +2,11 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Box, Button, Skeleton, Typography } from "@mui/material";
+import { Alert, Box, Button, Skeleton } from "@mui/material";
 import { Add as AddIcon, SendOutlined as SendIcon } from "@mui/icons-material";
-import JobsDialog from "@/components/jobs/JobsDialog";
+import EmptyState from "@/components/ui/EmptyState";
+import PageHeader from "@/components/ui/PageHeader";
+import Page from "@/components/ui/patterns/Page";
 import type { Application, BulkApplicationsRequest, SavedJob } from "@/lib/api/applications";
 import { useApplications } from "@/hooks/useApplications";
 import { useSavedJobs } from "@/hooks/useSavedJobs";
@@ -12,9 +14,9 @@ import { useCvList } from "@/hooks/useCvList";
 import { isEditableTarget, useSelection } from "@/hooks/useSelection";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { NO_CV_FILTER } from "../cv-management/cvRoutes";
-import { SELECTION_BAR_CLEARANCE } from "../cv-gallery/CVBulkActionBar";
+import { galleryBottomPadding } from "../cv-gallery/CVBulkActionBar";
 import ApplicationsBoard from "../applications/board/ApplicationsBoard";
-import { BOARD_COLUMN_MIN_WIDTH } from "../applications/board/ColumnShell";
+import { BOARD_COLUMN_MIN_WIDTH, columnSurface } from "../applications/board/ColumnShell";
 import { savedJobPath } from "../applications/board/SavedColumn";
 import { CARD_ATTR, CARD_TITLE_ATTR } from "../applications/board/ApplicationBoardCard";
 import ApplicationsList from "../applications/list/ApplicationsList";
@@ -24,24 +26,27 @@ import { DEFAULT_LIST_SORT, sortApplications } from "../applications/list/listSo
 import NeedsAttentionCard from "../applications/attention/NeedsAttentionCard";
 import ApplicationsToolbar, { cvFilterLabel } from "../applications/ApplicationsToolbar";
 import ApplicationDrawer from "../applications/ApplicationDrawer";
-import AddApplicationDialog from "../applications/AddApplicationDialog";
 import CVHeaderCard, { useCvMetadata } from "../applications/CVHeaderCard";
 import JobSearchSummary from "../applications/summary/JobSearchSummary";
 import { matchesFlowNode, type FlowNodeId } from "../applications/summary/jobSearchFlow";
 import { useApplicationsUrlState, type ApplicationsViewMode } from "../applications/useApplicationsUrlState";
 
-/** A box with a dashed border around an empty state. */
-const emptyStateSx = {
-  display: "flex",
-  flexDirection: "column",
-  alignItems: "center",
-  justifyContent: "center",
-  textAlign: "center",
-  py: 8,
-  px: 3,
-  border: "1px dashed",
-  borderColor: "divider",
-  borderRadius: 1,
+/**
+ * The page's content width from which Needs attention and the job search
+ * summary sit side by side: the prototype's 1180px window less the nav and
+ * the page's gutters. The content's width, not the window's, so the open
+ * chat counts.
+ */
+export const TOP_PANELS_MIN_WIDTH = 900;
+
+/** The two panels in a fixed grid (1fr and 1.25fr), one above the other on a narrower page. */
+const topGridSx = {
+  display: "grid",
+  gap: 2,
+  gridTemplateColumns: "minmax(0, 1fr)",
+  [`@container (min-width: ${TOP_PANELS_MIN_WIDTH}px)`]: {
+    gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.25fr)",
+  },
 } as const;
 
 const NO_ROWS: Application[] = [];
@@ -63,11 +68,16 @@ const matchesSearch = (application: Pick<Application, "company_name" | "job_titl
 const matchesSavedSearch = (job: SavedJob, query: string) =>
   !query || [job.company, job.title].some((text) => text?.toLowerCase().includes(query));
 
-/** The page while the applications load: the summary, then the four columns or the list's rows. */
+/** The page while the applications load: the two panels, then the columns or the list's rows. */
 function LoadingContent({ view }: { view: ApplicationsViewMode }) {
   return (
-    <Box aria-busy sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-      <Skeleton variant="rounded" height={180} />
+    <Box aria-busy sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
+      <Box sx={{ containerType: "inline-size" }}>
+        <Box sx={topGridSx}>
+          <Skeleton variant="rounded" height={220} sx={(theme) => ({ borderRadius: `${theme.tokens.radius.lg}px` })} />
+          <Skeleton variant="rounded" height={220} sx={(theme) => ({ borderRadius: `${theme.tokens.radius.lg}px` })} />
+        </Box>
+      </Box>
       {view === "list" ? (
         <Box sx={{ border: 1, borderColor: "divider", borderRadius: 1, px: 2, py: 1 }}>
           {[0, 1, 2, 3, 4].map((row) => (
@@ -79,7 +89,15 @@ function LoadingContent({ view }: { view: ApplicationsViewMode }) {
           {[0, 1, 2, 3].map((column) => (
             <Box
               key={column}
-              sx={{ flex: "1 1 0", minWidth: BOARD_COLUMN_MIN_WIDTH, p: 1, borderRadius: 1, bgcolor: "action.hover" }}
+              sx={(theme) => ({
+                flex: "1 1 0",
+                minWidth: BOARD_COLUMN_MIN_WIDTH,
+                p: 1.25,
+                borderRadius: `${theme.tokens.radius.lg - 2}px`,
+                border: 1,
+                borderColor: "divider",
+                bgcolor: columnSurface(theme),
+              })}
             >
               <Skeleton variant="text" width="50%" sx={{ mb: 1 }} />
               {[0, 1].map((card) => (
@@ -98,12 +116,13 @@ function LoadingContent({ view }: { view: ApplicationsViewMode }) {
  *
  * The Applications page (/dashboard/applications, desktop): every
  * application of the user as a board or a list. From the top: the title
- * with "Add application"; the toolbar (search, the CV filter, the chart's
- * filter pill, Board or List); the CV's card when the page is filtered to
- * one CV; what needs attention among the applications in scope (when
- * anything does); the job search summary of them; the board or
+ * with "Add application" (it opens the drawer's empty form); the CV's
+ * one-line banner when the page is filtered to one CV; two panels in a fixed
+ * grid, what needs attention among the applications in scope (always shown)
+ * and the job search summary of them; then the slim toolbar (search, the CV
+ * filter, the chart's filter pill, Board or List) right above the board or
  * the list, which the chart's selected node filters further. A card or a
- * row opens the application in a drawer.
+ * row opens the application in the drawer.
  *
  * The list's rows can be selected (a checkbox, Shift for a range, the
  * header's for every row shown; Escape clears them).
@@ -147,20 +166,16 @@ const ApplicationsView: React.FC = () => {
   const [search, setSearch] = useState("");
   const [chartFilter, setChartFilter] = useState<FlowNodeId | null>(null);
   const [listSort, setListSort] = useState(DEFAULT_LIST_SORT);
-  const [addOpen, setAddOpen] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<Application | null>(null);
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  /** The drawer shows the empty Add application form. */
+  const [adding, setAdding] = useState(false);
+  const addButtonRef = useRef<HTMLButtonElement>(null);
   const [bulkRunning, setBulkRunning] = useState(false);
   /** The rows a bulk move on its way includes. */
   const [bulkMoveIds, setBulkMoveIds] = useState<ReadonlySet<string>>(NO_IDS);
-  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
-  /** The rows the delete confirmation names (kept while it closes). */
-  const [bulkDeleteIds, setBulkDeleteIds] = useState<string[]>([]);
   /**
    * What just took the focused control away with it, so focus can be put back once it settles:
-   * a bulk action (the bar once nothing is selected, Move to while it runs, the dialog), or
-   * clearing the selection (the bar).
+   * a bulk action (the bar once nothing is selected, Move to while it runs, the bar's delete
+   * confirm), or clearing the selection (the bar).
    */
   const [refocus, setRefocus] = useState<"bulk" | "clear" | null>(null);
   /** The bar's "Move to" button. */
@@ -244,7 +259,8 @@ const ApplicationsView: React.FC = () => {
         : filteredCvDeleted
           ? "Applications sent with a deleted CV"
           : `Applications sent with ${cvFilterLabel(cvFilter, cvs, cvFilterName)}`;
-  const caption = query ? `${scope}, matching "${search.trim()}"` : scope;
+  // Said only while a filter narrows the applications.
+  const caption = cvFilter !== null || query ? (query ? `${scope}, matching "${search.trim()}"` : scope) : undefined;
 
   /** The control that opened the drawer when it is not the application's card or row (the needs attention card's Open). */
   const openerRef = useRef<HTMLElement | null>(null);
@@ -252,6 +268,23 @@ const ApplicationsView: React.FC = () => {
     openerRef.current = opener;
     openApplication(id);
   };
+
+  // An application opened in the drawer (the one just added, too) takes the add form's place.
+  useEffect(() => {
+    if (applicationId) setAdding(false);
+  }, [applicationId]);
+
+  // Cancelled, the form hands focus back to Add application once the panel let go of it.
+  const refocusAddRef = useRef(false);
+  const cancelAdd = () => {
+    refocusAddRef.current = true;
+    setAdding(false);
+  };
+  useEffect(() => {
+    if (adding || !refocusAddRef.current) return;
+    refocusAddRef.current = false;
+    addButtonRef.current?.focus({ preventScroll: true });
+  }, [adding]);
 
   // Focus goes back to what opened the drawer, without scrolling, while it is there; else to the
   // card of the application the drawer showed (it may be in another column now).
@@ -277,24 +310,17 @@ const ApplicationsView: React.FC = () => {
     (card?.querySelector<HTMLElement>(`[${CARD_TITLE_ATTR}]`) ?? headingRef.current)?.focus();
   }, [applicationId]);
 
-  const askToDelete = (application: Application) => {
-    setDeleteTarget(application);
-    setDeleteOpen(true);
-  };
-
-  const confirmDelete = async () => {
-    if (!deleteTarget) return;
-    setDeleting(true);
+  /** Deletes an application and says so; resolves to whether it was deleted. */
+  const deleteApplication = async (application: Application) => {
     try {
-      await remove(deleteTarget.id);
-      setDeleteOpen(false);
-      showSnackbar(`Deleted the application to ${deleteTarget.company_name}`, "success");
-      if (applicationId === deleteTarget.id) closeApplication();
+      await remove(application.id);
+      showSnackbar(`Deleted the application to ${application.company_name}`, "success");
+      if (applicationId === application.id) closeApplication();
       else headingRef.current?.focus();
+      return true;
     } catch {
       showSnackbar("Could not delete the application. Please try again.", "error");
-    } finally {
-      setDeleting(false);
+      return false;
     }
   };
 
@@ -316,16 +342,11 @@ const ApplicationsView: React.FC = () => {
     }
   };
 
-  const confirmBulkDelete = async () => {
-    await runBulk({ action: "delete", ids: bulkDeleteIds });
-    setBulkDeleteOpen(false);
-  };
-
   // When that left focus nowhere on the page, it goes, without scrolling the list away: to the
   // bar's Move to while rows are still selected (a move that failed for some); after a clear, to
   // the checkbox of the row toggled last; else to the page's title.
   useEffect(() => {
-    if (!refocus || bulkDeleteOpen) return;
+    if (!refocus) return;
     setRefocus(null);
     const toggled = lastToggledRef.current;
     if (refocus === "clear") lastToggledRef.current = null;
@@ -339,7 +360,7 @@ const ApplicationsView: React.FC = () => {
         : null;
     const target = (selecting ? moveButtonRef.current : null) ?? toggledCheckbox ?? headingRef.current;
     target?.focus({ preventScroll: true });
-  }, [refocus, bulkDeleteOpen, selecting]);
+  }, [refocus, selecting]);
 
   const clearSelection = () => {
     selection.clear();
@@ -367,45 +388,51 @@ const ApplicationsView: React.FC = () => {
     // No application yet: saved jobs to start from (or their loading, or its failure, with a retry)
     // still show the board, with nothing to sum up.
     const boardForSaved = showSaved && (savedLeft.length > 0 || pending.length > 0 || savedLoading || savedFailed);
-    if (!hasApplications && !boardForSaved) {
-      return (
-        <Box sx={emptyStateSx}>
-          <SendIcon sx={{ fontSize: 48, color: "text.disabled", mb: 1.5 }} />
-          <Typography variant="h6" component="h2" color="text.secondary">
-            No applications yet
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 2, maxWidth: 480 }}>
-            Add the jobs you apply to, then move each one along as you hear back.
-          </Typography>
-          <Button variant="outlined" startIcon={<AddIcon />} onClick={() => setAddOpen(true)}>
-            Add application
-          </Button>
-        </Box>
-      );
-    }
-    // The board or the list keeps its place whether or not the cards above it show, so the
-    // first application (or the last one going) never remounts it mid-drag.
+    // The board or the list keeps its place whether or not the panels above it show, so the
+    // first application (or the last one going) never remounts it mid-drag. The toolbar stays
+    // above the empty state too: Board, List and the CV filter are always within reach.
     return (
       <>
         {hasApplications && (
-          <NeedsAttentionCard
-            applications={inScope}
-            onUpdate={update}
-            onMove={(id, status) => void moveApplication(id, status)}
-            onOpen={openFrom}
-            onFocusLeave={() => headingRef.current?.focus({ preventScroll: true })}
-          />
+          <Box sx={{ containerType: "inline-size" }} data-applications-top>
+            <Box sx={topGridSx}>
+              <NeedsAttentionCard
+                applications={inScope}
+                onUpdate={update}
+                onMove={(id, status) => void moveApplication(id, status)}
+                onOpen={openFrom}
+                onFocusLeave={() => headingRef.current?.focus({ preventScroll: true })}
+              />
+              <JobSearchSummary
+                applications={inScope}
+                selectedNodeId={chartFilter}
+                onSelectNode={setChartFilter}
+                caption={caption}
+                emptyMessage="No applications match these filters."
+              />
+            </Box>
+          </Box>
         )}
-        {hasApplications && (
-          <JobSearchSummary
-            applications={inScope}
-            selectedNodeId={chartFilter}
-            onSelectNode={setChartFilter}
-            caption={caption}
-            emptyMessage="No applications match these filters."
+        <ApplicationsToolbar
+          search={search}
+          onSearchChange={setSearch}
+          cvFilter={cvFilter}
+          onCvFilterChange={setCvFilter}
+          cvs={cvs}
+          cvFilterName={cvFilterName}
+          chartFilter={chartFilter}
+          onClearChartFilter={() => setChartFilter(null)}
+          view={view}
+          onViewChange={setView}
+        />
+        {!hasApplications && !boardForSaved ? (
+          <EmptyState
+            icon={<SendIcon />}
+            title="No applications yet"
+            description="Add the jobs you apply to, then move each one along as you hear back."
+            action={{ label: "Add application", onClick: () => setAdding(true) }}
           />
-        )}
-        {view === "list" ? (
+        ) : view === "list" ? (
           <ApplicationsList
             applications={listRows}
             sort={listSort}
@@ -430,7 +457,7 @@ const ApplicationsView: React.FC = () => {
             applications={shown}
             onMove={moveApplication}
             onOpen={(id) => openFrom(id)}
-            onDelete={askToDelete}
+            onDelete={(application) => void deleteApplication(application)}
             saved={
               showSaved
                 ? {
@@ -456,7 +483,7 @@ const ApplicationsView: React.FC = () => {
   // a dialog or menu (those render outside this box).
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
-    if (event.key !== "Escape" || !selecting || bulkRunning || bulkDeleteOpen) return;
+    if (event.key !== "Escape" || !selecting || bulkRunning) return;
     if (!event.currentTarget.contains(target) || isEditableTarget(target)) return;
     event.preventDefault();
     clearSelection();
@@ -475,51 +502,32 @@ const ApplicationsView: React.FC = () => {
         bgcolor: "background.default",
       }}
     >
-      <Box sx={{ flex: 1, minHeight: 0, overflow: "auto" }}>
-        <Box
-          sx={{
-            px: { xs: 2, sm: 3 },
-            pt: { xs: 2, sm: 3 },
-            // While rows are selected the selection bar floats over the bottom: the last row stays clear of it.
-            pb: selecting ? `${24 + SELECTION_BAR_CLEARANCE}px` : 3,
-            display: "flex",
-            flexDirection: "column",
-            gap: 2,
-          }}
-        >
-          <Box sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: 2 }}>
-            <Box sx={{ minWidth: 0 }}>
-              <Typography
-                ref={headingRef}
-                tabIndex={-1}
-                variant="h4"
-                component="h1"
-                fontWeight={600}
-                gutterBottom
-                sx={{ outline: "none" }}
+      <Box
+        sx={{
+          flex: 1,
+          minHeight: 0,
+          overflow: "auto",
+          // While rows are selected the selection bar floats over the bottom: the last row stays clear of it.
+          pb: galleryBottomPadding(selecting),
+        }}
+      >
+        <Page>
+          <PageHeader
+            titleRef={headingRef}
+            title="Applications"
+            description="Where you applied and how each application is going."
+            actions={
+              <Button
+                ref={addButtonRef}
+                variant="contained"
+                startIcon={<AddIcon />}
+                aria-haspopup="dialog"
+                aria-expanded={adding}
+                onClick={() => setAdding(true)}
               >
-                Applications
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                Where you applied and how each application is going.
-              </Typography>
-            </Box>
-            <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAddOpen(true)} sx={{ flexShrink: 0 }}>
-              Add application
-            </Button>
-          </Box>
-
-          <ApplicationsToolbar
-            search={search}
-            onSearchChange={setSearch}
-            cvFilter={cvFilter}
-            onCvFilterChange={setCvFilter}
-            cvs={cvs}
-            cvFilterName={cvFilterName}
-            chartFilter={chartFilter}
-            onClearChartFilter={() => setChartFilter(null)}
-            view={view}
-            onViewChange={setView}
+                Add application
+              </Button>
+            }
           />
 
           {filteredCvId &&
@@ -539,7 +547,7 @@ const ApplicationsView: React.FC = () => {
             ))}
 
           {renderContent()}
-        </Box>
+        </Page>
       </Box>
 
       {selecting && (
@@ -547,10 +555,7 @@ const ApplicationsView: React.FC = () => {
           count={selectedRowIds.length}
           running={bulkRunning}
           onMove={(status) => void runBulk({ action: "move", ids: selectedRowIds, status })}
-          onDelete={() => {
-            setBulkDeleteIds(selectedRowIds);
-            setBulkDeleteOpen(true);
-          }}
+          onDelete={() => void runBulk({ action: "delete", ids: selectedRowIds })}
           onClear={clearSelection}
           moveButtonRef={moveButtonRef}
         />
@@ -563,60 +568,13 @@ const ApplicationsView: React.FC = () => {
         onClose={closeApplication}
         onMove={(id, status) => void moveApplication(id, status)}
         onUpdate={update}
-        onDelete={askToDelete}
-      />
-
-      <AddApplicationDialog
-        open={addOpen}
-        onClose={() => setAddOpen(false)}
-        cvs={cvs}
+        onDelete={deleteApplication}
+        adding={adding}
         // Only a CV that is there: a deleted one would make the save fail.
         defaultCvId={filteredCvInList ? filteredCvId : null}
         onCreate={create}
-      />
-
-      <JobsDialog
-        open={deleteOpen}
-        onClose={() => setDeleteOpen(false)}
-        busy={deleting}
-        maxWidth="xs"
-        title={`Delete the application to ${deleteTarget?.company_name ?? ""}?`}
-        subtitle="Its history goes with it. You can't undo this."
-        actions={
-          <>
-            <Button onClick={() => setDeleteOpen(false)} disabled={deleting}>
-              Cancel
-            </Button>
-            <Button color="error" variant="contained" onClick={() => void confirmDelete()} disabled={deleting}>
-              Delete
-            </Button>
-          </>
-        }
-      />
-
-      <JobsDialog
-        open={bulkDeleteOpen}
-        onClose={() => setBulkDeleteOpen(false)}
-        busy={bulkRunning}
-        maxWidth="xs"
-        title={
-          bulkDeleteIds.length === 1 ? "Delete 1 application?" : `Delete ${bulkDeleteIds.length} applications?`
-        }
-        subtitle={
-          bulkDeleteIds.length === 1
-            ? "Its history goes with it. You can't undo this."
-            : "Their history goes with them. You can't undo this."
-        }
-        actions={
-          <>
-            <Button onClick={() => setBulkDeleteOpen(false)} disabled={bulkRunning}>
-              Cancel
-            </Button>
-            <Button color="error" variant="contained" onClick={() => void confirmBulkDelete()} disabled={bulkRunning}>
-              Delete
-            </Button>
-          </>
-        }
+        onCreated={(created) => openApplication(created.id)}
+        onCancelAdd={cancelAdd}
       />
     </Box>
   );

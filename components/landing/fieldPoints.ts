@@ -1,0 +1,172 @@
+/**
+ * The hero field's points, without three.js (so Jest can test them): one
+ * point per open job up to a cap, its depth its age in days.
+ */
+
+/** Points when the board's stats are missing. */
+export const FIELD_FALLBACK_JOBS = 368_000;
+/** Under this window width the field is on a phone: one point per four jobs, a quarter of the screen. */
+export const FIELD_NARROW_WIDTH = 700;
+/** Jobs per point on phones, below the cap. */
+const PHONE_JOBS_PER_POINT = 4;
+/**
+ * The most points the field draws on each device class. Past the cap each
+ * point stands for more jobs (`FieldPlan.weight`) and is drawn as that many
+ * jobs stacked on one spot, so the field keeps getting denser.
+ *
+ * Measured with the field's shader, median frame (render plus a pixel readback):
+ * - RTX 4070 Ti, 1440x900: 368k 0.5ms, 1M 0.7ms, 3M 1.9ms. Phone (390x844 at 2x), 250k: 0.3ms.
+ * - SwiftShader (CPU): 368k 33ms, 1M 68ms, 3M 207ms. Phone, 250k: 19ms.
+ * - 16 bytes a point: 15MB at 1M, 46MB at 3M. Built in chunks: about 50ms of work at 1M.
+ * The GPU draws any of these counts cheaply; the cap bounds memory, the build
+ * and software rendering. 3M jobs drawn as 1M weighted points add 88% of the
+ * brightness that 3M real points add.
+ */
+export const FIELD_CAP = { desktop: 1_000_000, phone: 250_000 } as const;
+/** Days of age a point lives through at most. */
+const MAX_AGE_DAYS = 60;
+/** The field's seed, so it looks the same on every visit. */
+const SEED = 20261028;
+/** Points `buildFieldPointsAsync` builds between yields to the browser (a few milliseconds of work). */
+const BUILD_CHUNK = 25_000;
+
+/** The shader's look: point size, alpha, days of age per second, the share of jobs that flash amber. */
+export const FIELD_LOOK = { size: 1.05, alpha: 0.36, speed: 1 / 8, highlight: 0.035 } as const;
+
+/**
+ * The open jobs the field draws and their ages. In development
+ * `NEXT_PUBLIC_DEV_FIELD_JOBS` replaces the board's count, so a small local
+ * board shows the field at real scale, with uniform ages as in the prototype:
+ * a few dozen local jobs say nothing about how a large board's ages spread.
+ * Production never reads it.
+ */
+export function fieldSource(
+  jobs: number | null | undefined,
+  ageHistogram?: number[]
+): { jobs: number | null | undefined; ageHistogram?: number[] } {
+  if (process.env.NODE_ENV === "development") {
+    const override = Number(process.env.NEXT_PUBLIC_DEV_FIELD_JOBS);
+    if (override > 0) return { jobs: override };
+  }
+  return { jobs, ageHistogram };
+}
+
+export interface FieldPlan {
+  /** Points to build and draw. */
+  points: number;
+  /** Jobs each point stands for, relative to one point per job (per four on phones): 1 up to the cap. */
+  weight: number;
+}
+
+/** The points to draw for `jobs` open jobs at `viewportWidth`, and how many jobs each stands for. */
+export function fieldPlan(jobs: number | null | undefined, viewportWidth: number): FieldPlan {
+  const total = jobs && jobs > 0 ? jobs : FIELD_FALLBACK_JOBS;
+  const phone = viewportWidth < FIELD_NARROW_WIDTH;
+  const cap = phone ? FIELD_CAP.phone : FIELD_CAP.desktop;
+  const wanted = total / (phone ? PHONE_JOBS_PER_POINT : 1);
+  return { points: Math.max(1, Math.min(cap, Math.round(wanted))), weight: Math.max(1, wanted / cap) };
+}
+
+export interface FieldPoints {
+  /** x across the field, one value a point: the shader places y and z, which read as 0. */
+  position: Float32Array;
+  /** Each point's lifetime in days. */
+  life: Float32Array;
+  /** Where in its life the point starts (age / life). */
+  phase: Float32Array;
+  /** Picks the points that flash amber when new. */
+  select: Float32Array;
+}
+
+/** A small seeded random, so the field looks the same on every visit. */
+function seededRandom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+}
+
+/** Running totals of the histogram, or null when it has no jobs. */
+function cumulative(histogram: number[] | undefined): number[] | null {
+  if (!histogram || histogram.length === 0) return null;
+  const sums: number[] = [];
+  let sum = 0;
+  for (const count of histogram) {
+    sum += Math.max(0, count);
+    sums.push(sum);
+  }
+  return sum > 0 ? sums : null;
+}
+
+/** The first day whose running total passes `target` (inverse CDF). */
+function dayAt(sums: number[], target: number): number {
+  let low = 0;
+  let high = sums.length - 1;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (sums[middle] > target) high = middle;
+    else low = middle + 1;
+  }
+  return low;
+}
+
+/** Builds the points, pausing (yielding) after every `chunk` of them when `chunk` is above 0. */
+function* pointsBuilder(count: number, ageHistogram: number[] | undefined, seed: number, chunk: number): Generator<void, FieldPoints> {
+  const random = seededRandom(seed);
+  const sums = cumulative(ageHistogram);
+  const position = new Float32Array(count);
+  const life = new Float32Array(count);
+  const phase = new Float32Array(count);
+  const select = new Float32Array(count);
+  for (let i = 0; i < count; i += 1) {
+    position[i] = (random() - 0.5) * 32;
+    if (sums) {
+      const age = dayAt(sums, random() * sums[sums.length - 1]) + random();
+      const lifetime = Math.max(5, age + 1.5 + random() * Math.max(0, MAX_AGE_DAYS - age));
+      life[i] = lifetime;
+      phase[i] = age / lifetime;
+    } else {
+      life[i] = 5 + 55 * random();
+      phase[i] = random();
+    }
+    select[i] = random();
+    if (chunk > 0 && (i + 1) % chunk === 0) yield;
+  }
+  return { position, life, phase, select };
+}
+
+/**
+ * `count` points. With an age histogram (index d = open jobs d days old)
+ * each point starts at an age drawn from it, plus a random part of a day,
+ * and lives at least that long; without one (or with no jobs in it) ages
+ * and lifetimes are uniform, as in the prototype.
+ */
+export function buildFieldPoints(count: number, ageHistogram?: number[], seed = SEED): FieldPoints {
+  const builder = pointsBuilder(count, ageHistogram, seed, 0);
+  let step = builder.next();
+  while (!step.done) step = builder.next();
+  return step.value;
+}
+
+/**
+ * The same points as `buildFieldPoints`, built a chunk at a time with a
+ * yield to the browser between chunks, so half a million points never hold
+ * the main thread for long. Aborting `signal` stops the build at the next
+ * chunk, and the promise rejects.
+ */
+export async function buildFieldPointsAsync(
+  count: number,
+  ageHistogram?: number[],
+  signal?: AbortSignal,
+  seed = SEED
+): Promise<FieldPoints> {
+  const builder = pointsBuilder(count, ageHistogram, seed, BUILD_CHUNK);
+  let step = builder.next();
+  while (!step.done) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    if (signal?.aborted) throw new Error("The field build was cancelled");
+    step = builder.next();
+  }
+  return step.value;
+}

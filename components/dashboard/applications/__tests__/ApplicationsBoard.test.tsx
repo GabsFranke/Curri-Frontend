@@ -1,9 +1,21 @@
 import React from "react";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render as rtlRender, screen, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import type { Application, SavedJob } from "@/lib/api/applications";
 import type { PendingApplication } from "@/hooks/useApplications";
-import ApplicationsBoard, { type BoardSaved } from "../board/ApplicationsBoard";
+import ApplicationsBoard, { FRESH_RING_MS, type BoardSaved } from "../board/ApplicationsBoard";
+import { CARD_MORE_CLASS } from "../board/ApplicationBoardCard";
+import { useChatContextStore } from "@/store/chatContextStore";
 import { SAVED_COLLAPSED_KEY } from "../board/SavedColumn";
+
+/** The app theme (its tokens) around every render, as in the app. */
+const appTheme = createAppTheme();
+const ThemeWrapper = ({ children }: { children: React.ReactNode }) => (
+  <ThemeProvider theme={appTheme}>{children}</ThemeProvider>
+);
+const render = (ui: React.ReactElement, options?: Parameters<typeof rtlRender>[1]) =>
+  rtlRender(ui, { wrapper: ThemeWrapper, ...options });
 
 const makeApplication = (overrides: Partial<Application> = {}): Application => ({
   id: "a1",
@@ -61,6 +73,66 @@ beforeAll(() => {
 });
 
 describe("ApplicationsBoard", () => {
+  it("shows each card like the prototype: company, role, the CV sent, the date and the follow-up flag", () => {
+    renderBoard([
+      makeApplication({
+        cv_metadata_id: "cv-1",
+        cv: { id: "cv-1", cv_name: "Frontend CV" },
+        follow_up_date: "2000-01-01",
+      }),
+    ]);
+    const card = titleOf("Stripe").closest("article") as HTMLElement;
+    expect(within(card).getByRole("heading", { level: 3, name: "Stripe" })).toBeInTheDocument();
+    expect(within(card).getByText("Frontend Engineer")).toBeInTheDocument();
+    expect(within(card).getByText("Frontend CV")).toBeInTheDocument();
+    expect(within(card).getByText(/^Applied /)).toBeInTheDocument();
+    expect(within(card).getByText(/follow/i)).toBeInTheDocument();
+  });
+
+  it("adds a card's job to the chat as Role at Company, without opening the card", () => {
+    useChatContextStore.getState().reset();
+    const actions = renderBoard();
+    const card = titleOf("Linear").closest("article") as HTMLElement;
+
+    fireEvent.click(within(card).getByRole("button", { name: "Add Frontend Engineer at Linear to chat" }));
+
+    const context = useChatContextStore.getState().activeContext;
+    expect(context).toMatchObject({
+      type: "job",
+      label: "Frontend Engineer at Linear",
+      data: { applicationId: "a2", jobTitle: "Frontend Engineer", companyName: "Linear" },
+    });
+    expect(actions.onOpen).not.toHaveBeenCalled();
+
+    // And from its menu.
+    useChatContextStore.getState().reset();
+    fireEvent.click(screen.getByRole("button", { name: "More for Linear" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Add to chat" }));
+    expect(useChatContextStore.getState().activeContext).toMatchObject({ label: "Frontend Engineer at Linear" });
+  });
+
+  it("never starts a drag from a press on Add to chat or More, while the same press elsewhere on the card does", async () => {
+    renderBoard();
+    const card = titleOf("Linear").closest("article") as HTMLElement;
+    const pressAndMove = (target: HTMLElement) => {
+      fireEvent.mouseDown(target, { button: 0, clientX: 10, clientY: 10 });
+      fireEvent.mouseMove(document, { clientX: 60, clientY: 60 });
+    };
+
+    pressAndMove(within(card).getByRole("button", { name: "Add Frontend Engineer at Linear to chat" }));
+    pressAndMove(within(card).getByRole("button", { name: "More for Linear" }));
+    await nextTask();
+    expect(screen.getByRole("status")).not.toHaveTextContent("Picked up");
+    fireEvent.mouseUp(document);
+
+    pressAndMove(within(card).getByText("Frontend Engineer"));
+    await nextTask();
+    expect(screen.getByRole("status")).toHaveTextContent("Picked up Linear");
+    fireEvent.mouseUp(document);
+    // The sensor swallows clicks on the document for 50ms after a drag: let that pass before the next test.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 60)));
+  });
+
   it("shows the four columns with their counts, cards newest first", () => {
     renderBoard();
 
@@ -75,12 +147,89 @@ describe("ApplicationsBoard", () => {
     expect(within(column(/^Offer/)).getByText("No applications")).toBeInTheDocument();
   });
 
-  it("shows the CV a card was sent with, and how a closed one ended", () => {
+  it("shows the CV a card was sent with, and how a closed one ended, in italics", () => {
     renderBoard();
 
     expect(within(column(/^Interviewing/)).getByText("Frontend CV")).toBeInTheDocument();
-    expect(within(column(/^Closed/)).getByText("Rejected after interviews")).toBeInTheDocument();
+    expect(within(column(/^Closed/)).getByText("Rejected after interviews")).toHaveStyle({ fontStyle: "italic" });
     expect(within(column(/^Applied/)).getAllByText(/^Applied Oct 15/)).toHaveLength(1);
+  });
+
+  it("writes the company on one line beside its tile, with Add to chat, and keeps More for hover or focus", () => {
+    renderBoard([makeApplication()]);
+    const card = titleOf("Stripe").closest("article") as HTMLElement;
+
+    expect(within(card).getByRole("heading", { level: 3, name: "Stripe" })).toHaveStyle({ whiteSpace: "nowrap" });
+    expect(card.querySelector('[aria-hidden="true"]')).toHaveTextContent("S");
+    expect(within(card).getByRole("button", { name: "Add Frontend Engineer at Stripe to chat" })).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "More for Stripe" }).closest(`.${CARD_MORE_CLASS}`)).not.toBeNull();
+  });
+
+  it("puts an upcoming follow-up's day in the date's place, and flags no reply", () => {
+    const soon = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
+    const day = soon.toISOString().slice(0, 10);
+    renderBoard([
+      makeApplication({ follow_up_date: day }),
+      makeApplication({
+        id: "a2",
+        company_name: "Linear",
+        application_date: "2026-01-02T00:00:00.000Z",
+        updated_at: "2026-01-02T09:00:00.000Z",
+      }),
+    ]);
+
+    const stripe = titleOf("Stripe").closest("article") as HTMLElement;
+    expect(within(stripe).getByText(/^Follow-up [A-Z][a-z]{2} \d{1,2}/)).toBeInTheDocument();
+    expect(within(stripe).queryByText(/^Applied /)).not.toBeInTheDocument();
+    const linear = titleOf("Linear").closest("article") as HTMLElement;
+    expect(within(linear).getByText(/^Applied /)).toBeInTheDocument();
+    expect(within(linear).getByText(/^No reply in \d+ days$/)).toBeInTheDocument();
+  });
+
+  describe("a new card", () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    const ringed = (company: string) => titleOf(company).closest("article")?.getAttribute("data-fresh") === "true";
+    // The board remembers what it has shown for as long as the page is loaded: each test's new card has its own id.
+    const justMade = (id: string) => makeApplication({ id, created_at: new Date().toISOString() });
+
+    it("gets an accent ring for 2.5 seconds when just made, an older one none", () => {
+      renderBoard([justMade("new-1"), makeApplication({ id: "a2", company_name: "Linear" })]);
+
+      expect(ringed("Stripe")).toBe(true);
+      expect(ringed("Linear")).toBe(false);
+      act(() => jest.advanceTimersByTime(FRESH_RING_MS));
+      expect(ringed("Stripe")).toBe(false);
+    });
+
+    it("rings a card added while the board shows, not one that only moved columns", () => {
+      const actions = { onMove: jest.fn(), onOpen: jest.fn(), onDelete: jest.fn() };
+      const old = makeApplication({ id: "a2", company_name: "Linear" });
+      const { rerender } = render(<ApplicationsBoard applications={[old]} {...actions} />);
+
+      const added = justMade("new-2");
+      rerender(<ApplicationsBoard applications={[added, { ...old, status: "INTERVIEWING", stage: "INTERVIEWING" }]} {...actions} />);
+
+      expect(ringed("Stripe")).toBe(true);
+      expect(ringed("Linear")).toBe(false);
+    });
+
+    it("does not ring its cards again when the board goes and comes back (Board, List, Board)", () => {
+      const applications = [justMade("new-3")];
+      const board = () => render(<ApplicationsBoard applications={applications} onMove={jest.fn()} onOpen={jest.fn()} onDelete={jest.fn()} />);
+      const first = board();
+      expect(ringed("Stripe")).toBe(true);
+
+      // Back while its ring would still show, and after.
+      first.unmount();
+      const second = board();
+      expect(ringed("Stripe")).toBe(false);
+      second.unmount();
+      act(() => jest.advanceTimersByTime(FRESH_RING_MS));
+      board();
+      expect(ringed("Stripe")).toBe(false);
+    });
   });
 
   it("opens an application from its card and from its menu", () => {
@@ -98,7 +247,8 @@ describe("ApplicationsBoard", () => {
     const { onMove } = renderBoard();
 
     fireEvent.click(screen.getByRole("button", { name: "More for Stripe" }));
-    const menu = screen.getByRole("menu", { name: "Stripe" });
+    const menu = screen.getByRole("menu", { name: "More for Stripe" });
+    expect(within(menu).getByText("Move to")).toBeInTheDocument();
     expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
       "Interviewing",
       "Offer",
@@ -106,6 +256,7 @@ describe("ApplicationsBoard", () => {
       "Rejected",
       "Withdrawn",
       "Open",
+      "Add to chat",
       "Delete",
     ]);
 
@@ -113,12 +264,17 @@ describe("ApplicationsBoard", () => {
     expect(onMove).toHaveBeenCalledWith("a1", "REJECTED");
   });
 
-  it("asks the page to delete an application from its menu", () => {
+  it("deletes an application from its menu once the inline confirm says so, with no dialog", () => {
     const { onDelete } = renderBoard();
 
     fireEvent.click(screen.getByRole("button", { name: "More for Figma" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    expect(onDelete).not.toHaveBeenCalled();
+    const confirm = within(screen.getByRole("menu")).getByRole("group", { name: "Delete the application to Figma?" });
+    expect(confirm).toHaveAccessibleDescription("Its history goes with it. You can't undo this.");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
+    fireEvent.click(within(confirm).getByRole("menuitem", { name: "Delete" }));
     expect(onDelete).toHaveBeenCalledWith(expect.objectContaining({ id: "a4" }));
   });
 
@@ -266,7 +422,7 @@ describe("ApplicationsBoard with saved jobs", () => {
   });
 
   beforeEach(() => {
-    // The viewer opened the column (it starts folded).
+    // The viewer kept the column open (it starts open).
     window.localStorage.setItem(SAVED_COLLAPSED_KEY, "0");
   });
 
@@ -289,6 +445,27 @@ describe("ApplicationsBoard with saved jobs", () => {
     expect(ramp).not.toHaveTextContent("match");
   });
 
+  it("adds a saved job to the chat as Role at Company, without opening it or starting a drag", async () => {
+    useChatContextStore.getState().reset();
+    const { saved } = renderSavedBoard();
+    const notion = within(column(/^Saved/)).getByRole("article", { name: "Notion" });
+    const button = within(notion).getByRole("button", { name: "Add Product Designer at Notion to chat" });
+
+    fireEvent.mouseDown(button, { button: 0, clientX: 10, clientY: 10 });
+    fireEvent.mouseMove(document, { clientX: 60, clientY: 60 });
+    await nextTask();
+    expect(live()).not.toHaveTextContent("Picked up");
+    fireEvent.mouseUp(document);
+    fireEvent.click(button);
+
+    expect(useChatContextStore.getState().activeContext).toMatchObject({
+      type: "job",
+      label: "Product Designer at Notion",
+      data: { postingId: "p1", jobTitle: "Product Designer", companyName: "Notion" },
+    });
+    expect(saved.onOpen).not.toHaveBeenCalled();
+  });
+
   it("folds the Saved column to a rail with its count and back, focus on the other toggle, and keeps the choice", () => {
     const { view } = renderSavedBoard();
 
@@ -306,16 +483,17 @@ describe("ApplicationsBoard with saved jobs", () => {
     expect(window.localStorage.getItem(SAVED_COLLAPSED_KEY)).toBe("0");
   });
 
-  it("starts folded until the viewer opens it, with saved jobs too, its count on the rail", () => {
+  it("starts open until the viewer folds it, its count then on the rail", () => {
     window.localStorage.clear();
-    const { rerender } = renderSavedBoard({ jobs: [], total: 0, loading: true });
-    expect(screen.getByRole("button", { name: "Show saved jobs" })).toBeInTheDocument();
+    renderSavedBoard();
 
-    rerender({ loading: false, jobs: [NOTION, RAMP], total: 2 });
-    expect(screen.getByRole("button", { name: "Show saved jobs" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Hide saved jobs" })).toBeInTheDocument();
+    expect(within(column(/^Saved/)).getAllByRole("article")).toHaveLength(2);
+    expect(screen.getAllByRole("heading", { level: 2 })[0]).toHaveTextContent("Saved 2");
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide saved jobs" }));
     expect(within(column(/^Saved/)).queryByRole("article")).not.toBeInTheDocument();
     expect(column(/^Saved/)).toHaveTextContent("2");
-    expect(screen.getAllByRole("heading", { level: 2 })[0]).toHaveTextContent("Saved");
   });
 
   it("says where saved jobs come from when there are none", () => {
@@ -463,7 +641,7 @@ describe("ApplicationsBoard with saved jobs", () => {
   });
 
   it("marks a failed load on the folded rail, announced, with a retry", () => {
-    window.localStorage.clear();
+    window.localStorage.setItem(SAVED_COLLAPSED_KEY, "1");
     const { saved } = renderSavedBoard({ jobs: [], total: 0, loading: true, failed: true });
 
     expect(screen.getByRole("button", { name: "Show saved jobs" })).toBeInTheDocument();

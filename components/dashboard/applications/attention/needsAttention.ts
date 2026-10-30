@@ -25,8 +25,8 @@ export interface AttentionItem {
 /** Late follow-ups first, then those due today, then no reply. */
 const RANK: Record<AttentionReason, number> = { "follow-up-late": 0, "follow-up-today": 1, "no-reply": 2 };
 
-/** Why an application needs attention today, or null. */
-function attentionOf(application: Application, today: Date): AttentionItem | null {
+/** Why an application needs attention today, or null (a board card's flag). */
+export function attentionOf(application: Application, today: Date): AttentionItem | null {
   if (!isOpenStatus(application.status)) return null;
   const followUpIn = application.follow_up_date
     ? differenceInCalendarDays(calendarDay(application.follow_up_date), today)
@@ -60,6 +60,13 @@ export function needsAttention(applications: readonly Application[], today: Date
         a.application.company_name.localeCompare(b.application.company_name)
     );
 }
+
+/** A flag's colour: a late follow-up in the error colour, one due today in the warning colour, no reply muted. */
+export const FLAG_COLORS: Record<AttentionReason, string> = {
+  "follow-up-late": "error.text",
+  "follow-up-today": "warning.text",
+  "no-reply": "text.secondary",
+};
 
 const dayCount = (count: number) => `${count} ${count === 1 ? "day" : "days"}`;
 

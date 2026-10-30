@@ -6,7 +6,6 @@ import {
   Button,
   Typography,
   Link,
-  Paper,
   IconButton,
   Collapse,
 } from '@mui/material';
@@ -92,102 +91,98 @@ export default function CookieConsent() {
   if (!showBanner) return null;
 
   return (
-    <Paper
-      elevation={8}
-      sx={{
+    <Box
+      role="region"
+      aria-label="Cookie settings"
+      sx={(theme) => ({
         position: 'fixed',
-        bottom: 0,
-        left: 0,
-        right: 0,
+        bottom: 16,
+        left: 16,
         zIndex: 9999,
-        p: 3,
-        borderRadius: 0,
-        borderTop: '3px solid',
-        borderColor: 'primary.main',
-        maxHeight: '90vh',
+        width: 'calc(100% - 32px)',
+        maxWidth: 560,
+        maxHeight: 'calc(100vh - 32px)',
         overflow: 'auto',
-      }}
+        p: 3,
+        bgcolor: 'background.paper',
+        border: `1px solid ${theme.palette.divider}`,
+        borderRadius: `${theme.tokens.radius.lg}px`,
+        boxShadow: theme.tokens.shadow.lg,
+      })}
     >
-      <Box sx={{ maxWidth: '1200px', mx: 'auto' }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
-          <Typography variant="h6" fontWeight={600}>
-            🍪 Cookie Settings
-          </Typography>
-          <IconButton
-            size="small"
-            onClick={handleRejectAll}
-            sx={{ ml: 2 }}
-            aria-label="Reject non-essential cookies"
-          >
-            <CloseIcon />
-          </IconButton>
-        </Box>
-
-        <Typography variant="body2" color="text.secondary" paragraph>
-          We use cookies to improve your experience on our site. Essential cookies are required for the site to function. 
-          Analytics cookies help us understand how you use Curri so we can improve it.
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+        <Typography variant="h6" component="h2">
+          Cookie Settings
         </Typography>
+        <IconButton
+          size="small"
+          onClick={handleRejectAll}
+          sx={{ mr: -0.5 }}
+          aria-label="Reject non-essential cookies"
+        >
+          <CloseIcon fontSize="small" />
+        </IconButton>
+      </Box>
 
-        <Collapse in={showDetails}>
-          <Box sx={{ my: 2, p: 2, bgcolor: 'action.hover', borderRadius: 1 }}>
-            <Typography variant="subtitle2" fontWeight={600} gutterBottom>
-              🔒 Essential Cookies (Always Active)
-            </Typography>
-            <Typography variant="body2" color="text.secondary" paragraph>
-              Required for authentication, security, and basic site functionality. These cannot be disabled.
-            </Typography>
+      <Typography variant="body2" color="text.secondary">
+        We use cookies to improve your experience on our site. Essential cookies are required for the site to function. 
+        Analytics cookies help us understand how you use Curri so we can improve it.
+      </Typography>
 
-            <Typography variant="subtitle2" fontWeight={600} gutterBottom sx={{ mt: 2 }}>
-              📊 Analytics Cookies (Optional)
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Google Analytics helps us understand how visitors use our site. This data is anonymized and helps us improve Curri.
-            </Typography>
-          </Box>
-        </Collapse>
+      <Collapse in={showDetails}>
+        <Box
+          sx={(theme) => ({
+            mt: 2,
+            p: 2,
+            bgcolor: 'background.alternate',
+            borderRadius: `${theme.tokens.radius.md}px`,
+          })}
+        >
+          <Typography variant="subtitle2" gutterBottom>
+            Essential Cookies (Always Active)
+          </Typography>
+          <Typography variant="body2" color="text.secondary" paragraph>
+            Required for authentication, security, and basic site functionality. These cannot be disabled.
+          </Typography>
 
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center', mt: 2 }}>
-          <Button
-            variant="contained"
-            onClick={handleAcceptAll}
-            sx={{
-              color: 'common.black',
-              '&:hover': {
-                color: 'common.black',
-              },
-            }}
-          >
-            Accept All
-          </Button>
-          
-          <Button
-            variant="outlined"
-            onClick={handleRejectAll}
-          >
-            Reject Non-Essential
-          </Button>
-
-          <Button
-            variant="text"
-            startIcon={<SettingsIcon />}
-            onClick={() => setShowDetails(!showDetails)}
-            size="small"
-          >
-            {showDetails ? 'Hide Details' : 'Cookie Details'}
-          </Button>
-
-          <Typography variant="caption" color="text.secondary" sx={{ ml: 'auto' }}>
-            Read our{' '}
-            <Link href="/privacy" target="_blank" rel="noopener">
-              Privacy Policy
-            </Link>
-            {' '}and{' '}
-            <Link href="/terms" target="_blank" rel="noopener">
-              Terms of Service
-            </Link>
+          <Typography variant="subtitle2" gutterBottom>
+            Analytics Cookies (Optional)
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            Google Analytics helps us understand how visitors use our site. This data is anonymized and helps us improve Curri.
           </Typography>
         </Box>
+      </Collapse>
+
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center', mt: 2.5 }}>
+        <Button variant="contained" onClick={handleAcceptAll}>
+          Accept All
+        </Button>
+
+        <Button variant="outlined" onClick={handleRejectAll}>
+          Reject Non-Essential
+        </Button>
+
+        <Button
+          variant="text"
+          startIcon={<SettingsIcon />}
+          onClick={() => setShowDetails(!showDetails)}
+          size="small"
+        >
+          {showDetails ? 'Hide Details' : 'Cookie Details'}
+        </Button>
       </Box>
-    </Paper>
+
+      <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 2, mb: 0 }}>
+        Read our{' '}
+        <Link href="/privacy" target="_blank" rel="noopener" sx={{ color: 'primary.text' }}>
+          Privacy Policy
+        </Link>
+        {' '}and{' '}
+        <Link href="/terms" target="_blank" rel="noopener" sx={{ color: 'primary.text' }}>
+          Terms of Service
+        </Link>
+      </Typography>
+    </Box>
   );
 }

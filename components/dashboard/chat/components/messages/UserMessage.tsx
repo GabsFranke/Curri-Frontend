@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
-import { useTheme } from "@mui/material/styles";
+import { alpha, useTheme } from "@mui/material/styles";
 import { MessageComponentProps } from "../../types/chat.types";
 import { format } from "date-fns";
 import Chip from "@mui/material/Chip";
@@ -15,9 +15,14 @@ import Modal from "@mui/material/Modal";
 import IconButton from "@mui/material/IconButton";
 import CloseIcon from "@mui/icons-material/Close";
 import { useApiClient } from "@/hooks/useApiClient";
+import { messageInSx } from "../turn/CurriRow";
 
 interface UserMessageProps extends MessageComponentProps {
   isLastInGroup?: boolean;
+  /** Under the text, inside the bubble: the context the message carried. */
+  context?: React.ReactNode;
+  /** Fades in as it arrives (off with reduced motion). */
+  animate?: boolean;
 }
 
 interface AttachmentMetadata {
@@ -29,10 +34,11 @@ interface AttachmentMetadata {
   tempUrl?: string; // Temporary blob URL for optimistic display
 }
 
+/** The user's message: a bubble on the right with its attachment, its text and the context it carried. */
 const UserMessage: React.FC<UserMessageProps> = ({
   message,
-  showTimestamp = true,
-  isLastInGroup = false,
+  context,
+  animate = false,
 }) => {
   const theme = useTheme();
   const { getAttachmentUrl } = useApiClient();
@@ -76,14 +82,16 @@ const UserMessage: React.FC<UserMessageProps> = ({
     }
   }, [attachment, attachmentUrl, loadingUrl, getAttachmentUrl]);
 
-  // Cleanup blob URLs only on unmount
+  // Cleanup blob URLs only on unmount. An optimistic attachment (no storage
+  // key yet) keeps its blob: a chat switch remounts the same message with it.
+  const keepBlob = !attachment?.storageKey;
   useEffect(() => {
     return () => {
-      if (attachmentUrl && attachmentUrl.startsWith("blob:")) {
+      if (!keepBlob && attachmentUrl && attachmentUrl.startsWith("blob:")) {
         URL.revokeObjectURL(attachmentUrl);
       }
     };
-  }, [attachmentUrl]);
+  }, [attachmentUrl, keepBlob]);
 
   const getFileIcon = () => {
     if (!attachment) return null;
@@ -105,19 +113,25 @@ const UserMessage: React.FC<UserMessageProps> = ({
 
   return (
     <Box
-      sx={{
-        display: "flex",
-        justifyContent: "flex-end",
-        mb: isLastInGroup ? 1.5 : 0.25,
-        maxWidth: "100%",
-      }}
+      data-testid="user-message"
+      title={message.timestamp ? format(new Date(message.timestamp), "p") : undefined}
+      sx={[
+        (theme) => ({
+          alignSelf: "flex-end",
+          flexShrink: 0,
+          maxWidth: "86%",
+          minWidth: 0,
+          px: 1.5,
+          py: 1,
+          border: 1,
+          borderColor: "divider",
+          bgcolor: "background.alternate",
+          borderRadius: `${theme.tokens.radius.md + 2}px ${theme.tokens.radius.md + 2}px ${theme.tokens.radius.sm - 2}px ${theme.tokens.radius.md + 2}px`,
+        }),
+        messageInSx(animate),
+      ]}
     >
-      <Box
-        sx={{
-          maxWidth: "75%",
-          textAlign: "left",
-        }}
-      >
+      <Box sx={{ textAlign: "left" }}>
         {/* Show attachment if present */}
         {attachment && (
           <Box sx={{ mb: 1 }}>
@@ -142,7 +156,7 @@ const UserMessage: React.FC<UserMessageProps> = ({
                   sx={{
                     maxWidth: "100%",
                     maxHeight: 300,
-                    borderRadius: 2,
+                    borderRadius: `${theme.tokens.radius.md}px`,
                     cursor: "pointer",
                     transition: "opacity 0.2s",
                     "&:hover": {
@@ -172,15 +186,16 @@ const UserMessage: React.FC<UserMessageProps> = ({
                     onClick={() => setIsLightboxOpen(false)}
                   >
                     <IconButton
+                      aria-label="Close image"
                       onClick={() => setIsLightboxOpen(false)}
                       sx={{
                         position: "absolute",
                         top: 8,
                         right: 8,
-                        backgroundColor: "rgba(0, 0, 0, 0.5)",
-                        color: "white",
+                        backgroundColor: alpha(theme.palette.common.black, 0.5),
+                        color: theme.palette.common.white,
                         "&:hover": {
-                          backgroundColor: "rgba(0, 0, 0, 0.7)",
+                          backgroundColor: alpha(theme.palette.common.black, 0.7),
                         },
                         zIndex: 1,
                       }}
@@ -210,7 +225,7 @@ const UserMessage: React.FC<UserMessageProps> = ({
                   justifyContent: "center",
                   minHeight: 100,
                   backgroundColor: theme.palette.action.hover,
-                  borderRadius: 2,
+                  borderRadius: `${theme.tokens.radius.md}px`,
                 }}
               >
                 <CircularProgress size={24} />
@@ -255,8 +270,6 @@ const UserMessage: React.FC<UserMessageProps> = ({
                 whiteSpace: "pre-wrap",
                 wordBreak: "break-word",
                 color: theme.palette.text.primary,
-                lineHeight: 1.5,
-                fontWeight: 500,
               }}
             >
               {typeof message.content === "string"
@@ -265,21 +278,7 @@ const UserMessage: React.FC<UserMessageProps> = ({
             </Typography>
           )}
 
-        {showTimestamp && message.timestamp && (
-          <Typography
-            variant="caption"
-            sx={{
-              display: "block",
-              textAlign: "right",
-              fontSize: "0.7rem",
-              color: theme.palette.text.secondary,
-              opacity: 0.6,
-              mt: 0.25,
-            }}
-          >
-            {format(new Date(message.timestamp), "p")}
-          </Typography>
-        )}
+        {context}
       </Box>
     </Box>
   );

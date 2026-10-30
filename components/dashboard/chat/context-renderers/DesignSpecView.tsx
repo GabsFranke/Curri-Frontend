@@ -28,7 +28,7 @@ export function DesignSpecView({ data }: DesignSpecViewProps) {
         backgroundColor: alpha(theme.palette.background.default, 0.5),
         border: `1px solid ${theme.palette.divider}`,
         '& h2': {
-          fontSize: '0.875rem',
+          fontSize: theme.typography.body2.fontSize,
           fontWeight: 600,
           mt: 1.5,
           mb: 0.75,
@@ -36,20 +36,20 @@ export function DesignSpecView({ data }: DesignSpecViewProps) {
           '&:first-of-type': { mt: 0 },
         },
         '& h3': {
-          fontSize: '0.8125rem',
+          fontSize: theme.typography.body2.fontSize,
           fontWeight: 600,
           mt: 1,
           mb: 0.5,
           color: theme.palette.text.primary,
         },
         '& p': {
-          fontSize: '0.8125rem',
+          fontSize: theme.typography.body2.fontSize,
           mb: 0.75,
           color: theme.palette.text.secondary,
           lineHeight: 1.5,
         },
         '& ul': {
-          fontSize: '0.8125rem',
+          fontSize: theme.typography.body2.fontSize,
           pl: 2.5,
           mb: 0.75,
           color: theme.palette.text.secondary,
@@ -60,7 +60,7 @@ export function DesignSpecView({ data }: DesignSpecViewProps) {
           color: theme.palette.text.primary,
         },
         '& code': {
-          fontSize: '0.75rem',
+          fontSize: theme.typography.caption.fontSize,
           px: 0.5,
           py: 0.25,
           borderRadius: 0.5,

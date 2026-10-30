@@ -1,20 +1,17 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Autocomplete,
-  Box,
-  Chip,
-  InputAdornment,
-  TextField,
-  ToggleButton,
-  ToggleButtonGroup,
-  Typography,
-} from "@mui/material";
+import { Autocomplete, Box, InputAdornment, TextField, Typography } from "@mui/material";
 import { jobsPaperSx } from "@/components/jobs/JobsDialog";
 import { formatSalaryAmount, getJobsErrorMessage } from "@/lib/jobs/jobUtils";
 import type { SalaryFilterPeriod } from "@/types/jobs.types";
 import { useSalaryOptions } from "../hooks/useSalaryOptions";
+import { ChoiceChip, SegmentedChoice } from "./FilterChoices";
+
+const PERIOD_OPTIONS: ReadonlyArray<{ value: SalaryFilterPeriod; label: string }> = [
+  { value: "month", label: "Per month" },
+  { value: "year", label: "Per year" },
+];
 
 const SHORTHAND: Record<string, number> = { k: 1_000, m: 1_000_000 };
 
@@ -126,7 +123,7 @@ export interface SalaryAmountInputProps {
 }
 
 /**
- * The salary minimum of the filters dialog: a currency picker (from
+ * The salary minimum of the filters panel: a currency picker (from
  * `salary-options`, the user's default currency first chosen), "Per month" /
  * "Per year", an amount field and suggested amounts for that currency and
  * period. The amount is read and formatted when the field is left or Enter is
@@ -213,19 +210,7 @@ export default function SalaryAmountInput({
           sx={{ flex: "1 1 240px", minWidth: 0 }}
           renderInput={(params) => <TextField {...params} size="small" label="Currency" />}
         />
-        <ToggleButtonGroup
-          exclusive
-          size="small"
-          value={period}
-          onChange={(_event, next: SalaryFilterPeriod | null) => {
-            if (next && next !== period) onPeriodChange(next);
-          }}
-          aria-label="Salary period"
-          sx={{ flexShrink: 0 }}
-        >
-          <ToggleButton value="month">Per month</ToggleButton>
-          <ToggleButton value="year">Per year</ToggleButton>
-        </ToggleButtonGroup>
+        <SegmentedChoice label="Salary period" options={PERIOD_OPTIONS} value={period} onChange={onPeriodChange} />
       </Box>
 
       <TextField
@@ -262,23 +247,19 @@ export default function SalaryAmountInput({
             {`Suggestions ${perLabel}`}
           </Typography>
           <Box role="group" aria-label={`Suggested amounts ${perLabel}`} sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
-            {suggestions.map((suggestion) => {
-              const selected = !error && amount === suggestion;
-              return (
-                <Chip
-                  key={suggestion}
-                  label={formatSalaryAmount(suggestion, shownCurrency)}
-                  variant={selected ? "filled" : "outlined"}
-                  color={selected ? "primary" : "default"}
-                  aria-pressed={selected}
-                  onClick={() => {
-                    setError(null);
-                    setText(formatAmountInput(suggestion, locale));
-                    onAmountChange(suggestion, shownCurrency, period);
-                  }}
-                />
-              );
-            })}
+            {suggestions.map((suggestion) => (
+              <ChoiceChip
+                key={suggestion}
+                label={formatSalaryAmount(suggestion, shownCurrency)}
+                numeric
+                selected={!error && amount === suggestion}
+                onClick={() => {
+                  setError(null);
+                  setText(formatAmountInput(suggestion, locale));
+                  onAmountChange(suggestion, shownCurrency, period);
+                }}
+              />
+            ))}
           </Box>
         </Box>
       )}

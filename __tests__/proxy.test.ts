@@ -46,6 +46,10 @@ describe("isPublicPath", () => {
     expect(isPublicPath("/features/resume-builder")).toBe(true);
     expect(isPublicPath("/dashboard")).toBe(false);
   });
+
+  it.each(["/changelog", "/roadmap"])("no longer serves the archived %s page publicly", (path) => {
+    expect(isPublicPath(path)).toBe(false);
+  });
 });
 
 describe("proxy", () => {

@@ -1,5 +1,7 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import { logError } from "@/lib/logger";
 import JobDetailError from "../error";
 
@@ -9,6 +11,9 @@ jest.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: mockRefresh }),
 }));
 jest.mock("@/lib/logger", () => ({ logError: jest.fn() }));
+
+const theme = createAppTheme("dark");
+const render = (ui: React.ReactElement) => rtlRender(<ThemeProvider theme={theme}>{ui}</ThemeProvider>);
 
 describe("job detail error page", () => {
   it("says the job could not be loaded, logs the error, and links back to the board", () => {

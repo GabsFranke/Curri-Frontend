@@ -67,13 +67,12 @@ const ContextWarningBanner: React.FC<ContextWarningBannerProps> = ({
           backgroundColor: theme.palette.background.default,
         }}
       >
-        <Typography sx={{ fontSize: "0.875rem", lineHeight: 1 }}>
+        <Typography variant="body2" sx={{ lineHeight: 1 }}>
           {content.icon}
         </Typography>
         <Typography
           variant="body2"
           sx={{
-            fontSize: "0.8125rem",
             color: theme.palette.text.secondary,
             flexGrow: 1,
           }}
@@ -93,7 +92,7 @@ const ContextWarningBanner: React.FC<ContextWarningBannerProps> = ({
             },
           }}
         >
-          <CloseIcon sx={{ fontSize: "1rem" }} />
+          <CloseIcon sx={{ fontSize: theme.typography.body1.fontSize }} />
         </IconButton>
       </Box>
     </Collapse>

@@ -5,7 +5,13 @@ import { Divider, ListSubheader, Menu } from "@mui/material";
 import { DeleteOutline as DeleteIcon, DriveFileMoveOutlined as MoveIcon } from "@mui/icons-material";
 import type { ApplicationStatus } from "../../cv-management/types";
 import { jobsPaperSx } from "@/components/jobs/JobsDialog";
-import { BarAction, BulkActionBar, useCompactBar } from "../../cv-gallery/CVBulkActionBar";
+import {
+  BarAction,
+  BulkActionBar,
+  BulkDeleteConfirm,
+  useBulkDeleteConfirm,
+  useCompactBar,
+} from "../../cv-gallery/CVBulkActionBar";
 import { MoveToItem } from "../board/ApplicationBoardCard";
 import { DROP_TARGETS } from "../board/boardColumns";
 
@@ -15,7 +21,7 @@ export interface ApplicationsBulkBarProps {
   /** A bulk request runs: the bar shows it and waits. */
   running: boolean;
   onMove: (status: ApplicationStatus) => void;
-  /** Asks to delete the selected applications (the page confirms). */
+  /** Deletes the selected applications (the bar has confirmed it). */
   onDelete: () => void;
   onClear: () => void;
   /** The "Move to" button, where focus comes back after a move that left rows selected. */
@@ -26,7 +32,8 @@ export interface ApplicationsBulkBarProps {
  * ApplicationsBulkBar Component
  *
  * The list's selection bar (`BulkActionBar`, as in My CVs): Clear, "N
- * selected", Move to (a menu of every status, opening upwards) and Delete.
+ * selected", Move to (a menu of every status, opening upwards) and Delete,
+ * which asks in the bar first ("Delete 3 applications? Delete / Keep").
  * While a request runs it shows progress and every button waits.
  */
 export default function ApplicationsBulkBar({
@@ -40,21 +47,47 @@ export default function ApplicationsBulkBar({
   const compact = useCompactBar();
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const menuId = useId();
+  const confirm = useBulkDeleteConfirm();
   const action = { disabled: running, compact };
 
   return (
     <>
       <BulkActionBar label="Selected applications" count={count} disabled={running} busy={running} onClear={onClear}>
-        <BarAction
-          label="Move to"
-          icon={<MoveIcon fontSize="small" />}
-          onClick={(event) => setMenuAnchor(event.currentTarget)}
-          menu={{ id: menuId, open: Boolean(menuAnchor) }}
-          buttonRef={moveButtonRef}
-          {...action}
-        />
-        <Divider orientation="vertical" flexItem sx={{ my: 0.75, mx: 0.5 }} />
-        <BarAction label="Delete" icon={<DeleteIcon fontSize="small" />} onClick={onDelete} color="error" {...action} />
+        {confirm.confirming ? (
+          <BulkDeleteConfirm
+            question={count === 1 ? "Delete 1 application?" : `Delete ${count} applications?`}
+            note={
+              count === 1
+                ? "Its history goes with it. You can't undo this."
+                : "Their history goes with them. You can't undo this."
+            }
+            onDelete={() => {
+              confirm.close();
+              onDelete();
+            }}
+            onKeep={confirm.keep}
+          />
+        ) : (
+          <>
+            <BarAction
+              label="Move to"
+              icon={<MoveIcon fontSize="small" />}
+              onClick={(event) => setMenuAnchor(event.currentTarget)}
+              menu={{ id: menuId, open: Boolean(menuAnchor) }}
+              buttonRef={moveButtonRef}
+              {...action}
+            />
+            <Divider orientation="vertical" flexItem sx={{ my: 0.75, mx: 0.5 }} />
+            <BarAction
+              label="Delete"
+              icon={<DeleteIcon fontSize="small" />}
+              onClick={confirm.ask}
+              color="error"
+              buttonRef={confirm.deleteButtonRef}
+              {...action}
+            />
+          </>
+        )}
       </BulkActionBar>
       <Menu
         id={menuId}

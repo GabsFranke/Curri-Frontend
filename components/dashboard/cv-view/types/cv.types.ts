@@ -52,6 +52,8 @@ export interface CvMetadata {
   style_overrides?: Partial<StyleVariables>;
   error_message?: string;
   section_visibility?: Record<string, boolean>;
+  /** Section keys in the order the user put them; the others follow in the template's order. */
+  section_order?: string[];
   section_metadata?: SectionMetadataRecord;
   created_at: Date;
   updated_at: Date;
@@ -98,6 +100,8 @@ export type SectionMetadataRecord = {
 // Corresponds to the CvWithTemplateDto in backend/src/cv/dto/cv.dto.ts
 export type CvWithTemplate = CvMetadata & {
   template?: DetailedTemplate;
+  /** The Jobs posting the CV was tailored for (or sent to, when it was sent to just one); null when none. */
+  posting_id?: string | null;
 };
 
 // Corresponds to the PaginatedCvMetadataListDto in backend/src/cv/dto/cv.dto.ts

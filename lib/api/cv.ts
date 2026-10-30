@@ -46,8 +46,24 @@ export const finalizeCvPdf = (cvId: string) =>
 export const getCvDownloadUrl = (cvId: string) =>
   axiosInstance.get(`/api/v1/cvs/${cvId}/download-url`);
 
-export const updateCvMetadata = (cvId: string, data: Record<string, unknown>) =>
-  axiosInstance.put(`/api/v1/cvs/${cvId}`, data);
+/**
+ * A save request. `keepalive` sends it as a fetch keepalive request, which
+ * completes even when the page unloads (F5, tab closed).
+ */
+export interface SaveRequestOptions {
+  keepalive?: boolean;
+}
+
+const keepaliveConfig = { adapter: "fetch" as const, fetchOptions: { keepalive: true } };
+
+export const updateCvMetadata = (
+  cvId: string,
+  data: Record<string, unknown>,
+  { keepalive = false }: SaveRequestOptions = {}
+) =>
+  keepalive
+    ? axiosInstance.put(`/api/v1/cvs/${cvId}`, data, keepaliveConfig)
+    : axiosInstance.put(`/api/v1/cvs/${cvId}`, data);
 
 export const patchCvMetadata = async (
   cvId: string,
@@ -122,16 +138,44 @@ export const updateCvCustomization = (
   customization: {
     style_overrides?: Record<string, unknown>;
     section_visibility?: Record<string, boolean>;
+    section_order?: string[];
     template_id?: string;
-  }
-) => axiosInstance.put(`/api/v1/cvs/${cvId}/customization`, customization);
+    expected_updated_at?: string;
+  },
+  { keepalive = false }: SaveRequestOptions = {}
+) =>
+  keepalive
+    ? axiosInstance.put(`/api/v1/cvs/${cvId}/customization`, customization, keepaliveConfig)
+    : axiosInstance.put(`/api/v1/cvs/${cvId}/customization`, customization);
 
 export const updateCvContent = (
   cvId: string,
-  content: UpdateCvContentPayload
-) => {
-  return axiosInstance.put(`/api/v1/cvs/${cvId}/content`, content);
-};
+  content: UpdateCvContentPayload,
+  { keepalive = false }: SaveRequestOptions = {}
+) =>
+  keepalive
+    ? axiosInstance.put(`/api/v1/cvs/${cvId}/content`, content, keepaliveConfig)
+    : axiosInstance.put(`/api/v1/cvs/${cvId}/content`, content);
 
 export const updateCvStatus = (cvId: string, status: string) =>
   axiosInstance.patch(`/api/v1/cvs/${cvId}/status`, { status });
+
+/** The longest free-text instruction a line rewrite takes. */
+export const REWRITE_INSTRUCTION_MAX_LENGTH = 300;
+
+export interface RewriteCvLineRequest {
+  /** The line's dotted path in the CV's content. */
+  path: string;
+  /** The line's text as saved; the server answers 409 when the CV holds other text there. */
+  text: string;
+  /** A quick choice key (shorter, stronger, more_specific, fix_grammar) or free text. */
+  instruction: string;
+  /** The provider of the user's selected fast model. */
+  provider?: string;
+}
+
+/** Curri rewrites one line of a CV and returns the text; the CV itself is not changed. */
+export const rewriteCvLine = async (cvId: string, body: RewriteCvLineRequest): Promise<string> => {
+  const response = await axiosInstance.post<{ text: string }>(`/api/v1/cvs/${cvId}/rewrite-line`, body);
+  return response.data.text;
+};

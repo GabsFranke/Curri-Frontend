@@ -1,11 +1,11 @@
 /**
  * Jobs For You filters (filters contract sections 1 and 3.3): allowed values
- * and their labels, defensive normalization of stored filters, the categories
- * of the filters dialog and the removable chips of the active filters (one
- * per value, and grouped per field for the toolbar).
+ * and their labels, defensive normalization of stored filters, the groups and
+ * categories of the filters panel and the removable chips of the active
+ * filters (one per value, and grouped per field for the toolbar).
  *
  * Pure (no React): shared by the URL state, the draft mirroring, the filter
- * bar, the filters dialog and the saved search summaries.
+ * bar, the filters panel and the saved search summaries.
  */
 import type {
   DatePosted,
@@ -57,8 +57,8 @@ export const DATE_POSTED_LABELS: Record<DatePosted, string> = {
 
 export const MATCH_TIER_FILTER_LABELS: Record<MatchTierFilter, string> = {
   strong: "Strong match",
-  moderate: "Moderate match",
-  weak: "Weak match",
+  moderate: "Good match",
+  weak: "Stretch",
   unscored: "Not scored",
 };
 
@@ -467,103 +467,27 @@ export interface FilterCategory {
   group: FilterGroupId;
   /** The filter keys this category owns, in chip order. */
   keys: readonly FilterKey[];
-  /** More words the dialog's "Search filters" input matches. */
-  keywords: string;
 }
 
-/** Dialog navigation order (D8); chips follow it too. */
+/** The filters panel's order (D8), group by group; chips follow it too. */
 export const FILTER_CATEGORIES: readonly FilterCategory[] = [
-  {
-    id: "datePosted",
-    label: "Date posted",
-    group: "results",
-    keys: ["datePosted"],
-    keywords: "age recent new days week month",
-  },
-  {
-    id: "exclude",
-    label: "Exclude jobs",
-    group: "results",
-    keys: ["hideStale", "hideViewed"],
-    keywords: "hide closed stale viewed seen",
-  },
-  {
-    id: "matchScore",
-    label: "Match score",
-    group: "results",
-    keys: ["matchTiers"],
-    keywords: "tier strong moderate weak scored",
-  },
-  {
-    id: "jobTitle",
-    label: "Job title",
-    group: "role",
-    keys: ["titleIncludes", "titleExcludes"],
-    keywords: "role position name exclude",
-  },
-  {
-    id: "keywords",
-    label: "Keywords and skills",
-    group: "role",
-    keys: ["keywordIncludes", "keywordExcludes"],
-    keywords: "tech technology stack tools description mentions exclude",
-  },
-  {
-    id: "experience",
-    label: "Experience",
-    group: "role",
-    keys: ["seniorities", "maxYearsExperience"],
-    keywords: "seniority level years junior entry mid senior lead staff director",
-  },
-  {
-    id: "jobType",
-    label: "Job type",
-    group: "role",
-    keys: ["employmentTypes"],
-    keywords: "employment commitment full-time part-time contract internship",
-  },
-  { id: "workplace", label: "Workplace", group: "location", keys: ["remote"], keywords: "remote on-site onsite office" },
-  {
-    id: "location",
-    label: "Location",
-    group: "location",
-    keys: ["eligibleCountries", "excludeWorldwide", "locations"],
-    keywords: "city country countries region place where worldwide anywhere eligible open candidates",
-  },
-  {
-    id: "salary",
-    label: "Salary",
-    group: "pay",
-    keys: ["salaryMin", "salaryCurrency", "salaryPeriod", "salaryRequired"],
-    keywords: "pay compensation money currency monthly yearly",
-  },
-  {
-    id: "company",
-    label: "Company",
-    group: "company",
-    keys: ["companies", "excludeCompanies"],
-    keywords: "employer organization exclude hide",
-  },
+  { id: "datePosted", label: "Date posted", group: "results", keys: ["datePosted"] },
+  { id: "exclude", label: "Exclude jobs", group: "results", keys: ["hideStale", "hideViewed"] },
+  { id: "matchScore", label: "Match score", group: "results", keys: ["matchTiers"] },
+  { id: "jobTitle", label: "Job title", group: "role", keys: ["titleIncludes", "titleExcludes"] },
+  { id: "keywords", label: "Keywords and skills", group: "role", keys: ["keywordIncludes", "keywordExcludes"] },
+  { id: "experience", label: "Experience", group: "role", keys: ["seniorities", "maxYearsExperience"] },
+  { id: "jobType", label: "Job type", group: "role", keys: ["employmentTypes"] },
+  { id: "workplace", label: "Workplace", group: "location", keys: ["remote"] },
+  { id: "location", label: "Location", group: "location", keys: ["eligibleCountries", "excludeWorldwide", "locations"] },
+  { id: "salary", label: "Salary", group: "pay", keys: ["salaryMin", "salaryCurrency", "salaryPeriod", "salaryRequired"] },
+  { id: "company", label: "Company", group: "company", keys: ["companies", "excludeCompanies"] },
 ];
 
 const CATEGORY_BY_ID = new Map(FILTER_CATEGORIES.map((category) => [category.id, category]));
-const GROUP_LABELS = new Map(FILTER_GROUPS.map((group) => [group.id, group.label]));
 
 export function getFilterCategory(id: FilterCategoryId): FilterCategory {
   return CATEGORY_BY_ID.get(id) ?? FILTER_CATEGORIES[0];
-}
-
-/**
- * Categories whose label, group or keywords contain every word of `query`
- * (case-insensitive); all of them for a blank query.
- */
-export function searchFilterCategories(query: string): FilterCategory[] {
-  const words = normalizeTerm(query).toLowerCase().split(" ").filter(Boolean);
-  if (words.length === 0) return [...FILTER_CATEGORIES];
-  return FILTER_CATEGORIES.filter((category) => {
-    const text = `${category.label} ${GROUP_LABELS.get(category.group) ?? ""} ${category.keywords}`.toLowerCase();
-    return words.every((word) => text.includes(word));
-  });
 }
 
 // ==================== CHIPS ====================
@@ -763,9 +687,9 @@ export function countActiveValues(raw: unknown): number {
   return describeFilters(raw).length;
 }
 
-/** Number of active values of one category (its nav badge). */
-export function countCategoryValues(raw: unknown, category: FilterCategoryId): number {
-  return describeFilters(raw).filter((chip) => chip.category === category).length;
+/** Number of active values of one group (its count in the filters panel). */
+export function countGroupValues(raw: unknown, group: FilterGroupId): number {
+  return describeFilters(raw).filter((chip) => getFilterCategory(chip.category).group === group).length;
 }
 
 /** Categories with at least one active value, in navigation order. */

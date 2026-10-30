@@ -152,12 +152,12 @@ export default function JobCardStack({
                 border: 1,
                 borderTop: 0,
                 borderColor: "divider",
-                borderRadius: 1,
+                borderRadius: `${theme.tokens.radius.lg}px`,
                 borderTopLeftRadius: 0,
                 borderTopRightRadius: 0,
                 bgcolor: "background.paper",
                 backgroundImage: `linear-gradient(${shade}, ${shade})`,
-                boxShadow: 1,
+                boxShadow: theme.tokens.shadow.sm,
               };
             }}
           />
@@ -175,7 +175,7 @@ export default function JobCardStack({
           "& > *": { flexGrow: 1 },
           // A seen card is dimmed, so see-through: the page colour under it hides the cards tucked behind,
           // and it looks as a seen card does outside a stack.
-          ...(layers > 0 && { bgcolor: "background.default", borderRadius: 1 }),
+          ...(layers > 0 && { bgcolor: "background.default", borderRadius: (theme) => `${theme.tokens.radius.lg}px` }),
         }}
       >
         {children(bar)}

@@ -3,7 +3,8 @@
 import React, { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import useSWR, { useSWRConfig } from "swr";
-import { Alert, Box, Button, Card, Chip, CircularProgress, Collapse, Skeleton, Typography } from "@mui/material";
+import { Alert, Box, Button, Chip, CircularProgress, Collapse, Skeleton, Typography } from "@mui/material";
+import type { Theme } from "@mui/material/styles";
 import {
   CheckCircleOutline as FinalizeIcon,
   ExpandMore as ExpandMoreIcon,
@@ -16,7 +17,6 @@ import CVPagePreview from "../cv-gallery/CVPagePreview";
 import { STATUS_DOT_COLORS, STATUS_LABELS } from "../cv-gallery/groupCvs";
 import EditableField from "../cv-management/EditableField";
 import { cvPath } from "../cv-management/cvRoutes";
-import { toolbarButtonSx } from "../views/jobs-for-you/components/SortMenuButton";
 import { swrFetcher } from "@/lib/swrFetchers";
 import { ApiError } from "@/lib/api/client";
 import { useApiClient } from "@/hooks/useApiClient";
@@ -30,8 +30,17 @@ const focusRingSx = {
   "&.Mui-focusVisible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
 } as const;
 
-/** The CV's actions: labeled outlined buttons, as the Jobs For You toolbar. */
-const actionButtonSx = [toolbarButtonSx, focusRingSx];
+/** The CV's actions: small labeled outlined buttons. */
+const actionButtonSx = { flexShrink: 0, whiteSpace: "nowrap", borderColor: "divider", height: 30, ...focusRingSx } as const;
+
+/** The banner: one line on the paper, its job details folding out under it. */
+const bannerSx = (theme: Theme) => ({
+  border: 1,
+  borderColor: "divider",
+  borderRadius: `${theme.tokens.radius.md}px`,
+  bgcolor: "background.paper",
+  overflow: "hidden",
+});
 
 /** The CV fields the card edits. */
 type CvField = "cv_name" | "job_title" | "company_name" | "job_post_url" | "job_description";
@@ -66,10 +75,11 @@ export function useCvMetadata(cvId: string | null) {
 /**
  * CVHeaderCard Component
  *
- * The CV the Applications page is filtered to: its page, its name (edited in
- * place), its status and job, Open CV, Finalize PDF until it is finalized
- * and Download PDF after, and its job details (job title, company, job post
- * URL, description and tags) behind a disclosure, each edited in place.
+ * The CV the Applications page is filtered to, as a one-line banner: a small
+ * page, its name (edited in place), its status and job, then Job details,
+ * Open CV, and Finalize PDF until it is finalized or Download PDF after. Job
+ * details (job title, company, job post URL, description and tags) fold out
+ * under the line, each edited in place. It wraps on a narrow page.
  */
 export default function CVHeaderCard({ cvId }: { cvId: string }) {
   const router = useRouter();
@@ -84,17 +94,13 @@ export default function CVHeaderCard({ cvId }: { cvId: string }) {
 
   if (isLoading && !cv) {
     return (
-      <Card variant="outlined" sx={{ p: 2, display: "flex", gap: 2 }}>
-        <Skeleton variant="rectangular" sx={{ width: 88, height: 118, borderRadius: 1, flexShrink: 0 }} />
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Skeleton variant="text" width="60%" height={32} />
-          <Skeleton variant="text" width="40%" />
-          <Box sx={{ display: "flex", gap: 1, mt: 1.5 }}>
-            <Skeleton variant="rounded" width={100} height={36} />
-            <Skeleton variant="rounded" width={130} height={36} />
-          </Box>
-        </Box>
-      </Card>
+      <Box sx={[bannerSx, { display: "flex", alignItems: "center", gap: 1.5, px: 1.5, py: 1 }]}>
+        <Skeleton variant="rectangular" sx={{ width: 24, height: 32, borderRadius: 0.5, flexShrink: 0 }} />
+        <Skeleton variant="text" width="30%" />
+        <Skeleton variant="text" width="20%" sx={{ mr: "auto" }} />
+        <Skeleton variant="rounded" width={90} height={30} />
+        <Skeleton variant="rounded" width={110} height={30} />
+      </Box>
     );
   }
 
@@ -141,86 +147,61 @@ export default function CVHeaderCard({ cvId }: { cvId: string }) {
   const jobLine = [cv.job_title, cv.company_name].filter(Boolean).join(" at ");
 
   return (
-    <Card variant="outlined">
-      {/* The page beside the name; on a phone the actions take the card's width under both */}
-      <Box sx={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", columnGap: { xs: 1.5, sm: 2 }, p: 2 }}>
-        <Box sx={{ gridRow: { sm: "span 2" }, alignSelf: "start", p: 1, bgcolor: "action.hover", borderRadius: 1 }}>
-          <CVPagePreview cv={cv} size="small" sx={{ width: { xs: 56, sm: 72 } }} />
+    <Box component="section" aria-label="The CV this page shows" sx={bannerSx}>
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          flexWrap: "wrap",
+          columnGap: 1.5,
+          rowGap: 0.75,
+          minHeight: 48,
+          px: 1.5,
+          py: 0.75,
+        }}
+      >
+        <CVPagePreview cv={cv} size="small" sx={{ width: 24, flexShrink: 0 }} />
+        <Box sx={{ minWidth: 0, maxWidth: "100%", mx: -0.5, "& .MuiTypography-root": { fontWeight: 600 } }}>
+          <EditableField
+            label="CV name"
+            hideLabel
+            value={cv.cv_name || ""}
+            onSave={handleUpdateField("cv_name")}
+            placeholder="Enter CV name..."
+            variant="body2"
+            emptyText="Untitled CV"
+          />
         </Box>
-        <Box sx={{ minWidth: 0 }}>
-          <Box sx={{ mx: -0.5 }}>
-            <EditableField
-              label="CV name"
-              hideLabel
-              value={cv.cv_name || ""}
-              onSave={handleUpdateField("cv_name")}
-              placeholder="Enter CV name..."
-              variant="h6"
-              emptyText="Untitled CV"
-            />
-          </Box>
-          {(statusLabel || jobLine) && (
-            <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
-              {statusLabel && cv.status && (
-                <>
-                  <Box
-                    component="span"
-                    aria-hidden
-                    sx={{
-                      display: "inline-block",
-                      width: 8,
-                      height: 8,
-                      mr: 0.75,
-                      borderRadius: "50%",
-                      verticalAlign: "middle",
-                      bgcolor: STATUS_DOT_COLORS[cv.status] ?? "text.disabled",
-                    }}
-                  />
-                  <span>{statusLabel}</span>
-                </>
-              )}
-              {statusLabel && jobLine && " · "}
-              {jobLine && <span>{jobLine}</span>}
-            </Typography>
-          )}
-        </Box>
-
-        <Box sx={{ gridColumn: { xs: "1 / -1", sm: "auto" }, minWidth: 0 }}>
-          <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, mt: 1.5 }}>
-            <Button
-              variant="outlined"
-              color="inherit"
-              startIcon={<FileOpenIcon />}
-              onClick={() => router.push(cvPath(cvId))}
-              sx={actionButtonSx}
-            >
-              Open CV
-            </Button>
-            {/* Finalize while not finalized, Download once finalized */}
-            {cv.status !== CvStatus.FINALIZED ? (
-              <Button
-                variant="outlined"
-                color="inherit"
-                startIcon={isFinalizing ? <CircularProgress size={16} color="inherit" /> : <FinalizeIcon />}
-                onClick={() => void handleFinalize()}
-                disabled={isFinalizing}
-                sx={actionButtonSx}
-              >
-                Finalize PDF
-              </Button>
-            ) : (
-              <Button
-                variant="outlined"
-                color="inherit"
-                startIcon={<DownloadIcon />}
-                onClick={() => void downloadCv(cvId)}
-                sx={actionButtonSx}
-              >
-                Download PDF
-              </Button>
+        {(statusLabel || jobLine) && (
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{ flex: "1 1 12rem", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+            title={jobLine || undefined}
+          >
+            {statusLabel && cv.status && (
+              <>
+                <Box
+                  component="span"
+                  aria-hidden
+                  sx={{
+                    display: "inline-block",
+                    width: 7,
+                    height: 7,
+                    mr: 0.75,
+                    borderRadius: "50%",
+                    verticalAlign: "middle",
+                    bgcolor: STATUS_DOT_COLORS[cv.status] ?? "text.disabled",
+                  }}
+                />
+                <span>{statusLabel}</span>
+              </>
             )}
-          </Box>
-
+            {statusLabel && jobLine && " · "}
+            {jobLine && <span>{jobLine}</span>}
+          </Typography>
+        )}
+        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.75, ml: "auto" }}>
           <Button
             size="small"
             onClick={() => setDetailsOpen(!detailsOpen)}
@@ -228,13 +209,51 @@ export default function CVHeaderCard({ cvId }: { cvId: string }) {
             aria-controls={detailsId}
             endIcon={
               <ExpandMoreIcon
-                sx={{ transition: "transform 0.2s ease-in-out", transform: detailsOpen ? "rotate(180deg)" : "none" }}
+                sx={(theme) => ({
+                  transition: `transform ${theme.tokens.motion.base}ms ${theme.tokens.motion.easing}`,
+                  transform: detailsOpen ? "rotate(180deg)" : "none",
+                })}
               />
             }
-            sx={{ mt: 1, ml: -1, color: "text.secondary", ...focusRingSx }}
+            sx={{ color: "text.secondary", height: 30, ...focusRingSx }}
           >
             Job details
           </Button>
+          <Button
+            variant="outlined"
+            color="inherit"
+            size="small"
+            startIcon={<FileOpenIcon />}
+            onClick={() => router.push(cvPath(cvId))}
+            sx={actionButtonSx}
+          >
+            Open CV
+          </Button>
+          {/* Finalize while not finalized, Download once finalized */}
+          {cv.status !== CvStatus.FINALIZED ? (
+            <Button
+              variant="outlined"
+              color="inherit"
+              size="small"
+              startIcon={isFinalizing ? <CircularProgress size={14} color="inherit" /> : <FinalizeIcon />}
+              onClick={() => void handleFinalize()}
+              disabled={isFinalizing}
+              sx={actionButtonSx}
+            >
+              Finalize PDF
+            </Button>
+          ) : (
+            <Button
+              variant="outlined"
+              color="inherit"
+              size="small"
+              startIcon={<DownloadIcon />}
+              onClick={() => void downloadCv(cvId)}
+              sx={actionButtonSx}
+            >
+              Download PDF
+            </Button>
+          )}
         </Box>
       </Box>
 
@@ -246,8 +265,6 @@ export default function CVHeaderCard({ cvId }: { cvId: string }) {
               display: "grid",
               gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" },
               columnGap: 2,
-              // EditableField sets its labels in capitals; here they read in sentence case.
-              "& .MuiTypography-caption": { textTransform: "none", letterSpacing: 0, fontSize: "0.75rem" },
             }}
           >
             <EditableField
@@ -301,6 +318,6 @@ export default function CVHeaderCard({ cvId }: { cvId: string }) {
           )}
         </Box>
       </Collapse>
-    </Card>
+    </Box>
   );
 }

@@ -2,10 +2,6 @@
 
 import { useState } from 'react';
 import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
   Button,
   Checkbox,
   FormControlLabel,
@@ -14,6 +10,7 @@ import {
   Box,
   Alert,
 } from '@mui/material';
+import JobsDialog from '@/components/jobs/JobsDialog';
 
 interface ConsentModalProps {
   open: boolean;
@@ -41,94 +38,63 @@ export default function ConsentModal({ open, onAccept }: ConsentModalProps) {
   };
 
   return (
-    <Dialog 
-      open={open} 
-      disableEscapeKeyDown 
-      maxWidth="sm" 
-      fullWidth
-      sx={{
-        zIndex: 1400, // Higher than tutorial modal (default 1300)
-      }}
-    >
-      <DialogTitle sx={{ fontWeight: 600 }}>
-        Welcome to Curri!
-      </DialogTitle>
-      <DialogContent>
-        <Typography variant="body1" color="text.secondary" paragraph>
-          Before you get started, please review and accept our policies:
-        </Typography>
-
-        {error && (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            {error}
-          </Alert>
-        )}
-        
-        <Box sx={{ my: 3 }}>
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={termsAccepted}
-                onChange={(e) => setTermsAccepted(e.target.checked)}
-              />
-            }
-            label={
-              <Typography variant="body2">
-                I have read and agree to the{' '}
-                <Link href="/terms" target="_blank" rel="noopener" sx={{ fontWeight: 600 }}>
-                  Terms of Service
-                </Link>
-              </Typography>
-            }
-          />
-        </Box>
-
-        <Box sx={{ mb: 3 }}>
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={privacyAccepted}
-                onChange={(e) => setPrivacyAccepted(e.target.checked)}
-              />
-            }
-            label={
-              <Typography variant="body2">
-                I have read and agree to the{' '}
-                <Link href="/privacy" target="_blank" rel="noopener" sx={{ fontWeight: 600 }}>
-                  Privacy Policy
-                </Link>
-              </Typography>
-            }
-          />
-        </Box>
-
-        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 2 }}>
-          By accepting, you acknowledge that your data will be processed by AI providers 
-          (OpenAI, Google Gemini, Anthropic Claude) to generate CV content, and stored on Microsoft Azure.
-        </Typography>
-      </DialogContent>
-      
-      <DialogActions sx={{ px: 3, pb: 3 }}>
-        <Button
-          variant="contained"
-          onClick={handleAccept}
-          disabled={!canProceed || loading}
-          fullWidth
-          size="large"
-          sx={{
-            py: 1.5,
-            fontSize: '1rem',
-            fontWeight: 600,
-            color: 'common.black',
-            '&:hover': {
-              color: 'common.black',
-            },
-            // No disabled override: the theme's disabled colours stay readable in light and dark themes.
-          }}
-        >
+    // No onClose: the terms need a choice, so there is no Close button and Escape and the backdrop do nothing.
+    <JobsDialog
+      open={open}
+      disableEscapeKeyDown
+      maxWidth="sm"
+      fullScreen={false}
+      title="Welcome to Curri!"
+      subtitle="Before you get started, please review and accept our policies:"
+      actions={
+        <Button variant="contained" onClick={handleAccept} disabled={!canProceed || loading}>
           {loading ? 'Processing...' : 'Accept and Continue'}
         </Button>
-      </DialogActions>
-    </Dialog>
+      }
+    >
+      {error && <Alert severity="error">{error}</Alert>}
+
+      <Box>
+        <FormControlLabel
+          control={
+            <Checkbox
+              checked={termsAccepted}
+              onChange={(e) => setTermsAccepted(e.target.checked)}
+            />
+          }
+          label={
+            <Typography variant="body2">
+              I have read and agree to the{' '}
+              <Link href="/terms" target="_blank" rel="noopener" sx={{ fontWeight: 600 }}>
+                Terms of Service
+              </Link>
+            </Typography>
+          }
+          sx={{ display: 'flex' }}
+        />
+        <FormControlLabel
+          control={
+            <Checkbox
+              checked={privacyAccepted}
+              onChange={(e) => setPrivacyAccepted(e.target.checked)}
+            />
+          }
+          label={
+            <Typography variant="body2">
+              I have read and agree to the{' '}
+              <Link href="/privacy" target="_blank" rel="noopener" sx={{ fontWeight: 600 }}>
+                Privacy Policy
+              </Link>
+            </Typography>
+          }
+          sx={{ display: 'flex' }}
+        />
+      </Box>
+
+      <Typography variant="caption" color="text.secondary">
+        By accepting, you acknowledge that your data will be processed by AI providers 
+        (OpenAI, Google Gemini, Anthropic Claude) to generate CV content, and stored on Microsoft Azure.
+      </Typography>
+    </JobsDialog>
   );
 }

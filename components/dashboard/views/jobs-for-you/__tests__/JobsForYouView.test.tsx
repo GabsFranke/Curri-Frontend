@@ -1,5 +1,7 @@
 import React from "react";
-import { act, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, configure, fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import { SWRConfig } from "swr";
 import * as jobsApi from "@/lib/api/jobs";
 import { createApplication } from "@/lib/api/applications";
@@ -25,6 +27,14 @@ import JobsForYouView from "../../JobsForYouView";
 import { BOARD_CARRY_OVER_MESSAGE } from "../hooks/useBoardCarryOver";
 import { DRAFT_SAVE_DEBOUNCE_MS } from "../hooks/useSearchDraft";
 import { RUN_POLL_INTERVAL_MS } from "../hooks/useSearchRun";
+
+/** The app theme (its tokens) around every render, as in the app. */
+const appTheme = createAppTheme();
+const ThemeWrapper = ({ children }: { children: React.ReactNode }) => (
+  <ThemeProvider theme={appTheme}>{children}</ThemeProvider>
+);
+const render = (ui: React.ReactElement, options?: Parameters<typeof rtlRender>[1]) =>
+  rtlRender(ui, { wrapper: ThemeWrapper, ...options });
 
 jest.mock("@/lib/api/jobs");
 jest.mock("@/lib/api/applications", () => ({
@@ -105,7 +115,7 @@ jest.mock("@/store/chatSessionStore", () => ({
   useChatSessionStore: (selector: (state: unknown) => unknown) => selector({ createSessionWithInitialAction: jest.fn() }),
 }));
 jest.mock("@/store/chatContextStore", () => ({
-  useChatContextStore: (selector: (state: unknown) => unknown) => selector({ addJobToContext: jest.fn() }),
+  useChatContextStore: (selector: (state: unknown) => unknown) => selector({ addJobToContext: jest.fn(() => true) }),
 }));
 jest.mock("@/store/userSettingsStore", () => ({
   useUserSettingsStore: () => ({ modelGroup: "fast", fastModelId: "m", qualityModelId: "m" }),
@@ -181,7 +191,6 @@ const makeItem = (
     state: makeState(state),
     isNew: false,
     isStale: false,
-    providerLastSeenAt: "2026-10-07T00:00:00.000Z",
     match: null,
     scoreOutdated: false,
     outdatedReason: null,
@@ -440,6 +449,8 @@ beforeEach(() => {
   api.getScoreSettings.mockResolvedValue(makeSettings());
   api.listSavedSearches.mockResolvedValue([]);
   api.getFeedFacets.mockResolvedValue(FACETS);
+  // The filters panel's Pay group asks for these when the panel opens.
+  api.getSalaryOptions.mockResolvedValue({ defaultCurrency: "USD", currencies: ["USD", "EUR"], suggestions: [] });
   // The board had nothing new to bring (the tests that need its jobs say so).
   api.importBoardJobs.mockResolvedValue({ added: 0 });
   api.putSearchDraft.mockImplementation(async (body) =>
@@ -1476,7 +1487,7 @@ describe("JobsForYouView: draft and saved searches", () => {
     renderView("tab=searches");
 
     await waitFor(() => expect(screen.getByRole("button", { name: "Run search" })).toBeDisabled());
-    expect(screen.getByRole("button", { name: "Delete saved search Remote React" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "More for Remote React" })).toBeEnabled();
   });
 
   it("shows why a saved search could not run on the Saved searches tab, never the server's text", async () => {
@@ -1557,30 +1568,28 @@ describe("JobsForYouView: inbox", () => {
     expect(await screen.findByText("Searching 2 searches...")).toBeInTheDocument();
   });
 
-  it("applies filters from the dialog: URL, feed query, draft and chips", async () => {
+  it("applies filters from the panel as they change: URL, feed query, draft and chips", async () => {
     renderView();
     await screen.findByRole("article", { name: "Engineer 1" });
     api.getFeed.mockClear();
 
-    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
-    const dialog = await screen.findByRole("dialog", { name: "Filters" });
+    const filtersButton = screen.getByRole("button", { name: "Filters" });
+    expect(filtersButton).toHaveAttribute("aria-expanded", "false");
+    // The closed panel is not mounted: the button points at nothing.
+    expect(filtersButton).not.toHaveAttribute("aria-controls");
+    fireEvent.click(filtersButton);
+    const panel = await screen.findByRole("region", { name: "Filters" });
+    expect(filtersButton).toHaveAttribute("aria-expanded", "true");
+    expect(filtersButton).toHaveAttribute("aria-controls", panel.id);
+    // The list stays next to the panel: no modal hides it.
+    expect(screen.getByRole("article", { name: "Engineer 1" })).toBeInTheDocument();
     await waitFor(() => expect(api.getFeedFacets).toHaveBeenCalledWith("all"));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Workplace" }));
-    fireEvent.click(await within(dialog).findByRole("radio", { name: "Remote, 1 job" }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Job title" }));
-    const excludes = within(dialog).getByRole("combobox", { name: "Title excludes" });
+    fireEvent.click(await within(panel).findByRole("button", { name: "Remote, 1 job" }));
+    const excludes = within(panel).getByRole("combobox", { name: "Title excludes" });
     fireEvent.change(excludes, { target: { value: "Senior,Lead," } });
-    // Staged only: nothing is applied before Show results.
-    expect(mockCurrentSearch()).toBe("");
 
-    await waitFor(
-      () =>
-        expect(api.getFeed).toHaveBeenCalledWith({ view: "all", remote: "true", titleExcludes: ["Senior", "Lead"], limit: 1 }),
-      { timeout: 3000 }
-    );
-    fireEvent.click(await within(dialog).findByRole("button", { name: "Show 2 jobs" }, { timeout: 3000 }));
-
-    expect(mockCurrentSearch()).toBe("remote=true&notTitle=Senior&notTitle=Lead");
+    // Applied after a short pause, with no Show results.
+    await waitFor(() => expect(mockCurrentSearch()).toBe("remote=true&notTitle=Senior&notTitle=Lead"));
     await waitFor(() =>
       expect(api.getFeed).toHaveBeenLastCalledWith({
         view: "all",
@@ -1591,6 +1600,8 @@ describe("JobsForYouView: inbox", () => {
         stack: true,
       })
     );
+    // No count request of its own: the panel's header counts the list.
+    expect(api.getFeed).not.toHaveBeenCalledWith(expect.objectContaining({ limit: 1 }));
     await waitFor(
       () =>
         expect(api.putSearchDraft).toHaveBeenCalledWith({
@@ -1602,26 +1613,47 @@ describe("JobsForYouView: inbox", () => {
       { timeout: 3000 }
     );
 
-    // Two title exclusions make one chip; its popover removes one value at a time.
+    // Two title exclusions make one chip; its popover removes one value at a time, and the panel follows.
     expect(screen.getByText("Title not: Senior, Lead")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Title not: 2 values, show all" }));
     const values = screen.getByRole("dialog", { name: "Title not filters" });
     fireEvent.click(within(values).getByRole("button", { name: "Remove Title not: Senior" }));
     expect(mockCurrentSearch()).toBe("remote=true&notTitle=Lead");
-    // "Edit in Filters" opens the dialog at the chip's category.
-    fireEvent.click(within(screen.getByRole("dialog", { name: "Title not filters" })).getByRole("button", { name: "Edit in Filters" }));
-    const titles = await screen.findByRole("dialog", { name: "Filters" });
-    expect(within(titles).getByRole("heading", { name: "Job title" })).toBeInTheDocument();
-    fireEvent.click(within(titles).getByRole("button", { name: "Close filters" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(within(panel).queryByTitle("Remove Senior")).not.toBeInTheDocument());
+    expect(within(panel).getByTitle("Remove Lead")).toBeInTheDocument();
 
-    // A single value's label reopens the dialog at its category.
+    // "Edit in Filters" shows the chip's group in the panel.
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Title not filters" })).getByRole("button", { name: "Edit in Filters" }));
+    const role = screen.getByText("Role").closest("summary") as HTMLElement;
+    await waitFor(() => expect(role).toHaveFocus());
+    expect(role.parentElement).toHaveProperty("open", true);
+    expect(role.closest("[data-highlighted]")).not.toBeNull();
+
+    // The Filters button closes it, and a single value's label opens it again at its group.
+    fireEvent.click(filtersButton);
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Filters" })).not.toBeInTheDocument(), AFTER_DIALOG);
+    expect(filtersButton).toHaveAttribute("aria-expanded", "false");
+    expect(filtersButton).not.toHaveAttribute("aria-controls");
     fireEvent.click(screen.getByRole("button", { name: "Remote" }));
-    const reopened = await screen.findByRole("dialog", { name: "Filters" });
-    expect(within(reopened).getByRole("heading", { name: "Workplace" })).toBeInTheDocument();
+    const reopened = await screen.findByRole("region", { name: "Filters" });
+    const location = within(reopened).getByText("Location").closest("summary") as HTMLElement;
+    await waitFor(() => expect(location).toHaveFocus());
     fireEvent.click(within(reopened).getByRole("button", { name: "Close filters" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    // Focus goes back to the Filters button, though it no longer points at the closing panel.
+    expect(filtersButton).toHaveFocus();
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Filters" })).not.toBeInTheDocument(), AFTER_DIALOG);
     expect(mockCurrentSearch()).toBe("remote=true&notTitle=Lead");
+  });
+
+  it("keeps the filters panel to the All tab", async () => {
+    renderView("remote=true");
+    await screen.findByRole("article", { name: "Engineer 1" });
+    fireEvent.click(screen.getByRole("button", { name: "Filters, 1 active" }));
+    await screen.findByRole("region", { name: "Filters" });
+
+    fireEvent.click(screen.getByRole("tab", { name: /^Saved \(/ }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Filters" })).not.toBeInTheDocument(), AFTER_DIALOG);
+    expect(screen.getByText("Your filters apply to the All tab only.")).toBeInTheDocument();
   });
 
   it("reads open countries and no worldwide jobs from the URL into the feed query and the filter chips", async () => {
@@ -3621,7 +3653,7 @@ describe("JobsForYouView: full descriptions", () => {
       renderView();
 
       const card = await screen.findByRole("article", { name: "Engineer 1" });
-      expect(within(card).getByText("81% Strong match")).toBeInTheDocument();
+      expect(within(card).getByRole("img", { name: "81% Strong match" })).toBeInTheDocument();
       fireEvent.click(within(card).getByRole("button", { name: "Engineer 1" }));
       const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
       // The reads after the removal hang: only the cache update can turn the card.
@@ -3631,7 +3663,7 @@ describe("JobsForYouView: full descriptions", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
 
       await waitFor(() => expect(api.deletePostingDescription).toHaveBeenCalledWith(POSTING_A));
-      await waitFor(() => expect(within(card).queryByText("81% Strong match")).not.toBeInTheDocument());
+      await waitFor(() => expect(within(card).queryByRole("img", { name: "81% Strong match" })).not.toBeInTheDocument());
       // The drawer is open: the cards behind it are hidden from the accessibility tree.
       expect(
         within(card).getByRole("button", { name: "Add the full description to score this job", hidden: true })
@@ -4101,7 +4133,7 @@ describe("JobsForYouView: scoring control", () => {
     api.getMatchRun.mockResolvedValue({ ...running, status: "completed", scored: 1 });
     api.getFeed.mockResolvedValue(makeFeed([makeItem(POSTING_A, 1, { match: makeMatch(84) }), itemB()]));
     await advance(RUN_POLL_INTERVAL_MS);
-    expect(await within(card).findByText("84% Strong match")).toBeInTheDocument();
+    expect(await within(card).findByRole("img", { name: "84% Strong match" })).toBeInTheDocument();
     expect(within(card).queryByText("Scoring...")).not.toBeInTheDocument();
     // A card that scored cleanly needs no summary: its match says it.
     expect(screen.queryByText("Scored 1 job.")).not.toBeInTheDocument();
@@ -4155,9 +4187,11 @@ describe("JobsForYouView: scoring control", () => {
 
     const card = await screen.findByRole("article", { name: "Engineer 1" });
     expect(within(card).getByText("4+ yrs")).toBeInTheDocument();
-    expect(within(card).getByText("React").closest(".MuiChip-root")).toHaveAttribute("data-matched", "true");
-    expect(within(card).getByText("GraphQL").closest(".MuiChip-root")).not.toHaveAttribute("data-matched");
-    expect(within(card).getByText("+2")).toBeInTheDocument();
+    // Scored: requirement chips (met or missing) in place of the skill chips, four and then +N.
+    expect(within(card).getByText("React").closest("[data-status]")).toHaveAttribute("data-status", "met");
+    expect(within(card).getByText("GraphQL").closest("[data-status]")).toHaveAttribute("data-status", "missing");
+    expect(card.querySelectorAll("[data-matched]")).toHaveLength(0);
+    expect(within(card).getByText(/^\+\d$/)).toBeInTheDocument();
     expect(within(card).queryByText("Storybook")).not.toBeInTheDocument();
 
     fireEvent.click(within(card).getByRole("button", { name: "Engineer 1" }));
@@ -4891,11 +4925,11 @@ describe("JobsForYouView: stacks by company", () => {
       fireEvent.click(next);
       expect(next).toHaveAttribute("aria-busy", "true");
 
-      // A modal (here the filters) hides the list; the jobs come meanwhile: nothing moves under it.
-      fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
-      const filters = await screen.findByRole("dialog", { name: "Filters" });
+      // A modal (here Save search) hides the list; the jobs come meanwhile: nothing moves under it.
+      fireEvent.click(screen.getByRole("button", { name: "Save search" }));
+      const saving = await screen.findByRole("dialog", { name: "Save this search" });
       await act(async () => batch.resolve(stackBatch(stack.jobs, 1)));
-      fireEvent.click(within(filters).getByRole("button", { name: "Close filters" }));
+      fireEvent.keyDown(saving, { key: "Escape" });
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument(), AFTER_DIALOG);
 
       expect(barOf("Mercado Libre")).toHaveAccessibleName("5 of 58 jobs at Mercado Libre");

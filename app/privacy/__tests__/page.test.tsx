@@ -5,12 +5,17 @@
  */
 
 import React from "react";
-import { render, screen, within } from "@testing-library/react";
+import { render as rtlRender, screen, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import PrivacyPolicyPage from "../page";
 import sitemap from "../../sitemap";
 
 // The sitemap appends the blog's posts; none here.
 jest.mock("@/lib/blog/blogServer", () => ({ fetchBlogSitemapEntries: jest.fn().mockResolvedValue([]) }));
+
+const theme = createAppTheme("dark");
+const render = (ui: React.ReactElement) => rtlRender(<ThemeProvider theme={theme}>{ui}</ThemeProvider>);
 
 describe("privacy policy", () => {
   it("is dated October 20, 2026, in the page and in the sitemap", async () => {

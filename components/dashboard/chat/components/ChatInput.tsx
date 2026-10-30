@@ -5,14 +5,15 @@ import Box from "@mui/material/Box";
 import TextField from "@mui/material/TextField";
 import IconButton from "@mui/material/IconButton";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
-import StopCircleOutlinedIcon from "@mui/icons-material/StopCircleOutlined";
+import StopRoundedIcon from "@mui/icons-material/StopRounded";
 import Tooltip from "@mui/material/Tooltip";
 import FlashOnIcon from "@mui/icons-material/FlashOn";
 import PsychologyIcon from "@mui/icons-material/Psychology";
-import Stack from "@mui/material/Stack";
 import Chip from "@mui/material/Chip";
-import { useTheme } from "@mui/material/styles";
-import useMediaQuery from "@mui/material/useMediaQuery";
+import ClickAwayListener from "@mui/material/ClickAwayListener";
+import Paper from "@mui/material/Paper";
+import Popper from "@mui/material/Popper";
+import { useTheme, type Theme } from "@mui/material/styles";
 import AttachFileIcon from "@mui/icons-material/AttachFile";
 import Badge from "@mui/material/Badge";
 import Typography from "@mui/material/Typography";
@@ -24,6 +25,7 @@ import { useModelConfig } from "@/hooks/useModelConfig";
 import ChatContextChips from "./ChatContextChips";
 import { AgentSelector } from "../AgentSelector";
 import { ModelSelector } from "../ModelSelector";
+import { getFilledShade } from "@/styles/theme";
 
 interface ChatInputProps {
   sessionId?: string;
@@ -45,7 +47,183 @@ interface ChatInputProps {
   onQualityModelChange: (modelId: string) => void;
 }
 
-const IconButtonSize = 34;
+const IconButtonSize = 30;
+
+/** The composer's square icon buttons: 30px, a quiet fill. */
+const iconButtonSx = (theme: Theme) => ({
+  width: IconButtonSize,
+  height: IconButtonSize,
+  flex: "none",
+  borderRadius: `${theme.tokens.radius.sm + 2}px`,
+  color: "text.secondary",
+  bgcolor: "background.alternate",
+  "&:hover": { bgcolor: "background.alternate", color: "text.primary" },
+  "&.Mui-disabled": { bgcolor: "background.alternate", color: "text.disabled" },
+});
+
+const MODEL_GROUPS = [
+  { value: "fast", label: "Fast", hint: "Quicker and cheaper", Icon: FlashOnIcon },
+  { value: "quality", label: "Quality", hint: "Slower, more careful", Icon: PsychologyIcon },
+] as const;
+
+interface ChatOptionsProps {
+  disabled: boolean;
+  sessionId?: string;
+  selectedModelGroup: "fast" | "quality";
+  onModelGroupChange: (group: "fast" | "quality") => void;
+  activeModelId?: string;
+  onModelChange: (modelId: string) => void;
+}
+
+/**
+ * One small button for how Curri answers: Fast or Quality, and in advanced
+ * mode the agent and the model. Its icon shows the current choice.
+ */
+function ChatOptions({ disabled, sessionId, selectedModelGroup, onModelGroupChange, activeModelId, onModelChange }: ChatOptionsProps) {
+  const [open, setOpen] = useState(false);
+  const anchorRef = useRef<HTMLButtonElement>(null);
+  const advancedMode = useUserSettingsStore((state) => state.advancedMode);
+  const current = MODEL_GROUPS.find((group) => group.value === selectedModelGroup) ?? MODEL_GROUPS[0];
+  const CurrentIcon = current.Icon;
+
+  const close = () => {
+    setOpen(false);
+    anchorRef.current?.focus();
+  };
+
+  return (
+    <>
+      <Tooltip title={open ? "" : `Chat options: ${current.label}`}>
+        <IconButton
+          ref={anchorRef}
+          aria-label={`Chat options (${current.label})`}
+          aria-haspopup="true"
+          aria-expanded={open}
+          aria-controls={open ? "chat-options" : undefined}
+          onClick={() => setOpen(!open)}
+          sx={iconButtonSx}
+        >
+          <CurrentIcon fontSize="small" />
+        </IconButton>
+      </Tooltip>
+      {/* In place, not portalled, so the phone sheet's focus trap keeps it; fixed, so the panel's overflow never clips it. */}
+      <Popper
+        open={open}
+        anchorEl={anchorRef.current}
+        placement="top-end"
+        disablePortal
+        popperOptions={{ strategy: "fixed" }}
+        sx={(theme) => ({ zIndex: theme.zIndex.modal })}
+      >
+        <ClickAwayListener onClickAway={(event) => {
+          if (anchorRef.current?.contains(event.target as Node)) return;
+          setOpen(false);
+        }}>
+          <Paper
+            id="chat-options"
+            role="group"
+            aria-label="Chat options"
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.stopPropagation();
+                close();
+              }
+            }}
+            sx={(theme) => ({
+              mb: 1,
+              p: 1.25,
+              minWidth: 230,
+              display: "flex",
+              flexDirection: "column",
+              gap: 1.25,
+              border: 1,
+              borderColor: "divider",
+              borderRadius: `${theme.tokens.radius.lg}px`,
+              boxShadow: theme.tokens.shadow.md,
+            })}
+          >
+            <Box>
+              <Typography variant="caption" component="div" sx={{ color: "text.secondary", mb: 0.75 }}>
+                Answer with
+              </Typography>
+              <Box
+                role="radiogroup"
+                aria-label="Answer with"
+                onKeyDown={(event: React.KeyboardEvent<HTMLElement>) => {
+                  // Arrow keys move the choice, as in Segmented.
+                  const step = ({ ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 } as Record<string, number>)[event.key];
+                  if (!step || disabled) return;
+                  event.preventDefault();
+                  const index = MODEL_GROUPS.findIndex((group) => group.value === selectedModelGroup);
+                  const next = (Math.max(index, 0) + step + MODEL_GROUPS.length) % MODEL_GROUPS.length;
+                  onModelGroupChange(MODEL_GROUPS[next].value);
+                  event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
+                }}
+                sx={(theme) => ({ display: "flex", gap: 0.25, p: 0.375, borderRadius: `${theme.tokens.radius.sm + 3}px`, border: 1, borderColor: "divider", bgcolor: "background.default" })}
+              >
+                {MODEL_GROUPS.map(({ value, label, hint, Icon }) => {
+                  const checked = value === selectedModelGroup;
+                  return (
+                    <Box
+                      key={value}
+                      component="button"
+                      type="button"
+                      role="radio"
+                      aria-checked={checked}
+                      tabIndex={checked ? 0 : -1}
+                      title={hint}
+                      disabled={disabled}
+                      autoFocus={checked}
+                      onClick={() => onModelGroupChange(value)}
+                      sx={(theme) => ({
+                        ...theme.typography.caption,
+                        flex: 1,
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 0.5,
+                        minHeight: 28,
+                        px: 1.25,
+                        border: 0,
+                        borderRadius: `${theme.tokens.radius.sm}px`,
+                        cursor: disabled ? "default" : "pointer",
+                        color: checked ? "text.primary" : "text.secondary",
+                        bgcolor: checked ? "background.alternate" : "transparent",
+                        boxShadow: checked ? `0 0 0 1px ${theme.palette.divider}` : "none",
+                        transition: `background-color ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
+                        "&:disabled": { opacity: 0.6 },
+                        "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 1 },
+                      })}
+                    >
+                      <Icon fontSize="inherit" />
+                      {label}
+                    </Box>
+                  );
+                })}
+              </Box>
+            </Box>
+            {advancedMode && (
+              <Box sx={{ display: "flex", flexDirection: "column", gap: 0.75 }}>
+                <Typography variant="caption" component="div" sx={{ color: "text.secondary" }}>
+                  Agent and model
+                </Typography>
+                <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
+                  <AgentSelector disabled={disabled} sessionId={sessionId} />
+                  <ModelSelector
+                    selectedModelGroup={selectedModelGroup}
+                    selectedModelId={activeModelId}
+                    onModelChange={onModelChange}
+                    disabled={disabled}
+                  />
+                </Box>
+              </Box>
+            )}
+          </Paper>
+        </ClickAwayListener>
+      </Popper>
+    </>
+  );
+}
 
 // Constants for file validation (moved outside component for performance)
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
@@ -75,12 +253,10 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
     onQualityModelChange,
   }) => {
     const theme = useTheme();
-    const isMobile = useMediaQuery(theme.breakpoints.down("md"));
     const [inputText, setInputText] = useState("");
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [isDragging, setIsDragging] = useState(false);
-    const textFieldRef = useRef<HTMLDivElement>(null);
 
     // Get model configuration
     const { getModelById } = useModelConfig();
@@ -91,7 +267,6 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
       (state) => state.qualityModelId
     );
     const userModelGroup = useUserSettingsStore((state) => state.modelGroup);
-    const advancedMode = useUserSettingsStore((state) => state.advancedMode);
 
     // Track if we've initialized from user settings
     const initializedRef = useRef({
@@ -212,7 +387,8 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
 
     // Handle paste events
     const handlePaste = (event: React.ClipboardEvent) => {
-      if (!allowFileAttachment) return;
+      // Like Attach and drop: no new file while Curri works.
+      if (!allowFileAttachment || disabled || isSending) return;
 
       const items = event.clipboardData?.items;
       if (!items) return;
@@ -251,7 +427,8 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
       e.preventDefault();
       e.stopPropagation();
 
-      dragCounterRef.current--;
+      // Never below 0: a drag that entered while Curri worked was not counted.
+      dragCounterRef.current = Math.max(0, dragCounterRef.current - 1);
       if (dragCounterRef.current === 0) {
         setIsDragging(false);
       }
@@ -317,15 +494,10 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
       return <AttachFileIcon fontSize="small" />;
     };
 
+    const canSend = !isSending && !disabled && (inputText.trim() !== "" || !!selectedFile);
+
     return (
-      <Box
-        sx={{
-          display: "flex",
-          flexDirection: "column",
-          position: "relative",
-          gap: 1,
-        }}
-      >
+      <Box sx={{ display: "flex", flexDirection: "column", position: "relative", gap: 1 }}>
         {/* Hidden file input */}
         <input
           type="file"
@@ -333,137 +505,119 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
           ref={fileInputRef}
           onChange={handleFileChange}
           style={{ display: "none" }}
+          data-testid="chat-file-input"
         />
 
-        {/* Context Chips - Shows pending context above input */}
+        {/* The items the next message carries */}
         <ChatContextChips />
 
-        {/* Main input area */}
+        {/* The attached file */}
+        {selectedFile && (
+          <Chip
+            icon={getFileIcon() || undefined}
+            label={selectedFile.name}
+            onDelete={() => setSelectedFile(null)}
+            deleteIcon={<CloseIcon aria-label={`Remove ${selectedFile.name}`} />}
+            size="small"
+            sx={{
+              alignSelf: "flex-start",
+              maxWidth: "100%",
+              bgcolor: "primary.soft",
+              border: 1,
+              borderColor: "primary.line",
+              "& .MuiChip-label": { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+            }}
+          />
+        )}
+
+        {/* One row: the input, the options, attach, and Send (Stop while a run is active) */}
         <Box
-          ref={textFieldRef}
+          data-testid="composer"
           onDragEnter={handleDragEnter}
           onDragLeave={handleDragLeave}
           onDragOver={handleDragOver}
           onDrop={handleDrop}
           sx={{
             display: "flex",
-            alignItems: "center",
-            gap: 1,
+            alignItems: "flex-end",
+            gap: 0.75,
             position: "relative",
+            p: 0.75,
+            pl: 1.5,
+            borderRadius: `${theme.tokens.radius.md + 1}px`,
+            border: 1,
+            borderStyle: isDragging ? "dashed" : "solid",
+            borderColor: isDragging ? "primary.main" : "divider",
+            bgcolor: isDragging ? "primary.soft" : "background.paper",
+            transition: `border-color ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
+            "&:focus-within": { borderColor: "primary.main" },
           }}
         >
-          <Box
-            sx={{
-              flexGrow: 1,
-              position: "relative",
+          <TextField
+            fullWidth
+            variant="standard"
+            placeholder={disabled ? "Select or start a new chat." : placeholder}
+            value={inputText}
+            onChange={(e) => setInputText(e.target.value)}
+            onBlur={(e) => setInputText(e.target.value.trim())}
+            onKeyDown={handleKeyDown}
+            onPaste={handlePaste}
+            disabled={disabled}
+            multiline
+            minRows={1}
+            maxRows={5}
+            slotProps={{
+              input: { disableUnderline: true },
+              htmlInput: { "aria-label": "Message Curri" },
             }}
-          >
-            <TextField
-              fullWidth
-              variant="outlined"
-              size="small"
-              placeholder={
-                disabled ? "Select or start a new chat." : placeholder
-              }
-              value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
-              onBlur={(e) => setInputText(e.target.value.trim())}
-              onKeyDown={handleKeyDown}
-              onPaste={handlePaste}
-              disabled={isSending || disabled}
-              multiline
-              minRows={1}
-              maxRows={5}
+            sx={{
+              m: 0,
+              flex: 1,
+              minWidth: 0,
+              alignSelf: "center",
+              "& .MuiInputBase-root": { ...theme.typography.body2, py: 0.5 },
+            }}
+          />
+
+          {/* Drag overlay */}
+          {isDragging && (
+            <Box
               sx={{
-                m: 0,
-                "& .MuiOutlinedInput-root": {
-                  borderRadius: "12px",
-                  backgroundColor: isDragging
-                    ? theme.palette.primary.main + "15"
-                    : theme.palette.background.paper,
-                  fontSize: "14px",
-                  transition: "all 0.2s ease-in-out",
-                  border: isDragging
-                    ? `2px dashed ${theme.palette.primary.main}`
-                    : undefined,
-                  paddingTop: selectedFile ? "40px" : undefined, // Add padding when file is attached
-                  position: "relative",
-                  "&:hover": {
-                    backgroundColor: isDragging
-                      ? theme.palette.primary.main + "15"
-                      : theme.palette.action.hover,
-                  },
-                  "&.Mui-focused": {
-                    backgroundColor: theme.palette.background.paper,
-                    boxShadow: `0 0 0 2px ${theme.palette.primary.main}20`,
-                  },
-                },
+                position: "absolute",
+                inset: 0,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                zIndex: 2,
+                pointerEvents: "none",
               }}
-            />
+            >
+              <Typography variant="body2" sx={{ color: "primary.text", fontWeight: 600 }}>
+                Drop file here
+              </Typography>
+            </Box>
+          )}
 
-            {/* Drag overlay */}
-            {isDragging && (
-              <Box
-                sx={{
-                  position: "absolute",
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: theme.palette.primary.main + "20",
-                  borderRadius: "12px",
-                  border: `2px dashed ${theme.palette.primary.main}`,
-                  zIndex: 2,
-                  pointerEvents: "none",
-                }}
-              >
-                <Typography
-                  variant="body2"
-                  sx={{
-                    color: theme.palette.primary.main,
-                    fontWeight: 600,
-                  }}
-                >
-                  Drop file here
-                </Typography>
-              </Box>
-            )}
-
-            {/* File attachment indicator - inside the TextField */}
-            {selectedFile && (
-              <Chip
-                icon={getFileIcon() || undefined}
-                label={selectedFile.name}
-                onDelete={() => setSelectedFile(null)}
-                deleteIcon={<CloseIcon />}
-                size="small"
-                sx={{
-                  position: "absolute",
-                  top: 8,
-                  left: 14,
-                  maxWidth: "calc(100% - 28px)",
-                  backgroundColor: theme.palette.primary.main + "20",
-                  border: `1px solid ${theme.palette.primary.main}`,
-                  zIndex: 1,
-                  "& .MuiChip-label": {
-                    maxWidth: "200px",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  },
-                }}
-              />
-            )}
-          </Box>
+          <ChatOptions
+            disabled={disabled || isSending}
+            sessionId={sessionId}
+            selectedModelGroup={selectedModelGroup}
+            onModelGroupChange={onModelGroupChange}
+            activeModelId={activeModelId}
+            onModelChange={(modelId) => {
+              if (selectedModelGroup === "fast") {
+                onFastModelChange(modelId);
+              } else {
+                onQualityModelChange(modelId);
+              }
+            }}
+          />
 
           {allowFileAttachment && (
             <Tooltip
               title={
                 !modelSupportsMedia
-                  ? "Current model doesn't support file attachments"
+                  ? "Current model doesn't support image attachments"
                   : selectedFile
                   ? "Remove file"
                   : "Attach image or PDF"
@@ -473,220 +627,53 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
                 color="primary"
                 variant="dot"
                 invisible={!selectedFile}
-                sx={{
-                  "& .MuiBadge-badge": {
-                    top: 2,
-                    right: 2,
-                    height: 8,
-                    width: 8,
-                    borderRadius: "50%",
-                    border: `2px solid ${theme.palette.background.paper}`,
-                  },
-                }}
+                sx={{ "& .MuiBadge-badge": { top: 2, right: 2 } }}
               >
                 <IconButton
+                  aria-label={selectedFile ? "Remove file" : "Attach image or PDF"}
                   onClick={handleAttachClick}
                   disabled={isSending || disabled}
-                  sx={{
-                    width: IconButtonSize,
-                    height: IconButtonSize,
-                    minWidth: IconButtonSize,
-                    bgcolor: selectedFile
-                      ? theme.palette.primary.main + "20"
-                      : theme.palette.action.selected,
-                    borderRadius: theme.spacing(1),
-                    color: selectedFile
-                      ? theme.palette.primary.main
-                      : theme.palette.text.secondary,
-                    border: selectedFile
-                      ? `1px solid ${theme.palette.primary.main}`
-                      : "none",
-                    "&:hover": {
-                      bgcolor: selectedFile
-                        ? theme.palette.primary.main + "30"
-                        : theme.palette.action.hover,
-                      transform: "scale(1.05)",
-                    },
-                    "&:disabled": {
-                      bgcolor: theme.palette.action.disabledBackground,
-                      color: theme.palette.action.disabled,
-                    },
-                    transition: "all 0.2s ease-in-out",
-                  }}
+                  sx={(t) => ({
+                    ...iconButtonSx(t),
+                    ...(selectedFile && { color: "primary.text", bgcolor: "primary.soft" }),
+                  })}
                 >
-                  <AttachFileIcon data-testid="attach-file-icon" />
+                  <AttachFileIcon fontSize="small" data-testid="attach-file-icon" />
                 </IconButton>
               </Badge>
             </Tooltip>
           )}
 
           {isSending ? (
-            <Tooltip title="Stop generating">
+            <Tooltip title="Stop">
               <IconButton
-                color="secondary"
+                aria-label="Stop"
                 onClick={onStopSending}
-                sx={{
-                  width: IconButtonSize,
-                  height: IconButtonSize,
-                  minWidth: IconButtonSize,
-                  backgroundColor: theme.palette.error.main,
-                  color: theme.palette.error.contrastText,
-                  "&:hover": {
-                    backgroundColor: theme.palette.error.dark,
-                  },
-                  transition: "all 0.2s ease-in-out",
-                }}
+                sx={(t) => ({
+                  ...iconButtonSx(t),
+                  bgcolor: "primary.main",
+                  color: "primary.contrastText",
+                  "&:hover": { bgcolor: getFilledShade(t.palette.primary), color: "primary.contrastText" },
+                })}
               >
-                <StopCircleOutlinedIcon />
+                <StopRoundedIcon fontSize="small" />
               </IconButton>
             </Tooltip>
           ) : (
-            <Tooltip
-              title={
-                disabled || (inputText.trim() === "" && !selectedFile)
-                  ? ""
-                  : "Send message"
-              }
-            >
-              <IconButton
-                color="primary"
-                onClick={handleSend}
-                disabled={
-                  isSending ||
-                  disabled ||
-                  (inputText.trim() === "" && !selectedFile)
-                }
-                sx={{
-                  width: IconButtonSize,
-                  height: IconButtonSize,
-                  minWidth: IconButtonSize,
-                  bgcolor: theme.palette.primary.main,
-                  borderRadius: theme.spacing(1),
-                  color: theme.palette.primary.contrastText,
-                  "&:hover": {
-                    bgcolor: theme.palette.primary.dark,
-                    transform: "scale(1.05)",
-                  },
-                  "&:disabled": {
-                    bgcolor: theme.palette.action.disabledBackground,
-                    color: theme.palette.action.disabled,
-                  },
-                  transition: "all 0.2s ease-in-out",
-                }}
-              >
-                <ArrowUpwardIcon />
-              </IconButton>
+            <Tooltip title={canSend ? "Send message" : ""}>
+              <span>
+                <IconButton
+                  aria-label="Send"
+                  onClick={handleSend}
+                  disabled={!canSend}
+                  sx={(t) => ({ ...iconButtonSx(t), color: "text.primary" })}
+                >
+                  <ArrowUpwardIcon fontSize="small" />
+                </IconButton>
+              </span>
             </Tooltip>
           )}
         </Box>
-
-        {/* Controls area */}
-        <Stack direction="row" alignItems="center">
-          {/* Model selection - only show if advanced mode is enabled */}
-          {advancedMode && (
-            <Box
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                gap: 1,
-                flex: 1,
-              }}
-            >
-              {/* Agent Selector */}
-              <AgentSelector disabled={disabled || isSending} sessionId={sessionId} />
-
-              {/* Model Selector */}
-              <ModelSelector
-                selectedModelGroup={selectedModelGroup}
-                selectedModelId={activeModelId}
-                onModelChange={(modelId) => {
-                  if (selectedModelGroup === "fast") {
-                    onFastModelChange(modelId);
-                  } else {
-                    onQualityModelChange(modelId);
-                  }
-                }}
-                disabled={disabled || isSending}
-              />
-            </Box>
-          )}
-
-          {/* Model group selection - always visible */}
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: 1,
-              justifyContent: isMobile ? "center" : "flex-end",
-              flex: advancedMode ? undefined : 1,
-            }}
-          >
-            <Stack direction="row" spacing={1}>
-              <Tooltip title="Fast Model">
-                <IconButton
-                  onClick={() => onModelGroupChange("fast")}
-                  disabled={disabled || isSending}
-                  size={isMobile ? "medium" : "small"}
-                  sx={{
-                    minWidth: IconButtonSize,
-                    width: IconButtonSize,
-                    height: IconButtonSize,
-                    backgroundColor:
-                      selectedModelGroup === "fast"
-                        ? theme.palette.primary.main
-                        : theme.palette.action.hover,
-                    color:
-                      selectedModelGroup === "fast"
-                        ? theme.palette.primary.contrastText
-                        : theme.palette.text.secondary,
-                    borderRadius: theme.spacing(1),
-                    transition: "all 0.2s ease-in-out",
-                    "&:hover": {
-                      backgroundColor:
-                        selectedModelGroup === "fast"
-                          ? theme.palette.primary.dark
-                          : theme.palette.action.selected,
-                      transform: "scale(1.05)",
-                    },
-                  }}
-                >
-                  <FlashOnIcon fontSize={isMobile ? "medium" : "small"} />
-                </IconButton>
-              </Tooltip>
-              <Tooltip title="Quality Model">
-                <IconButton
-                  onClick={() => onModelGroupChange("quality")}
-                  disabled={disabled || isSending}
-                  size={isMobile ? "medium" : "small"}
-                  sx={{
-                    minWidth: IconButtonSize,
-                    width: IconButtonSize,
-                    height: IconButtonSize,
-                    backgroundColor:
-                      selectedModelGroup === "quality"
-                        ? theme.palette.primary.main
-                        : theme.palette.action.hover,
-                    color:
-                      selectedModelGroup === "quality"
-                        ? theme.palette.secondary.contrastText
-                        : theme.palette.text.secondary,
-                    borderRadius: theme.spacing(1),
-                    transition: "all 0.2s ease-in-out",
-                    "&:hover": {
-                      backgroundColor:
-                        selectedModelGroup === "quality"
-                          ? theme.palette.secondary.dark
-                          : theme.palette.action.selected,
-                      transform: "scale(1.05)",
-                    },
-                  }}
-                >
-                  <PsychologyIcon fontSize={isMobile ? "medium" : "small"} />
-                </IconButton>
-              </Tooltip>
-            </Stack>
-          </Box>
-        </Stack>
       </Box>
     );
   }

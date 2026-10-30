@@ -12,10 +12,18 @@ export const fetchTemplates = () => axiosInstance.get("/api/v1/templates");
 export const fetchTemplateById = (templateId: string) =>
   axiosInstance.get(`/api/v1/templates/${templateId}`);
 
+/**
+ * PATCH a template. `keepalive` sends it as a fetch keepalive request, which
+ * completes even when the page unloads (F5, tab closed).
+ */
 export const updateTemplate = (
   templateId: string,
-  data: Record<string, unknown>
-) => axiosInstance.patch(`/api/v1/templates/${templateId}`, data);
+  data: Record<string, unknown>,
+  { keepalive = false }: { keepalive?: boolean } = {}
+) =>
+  keepalive
+    ? axiosInstance.patch(`/api/v1/templates/${templateId}`, data, { adapter: "fetch", fetchOptions: { keepalive: true } })
+    : axiosInstance.patch(`/api/v1/templates/${templateId}`, data);
 
 export const deleteTemplate = (templateId: string) =>
   axiosInstance.delete(`/api/v1/templates/${templateId}`);

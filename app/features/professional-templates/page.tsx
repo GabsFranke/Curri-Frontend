@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
-import ProfessionalTemplatesPageClient from "./ProfessionalTemplatesPageClient";
+import FeaturePage from "@/components/features/FeaturePage";
+import { TemplatesVisual } from "@/components/features/visuals";
+import { professionalTemplatesContent } from "../featureContent";
+import { loadRelatedPosts } from "../loadRelatedPosts";
 import { FeatureStructuredData } from "@/components/common/FeatureStructuredData";
 
 export const metadata: Metadata = {
@@ -36,7 +39,11 @@ export const metadata: Metadata = {
   },
 };
 
-export default function ProfessionalTemplatesPage() {
+/** Related posts are read from the blog, kept by the Next server as long as its answers. */
+export const revalidate = 300;
+
+export default async function ProfessionalTemplatesPage() {
+  const relatedPosts = await loadRelatedPosts(professionalTemplatesContent.blogKeywords);
   return (
     <>
       <FeatureStructuredData
@@ -52,7 +59,7 @@ export default function ProfessionalTemplatesPage() {
           "20+ professional fonts",
         ]}
       />
-      <ProfessionalTemplatesPageClient />
+      <FeaturePage content={professionalTemplatesContent} visual={<TemplatesVisual />} relatedPosts={relatedPosts} />
     </>
   );
 }

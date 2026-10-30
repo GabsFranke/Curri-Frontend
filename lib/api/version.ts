@@ -94,14 +94,16 @@ export const createItem = async <T = unknown>(
   canonicalId?: string
 ): Promise<ProfileItem<T>> => {
   const backendSectionType = toBackendSectionType(sectionType);
-  const endpoint = createdBy === 'AGENT' || canonicalId
+  const isDraft = createdBy === 'AGENT' || Boolean(canonicalId);
+  const endpoint = isDraft
     ? `/api/v1/profile/${backendSectionType}/draft`
     : `/api/v1/profile/${backendSectionType}`;
   
+  // The item endpoint's body (CreateItemDto) takes no creator: the backend rejects unknown properties.
   const response = await axiosInstance.post(endpoint, {
     sectionType: backendSectionType,
     data,
-    createdBy,
+    ...(isDraft && { createdBy }),
     ...(canonicalId && { canonicalId }),
   });
   
@@ -190,34 +192,62 @@ export const resolveConflict = async <T = unknown>(
   chosenVersionId: string
 ): Promise<ProfileItem<T>> => {
   const response = await axiosInstance.post(`/api/v1/profile/conflicts/${canonicalId}/resolve`, {
-    chosen_version_id: chosenVersionId,
+    chosenVersionId,
   });
   
   return response.data;
 };
 
+/** The most version ids one bulk request takes (the backend's BulkVersionIdsDto). */
+const BULK_VERSION_IDS_MAX = 100;
+
+/** Splits version ids into groups of at most BULK_VERSION_IDS_MAX. */
+const toBulkChunks = (versionIds: string[]): string[][] => {
+  const chunks: string[][] = [];
+  for (let start = 0; start < versionIds.length; start += BULK_VERSION_IDS_MAX) {
+    chunks.push(versionIds.slice(start, start + BULK_VERSION_IDS_MAX));
+  }
+  return chunks;
+};
+
 /**
- * Bulk promote drafts to active
+ * Bulk promote drafts to active. Sends at most 100 ids per request, one
+ * request after another, and merges their results and errors. A request that
+ * fails throws; the requests before it have already gone through.
  */
 export const bulkPromoteDrafts = async (
   versionIds: string[]
 ): Promise<{ results: ProfileItem[]; errors: Array<{ versionId: string; error: string }> }> => {
-  const response = await axiosInstance.post(`/api/v1/profile/versions/bulk-promote`, {
-    versionIds,
-  });
-  return response.data;
+  const results: ProfileItem[] = [];
+  const errors: Array<{ versionId: string; error: string }> = [];
+  for (const chunk of toBulkChunks(versionIds)) {
+    const response = await axiosInstance.post(`/api/v1/profile/versions/bulk-promote`, {
+      versionIds: chunk,
+    });
+    results.push(...response.data.results);
+    errors.push(...response.data.errors);
+  }
+  return { results, errors };
 };
 
 /**
- * Bulk delete drafts
+ * Bulk delete drafts. Sends at most 100 ids per request, one request after
+ * another, and adds up their counts and errors. A request that fails throws;
+ * the requests before it have already gone through.
  */
 export const bulkDeleteDrafts = async (
   versionIds: string[]
 ): Promise<{ successCount: number; errors: Array<{ versionId: string; error: string }> }> => {
-  const response = await axiosInstance.post(`/api/v1/profile/versions/bulk-delete`, {
-    versionIds,
-  });
-  return response.data;
+  let successCount = 0;
+  const errors: Array<{ versionId: string; error: string }> = [];
+  for (const chunk of toBulkChunks(versionIds)) {
+    const response = await axiosInstance.post(`/api/v1/profile/versions/bulk-delete`, {
+      versionIds: chunk,
+    });
+    successCount += response.data.successCount;
+    errors.push(...response.data.errors);
+  }
+  return { successCount, errors };
 };
 
 /**
