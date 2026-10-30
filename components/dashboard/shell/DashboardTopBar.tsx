@@ -7,6 +7,8 @@ import useSWR from "swr";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
 import CircularProgress from "@mui/material/CircularProgress";
+import ChatBubbleOutlineRounded from "@mui/icons-material/ChatBubbleOutlineRounded";
+import ChatBubbleRounded from "@mui/icons-material/ChatBubbleRounded";
 import Typography from "@mui/material/Typography";
 
 import ThemeSelector from "@/components/common/ThemeSelector";
@@ -121,7 +123,7 @@ function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
   );
 }
 
-/** Opens and closes the chat; while it is closed it shows what Curri is doing. */
+/** Opens and closes the chat; looks pressed while it is open and, while it is closed, shows what Curri is doing. */
 function ChatToggle({ compact }: { compact: boolean }) {
   const isOpen = useUiStore((state) => state.isChatDrawerOpen);
   const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
@@ -132,7 +134,6 @@ function ChatToggle({ compact }: { compact: boolean }) {
     <>
       <ButtonBase
         id={CHAT_TOGGLE_ID}
-        aria-label={isOpen ? "Close Curri chat" : "Open Curri chat"}
         aria-expanded={isOpen}
         aria-controls="curri-chat"
         onClick={() => setChatDrawerOpen(!isOpen)}
@@ -155,9 +156,14 @@ function ChatToggle({ compact }: { compact: boolean }) {
           "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
         })}
       >
-        <CurriMark size="sm" />
+        {/* A disclosure for the panel: the visible word is its name and the filled bubble reads as pressed. */}
+        {isOpen ? (
+          <ChatBubbleRounded data-testid="chat-toggle-icon-open" fontSize="small" sx={{ color: "primary.text" }} />
+        ) : (
+          <ChatBubbleOutlineRounded data-testid="chat-toggle-icon-closed" fontSize="small" />
+        )}
         <Typography variant="body2" component="span" sx={{ fontWeight: 500 }}>
-          Curri
+          Chat
         </Typography>
         {showStatus && (
           <Box

@@ -32,7 +32,7 @@ const renderBar = (compact = false) =>
     </SWRConfig>
   );
 
-const chatButton = () => screen.getByRole("button", { name: /Curri chat$/ });
+const chatButton = () => screen.getByRole("button", { name: "Chat" });
 
 function startRun() {
   useChatStore.getState().createNewSession("s1", "auto", "fast");
@@ -117,15 +117,31 @@ describe("DashboardTopBar", () => {
     expect(chatButton()).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("names the toggle by what it does and keeps the name while a run is active", () => {
+  it("names the toggle Chat in both states and while a run is active", () => {
     renderBar();
-    expect(chatButton()).toHaveAccessibleName("Open Curri chat");
+    expect(chatButton()).toHaveAccessibleName("Chat");
+    expect(chatButton()).toHaveAttribute("aria-expanded", "false");
+    expect(chatButton()).toHaveAttribute("aria-controls", "curri-chat");
 
     act(() => startRun());
-    expect(chatButton()).toHaveAccessibleName("Open Curri chat");
+    expect(chatButton()).toHaveAccessibleName("Chat");
 
     fireEvent.click(chatButton());
-    expect(chatButton()).toHaveAccessibleName("Close Curri chat");
+    expect(chatButton()).toHaveAccessibleName("Chat");
+    expect(chatButton()).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("swaps the outlined bubble for the filled one while the chat is open and has no Curri mark", () => {
+    renderBar();
+    expect(within(chatButton()).getByTestId("chat-toggle-icon-closed")).toBeInTheDocument();
+    expect(within(chatButton()).queryByTestId("chat-toggle-icon-open")).not.toBeInTheDocument();
+    // The mark is a "C" in its own element, so any mark left in the button would change the text.
+    expect(chatButton()).toHaveTextContent(/^Chat$/);
+
+    fireEvent.click(chatButton());
+
+    expect(within(chatButton()).getByTestId("chat-toggle-icon-open")).toBeInTheDocument();
+    expect(within(chatButton()).queryByTestId("chat-toggle-icon-closed")).not.toBeInTheDocument();
   });
 
   it("announces Curri's step in a live region apart from the button", () => {

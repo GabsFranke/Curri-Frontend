@@ -2,7 +2,7 @@
 
 import Box from "@mui/material/Box";
 
-/** Curri's round "C" mark: the logo, the chat button and the chat header. */
+/** Curri's round "C" mark: the logo, the chat header and Curri's replies. */
 export default function CurriMark({ size = "md" }: { size?: "sm" | "md" }) {
   const px = size === "sm" ? 20 : 26;
   return (
