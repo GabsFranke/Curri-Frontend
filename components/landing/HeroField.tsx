@@ -51,9 +51,10 @@ function StaticField() {
 
 export interface HeroFieldProps {
   /**
-   * Open jobs on the board: one point each (a quarter on phones) up to the
-   * cap, past which each point stands for more; the prototype's 368,000 when
-   * missing. In development `NEXT_PUBLIC_DEV_FIELD_JOBS` replaces it (see `fieldSource`).
+   * Open jobs on the board: one point each across the full field (a narrower
+   * window builds only the part it sees) up to the cap, past which each point
+   * stands for more; the prototype's 368,000 when missing. In development
+   * `NEXT_PUBLIC_DEV_FIELD_JOBS` replaces it (see `fieldSource`).
    */
   jobs: number | null;
   /** Open jobs per day of age (60 counts), where new points start. */
@@ -89,7 +90,7 @@ export default function HeroField({ jobs, ageHistogram, pointer }: HeroFieldProp
     const build = new AbortController();
     const source = fieldSource(jobs, ageHistogram);
     const plan = fieldPlan(source.jobs, window.innerWidth);
-    Promise.all([import("./HeroFieldCanvas"), buildFieldPointsAsync(plan.points, source.ageHistogram, build.signal)]).then(
+    Promise.all([import("./HeroFieldCanvas"), buildFieldPointsAsync(plan.points, source.ageHistogram, build.signal, plan.span)]).then(
       ([module, points]) => {
         if (!build.signal.aborted) setField({ Canvas: module.default, points, weight: plan.weight });
       },

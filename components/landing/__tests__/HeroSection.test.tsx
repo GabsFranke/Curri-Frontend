@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import HeroSection from "../HeroSection";
@@ -49,5 +49,105 @@ describe("HeroSection", () => {
     expect(cv).toHaveTextContent("Maya Patel");
     expect(cv).toHaveTextContent("Developed 5+ client websites in React from Figma designs");
     expect(cv).toHaveTextContent("Keywords 2/6");
+  });
+
+  describe("scroll tilt", () => {
+    const originalWidth = window.innerWidth;
+    const originalHeight = window.innerHeight;
+
+    const setWindow = (width: number) => {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+      Object.defineProperty(window, "innerHeight", { configurable: true, value: 800 });
+    };
+
+    /** Renders the hero, then puts the scene box's middle at a quarter of the window's height. */
+    const renderScrollable = () => {
+      const view = renderHero(STATS);
+      const stage = view.container.querySelector(".stage") as HTMLElement;
+      (stage.parentElement as HTMLElement).getBoundingClientRect = () =>
+        ({ top: 0, height: 400 }) as DOMRect;
+      return { ...view, stage };
+    };
+
+    const scroll = () => {
+      act(() => {
+        window.dispatchEvent(new Event("scroll"));
+        jest.advanceTimersByTime(20);
+      });
+    };
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalWidth });
+      Object.defineProperty(window, "innerHeight", { configurable: true, value: originalHeight });
+      delete (window as { matchMedia?: unknown }).matchMedia;
+    });
+
+    it("tilts the stage from where the scene sits in the window on a narrow window", () => {
+      setWindow(390);
+      const { stage } = renderScrollable();
+
+      scroll();
+
+      // The scene's middle is at a quarter of the window: p = 0.25.
+      expect(stage.style.getPropertyValue("--ry")).toBe("-6.00deg");
+      expect(stage.style.getPropertyValue("--rx")).toBe("4.50deg");
+    });
+
+    it("leaves the tilt to the pointer on a wide window", () => {
+      setWindow(1200);
+      const { stage } = renderScrollable();
+
+      scroll();
+
+      expect(stage.style.getPropertyValue("--ry")).toBe("");
+      expect(stage.style.getPropertyValue("--rx")).toBe("");
+    });
+
+    it("ignores the scroll with reduced motion", () => {
+      setWindow(390);
+      window.matchMedia = jest.fn((query: string) => ({
+        matches: true,
+        media: query,
+        addEventListener: jest.fn(),
+        removeEventListener: jest.fn(),
+      })) as unknown as typeof window.matchMedia;
+      const { stage } = renderScrollable();
+
+      scroll();
+
+      expect(stage.style.getPropertyValue("--ry")).toBe("");
+      expect(stage.style.getPropertyValue("--rx")).toBe("");
+    });
+
+    it("keeps the scroll tilt when a touch's pointer leaves on a narrow window", () => {
+      setWindow(390);
+      const { container, stage } = renderScrollable();
+      scroll();
+
+      fireEvent.pointerLeave(container.querySelector("section") as HTMLElement);
+
+      expect(stage.style.getPropertyValue("--ry")).toBe("-6.00deg");
+      expect(stage.style.getPropertyValue("--rx")).toBe("4.50deg");
+    });
+
+    it("clears the scroll tilt when a resize makes the window wide", () => {
+      setWindow(390);
+      const { stage } = renderScrollable();
+      scroll();
+
+      setWindow(1200);
+      act(() => {
+        window.dispatchEvent(new Event("resize"));
+        jest.advanceTimersByTime(20);
+      });
+
+      expect(stage.style.getPropertyValue("--ry")).toBe("");
+      expect(stage.style.getPropertyValue("--rx")).toBe("");
+    });
   });
 });

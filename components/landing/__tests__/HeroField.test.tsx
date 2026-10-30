@@ -45,6 +45,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  Object.defineProperty(window, "innerWidth", { value: 1024, configurable: true });
   delete (window as { WebGLRenderingContext?: unknown }).WebGLRenderingContext;
   HTMLCanvasElement.prototype.getContext = originalGetContext;
 });
@@ -78,13 +79,16 @@ describe("HeroField", () => {
 
   it("loads the canvas with the points built, releases the probe context, and falls back when the context is lost", async () => {
     withWebGL();
+    // A desktop window: jsdom's 1024 would build only the part of the field it sees.
+    Object.defineProperty(window, "innerWidth", { value: 1440, configurable: true });
 
     renderField();
 
     await waitFor(() => expect(mockCanvasProps).not.toBeNull());
     expect(loseContext).toHaveBeenCalledTimes(1);
-    // One point per open job, each standing for one job.
+    // One point per open job across the full field, each standing for one job.
     expect(mockCanvasProps?.points.life).toHaveLength(1200);
+    expect(Math.max(...Array.from(mockCanvasProps?.points.position ?? [], Math.abs))).toBeLessThanOrEqual(16);
     expect(mockCanvasProps?.weight).toBe(1);
     expect(screen.queryByTestId("hero-field-fallback")).not.toBeInTheDocument();
 
