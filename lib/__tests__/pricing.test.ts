@@ -3,7 +3,7 @@
  * worked out by hand from the per-CV and import prices.
  */
 
-import { cvsFor, estimateMonth, formatMoney, MODEL_PRICES, MONTHLY_PLAN, SIGNUP_CREDIT, TOP_UP_AMOUNTS } from "../pricing";
+import { cvsFor, estimateMonth, formatMoney, GLM_SAVING_PERCENT, MODEL_PRICES, MONTHLY_PLAN, SIGNUP_CREDIT, TOP_UP_AMOUNTS } from "../pricing";
 
 describe("pricing constants", () => {
   it("prices a CV and a profile import per model", () => {
@@ -18,6 +18,10 @@ describe("pricing constants", () => {
 
   it("sells one-time top-ups of $10 and $100", () => {
     expect(TOP_UP_AMOUNTS).toEqual([10, 100]);
+  });
+
+  it("says a GLM CV costs 71% less than a Claude one", () => {
+    expect(GLM_SAVING_PERCENT).toBe(71); // (1.56 - 0.46) / 1.56 = 70.5%
   });
 });
 

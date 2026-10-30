@@ -44,7 +44,7 @@ function StatusLabel({ status }: { status: SubscriptionStatus }) {
       sx={(theme) => ({
         display: "inline-flex",
         px: 0.75,
-        borderRadius: "999px",
+        borderRadius: `${theme.tokens.radius.pill}px`,
         border: 1,
         borderColor: tone === "default" ? "divider" : theme.palette[tone].line,
         bgcolor: tone === "default" ? "background.alternate" : theme.palette[tone].soft,

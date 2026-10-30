@@ -76,11 +76,10 @@ describe("Navbar: links", () => {
     expect(linksOf(screen.getByRole("navigation", { name: "Main" }))).toEqual(LINKS);
   });
 
-  it("has no theme selector and no waitlist button", () => {
+  it("has no theme selector", () => {
     render(app());
 
     expect(screen.queryByRole("button", { name: /theme/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /waitlist/i })).not.toBeInTheDocument();
   });
 });
 

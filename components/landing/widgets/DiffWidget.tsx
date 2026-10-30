@@ -87,14 +87,14 @@ const diffSx = (theme: Theme) => {
       color: "error.text",
       bgcolor: "error.soft",
       textDecorationThickness: "1px",
-      borderRadius: "3px",
+      borderRadius: `${radius.sm / 2}px`,
       px: "2px",
     },
     "& ins": {
       textDecoration: "none",
       bgcolor: "primary.soft",
       boxShadow: `inset 0 -1px 0 ${theme.palette.primary.line}`,
-      borderRadius: "3px",
+      borderRadius: `${radius.sm / 2}px`,
       px: "2px",
     },
     "& .meta": {

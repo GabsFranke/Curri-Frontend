@@ -1,0 +1,18 @@
+import { HOME_FAQ } from "../HomeFaq";
+import { GLM_SAVING_PERCENT } from "@/lib/pricing";
+
+const answer = (question: string) => HOME_FAQ.find((item) => item.question === question)?.answer ?? "";
+
+describe("HOME_FAQ", () => {
+  it("says subscription credits expire at the end of the period and one-time credits never do", () => {
+    const text = answer("Do I need a subscription?");
+
+    expect(text).toContain("Credits you buy once never expire");
+    expect(text).toContain("the ones you have not used by the end of the period expire");
+    expect(text).not.toMatch(/carry over|each time it renews/i);
+  });
+
+  it("reads the GLM saving from the prices", () => {
+    expect(answer("What's the difference between Claude and GLM?")).toContain(`about ${GLM_SAVING_PERCENT}% less per CV`);
+  });
+});

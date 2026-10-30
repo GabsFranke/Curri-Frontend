@@ -11,6 +11,9 @@ export const MODEL_PRICES = {
 
 export type PricedModel = keyof typeof MODEL_PRICES;
 
+/** How much less a CV costs with GLM than with Claude Sonnet, in whole percent. */
+export const GLM_SAVING_PERCENT = Math.round((1 - MODEL_PRICES.glm.cv / MODEL_PRICES.claude.cv) * 100);
+
 /** Free credit on sign-up, in dollars. */
 export const SIGNUP_CREDIT = 5;
 

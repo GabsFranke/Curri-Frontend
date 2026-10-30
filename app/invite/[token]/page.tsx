@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -10,7 +10,7 @@ import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { validateInviteToken, activateInvite, ApiError } from "@/lib/api";
-import { PublicSection } from "@/components/public";
+import { PublicSection, START_FREE_HREF } from "@/components/public";
 import logger from "@/lib/logger";
 
 type ValidationState = "loading" | "activating" | "success" | "invalid" | "used" | "error";
@@ -72,7 +72,6 @@ function InviteStatus({
 
 export default function InvitePage() {
   const params = useParams();
-  const router = useRouter();
   const token = params.token as string;
   
   const [validationState, setValidationState] = useState<ValidationState>("loading");
@@ -141,10 +140,6 @@ export default function InvitePage() {
     processInvite();
   }, [token]);
 
-  const handleJoinWaitlist = () => {
-    router.push("/");
-  };
-
   const handleLogin = () => {
     window.location.href = "/api/auth/login";
   };
@@ -207,8 +202,8 @@ export default function InvitePage() {
           icon={<ErrorOutlineIcon />}
           title="Invalid Invite"
           actions={
-            <Button variant="contained" size="large" onClick={handleJoinWaitlist}>
-              Join Waitlist
+            <Button variant="contained" size="large" href={START_FREE_HREF}>
+              Sign up
             </Button>
           }
         >
@@ -247,8 +242,8 @@ export default function InvitePage() {
               <Button variant="outlined" onClick={() => window.location.reload()}>
                 Try Again
               </Button>
-              <Button variant="contained" onClick={handleJoinWaitlist}>
-                Join Waitlist
+              <Button variant="contained" href={START_FREE_HREF}>
+                Sign up
               </Button>
             </>
           }

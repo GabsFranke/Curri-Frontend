@@ -190,7 +190,7 @@ const appSx = (theme: Theme) => {
         position: "absolute",
         inset: "6px 0 2px",
         background: `repeating-linear-gradient(to bottom, ${alpha(paper.ink, 0.1)} 0 9px, transparent 9px 17px)`,
-        borderRadius: "3px",
+        borderRadius: `${radius.sm / 2}px`,
         animation: `${shimmer} 1.4s ease-in-out infinite`,
       },
       "& .in": { animation: `${inBlur} 450ms ${motion.easing}` },
@@ -204,7 +204,7 @@ const appSx = (theme: Theme) => {
       },
       "& .m.hit": { backgroundSize: "100% 100%" },
       "& [contenteditable='true']": {
-        borderRadius: "3px",
+        borderRadius: `${radius.sm / 2}px`,
         outline: "1px dashed transparent",
         outlineOffset: "2px",
         transition: `outline-color ${motion.base}ms`,

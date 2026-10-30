@@ -21,10 +21,10 @@ const POPULAR_AMOUNT_CENTS = 2500;
 
 const monoSx = (theme: Theme) => ({ fontFamily: theme.tokens.font.mono });
 
-const softLabelSx = (color: "primary" | "success") => ({
+const softLabelSx = (color: "primary" | "success") => (theme: Theme) => ({
   display: "inline-flex",
   px: 0.75,
-  borderRadius: "999px",
+  borderRadius: `${theme.tokens.radius.pill}px`,
   border: 1,
   borderColor: `${color}.line`,
   bgcolor: `${color}.soft`,

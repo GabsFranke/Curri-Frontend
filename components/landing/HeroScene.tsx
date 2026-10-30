@@ -257,7 +257,7 @@ const sceneSx = (theme: Theme) => {
       },
     },
     "& .kw": {
-      borderRadius: "4px",
+      borderRadius: `${radius.sm}px`,
       px: "2px",
       mx: "-2px",
       transition: `background-color ${motion.slow}ms, color ${motion.slow}ms, box-shadow ${motion.slow}ms`,

@@ -1,4 +1,5 @@
 import type { FaqItem } from "@/components/public";
+import { GLM_SAVING_PERCENT } from "@/lib/pricing";
 
 /** What every account gets, whatever it pays. */
 export const INCLUDED = [
@@ -15,7 +16,7 @@ export const FAQS: FaqItem[] = [
   {
     question: "Do I need a subscription?",
     answer:
-      "No. You can buy credits once and use them whenever you like. A subscription adds its credits each time it renews.",
+      "No. You can buy credits once and use them whenever you like. A subscription gives you its credits for each billing period.",
   },
   {
     question: "Do one-time credits expire?",
@@ -24,7 +25,7 @@ export const FAQS: FaqItem[] = [
   {
     question: "What about subscription credits?",
     answer:
-      "Each renewal adds your plan's credits to what you have left, so unused subscription credits carry over while the plan is active.",
+      "Each renewal gives you the plan's credits for that period. Subscription credits you have not used by the end of the period expire.",
   },
   {
     question: "Can I cancel my subscription?",
@@ -41,8 +42,7 @@ export const FAQS: FaqItem[] = [
   },
   {
     question: "What's the difference between Claude and GLM?",
-    answer:
-      "Both make professional CVs with the same features. GLM costs about 70% less per CV, and Claude Sonnet costs more. Pick the one that fits your budget.",
+    answer: `Both make professional CVs with the same features. GLM costs about ${GLM_SAVING_PERCENT}% less per CV, and Claude Sonnet costs more. Pick the one that fits your budget.`,
   },
   {
     question: "Can I switch between AI models?",

@@ -102,7 +102,7 @@ function MiniCv({ look }: { look: TemplateLook }) {
         bgcolor: theme.tokens.paper.bg,
         color: theme.tokens.paper.ink,
         border: `1px solid ${theme.tokens.paper.line}`,
-        borderRadius: "4px",
+        borderRadius: `${theme.tokens.radius.sm}px`,
         overflow: "hidden",
         textAlign: look === "classic" ? "center" : "left",
       })}
@@ -155,7 +155,7 @@ export function TemplatesVisual() {
             <Box key={template.look} sx={{ display: "flex", flexDirection: "column", gap: 1, minWidth: 0 }}>
               <Box
                 sx={(theme) => ({
-                  borderRadius: "6px",
+                  borderRadius: `${theme.tokens.radius.sm}px`,
                   outline: chosen ? `2px solid ${theme.palette.primary.main}` : "none",
                   outlineOffset: 3,
                   transform: chosen ? "translateY(-8px)" : "none",
