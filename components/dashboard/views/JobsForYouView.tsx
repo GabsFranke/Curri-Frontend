@@ -919,11 +919,7 @@ export default function JobsForYouView() {
   }) => (
     <Box sx={{ height: "100%", overflow: "auto", bgcolor: "background.default" }}>
       {/* The filters are for the Jobs tab's list: the panel closes on Saved searches and opens again on Jobs. */}
-      <JobFiltersPanel
-        {...filters}
-        open={filters.open && state.tab === "jobs"}
-        available={(filters.available ?? true) && state.tab === "jobs"}
-      >
+      <JobFiltersPanel {...filters} open={filters.open && state.tab === "jobs"}>
         <Page>
           <PageHeader
             title="Jobs For You"

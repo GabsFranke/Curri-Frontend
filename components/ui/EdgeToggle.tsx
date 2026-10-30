@@ -4,35 +4,31 @@ import ButtonBase from "@mui/material/ButtonBase";
 import Tooltip from "@mui/material/Tooltip";
 import type { SxProps, Theme } from "@mui/material/styles";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
-import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 
 export interface EdgeToggleProps {
-  /** What it does, as its name and tooltip: "Collapse sidebar". */
+  /** What it does, as its name and tooltip: "Close filters". */
   label: string;
-  /** The chevron's direction: where the panel it controls goes when pressed, or where it comes from. */
-  points: "left" | "right";
-  /** Whether the panel it controls is showing. */
-  expanded: boolean;
-  /** Id of the panel it controls; leave it out while that panel is not in the page. */
+  /** Id of the panel it closes. */
   controls?: string;
   onClick: () => void;
-  /** Where it sits: `right` or `left`, with the `transform` that centers it on that edge. */
+  /** Where it sits in its parent: `top` and `left` (the panel's edge), with the `transform` that centers it. */
   sx?: SxProps<Theme>;
 }
 
 /**
- * The round tab on the edge of a side panel (the nav, a workspace's inspector,
- * the Jobs filters): 24px, with a chevron, that hides or shows the panel.
- * It positions itself in its parent at the vertical middle, and the parent
+ * The slim tab on the right edge of an open side panel (a workspace's
+ * inspector, the Jobs filters): 18px by 44px, flush against the panel's
+ * border with only its outer corners rounded, and a chevron that closes the
+ * panel. A closed panel has none: it opens from its own button. It is
+ * absolutely positioned (the vertical middle by default), and the parent
  * passes the edge it sits on.
  */
-export default function EdgeToggle({ label, points, expanded, controls, onClick, sx }: EdgeToggleProps) {
-  const Icon = points === "left" ? ChevronLeftIcon : ChevronRightIcon;
+export default function EdgeToggle({ label, controls, onClick, sx }: EdgeToggleProps) {
   return (
     <Tooltip title={label} placement="right" describeChild>
       <ButtonBase
         aria-label={label}
-        aria-expanded={expanded}
+        aria-expanded
         aria-controls={controls}
         data-edge-toggle=""
         onClick={onClick}
@@ -41,10 +37,12 @@ export default function EdgeToggle({ label, points, expanded, controls, onClick,
             position: "absolute",
             top: "50%",
             zIndex: theme.zIndex.appBar,
-            width: 24,
-            height: 24,
-            borderRadius: "50%",
+            width: 18,
+            height: 44,
+            // The panel's own border is its inner side.
+            borderRadius: `0 ${theme.tokens.radius.sm}px ${theme.tokens.radius.sm}px 0`,
             border: 1,
+            borderLeft: 0,
             borderColor: "divider",
             bgcolor: "background.paper",
             color: "text.secondary",
@@ -59,7 +57,7 @@ export default function EdgeToggle({ label, points, expanded, controls, onClick,
           ...(Array.isArray(sx) ? sx : [sx]),
         ]}
       >
-        <Icon fontSize="inherit" />
+        <ChevronLeftIcon fontSize="inherit" />
       </ButtonBase>
     </Tooltip>
   );

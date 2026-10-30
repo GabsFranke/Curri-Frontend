@@ -241,6 +241,34 @@ describe("JobsResults with a stub data context", () => {
     expect(calledApi()).toEqual([]);
   });
 
+  it("opens the filters from its button only: the edge tab and Escape close them, and nothing is left behind", async () => {
+    renderBoard(stubData());
+    await screen.findByRole("link", { name: "Engineer 1" });
+    const edgeTab = () => document.querySelector("[data-edge-toggle]");
+    expect(edgeTab()).toBeNull();
+
+    const button = screen.getByRole("button", { name: "Filters" });
+    fireEvent.click(button);
+    const panel = await screen.findByRole("region", { name: "Filters" });
+    expect(button).toHaveAttribute("aria-controls", panel.id);
+    const tab = edgeTab() as HTMLElement;
+    expect(tab).toHaveAttribute("aria-label", "Close filters");
+
+    fireEvent.click(tab);
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(button).toHaveFocus();
+    expect(edgeTab()).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Filters" })).not.toBeInTheDocument());
+    expect(edgeTab()).toBeNull();
+
+    fireEvent.click(button);
+    const reopened = await screen.findByRole("region", { name: "Filters" });
+    fireEvent.keyDown(within(reopened).getByRole("heading", { name: "Filters" }), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Filters" })).not.toBeInTheDocument());
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(edgeTab()).toBeNull();
+  });
+
   it("asks the facets with the list's remote filter, so they search what the list searches", async () => {
     mockHistory = ["remote=true"];
     const data = stubData();

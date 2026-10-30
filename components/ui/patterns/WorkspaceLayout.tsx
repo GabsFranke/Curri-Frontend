@@ -2,8 +2,10 @@
 
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useTheme } from "@mui/material/styles";
+import ViewSidebarOutlinedIcon from "@mui/icons-material/ViewSidebarOutlined";
 import SidePanel, { useRememberedOpen } from "./SidePanel";
 
 /** localStorage key of the viewer's choice to hide or show the inspector, one for every workspace. */
@@ -15,7 +17,7 @@ export const INSPECTOR_DOCKED_MIN_WIDTH = 880;
 export interface WorkspaceLayoutProps {
   /** The Inspector, in a SIDE_PANEL_WIDTH side panel on the left. */
   inspector: ReactNode;
-  /** The canvas toolbar (undo, zoom, page count, the one primary action). */
+  /** The canvas toolbar (undo, zoom, page count, the one primary action), after the Panel button. */
   toolbar?: ReactNode;
   /** The canvas: the A4 page, a template preview. */
   children: ReactNode;
@@ -27,9 +29,11 @@ export interface WorkspaceLayoutProps {
  * container and decides by the container's width, not the window's, so it
  * fits beside an open chat panel: the inspector docks beside the canvas when
  * there is room for both, and floats over the canvas's left side when
- * there is not (`SidePanel`), below the toolbar so it stays usable. The edge toggle hides it, and the viewer's
- * choice is remembered. On a phone the inspector moves under the canvas and
- * the whole page scrolls.
+ * there is not (`SidePanel`), below the toolbar so it stays usable. The
+ * toolbar starts with a Panel button that opens and closes it (the edge tab
+ * closes it too), and the viewer's choice is remembered. On a phone the
+ * inspector moves under the canvas, with no Panel button, and the whole page
+ * scrolls.
  */
 export default function WorkspaceLayout({ inspector, toolbar, children }: WorkspaceLayoutProps) {
   const theme = useTheme();
@@ -39,7 +43,8 @@ export default function WorkspaceLayout({ inspector, toolbar, children }: Worksp
   const toolbarRef = useRef<HTMLDivElement>(null);
   /** The toolbar's height, which wraps onto more rows when narrow: the floating inspector starts below it. */
   const [toolbarHeight, setToolbarHeight] = useState(0);
-  const hasToolbar = Boolean(toolbar);
+  // The Panel button is the toolbar's first item, wherever the inspector is a side panel.
+  const hasToolbar = Boolean(toolbar) || !phone;
 
   useLayoutEffect(() => {
     const element = toolbarRef.current;
@@ -57,7 +62,7 @@ export default function WorkspaceLayout({ inspector, toolbar, children }: Worksp
 
   const canvas = (
     <Box sx={{ display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0, flex: 1 }}>
-      {toolbar && (
+      {hasToolbar && (
         <Box
           ref={toolbarRef}
           role="toolbar"
@@ -74,6 +79,29 @@ export default function WorkspaceLayout({ inspector, toolbar, children }: Worksp
             borderColor: "divider",
           }}
         >
+          {!phone && (
+            <Button
+              variant="outlined"
+              color="inherit"
+              size="small"
+              startIcon={<ViewSidebarOutlinedIcon />}
+              onClick={() => setOpen(!open)}
+              aria-expanded={open}
+              aria-controls={open ? panelId : undefined}
+              sx={(buttonTheme) => ({
+                flexShrink: 0,
+                whiteSpace: "nowrap",
+                borderColor: "divider",
+                // Pressed while the panel is open.
+                ...(open && {
+                  bgcolor: buttonTheme.palette.primary.soft,
+                  borderColor: buttonTheme.palette.primary.line,
+                }),
+              })}
+            >
+              Panel
+            </Button>
+          )}
           {toolbar}
         </Box>
       )}

@@ -425,12 +425,6 @@ export default function JobsResults({
     id: FILTERS_PANEL_ID,
     open: filtersOpen,
     onClose: () => setFiltersPanel({ open: false, reveal: null }),
-    onOpen: () => {
-      setFiltersPanel({ open: true, reveal: null });
-      setFiltersShown(true);
-    },
-    // Only All is filtered: the other views have no panel to bring back.
-    available: state.view === "all",
     onExited: () => setFiltersShown(false),
     filters: state.filters,
     onFiltersChange: setFilters,

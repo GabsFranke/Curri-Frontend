@@ -74,7 +74,7 @@ Use Typography variants (`h3` for a page title, `h6` for a panel title, `body2` 
 | `ColorPicker` | A colour in a panel: its label, a swatch with its hex. The swatch opens a popover: saturation and brightness in one area (drag, or arrow keys with Shift for big steps, Home and End for no or full saturation), a hue slider, a hex field (Enter or blur, eight digits for alpha; Escape closes without applying it) and preset swatch groups. Writes hex |
 | `SwatchPicker` | One colour out of a few: round swatches as a radio group (arrow keys move the choice), the chosen one ringed in `primary.main`; the presets inside `ColorPicker` |
 | `SwitchRow` | A setting that is on or off inside a panel or inspector group: its label on the left, the switch on the right |
-| `EdgeToggle` | The 24px round tab on the edge of a side panel with a chevron: the nav's, a workspace inspector's and the Jobs filters'. `SidePanel` and `DashboardNav` use it; a new side panel does too |
+| `EdgeToggle` | The slim tab (18px by 44px) on the right edge of an open side panel, flush against its border with only its outer corners rounded, and a chevron pointing left: it closes the panel and exists only while the panel is open. `SidePanel` renders it, so a new side panel gets it from there |
 
 ### Public site
 
@@ -101,12 +101,12 @@ The public pages (home, features, pricing, blog) are built from `components/publ
 | Pattern | Layout | Pages |
 |---------|--------|-------|
 | `CollectionLayout` | Header, toolbar, a grid of cards, a bulk bar while cards are selected | CVs, Templates, Jobs, Applications |
-| `SidePanel` | A 400px panel on the left of a page (`SIDE_PANEL_WIDTH`), with an `EdgeToggle` that hides and shows it. Docked beside the page while its container is wide enough (`dockedMinWidth`, a prop), floating over the page's left side when narrower, never below it. Hidden, the toggle stays at the page's left edge | Workspace inspector, Jobs filters |
-| `WorkspaceLayout` | The inspector in a `SidePanel` (docks from 880px of container width; open by default, the hide or show choice remembered in localStorage) and a canvas with its own toolbar; on phones the inspector stacks under the canvas | CV workspace, template workspace |
+| `SidePanel` | A 400px panel on the left of a page (`SIDE_PANEL_WIDTH`). It opens from its own button on the page (Filters, Panel), never from an edge control, and while open an `EdgeToggle` tab on its right edge closes it. Docked beside the page while its container is wide enough (`dockedMinWidth`, a prop), floating over the page's left side when narrower, never below it. Closed, nothing is left at the page's edge | Workspace inspector, Jobs filters |
+| `WorkspaceLayout` | The inspector in a `SidePanel` (docks from 880px of container width; open by default, the open or closed choice remembered in localStorage) and a canvas whose toolbar starts with a Panel button that opens and closes it (pressed while open); on phones the inspector stacks under the canvas, with no Panel button | CV workspace, template workspace |
 | `DocumentLayout` | A sticky outline on the left and one document column up to 820px | Profile |
 | `FlowLayout` | One column up to 860px, steps top to bottom | New CV |
 
-Workspace and Document decide by their container's width, not the window's, so they still fit when the chat panel is open. Every side panel behaves the same way: docked when there is room, floating when tight, hidden with its edge toggle. Every pattern works at phone width with a 16px gutter and no horizontal page scroll.
+Workspace and Document decide by their container's width, not the window's, so they still fit when the chat panel is open. Every side panel behaves the same way: docked when there is room, floating when tight, opened by its own toolbar button (pressed while open), closed by that button, its edge tab, its X or Escape. Floating, it takes focus when it opens, and focus goes back to its button when it closes. Every pattern works at phone width with a 16px gutter and no horizontal page scroll.
 
 ## Interaction rules
 

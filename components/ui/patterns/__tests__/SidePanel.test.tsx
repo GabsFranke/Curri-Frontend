@@ -36,13 +36,28 @@ afterEach(() => {
 
 type HarnessProps = Partial<Omit<SidePanelProps, "children" | "panel" | "open" | "onOpenChange">> & {
   startOpen?: boolean;
+  /** The page has the button that opens and closes the panel. */
+  withOpener?: boolean;
   onOpenChange?: (open: boolean) => void;
 };
 
-function Harness({ startOpen = true, onOpenChange, ...props }: HarnessProps) {
+function Harness({ startOpen = true, withOpener = false, onOpenChange, ...props }: HarnessProps) {
   const [open, setOpen] = useState(startOpen);
   return (
     <ThemeProvider theme={theme}>
+      {withOpener && (
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={open ? "panel" : undefined}
+          onClick={() => {
+            onOpenChange?.(!open);
+            setOpen(!open);
+          }}
+        >
+          Open
+        </button>
+      )}
       <SidePanel
         id="panel"
         label="Side"
@@ -129,19 +144,21 @@ describe("SidePanel", () => {
     expect(screen.getByRole("complementary", { name: "Inspector" })).toHaveAttribute("id", "panel");
   });
 
-  describe("the edge toggle", () => {
-    it("sits on the panel's right edge while it shows, and hides it", () => {
+  describe("the edge tab", () => {
+    it("sits on the panel's right edge, outside its border, and closes the panel", () => {
       jest.useFakeTimers();
       try {
         stubContainerWidth(1200);
         const onOpenChange = jest.fn();
         render(<Harness onOpenChange={onOpenChange} />);
-        const hide = screen.getByRole("button", { name: "Hide side panel" });
-        expect(hide).toHaveAttribute("aria-expanded", "true");
-        expect(hide).toHaveAttribute("aria-controls", "panel");
-        expect(hide).toHaveStyle({ right: "0px" });
+        const close = screen.getByRole("button", { name: "Close side panel" });
+        expect(close).toHaveAttribute("aria-expanded", "true");
+        expect(close).toHaveAttribute("aria-controls", "panel");
+        // Docked, it follows the column's right edge; it is not inside the panel, so it cannot cover its scrollbar.
+        expect(close.parentElement).toHaveStyle({ left: "100%" });
+        expect(screen.getByRole("region", { name: "Side" })).not.toContainElement(close);
 
-        fireEvent.click(hide);
+        fireEvent.click(close);
         expect(onOpenChange).toHaveBeenCalledWith(false);
         act(() => {
           jest.advanceTimersByTime(theme.tokens.motion.slow);
@@ -152,78 +169,89 @@ describe("SidePanel", () => {
       }
     });
 
-    it("stays at the page's left edge while the panel is hidden, and shows it again", () => {
+    it("is gone while the panel is closed: nothing opens it from the page's edge", () => {
       jest.useFakeTimers();
       try {
         stubContainerWidth(1200);
         render(<Harness />);
-        fireEvent.click(screen.getByRole("button", { name: "Hide side panel" }));
+        fireEvent.click(screen.getByRole("button", { name: "Close side panel" }));
+        // At once, not after the panel's slide.
+        expect(screen.queryByRole("button", { name: /side panel$/ })).not.toBeInTheDocument();
         act(() => {
           jest.advanceTimersByTime(theme.tokens.motion.slow);
         });
-
-        const show = screen.getByRole("button", { name: "Show side panel" });
-        expect(show).toHaveAttribute("aria-expanded", "false");
-        // Not controlling anything while there is no panel in the page.
-        expect(show).not.toHaveAttribute("aria-controls");
-        expect(show).toHaveStyle({ left: "20px" });
-        // Still before the page in the DOM, so Tab finds it first.
-        expect(show.compareDocumentPosition(screen.getByText("page")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-
-        fireEvent.click(show);
-        expect(screen.getByRole("region", { name: "Side" })).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Hide side panel" })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /side panel$/ })).not.toBeInTheDocument();
+        expect(document.querySelector("[data-edge-toggle]")).toBeNull();
       } finally {
         jest.useRealTimers();
       }
     });
 
-    it("is the same toggle floating: on the panel's edge, clear of its shadow", () => {
-      delete (global as { ResizeObserver?: unknown }).ResizeObserver;
-      render(<Harness />);
-      expect(screen.getByRole("button", { name: "Hide side panel" })).toHaveStyle({ right: "24px" });
-    });
-
-    it("is at the middle of the window, open or hidden, docked or floating, whatever the frame's top", () => {
-      jest.useFakeTimers();
-      // The frame starts 100px down the window (under a top bar): the middle of a 768px window is 284px into it.
-      jest.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ top: 100, width: 0, height: 0 } as DOMRect);
-      try {
-        stubContainerWidth(1200);
-        const docked = render(<Harness />);
-        expect(screen.getByRole("button", { name: "Hide side panel" })).toHaveStyle({ top: "284px" });
-        fireEvent.click(screen.getByRole("button", { name: "Hide side panel" }));
-        act(() => {
-          jest.advanceTimersByTime(theme.tokens.motion.slow);
-        });
-        expect(screen.getByRole("button", { name: "Show side panel" })).toHaveStyle({ top: "284px", left: "20px" });
-        docked.unmount();
-
-        stubContainerWidth(500);
-        render(<Harness />);
-        expect(screen.getByRole("button", { name: "Hide side panel" })).toHaveStyle({ top: "284px" });
-      } finally {
-        jest.useRealTimers();
-      }
-    });
-
-    it("is left out when the page asks for none", () => {
+    it("starts with no tab when the panel starts closed", () => {
       stubContainerWidth(1200);
-      render(<Harness startOpen={false} toggle={false} />);
+      render(<Harness startOpen={false} />);
       expect(screen.queryByRole("button", { name: /side panel$/ })).not.toBeInTheDocument();
     });
 
-    it("gives focus inside a closing panel to the toggle, which has taken its place", () => {
-      jest.useFakeTimers();
-      try {
-        stubContainerWidth(1200);
-        render(<Harness />);
-        act(() => screen.getByRole("button", { name: "inside" }).focus());
-        fireEvent.click(screen.getByRole("button", { name: "Hide side panel" }));
-        expect(screen.getByRole("button", { name: "Show side panel" })).toHaveFocus();
-      } finally {
-        jest.useRealTimers();
-      }
+    it("is the same tab floating: on the panel's edge, clear of its shadow", () => {
+      delete (global as { ResizeObserver?: unknown }).ResizeObserver;
+      render(<Harness />);
+      expect(screen.getByRole("button", { name: "Close side panel" }).parentElement).toHaveStyle({
+        left: `${SIDE_PANEL_WIDTH}px`,
+      });
+    });
+
+    it("is at the middle of the window, docked or floating, whatever the frame's top", () => {
+      // The frame starts 100px down the window (under a top bar): the middle of a 768px window is 284px into it.
+      jest.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ top: 100, width: 0, height: 0 } as DOMRect);
+      stubContainerWidth(1200);
+      const docked = render(<Harness />);
+      expect(screen.getByRole("button", { name: "Close side panel" }).parentElement).toHaveStyle({ top: "284px" });
+      docked.unmount();
+
+      stubContainerWidth(500);
+      render(<Harness />);
+      expect(screen.getByRole("button", { name: "Close side panel" }).parentElement).toHaveStyle({ top: "284px" });
+    });
+
+    it("gives focus back to the control that opened the panel, from the tab", () => {
+      stubContainerWidth(1200);
+      render(<Harness withOpener />);
+      const close = screen.getByRole("button", { name: "Close side panel" });
+      act(() => close.focus());
+      fireEvent.click(close);
+      expect(screen.getByRole("button", { name: "Open" })).toHaveFocus();
+    });
+  });
+
+  describe("focus", () => {
+    it("goes back to the opener when focus was inside a closing panel", () => {
+      stubContainerWidth(1200);
+      render(<Harness withOpener />);
+      act(() => screen.getByRole("button", { name: "inside" }).focus());
+      fireEvent.click(screen.getByRole("button", { name: "Open" }));
+      expect(screen.getByRole("button", { name: "Open" })).toHaveFocus();
+    });
+
+    it("moves into a panel that its opener opens floating, and stays on the opener when docked", () => {
+      stubContainerWidth(500);
+      const floating = render(<Harness withOpener startOpen={false} />);
+      act(() => screen.getByRole("button", { name: "Open" }).focus());
+      fireEvent.click(screen.getByRole("button", { name: "Open" }));
+      expect(screen.getByRole("region", { name: "Side" })).toHaveFocus();
+      floating.unmount();
+
+      stubContainerWidth(1200);
+      render(<Harness withOpener startOpen={false} />);
+      act(() => screen.getByRole("button", { name: "Open" }).focus());
+      fireEvent.click(screen.getByRole("button", { name: "Open" }));
+      expect(screen.getByRole("button", { name: "Open" })).toHaveFocus();
+    });
+
+    it("does not take focus from a panel that starts open, floating, with the page", () => {
+      stubContainerWidth(500);
+      render(<Harness withOpener />);
+      expect(screen.getByRole("region", { name: "Side" })).not.toHaveFocus();
     });
   });
 
@@ -259,7 +287,7 @@ describe("SidePanel", () => {
       stubContainerWidth(1200);
       const onExited = jest.fn();
       render(<Harness onExited={onExited} />);
-      fireEvent.click(screen.getByRole("button", { name: "Hide side panel" }));
+      fireEvent.click(screen.getByRole("button", { name: "Close side panel" }));
       act(() => {
         jest.advanceTimersByTime(theme.tokens.motion.slow - 1);
       });

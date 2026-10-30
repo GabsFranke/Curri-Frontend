@@ -83,10 +83,6 @@ export interface JobFiltersPanelProps {
   children: React.ReactNode;
   open: boolean;
   onClose: () => void;
-  /** The edge toggle opens the panel while it is closed. */
-  onOpen: () => void;
-  /** False while the page's view has no filters (the edge toggle is left out); true by default. */
-  available?: boolean;
   /** The applied filters (the URL's). */
   filters: JobSearchFilters;
   /** Applies the filters; the panel calls it once per pause in its changes. */
@@ -121,16 +117,14 @@ export type JobFiltersProps = Omit<JobFiltersPanelProps, "children">;
  * - On a narrower one it floats over the page's left side.
  * - On a phone it is a full-height sheet with "Show N jobs".
  *
- * The Filters button, the X and the edge toggle open and close it; the
- * toggle stays at the page's left edge while it is closed. Escape closes the
- * side panel, and focus inside it goes back to the Filters button.
+ * The Filters button opens and closes it; the X, the edge tab and Escape
+ * close it, and focus inside it goes back to the Filters button. Closed, it
+ * leaves nothing at the page's edge.
  */
 export default function JobFiltersPanel({
   children,
   open,
   onClose,
-  onOpen,
-  available = true,
   onExited,
   id,
   ...bodyProps
@@ -149,10 +143,11 @@ export default function JobFiltersPanel({
         labelledBy={titleId}
         name="filters"
         open={open}
-        onOpenChange={(next) => (next ? onOpen() : onClose())}
+        onOpenChange={(next) => {
+          if (!next) onClose();
+        }}
         dockedMinWidth={DOCKED_MIN_WIDTH}
         enabled={!phone}
-        toggle={available}
         closeOnEscape
         onExited={onExited}
         panel={({ docked }) => (

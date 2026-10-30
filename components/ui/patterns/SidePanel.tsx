@@ -29,14 +29,14 @@ export interface SidePanelProps {
   /** The panel's content; a function gets whether the panel is docked (it floats over the page otherwise). */
   panel: ReactNode | ((state: { docked: boolean }) => ReactNode);
   open: boolean;
-  /** The edge toggle, Escape (with `closeOnEscape`) and the panel's own close buttons ask for this. */
+  /** The edge tab, Escape (with `closeOnEscape`) and the panel's own close buttons ask for this with false. */
   onOpenChange: (open: boolean) => void;
   /** Id of the panel, which its opener controls (`aria-controls`). */
   id: string;
   /** The panel's accessible name, or the id of its title. */
   label?: string;
   labelledBy?: string;
-  /** What the edge toggle names: "Hide filters" and "Show filters" for `filters`. */
+  /** What the edge tab closes: "Close filters" for `filters`. */
   name: string;
   /** `complementary` for a workspace's inspector. */
   role?: "region" | "complementary";
@@ -44,8 +44,6 @@ export interface SidePanelProps {
   dockedMinWidth: number;
   /** False where the page has no side panel at all (a phone): just the page. */
   enabled?: boolean;
-  /** False hides the edge toggle (the panel does not apply to the page's current view). */
-  toggle?: boolean;
   /**
    * The container has a height of its own and the panel fills it (a workspace). Without it the panel is
    * sticky at the top of the box that scrolls the page, as tall as that box.
@@ -132,20 +130,22 @@ export function useRememberedOpen(storageKey: string, defaultOpen = true): [bool
 
 /**
  * The side panel of every page that has one (a workspace's inspector, the
- * Jobs filters): a `SIDE_PANEL_WIDTH` column on the left of the page, with a
- * round edge toggle (`EdgeToggle`) that hides and shows it.
+ * Jobs filters): a `SIDE_PANEL_WIDTH` column on the left of the page. It opens
+ * from its own button (the page's Filters, a workspace's Panel), and while it
+ * is open a slim edge tab (`EdgeToggle`) on its right edge closes it.
  *
  * - Docked, when the container is at least `dockedMinWidth` wide: a column
  *   beside the page, which narrows to make room.
  * - Floating, when it is narrower: over the page's left side, with a
  *   shadow. It never drops below the page.
- * - Hidden: the toggle stays at the page's left edge, pointing right, to
- *   bring it back.
+ * - Closed: nothing is left at the page's edge.
  *
  * Opening and closing slide (the docked panel also widens its column), and
  * reduced motion turns that off. The panel comes before the page in the DOM,
- * so Tab reaches it without going through the page. Focus inside a closing
- * panel goes back to the control that opened it, or to the toggle.
+ * so Tab reaches it without going through the page. A panel that opens
+ * floating takes focus (unless something inside already did), and focus
+ * inside a closing panel, or on the edge tab, goes back to the control that
+ * opened it.
  */
 export default function SidePanel({
   children,
@@ -159,7 +159,6 @@ export default function SidePanel({
   role = "region",
   dockedMinWidth,
   enabled = true,
-  toggle = true,
   fill = false,
   floatingTop = 0,
   closeOnEscape = false,
@@ -187,7 +186,7 @@ export default function SidePanel({
   /** The first layout is done: from here on, changes of width and position move. */
   const [settled, setSettled] = useState(false);
   const [frame, setFrame] = useState<StickyFrame>({ top: 0 });
-  /** Where the edge toggle sits in the frame: the middle of the window, as the nav's toggle does. */
+  /** Where the edge tab sits in the frame: the middle of the window. */
   const [toggleTop, setToggleTop] = useState<number | null>(null);
   const onExitedRef = useRef(onExited);
   onExitedRef.current = onExited;
@@ -200,14 +199,17 @@ export default function SidePanel({
     if (side) {
       setPresent(true);
       openerRef.current = document.querySelector<HTMLElement>(`[aria-controls="${id}"]:not([data-edge-toggle])`);
+      // Opened floating by its button (not there from the first render): the panel takes focus, unless its content did.
+      const panelElement = panelRef.current;
+      if (settled && !docked && panelElement && !panelElement.contains(document.activeElement)) {
+        panelElement.focus({ preventScroll: true });
+      }
       return;
     }
     setShown(false);
     if (!present) return;
-    // Focus inside the closing panel goes back to the control that opened it, or to the toggle.
-    if (panelRef.current?.contains(document.activeElement)) {
-      (openerRef.current ?? rowRef.current?.querySelector<HTMLElement>("[data-edge-toggle]"))?.focus();
-    }
+    // Focus inside the closing panel goes back to the control that opened it.
+    if (panelRef.current?.contains(document.activeElement)) openerRef.current?.focus();
     const timer = setTimeout(() => {
       setPresent(false);
       onExitedRef.current?.();
@@ -295,7 +297,7 @@ export default function SidePanel({
             }}
           >
             {mounted && (
-              // The slot clips the panel's slide, not the toggle on its edge.
+              // The slot clips the panel's slide, not the tab on its edge.
               <Box
                 sx={{ position: "absolute", inset: 0, top: docked ? 0 : floatingTop, overflowX: "clip" }}
               >
@@ -303,6 +305,7 @@ export default function SidePanel({
                   ref={panelRef}
                   id={id}
                   role={role}
+                  tabIndex={-1}
                   aria-label={label}
                   aria-labelledby={labelledBy}
                   onKeyDown={
@@ -315,6 +318,7 @@ export default function SidePanel({
                   }
                   sx={{
                     pointerEvents: "auto",
+                    outline: "none",
                     width: SIDE_PANEL_WIDTH,
                     height: "100%",
                     display: "flex",
@@ -334,21 +338,30 @@ export default function SidePanel({
                 </Box>
               </Box>
             )}
-            {toggle && (
-              <EdgeToggle
-                label={`${side ? "Hide" : "Show"} ${name}`}
-                points={side ? "left" : "right"}
-                expanded={side}
-                controls={mounted ? id : undefined}
-                onClick={() => onOpenChange(!side)}
-                // On the panel's right edge; hidden, inside the page's left edge, clear of the nav's own toggle.
-                sx={[
-                  side
-                    ? { right: docked ? 0 : SHADOW_ROOM, transform: "translate(50%, -50%)" }
-                    : { left: theme.spacing(2.5), transform: "translateY(-50%)" },
-                  toggleTop !== null && { top: toggleTop },
-                ]}
-              />
+            {side && (
+              // On the panel's right edge, outside its border and scrollbar: it follows the docked column as it
+              // widens and slides in with the floating panel.
+              <Box
+                sx={{
+                  position: "absolute",
+                  top: toggleTop ?? "50%",
+                  left: docked ? "100%" : SIDE_PANEL_WIDTH,
+                  transform: docked || shown ? "none" : `translateX(-${slot}px)`,
+                  transition: motion(["transform"]),
+                  [REDUCED_MOTION]: { transition: "none" },
+                }}
+              >
+                <EdgeToggle
+                  label={`Close ${name}`}
+                  controls={id}
+                  onClick={() => {
+                    onOpenChange(false);
+                    // The tab goes with the panel: focus goes back to the control that opened it.
+                    openerRef.current?.focus();
+                  }}
+                  sx={{ top: 0, left: 0, transform: "translateY(-50%)" }}
+                />
+              </Box>
             )}
           </Box>
         </Box>
