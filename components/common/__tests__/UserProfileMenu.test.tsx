@@ -81,6 +81,38 @@ describe("UserProfileMenu", () => {
     expect(other).toHaveAttribute("aria-checked", "true");
   });
 
+  it("keeps a closed group's themes out of focus, the accessibility tree and the arrow keys", () => {
+    renderMenu();
+    fireEvent.click(screen.getByRole("button", { name: "Account: Maya Patel" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Theme/ }));
+    const menu = screen.getByRole("menu");
+
+    // Only the current theme's group (the dark one) is open: the other groups' themes are not announced.
+    const announced = within(menu).getAllByRole("menuitemradio");
+    expect(announced.length).toBeGreaterThan(0);
+    const closed = Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitemradio"][aria-hidden="true"]'));
+    expect(closed.length).toBeGreaterThan(0);
+    for (const item of closed) {
+      expect(announced).not.toContain(item);
+      expect(item).toHaveAttribute("aria-disabled", "true");
+      expect(item).toHaveAttribute("inert");
+    }
+
+    // ArrowDown from the last open theme of the dark group lands on the next heading, not on a hidden theme.
+    const lastOpen = announced[announced.length - 1];
+    lastOpen.focus();
+    fireEvent.keyDown(lastOpen, { key: "ArrowDown" });
+    const headings = within(menu).getAllByRole("menuitem", { expanded: false });
+    expect(headings).toContain(document.activeElement);
+
+    // Opening that group (the open one closes) announces its themes, and the arrow keys reach them.
+    fireEvent.click(document.activeElement as HTMLElement);
+    expect(document.activeElement).toHaveAttribute("aria-expanded", "true");
+    expect(within(menu).getAllByRole("menuitemradio")).not.toContain(lastOpen);
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "ArrowDown" });
+    expect(document.activeElement).toHaveAttribute("role", "menuitemradio");
+  });
+
   it("goes back to the account view with Back or Escape, and Escape there closes the menu", () => {
     renderMenu();
     fireEvent.click(screen.getByRole("button", { name: "Account: Maya Patel" }));

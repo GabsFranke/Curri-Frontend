@@ -15,6 +15,7 @@ import MenuItem from "@mui/material/MenuItem";
 import Skeleton from "@mui/material/Skeleton";
 import Typography from "@mui/material/Typography";
 import type { PopoverActions, PopoverOrigin } from "@mui/material/Popover";
+import { useTheme } from "@mui/material/styles";
 import type { SxProps, Theme } from "@mui/material/styles";
 import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalanceWalletOutlined";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
@@ -68,6 +69,7 @@ export default function UserProfileMenu({
 }: UserProfileMenuProps) {
   const { user, isLoading } = useUser();
   const router = useRouter();
+  const muiTheme = useTheme();
   const balanceCents = useBillingStore((state) => state.balanceCents);
   const fetchBalance = useBillingStore((state) => state.fetchBalance);
   const currentTheme = useUiStore((state) => state.theme);
@@ -87,10 +89,17 @@ export default function UserProfileMenu({
     if (open) fetchBalance();
   }, [open, fetchBalance]);
 
-  // The menu changes height between its views: keep it on screen.
+  // The menu changes height between its views and as a theme group slides open or shut: keep it on screen all along.
   useEffect(() => {
-    popover.current?.updatePosition();
-  }, [view, expanded]);
+    const end = performance.now() + muiTheme.tokens.motion.slow;
+    let frame = 0;
+    const follow = () => {
+      popover.current?.updatePosition();
+      if (performance.now() < end) frame = requestAnimationFrame(follow);
+    };
+    follow();
+    return () => cancelAnimationFrame(frame);
+  }, [view, expanded, muiTheme]);
 
   if (isLoading) {
     return <Skeleton variant="circular" width={32} height={32} sx={sx} />;

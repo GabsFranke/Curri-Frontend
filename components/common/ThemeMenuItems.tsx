@@ -54,8 +54,10 @@ function ColorPalette({ background, primary, tint }: { background: string; prima
   );
 }
 
+const ROW_HEIGHT = 36;
+
 const rowSx = (theme: Theme) => ({
-  minHeight: 36,
+  minHeight: ROW_HEIGHT,
   mx: 0.75,
   px: 1.25,
   gap: 1.25,
@@ -67,6 +69,12 @@ const rowSx = (theme: Theme) => ({
  * its themes), then each theme as a radio item with its swatch. Returned as a
  * keyed array, not a component, so a Menu sees every item as its own child
  * and the arrow keys reach them.
+ *
+ * Every theme stays mounted and slides itself open or shut (its own height and
+ * opacity), as a wrapper around a group would hide its items from the arrow
+ * keys. A closed theme is inert and aria-hidden (not focusable, not announced)
+ * and aria-disabled (the Menu skips it). It is not `disabled`, which would move
+ * the Menu's focus off a selected theme whose group closes.
  */
 export function themeMenuItems({
   currentTheme,
@@ -101,7 +109,6 @@ export function themeMenuItems({
         />
       </MenuItem>
     );
-    if (!isExpanded) return [heading];
     return [
       heading,
       ...getThemesByCategory(category.id).map((config) => {
@@ -111,9 +118,30 @@ export function themeMenuItems({
             key={`theme-${config.id}`}
             role="menuitemradio"
             aria-checked={selected}
+            aria-hidden={!isExpanded}
+            aria-disabled={!isExpanded}
+            inert={!isExpanded}
             selected={selected}
             onClick={() => onSelect(config.id)}
-            sx={(theme) => ({ ...rowSx(theme), pl: 2.5, typography: "body2", justifyContent: "space-between" })}
+            sx={(theme) => {
+              const { slow, easing } = theme.tokens.motion;
+              const height = isExpanded ? ROW_HEIGHT : 0;
+              return {
+                ...rowSx(theme),
+                pl: 2.5,
+                py: 0,
+                typography: "body2",
+                justifyContent: "space-between",
+                height,
+                minHeight: height,
+                overflow: "hidden",
+                transition: `height ${slow}ms ${easing}, min-height ${slow}ms ${easing}, opacity ${slow}ms ${easing}, background-color ${theme.tokens.motion.fast}ms`,
+                opacity: isExpanded ? 1 : 0,
+                // The content keeps its full row height, so the row's height clips it from the bottom instead of squeezing it.
+                "& > *": { alignSelf: "flex-start", display: "flex", alignItems: "center", height: ROW_HEIGHT, my: 0 },
+                "@media (prefers-reduced-motion: reduce)": { transition: "none" },
+              };
+            }}
           >
             <ListItemText primary={config.metadata.name} slotProps={{ primary: { variant: "body2", fontWeight: 500 } }} />
             <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
