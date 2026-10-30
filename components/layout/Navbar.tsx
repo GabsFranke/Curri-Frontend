@@ -107,7 +107,7 @@ export default function Navbar() {
               <Button variant="contained" href="/dashboard" sx={{ ...barButton, ...hideWhenNarrow }}>
                 Dashboard
               </Button>
-              <UserProfileMenu variant="compact" />
+              <UserProfileMenu />
             </>
           ) : (
             <>

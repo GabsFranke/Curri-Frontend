@@ -216,7 +216,7 @@ export default function DashboardTopBar({ compact = false }: { compact?: boolean
       {compact && (
         <>
           <ThemeSelector sx={{ minWidth: 32, minHeight: 32, width: 32, height: 32, p: 0.25 }} />
-          <UserProfileMenu variant="icon" />
+          <UserProfileMenu />
         </>
       )}
     </Box>

@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
 import Divider from "@mui/material/Divider";
-import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import type { SvgIconComponent } from "@mui/icons-material";
@@ -20,8 +19,8 @@ import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
 import DashboardOutlinedIcon from "@mui/icons-material/DashboardOutlined";
 import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalanceWalletOutlined";
 import TuneIcon from "@mui/icons-material/Tune";
-import KeyboardDoubleArrowLeftIcon from "@mui/icons-material/KeyboardDoubleArrowLeft";
-import KeyboardDoubleArrowRightIcon from "@mui/icons-material/KeyboardDoubleArrowRight";
+import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 
 import ThemeSelector from "@/components/common/ThemeSelector";
 import UserProfileMenu from "@/components/common/UserProfileMenu";
@@ -159,31 +158,50 @@ function CreditBalance({ collapsed }: { collapsed: boolean }) {
 /** Id of the nav, which its toggle controls. */
 const NAV_ID = "dashboard-nav";
 
-/** Collapses the nav to its icons, or expands it to its labels. */
+/** Collapses the nav to its icons, or expands it to its labels: a round tab on its right edge, halfway down. */
 function NavToggle({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const label = collapsed ? "Expand sidebar" : "Collapse sidebar";
-  const Icon = collapsed ? KeyboardDoubleArrowRightIcon : KeyboardDoubleArrowLeftIcon;
+  const Icon = collapsed ? ChevronRightIcon : ChevronLeftIcon;
   return (
     <Tooltip title={label} placement="right" describeChild>
-      <IconButton
-        size="small"
+      <ButtonBase
         aria-label={label}
         aria-expanded={!collapsed}
         aria-controls={NAV_ID}
         onClick={onToggle}
-        sx={{ flexShrink: 0, color: "text.secondary", "&:hover": { color: "text.primary" } }}
+        sx={(theme) => ({
+          position: "absolute",
+          top: "50%",
+          right: 0,
+          transform: "translate(50%, -50%)",
+          zIndex: theme.zIndex.appBar,
+          width: 24,
+          height: 24,
+          borderRadius: "50%",
+          border: 1,
+          borderColor: "divider",
+          bgcolor: "background.paper",
+          color: "text.secondary",
+          // The chevron takes the text size.
+          typography: "body1",
+          boxShadow: theme.tokens.shadow.sm,
+          transition: `color ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}, border-color ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
+          "&:hover": { color: "text.primary", borderColor: "text.secondary" },
+          "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
+        })}
       >
-        <Icon fontSize="small" />
-      </IconButton>
+        <Icon fontSize="inherit" />
+      </ButtonBase>
     </Tooltip>
   );
 }
 
 /**
- * The dashboard's main nav: logo, the toggle, New CV, the sections,
- * Templates, and a footer with the credit, Billing, Settings and the theme.
- * With `collapsed` it shows icons only, each named by a tooltip; the toggle
- * (`onToggle`) switches between the two, and only the user does.
+ * The dashboard's main nav: logo, New CV, the sections, Templates, and a
+ * footer with the credit, the account menu (Settings, Billing, Log out) and
+ * the theme. With `collapsed` it shows icons only, each named by a tooltip;
+ * the toggle on its edge (`onToggle`) switches between the two, and only the
+ * user does.
  */
 export default function DashboardNav({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const pathname = usePathname() ?? "";
@@ -194,39 +212,30 @@ export default function DashboardNav({ collapsed, onToggle }: { collapsed: boole
   );
 
   return (
-    <Box
-      component="nav"
-      id={NAV_ID}
-      aria-label="Main"
-      className="dashboard-sidebar"
-      sx={(theme) => ({
-        width: collapsed ? NAV_COLLAPSED_WIDTH : NAV_WIDTH,
-        flexShrink: 0,
-        height: "100%",
-        display: "flex",
-        flexDirection: "column",
-        gap: 0.5,
-        px: 1.25,
-        pt: 1.75,
-        pb: 1.5,
-        borderRight: 1,
-        borderColor: "divider",
-        bgcolor: "background.default",
-        overflowX: "hidden",
-        overflowY: "auto",
-        transition: `width ${theme.tokens.motion.slow}ms ${theme.tokens.motion.easing}`,
-      })}
-    >
-      {/* The logo, with the toggle on its right; in the rail the toggle goes under it. */}
+    // The toggle sits on the nav's edge, outside its scrolling box.
+    <Box sx={{ position: "relative", flexShrink: 0, height: "100%" }}>
       <Box
-        sx={{
+        component="nav"
+        id={NAV_ID}
+        aria-label="Main"
+        className="dashboard-sidebar"
+        sx={(theme) => ({
+          width: collapsed ? NAV_COLLAPSED_WIDTH : NAV_WIDTH,
+          flexShrink: 0,
+          height: "100%",
           display: "flex",
-          flexDirection: collapsed ? "column" : "row",
-          alignItems: "center",
-          gap: collapsed ? 1 : 0.5,
-          pt: 0.5,
+          flexDirection: "column",
+          gap: 0.5,
+          px: 1.25,
+          pt: 1.75,
           pb: 1.5,
-        }}
+          borderRight: 1,
+          borderColor: "divider",
+          bgcolor: "background.default",
+          overflowX: "hidden",
+          overflowY: "auto",
+          transition: `width ${theme.tokens.motion.slow}ms ${theme.tokens.motion.easing}`,
+        })}
       >
         <Box
           component={Link}
@@ -235,10 +244,11 @@ export default function DashboardNav({ collapsed, onToggle }: { collapsed: boole
           sx={{
             display: "flex",
             alignItems: "center",
+            justifyContent: collapsed ? "center" : "flex-start",
             gap: 1.25,
-            flex: collapsed ? "none" : 1,
-            minWidth: 0,
             px: collapsed ? 0 : 1,
+            pt: 0.5,
+            pb: 1.5,
             color: "text.primary",
             textDecoration: "none",
           }}
@@ -250,55 +260,55 @@ export default function DashboardNav({ collapsed, onToggle }: { collapsed: boole
             </Typography>
           )}
         </Box>
-        <NavToggle collapsed={collapsed} onToggle={onToggle} />
-      </Box>
 
-      <NavTooltip title="New CV" show={collapsed}>
-        <ButtonBase
-          component={Link}
-          href={NEW_CV_PATH}
-          sx={(theme) => ({
-            ...rowSx(theme, collapsed),
-            mt: 0.25,
-            mb: 1.25,
-            height: 36,
-            border: 1,
-            borderColor: "primary.line",
-            bgcolor: "primary.soft",
-            color: "primary.text",
-            "&:hover": { bgcolor: alpha(theme.palette.primary.main, 0.22) },
-          })}
-        >
-          <AddIcon fontSize="small" />
-          <Typography variant="body2" component="span" sx={collapsed ? visuallyHidden : { fontWeight: 600 }}>
-            New CV
-          </Typography>
-        </ButtonBase>
-      </NavTooltip>
+        <NavTooltip title="New CV" show={collapsed}>
+          <ButtonBase
+            component={Link}
+            href={NEW_CV_PATH}
+            sx={(theme) => ({
+              ...rowSx(theme, collapsed),
+              mt: 0.25,
+              mb: 1.25,
+              height: 36,
+              border: 1,
+              borderColor: "primary.line",
+              bgcolor: "primary.soft",
+              color: "primary.text",
+              "&:hover": { bgcolor: alpha(theme.palette.primary.main, 0.22) },
+            })}
+          >
+            <AddIcon fontSize="small" />
+            <Typography variant="body2" component="span" sx={collapsed ? visuallyHidden : { fontWeight: 600 }}>
+              New CV
+            </Typography>
+          </ButtonBase>
+        </NavTooltip>
 
-      {MAIN_SECTIONS.map(item)}
-      <Divider sx={{ my: 1, mx: 0.75 }} />
-      {item("templates")}
+        {MAIN_SECTIONS.map(item)}
+        <Divider sx={{ my: 1, mx: 0.75 }} />
+        {item("templates")}
 
-      <Box sx={{ mt: "auto", pt: 1, display: "flex", flexDirection: "column", gap: 0.5 }}>
-        <CreditBalance collapsed={collapsed} />
-        {item("billing")}
-        {item("settings")}
-        <Box
-          sx={{
-            display: "flex",
-            flexDirection: collapsed ? "column" : "row",
-            alignItems: "center",
-            justifyContent: collapsed ? "center" : "space-between",
-            gap: 1,
-            pt: 0.5,
-            px: collapsed ? 0 : 0.5,
-          }}
-        >
-          <ThemeSelector sx={{ minWidth: 36, minHeight: 36 }} />
-          <UserProfileMenu variant="compact" />
+        <Box sx={{ mt: "auto", pt: 1, display: "flex", flexDirection: "column", gap: 0.5 }}>
+          <CreditBalance collapsed={collapsed} />
+          {/* The account (Settings, Billing, Log out) on the left, the theme on its right; stacked in the rail. */}
+          <Box
+            sx={{
+              display: "flex",
+              flexDirection: collapsed ? "column" : "row",
+              alignItems: "center",
+              gap: collapsed ? 1 : 0.5,
+            }}
+          >
+            {collapsed ? (
+              <UserProfileMenu variant="avatar" menuPlacement="right" />
+            ) : (
+              <UserProfileMenu variant="row" menuPlacement="up" sx={{ flex: 1 }} />
+            )}
+            <ThemeSelector sx={{ minWidth: 36, minHeight: 36 }} />
+          </Box>
         </Box>
       </Box>
+      <NavToggle collapsed={collapsed} onToggle={onToggle} />
     </Box>
   );
 }

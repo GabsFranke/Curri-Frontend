@@ -147,7 +147,7 @@ describe("Navbar: signed in", () => {
     render(app());
 
     expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("href", "/dashboard");
-    expect(document.querySelector('[aria-haspopup="true"]')).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Account: Ada" })).toHaveAttribute("aria-haspopup", "menu");
     expect(screen.queryByRole("link", { name: "Log in" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Start free" })).not.toBeInTheDocument();
   });

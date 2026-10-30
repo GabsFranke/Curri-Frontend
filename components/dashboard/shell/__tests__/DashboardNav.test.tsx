@@ -10,8 +10,8 @@ jest.mock("next/navigation", () => ({ usePathname: () => mockPathname }));
 jest.mock("@/components/common/ThemeSelector", () => function ThemeSelector() {
   return <button type="button">Theme</button>;
 });
-jest.mock("@/components/common/UserProfileMenu", () => function UserProfileMenu() {
-  return <button type="button">Account</button>;
+jest.mock("@/components/common/UserProfileMenu", () => function UserProfileMenu({ variant }: { variant?: string }) {
+  return <button type="button">{`Account ${variant}`}</button>;
 });
 
 const theme = createAppTheme();
@@ -30,7 +30,7 @@ beforeEach(() => {
 });
 
 describe("DashboardNav", () => {
-  it("links every section, in order, with Templates after the divider", () => {
+  it("links every section, in order, with Templates after the divider, and leaves Billing and Settings to the account menu", () => {
     renderNav();
     const nav = screen.getByRole("navigation", { name: "Main" });
     const links = within(nav)
@@ -46,8 +46,6 @@ describe("DashboardNav", () => {
       ["Profile", "/dashboard/profile"],
       ["Templates", "/dashboard/cv-templates"],
       ["Top up", "/dashboard/billing"],
-      ["Billing", "/dashboard/billing"],
-      ["Settings", "/dashboard/settings"],
     ]);
     expect(within(nav).getByRole("separator")).toBeInTheDocument();
   });
@@ -74,19 +72,31 @@ describe("DashboardNav", () => {
     expect(screen.getByRole("link", { name: "New CV" })).toHaveAttribute("href", "/dashboard/my-cvs/new");
   });
 
-  it("keeps the theme selector", () => {
+  it("keeps the theme selector, after the account row", () => {
     renderNav();
+    const account = screen.getByRole("button", { name: "Account row" });
+    const theme = screen.getByRole("button", { name: "Theme" });
 
-    expect(screen.getByRole("button", { name: "Theme" })).toBeInTheDocument();
+    expect(account.compareDocumentPosition(theme) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("puts the toggle outside the nav, which it controls", () => {
+    renderNav();
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    const toggle = screen.getByRole("button", { name: "Collapse sidebar" });
+
+    expect(nav).not.toContainElement(toggle);
+    expect(toggle).toHaveAttribute("aria-controls", nav.id);
   });
 
   describe("collapsed", () => {
     it("keeps every item named and drops the visible extras", () => {
       renderNav(true);
 
-      for (const name of ["Jobs", "CVs", "Applications", "Profile", "Templates", "Billing", "Settings"]) {
+      for (const name of ["Jobs", "CVs", "Applications", "Profile", "Templates"]) {
         expect(screen.getByRole("link", { name })).toBeInTheDocument();
       }
+      expect(screen.getByRole("button", { name: "Account avatar" })).toBeInTheDocument();
       expect(screen.getByRole("link", { name: "New CV" })).toBeInTheDocument();
       expect(screen.queryByRole("link", { name: "Top up" })).not.toBeInTheDocument();
       expect(screen.getByTestId("nav-credit")).toHaveTextContent("$4.82");
