@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import { PublicSection, SectionHead } from "@/components/public";
-import BoardWidget from "./widgets/BoardWidget";
 import DiffWidget from "./widgets/DiffWidget";
+import FlowWidget from "./widgets/FlowWidget";
 import ImportWidget from "./widgets/ImportWidget";
 
 const STEPS: { widget: ReactNode; title: string; text: string }[] = [
@@ -18,9 +18,9 @@ const STEPS: { widget: ReactNode; title: string; text: string }[] = [
     text: "Curri rewrites the wording and the order for each job, using the facts in your profile.",
   },
   {
-    widget: <BoardWidget />,
+    widget: <FlowWidget />,
     title: "Track what you sent",
-    text: "Every application on one board, with a flag when one is waiting on a follow-up.",
+    text: "Every application in one place, and a chart of where they went: no reply yet, interviews or offers.",
   },
 ];
 

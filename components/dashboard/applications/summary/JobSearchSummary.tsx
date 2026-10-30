@@ -15,14 +15,20 @@ import {
   Typography,
 } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
-import type { Theme } from "@mui/material/styles";
 import { ExpandMore as ExpandMoreIcon } from "@mui/icons-material";
 import type { Application } from "@/lib/api/applications";
 import { panelSx } from "../attention/NeedsAttentionCard";
 import {
+  FLOW_DIM_OPACITY,
+  FLOW_LABEL_FONT_SIZE,
+  FLOW_LINK_OPACITY,
+  FLOW_NODE_WIDTH,
+  flowToneColor,
+} from "./flowStyle";
+import {
   buildJobSearchFlow,
+  flowPath,
   type FlowNodeId,
-  type FlowTone,
   type JobSearchFlowNode,
 } from "./jobSearchFlow";
 import {
@@ -40,13 +46,6 @@ export const SUMMARY_CHART_MIN_HEIGHT = 140;
 /** localStorage key of the collapsed summary, per viewer ("1" when collapsed). */
 export const SUMMARY_COLLAPSED_KEY = "curri_applications_summary_collapsed";
 
-/** Width of a node's bar. */
-const NODE_WIDTH = 8;
-/** Link washes: at rest, on the hovered or selected path, and off it. */
-const LINK_OPACITY = { rest: 0.38, strong: 0.62, dim: 0.1 } as const;
-/** Opacity of the bars and of the labels off the hovered or selected path (labels stay readable). */
-const DIM_OPACITY = { bar: 0.3, label: 0.5 } as const;
-const LABEL_FONT_SIZE = 12;
 /** The smallest hit area of a node, around its bar. */
 const MIN_HIT = 24;
 
@@ -64,14 +63,6 @@ export interface JobSearchSummaryProps {
   /** The line shown instead of the chart when there are no applications. */
   emptyMessage?: string;
 }
-
-/**
- * A node's solid colour from the palette roles: the status colour's text
- * shade, which reads at 4.5:1 on the card in every theme (so the bar keeps
- * well over 3:1); muted text for an outcome without a status colour.
- */
-const toneColor = (theme: Theme, tone: FlowTone): string =>
-  tone === "default" ? theme.palette.text.secondary : theme.palette[tone].text;
 
 const applicationCount = (count: number) => `${count.toLocaleString("en-US")} ${count === 1 ? "application" : "applications"}`;
 
@@ -222,7 +213,7 @@ export default function JobSearchSummary({
     return childrenOf(null).flatMap(walk);
   }, [flow]);
   const layout = useMemo(
-    () => (width > 0 ? layoutJobSearchFlow(flow, { width, height: SUMMARY_CHART_HEIGHT, nodeWidth: NODE_WIDTH }) : null),
+    () => (width > 0 ? layoutJobSearchFlow(flow, { width, height: SUMMARY_CHART_HEIGHT, nodeWidth: FLOW_NODE_WIDTH }) : null),
     [flow, width]
   );
   // Too narrow for the chart's labels: the table instead.
@@ -233,17 +224,7 @@ export default function JobSearchSummary({
 
   // The path through the active node: its ancestors, itself and everything that flows on from it.
   const activeId = hoveredId ?? focusedId ?? selectedNodeId;
-  const onPath = useMemo(() => {
-    const active = activeId ? facts.get(activeId)?.node : undefined;
-    if (!active) return null;
-    const ids = new Set<FlowNodeId>();
-    for (let id: FlowNodeId | null = active.id; id; id = facts.get(id)?.node.parentId ?? null) ids.add(id);
-    // The flow is in column order: a node's parent is on the path before the node is looked at.
-    for (const node of flow) {
-      if (node.column > active.column && node.parentId && ids.has(node.parentId)) ids.add(node.id);
-    }
-    return ids;
-  }, [activeId, facts, flow]);
+  const onPath = useMemo(() => flowPath(flow, activeId), [activeId, flow]);
 
   const select = (id: FlowNodeId) => {
     const isRoot = facts.get(id)?.node.parentId === null;
@@ -257,8 +238,8 @@ export default function JobSearchSummary({
   const renderLink = (link: FlowLinkLayout) => {
     const target = facts.get(link.target);
     if (!target) return null;
-    const color = toneColor(theme, target.node.tone);
-    const strength = !onPath ? LINK_OPACITY.rest : onPath.has(link.target) ? LINK_OPACITY.strong : LINK_OPACITY.dim;
+    const color = flowToneColor(theme, target.node.tone);
+    const strength = !onPath ? FLOW_LINK_OPACITY.rest : onPath.has(link.target) ? FLOW_LINK_OPACITY.strong : FLOW_LINK_OPACITY.dim;
     return (
       <Tooltip
         key={`${link.source}-${link.target}`}
@@ -283,7 +264,7 @@ export default function JobSearchSummary({
   const renderNode = ({ node, x0, x1, y0, y1, labelX, labelY, showLabel }: FlowNodeLayout) => {
     const nodeFact = facts.get(node.id);
     if (!nodeFact) return null;
-    const color = toneColor(theme, node.tone);
+    const color = flowToneColor(theme, node.tone);
     const isRoot = node.parentId === null;
     const selected = selectedNodeId === node.id && !isRoot;
     const dimmed = Boolean(onPath && !onPath.has(node.id));
@@ -343,16 +324,16 @@ export default function JobSearchSummary({
             height={y1 - y0}
             rx={2}
             fill={color}
-            opacity={dimmed ? DIM_OPACITY.bar : 1}
+            opacity={dimmed ? FLOW_DIM_OPACITY.bar : 1}
           />
           {showLabel && (
             <text
               className="flow-node-label"
-              opacity={dimmed ? DIM_OPACITY.label : 1}
+              opacity={dimmed ? FLOW_DIM_OPACITY.label : 1}
               x={labelX}
               y={labelY}
               dominantBaseline="central"
-              fontSize={LABEL_FONT_SIZE}
+              fontSize={FLOW_LABEL_FONT_SIZE}
               stroke={surface}
               strokeWidth={4}
               strokeLinejoin="round"
@@ -410,7 +391,7 @@ export default function JobSearchSummary({
                 <Box
                   component="span"
                   aria-hidden
-                  sx={{ width: 10, height: 10, borderRadius: 0.5, flexShrink: 0, bgcolor: toneColor(theme, node.tone) }}
+                  sx={{ width: 10, height: 10, borderRadius: 0.5, flexShrink: 0, bgcolor: flowToneColor(theme, node.tone) }}
                 />
                 {node.fullLabel}
               </Box>

@@ -2,8 +2,8 @@ import React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
-import BoardWidget from "../widgets/BoardWidget";
 import DiffWidget from "../widgets/DiffWidget";
+import FlowWidget from "../widgets/FlowWidget";
 import ImportWidget from "../widgets/ImportWidget";
 
 const renderThemed = (ui: React.ReactElement) => render(<ThemeProvider theme={createAppTheme("dark")}>{ui}</ThemeProvider>);
@@ -87,11 +87,30 @@ describe("step widgets", () => {
     });
   });
 
-  it("shows the board's columns with their counts", () => {
-    const { container } = renderThemed(<BoardWidget />);
+  it("shows the sample job search flow with every label and count on the first paint", () => {
+    const { container } = renderThemed(<FlowWidget />);
 
-    expect(container).toHaveTextContent("Applied2");
-    expect(container).toHaveTextContent("Interview1");
-    expect(container).toHaveTextContent("Offer0");
+    expect(container).toHaveTextContent("19 applications");
+    for (const label of ["Applications19", "No reply yet9", "Interviews5", "Rejected4", "Withdrawn1", "Interviewing3", "Rejected2"]) {
+      expect(container).toHaveTextContent(label);
+    }
+    expect(container.querySelector("[data-dimmed]")).toBeNull();
+  });
+
+  it("highlights a node's path while it is hovered", () => {
+    const { container, getByTestId } = renderThemed(<FlowWidget />);
+
+    fireEvent.mouseEnter(getByTestId("flow-node-interviewing"));
+
+    expect(container).toHaveTextContent("Interviewing: 3 of 19");
+    for (const id of ["applications", "interviews", "interviewing"]) {
+      expect(getByTestId(`flow-node-${id}`)).not.toHaveAttribute("data-dimmed");
+    }
+    for (const id of ["no-reply", "rejected-applied", "rejected-interview"]) {
+      expect(getByTestId(`flow-node-${id}`)).toHaveAttribute("data-dimmed", "true");
+    }
+
+    fireEvent.mouseLeave(getByTestId("flow-node-interviewing"));
+    expect(container).toHaveTextContent("19 applications");
   });
 });

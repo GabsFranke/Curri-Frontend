@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import Box from "@mui/material/Box";
 import { useTheme, type Theme } from "@mui/material/styles";
-import { REDUCED_MOTION, animate, createLoop, ignoreStop, pop, usePrefersReducedMotion, watchVisibility } from "../motion";
-import { strongLine, widgetFrameSx } from "./frame";
+import { REDUCED_MOTION, animate, createLoop, ignoreStop, pop, usePrefersReducedMotion, watchVisibility } from "../../motion";
+import { strongLine, widgetFrameSx } from "../frame";
 
 type CardKey = "bloom" | "ledger" | "open";
 type Column = "applied" | "interview";
