@@ -496,14 +496,10 @@ describe("JobCard", () => {
       expect(screen.queryByText("Hidden")).not.toBeInTheDocument();
     });
 
-    it("shows a May be closed chip whose tooltip gives the posted and last returned dates", async () => {
+    it("shows a May be closed chip whose tooltip gives the posted date", async () => {
       const staleJob = { ...job, postedDate: "2026-08-01T12:00:00.000Z" };
-      render(
-        <JobCard job={staleJob} stale providerLastSeenAt="2026-09-20T12:00:00.000Z" now={NOW} />
-      );
-      const tooltip =
-        "This job may no longer accept applications. Posted Aug 1, 2026. " +
-        "Last returned by a job source on Sep 20, 2026.";
+      render(<JobCard job={staleJob} stale now={NOW} />);
+      const tooltip = "This job may no longer accept applications. Posted Aug 1, 2026.";
 
       const chip = screen.getByText("May be closed").closest(".MuiChip-root") as HTMLElement;
       expect(chip).toHaveAttribute("title", tooltip);

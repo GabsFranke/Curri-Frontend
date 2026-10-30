@@ -40,7 +40,6 @@ const makeItem = (postingId: string): FeedItem => ({
   },
   isNew: false,
   isStale: false,
-  providerLastSeenAt: FOUND_AT,
   match: null,
   scoreOutdated: false,
   outdatedReason: null,

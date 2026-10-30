@@ -146,7 +146,6 @@ const makeItem = (overrides: Partial<FeedItem> = {}, state: Partial<JobState> = 
   },
   isNew: false,
   isStale: false,
-  providerLastSeenAt: FOUND_AT,
   match: null,
   scoreOutdated: false,
   outdatedReason: null,

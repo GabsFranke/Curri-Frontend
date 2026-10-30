@@ -217,7 +217,6 @@ export default function JobsResults({
         isNew={item.isNew}
         seen={item.state.seenAt !== null}
         stale={item.isStale}
-        providerLastSeenAt={item.providerLastSeenAt}
         scoreOutdated={notice === "outdated"}
         updating={notice === "updating"}
         outdatedReason={item.outdatedReason}

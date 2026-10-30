@@ -89,7 +89,6 @@ const makeItem = (
   state: makeState(overrides.state),
   isNew: false,
   isStale: false,
-  providerLastSeenAt: FOUND_AT,
   match: overrides.match ?? null,
   scoreOutdated: false,
   outdatedReason: null,

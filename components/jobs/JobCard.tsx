@@ -34,10 +34,8 @@ export interface JobCardProps {
   seen?: boolean;
   /** Kept for API compatibility: the card shows no "New" chip. */
   isNew?: boolean;
-  /** Shows a "May be closed" chip whose tooltip gives the posted date and `providerLastSeenAt`. */
+  /** Shows a "May be closed" chip whose tooltip gives the posted date. */
   stale?: boolean;
-  /** When a provider last returned the posting (`FeedItem.providerLastSeenAt`), for the stale tooltip. */
-  providerLastSeenAt?: string;
   /** The user pasted the full description: no "Short description" note. */
   hasCustomDescription?: boolean;
   /**
@@ -144,7 +142,6 @@ export default function JobCard({
   actions,
   seen = false,
   stale = false,
-  providerLastSeenAt,
   scoreOutdated = false,
   updating = false,
   outdatedReason = null,
@@ -255,7 +252,6 @@ export default function JobCard({
             {stale && (
               <StaleBadge
                 postedDate={job.postedDate}
-                providerLastSeenAt={providerLastSeenAt}
                 expiresAt={job.expiresAt}
                 sx={stretchedOverlayExemptSx}
               />

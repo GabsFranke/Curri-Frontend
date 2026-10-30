@@ -57,7 +57,6 @@ const cardItem = (overrides: Partial<FeedItem["job"]> = {}, postingId = POSTING)
   state: state(),
   isNew: false,
   isStale: false,
-  providerLastSeenAt: FOUND_AT,
   match: null,
   scoreOutdated: false,
   outdatedReason: null,

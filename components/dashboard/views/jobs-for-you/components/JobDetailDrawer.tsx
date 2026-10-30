@@ -440,7 +440,7 @@ function DetailContent({
         chips={
           <>
             {item.isStale && (
-              <StaleBadge postedDate={job.postedDate} providerLastSeenAt={item.providerLastSeenAt} expiresAt={job.expiresAt} />
+              <StaleBadge postedDate={job.postedDate} expiresAt={job.expiresAt} />
             )}
             <JobStateChips state={item.state} />
           </>

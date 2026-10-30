@@ -99,7 +99,6 @@ const makeItem = (postingId: string, index: number, company: string, job: Partia
   },
   isNew: false,
   isStale: false,
-  providerLastSeenAt: "2026-10-07T00:00:00.000Z",
   match: null,
   scoreOutdated: false,
   outdatedReason: null,

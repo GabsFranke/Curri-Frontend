@@ -316,7 +316,6 @@ export interface FeedItem {
   state: JobState;
   isNew: boolean;                // D11: entered the feed with the latest completed/partial run, not seen, not hidden, not applied
   isStale: boolean;              // D12 "May be closed"
-  providerLastSeenAt: string;    // job_postings.last_seen_at
   match: JobMatchScore | null;
   scoreOutdated: boolean;        // D13; always false when match is null
   outdatedReason: ScoreOutdatedReason | null;   // null when the score is not outdated

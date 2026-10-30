@@ -112,25 +112,19 @@ describe("SalaryDisplay", () => {
 });
 
 describe("StaleBadge", () => {
-  it("describes the posted date and when a job source last returned it", () => {
-    render(
-      <StaleBadge
-        postedDate="2026-08-01T12:00:00.000Z"
-        providerLastSeenAt="2026-09-20T12:00:00.000Z"
-      />
-    );
+  it("describes the posted date", () => {
+    render(<StaleBadge postedDate="2026-08-01T12:00:00.000Z" />);
 
     const chip = chipOf("May be closed");
     expect(chip).toHaveAttribute(
       "title",
-      "This job may no longer accept applications. Posted Aug 1, 2026. " +
-        "Last returned by a job source on Sep 20, 2026."
+      "This job may no longer accept applications. Posted Aug 1, 2026."
     );
     expect(chip).toHaveAttribute("tabindex", "0");
     expect(chip?.querySelector("svg")).toBeInTheDocument();
   });
 
-  it("falls back when the posted date is unknown and the last sighting is missing", () => {
+  it("falls back when the posted date is unknown", () => {
     render(<StaleBadge postedDate="" />);
 
     expect(chipOf("May be closed")).toHaveAttribute(
@@ -156,8 +150,8 @@ describe("StaleBadge", () => {
     );
   });
 
-  it("ignores an unparseable last sighting", () => {
-    render(<StaleBadge postedDate="2026-08-01T12:00:00.000Z" providerLastSeenAt="not a date" />);
+  it("ignores an unparseable expiry date", () => {
+    render(<StaleBadge postedDate="2026-08-01T12:00:00.000Z" expiresAt="not a date" />);
 
     expect(chipOf("May be closed")).toHaveAttribute(
       "title",
