@@ -55,62 +55,71 @@ export default function WorkspaceLayout({ inspector, toolbar, children }: Worksp
     return () => observer.disconnect();
   }, [hasToolbar]);
 
+  const canvas = (
+    <Box sx={{ display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0, flex: 1 }}>
+      {toolbar && (
+        <Box
+          ref={toolbarRef}
+          role="toolbar"
+          aria-label="Canvas"
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 0.75,
+            flex: "none",
+            px: 1.75,
+            py: 1.125,
+            borderBottom: 1,
+            borderColor: "divider",
+          }}
+        >
+          {toolbar}
+        </Box>
+      )}
+      <Box
+        sx={{
+          flex: 1,
+          minHeight: 0,
+          overflow: "auto",
+          px: 2.25,
+          pt: 2.75,
+          pb: 5,
+          bgcolor: "background.default",
+          ...(phone && { overflow: "visible", overflowX: "auto", px: 0 }),
+        }}
+      >
+        {children}
+      </Box>
+    </Box>
+  );
+
   return (
     <Box sx={{ containerType: "inline-size", height: phone ? "auto" : "100%", minHeight: 0 }}>
-      <SidePanel
-        id={panelId}
-        name="inspector"
-        label="Inspector"
-        role="complementary"
-        open={open}
-        onOpenChange={setOpen}
-        dockedMinWidth={INSPECTOR_DOCKED_MIN_WIDTH}
-        enabled={!phone}
-        fill={!phone}
-        floatingTop={toolbarHeight}
-        panel={inspector}
-      >
-        <Box sx={{ display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0, flex: 1 }}>
-          {toolbar && (
-            <Box
-              ref={toolbarRef}
-              role="toolbar"
-              aria-label="Canvas"
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                flexWrap: "wrap",
-                gap: 0.75,
-                flex: "none",
-                px: 1.75,
-                py: 1.125,
-                borderBottom: 1,
-                borderColor: "divider",
-              }}
-            >
-              {toolbar}
-            </Box>
-          )}
-          <Box
-            sx={{
-              flex: 1,
-              minHeight: 0,
-              overflow: "auto",
-              px: 2.25,
-              pt: 2.75,
-              pb: 5,
-              bgcolor: "background.default",
-              ...(phone && { overflow: "visible", overflowX: "auto", px: 0 }),
-            }}
-          >
-            {children}
+      {phone ? (
+        // A grid, not a flex row: a stretched grid item has a height of its own, which the page's iframe needs
+        // to size itself (a block or flex wrapper of auto height leaves it at the browser's default 150px).
+        <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)" }}>
+          {canvas}
+          <Box component="aside" aria-label="Inspector" sx={{ borderTop: 1, borderColor: "divider" }}>
+            {inspector}
           </Box>
         </Box>
-      </SidePanel>
-      {phone && (
-        <Box component="aside" aria-label="Inspector" sx={{ borderTop: 1, borderColor: "divider" }}>
-          {inspector}
-        </Box>
+      ) : (
+        <SidePanel
+          id={panelId}
+          name="inspector"
+          label="Inspector"
+          role="complementary"
+          open={open}
+          onOpenChange={setOpen}
+          dockedMinWidth={INSPECTOR_DOCKED_MIN_WIDTH}
+          fill
+          floatingTop={toolbarHeight}
+          panel={inspector}
+        >
+          {canvas}
+        </SidePanel>
       )}
     </Box>
   );

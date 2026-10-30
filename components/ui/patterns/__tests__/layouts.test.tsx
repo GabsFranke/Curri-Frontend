@@ -125,6 +125,28 @@ describe("WorkspaceLayout", () => {
         window.matchMedia = original;
       }
     });
+
+    it("stacks the canvas and the inspector in a grid on a phone, so the page's iframe keeps a height", () => {
+      const original = window.matchMedia;
+      window.matchMedia = jest.fn().mockImplementation((query: string) => ({
+        matches: query.includes("max-width"),
+        media: query,
+        addListener: jest.fn(),
+        removeListener: jest.fn(),
+        addEventListener: jest.fn(),
+        removeEventListener: jest.fn(),
+      }));
+      try {
+        renderWorkspace();
+        // A stretched grid item has a definite height, which `height: 100%` inside the canvas resolves against; in a
+        // flex row of auto height the iframe fell back to the browser's 150px.
+        const stack = screen.getByRole("complementary", { name: "Inspector" }).parentElement;
+        expect(stack).toHaveStyle({ display: "grid" });
+        expect(stack).toContainElement(screen.getByRole("toolbar", { name: "Canvas" }).parentElement);
+      } finally {
+        window.matchMedia = original;
+      }
+    });
   });
 });
 
