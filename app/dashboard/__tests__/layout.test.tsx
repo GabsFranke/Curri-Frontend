@@ -45,6 +45,9 @@ jest.mock(
     }
 );
 jest.mock("@/components/auth/ConsentModal", () => () => null);
+// A workspace route starts an SWR fetch (the template's); it stays pending so no request is made
+// and nothing logs after the test ends.
+jest.mock("@/lib/swrFetchers", () => ({ swrFetcher: jest.fn(() => new Promise(() => {})) }));
 
 const theme = createAppTheme();
 /** A new element per render, so a rerender after a route change renders the shell again. */
