@@ -19,7 +19,6 @@ import type { SxProps, Theme } from "@mui/material/styles";
 import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalanceWalletOutlined";
 import LogoutIcon from "@mui/icons-material/Logout";
 import TuneIcon from "@mui/icons-material/Tune";
-import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
 import { SHELL_PATHS } from "@/components/dashboard/shell/shellRoutes";
 import { formatCredit } from "@/lib/formatters";
 import { useBillingStore } from "@/store/billingStore";
@@ -27,8 +26,6 @@ import { useBillingStore } from "@/store/billingStore";
 type MenuPlacement = "up" | "right" | "down";
 
 interface UserProfileMenuProps {
-  /** "row": the avatar, name and email, for the expanded sidebar; "avatar": the avatar alone. */
-  variant?: "row" | "avatar";
   /** Where the menu opens from its trigger: above it, on its right, or under it. */
   menuPlacement?: MenuPlacement;
   sx?: SxProps<Theme>;
@@ -54,11 +51,9 @@ const itemSx = (theme: Theme) => ({
 
 /**
  * The account menu: who is signed in, Settings, Billing (with the credit
- * balance) and Log out. Its trigger is the avatar, or a row with the
- * avatar, name and email (`variant="row"`). Signed out, it is a Login button.
+ * balance) and Log out. Its trigger is the avatar. Signed out, it is a Login button.
  */
 export default function UserProfileMenu({
-  variant = "avatar",
   menuPlacement = "down",
   sx,
   loginHref = "/auth/login?returnTo=/dashboard",
@@ -78,14 +73,7 @@ export default function UserProfileMenu({
   }, [open, fetchBalance]);
 
   if (isLoading) {
-    return variant === "row" ? (
-      <Box sx={[{ display: "flex", alignItems: "center", gap: 1.25, px: 0.75, py: 0.75 }, ...(Array.isArray(sx) ? sx : [sx])]}>
-        <Skeleton variant="circular" width={30} height={30} />
-        <Skeleton variant="text" width={110} />
-      </Box>
-    ) : (
-      <Skeleton variant="circular" width={32} height={32} sx={sx} />
-    );
+    return <Skeleton variant="circular" width={32} height={32} sx={sx} />;
   }
 
   if (!user) {
@@ -113,47 +101,20 @@ export default function UserProfileMenu({
       <ButtonBase
         id={triggerId}
         onClick={(event) => setAnchor(event.currentTarget)}
-        aria-label={variant === "row" ? undefined : `Account: ${name}`}
+        aria-label={`Account: ${name}`}
         aria-haspopup="menu"
         aria-controls={open ? menuId : undefined}
         aria-expanded={open}
         sx={[
           (theme: Theme) => ({
-            borderRadius: variant === "row" ? `${theme.tokens.radius.md}px` : "50%",
+            borderRadius: "50%",
             transition: `background-color ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
             "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
-            ...(variant === "row" && {
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "flex-start",
-              gap: 1.25,
-              minWidth: 0,
-              px: 0.75,
-              py: 0.75,
-              textAlign: "left",
-              bgcolor: open ? "background.alternate" : "transparent",
-              "&:hover": { bgcolor: "background.alternate" },
-            }),
           }),
           ...(Array.isArray(sx) ? sx : [sx]),
         ]}
       >
-        {avatar(variant === "row" ? 30 : 32)}
-        {variant === "row" && (
-          <>
-            <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Typography variant="body2" noWrap sx={{ fontWeight: 500, color: "text.primary" }}>
-                {name}
-              </Typography>
-              {email && (
-                <Typography variant="caption" component="div" noWrap sx={{ color: "text.secondary" }}>
-                  {email}
-                </Typography>
-              )}
-            </Box>
-            <UnfoldMoreIcon fontSize="small" sx={{ color: "text.secondary", flexShrink: 0 }} />
-          </>
-        )}
+        {avatar(32)}
       </ButtonBase>
 
       <Menu

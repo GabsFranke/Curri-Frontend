@@ -2,8 +2,8 @@
  * The dashboard stays client-only now that the rest of the site renders on
  * the server: no dashboard markup in the server HTML, all of it after mount.
  * The shell opens the chat by default in workspaces, keeps it closed on
- * lists, and remembers the user's choice per route. The nav stays as the
- * user set it on every page.
+ * lists, and remembers the user's choice per route. The nav is one fixed
+ * rail on every page.
  */
 
 import React from "react";
@@ -26,15 +26,8 @@ jest.mock("@/hooks/useApiClient", () => ({
 jest.mock(
   "@/components/dashboard/shell/DashboardNav",
   () =>
-    function DashboardNav({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
-      return (
-        <nav aria-label="Main">
-          {collapsed ? "Nav icons" : "Nav labels"}
-          <button type="button" onClick={onToggle}>
-            Toggle nav
-          </button>
-        </nav>
-      );
+    function DashboardNav() {
+      return <nav aria-label="Main">Nav rail</nav>;
     }
 );
 jest.mock(
@@ -80,44 +73,25 @@ describe("DashboardLayout", () => {
   it("renders the nav, the top bar and the view after mount", () => {
     render(layout());
 
-    expect(screen.getByText("Nav labels")).toBeInTheDocument();
+    expect(screen.getByText("Nav rail")).toBeInTheDocument();
     expect(screen.getByText("Top bar")).toBeInTheDocument();
     expect(screen.getByText("Dashboard view")).toBeInTheDocument();
     expect(screen.queryByText("Bottom nav")).not.toBeInTheDocument();
   });
 
-  it("keeps the chat closed on a list and the nav labeled", () => {
+  it("keeps the chat closed on a list", () => {
     render(layout());
 
     expect(chat()).not.toBeVisible();
-    expect(screen.getByText("Nav labels")).toBeInTheDocument();
+    expect(screen.getByText("Nav rail")).toBeInTheDocument();
   });
 
-  it("opens the chat in a CV workspace and leaves the nav as it is", () => {
+  it("opens the chat in a CV workspace and keeps the nav", () => {
     mockPathname = "/dashboard/my-cvs/cv-1";
     render(layout());
 
     expect(chat()).toBeVisible();
-    expect(screen.getByText("Nav labels")).toBeInTheDocument();
-  });
-
-  it("keeps the nav as the user set it on every page, and after a reload", () => {
-    const { rerender, unmount } = render(layout());
-    fireEvent.click(screen.getByRole("button", { name: "Toggle nav" }));
-    expect(screen.getByText("Nav icons")).toBeInTheDocument();
-
-    for (const path of ["/dashboard/my-cvs/cv-1", "/dashboard/profile", "/dashboard/applications"]) {
-      mockPathname = path;
-      rerender(layout());
-      expect(screen.getByText("Nav icons")).toBeInTheDocument();
-    }
-
-    unmount();
-    render(layout());
-    expect(screen.getByText("Nav icons")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Toggle nav" }));
-    expect(screen.getByText("Nav labels")).toBeInTheDocument();
-    expect(window.localStorage.getItem("curri_nav_collapsed")).toBe("0");
+    expect(screen.getByText("Nav rail")).toBeInTheDocument();
   });
 
   it("remembers the user's choice per route", () => {
@@ -165,7 +139,7 @@ describe("DashboardLayout", () => {
       render(layout());
 
       expect(screen.getByText("Bottom nav")).toBeInTheDocument();
-      expect(screen.queryByText(/Nav (icons|labels)/)).not.toBeInTheDocument();
+      expect(screen.queryByText("Nav rail")).not.toBeInTheDocument();
       expect(chat()).not.toBeVisible();
     });
 

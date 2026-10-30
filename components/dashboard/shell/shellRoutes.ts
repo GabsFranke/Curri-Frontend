@@ -35,7 +35,7 @@ export interface ShellRoute {
   key: string;
   /** The nav section the page belongs to (null outside them). */
   section: ShellSection | null;
-  /** CV editing or template editing: the nav shows icons only and the chat opens by default. */
+  /** CV editing or template editing: the chat opens by default. */
   isWorkspace: boolean;
   /** The CV or template a workspace edits. */
   entityId: string | null;

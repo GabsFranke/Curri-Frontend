@@ -57,21 +57,13 @@ describe("UserProfileMenu", () => {
     expect(mockPush).toHaveBeenCalledWith("/auth/logout");
   });
 
-  it("shows the name and email in the row trigger", () => {
-    renderMenu({ variant: "row" });
-
-    const trigger = screen.getByRole("button", { name: /Maya Patel/ });
-    expect(trigger).toHaveTextContent("maya@curri.demo");
-    expect(trigger).toHaveAttribute("aria-haspopup", "menu");
-    expect(trigger).toHaveAttribute("aria-expanded", "false");
-  });
-
   it("names an email sign-up (whose name is its email) by its nickname, with the email under it", () => {
     mockUser = { name: "blog-bot@curri.demo", nickname: "blog-bot", email: "blog-bot@curri.demo" };
-    renderMenu({ variant: "row" });
+    renderMenu();
 
-    const trigger = screen.getByRole("button", { name: /blog-bot/ });
-    expect(trigger).toHaveTextContent(/^Bblog-botblog-bot@curri\.demo$/);
+    fireEvent.click(screen.getByRole("button", { name: "Account: blog-bot" }));
+
+    expect(screen.getByRole("menu")).toHaveTextContent(/^Bblog-botblog-bot@curri\.demo/);
   });
 
   it("is a Login button when signed out", () => {

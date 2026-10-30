@@ -52,29 +52,6 @@ export default function DashboardLayout({
   return <DashboardShell>{children}</DashboardShell>;
 }
 
-/** Below this width the nav shows icons only, until the user chooses otherwise. */
-const NAV_COLLAPSE_WIDTH = 1100;
-
-/** localStorage key of the user's nav choice, per viewer: "1" collapsed, "0" expanded, missing for no choice. */
-const NAV_COLLAPSED_KEY = "curri_nav_collapsed";
-
-const readNavChoice = (): boolean | null => {
-  try {
-    const value = window.localStorage.getItem(NAV_COLLAPSED_KEY);
-    return value === "1" ? true : value === "0" ? false : null;
-  } catch {
-    return null;
-  }
-};
-
-const writeNavChoice = (collapsed: boolean) => {
-  try {
-    window.localStorage.setItem(NAV_COLLAPSED_KEY, collapsed ? "1" : "0");
-  } catch {
-    // Storage blocked: the choice holds for this visit only.
-  }
-};
-
 /**
  * The app shell: the nav, the main column (top bar and view) and the chat
  * panel. On phones: a compact top bar, a bottom nav and the chat as a
@@ -83,16 +60,7 @@ const writeNavChoice = (collapsed: boolean) => {
 function DashboardShell({ children }: { children: React.ReactNode }) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
-  const isNarrow = useMediaQuery(theme.breakpoints.down(NAV_COLLAPSE_WIDTH));
   const route = getShellRoute(usePathname() ?? "");
-  // The nav is the same on every page: as the user last set it, or collapsed on a narrow window until then.
-  const [navChoice, setNavChoice] = useState<boolean | null>(readNavChoice);
-  const navCollapsed = navChoice ?? isNarrow;
-  const toggleNav = () => {
-    setNavChoice(!navCollapsed);
-    writeNavChoice(!navCollapsed);
-  };
-
   const { user, isLoading } = useUser();
   const { getConsentStatus, acceptConsent } = useApiClient();
   const [showConsent, setShowConsent] = useState(false);
@@ -158,7 +126,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       <TutorialDebugPanel />
 
       <Box sx={{ display: "flex", width: "100%", height: "100dvh", overflow: "hidden" }}>
-        {!isMobile && <DashboardNav collapsed={navCollapsed} onToggle={toggleNav} />}
+        {!isMobile && <DashboardNav />}
 
         <Box
           component="main"
