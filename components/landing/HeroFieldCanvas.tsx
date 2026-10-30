@@ -7,9 +7,9 @@
 
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { BufferAttribute, BufferGeometry, Color, ShaderMaterial, Sphere, Vector3 } from "three";
+import { BufferAttribute, BufferGeometry, Color, type PerspectiveCamera, ShaderMaterial, Sphere, Vector3 } from "three";
 import { decomposeColor, recomposeColor, useTheme } from "@mui/material/styles";
-import { FIELD_LOOK, type FieldPoints as FieldPointsData } from "./fieldPoints";
+import { FIELD_LOOK, FIELD_VIEW, FIELD_WIDTH, fieldFov, type FieldPoints as FieldPointsData } from "./fieldPoints";
 
 /** The field renders about 30 frames a second: its motion is slow, and the hero should not spend a 60 or 120Hz budget. */
 const FRAME_MS = 1000 / 30;
@@ -92,7 +92,16 @@ function FieldPoints({ points, weight, pointer, colors }: Pick<HeroFieldCanvasPr
   const camera = useThree((state) => state.camera);
   const dpr = useThree((state) => state.viewport.dpr);
   const invalidate = useThree((state) => state.invalidate);
+  const height = useThree((state) => state.size.height);
   const parallax = useRef({ x: 0, y: 0 });
+
+  // The field keeps one scale at every canvas height: the fov follows the height (see `FIELD_VIEW`).
+  useEffect(() => {
+    const perspective = camera as PerspectiveCamera;
+    perspective.fov = fieldFov(height);
+    perspective.updateProjectionMatrix();
+    invalidate();
+  }, [camera, height, invalidate]);
 
   const geometry = useMemo(() => {
     const built = new BufferGeometry();
@@ -101,7 +110,7 @@ function FieldPoints({ points, weight, pointer, colors }: Pick<HeroFieldCanvasPr
     built.setAttribute("aPhase", new BufferAttribute(points.phase, 1));
     built.setAttribute("aSel", new BufferAttribute(points.select, 1));
     // Every x is within 16 of the origin. Set here, so three.js never loops over every point to compute it on the first frame.
-    built.boundingSphere = new Sphere(new Vector3(), 16);
+    built.boundingSphere = new Sphere(new Vector3(), FIELD_WIDTH / 2);
     return built;
   }, [points]);
 
@@ -233,7 +242,7 @@ export default function HeroFieldCanvas({ points, weight, pointer, onContextLost
         dpr={[1, 2]}
         frameloop="demand"
         gl={{ antialias: false, alpha: true, powerPreference: "low-power" }}
-        camera={{ fov: 38, near: 0.1, far: 100, position: [0, 2.6, 9.5] }}
+        camera={{ fov: FIELD_VIEW.fov, near: 0.1, far: 100, position: [0, 2.6, 9.5] }}
         style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
       >
         <FieldPoints points={points} weight={weight} pointer={pointer} colors={colors} />
