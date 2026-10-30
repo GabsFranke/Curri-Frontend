@@ -56,6 +56,16 @@ const itemSx = (theme: Theme) => ({
   "& .MuiListItemIcon-root": { minWidth: 0, color: "text.secondary" },
 });
 
+/** The "who is signed in" header. `muiSkipListHighlight` keeps MenuList from making it the active item, so focus opens on Settings. */
+const SignedInHeader = Object.assign(
+  ({ children }: { children: React.ReactNode }) => (
+    <Box component="li" role="none" sx={{ display: "flex", alignItems: "center", gap: 1.25, px: 2, pt: 0.75, pb: 1.25 }}>
+      {children}
+    </Box>
+  ),
+  { muiSkipListHighlight: true }
+);
+
 /**
  * The account menu: who is signed in, Settings, Billing (with the credit
  * balance), Theme (the menu turns into the list of themes, under a Back row)
@@ -201,7 +211,7 @@ export default function UserProfileMenu({
             ]
           : [
               // Who is signed in: not an item, so the arrow keys skip it.
-              <Box key="who" component="li" role="none" sx={{ display: "flex", alignItems: "center", gap: 1.25, px: 2, pt: 0.75, pb: 1.25 }}>
+              <SignedInHeader key="who">
                 {avatar(32)}
                 <Box sx={{ minWidth: 0 }}>
                   <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>
@@ -213,7 +223,7 @@ export default function UserProfileMenu({
                     </Typography>
                   )}
                 </Box>
-              </Box>,
+              </SignedInHeader>,
               <Divider key="who-divider" sx={{ my: 0.75 }} />,
               <MenuItem key="settings" component={Link} href={SHELL_PATHS.settings} onClick={close} sx={itemSx}>
                 <ListItemIcon>

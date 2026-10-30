@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useId, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Alert,
@@ -315,6 +315,7 @@ function AddApplicationPanel({
   defaultCvId,
   onCreate,
   onCreated,
+  onBusyChange,
   onClose,
 }: {
   titleId: string;
@@ -322,11 +323,17 @@ function AddApplicationPanel({
   defaultCvId: string | null;
   onCreate: (request: CreateApplicationRequest) => Promise<Application>;
   onCreated: (application: Application) => void;
+  /** Tells the drawer while a request is in flight, so Escape and a click beside it don't close the panel. */
+  onBusyChange: (busy: boolean) => void;
   onClose: () => void;
 }) {
   const formId = useId();
   const { showSnackbar } = useSnackbar();
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    onBusyChange(busy);
+    return () => onBusyChange(false);
+  }, [busy, onBusyChange]);
   const [cvId, setCvId] = useState(defaultCvId ?? NO_CV);
   const defaultCv = defaultCvId ? cvs?.find((cv) => cv.id === defaultCvId) : undefined;
 
@@ -466,6 +473,10 @@ export default function ApplicationDrawer({
   else if (adding) modeRef.current = "add";
   const mode = modeRef.current;
   const open = applicationId !== null || adding;
+  const addingBusyRef = useRef(false);
+  const setAddingBusy = useCallback((busy: boolean) => {
+    addingBusyRef.current = busy;
+  }, []);
   const { showSnackbar } = useSnackbar();
   const { application: detail, error } = useApplication(applicationId);
   const current = application ?? detail;
@@ -525,8 +536,9 @@ export default function ApplicationDrawer({
     await save({ application_url: url || null }, "posting link");
   };
 
-  /** Closes it; a text field being edited loses focus first, so what was typed is saved. */
+  /** Closes it, unless the add form is saving; a text field being edited loses focus first, so what was typed is saved. */
   const close = () => {
+    if (mode === "add" && addingBusyRef.current) return;
     const active = document.activeElement;
     if (active instanceof HTMLElement) active.blur();
     if (mode === "add") onCancelAdd?.();
@@ -576,6 +588,7 @@ export default function ApplicationDrawer({
           defaultCvId={defaultCvId}
           onCreate={onCreate}
           onCreated={(created) => onCreated?.(created)}
+          onBusyChange={setAddingBusy}
           onClose={close}
         />
       ) : !shown ? (

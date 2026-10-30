@@ -405,6 +405,25 @@ describe("ApplicationDrawer", () => {
       expect(onClose).not.toHaveBeenCalled();
     });
 
+    it("ignores Escape and the Close button while it is saving, and closes again after", async () => {
+      let finish: (created: Application) => void = () => {};
+      const onCreate = jest.fn().mockReturnValue(new Promise<Application>((resolve) => (finish = resolve)));
+      const { onCancelAdd } = renderAdding({ onCreate });
+      fireEvent.change(within(panel()).getByRole("textbox", { name: "Company" }), { target: { value: "Linear" } });
+      await act(async () => {
+        fireEvent.click(within(panel()).getByRole("button", { name: "Add application" }));
+      });
+      expect(within(panel()).getByRole("button", { name: "Adding..." })).toBeDisabled();
+
+      fireEvent.keyDown(panel(), { key: "Escape" });
+      fireEvent.click(within(panel()).getByRole("button", { name: "Close Add application" }));
+      expect(onCancelAdd).not.toHaveBeenCalled();
+
+      await act(async () => finish({ ...application, id: "new", company_name: "Linear" }));
+      fireEvent.click(within(panel()).getByRole("button", { name: "Close Add application" }));
+      expect(onCancelAdd).toHaveBeenCalledTimes(1);
+    });
+
     it("gives its place to the application once one is open", () => {
       const { rerender } = renderAdding();
       rerender({ applicationId: "a1", application });

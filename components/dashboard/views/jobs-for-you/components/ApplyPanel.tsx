@@ -240,7 +240,7 @@ export default function ApplyPanel({
       tabIndex={-1}
       onKeyDown={handleKeyDown}
       sx={[
-        { outline: "none", borderRadius: 2, border: 1 },
+        { outline: "none", borderRadius: (theme) => `${theme.tokens.radius.lg}px`, border: 1 },
         variant === "overlay"
           ? { width: "100%", maxWidth: 360, p: 2, bgcolor: "background.paper", borderColor: "divider", boxShadow: (theme) => theme.tokens.shadow.lg }
           : (theme) => ({

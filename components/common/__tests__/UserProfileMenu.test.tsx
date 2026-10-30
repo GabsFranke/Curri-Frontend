@@ -51,6 +51,26 @@ describe("UserProfileMenu", () => {
     expect(mockFetchBalance).toHaveBeenCalled();
   });
 
+  it("puts focus on Settings when it opens, and the arrow keys move between its items", () => {
+    renderMenu();
+    fireEvent.click(screen.getByRole("button", { name: "Account: Maya Patel" }));
+    const menu = within(screen.getByRole("menu"));
+    const press = (key: string) => fireEvent.keyDown(document.activeElement as HTMLElement, { key });
+
+    // The "who is signed in" header is not an item: focus starts on Settings.
+    expect(menu.getByRole("menuitem", { name: "Settings" })).toHaveFocus();
+    press("ArrowDown");
+    expect(menu.getByRole("menuitem", { name: /Billing/ })).toHaveFocus();
+    press("ArrowDown");
+    expect(menu.getByRole("menuitem", { name: /^Theme/ })).toHaveFocus();
+    press("ArrowDown");
+    expect(menu.getByRole("menuitem", { name: "Log out" })).toHaveFocus();
+    press("ArrowDown");
+    expect(menu.getByRole("menuitem", { name: "Settings" })).toHaveFocus();
+    press("ArrowUp");
+    expect(menu.getByRole("menuitem", { name: "Log out" })).toHaveFocus();
+  });
+
   it("lists the themes under a Back row when Theme is chosen, with the current one marked", () => {
     renderMenu();
     fireEvent.click(screen.getByRole("button", { name: "Account: Maya Patel" }));

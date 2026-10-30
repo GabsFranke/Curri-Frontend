@@ -10,7 +10,7 @@ import { ApplicationStatuses, type ApplicationStatus } from "../../cv-management
 import { CountBadge } from "../../views/jobs-for-you/components/FilterPill";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { calendarDay } from "../applicationDates";
-import { attentionText, needsAttention, type AttentionItem, type AttentionReason } from "./needsAttention";
+import { FLAG_COLORS, attentionText, needsAttention, type AttentionItem } from "./needsAttention";
 
 /** Items shown before "Show all". */
 const SHOWN = 5;
@@ -28,13 +28,6 @@ export const panelSx = (theme: Theme) => ({
   borderRadius: `${theme.tokens.radius.lg}px`,
   bgcolor: "background.paper",
 });
-
-/** A flag's colour: a late follow-up in the error colour, one due today in the warning colour, no reply muted. */
-const FLAG_COLORS: Record<AttentionReason, string> = {
-  "follow-up-late": "error.text",
-  "follow-up-today": "warning.text",
-  "no-reply": "text.secondary",
-};
 
 interface ItemActions {
   /** A follow-up date was asked for (null clears it); resolves once saved or failed. */

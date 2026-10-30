@@ -17,7 +17,7 @@ import EntityMenu from "@/components/ui/EntityMenu";
 import type { ChatContextInput } from "@/store/chatContextStore";
 import { statusDotColor } from "../applicationStatus";
 import { formatDay } from "../applicationDates";
-import { attentionText, type AttentionItem } from "../attention/needsAttention";
+import { FLAG_COLORS, attentionText, type AttentionItem } from "../attention/needsAttention";
 import { DROP_TARGETS, closedOutcome, dropTargetLabel } from "./boardColumns";
 
 /** Marks a card (`data-application-card="<id>"`) and its title, where focus goes back to. */
@@ -118,7 +118,8 @@ const CARD_BUTTON = 26;
 export function CompanyTile({ name }: { name: string }) {
   const letter = Array.from(name.trim())[0]?.toLocaleUpperCase() ?? "";
   return (
-    <Box
+    <Typography
+      variant="monogram"
       component="span"
       aria-hidden
       sx={(theme) => ({
@@ -131,15 +132,11 @@ export function CompanyTile({ name }: { name: string }) {
         border: 1,
         borderColor: "divider",
         bgcolor: "background.alternate",
-        typography: "caption",
-        fontFamily: theme.tokens.font.display,
-        fontWeight: 650,
-        lineHeight: 1,
         color: "text.primary",
       })}
     >
       {letter}
-    </Box>
+    </Typography>
   );
 }
 
@@ -252,13 +249,6 @@ interface ApplicationCardFaceProps extends React.HTMLAttributes<HTMLDivElement> 
   /** A saved job the server is making an application: dimmed, its title plain text. */
   pending?: boolean;
 }
-
-/** A flag's colour: a late follow-up in the error colour, one due today in the warning colour, no reply muted. */
-const FLAG_COLORS: Record<AttentionItem["reason"], string> = {
-  "follow-up-late": "error.text",
-  "follow-up-today": "warning.text",
-  "no-reply": "text.secondary",
-};
 
 /**
  * ApplicationCardFace Component

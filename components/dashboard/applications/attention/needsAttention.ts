@@ -61,6 +61,13 @@ export function needsAttention(applications: readonly Application[], today: Date
     );
 }
 
+/** A flag's colour: a late follow-up in the error colour, one due today in the warning colour, no reply muted. */
+export const FLAG_COLORS: Record<AttentionReason, string> = {
+  "follow-up-late": "error.text",
+  "follow-up-today": "warning.text",
+  "no-reply": "text.secondary",
+};
+
 const dayCount = (count: number) => `${count} ${count === 1 ? "day" : "days"}`;
 
 /** "Follow-up 3 days late", "Follow-up due today", "No reply in 24 days". */

@@ -145,7 +145,7 @@ function ChatToggle({ compact }: { compact: boolean }) {
           gap: 1,
           height: 36,
           px: 1.5,
-          borderRadius: 999,
+          borderRadius: `${theme.tokens.radius.pill}px`,
           border: 1,
           borderColor: isOpen ? "primary.line" : "divider",
           bgcolor: isOpen ? "primary.soft" : "background.paper",

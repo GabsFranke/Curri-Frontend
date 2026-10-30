@@ -104,7 +104,7 @@ export default function Toolbar({ search, filters, children }: ToolbarProps) {
                 sx={(theme) => ({
                   height: 30,
                   px: 1.4,
-                  borderRadius: "999px",
+                  borderRadius: `${theme.tokens.radius.pill}px`,
                   border: 1,
                   borderColor: pressed ? theme.palette.primary.line : "divider",
                   bgcolor: pressed ? theme.palette.primary.soft : "transparent",

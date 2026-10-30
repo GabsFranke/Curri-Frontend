@@ -215,7 +215,7 @@ export default function Toast({
           {
             // One width for the whole stack.
             width: "100%",
-            borderRadius: 1,
+            borderRadius: (theme) => `${theme.tokens.radius.lg}px`,
             boxShadow: (theme) => theme.tokens.shadow.lg,
             // The theme gives text buttons the page's text colour: here they take the toast's.
             "& .MuiButton-root": { color: "inherit", fontWeight: 600, whiteSpace: "nowrap" },

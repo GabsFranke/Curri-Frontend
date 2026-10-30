@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Box from "@mui/material/Box";
 import Divider from "@mui/material/Divider";
+import Skeleton from "@mui/material/Skeleton";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import type { SvgIconComponent } from "@mui/icons-material";
@@ -102,18 +103,27 @@ function NavItem({ section, active }: { section: ShellSection; active: boolean }
   );
 }
 
-/** The credit: a short amount over "Credit", the full balance in its tooltip, and a link to Billing (where Top up is). */
+/**
+ * The credit: a short amount over "Credit", the full balance in its tooltip, and a link to Billing (where Top up is).
+ * Until the balance is known there is no amount: a skeleton while it loads, just "Credit" if it failed to load.
+ */
 function CreditBalance() {
   const balanceCents = useBillingStore((state) => state.balanceCents);
+  const failed = useBillingStore((state) => state.error !== null);
   const fetchBalance = useBillingStore((state) => state.fetchBalance);
 
   useEffect(() => {
     fetchBalance();
   }, [fetchBalance]);
 
-  const amount = balanceCents === null ? "$0.00" : formatCredit(balanceCents);
+  const tooltip =
+    balanceCents !== null
+      ? `Credit balance ${formatCredit(balanceCents)}. Top up in Billing`
+      : failed
+        ? "Couldn't load your balance. Open Billing to see it."
+        : "Loading your balance";
   return (
-    <Tooltip title={`Credit balance ${amount}. Top up in Billing`} placement="right" describeChild>
+    <Tooltip title={tooltip} placement="right" describeChild>
       <Box
         component={Link}
         href={SHELL_PATHS.billing}
@@ -126,14 +136,18 @@ function CreditBalance() {
           bgcolor: "background.paper",
         })}
       >
-        <Typography
-          component="b"
-          variant="caption"
-          sx={(theme) => ({ fontFamily: theme.tokens.font.mono, fontWeight: 500, color: "text.primary" })}
-        >
-          {/* The rail is too narrow for every amount: a short one here, the full one in the tooltip. */}
-          {balanceCents === null ? amount : formatCreditCompact(balanceCents)}
-        </Typography>
+        {balanceCents !== null ? (
+          <Typography
+            component="b"
+            variant="caption"
+            sx={(theme) => ({ fontFamily: theme.tokens.font.mono, fontWeight: 500, color: "text.primary" })}
+          >
+            {/* The rail is too narrow for every amount: a short one here, the full one in the tooltip. */}
+            {formatCreditCompact(balanceCents)}
+          </Typography>
+        ) : (
+          !failed && <Skeleton variant="text" width={28} data-testid="nav-credit-loading" />
+        )}
         <NavLabel>Credit</NavLabel>
       </Box>
     </Tooltip>

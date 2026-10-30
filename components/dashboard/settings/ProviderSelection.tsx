@@ -8,6 +8,7 @@ import {
   Alert,
 } from "@mui/material";
 import { visuallyHidden } from "@mui/utils";
+import type { Theme } from "@mui/material/styles";
 import FlashOnIcon from "@mui/icons-material/FlashOn";
 import PsychologyIcon from "@mui/icons-material/Psychology";
 import { ModelConfig } from "@/types/modelConfig";
@@ -19,7 +20,7 @@ const labelSx = {
   display: "inline-flex",
   alignItems: "center",
   px: 0.75,
-  borderRadius: "999px",
+  borderRadius: (theme: Theme) => `${theme.tokens.radius.pill}px`,
   border: 1,
   borderColor: "primary.line",
   bgcolor: "primary.soft",

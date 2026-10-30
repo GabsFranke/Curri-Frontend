@@ -32,9 +32,6 @@ interface UiState {
   closeModal: () => void;
   selectedModelGroup: "fast" | "quality";
   setSelectedModelGroup: (group: "fast" | "quality") => void;
-  sidebarCompact: boolean;
-  toggleSidebarCompact: () => void;
-  setSidebarCompact: (isCompact: boolean) => void;
   /** Whether the chat panel is open on the current route. */
   isChatDrawerOpen: boolean;
   /** Opens or closes the chat, and remembers that choice for the current route. */
@@ -88,10 +85,6 @@ export const useUiStore = create<UiState>()(
       closeModal: () => set({ openModalId: null, modalPayload: null }),
       selectedModelGroup: "fast",
       setSelectedModelGroup: (group) => set({ selectedModelGroup: group }),
-      sidebarCompact: false,
-      toggleSidebarCompact: () =>
-        set((state) => ({ sidebarCompact: !state.sidebarCompact })),
-      setSidebarCompact: (isCompact) => set({ sidebarCompact: isCompact }),
       isChatDrawerOpen: false,
       setChatDrawerOpen: (isOpen) =>
         set((state) => ({

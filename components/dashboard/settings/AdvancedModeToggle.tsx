@@ -6,8 +6,6 @@ import { useUserSettingsStore } from "@/store/userSettingsStore";
 import { SettingRow } from "@/components/ui/SettingsSection";
 
 const FEATURES = [
-  "Compare any two profile versions",
-  "View detailed profile version history",
   "Bypass auto mode to directly select specific agents",
   "Enable AI model selection in chat interface",
 ];

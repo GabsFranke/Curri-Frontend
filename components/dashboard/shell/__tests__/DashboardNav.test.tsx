@@ -23,7 +23,7 @@ const mockFetchBalance = jest.fn();
 
 beforeEach(() => {
   mockPathname = "/dashboard/my-cvs";
-  useBillingStore.setState({ balanceCents: 482, fetchBalance: mockFetchBalance });
+  useBillingStore.setState({ balanceCents: 482, error: null, fetchBalance: mockFetchBalance });
 });
 
 describe("DashboardNav", () => {
@@ -92,6 +92,34 @@ describe("DashboardNav", () => {
     expect(screen.getByTestId("nav-credit")).toHaveTextContent(/^\$45Credit$/);
     fireEvent.mouseOver(screen.getByTestId("nav-credit"));
     expect(await screen.findByRole("tooltip")).toHaveTextContent("Credit balance $45.72. Top up in Billing");
+  });
+
+  it("shows a skeleton, not $0.00, while the balance is unknown", async () => {
+    useBillingStore.setState({ balanceCents: null });
+    renderNav();
+
+    expect(screen.getByTestId("nav-credit-loading")).toBeInTheDocument();
+    expect(screen.getByTestId("nav-credit")).toHaveTextContent(/^Credit$/);
+    expect(screen.getByTestId("nav-credit")).not.toHaveTextContent("$");
+    fireEvent.mouseOver(screen.getByTestId("nav-credit"));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Loading your balance");
+  });
+
+  it("shows just Credit, with a way to Billing in its tooltip, when the balance failed to load", async () => {
+    useBillingStore.setState({ balanceCents: null, error: "Failed to fetch balance" });
+    renderNav();
+
+    expect(screen.queryByTestId("nav-credit-loading")).not.toBeInTheDocument();
+    expect(screen.getByTestId("nav-credit")).toHaveTextContent(/^Credit$/);
+    fireEvent.mouseOver(screen.getByTestId("nav-credit"));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Couldn't load your balance. Open Billing to see it.");
+  });
+
+  it("keeps the last known balance if a later refresh fails", () => {
+    useBillingStore.setState({ balanceCents: 482, error: "Failed to fetch balance" });
+    renderNav();
+
+    expect(screen.getByTestId("nav-credit")).toHaveTextContent("$4.82");
   });
 
   it("names the items by their labels, with no tooltip", async () => {
