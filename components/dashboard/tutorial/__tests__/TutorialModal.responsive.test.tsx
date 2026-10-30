@@ -4,7 +4,8 @@
  */
 
 import { render, screen } from '@testing-library/react';
-import { ThemeProvider, createTheme } from '@mui/material/styles';
+import { ThemeProvider } from '@mui/material/styles';
+import { createAppTheme } from '@/styles/theme';
 import { TutorialStep } from '@/types/tutorial.types';
 
 // Mock useMediaQuery for different breakpoints
@@ -26,7 +27,7 @@ const { useMediaQuery } = jest.requireMock('@mui/material');
 
 // Wrapper component for MUI theme
 const TestWrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const theme = createTheme();
+  const theme = createAppTheme();
   return <ThemeProvider theme={theme}>{children}</ThemeProvider>;
 };
 
@@ -79,7 +80,7 @@ describe('TutorialModal - Responsive Behavior', () => {
       );
 
       // Progress indicator should be visible (needs_credits is step 2 of 4)
-      expect(screen.getByText('2 of 4')).toBeInTheDocument();
+      expect(screen.getByText('Step 2 of 4')).toBeInTheDocument();
     });
 
     it('should render buttons in column layout on mobile', () => {
@@ -121,10 +122,8 @@ describe('TutorialModal - Responsive Behavior', () => {
         </TestWrapper>
       );
 
-      // Close button should be in the header (it has CloseIcon but no accessible name)
-      const buttons = screen.getAllByRole('button');
-      // Should have 3 buttons: close, skip, next
-      expect(buttons.length).toBeGreaterThanOrEqual(3);
+      // Close button is in the header
+      expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
     });
   });
 
@@ -160,7 +159,7 @@ describe('TutorialModal - Responsive Behavior', () => {
       );
 
       // needs_credits is step 2 of 4
-      expect(screen.getByText('2 of 4')).toBeInTheDocument();
+      expect(screen.getByText('Step 2 of 4')).toBeInTheDocument();
     });
 
     it('should render buttons in row layout on desktop', () => {
@@ -179,17 +178,17 @@ describe('TutorialModal - Responsive Behavior', () => {
       expect(nextButton).toBeInTheDocument();
     });
 
-    it('should apply backdrop blur on desktop', () => {
+    it('should show Back before Skip Tutorial when going back is possible', () => {
       render(
         <TestWrapper>
-          <TutorialModal {...defaultProps}>
+          <TutorialModal {...defaultProps} step="profile" showBackButton onBack={jest.fn()}>
             <div>Test content</div>
           </TutorialModal>
         </TestWrapper>
       );
 
-      // Dialog should be visible with backdrop
-      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      const names = screen.getAllByRole('button').map((button) => button.textContent || button.getAttribute('aria-label'));
+      expect(names).toEqual(['Close', 'Back', 'Skip Tutorial', 'Continue']);
     });
   });
 
@@ -206,7 +205,7 @@ describe('TutorialModal - Responsive Behavior', () => {
       );
 
       // credits is step 2 of 4 (welcome, credits, profile, tour)
-      expect(screen.getByText('2 of 4')).toBeInTheDocument();
+      expect(screen.getByText('Step 2 of 4')).toBeInTheDocument();
     });
 
     it('should show correct step count for profile', () => {
@@ -221,7 +220,7 @@ describe('TutorialModal - Responsive Behavior', () => {
       );
 
       // profile is step 3 of 4 (welcome, credits, profile, tour)
-      expect(screen.getByText('3 of 4')).toBeInTheDocument();
+      expect(screen.getByText('Step 3 of 4')).toBeInTheDocument();
     });
   });
 

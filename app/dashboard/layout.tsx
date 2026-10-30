@@ -123,11 +123,18 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
         setConsentChecked(true);
       } catch (error) {
         console.error('Error checking consent:', error);
+        // The status is unknown, so no terms modal. Counting the check as done
+        // still lets the tutorial start, instead of waiting on a check that
+        // will not run again until the next load.
+        setConsentChecked(true);
       }
     }
 
     checkConsent();
   }, [user, isLoading, consentChecked, getConsentStatus]);
+
+  // The terms come first and alone: the tutorial waits until they are known to be accepted.
+  const tutorialReady = consentChecked && !showConsent;
 
   const handleAcceptConsent = async () => {
     try {
@@ -145,7 +152,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       <ConsentModal open={showConsent} onAccept={handleAcceptConsent} />
 
       {/* Tutorial Orchestrator - manages tutorial flow */}
-      <TutorialOrchestrator />
+      <TutorialOrchestrator ready={tutorialReady} />
       
       {/* Debug Panel - only in development */}
       <TutorialDebugPanel />

@@ -1,8 +1,10 @@
 import React, { useMemo } from 'react';
 import { TourProvider, useTour } from '@reactour/tour';
-import { useTheme, useMediaQuery, IconButton } from '@mui/material';
+import { useTheme, useMediaQuery, Button, IconButton } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import type { StepType } from '@reactour/tour';
+import { CHAT_TOGGLE_ID } from '@/components/dashboard/shell/DashboardTopBar';
+import { useUiStore } from '@/store/uiStore';
 
 interface TourWrapperProps {
   tour: 'onboarding' | null;
@@ -32,7 +34,8 @@ const TourWrapper: React.FC<TourWrapperProps> = ({
   onSkip,
 }) => {
   const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+  // The shell's phone layout (md): a bottom nav, and the chat as a full-screen sheet.
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
 
   // Unified onboarding tour - seamless flow through the entire dashboard
   const onboardingSteps: StepType[] = useMemo(
@@ -48,11 +51,22 @@ const TourWrapper: React.FC<TourWrapperProps> = ({
               return [positionProps.right, positionProps.top  + 40] as [number, number];
             }) as ((positionProps: { top: number; right: number; bottom: number; left: number; width: number; height: number }) => [number, number]),
       },
-      {
-        selector: '.chat-panel',
-        content: 'Your AI assistant is here to help. Ask questions, get suggestions, or request improvements to your profile and CVs.',
-        position: isMobile ? 'center' : 'left',
-      },
+      isMobile
+        ? {
+            // The chat is a full-screen sheet here: point at the button that opens it instead.
+            selector: `#${CHAT_TOGGLE_ID}`,
+            content: 'Your AI assistant is here to help. The Chat button opens it: ask questions, get suggestions, or request improvements to your profile and CVs.',
+            position: 'bottom',
+          }
+        : {
+            selector: '.chat-panel',
+            content: 'Your AI assistant is here to help. Ask questions, get suggestions, or request improvements to your profile and CVs.',
+            position: 'left',
+            // The panel is closed (0px wide) until this step opens it and its width animates open.
+            // The tour re-measures the panel on every size change, so the step settles on its final width.
+            action: () => useUiStore.getState().setChatDrawerOpen(true),
+            resizeObservables: ['.chat-panel'],
+          },
       {
         selector: '.main-content-area',
         content: 'This is your main workspace where you\'ll manage your profile, customize CVs, and preview templates.',
@@ -74,19 +88,21 @@ const TourWrapper: React.FC<TourWrapperProps> = ({
       styles={{
         popover: (base) => ({
           ...base,
+          ...theme.typography.body2,
           backgroundColor: theme.palette.background.paper,
-          borderRadius: (theme.shape.borderRadius as number) * 2,
-          padding: isMobile ? 16 : 20,
-          paddingTop: isMobile ? 20 : 24, // Extra padding at top for close button
-          paddingRight: isMobile ? 40 : 44, // Extra padding on right for close button
+          backgroundImage: 'none',
+          border: `1px solid ${theme.palette.divider}`,
+          borderRadius: theme.tokens.radius.lg,
+          boxShadow: theme.tokens.shadow.md,
+          padding: theme.spacing(2.5),
+          paddingRight: theme.spacing(6), // Room for the close button
           maxWidth: isMobile ? '90vw' : 400,
-          boxShadow: theme.shadows[8],
           color: theme.palette.text.primary,
           zIndex: theme.zIndex.modal + 1,
         }),
         maskArea: (base) => ({
           ...base,
-          rx: (theme.shape.borderRadius as number) * 2,
+          rx: theme.tokens.radius.lg,
         }),
         maskWrapper: (base) => ({
           ...base,
@@ -96,10 +112,12 @@ const TourWrapper: React.FC<TourWrapperProps> = ({
           ...base,
           backgroundColor: theme.palette.primary.main,
           color: theme.palette.primary.contrastText,
+          fontFamily: theme.tokens.font.mono,
+          boxShadow: 'none',
         }),
         controls: (base) => ({
           ...base,
-          marginTop: isMobile ? 16 : 12,
+          marginTop: theme.spacing(2),
         }),
         close: (base) => ({
           ...base,
@@ -127,10 +145,11 @@ const TourWrapper: React.FC<TourWrapperProps> = ({
           <IconButton
             onClick={onClick}
             size={isMobile ? 'medium' : 'small'}
+            aria-label="Close tour"
             sx={{
               position: 'absolute',
-              top: isMobile ? 8 : 12,
-              right: isMobile ? 8 : 12,
+              top: 8,
+              right: 8,
               color: 'text.secondary',
               '&:hover': {
                 backgroundColor: 'action.hover',
@@ -138,7 +157,7 @@ const TourWrapper: React.FC<TourWrapperProps> = ({
               },
             }}
           >
-            <CloseIcon sx={{ fontSize: isMobile ? 20 : 18 }} />
+            <CloseIcon fontSize="small" />
           </IconButton>
         ),
       }}
@@ -167,21 +186,12 @@ const TourWrapper: React.FC<TourWrapperProps> = ({
         if (isFirstStep) return null;
         
         return (
-          <button
+          <Button
             onClick={() => setCurrentStep(Math.max(0, currentStep - 1))}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: theme.palette.text.secondary,
-              cursor: 'pointer',
-              padding: isMobile ? '10px 20px' : '8px 16px',
-              fontSize: isMobile ? 14 : 15,
-              minHeight: isMobile ? 44 : 36,
-              minWidth: isMobile ? 80 : 70,
-            }}
+            color="inherit"
           >
             Back
-          </button>
+          </Button>
         );
       }}
       nextButton={({ currentStep, setCurrentStep, setIsOpen, steps }) => {
@@ -189,7 +199,8 @@ const TourWrapper: React.FC<TourWrapperProps> = ({
         const isLastStep = currentStep === steps.length - 1;
         
         return (
-          <button
+          <Button
+            variant="contained"
             onClick={() => {
               if (isLastStep) {
                 setIsOpen(false);
@@ -198,21 +209,9 @@ const TourWrapper: React.FC<TourWrapperProps> = ({
                 setCurrentStep(Math.min(steps.length - 1, currentStep + 1));
               }
             }}
-            style={{
-              background: theme.palette.primary.main,
-              color: theme.palette.primary.contrastText,
-              border: 'none',
-              borderRadius: (theme.shape.borderRadius as number) * 2,
-              cursor: 'pointer',
-              padding: isMobile ? '10px 20px' : '8px 16px',
-              fontSize: isMobile ? 14 : 15,
-              fontWeight: 500,
-              minHeight: isMobile ? 44 : 36,
-              minWidth: isMobile ? 80 : 70,
-            }}
           >
             {isLastStep ? 'Finish' : 'Next'}
-          </button>
+          </Button>
         );
       }}
     >
