@@ -100,7 +100,7 @@ The public pages (home, features, pricing, blog) are built from `components/publ
 | Pattern | Layout | Pages |
 |---------|--------|-------|
 | `CollectionLayout` | Header, toolbar, a grid of cards, a bulk bar while cards are selected | CVs, Templates, Jobs, Applications |
-| `WorkspaceLayout` | A 320px inspector on the left and a canvas with its own toolbar | CV workspace, template workspace |
+| `WorkspaceLayout` | A 400px inspector on the left (`SIDE_PANEL_WIDTH`, which the Jobs filters panel shares) and a canvas with its own toolbar | CV workspace, template workspace |
 | `DocumentLayout` | A sticky outline on the left and one document column up to 820px | Profile |
 | `FlowLayout` | One column up to 860px, steps top to bottom | New CV |
 

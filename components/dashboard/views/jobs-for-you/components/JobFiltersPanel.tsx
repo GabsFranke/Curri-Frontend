@@ -19,6 +19,7 @@ import LockIcon from "@mui/icons-material/Lock";
 import { thinScrollbarSx } from "@/components/jobs/JobsDialog";
 import { NAV_HEIGHT } from "@/components/public/constants";
 import { InspectorGroup } from "@/components/ui/Inspector";
+import { SIDE_PANEL_WIDTH } from "@/components/ui/patterns/WorkspaceLayout";
 import {
   DATE_POSTED_LABELS,
   DEFAULT_SALARY_CURRENCY,
@@ -56,7 +57,6 @@ export const DOCKED_MIN_WIDTH = 960;
 /** How long a group heading stays marked after a toolbar chip opened the panel at it. */
 export const HIGHLIGHT_MS = 1400;
 
-const PANEL_WIDTH = 400;
 /** Room right of the floating panel for its shadow. */
 const SHADOW_ROOM = 24;
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
@@ -149,9 +149,9 @@ function measureStickyFrame(element: HTMLElement): StickyFrame {
  * column of the five filter groups, applied as they change. It wraps the
  * page and opens on its left, like a workspace's inspector.
  *
- * - On a page 960px or wider it docks as a 400px column, as tall as the
- *   page's viewport and sticky, on the left of `children`, which narrow to
- *   make room.
+ * - On a page 960px or wider it docks as a column as wide as a workspace's
+ *   inspector (`SIDE_PANEL_WIDTH`), as tall as the page's viewport and
+ *   sticky, on the left of `children`, which narrow to make room.
  * - On a narrower one it floats over the page's left side.
  * - On a phone it is a full-height sheet with "Show N jobs".
  *
@@ -224,7 +224,7 @@ export default function JobFiltersPanel({ children, open, onClose, onExited, id,
     return () => window.removeEventListener("resize", remeasure);
   }, [mounted]);
 
-  const slot = docked ? PANEL_WIDTH : PANEL_WIDTH + SHADOW_ROOM;
+  const slot = docked ? SIDE_PANEL_WIDTH : SIDE_PANEL_WIDTH + SHADOW_ROOM;
   const motion = (properties: string[]) =>
     properties.map((property) => `${property} ${theme.tokens.motion.slow}ms ${theme.tokens.motion.easing}`).join(", ");
 
@@ -263,7 +263,7 @@ export default function JobFiltersPanel({ children, open, onClose, onExited, id,
               top: frame.top,
               alignSelf: "flex-start",
               flex: "none",
-              width: PANEL_WIDTH,
+              width: SIDE_PANEL_WIDTH,
               height: frame.height,
               display: "flex",
               flexDirection: "column",
@@ -272,7 +272,7 @@ export default function JobFiltersPanel({ children, open, onClose, onExited, id,
               borderColor: "divider",
               boxShadow: docked ? "none" : theme.tokens.shadow.lg,
               // It slides in from the left edge (clipped by the slot), pushing the docked page along.
-              transform: shown ? "none" : `translateX(calc(-100% - ${slot - PANEL_WIDTH}px))`,
+              transform: shown ? "none" : `translateX(calc(-100% - ${slot - SIDE_PANEL_WIDTH}px))`,
               transition: motion(["transform"]),
               "@media (prefers-reduced-motion: reduce)": { transition: "none" },
             }}

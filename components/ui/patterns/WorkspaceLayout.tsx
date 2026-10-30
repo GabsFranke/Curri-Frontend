@@ -3,8 +3,11 @@
 import type { ReactNode } from "react";
 import Box from "@mui/material/Box";
 
+/** Width of a page's side panel on the left: a workspace's inspector, the Jobs filters. */
+export const SIDE_PANEL_WIDTH = 400;
+
 export interface WorkspaceLayoutProps {
-  /** The Inspector, in a 320px column on the left. */
+  /** The Inspector, in a SIDE_PANEL_WIDTH column on the left. */
   inspector: ReactNode;
   /** The canvas toolbar (undo, zoom, page count, the one primary action). */
   toolbar?: ReactNode;
@@ -25,7 +28,7 @@ export default function WorkspaceLayout({ inspector, toolbar, children }: Worksp
       <Box
         sx={(theme) => ({
           display: "grid",
-          gridTemplateColumns: "320px minmax(0, 1fr)",
+          gridTemplateColumns: `${SIDE_PANEL_WIDTH}px minmax(0, 1fr)`,
           height: "100%",
           minHeight: 0,
           [theme.containerQueries.down("md")]: { gridTemplateColumns: "minmax(0, 1fr)", height: "auto" },
