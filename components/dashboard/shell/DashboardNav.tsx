@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
 import Divider from "@mui/material/Divider";
+import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import type { SvgIconComponent } from "@mui/icons-material";
@@ -19,13 +20,15 @@ import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
 import DashboardOutlinedIcon from "@mui/icons-material/DashboardOutlined";
 import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalanceWalletOutlined";
 import TuneIcon from "@mui/icons-material/Tune";
+import KeyboardDoubleArrowLeftIcon from "@mui/icons-material/KeyboardDoubleArrowLeft";
+import KeyboardDoubleArrowRightIcon from "@mui/icons-material/KeyboardDoubleArrowRight";
 
 import ThemeSelector from "@/components/common/ThemeSelector";
 import UserProfileMenu from "@/components/common/UserProfileMenu";
 import { useBillingStore } from "@/store/billingStore";
 import { NEW_CV_PATH } from "@/components/dashboard/cv-management/cvRoutes";
 import CurriMark from "./CurriMark";
-import { formatCredit } from "@/lib/formatters";
+import { formatCredit, formatCreditCompact } from "@/lib/formatters";
 import { SECTION_LABELS, SHELL_PATHS, getShellRoute, type ShellSection } from "./shellRoutes";
 
 export const NAV_WIDTH = 232;
@@ -115,7 +118,7 @@ function CreditBalance({ collapsed }: { collapsed: boolean }) {
           alignItems: "center",
           justifyContent: collapsed ? "center" : "flex-start",
           gap: 1.25,
-          px: collapsed ? 0.5 : 1.25,
+          px: collapsed ? 0 : 1.25,
           py: collapsed ? 1 : 1.25,
           mb: 0.75,
           borderRadius: `${theme.tokens.radius.md}px`,
@@ -130,7 +133,8 @@ function CreditBalance({ collapsed }: { collapsed: boolean }) {
           variant={collapsed ? "caption" : "body2"}
           sx={(theme) => ({ fontFamily: theme.tokens.font.mono, fontWeight: 500 })}
         >
-          {amount}
+          {/* The rail is too narrow for every amount: a short one there, the full one in the tooltip. */}
+          {collapsed && balanceCents !== null ? formatCreditCompact(balanceCents) : amount}
         </Typography>
         {!collapsed && (
           <>
@@ -152,12 +156,36 @@ function CreditBalance({ collapsed }: { collapsed: boolean }) {
   );
 }
 
+/** Id of the nav, which its toggle controls. */
+const NAV_ID = "dashboard-nav";
+
+/** Collapses the nav to its icons, or expands it to its labels. */
+function NavToggle({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+  const label = collapsed ? "Expand sidebar" : "Collapse sidebar";
+  const Icon = collapsed ? KeyboardDoubleArrowRightIcon : KeyboardDoubleArrowLeftIcon;
+  return (
+    <Tooltip title={label} placement="right" describeChild>
+      <IconButton
+        size="small"
+        aria-label={label}
+        aria-expanded={!collapsed}
+        aria-controls={NAV_ID}
+        onClick={onToggle}
+        sx={{ flexShrink: 0, color: "text.secondary", "&:hover": { color: "text.primary" } }}
+      >
+        <Icon fontSize="small" />
+      </IconButton>
+    </Tooltip>
+  );
+}
+
 /**
- * The dashboard's main nav: logo, New CV, the sections, Templates, and a
- * footer with the credit, Billing, Settings and the theme. With `collapsed`
- * it shows icons only, each named by a tooltip.
+ * The dashboard's main nav: logo, the toggle, New CV, the sections,
+ * Templates, and a footer with the credit, Billing, Settings and the theme.
+ * With `collapsed` it shows icons only, each named by a tooltip; the toggle
+ * (`onToggle`) switches between the two, and only the user does.
  */
-export default function DashboardNav({ collapsed }: { collapsed: boolean }) {
+export default function DashboardNav({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const pathname = usePathname() ?? "";
   const { section: activeSection } = getShellRoute(pathname);
 
@@ -168,6 +196,7 @@ export default function DashboardNav({ collapsed }: { collapsed: boolean }) {
   return (
     <Box
       component="nav"
+      id={NAV_ID}
       aria-label="Main"
       className="dashboard-sidebar"
       sx={(theme) => ({
@@ -188,28 +217,40 @@ export default function DashboardNav({ collapsed }: { collapsed: boolean }) {
         transition: `width ${theme.tokens.motion.slow}ms ${theme.tokens.motion.easing}`,
       })}
     >
+      {/* The logo, with the toggle on its right; in the rail the toggle goes under it. */}
       <Box
-        component={Link}
-        href="/"
-        aria-label="Curri home"
         sx={{
           display: "flex",
+          flexDirection: collapsed ? "column" : "row",
           alignItems: "center",
-          justifyContent: collapsed ? "center" : "flex-start",
-          gap: 1.25,
-          px: collapsed ? 0 : 1,
+          gap: collapsed ? 1 : 0.5,
           pt: 0.5,
           pb: 1.5,
-          color: "text.primary",
-          textDecoration: "none",
         }}
       >
-        <CurriMark />
-        {!collapsed && (
-          <Typography variant="h6" component="span" sx={(theme) => ({ fontFamily: theme.tokens.font.display })}>
-            Curri
-          </Typography>
-        )}
+        <Box
+          component={Link}
+          href="/"
+          aria-label="Curri home"
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1.25,
+            flex: collapsed ? "none" : 1,
+            minWidth: 0,
+            px: collapsed ? 0 : 1,
+            color: "text.primary",
+            textDecoration: "none",
+          }}
+        >
+          <CurriMark />
+          {!collapsed && (
+            <Typography variant="h6" component="span" sx={(theme) => ({ fontFamily: theme.tokens.font.display })}>
+              Curri
+            </Typography>
+          )}
+        </Box>
+        <NavToggle collapsed={collapsed} onToggle={onToggle} />
       </Box>
 
       <NavTooltip title="New CV" show={collapsed}>

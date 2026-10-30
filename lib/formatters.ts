@@ -42,6 +42,22 @@ export const formatCredit = (cents: number): string => {
 };
 
 /**
+ * The credit balance in at most five characters, for the nav's icon rail
+ * (its tooltip has the full `formatCredit`): with cents under $10 ("$4.82"),
+ * whole dollars under $1,000 ("$45"), then thousands ("$1.2k", "$12k").
+ * Rounded down like `formatCredit`, so it never shows more than there is.
+ */
+export const formatCreditCompact = (cents: number): string => {
+  const exact = Math.round(cents * 10000) / 10000;
+  if (exact > 0 && exact < 1) return "<1¢";
+  if (exact < 1000) return formatCredit(cents);
+  const dollars = Math.floor(exact / 100);
+  if (dollars < 1000) return `$${dollars}`;
+  if (dollars < 10000) return `$${Math.floor(dollars / 100) / 10}k`;
+  return `$${Math.floor(dollars / 1000)}k`;
+};
+
+/**
  * Formats amount in cents to USD currency string without $ symbol
  * @param amountCents - Amount in cents
  * @returns Formatted number string (e.g., "10.50")

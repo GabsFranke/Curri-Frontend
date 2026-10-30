@@ -15,10 +15,10 @@ jest.mock("@/components/common/UserProfileMenu", () => function UserProfileMenu(
 });
 
 const theme = createAppTheme();
-const renderNav = (collapsed = false) =>
+const renderNav = (collapsed = false, onToggle = jest.fn()) =>
   render(
     <ThemeProvider theme={theme}>
-      <DashboardNav collapsed={collapsed} />
+      <DashboardNav collapsed={collapsed} onToggle={onToggle} />
     </ThemeProvider>
   );
 
@@ -92,6 +92,15 @@ describe("DashboardNav", () => {
       expect(screen.getByTestId("nav-credit")).toHaveTextContent("$4.82");
     });
 
+    it("shows a short balance that fits the rail, with the full one in its tooltip", async () => {
+      useBillingStore.setState({ balanceCents: 4572 });
+      renderNav(true);
+
+      expect(screen.getByTestId("nav-credit")).toHaveTextContent(/^\$45$/);
+      fireEvent.mouseOver(screen.getByTestId("nav-credit"));
+      expect(await screen.findByRole("tooltip")).toHaveTextContent("Credit balance $45.72");
+    });
+
     it("names an icon in a tooltip on hover", async () => {
       renderNav(true);
 
@@ -99,5 +108,19 @@ describe("DashboardNav", () => {
 
       expect(await screen.findByRole("tooltip")).toHaveTextContent("Applications");
     });
+  });
+
+  it.each([
+    [false, "Collapse sidebar", "true"],
+    [true, "Expand sidebar", "false"],
+  ])("has a toggle (collapsed: %s) named %s that controls the nav", (collapsed, name, expanded) => {
+    const onToggle = jest.fn();
+    renderNav(collapsed, onToggle);
+    const toggle = screen.getByRole("button", { name });
+
+    expect(toggle).toHaveAttribute("aria-expanded", expanded);
+    expect(toggle).toHaveAttribute("aria-controls", screen.getByRole("navigation", { name: "Main" }).id);
+    fireEvent.click(toggle);
+    expect(onToggle).toHaveBeenCalledTimes(1);
   });
 });
