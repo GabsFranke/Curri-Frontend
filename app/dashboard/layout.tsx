@@ -13,6 +13,10 @@ import { bottomNavHeight } from "@/styles/theme";
 import DashboardNav from "@/components/dashboard/shell/DashboardNav";
 import DashboardTopBar from "@/components/dashboard/shell/DashboardTopBar";
 import MobileBottomNav from "@/components/dashboard/shell/MobileBottomNav";
+import MobileCreateButton, {
+  CREATE_BUTTON_CLEARANCE,
+  useShowCreateButton,
+} from "@/components/dashboard/shell/MobileCreateButton";
 import ChatPanel from "@/components/dashboard/shell/ChatPanel";
 import { getShellRoute } from "@/components/dashboard/shell/shellRoutes";
 import { useUiStore } from "@/store/uiStore";
@@ -66,6 +70,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
   const [showConsent, setShowConsent] = useState(false);
   const [consentChecked, setConsentChecked] = useState(false);
 
+  const showCreateButton = useShowCreateButton();
   const isChatOpen = useUiStore((state) => state.isChatDrawerOpen);
   const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
   const setChatRoute = useUiStore((state) => state.setChatRoute);
@@ -137,7 +142,10 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
             flexGrow: 1,
             minWidth: 0,
             height: "100%",
-            pb: isMobile ? `${bottomNavHeight}px` : 0,
+            // Phones: clear of the bottom nav (and the safe area under it), and of the + while it shows.
+            pb: isMobile
+              ? `calc(${bottomNavHeight}px + env(safe-area-inset-bottom, 0px) + ${showCreateButton ? CREATE_BUTTON_CLEARANCE : 0}px)`
+              : 0,
           }}
         >
           <DashboardTopBar compact={isMobile} />
@@ -152,6 +160,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       </Box>
 
       {isMobile && <MobileBottomNav />}
+      {isMobile && <MobileCreateButton />}
     </Box>
   );
 }

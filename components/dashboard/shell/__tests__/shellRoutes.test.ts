@@ -1,4 +1,4 @@
-import { getShellRoute } from "../shellRoutes";
+import { NEW_TEMPLATE_PATH, getShellRoute } from "../shellRoutes";
 
 describe("getShellRoute", () => {
   it.each([
@@ -36,8 +36,21 @@ describe("getShellRoute", () => {
     expect(getShellRoute("/dashboard/my-cvs/newer")).toEqual(
       expect.objectContaining({ key: "cvs-workspace", isWorkspace: true, entityId: "newer" })
     );
-    expect(getShellRoute("/dashboard/cv-templates/new")).toEqual(
-      expect.objectContaining({ key: "templates-workspace", isWorkspace: true, entityId: "new" })
+  });
+
+  it("treats New template as a plain page of Templates, not a workspace with the id new", () => {
+    expect(NEW_TEMPLATE_PATH).toBe("/dashboard/cv-templates/new");
+    for (const pathname of [NEW_TEMPLATE_PATH, "/dashboard/CV-Templates/New"]) {
+      expect(getShellRoute(pathname)).toEqual({
+        key: "templates-new",
+        section: "templates",
+        isWorkspace: false,
+        entityId: null,
+        pageLabel: "New template",
+      });
+    }
+    expect(getShellRoute("/dashboard/cv-templates/newer")).toEqual(
+      expect.objectContaining({ key: "templates-workspace", isWorkspace: true, entityId: "newer" })
     );
   });
 

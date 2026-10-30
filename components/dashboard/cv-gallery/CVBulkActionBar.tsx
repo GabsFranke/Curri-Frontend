@@ -23,6 +23,7 @@ import {
   LocalOfferOutlined as TagIcon,
   UnarchiveOutlined as UnarchiveIcon,
 } from "@mui/icons-material";
+import { useBulkBarPresence } from "@/store/uiStore";
 import { CvMetadata, CvStatus } from "../cv-view/types/cv.types";
 import { applicationsStayNote } from "../cv-management/cvCardShared";
 
@@ -205,6 +206,7 @@ export interface BulkActionBarProps {
  * Clear (the cross), the count, Select all when offered, then the actions.
  */
 export function BulkActionBar({ label, count, disabled, busy = false, onClear, onSelectAll, children }: BulkActionBarProps) {
+  useBulkBarPresence();
   return (
     <Box
       sx={{

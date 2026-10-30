@@ -16,7 +16,7 @@ const renderNav = () =>
   );
 
 describe("MobileBottomNav", () => {
-  it("links Jobs, CVs, Applications and Profile", () => {
+  it("links Jobs, CVs, Templates, Applications and Profile", () => {
     renderNav();
 
     expect(
@@ -24,6 +24,7 @@ describe("MobileBottomNav", () => {
     ).toEqual([
       ["Jobs", "/dashboard/jobs-for-you"],
       ["CVs", "/dashboard/my-cvs"],
+      ["Templates", "/dashboard/cv-templates"],
       ["Applications", "/dashboard/applications"],
       ["Profile", "/dashboard/profile"],
     ]);
@@ -35,5 +36,12 @@ describe("MobileBottomNav", () => {
 
     expect(screen.getByRole("link", { name: "CVs" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "Applications" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("marks Templates on a template workspace", () => {
+    mockPathname = "/dashboard/cv-templates/tpl-1";
+    renderNav();
+
+    expect(screen.getByRole("link", { name: "Templates" })).toHaveAttribute("aria-current", "page");
   });
 });
