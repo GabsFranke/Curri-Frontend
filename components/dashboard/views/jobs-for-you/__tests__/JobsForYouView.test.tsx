@@ -1488,7 +1488,7 @@ describe("JobsForYouView: draft and saved searches", () => {
     renderView("tab=searches");
 
     await waitFor(() => expect(screen.getByRole("button", { name: "Run search" })).toBeDisabled());
-    expect(screen.getByRole("button", { name: "Delete saved search Remote React" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "More for Remote React" })).toBeEnabled();
   });
 
   it("shows why a saved search could not run on the Saved searches tab, never the server's text", async () => {
