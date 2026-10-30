@@ -2,14 +2,16 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { unstable_serialize, useSWRConfig } from "swr";
-import { Alert, Box, Button, CircularProgress, Tab, Tabs, Typography } from "@mui/material";
+import { Alert, Box, Button, CircularProgress, Tab, Tabs } from "@mui/material";
 import type { AlertColor } from "@mui/material";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import TravelExploreIcon from "@mui/icons-material/TravelExplore";
 import { JobStateChips, openJobsText } from "@/components/jobs";
 import JobsDialog from "@/components/jobs/JobsDialog";
 import Toast, { TOAST_DURATION_MS } from "@/components/common/Toast";
-import type { EmptyStateProps } from "@/components/jobs";
+import type { EmptyStateProps } from "@/components/ui/EmptyState";
+import PageHeader from "@/components/ui/PageHeader";
+import Page from "@/components/ui/patterns/Page";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import type { JobsTab } from "@/lib/jobs/feedUrlState";
 import { filtersInView, normalizeFilters } from "@/lib/jobs/jobFilters";
@@ -787,7 +789,7 @@ export default function JobsForYouView() {
       return {
         icon: <TravelExploreIcon />,
         title: "Searching for jobs",
-        message: "This search's jobs show up here when it finishes.",
+        description: "This search's jobs show up here when it finishes.",
       };
     }
     // All holds the newest search's jobs, and this one ended without any.
@@ -795,7 +797,7 @@ export default function JobsForYouView() {
       return {
         icon: <SearchOffIcon />,
         title: "The last search did not finish",
-        message: "Search again to see its jobs.",
+        description: "Search again to see its jobs.",
       };
     }
     if (status?.hasPreviousSearch) {
@@ -804,14 +806,14 @@ export default function JobsForYouView() {
         ? {
             icon: <SearchOffIcon />,
             title: "No jobs to show",
-            message: "Jobs you hid are in the Hidden tab. Try different or broader searches.",
+            description: "Jobs you hid are in the Hidden tab. Try different or broader searches.",
           }
-        : { icon: <SearchOffIcon />, title: "No jobs found", message: "Try different or broader searches." };
+        : { icon: <SearchOffIcon />, title: "No jobs found", description: "Try different or broader searches." };
     }
     return {
       icon: <TravelExploreIcon />,
       title: "Start a search",
-      message: "Add searches above, or let us build them from your profile.",
+      description: "Add searches above, or let us build them from your profile.",
       action: draft.queries.length === 0 ? { label: "Build from my profile", onClick: buildIntoEditor } : undefined,
     };
   };
@@ -917,35 +919,31 @@ export default function JobsForYouView() {
   }) => (
     <Box sx={{ height: "100%", overflow: "auto", bgcolor: "background.default" }}>
       {/* The filters are for the Jobs tab's list: the panel closes on Saved searches and opens again on Jobs. */}
-      <JobFiltersPanel {...filters} open={filters.open && state.tab === "jobs"}>
-        <Box
-          sx={{
-            maxWidth: 1400,
-            mx: "auto",
-            p: { xs: 2, sm: 3, md: 4 },
-            pb: { xs: 3, md: 4 },
-          }}
-        >
-          <Box sx={{ mb: 2 }}>
-            <Typography variant="h4" component="h1" fontWeight={600} gutterBottom>
-              Jobs For You
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Jobs matched to your profile, with the skills you have and the ones you are missing.
-            </Typography>
-            {/* About Curri's whole board, not this list. */}
-            {boardStats && (
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                {`Curri has ${openJobsText(boardStats)}, updated daily.`}
-              </Typography>
-            )}
-          </Box>
+      <JobFiltersPanel
+        {...filters}
+        open={filters.open && state.tab === "jobs"}
+        available={(filters.available ?? true) && state.tab === "jobs"}
+      >
+        <Page>
+          <PageHeader
+            title="Jobs For You"
+            description={
+              <>
+                Jobs matched to your profile, with the skills you have and the ones you are missing.
+                {/* About Curri's whole board, not this list. */}
+                {boardStats && (
+                  <Box component="span" sx={{ display: "block", mt: 0.5 }}>
+                    {`Curri has ${openJobsText(boardStats)}, updated daily.`}
+                  </Box>
+                )}
+              </>
+            }
+          />
 
           <Tabs
             value={state.tab}
             onChange={(_event, next: JobsTab) => setTab(next)}
             variant="scrollable"
-            allowScrollButtonsMobile
             aria-label="Jobs For You sections"
             sx={{ borderBottom: 1, borderColor: "divider" }}
           >
@@ -1037,7 +1035,7 @@ export default function JobsForYouView() {
               saveAction={renderSaveSearch({ label: "Save current search" })}
             />
           </TabPanel>
-        </Box>
+        </Page>
       </JobFiltersPanel>
 
       {overlays}

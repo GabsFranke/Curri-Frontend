@@ -89,6 +89,18 @@ describe("DashboardNav", () => {
     expect(toggle).toHaveAttribute("aria-controls", nav.id);
   });
 
+  it("uses the shared edge toggle: round, on the nav's right edge, with the chevron pointing where the nav goes", () => {
+    const { unmount } = renderNav();
+    const expanded = screen.getByRole("button", { name: "Collapse sidebar" });
+    expect(expanded).toHaveAttribute("data-edge-toggle");
+    expect(expanded).toHaveStyle({ right: "0px", width: "24px", height: "24px" });
+    expect(expanded.querySelector("[data-testid='ChevronLeftIcon']")).toBeInTheDocument();
+    unmount();
+
+    renderNav(true);
+    expect(screen.getByRole("button", { name: "Expand sidebar" }).querySelector("[data-testid='ChevronRightIcon']")).toBeInTheDocument();
+  });
+
   describe("collapsed", () => {
     it("keeps every item named and drops the visible extras", () => {
       renderNav(true);

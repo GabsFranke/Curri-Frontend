@@ -540,6 +540,7 @@ describe("JobFiltersPanel", () => {
       id: "filters-panel",
       open: true,
       onClose: jest.fn(),
+      onOpen: jest.fn(),
       filters: {},
       onFiltersChange: jest.fn(),
       facets: FACETS,
@@ -624,9 +625,30 @@ describe("JobFiltersPanel", () => {
     const results = screen.getByText("Job list");
     expect(region.compareDocumentPosition(results) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // The slot around the panel is the row's first box, and nothing reorders it.
-    const slot = region.parentElement!;
-    expect(slot.parentElement?.firstElementChild).toBe(slot);
-    expect(slot).not.toHaveStyle({ order: "1" });
+    const row = results.parentElement!.parentElement!;
+    expect(row.firstElementChild).toContainElement(region);
+    expect(row.firstElementChild).not.toHaveStyle({ order: "1" });
+  });
+
+  it("has the edge toggle every side panel has: it hides the panel, and a closed panel's brings it back", () => {
+    const { props, rerender } = renderPanel();
+    const hide = screen.getByRole("button", { name: "Hide filters" });
+    expect(hide).toHaveAttribute("aria-expanded", "true");
+    expect(hide).toHaveAttribute("aria-controls", "filters-panel");
+    fireEvent.click(hide);
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+
+    rerender({ open: false });
+    const show = screen.getByRole("button", { name: "Show filters" });
+    expect(show).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(show);
+    expect(props.onOpen).toHaveBeenCalledTimes(1);
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the edge toggle out where the page's view has no filters", () => {
+    renderPanel({ open: false, available: false });
+    expect(screen.queryByRole("button", { name: /^(Hide|Show) filters$/ })).not.toBeInTheDocument();
   });
 
   it("counts the active values of each group and opens the groups that have any", () => {
@@ -1313,6 +1335,8 @@ describe("JobFiltersPanel", () => {
       expect(sheet).toHaveAttribute("id", "filters-panel");
       expect(sheet).toHaveStyle({ height: "100%" });
       expect(screen.queryByRole("region", { name: "Filters" })).not.toBeInTheDocument();
+      // The sheet has no edge toggle: the Filters button and its X open and close it.
+      expect(screen.queryByRole("button", { name: /^(Hide|Show) filters$/ })).not.toBeInTheDocument();
       expect(within(sheet).getByRole("button", { name: "Show 42 jobs" })).toBeInTheDocument();
 
       fireEvent.click(within(sheet).getByRole("radio", { name: "Past week" }));

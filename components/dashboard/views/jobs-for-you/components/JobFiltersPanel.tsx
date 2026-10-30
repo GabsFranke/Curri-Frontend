@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   Box,
   Button,
@@ -17,9 +17,9 @@ import { useTheme, type Theme } from "@mui/material/styles";
 import CloseIcon from "@mui/icons-material/Close";
 import LockIcon from "@mui/icons-material/Lock";
 import { thinScrollbarSx } from "@/components/jobs/JobsDialog";
-import { NAV_HEIGHT } from "@/components/public/constants";
 import { InspectorGroup } from "@/components/ui/Inspector";
-import { SIDE_PANEL_WIDTH } from "@/components/ui/patterns/WorkspaceLayout";
+import SidePanel from "@/components/ui/patterns/SidePanel";
+import { REDUCED_MOTION_QUERY } from "@/lib/motion";
 import {
   DATE_POSTED_LABELS,
   DEFAULT_SALARY_CURRENCY,
@@ -57,9 +57,6 @@ export const DOCKED_MIN_WIDTH = 960;
 /** How long a group heading stays marked after a toolbar chip opened the panel at it. */
 export const HIGHLIGHT_MS = 1400;
 
-/** Room right of the floating panel for its shadow. */
-const SHADOW_ROOM = 24;
-const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 const DATE_WINDOWS: DatePosted[] = ["day", "3days", "week", "2weeks", "month"];
 const YEARS_OPTIONS = [0, 1, 2, 3, 4, 5, 7, 10];
 
@@ -86,6 +83,10 @@ export interface JobFiltersPanelProps {
   children: React.ReactNode;
   open: boolean;
   onClose: () => void;
+  /** The edge toggle opens the panel while it is closed. */
+  onOpen: () => void;
+  /** False while the page's view has no filters (the edge toggle is left out); true by default. */
+  available?: boolean;
   /** The applied filters (the URL's). */
   filters: JobSearchFilters;
   /** Applies the filters; the panel calls it once per pause in its changes. */
@@ -106,190 +107,67 @@ export interface JobFiltersPanelProps {
   id: string;
 }
 
-/** True while the box is at least `min` px wide (false until measured, and without ResizeObserver). */
-function useWidthAtLeast(ref: React.RefObject<HTMLElement | null>, min: number): boolean {
-  const [wide, setWide] = useState(false);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) => setWide(entry.contentRect.width >= min));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [ref, min]);
-  return wide;
-}
-
 /** The props a page passes on to the panel: all of them but the page itself. */
 export type JobFiltersProps = Omit<JobFiltersPanelProps, "children">;
-
-interface StickyFrame {
-  top: number;
-  height?: number;
-}
-
-/**
- * Where the sticky panel sits: at the top of the box that scrolls it, as
- * tall as that box. The dashboard scrolls its page in a box; the public
- * board scrolls the window, under the public navbar.
- */
-function measureStickyFrame(element: HTMLElement): StickyFrame {
-  for (let node = element.parentElement; node && node !== document.body; node = node.parentElement) {
-    const { overflowY } = window.getComputedStyle(node);
-    if (overflowY === "auto" || overflowY === "scroll") {
-      return { top: 0, height: node.clientHeight > 0 ? node.clientHeight : undefined };
-    }
-  }
-  const top = NAV_HEIGHT + 1;
-  const height = window.innerHeight - top;
-  return { top, height: height > 0 ? height : undefined };
-}
 
 /**
  * The filters side panel (E). It replaces the old filters dialog: one
  * column of the five filter groups, applied as they change. It wraps the
- * page and opens on its left, like a workspace's inspector.
+ * page and opens on its left, like a workspace's inspector, in the same
+ * `SidePanel`.
  *
- * - On a page 960px or wider it docks as a column as wide as a workspace's
- *   inspector (`SIDE_PANEL_WIDTH`), as tall as the page's viewport and
- *   sticky, on the left of `children`, which narrow to make room.
+ * - On a page 960px or wider it docks as a column, on the left of `children`,
+ *   which narrow to make room.
  * - On a narrower one it floats over the page's left side.
  * - On a phone it is a full-height sheet with "Show N jobs".
  *
- * Opening and closing slide (the docked panel also widens its column), and
- * reduced motion turns that off. Escape closes the side panel, and focus
- * inside it goes back to the Filters button.
+ * The Filters button, the X and the edge toggle open and close it; the
+ * toggle stays at the page's left edge while it is closed. Escape closes the
+ * side panel, and focus inside it goes back to the Filters button.
  */
-export default function JobFiltersPanel({ children, open, onClose, onExited, id, ...bodyProps }: JobFiltersPanelProps) {
+export default function JobFiltersPanel({
+  children,
+  open,
+  onClose,
+  onOpen,
+  available = true,
+  onExited,
+  id,
+  ...bodyProps
+}: JobFiltersPanelProps) {
   const theme = useTheme();
   const phone = useMediaQuery(theme.breakpoints.down("sm"));
   const reducedMotion = useMediaQuery(REDUCED_MOTION_QUERY);
-  const rowRef = useRef<HTMLDivElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const docked = useWidthAtLeast(rowRef, DOCKED_MIN_WIDTH);
   const titleId = useId();
-  const side = open && !phone;
-  const exitMs = reducedMotion ? 0 : theme.tokens.motion.slow;
-
-  /** The side panel is still closing. */
-  const [present, setPresent] = useState(side);
-  /**
-   * The side panel is mounted (open, or still closing). It mounts in the same
-   * render as the open state, so the Filters button never points at a missing id.
-   */
-  const mounted = side || present;
-  /** The side panel is at its open position (one frame after it mounts, so the opening slides). */
-  const [shown, setShown] = useState(side);
-  const [frame, setFrame] = useState<StickyFrame>({ top: 0 });
   const onExitedRef = useRef(onExited);
   onExitedRef.current = onExited;
-  /** The Filters button, found while it points at the open panel (it stops once the panel closes). */
-  const openerRef = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    if (side) {
-      setPresent(true);
-      openerRef.current = document.querySelector<HTMLElement>(`[aria-controls="${id}"]`);
-      return;
-    }
-    setShown(false);
-    if (!present) return;
-    // Focus inside the closing panel goes back to the button that opened it.
-    if (panelRef.current?.contains(document.activeElement)) openerRef.current?.focus();
-    const timer = setTimeout(() => {
-      setPresent(false);
-      onExitedRef.current?.();
-    }, exitMs);
-    return () => clearTimeout(timer);
-    // Only the open state starts or ends a transition.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [side]);
-
-  useLayoutEffect(() => {
-    if (!side || shown) return;
-    const panel = panelRef.current;
-    if (panel) {
-      setFrame(measureStickyFrame(panel));
-      // Lays the panel out at its closed position before it moves to the open one.
-      panel.getBoundingClientRect();
-    }
-    setShown(true);
-  }, [side, shown]);
-
-  useEffect(() => {
-    if (!mounted) return;
-    const remeasure = () => {
-      if (panelRef.current) setFrame(measureStickyFrame(panelRef.current));
-    };
-    window.addEventListener("resize", remeasure);
-    return () => window.removeEventListener("resize", remeasure);
-  }, [mounted]);
-
-  const slot = docked ? SIDE_PANEL_WIDTH : SIDE_PANEL_WIDTH + SHADOW_ROOM;
-  const motion = (properties: string[]) =>
-    properties.map((property) => `${property} ${theme.tokens.motion.slow}ms ${theme.tokens.motion.easing}`).join(", ");
 
   return (
-    <Box ref={rowRef} sx={{ display: "flex", alignItems: "flex-start", minWidth: 0 }}>
-      {mounted && (
-        // The slot: docked, it widens and the page narrows; floating, it lies over the page's left side. It comes
-        // before the page in the DOM, so Tab reaches the panel without going through every job card.
-        <Box
-          sx={{
-            flex: "none",
-            alignSelf: "stretch",
-            display: "flex",
-            overflowX: "clip",
-            pointerEvents: "none",
-            position: "relative",
-            zIndex: docked ? "auto" : theme.zIndex.appBar - 1,
-            width: docked && !shown ? 0 : slot,
-            mr: docked ? 0 : `-${slot}px`,
-            transition: motion(["width"]),
-            "@media (prefers-reduced-motion: reduce)": { transition: "none" },
-          }}
-        >
-          <Box
-            ref={panelRef}
-            id={id}
-            role="region"
-            aria-labelledby={titleId}
-            onKeyDown={(event: React.KeyboardEvent) => {
-              // An open list inside (a picker's options) closes first.
-              if (event.key === "Escape" && !event.defaultPrevented) onClose();
-            }}
-            sx={{
-              pointerEvents: "auto",
-              position: "sticky",
-              top: frame.top,
-              alignSelf: "flex-start",
-              flex: "none",
-              width: SIDE_PANEL_WIDTH,
-              height: frame.height,
-              display: "flex",
-              flexDirection: "column",
-              bgcolor: "background.paper",
-              borderRight: 1,
-              borderColor: "divider",
-              boxShadow: docked ? "none" : theme.tokens.shadow.lg,
-              // It slides in from the left edge (clipped by the slot), pushing the docked page along.
-              transform: shown ? "none" : `translateX(calc(-100% - ${slot - SIDE_PANEL_WIDTH}px))`,
-              transition: motion(["transform"]),
-              "@media (prefers-reduced-motion: reduce)": { transition: "none" },
-            }}
-          >
-            <FiltersBody
-              {...bodyProps}
-              titleId={titleId}
-              onClose={onClose}
-              // Floating over the results, the panel takes focus; docked, focus stays on the Filters button.
-              focusOnOpen={!docked}
-              reducedMotion={reducedMotion}
-            />
-          </Box>
-        </Box>
-      )}
-
-      <Box sx={{ flex: "1 1 auto", minWidth: 0 }}>{children}</Box>
+    <>
+      <SidePanel
+        id={id}
+        labelledBy={titleId}
+        name="filters"
+        open={open}
+        onOpenChange={(next) => (next ? onOpen() : onClose())}
+        dockedMinWidth={DOCKED_MIN_WIDTH}
+        enabled={!phone}
+        toggle={available}
+        closeOnEscape
+        onExited={onExited}
+        panel={({ docked }) => (
+          <FiltersBody
+            {...bodyProps}
+            titleId={titleId}
+            onClose={onClose}
+            // Floating over the results, the panel takes focus; docked, focus stays on the Filters button.
+            focusOnOpen={!docked}
+            reducedMotion={reducedMotion}
+          />
+        )}
+      >
+        {children}
+      </SidePanel>
 
       {phone && (
         <Drawer
@@ -318,7 +196,7 @@ export default function JobFiltersPanel({ children, open, onClose, onExited, id,
           />
         </Drawer>
       )}
-    </Box>
+    </>
   );
 }
 

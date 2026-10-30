@@ -5,7 +5,7 @@ import { createAppTheme } from "@/styles/theme";
 import CollectionLayout from "../CollectionLayout";
 import DocumentLayout from "../DocumentLayout";
 import FlowLayout from "../FlowLayout";
-import WorkspaceLayout from "../WorkspaceLayout";
+import WorkspaceLayout, { INSPECTOR_OPEN_KEY } from "../WorkspaceLayout";
 
 const renderUi = (ui: React.ReactElement) => render(<ThemeProvider theme={createAppTheme()}>{ui}</ThemeProvider>);
 
@@ -47,6 +47,84 @@ describe("WorkspaceLayout", () => {
     expect(screen.getByRole("complementary", { name: "Inspector" })).toHaveTextContent("inspector");
     expect(screen.getByRole("toolbar", { name: "Canvas" })).toContainElement(screen.getByRole("button", { name: "Finalize and PDF" }));
     expect(screen.getByText("canvas")).toBeInTheDocument();
+  });
+
+  describe("the inspector's side panel", () => {
+    const renderWorkspace = () =>
+      renderUi(
+        <WorkspaceLayout inspector={<div>inspector</div>} toolbar={<button type="button">Finalize and PDF</button>}>
+          <div>canvas</div>
+        </WorkspaceLayout>
+      );
+
+    beforeEach(() => window.localStorage.clear());
+
+    it("is open by default, before the canvas, and keeps the toolbar above the canvas only", () => {
+      renderWorkspace();
+      const inspector = screen.getByRole("complementary", { name: "Inspector" });
+      const toolbar = screen.getByRole("toolbar", { name: "Canvas" });
+
+      expect(inspector.compareDocumentPosition(screen.getByText("canvas")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(inspector).not.toContainElement(toolbar);
+      expect(screen.getByRole("button", { name: "Hide inspector" })).toHaveAttribute("aria-controls", inspector.id);
+    });
+
+    it("floats below the toolbar, whatever its height, so the toolbar stays usable", () => {
+      const rect = Element.prototype.getBoundingClientRect;
+      jest.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+        return this.getAttribute("role") === "toolbar" ? ({ height: 88, width: 0, top: 0 } as DOMRect) : rect.call(this);
+      });
+      try {
+        renderWorkspace();
+        // No container width in jsdom: it floats.
+        expect(screen.getByRole("complementary", { name: "Inspector" }).parentElement).toHaveStyle({ top: "88px" });
+      } finally {
+        jest.restoreAllMocks();
+      }
+    });
+
+    it("hides with the edge toggle and shows again, and the viewer's choice is remembered", () => {
+      jest.useFakeTimers();
+      try {
+        const first = renderWorkspace();
+        fireEvent.click(screen.getByRole("button", { name: "Hide inspector" }));
+        expect(window.localStorage.getItem(INSPECTOR_OPEN_KEY)).toBe("0");
+        act(() => {
+          jest.advanceTimersByTime(createAppTheme().tokens.motion.slow);
+        });
+        expect(screen.queryByRole("complementary", { name: "Inspector" })).not.toBeInTheDocument();
+        first.unmount();
+
+        // The next workspace starts the way it was left.
+        renderWorkspace();
+        expect(screen.queryByRole("complementary", { name: "Inspector" })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Show inspector" }));
+        expect(screen.getByRole("complementary", { name: "Inspector" })).toBeInTheDocument();
+        expect(window.localStorage.getItem(INSPECTOR_OPEN_KEY)).toBe("1");
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it("moves under the canvas on a phone, with no toggle", () => {
+      const original = window.matchMedia;
+      window.matchMedia = jest.fn().mockImplementation((query: string) => ({
+        matches: query.includes("max-width"),
+        media: query,
+        addListener: jest.fn(),
+        removeListener: jest.fn(),
+        addEventListener: jest.fn(),
+        removeEventListener: jest.fn(),
+      }));
+      try {
+        renderWorkspace();
+        const inspector = screen.getByRole("complementary", { name: "Inspector" });
+        expect(screen.getByText("canvas").compareDocumentPosition(inspector) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(screen.queryByRole("button", { name: /inspector$/ })).not.toBeInTheDocument();
+      } finally {
+        window.matchMedia = original;
+      }
+    });
   });
 });
 

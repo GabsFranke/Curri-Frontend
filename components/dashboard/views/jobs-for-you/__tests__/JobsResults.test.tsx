@@ -168,7 +168,7 @@ function BoardShell() {
       drawerJob={drawer.drawerJob}
       drawerFallback={drawer.drawerFallback}
       renderActions={() => null}
-      emptyAll={{ title: "No jobs yet. Try again soon." }}
+      emptyAll={{ icon: <span />, title: "No jobs yet", description: "Try again soon." }}
       cardHref={(item) => `/jobs/${item.job.source}/${item.job.id}`}
       stackBar={drawer.renderStackBar()}
       onSeen={() => undefined}

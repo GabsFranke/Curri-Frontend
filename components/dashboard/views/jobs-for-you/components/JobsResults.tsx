@@ -8,16 +8,9 @@ import BookmarkBorderIcon from "@mui/icons-material/BookmarkBorder";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
-import {
-  EmptyState,
-  JobCard,
-  JobCardGrid,
-  JobCardStack,
-  JobListAttribution,
-  Pagination,
-  type EmptyStateProps,
-} from "@/components/jobs";
+import { JobCard, JobCardGrid, JobCardStack, JobListAttribution, Pagination } from "@/components/jobs";
 import Toast from "@/components/common/Toast";
+import EmptyState, { type EmptyStateProps } from "@/components/ui/EmptyState";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { REDUCED_MOTION } from "@/lib/motion";
 import {
@@ -243,11 +236,18 @@ export default function JobsResults({
 
   const renderEmptyFeed = (): EmptyStateProps => {
     // Before the filtered and empty states: the jobs they would talk about are not all here yet.
-    if (jobsComing && state.view === "all") return { icon: <CircularProgress size={32} />, title: "Loading jobs" };
+    if (jobsComing && state.view === "all") {
+      return {
+        icon: <CircularProgress size={24} />,
+        title: "Loading jobs",
+        description: "The list fills in as the jobs arrive.",
+      };
+    }
     if (state.page > 1 && feed.total > 0) {
       return {
         icon: <SearchOffIcon />,
         title: "No jobs on this page",
+        description: "The list has fewer pages than that now.",
         action: { label: "Back to the first page", onClick: () => setPage(1) },
       };
     }
@@ -255,7 +255,7 @@ export default function JobsResults({
       return {
         icon: <SearchOffIcon />,
         title: "No jobs match these filters",
-        message: "Try removing some filters.",
+        description: "Try removing some filters.",
         action: { label: "Clear filters", onClick: () => setFilters({}) },
       };
     }
@@ -264,19 +264,19 @@ export default function JobsResults({
         return {
           icon: <BookmarkBorderIcon />,
           title: "No saved jobs yet",
-          message: "Bookmark jobs to keep them here.",
+          description: "Bookmark jobs to keep them here.",
         };
       case "applied":
         return {
           icon: <CheckCircleOutlineIcon />,
           title: "No applied jobs yet",
-          message: "Jobs you mark as applied show up here.",
+          description: "Jobs you mark as applied show up here.",
         };
       case "hidden":
         return {
           icon: <VisibilityOffOutlinedIcon />,
           title: "No hidden jobs",
-          message: "Jobs you mark as not interested show up here, where you can unhide them.",
+          description: "Jobs you mark as not interested show up here, where you can unhide them.",
         };
       default:
         return emptyAll;
@@ -425,6 +425,12 @@ export default function JobsResults({
     id: FILTERS_PANEL_ID,
     open: filtersOpen,
     onClose: () => setFiltersPanel({ open: false, reveal: null }),
+    onOpen: () => {
+      setFiltersPanel({ open: true, reveal: null });
+      setFiltersShown(true);
+    },
+    // Only All is filtered: the other views have no panel to bring back.
+    available: state.view === "all",
     onExited: () => setFiltersShown(false),
     filters: state.filters,
     onFiltersChange: setFilters,

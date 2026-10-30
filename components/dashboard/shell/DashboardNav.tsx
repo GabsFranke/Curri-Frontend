@@ -19,11 +19,10 @@ import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
 import DashboardOutlinedIcon from "@mui/icons-material/DashboardOutlined";
 import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalanceWalletOutlined";
 import TuneIcon from "@mui/icons-material/Tune";
-import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
-import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 
 import ThemeSelector from "@/components/common/ThemeSelector";
 import UserProfileMenu from "@/components/common/UserProfileMenu";
+import EdgeToggle from "@/components/ui/EdgeToggle";
 import { useBillingStore } from "@/store/billingStore";
 import { NEW_CV_PATH } from "@/components/dashboard/cv-management/cvRoutes";
 import CurriMark from "./CurriMark";
@@ -158,41 +157,17 @@ function CreditBalance({ collapsed }: { collapsed: boolean }) {
 /** Id of the nav, which its toggle controls. */
 const NAV_ID = "dashboard-nav";
 
-/** Collapses the nav to its icons, or expands it to its labels: a round tab on its right edge, halfway down. */
+/** Collapses the nav to its icons, or expands it to its labels: the round tab on its right edge, halfway down. */
 function NavToggle({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
-  const label = collapsed ? "Expand sidebar" : "Collapse sidebar";
-  const Icon = collapsed ? ChevronRightIcon : ChevronLeftIcon;
   return (
-    <Tooltip title={label} placement="right" describeChild>
-      <ButtonBase
-        aria-label={label}
-        aria-expanded={!collapsed}
-        aria-controls={NAV_ID}
-        onClick={onToggle}
-        sx={(theme) => ({
-          position: "absolute",
-          top: "50%",
-          right: 0,
-          transform: "translate(50%, -50%)",
-          zIndex: theme.zIndex.appBar,
-          width: 24,
-          height: 24,
-          borderRadius: "50%",
-          border: 1,
-          borderColor: "divider",
-          bgcolor: "background.paper",
-          color: "text.secondary",
-          // The chevron takes the text size.
-          typography: "body1",
-          boxShadow: theme.tokens.shadow.sm,
-          transition: `color ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}, border-color ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
-          "&:hover": { color: "text.primary", borderColor: "text.secondary" },
-          "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
-        })}
-      >
-        <Icon fontSize="inherit" />
-      </ButtonBase>
-    </Tooltip>
+    <EdgeToggle
+      label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+      points={collapsed ? "right" : "left"}
+      expanded={!collapsed}
+      controls={NAV_ID}
+      onClick={onToggle}
+      sx={{ right: 0, transform: "translate(50%, -50%)" }}
+    />
   );
 }
 

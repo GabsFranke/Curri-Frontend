@@ -3,12 +3,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SWRConfig, unstable_serialize } from "swr";
 import { useUser } from "@auth0/nextjs-auth0";
-import { Alert, Box, CircularProgress, Container, Tab, Tabs, Typography } from "@mui/material";
+import { Alert, Box, CircularProgress, Tab, Tabs, Typography } from "@mui/material";
 import InsightsIcon from "@mui/icons-material/Insights";
 import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import TravelExploreIcon from "@mui/icons-material/TravelExplore";
-import { BoardStatsLine, type EmptyStateProps } from "@/components/jobs";
+import { BoardStatsLine } from "@/components/jobs";
+import PublicContainer from "@/components/public/PublicContainer";
+import type { EmptyStateProps } from "@/components/ui/EmptyState";
 import JobCardActions from "@/components/dashboard/views/jobs-for-you/components/JobCardActions";
 import JobFiltersPanel from "@/components/dashboard/views/jobs-for-you/components/JobFiltersPanel";
 import JobSearchBar, { barIconButtonSx } from "@/components/dashboard/views/jobs-for-you/components/JobSearchBar";
@@ -250,14 +252,14 @@ function JobBoard({ signedIn, stats }: { signedIn: boolean; stats: BoardStats | 
     emptyAll = {
       icon: <TravelExploreIcon />,
       title: "Searching for jobs",
-      message: "New jobs appear here as they arrive.",
+      description: "New jobs appear here as they arrive.",
     };
   } else if (searchState?.unavailable) {
-    emptyAll = { icon: <SearchOffIcon />, title: "Search unavailable", message: PUBLIC_SEARCH_UNAVAILABLE_MESSAGE };
+    emptyAll = { icon: <SearchOffIcon />, title: "Search unavailable", description: PUBLIC_SEARCH_UNAVAILABLE_MESSAGE };
   } else if (search.q.length > 0) {
-    emptyAll = { icon: <SearchOffIcon />, title: "No jobs found", message: "Try other words or remove a filter." };
+    emptyAll = { icon: <SearchOffIcon />, title: "No jobs found", description: "Try other words or remove a filter." };
   } else {
-    emptyAll = { icon: <TravelExploreIcon />, title: "No jobs yet", message: "Try again soon." };
+    emptyAll = { icon: <TravelExploreIcon />, title: "No jobs yet", description: "Try again soon." };
   }
 
   const pageHref = (page: number) => boardHref({ ...boardState, feed: { ...feedState, page, job: null } });
@@ -285,7 +287,7 @@ function JobBoard({ signedIn, stats }: { signedIn: boolean; stats: BoardStats | 
         {({ list, overlays, filters }) => (
           // The filters panel opens on the left of the page, under the navbar.
           <JobFiltersPanel {...filters}>
-            <Container maxWidth="lg" sx={{ py: { xs: 3, md: 5 } }}>
+            <PublicContainer sx={{ py: { xs: 3, md: 5 } }}>
               <Box sx={{ mb: 2 }}>
                 <Typography variant="h4" component="h1" sx={{ fontWeight: 700, mb: 1, overflowWrap: "anywhere" }}>
                   {heading}
@@ -304,7 +306,6 @@ function JobBoard({ signedIn, stats }: { signedIn: boolean; stats: BoardStats | 
                   if (next === "searches") requestAccess("savedSearches");
                 }}
                 variant="scrollable"
-                allowScrollButtonsMobile
                 aria-label="Job board sections"
                 sx={{ borderBottom: 1, borderColor: "divider" }}
               >
@@ -367,7 +368,7 @@ function JobBoard({ signedIn, stats }: { signedIn: boolean; stats: BoardStats | 
                 stats={stats}
                 onClose={() => setLocked(null)}
               />
-            </Container>
+            </PublicContainer>
           </JobFiltersPanel>
         )}
       </JobsResults>

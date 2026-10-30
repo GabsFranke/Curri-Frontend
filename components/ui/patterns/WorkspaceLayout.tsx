@@ -1,13 +1,19 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Box from "@mui/material/Box";
+import useMediaQuery from "@mui/material/useMediaQuery";
+import { useTheme } from "@mui/material/styles";
+import SidePanel, { useRememberedOpen } from "./SidePanel";
 
-/** Width of a page's side panel on the left: a workspace's inspector, the Jobs filters. */
-export const SIDE_PANEL_WIDTH = 400;
+/** localStorage key of the viewer's choice to hide or show the inspector, one for every workspace. */
+export const INSPECTOR_OPEN_KEY = "curri_workspace_inspector_open";
+
+/** The inspector docks while the workspace is this wide: its 400px and a readable page beside it. */
+export const INSPECTOR_DOCKED_MIN_WIDTH = 880;
 
 export interface WorkspaceLayoutProps {
-  /** The Inspector, in a SIDE_PANEL_WIDTH column on the left. */
+  /** The Inspector, in a SIDE_PANEL_WIDTH side panel on the left. */
   inspector: ReactNode;
   /** The canvas toolbar (undo, zoom, page count, the one primary action). */
   toolbar?: ReactNode;
@@ -16,42 +22,58 @@ export interface WorkspaceLayoutProps {
 }
 
 /**
- * A page for working on one entity (a CV, a template): the inspector on the
- * left and a canvas with its own toolbar. It fills its container and
- * collapses by the container's width, not the window's, so it fits beside an
- * open chat panel; below 900px the inspector moves under the canvas and the
- * whole page scrolls.
+ * A page for working on one entity (a CV, a template): the inspector in a
+ * side panel on the left and a canvas with its own toolbar. It fills its
+ * container and decides by the container's width, not the window's, so it
+ * fits beside an open chat panel: the inspector docks beside the canvas when
+ * there is room for both, and floats over the canvas's left side when
+ * there is not (`SidePanel`), below the toolbar so it stays usable. The edge toggle hides it, and the viewer's
+ * choice is remembered. On a phone the inspector moves under the canvas and
+ * the whole page scrolls.
  */
 export default function WorkspaceLayout({ inspector, toolbar, children }: WorkspaceLayoutProps) {
+  const theme = useTheme();
+  const phone = useMediaQuery(theme.breakpoints.down("sm"));
+  const panelId = useId();
+  const [open, setOpen] = useRememberedOpen(INSPECTOR_OPEN_KEY);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  /** The toolbar's height, which wraps onto more rows when narrow: the floating inspector starts below it. */
+  const [toolbarHeight, setToolbarHeight] = useState(0);
+  const hasToolbar = Boolean(toolbar);
+
+  useLayoutEffect(() => {
+    const element = toolbarRef.current;
+    if (!element) {
+      setToolbarHeight(0);
+      return;
+    }
+    const measure = () => setToolbarHeight(element.getBoundingClientRect().height);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [hasToolbar]);
+
   return (
-    <Box sx={{ containerType: "inline-size", height: "100%", minHeight: 0 }}>
-      <Box
-        sx={(theme) => ({
-          display: "grid",
-          gridTemplateColumns: `${SIDE_PANEL_WIDTH}px minmax(0, 1fr)`,
-          height: "100%",
-          minHeight: 0,
-          [theme.containerQueries.down("md")]: { gridTemplateColumns: "minmax(0, 1fr)", height: "auto" },
-        })}
+    <Box sx={{ containerType: "inline-size", height: phone ? "auto" : "100%", minHeight: 0 }}>
+      <SidePanel
+        id={panelId}
+        name="inspector"
+        label="Inspector"
+        role="complementary"
+        open={open}
+        onOpenChange={setOpen}
+        dockedMinWidth={INSPECTOR_DOCKED_MIN_WIDTH}
+        enabled={!phone}
+        fill={!phone}
+        floatingTop={toolbarHeight}
+        panel={inspector}
       >
-        <Box
-          component="aside"
-          aria-label="Inspector"
-          sx={(theme) => ({
-            display: "flex",
-            flexDirection: "column",
-            minWidth: 0,
-            minHeight: 0,
-            borderRight: 1,
-            borderColor: "divider",
-            [theme.containerQueries.down("md")]: { order: 2, borderRight: 0, borderTop: 1, borderColor: "divider" },
-          })}
-        >
-          {inspector}
-        </Box>
-        <Box sx={{ display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0 }}>
+        <Box sx={{ display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0, flex: 1 }}>
           {toolbar && (
             <Box
+              ref={toolbarRef}
               role="toolbar"
               aria-label="Canvas"
               sx={{
@@ -70,7 +92,7 @@ export default function WorkspaceLayout({ inspector, toolbar, children }: Worksp
             </Box>
           )}
           <Box
-            sx={(theme) => ({
+            sx={{
               flex: 1,
               minHeight: 0,
               overflow: "auto",
@@ -78,13 +100,18 @@ export default function WorkspaceLayout({ inspector, toolbar, children }: Worksp
               pt: 2.75,
               pb: 5,
               bgcolor: "background.default",
-              [theme.containerQueries.down("md")]: { overflow: "visible", overflowX: "auto", px: 0 },
-            })}
+              ...(phone && { overflow: "visible", overflowX: "auto", px: 0 }),
+            }}
           >
             {children}
           </Box>
         </Box>
-      </Box>
+      </SidePanel>
+      {phone && (
+        <Box component="aside" aria-label="Inspector" sx={{ borderTop: 1, borderColor: "divider" }}>
+          {inspector}
+        </Box>
+      )}
     </Box>
   );
 }
