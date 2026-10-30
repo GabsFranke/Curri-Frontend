@@ -7,7 +7,8 @@
 
 import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
-import { ThemeProvider, createTheme } from '@mui/material/styles';
+import { ThemeProvider } from '@mui/material/styles';
+import { createAppTheme } from '@/styles/theme';
 import { SWRConfig } from 'swr';
 
 // Mock axios with interceptors
@@ -105,17 +106,19 @@ import { useUserData } from '@/hooks/useUserData';
 const mockUseUser = useUser as jest.MockedFunction<typeof useUser>;
 const mockUseUserData = useUserData as jest.MockedFunction<typeof useUserData>;
 
-const theme = createTheme();
+const theme = createAppTheme();
 
 // Helper to render with providers
+const withProviders = (ui: React.ReactElement, swrCache = new Map()) => (
+  <ThemeProvider theme={theme}>
+    <SWRConfig value={{ provider: () => swrCache, dedupingInterval: 0 }}>
+      {ui}
+    </SWRConfig>
+  </ThemeProvider>
+);
+
 const renderWithProviders = (ui: React.ReactElement, swrCache = new Map()) => {
-  return render(
-    <ThemeProvider theme={theme}>
-      <SWRConfig value={{ provider: () => swrCache, dedupingInterval: 0 }}>
-        {ui}
-      </SWRConfig>
-    </ThemeProvider>
-  );
+  return render(withProviders(ui, swrCache));
 };
 
 describe('TutorialOrchestrator Integration Tests', () => {
@@ -211,7 +214,7 @@ describe('TutorialOrchestrator Integration Tests', () => {
       });
       swrCache.set('/api/v1/users/me/profile/sections', []);
 
-      renderWithProviders(<TutorialOrchestrator />, swrCache);
+      renderWithProviders(<TutorialOrchestrator ready />, swrCache);
 
       // Should show credit check modal
       await waitFor(() => {
@@ -232,6 +235,39 @@ describe('TutorialOrchestrator Integration Tests', () => {
         expect(useTutorialStore.getState().currentStep).toBe('profile');
       }, { timeout: 3000 });
     }, 10000); // Increase test timeout
+  });
+
+  describe('Waiting for the terms', () => {
+    beforeEach(() => {
+      swrCache.set('/api/v1/users/me', {
+        creditBalance: 0,
+        preferences: { tutorial: { currentStep: 'welcome' } },
+      });
+      useTutorialStore.setState({ currentStep: 'welcome', isInitialized: false });
+    });
+
+    it('should start nothing until ready, then open the tutorial modal', async () => {
+      const ui = (ready: boolean) => withProviders(<TutorialOrchestrator ready={ready} />, swrCache);
+      const { rerender } = render(ui(false));
+
+      // The saved progress loads, and still nothing opens
+      await waitFor(() => expect(useTutorialStore.getState().isInitialized).toBe(true));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(useTutorialStore.getState().isModalOpen).toBe(false);
+
+      rerender(ui(true));
+
+      expect(await screen.findByRole('dialog')).toBeInTheDocument();
+      expect(screen.getByText('Step 1 of 4')).toBeInTheDocument();
+    });
+
+    it('should not show a modal that was opened elsewhere before ready', () => {
+      useTutorialStore.setState({ isModalOpen: true, isInitialized: true });
+
+      renderWithProviders(<TutorialOrchestrator ready={false} />, swrCache);
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
   });
 
   describe('Skip Functionality', () => {

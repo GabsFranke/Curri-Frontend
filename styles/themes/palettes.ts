@@ -1,46 +1,40 @@
 import { ThemePalette } from "./types";
 
 /**
- * Curri theme - Curri brand colors in light mode
+ * Curri theme - Curri brand colors in light mode (the v2 prototype's light tokens)
  */
 export const lightPalette: ThemePalette = {
   primary: {
     main: "#f59e0b",
     light: "#fbbf24",
     dark: "#d97706",
-    contrastText: "#ffffff",
-  },
-  secondary: {
-    main: "#64748b",
-    light: "#94a3b8",
-    dark: "#475569",
-    contrastText: "#ffffff",
+    contrastText: "#1b1204",
   },
   background: {
-    default: "#fafafa",
+    default: "#f4f5f7",
     paper: "#ffffff",
-    alternate: "#f8fafc",
+    alternate: "#eceef2",
   },
   text: {
-    primary: "#0f172a",
-    secondary: "#64748b",
+    primary: "#11161d",
+    secondary: "#535e6d",
   },
   success: {
-    main: "#059669",
-    light: "#10b981",
-    dark: "#047857",
+    main: "#1a7f37",
+    light: "#2da44e",
+    dark: "#116329",
     contrastText: "#ffffff",
   },
   warning: {
-    main: "#d97706",
-    light: "#f59e0b",
-    dark: "#b45309",
+    main: "#9a6700",
+    light: "#bf8700",
+    dark: "#7d4e00",
     contrastText: "#ffffff",
   },
   error: {
-    main: "#dc2626",
-    light: "#ef4444",
-    dark: "#b91c1c",
+    main: "#b42318",
+    light: "#d92d20",
+    dark: "#912018",
     contrastText: "#ffffff",
   },
   info: {
@@ -52,53 +46,47 @@ export const lightPalette: ThemePalette = {
 };
 
 /**
- * Curri theme - Curri brand colors in dark mode
+ * Curri theme - Curri brand colors in dark mode (the v2 prototype's dark tokens)
  */
 export const darkPalette: ThemePalette = {
   primary: {
-    main: "#fbbf24",
-    light: "#fde047",
-    dark: "#f59e0b",
-    contrastText: "#111827",
-  },
-  secondary: {
-    main: "#60a5fa",
-    light: "#93c5fd",
-    dark: "#3b82f6",
-    contrastText: "#111827",
+    main: "#f59e0b",
+    light: "#f7b955",
+    dark: "#d97706",
+    contrastText: "#1b1204",
   },
   background: {
-    default: "#0c0a09",
-    paper: "#1c1917",
-    alternate: "#292524",
+    default: "#0d1117",
+    paper: "#161c25",
+    alternate: "#1d2430",
   },
   text: {
-    primary: "#fafaf9",
-    secondary: "#d6d3d1",
+    primary: "#e7eaf0",
+    secondary: "#9aa5b4",
   },
   success: {
-    main: "#10b981",
-    light: "#34d399",
-    dark: "#059669",
-    contrastText: "#ffffff",
+    main: "#3fb950",
+    light: "#56d364",
+    dark: "#2ea043",
+    contrastText: "#0d1117",
   },
   warning: {
-    main: "#f59e0b",
-    light: "#fbbf24",
-    dark: "#d97706",
-    contrastText: "#111827",
+    main: "#e3b341",
+    light: "#f2cc60",
+    dark: "#bb8009",
+    contrastText: "#1b1204",
   },
   error: {
-    main: "#ef4444",
-    light: "#f87171",
-    dark: "#dc2626",
-    contrastText: "#ffffff",
+    main: "#ff8a80",
+    light: "#ffaba3",
+    dark: "#f85149",
+    contrastText: "#1b1204",
   },
   info: {
-    main: "#3b82f6",
-    light: "#60a5fa",
-    dark: "#2563eb",
-    contrastText: "#ffffff",
+    main: "#58a6ff",
+    light: "#79c0ff",
+    dark: "#388bfd",
+    contrastText: "#0d1117",
   },
 };
 
@@ -111,12 +99,6 @@ export const darkSlatePalette: ThemePalette = {
     light: "#cbd5e1",
     dark: "#64748b",
     contrastText: "#0f172a",
-  },
-  secondary: {
-    main: "#60a5fa",
-    light: "#93c5fd",
-    dark: "#3b82f6",
-    contrastText: "#ffffff",
   },
   background: {
     default: "#0f172a",
@@ -163,12 +145,6 @@ export const monokaiPalette: ThemePalette = {
     dark: "#8fd919",
     contrastText: "#272822",
   },
-  secondary: {
-    main: "#66d9ef",
-    light: "#8ee5f5",
-    dark: "#4dcde6",
-    contrastText: "#272822",
-  },
   background: {
     default: "#1e1f1c",
     paper: "#272822",
@@ -212,13 +188,7 @@ export const draculaPalette: ThemePalette = {
     main: "#bd93f9",
     light: "#d4b5fc",
     dark: "#a371f7",
-    contrastText: "#ffffff",
-  },
-  secondary: {
-    main: "#ff79c6",
-    light: "#ff9ad5",
-    dark: "#ff5ab0",
-    contrastText: "#ffffff",
+    contrastText: "#1e1530",
   },
   background: {
     default: "#1e1e2e",
@@ -263,13 +233,7 @@ export const oneDarkProPalette: ThemePalette = {
     main: "#61afef",
     light: "#84c0f4",
     dark: "#4a9eea",
-    contrastText: "#ffffff",
-  },
-  secondary: {
-    main: "#c678dd",
-    light: "#d19ae6",
-    dark: "#b55dd4",
-    contrastText: "#ffffff",
+    contrastText: "#282c34",
   },
   background: {
     default: "#1e2127",
@@ -278,7 +242,7 @@ export const oneDarkProPalette: ThemePalette = {
   },
   text: {
     primary: "#abb2bf",
-    secondary: "#5c6370",
+    secondary: "#9da5b4",
   },
   success: {
     main: "#98c379",
@@ -314,13 +278,7 @@ export const githubDarkPalette: ThemePalette = {
     main: "#58a6ff",
     light: "#79b8ff",
     dark: "#388bfd",
-    contrastText: "#ffffff",
-  },
-  secondary: {
-    main: "#f778ba",
-    light: "#f99ac9",
-    dark: "#f556ab",
-    contrastText: "#ffffff",
+    contrastText: "#0d1117",
   },
   background: {
     default: "#0d1117",
@@ -365,13 +323,7 @@ export const oneLightPalette: ThemePalette = {
     main: "#4078f2",
     light: "#6494ed",
     dark: "#2d5df0",
-    contrastText: "#ffffff",
-  },
-  secondary: {
-    main: "#a626a4",
-    light: "#c154bf",
-    dark: "#8b1a89",
-    contrastText: "#ffffff",
+    contrastText: "#0b0e14",
   },
   background: {
     default: "#fafafa",
@@ -418,12 +370,6 @@ export const githubLightPalette: ThemePalette = {
     dark: "#0550ae",
     contrastText: "#ffffff",
   },
-  secondary: {
-    main: "#8250df",
-    light: "#a371f7",
-    dark: "#6639ba",
-    contrastText: "#ffffff",
-  },
   background: {
     default: "#ffffff",
     paper: "#f6f8fa",
@@ -467,13 +413,7 @@ export const sunsetPalette: ThemePalette = {
     main: "#f97316",
     light: "#fb923c",
     dark: "#ea580c",
-    contrastText: "#ffffff",
-  },
-  secondary: {
-    main: "#a855f7",
-    light: "#c084fc",
-    dark: "#9333ea",
-    contrastText: "#ffffff",
+    contrastText: "#1c1917",
   },
   background: {
     default: "#1c1917",
@@ -518,12 +458,6 @@ export const corporateBluePalette: ThemePalette = {
     main: "#1e40af",
     light: "#3b82f6",
     dark: "#1e3a8a",
-    contrastText: "#ffffff",
-  },
-  secondary: {
-    main: "#475569",
-    light: "#64748b",
-    dark: "#334155",
     contrastText: "#ffffff",
   },
   background: {
@@ -571,12 +505,6 @@ export const executiveDarkPalette: ThemePalette = {
     dark: "#b8941f",
     contrastText: "#1a1a1a",
   },
-  secondary: {
-    main: "#94a3b8",
-    light: "#cbd5e1",
-    dark: "#64748b",
-    contrastText: "#1a1a1a",
-  },
   background: {
     default: "#1a1a1a",
     paper: "#262626",
@@ -622,12 +550,6 @@ export const minimalistPalette: ThemePalette = {
     dark: "#000000",
     contrastText: "#ffffff",
   },
-  secondary: {
-    main: "#525252",
-    light: "#737373",
-    dark: "#404040",
-    contrastText: "#ffffff",
-  },
   background: {
     default: "#ffffff",
     paper: "#fafafa",
@@ -671,13 +593,7 @@ export const zenPalette: ThemePalette = {
     main: "#65a30d",
     light: "#84cc16",
     dark: "#4d7c0f",
-    contrastText: "#ffffff",
-  },
-  secondary: {
-    main: "#71717a",
-    light: "#a1a1aa",
-    dark: "#52525b",
-    contrastText: "#ffffff",
+    contrastText: "#1c1917",
   },
   background: {
     default: "#fafaf9",
@@ -734,12 +650,6 @@ export const accessibleLightPalette: ThemePalette = {
     dark: "#075985",
     contrastText: "#ffffff",
   },
-  secondary: {
-    main: "#475569", // Neutral gray
-    light: "#64748b",
-    dark: "#334155",
-    contrastText: "#ffffff",
-  },
   background: {
     default: "#ffffff",
     paper: "#f8fafc",
@@ -784,12 +694,6 @@ export const accessibleDarkPalette: ThemePalette = {
     main: "#38bdf8", // Bright blue
     light: "#7dd3fc",
     dark: "#0ea5e9",
-    contrastText: "#0f172a",
-  },
-  secondary: {
-    main: "#94a3b8", // Neutral gray
-    light: "#cbd5e1",
-    dark: "#64748b",
     contrastText: "#0f172a",
   },
   background: {
@@ -838,12 +742,6 @@ export const highContrastLightPalette: ThemePalette = {
     dark: "#00008b",
     contrastText: "#ffffff",
   },
-  secondary: {
-    main: "#000000", // Pure black
-    light: "#404040",
-    dark: "#000000",
-    contrastText: "#ffffff",
-  },
   background: {
     default: "#ffffff",
     paper: "#ffffff",
@@ -890,12 +788,6 @@ export const highContrastDarkPalette: ThemePalette = {
     dark: "#1e90ff",
     contrastText: "#000000",
   },
-  secondary: {
-    main: "#ffffff", // Pure white
-    light: "#ffffff",
-    dark: "#e0e0e0",
-    contrastText: "#000000",
-  },
   background: {
     default: "#000000",
     paper: "#1a1a1a",
@@ -940,13 +832,7 @@ export const blueOrangeLightPalette: ThemePalette = {
     main: "#ea580c", // Orange
     light: "#f97316",
     dark: "#c2410c",
-    contrastText: "#ffffff",
-  },
-  secondary: {
-    main: "#0284c7", // Blue
-    light: "#0ea5e9",
-    dark: "#075985",
-    contrastText: "#ffffff",
+    contrastText: "#1a1a1a",
   },
   background: {
     default: "#fafafa",
@@ -992,12 +878,6 @@ export const blueOrangeDarkPalette: ThemePalette = {
     main: "#fb923c", // Bright orange
     light: "#fdba74",
     dark: "#f97316",
-    contrastText: "#0f172a",
-  },
-  secondary: {
-    main: "#38bdf8", // Bright blue
-    light: "#7dd3fc",
-    dark: "#0ea5e9",
     contrastText: "#0f172a",
   },
   background: {

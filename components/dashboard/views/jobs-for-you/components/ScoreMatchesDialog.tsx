@@ -19,7 +19,7 @@ import {
 } from "@mui/material";
 import type { AlertColor } from "@mui/material";
 import JobsDialog, { useDialogMount } from "@/components/jobs/JobsDialog";
-import { formatCurrency } from "@/lib/formatters";
+import { formatCredit } from "@/lib/formatters";
 import { estimateMatchRun } from "@/lib/api/jobs";
 import {
   ESTIMATE_CHANGED_MESSAGE,
@@ -264,14 +264,14 @@ function EstimateDetails({ estimate, topCount }: { estimate: ScoreEstimate; topC
               {`Estimated cost ${formatEstimatedCost(estimate.estimatedCostCents)}`}
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              {`Available ${formatCurrency(estimate.availableCents)}`}
+              {`Available ${formatCredit(estimate.availableCents)}`}
             </Typography>
           </>
         )}
       </Box>
       {!estimate.free && reserved && (
         <Typography variant="body2" color="text.secondary">
-          {`${formatCurrency(estimate.reservedCents)} of your ${formatCurrency(estimate.balanceCents)} balance is set aside for scoring already waiting.`}
+          {`${formatCredit(estimate.reservedCents)} of your ${formatCredit(estimate.balanceCents)} balance is set aside for scoring already waiting.`}
         </Typography>
       )}
       {estimate.queueAhead.runs > 0 && (

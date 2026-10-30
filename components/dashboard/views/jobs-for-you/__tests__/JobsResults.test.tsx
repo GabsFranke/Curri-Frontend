@@ -1,13 +1,24 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import { SWRConfig } from "swr";
 import * as jobsApi from "@/lib/api/jobs";
 import type { BoardFeedResponse, FeedFacets, FeedItem, FeedQuery, SalaryOptions } from "@/types/jobs.types";
+import JobFiltersPanel from "../components/JobFiltersPanel";
 import JobsResults from "../components/JobsResults";
 import { JobsDataContext, type JobsData } from "../context/JobsDataContext";
 import { useDrawerStack } from "../hooks/useDrawerStack";
 import { useJobsResults } from "../hooks/useJobsResults";
 import { useJobsUrlState } from "../hooks/useJobsUrlState";
+
+/** The app theme (its tokens) around every render, as in the app. */
+const appTheme = createAppTheme();
+const ThemeWrapper = ({ children }: { children: React.ReactNode }) => (
+  <ThemeProvider theme={appTheme}>{children}</ThemeProvider>
+);
+const render = (ui: React.ReactElement, options?: Parameters<typeof rtlRender>[1]) =>
+  rtlRender(ui, { wrapper: ThemeWrapper, ...options });
 
 jest.mock("@/lib/api/jobs");
 
@@ -87,7 +98,6 @@ const makeItem = (postingId: string, index: number, company: string): FeedItem =
   },
   isNew: false,
   isStale: false,
-  providerLastSeenAt: "2026-10-07T00:00:00.000Z",
   match: null,
   scoreOutdated: false,
   outdatedReason: null,
@@ -157,14 +167,14 @@ function BoardShell() {
       drawerJob={drawer.drawerJob}
       drawerFallback={drawer.drawerFallback}
       renderActions={() => null}
-      emptyAll={{ title: "No jobs yet. Try again soon." }}
+      emptyAll={{ icon: <span />, title: "No jobs yet", description: "Try again soon." }}
       cardHref={(item) => `/jobs/${item.job.source}/${item.job.id}`}
       stackBar={drawer.renderStackBar()}
       onSeen={() => undefined}
     >
-      {({ list, overlays }) => (
+      {({ list, overlays, filters }) => (
         <>
-          {list}
+          <JobFiltersPanel {...filters}>{list}</JobFiltersPanel>
           {overlays}
         </>
       )}
@@ -213,17 +223,49 @@ describe("JobsResults with a stub data context", () => {
     fireEvent.keyDown(drawer, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Engineer 1" })).not.toBeInTheDocument());
 
-    // The filters dialog: facets, the result count and the salary options carry the search.
+    // The filters panel: the facets and the salary options carry the search, and a change applies to the list.
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
-    const dialog = await screen.findByRole("dialog", { name: /filters/i });
+    const panel = await screen.findByRole("region", { name: "Filters" });
+    expect(screen.getByRole("button", { name: "Filters" })).toHaveAttribute("aria-expanded", "true");
     await waitFor(() => expect(data.getFeedFacets).toHaveBeenCalledWith("all", SEARCH));
-    await waitFor(() =>
-      expect(data.getFeed).toHaveBeenCalledWith(expect.objectContaining({ ...SEARCH, view: "all", limit: 1 }))
-    );
-    fireEvent.click(within(dialog).getByRole("button", { name: /^Salary/ }));
     await waitFor(() => expect(data.getSalaryOptions).toHaveBeenCalledWith(expect.objectContaining({ where: "AR" })));
+    fireEvent.click(within(panel).getByRole("radio", { name: "Past week" }));
+    await waitFor(() => expect(mockHistory[mockHistory.length - 1]).toBe("posted=week"));
+    await waitFor(() =>
+      expect(data.getFeed).toHaveBeenCalledWith(expect.objectContaining({ ...SEARCH, view: "all", datePosted: "week" }))
+    );
+    // No count request of its own: the header counts the list.
+    expect(data.getFeed).not.toHaveBeenCalledWith(expect.objectContaining({ limit: 1 }));
 
     expect(calledApi()).toEqual([]);
+  });
+
+  it("opens the filters from its button only: the edge tab and Escape close them, and nothing is left behind", async () => {
+    renderBoard(stubData());
+    await screen.findByRole("link", { name: "Engineer 1" });
+    const edgeTab = () => document.querySelector("[data-edge-toggle]");
+    expect(edgeTab()).toBeNull();
+
+    const button = screen.getByRole("button", { name: "Filters" });
+    fireEvent.click(button);
+    const panel = await screen.findByRole("region", { name: "Filters" });
+    expect(button).toHaveAttribute("aria-controls", panel.id);
+    const tab = edgeTab() as HTMLElement;
+    expect(tab).toHaveAttribute("aria-label", "Close filters");
+
+    fireEvent.click(tab);
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(button).toHaveFocus();
+    expect(edgeTab()).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Filters" })).not.toBeInTheDocument());
+    expect(edgeTab()).toBeNull();
+
+    fireEvent.click(button);
+    const reopened = await screen.findByRole("region", { name: "Filters" });
+    fireEvent.keyDown(within(reopened).getByRole("heading", { name: "Filters" }), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Filters" })).not.toBeInTheDocument());
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(edgeTab()).toBeNull();
   });
 
   it("asks the facets with the list's remote filter, so they search what the list searches", async () => {
@@ -234,7 +276,7 @@ describe("JobsResults with a stub data context", () => {
     await screen.findByRole("link", { name: "Engineer 1" });
     expect(data.getFeed).toHaveBeenCalledWith(expect.objectContaining({ ...withSearch({}), remote: "true" }));
     fireEvent.click(screen.getByRole("button", { name: "Filters, 1 active" }));
-    await screen.findByRole("dialog", { name: /filters/i });
+    await screen.findByRole("region", { name: "Filters" });
     await waitFor(() => expect(data.getFeedFacets).toHaveBeenCalledWith("all", { ...SEARCH, remote: "true" }));
   });
 
@@ -259,5 +301,33 @@ describe("JobsResults with a stub data context", () => {
     await waitFor(() =>
       expect(data.getFeed).toHaveBeenCalledWith(expect.objectContaining({ ...withSearch({}), stackKey: "acme" }))
     );
+  });
+
+  it("fades the last cards out where they were when a filter leaves no jobs, then shows the empty state", async () => {
+    // A fading card never finishes here: the ghost stays to be looked at.
+    const animate = jest.fn(() => ({ finished: new Promise<void>(() => undefined), cancel: jest.fn() }));
+    Object.defineProperty(Element.prototype, "animate", { configurable: true, writable: true, value: animate });
+    try {
+      const data = stubData();
+      data.getFeed.mockImplementation(async (query: FeedQuery) =>
+        query.datePosted === "week" ? { ...BOARD_FEED, items: [], total: 0, stacks: [], stackTotal: 0 } : BOARD_FEED
+      );
+      renderBoard(data);
+      await screen.findByRole("link", { name: "Engineer 1" });
+
+      fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+      const panel = await screen.findByRole("region", { name: "Filters" });
+      fireEvent.click(within(panel).getByRole("radio", { name: "Past week" }));
+
+      expect(await screen.findByRole("heading", { name: "No jobs match these filters" })).toBeInTheDocument();
+      // The card that was there is a ghost: still on screen, out of the accessibility tree.
+      const ghost = screen.getByText("Engineer 1").closest("[aria-hidden='true']") as HTMLElement;
+      expect(ghost).toHaveAttribute("inert");
+      expect(screen.queryByRole("link", { name: "Engineer 1" })).not.toBeInTheDocument();
+      // The empty grid is not an empty list to announce.
+      expect(screen.queryByRole("list", { name: "Your jobs" })).not.toBeInTheDocument();
+    } finally {
+      delete (Element.prototype as Partial<Element>).animate;
+    }
   });
 });

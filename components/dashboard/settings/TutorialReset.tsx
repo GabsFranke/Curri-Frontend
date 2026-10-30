@@ -1,53 +1,52 @@
 "use client";
 
-import React, { useState } from "react";
-import {
-  Box,
-  Button,
-  Typography,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Alert,
-  CircularProgress,
-} from "@mui/material";
+import React, { useEffect, useRef, useState } from "react";
+import { Button, Typography, Alert } from "@mui/material";
 import { RestartAlt as RestartIcon } from "@mui/icons-material";
 import { useTutorialStore } from "@/store/tutorial/tutorialStore";
+import { SettingRow } from "@/components/ui/SettingsSection";
+import InlineConfirm from "@/components/ui/InlineConfirm";
+
+/** Which confirmation is open under the row. */
+type Confirming = "tour" | "reset" | null;
 
 const TutorialReset = () => {
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [isTourDialogOpen, setIsTourDialogOpen] = useState(false);
+  const [confirming, setConfirming] = useState<Confirming>(null);
   const [isResetting, setIsResetting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tourButtonRef = useRef<HTMLButtonElement>(null);
+  const resetButtonRef = useRef<HTMLButtonElement>(null);
 
   const { resetTutorial, startTour, currentStep } = useTutorialStore();
 
-  const handleOpenDialog = () => {
-    setIsDialogOpen(true);
+  useEffect(
+    () => () => {
+      if (closeTimer.current) clearTimeout(closeTimer.current);
+    },
+    []
+  );
+
+  const open = (which: Exclude<Confirming, null>) => {
+    // A reset's pending close would otherwise close the confirmation opened now.
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    closeTimer.current = null;
+    setConfirming(which);
     setError(null);
     setSuccess(false);
   };
 
-  const handleCloseDialog = () => {
-    setIsDialogOpen(false);
+  const close = () => {
+    setConfirming(null);
     setError(null);
     setSuccess(false);
-  };
-
-  const handleOpenTourDialog = () => {
-    setIsTourDialogOpen(true);
-  };
-
-  const handleCloseTourDialog = () => {
-    setIsTourDialogOpen(false);
   };
 
   const handleRestartTour = () => {
-    handleCloseTourDialog();
+    close();
     // Start the onboarding tour directly
-    startTour('onboarding');
+    startTour("onboarding");
   };
 
   const handleReset = async () => {
@@ -58,13 +57,11 @@ const TutorialReset = () => {
     try {
       // Reset tutorial state (this also saves to backend)
       resetTutorial();
-      
+
       setSuccess(true);
-      
-      // Close dialog after a short delay to show success message
-      setTimeout(() => {
-        handleCloseDialog();
-      }, 1500);
+
+      // Close the confirmation after a short delay to show the success message
+      closeTimer.current = setTimeout(close, 1500);
     } catch (err) {
       console.error("Failed to reset tutorial:", err);
       setError("Failed to reset tutorial. Please try again.");
@@ -76,126 +73,108 @@ const TutorialReset = () => {
   const getTutorialStatus = () => {
     if (currentStep === "complete") return "Completed";
     if (currentStep === "skipped") return "Skipped";
-    return "In Progress";
+    return "In progress";
   };
 
   return (
-    <>
-      <Box
-        sx={{
-          p: 2,
-          border: 1,
-          borderColor: "divider",
-          borderRadius: 2,
-        }}
-      >
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 2 }}>
-          <Box>
-            <Typography variant="subtitle1" fontWeight={600} gutterBottom>
-              Tutorial Progress
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Status: <strong>{getTutorialStatus()}</strong>
-            </Typography>
-          </Box>
-          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-            <Button
-              variant="outlined"
-              color="primary"
-              startIcon={<RestartIcon />}
-              onClick={handleOpenTourDialog}
-              size="small"
-            >
-              Restart Tour
-            </Button>
-            <Button
-              variant="outlined"
-              color="primary"
-              startIcon={<RestartIcon />}
-              onClick={handleOpenDialog}
-              size="small"
-            >
-              Reset Tutorial
-            </Button>
-          </Box>
-        </Box>
-      </Box>
+    <SettingRow
+      title="Tutorial progress"
+      description={
+        <>
+          Status: <strong>{getTutorialStatus()}</strong>
+        </>
+      }
+      control={
+        <>
+          <Button
+            ref={tourButtonRef}
+            variant="outlined"
+            startIcon={<RestartIcon />}
+            onClick={() => open("tour")}
+            size="small"
+            aria-expanded={confirming === "tour"}
+          >
+            Restart tour
+          </Button>
+          <Button
+            ref={resetButtonRef}
+            variant="outlined"
+            startIcon={<RestartIcon />}
+            onClick={() => open("reset")}
+            size="small"
+            aria-expanded={confirming === "reset"}
+          >
+            Reset tutorial
+          </Button>
+        </>
+      }
+    >
+      {confirming === "tour" && (
+        <InlineConfirm
+          label="Restart interactive tour?"
+          onClose={close}
+          returnFocusRef={tourButtonRef}
+          actions={
+            <>
+              <Button onClick={handleRestartTour} variant="outlined" size="small" startIcon={<RestartIcon />}>
+                Start tour
+              </Button>
+              <Button onClick={close} size="small">
+                Cancel
+              </Button>
+            </>
+          }
+        >
+          <Typography variant="body2">
+            This will start the interactive dashboard tour that highlights key features and navigation.
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            The tour will guide you through the main areas of the dashboard.
+          </Typography>
+        </InlineConfirm>
+      )}
 
-      {/* Confirmation Dialog */}
-      <Dialog
-        open={isDialogOpen}
-        onClose={handleCloseDialog}
-        maxWidth="sm"
-        fullWidth
-      >
-        <DialogTitle>Reset Tutorial?</DialogTitle>
-        <DialogContent>
+      {confirming === "reset" && (
+        <InlineConfirm
+          label="Reset tutorial?"
+          onClose={() => !isResetting && close()}
+          returnFocusRef={resetButtonRef}
+          actions={
+            <>
+              <Button
+                onClick={handleReset}
+                variant="outlined"
+                size="small"
+                disabled={isResetting || success}
+                startIcon={<RestartIcon />}
+              >
+                {isResetting ? "Resetting..." : "Reset tutorial"}
+              </Button>
+              <Button onClick={close} size="small" disabled={isResetting}>
+                Cancel
+              </Button>
+            </>
+          }
+        >
           {success ? (
-            <Alert severity="success" sx={{ mt: 1 }}>
+            <Alert severity="success">
               Tutorial has been reset successfully! The welcome screen will appear shortly.
             </Alert>
           ) : error ? (
-            <Alert severity="error" sx={{ mt: 1 }}>
-              {error}
-            </Alert>
+            <Alert severity="error">{error}</Alert>
           ) : (
             <>
-              <Typography variant="body1" gutterBottom>
+              <Typography variant="body2">
                 This will reset your tutorial progress and restart the onboarding experience from the beginning.
               </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+              <Typography variant="body2" color="text.secondary">
                 Your profile data, CVs, and other settings will not be affected.
               </Typography>
             </>
           )}
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={handleCloseDialog} disabled={isResetting}>
-            Cancel
-          </Button>
-          <Button
-            onClick={handleReset}
-            variant="contained"
-            color="primary"
-            disabled={isResetting || success}
-            startIcon={isResetting ? <CircularProgress size={16} /> : <RestartIcon />}
-          >
-            {isResetting ? "Resetting..." : "Reset Tutorial"}
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      {/* Tour Restart Dialog */}
-      <Dialog
-        open={isTourDialogOpen}
-        onClose={handleCloseTourDialog}
-        maxWidth="xs"
-        fullWidth
-      >
-        <DialogTitle>Restart Interactive Tour?</DialogTitle>
-        <DialogContent>
-          <Typography variant="body1" gutterBottom>
-            This will start the interactive dashboard tour that highlights key features and navigation.
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-            The tour will guide you through the main areas of the dashboard.
-          </Typography>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={handleCloseTourDialog}>
-            Cancel
-          </Button>
-          <Button
-            onClick={handleRestartTour}
-            variant="contained"
-            color="primary"
-            startIcon={<RestartIcon />}
-          >
-            Start Tour
-          </Button>
-        </DialogActions>
-      </Dialog>
-    </>
+        </InlineConfirm>
+      )}
+    </SettingRow>
   );
 };
 

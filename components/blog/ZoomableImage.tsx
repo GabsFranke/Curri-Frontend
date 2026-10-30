@@ -4,6 +4,10 @@ import React, { useState } from "react";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
 import Modal from "@mui/material/Modal";
+import { createTokens } from "@/styles/tokens";
+
+/** The radius of an image, read from the tokens: the blog's tests render it without a theme. */
+const RADIUS = `${createTokens("dark").radius.lg}px`;
 
 type ZoomableImageProps = React.ImgHTMLAttributes<HTMLImageElement> & {
   src: string;
@@ -16,7 +20,7 @@ type ZoomableImageProps = React.ImgHTMLAttributes<HTMLImageElement> & {
  * shows the stored file as large as the window allows; Esc, a click
  * anywhere or a scroll closes it. The image itself keeps every attribute it
  * is given (width and height reserve its space, loading, fetchPriority), and
- * its parent styles it.
+ * its parent styles its size; this rounds its corners.
  */
 export default function ZoomableImage({ src, alt, ...imgProps }: ZoomableImageProps) {
   const [open, setOpen] = useState(false);
@@ -31,7 +35,8 @@ export default function ZoomableImage({ src, alt, ...imgProps }: ZoomableImagePr
           display: "block",
           width: "100%",
           cursor: "zoom-in",
-          borderRadius: 2,
+          borderRadius: RADIUS,
+          "& img": { borderRadius: RADIUS },
           "&.Mui-focusVisible": { outline: 2, outlineColor: "primary.main", outlineOffset: 2 },
         }}
       >
@@ -61,7 +66,7 @@ export default function ZoomableImage({ src, alt, ...imgProps }: ZoomableImagePr
             component="img"
             src={src}
             alt={alt}
-            sx={{ display: "block", maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: 1 }}
+            sx={{ display: "block", maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: RADIUS }}
           />
         </Box>
       </Modal>

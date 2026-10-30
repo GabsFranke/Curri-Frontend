@@ -15,7 +15,7 @@ export interface CompanyAvatarProps {
 }
 
 /** Palette colours an avatar can take; the company name picks one. */
-const AVATAR_COLORS = ["primary", "info", "success", "secondary"] as const;
+const AVATAR_COLORS = ["primary", "info", "success"] as const;
 
 /** The first letter (or digit) of the company name's first two words, e.g. "AR" for "Acme Robotics". */
 export function companyInitials(name: string): string {

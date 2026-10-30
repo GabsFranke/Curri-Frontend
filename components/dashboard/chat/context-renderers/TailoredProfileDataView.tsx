@@ -27,7 +27,7 @@ export function TailoredProfileDataView({ data }: TailoredProfileDataViewProps) 
         size="small"
         sx={{
           height: 20,
-          fontSize: '0.6875rem',
+          fontSize: theme.typography.caption.fontSize,
           fontWeight: 600,
           alignSelf: 'flex-start',
           backgroundColor: alpha(theme.palette.success.main, 0.1),
@@ -50,7 +50,6 @@ export function TailoredProfileDataView({ data }: TailoredProfileDataViewProps) 
             <Typography
               variant="body2"
               sx={{
-                fontSize: '0.8125rem',
                 color: theme.palette.text.secondary,
                 lineHeight: 1.5,
                 mb: item.highlights?.length ? 1.5 : 0,
@@ -69,7 +68,6 @@ export function TailoredProfileDataView({ data }: TailoredProfileDataViewProps) 
                   color: theme.palette.text.primary,
                   textTransform: 'uppercase',
                   letterSpacing: '0.05em',
-                  fontSize: '0.6875rem',
                   mb: 0.75,
                   display: 'block',
                 }}
@@ -99,7 +97,6 @@ export function TailoredProfileDataView({ data }: TailoredProfileDataViewProps) 
                     <Typography
                       variant="body2"
                       sx={{
-                        fontSize: '0.8125rem',
                         color: theme.palette.text.secondary,
                         lineHeight: 1.5,
                         flex: 1,
@@ -124,7 +121,6 @@ export function TailoredProfileDataView({ data }: TailoredProfileDataViewProps) 
               <Typography
                 variant="caption"
                 sx={{
-                  fontSize: '0.75rem',
                   color: theme.palette.text.disabled,
                   fontStyle: 'italic',
                 }}

@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useRef } from "react";
 import { Box, ButtonBase, IconButton } from "@mui/material";
-import { alpha } from "@mui/material/styles";
 import type { SxProps, Theme } from "@mui/material/styles";
 import CloseIcon from "@mui/icons-material/Close";
 
@@ -57,15 +56,13 @@ export default function FilterPill({
           pl: 1.25,
           pr: 0.25,
           py: 0.25,
-          borderRadius: 999,
+          borderRadius: `${theme.tokens.radius.pill}px`,
           border: 1,
-          borderColor: alpha(theme.palette.primary.main, 0.35),
-          bgcolor: alpha(theme.palette.primary.main, 0.08),
-          color: "primary.main",
+          borderColor: theme.palette.primary.line,
+          bgcolor: theme.palette.primary.soft,
+          color: "primary.text",
           typography: "body2",
-          fontSize: 13,
           fontWeight: 500,
-          lineHeight: 1.5,
           opacity: disabled ? 0.6 : 1,
         }),
         ...(Array.isArray(sx) ? sx : [sx]),
@@ -97,7 +94,7 @@ export default function FilterPill({
         {...{ [REMOVE_BUTTON_ATTR]: "" }}
         sx={{ ml: 0.25, p: 0.25, color: "inherit", flexShrink: 0 }}
       >
-        <CloseIcon sx={{ fontSize: 14 }} />
+        <CloseIcon sx={(theme) => ({ fontSize: theme.typography.body2.fontSize })} />
       </IconButton>
     </Box>
   );
@@ -143,16 +140,17 @@ export function CountBadge({ count, strong = false }: { count: number; strong?: 
         minWidth: 20,
         height: 20,
         px: 0.75,
-        borderRadius: 999,
+        borderRadius: `${theme.tokens.radius.pill}px`,
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
         flexShrink: 0,
-        fontSize: 11,
-        fontWeight: 700,
+        typography: "caption",
+        fontFamily: theme.tokens.font.mono,
+        fontWeight: 600,
         lineHeight: 1,
-        bgcolor: strong ? "primary.main" : alpha(theme.palette.primary.main, 0.14),
-        color: strong ? "primary.contrastText" : "primary.main",
+        bgcolor: strong ? "primary.main" : theme.palette.primary.soft,
+        color: strong ? "primary.contrastText" : "primary.text",
       })}
     >
       {count}

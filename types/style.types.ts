@@ -153,6 +153,7 @@ export interface CVMetadata {
   is_favorite: boolean;
   style_overrides?: Partial<StyleVariables>;
   section_visibility?: CVSectionVisibility;
+  section_order?: string[];
   error_message?: string;
   thumbnail_storage_location_key?: string;
   thumbnailUrl?: string; // Signed URL included in list responses

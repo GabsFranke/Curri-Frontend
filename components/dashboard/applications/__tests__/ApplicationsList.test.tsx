@@ -1,8 +1,11 @@
 import React from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import type { Application } from "@/lib/api/applications";
 import ApplicationsList, { type ApplicationsListProps } from "../list/ApplicationsList";
 import { DEFAULT_LIST_SORT } from "../list/listSort";
+import { useChatContextStore } from "@/store/chatContextStore";
 
 const makeApplication = (overrides: Partial<Application>): Application => ({
   id: "a",
@@ -40,6 +43,8 @@ const APPLICATIONS = [
   makeApplication({ id: "a3", company_name: "Vercel", status: "REJECTED", stage: "INTERVIEWING", follow_up_date: "2020-01-01T00:00:00.000Z" }),
 ];
 
+const appTheme = createAppTheme();
+
 const renderList = (props: Partial<ApplicationsListProps> = {}) => {
   const handlers = {
     onSortChange: jest.fn(),
@@ -49,13 +54,15 @@ const renderList = (props: Partial<ApplicationsListProps> = {}) => {
     onOpen: jest.fn(),
   };
   render(
-    <ApplicationsList
-      applications={APPLICATIONS}
-      sort={DEFAULT_LIST_SORT}
-      selectedIds={new Set()}
-      {...handlers}
-      {...props}
-    />
+    <ThemeProvider theme={appTheme}>
+      <ApplicationsList
+        applications={APPLICATIONS}
+        sort={DEFAULT_LIST_SORT}
+        selectedIds={new Set()}
+        {...handlers}
+        {...props}
+      />
+    </ThemeProvider>
   );
   return handlers;
 };
@@ -92,6 +99,20 @@ describe("ApplicationsList", () => {
     fireEvent.click(screen.getByRole("button", { name: "Linear" }));
 
     expect(onOpen).toHaveBeenCalledWith("a2");
+  });
+
+  it("adds a row's job to the chat as Role at Company, without opening it", () => {
+    useChatContextStore.getState().reset();
+    const { onOpen } = renderList();
+
+    fireEvent.click(within(rowOf("Stripe")).getByRole("button", { name: "Add Frontend Engineer at Stripe to chat" }));
+
+    expect(useChatContextStore.getState().activeContext).toMatchObject({
+      type: "job",
+      label: "Frontend Engineer at Stripe",
+      data: { applicationId: "a1", companyName: "Stripe" },
+    });
+    expect(onOpen).not.toHaveBeenCalled();
   });
 
   it("moves an application from its status select", () => {

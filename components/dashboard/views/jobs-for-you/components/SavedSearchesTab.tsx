@@ -1,12 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
-import { Alert, Box, Button, Card, CardActions, CardContent, Chip, Skeleton, Typography } from "@mui/material";
+import React, { useId } from "react";
+import { Alert, Box, Button, Chip, Skeleton, Typography } from "@mui/material";
 import BookmarksOutlinedIcon from "@mui/icons-material/BookmarksOutlined";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
-import { EmptyState } from "@/components/jobs";
-import JobsDialog from "@/components/jobs/JobsDialog";
+import EmptyState from "@/components/ui/EmptyState";
+import EntityMenu from "@/components/ui/EntityMenu";
 import { countryName } from "@/lib/jobs/countries";
 import { SORT_LABELS, describeFilters, groupFilterChips } from "@/lib/jobs/jobFilters";
 import { queryKey } from "@/lib/jobs/jobUtils";
@@ -21,7 +20,7 @@ export interface SavedSearchesTabProps {
   /** Loads the list again after `error`. */
   onRetry: () => void;
   onLoad: (search: SavedJobSearch) => void;
-  /** Called after the user confirms; the caller reports failures. */
+  /** Called after the menu's inline confirm; the caller reports failures. */
   onDelete: (search: SavedJobSearch) => void;
   /** Disables "Run search" (e.g. while a search runs or a saved search is being applied). */
   disabled?: boolean;
@@ -41,7 +40,7 @@ function SavedFilters({ search }: { search: SavedJobSearch }) {
   if (chips.length === 0) return null;
   return (
     <Box>
-      <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 0.5 }}>
+      <Typography variant="eyebrow" color="text.secondary" component="p" sx={{ mb: 0.75 }}>
         Filters
       </Typography>
       <Box component="ul" aria-label={`Filters in ${search.name}`} sx={chipListSx}>
@@ -60,7 +59,7 @@ function SavedLocation({ search }: { search: SavedJobSearch }) {
   const locations = search.locations ?? [];
   return (
     <Box>
-      <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 0.5 }}>
+      <Typography variant="eyebrow" color="text.secondary" component="p" sx={{ mb: 0.75 }}>
         Location
       </Typography>
       {locations.length > 0 ? (
@@ -84,7 +83,7 @@ function SavedQueries({ search }: { search: SavedJobSearch }) {
   const aiKeys = new Set(search.aiQueryKeys);
   return (
     <Box>
-      <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 0.5 }}>
+      <Typography variant="eyebrow" color="text.secondary" component="p" sx={{ mb: 0.75 }}>
         Searches
       </Typography>
       <Box component="ul" aria-label={`Searches in ${search.name}`} sx={chipListSx}>
@@ -98,9 +97,84 @@ function SavedQueries({ search }: { search: SavedJobSearch }) {
   );
 }
 
+/** One saved search as a panel card: name and dates, its chips, and "Run search" under a divider; Delete is in its menu. */
+function SavedSearchCard({
+  search,
+  disabled,
+  onLoad,
+  onDelete,
+}: {
+  search: SavedJobSearch;
+  disabled: boolean;
+  onLoad: (search: SavedJobSearch) => void;
+  onDelete: (search: SavedJobSearch) => void;
+}) {
+  const titleId = useId();
+  const sortLabel =
+    search.sort && Object.prototype.hasOwnProperty.call(SORT_LABELS, search.sort) ? SORT_LABELS[search.sort] : undefined;
+  return (
+    <Box
+      component="article"
+      aria-labelledby={titleId}
+      sx={(theme) => ({
+        height: "100%",
+        minWidth: 0,
+        display: "flex",
+        flexDirection: "column",
+        border: 1,
+        borderColor: "divider",
+        borderRadius: `${theme.tokens.radius.lg}px`,
+        bgcolor: "background.paper",
+      })}
+    >
+      <Box sx={{ flexGrow: 1, display: "flex", flexDirection: "column", gap: 1.5, px: 2, pt: 1.75, pb: 2 }}>
+        <Box sx={{ display: "flex", alignItems: "flex-start", gap: 0.5 }}>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Typography id={titleId} variant="body2" component="h3" sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>
+              {search.name}
+            </Typography>
+            <Box
+              sx={{ display: "flex", flexWrap: "wrap", columnGap: 1.5, mt: 0.25, color: "text.secondary", typography: "caption" }}
+            >
+              <Box component="span" sx={(theme) => ({ fontFamily: theme.tokens.font.mono })}>
+                {`Updated ${formatShortDate(search.updatedAt)}`}
+              </Box>
+              {sortLabel && <span>{`Sorted by ${sortLabel}`}</span>}
+            </Box>
+          </Box>
+          <EntityMenu
+            label={`More for ${search.name}`}
+            entityName="saved search"
+            actions={[]}
+            onDelete={() => onDelete(search)}
+            confirmQuestion={`Delete "${search.name}"?`}
+          />
+        </Box>
+        <SavedQueries search={search} />
+        <SavedLocation search={search} />
+        <SavedFilters search={search} />
+      </Box>
+      <Box sx={{ px: 2, py: 1.25, borderTop: 1, borderColor: "divider" }}>
+        <Button
+          size="small"
+          variant="outlined"
+          color="inherit"
+          startIcon={<PlayArrowIcon />}
+          onClick={() => onLoad(search)}
+          disabled={disabled}
+          sx={{ height: 30, fontWeight: 600, borderColor: "divider" }}
+        >
+          Run search
+        </Button>
+      </Box>
+    </Box>
+  );
+}
+
 /**
- * Saved searches (queries with AI sparkles, Location, filters and sort) with
- * "Run search" and "Delete", and the `saveAction` above them.
+ * Saved searches (queries with AI sparkles, Location, filters and sort) as
+ * panel cards with "Run search" and a menu with Delete (confirmed in the
+ * menu), and the `saveAction` above them.
  */
 export default function SavedSearchesTab({
   savedSearches,
@@ -112,14 +186,17 @@ export default function SavedSearchesTab({
   disabled = false,
   saveAction,
 }: SavedSearchesTabProps) {
-  const [pendingDelete, setPendingDelete] = useState<SavedJobSearch | null>(null);
-
   const renderList = () => {
     if (isLoading) {
       return (
         <Box aria-busy sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
           {[0, 1].map((index) => (
-            <Skeleton key={index} variant="rounded" height={120} />
+            <Skeleton
+              key={index}
+              variant="rounded"
+              height={120}
+              sx={(theme) => ({ borderRadius: `${theme.tokens.radius.lg}px` })}
+            />
           ))}
         </Box>
       );
@@ -143,15 +220,11 @@ export default function SavedSearchesTab({
         <EmptyState
           icon={<BookmarksOutlinedIcon />}
           title="No saved searches yet"
-          message="Set up your searches and filters on the Jobs tab, then use Save search."
+          description="Set up your searches and filters on the Jobs tab, then use Save search."
         />
       );
     }
-    return renderCards();
-  };
-
-  const renderCards = () => (
-    <>
+    return (
       <Box
         component="ul"
         aria-label="Saved searches"
@@ -164,84 +237,14 @@ export default function SavedSearchesTab({
           gridTemplateColumns: { xs: "1fr", md: "repeat(2, minmax(0, 1fr))" },
         }}
       >
-        {savedSearches.map((search) => {
-          const sortLabel = search.sort && Object.prototype.hasOwnProperty.call(SORT_LABELS, search.sort)
-            ? SORT_LABELS[search.sort]
-            : undefined;
-          return (
-            <li key={search.id}>
-              <Card variant="outlined" sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
-                <CardContent sx={{ flexGrow: 1, display: "flex", flexDirection: "column", gap: 1.5 }}>
-                  <Box>
-                    <Typography variant="subtitle1" component="h3" sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>
-                      {search.name}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      {`Updated ${formatShortDate(search.updatedAt)}`}
-                    </Typography>
-                  </Box>
-                  <SavedQueries search={search} />
-                  <SavedLocation search={search} />
-                  <SavedFilters search={search} />
-                  {sortLabel && (
-                    <Typography variant="body2" color="text.secondary">
-                      {`Sorted by ${sortLabel}`}
-                    </Typography>
-                  )}
-                </CardContent>
-                <CardActions sx={{ px: 2, pb: 2, pt: 0, gap: 1 }}>
-                  <Button
-                    variant="contained"
-                    size="small"
-                    startIcon={<PlayArrowIcon />}
-                    onClick={() => onLoad(search)}
-                    disabled={disabled}
-                  >
-                    Run search
-                  </Button>
-                  <Button
-                    size="small"
-                    color="error"
-                    startIcon={<DeleteOutlineIcon />}
-                    onClick={() => setPendingDelete(search)}
-                    aria-label={`Delete saved search ${search.name}`}
-                  >
-                    Delete
-                  </Button>
-                </CardActions>
-              </Card>
-            </li>
-          );
-        })}
+        {savedSearches.map((search) => (
+          <li key={search.id}>
+            <SavedSearchCard search={search} disabled={disabled} onLoad={onLoad} onDelete={onDelete} />
+          </li>
+        ))}
       </Box>
-      <JobsDialog
-        open={Boolean(pendingDelete)}
-        onClose={() => setPendingDelete(null)}
-        maxWidth="xs"
-        fullScreen={false}
-        title="Delete saved search?"
-        // The sentence describes the dialog, so it is announced with the title.
-        subtitle={pendingDelete ? `"${pendingDelete.name}" will be removed.` : undefined}
-        actions={
-          <>
-            <Button onClick={() => setPendingDelete(null)}>Cancel</Button>
-            <Button
-              variant="contained"
-              color="error"
-              autoFocus
-              onClick={() => {
-                const target = pendingDelete;
-                setPendingDelete(null);
-                if (target) onDelete(target);
-              }}
-            >
-              Confirm
-            </Button>
-          </>
-        }
-      />
-    </>
-  );
+    );
+  };
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>

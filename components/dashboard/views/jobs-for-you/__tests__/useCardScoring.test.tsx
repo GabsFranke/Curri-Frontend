@@ -40,7 +40,6 @@ const makeItem = (postingId: string): FeedItem => ({
   },
   isNew: false,
   isStale: false,
-  providerLastSeenAt: FOUND_AT,
   match: null,
   scoreOutdated: false,
   outdatedReason: null,
@@ -114,7 +113,7 @@ describe("toCardScoreError", () => {
     [
       "a full queue",
       apiError(409, { statusCode: 409, code: "MATCH_QUEUE_FULL", message: "Queue full", details: { maxRuns: 20 } }),
-      "Too many waiting. Try again soon.",
+      "Too many waiting. Try again in a few minutes.",
       false,
     ],
     [
@@ -300,7 +299,7 @@ describe("useCardScoring", () => {
     await act(async () => {
       await result.current.scoring.score(makeItem("p1"));
     });
-    expect(result.current.scoring.errorOf("p1")?.message).toBe("Too many waiting. Try again soon.");
+    expect(result.current.scoring.errorOf("p1")?.message).toBe("Too many waiting. Try again in a few minutes.");
     expect(api.getFeed).toHaveBeenCalledTimes(reads);
   });
 });

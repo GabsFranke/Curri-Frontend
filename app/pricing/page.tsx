@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
+import { MODEL_PRICES, SIGNUP_CREDIT, formatMoney } from "@/lib/pricing";
 import PricingPageClient from "./PricingPageClient";
+
+const DESCRIPTION =
+  `AI resume builder pricing: $${SIGNUP_CREDIT} free credit at sign-up, then one-time credits that never expire ` +
+  `or a subscription. Every feature on every account; CVs from about ${formatMoney(MODEL_PRICES.glm.cv)}.`;
 
 export const metadata: Metadata = {
   title: 'Pricing - Affordable AI Resume Builder',
-  description: 'Transparent pricing for our AI resume builder. Choose between premium Claude or affordable GLM models. Pay only for what you use. No tiers, no hidden fees. 1:1 credit ratio.',
+  description: DESCRIPTION,
   keywords: [
     'resume builder pricing',
     'AI resume builder cost',
@@ -18,8 +23,8 @@ export const metadata: Metadata = {
   },
   openGraph: {
     siteName: 'Curri',
-    title: 'Curri Pricing - One Price, All Features',
-    description: 'Choose between premium Claude or affordable GLM. Transparent credit-based pricing. No tiers, no limits.',
+    title: 'Curri Pricing - Every Feature on Every Account',
+    description: DESCRIPTION,
     url: 'https://curri-ai.com/pricing',
     images: [
       {
@@ -32,8 +37,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Curri Pricing - One Price, All Features',
-    description: 'Choose between premium Claude or affordable GLM. Transparent credit-based pricing.',
+    title: 'Curri Pricing - Every Feature on Every Account',
+    description: DESCRIPTION,
     images: ['/og-image.png'],
   },
 };

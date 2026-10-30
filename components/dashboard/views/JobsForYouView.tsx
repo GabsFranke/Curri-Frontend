@@ -2,14 +2,16 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { unstable_serialize, useSWRConfig } from "swr";
-import { Alert, Box, Button, CircularProgress, Tab, Tabs, Typography } from "@mui/material";
+import { Alert, Box, Button, CircularProgress, Tab, Tabs } from "@mui/material";
 import type { AlertColor } from "@mui/material";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import TravelExploreIcon from "@mui/icons-material/TravelExplore";
 import { JobStateChips, openJobsText } from "@/components/jobs";
 import JobsDialog from "@/components/jobs/JobsDialog";
 import Toast, { TOAST_DURATION_MS } from "@/components/common/Toast";
-import type { EmptyStateProps } from "@/components/jobs";
+import type { EmptyStateProps } from "@/components/ui/EmptyState";
+import PageHeader from "@/components/ui/PageHeader";
+import Page from "@/components/ui/patterns/Page";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import type { JobsTab } from "@/lib/jobs/feedUrlState";
 import { filtersInView, normalizeFilters } from "@/lib/jobs/jobFilters";
@@ -23,7 +25,6 @@ import {
 } from "@/lib/jobs/jobUtils";
 import { formatCurrency } from "@/lib/formatters";
 import { useBillingStore } from "@/store/billingStore";
-import { bottomNavHeight } from "@/styles/theme";
 import type {
   FeedItem,
   JobState,
@@ -40,6 +41,7 @@ import { NO_PROFILE_SEARCHES_MESSAGE, describeBuildError } from "./jobs-for-you/
 import { InsufficientFundsToast } from "./jobs-for-you/components/InsufficientFundsAlert";
 import JobCardActions from "./jobs-for-you/components/JobCardActions";
 import JobSearchBar from "./jobs-for-you/components/JobSearchBar";
+import JobFiltersPanel, { type JobFiltersProps } from "./jobs-for-you/components/JobFiltersPanel";
 import JobsResults from "./jobs-for-you/components/JobsResults";
 import { MARK_APPLIED_LABEL } from "./jobs-for-you/components/MarkAppliedButton";
 import PostingDescriptionDialog from "./jobs-for-you/components/PostingDescriptionDialog";
@@ -787,7 +789,7 @@ export default function JobsForYouView() {
       return {
         icon: <TravelExploreIcon />,
         title: "Searching for jobs",
-        message: "This search's jobs show up here when it finishes.",
+        description: "This search's jobs show up here when it finishes.",
       };
     }
     // All holds the newest search's jobs, and this one ended without any.
@@ -795,7 +797,7 @@ export default function JobsForYouView() {
       return {
         icon: <SearchOffIcon />,
         title: "The last search did not finish",
-        message: "Search again to see its jobs.",
+        description: "Search again to see its jobs.",
       };
     }
     if (status?.hasPreviousSearch) {
@@ -804,14 +806,14 @@ export default function JobsForYouView() {
         ? {
             icon: <SearchOffIcon />,
             title: "No jobs to show",
-            message: "Jobs you hid are in the Hidden tab. Try different or broader searches.",
+            description: "Jobs you hid are in the Hidden tab. Try different or broader searches.",
           }
-        : { icon: <SearchOffIcon />, title: "No jobs found", message: "Try different or broader searches." };
+        : { icon: <SearchOffIcon />, title: "No jobs found", description: "Try different or broader searches." };
     }
     return {
       icon: <TravelExploreIcon />,
       title: "Start a search",
-      message: "Add searches above, or let us build them from your profile.",
+      description: "Add searches above, or let us build them from your profile.",
       action: draft.queries.length === 0 ? { label: "Build from my profile", onClick: buildIntoEditor } : undefined,
     };
   };
@@ -905,129 +907,132 @@ export default function JobsForYouView() {
     </Box>
   );
 
-  /** The page around the results' two parts (the list in the inbox; the drawer and the filters dialog). */
-  const renderPage = ({ list, overlays }: { list: React.ReactNode; overlays: React.ReactNode }) => (
-    <Box sx={{ height: "100vh", overflow: "auto", bgcolor: "background.default" }}>
-      <Box
-        sx={{
-          maxWidth: 1400,
-          mx: "auto",
-          p: { xs: 2, sm: 3, md: 4 },
-          pb: { xs: `${bottomNavHeight + 24}px`, md: 4 },
-        }}
-      >
-        <Box sx={{ mb: 2 }}>
-          <Typography variant="h4" component="h1" fontWeight={600} gutterBottom>
-            Jobs For You
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Jobs matched to your profile, with the skills you have and the ones you are missing.
-          </Typography>
-          {/* About Curri's whole board, not this list. */}
-          {boardStats && (
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-              {`Curri has ${openJobsText(boardStats)}, updated daily.`}
-            </Typography>
-          )}
-        </Box>
-
-        <Tabs
-          value={state.tab}
-          onChange={(_event, next: JobsTab) => setTab(next)}
-          variant="scrollable"
-          allowScrollButtonsMobile
-          aria-label="Jobs For You sections"
-          sx={{ borderBottom: 1, borderColor: "divider" }}
-        >
-          <Tab value="jobs" label="Jobs" id={tabId("jobs")} aria-controls={panelId("jobs")} />
-          <Tab
-            value="searches"
-            label={`Saved searches (${savedSearches.savedSearches.length})`}
-            id={tabId("searches")}
-            aria-controls={panelId("searches")}
-          />
-        </Tabs>
-
-        {boardCarryOver.notice && (
-          // With Undo it stays (the old draft is not lost by looking away) until closed, used or the draft changes;
-          // without it, it closes by itself. Undo hides while a search starts (the draft it sends must not change)
-          // and comes back if the start fails.
-          <Toast
-            severity="success"
-            onClose={boardCarryOver.dismiss}
-            autoHideDuration={boardCarryOver.notice.undo ? null : undefined}
-            action={
-              boardCarryOver.notice.undo &&
-              !searchRun.starting && (
-                <Button size="small" color="inherit" onClick={boardCarryOver.notice.undo}>
-                  Undo
-                </Button>
-              )
+  /** The page around the results' parts: the list in the inbox, the drawer, and the filters panel on its left. */
+  const renderPage = ({
+    list,
+    overlays,
+    filters,
+  }: {
+    list: React.ReactNode;
+    overlays: React.ReactNode;
+    filters: JobFiltersProps;
+  }) => (
+    <Box sx={{ height: "100%", overflow: "auto", bgcolor: "background.default" }}>
+      {/* The filters are for the Jobs tab's list: the panel closes on Saved searches and opens again on Jobs. */}
+      <JobFiltersPanel {...filters} open={filters.open && state.tab === "jobs"}>
+        <Page>
+          <PageHeader
+            title="Jobs For You"
+            description={
+              <>
+                Jobs matched to your profile, with the skills you have and the ones you are missing.
+                {/* About Curri's whole board, not this list. */}
+                {boardStats && (
+                  <Box component="span" sx={{ display: "block", mt: 0.5 }}>
+                    {`Curri has ${openJobsText(boardStats)}, updated daily.`}
+                  </Box>
+                )}
+              </>
             }
-          >
-            {boardCarryOver.notice.message}
-          </Toast>
-        )}
-
-        {/* Outside the panels: a saved search run from its tab can fail before the Jobs tab opens. */}
-        {notice && (
-          <Toast severity={notice.severity} onClose={() => setNotice(null)}>
-            {notice.message}
-          </Toast>
-        )}
-
-        <TabPanel tab="jobs" current={state.tab}>
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <RunProgressBanner
-              searchRun={searchRun.run}
-              searchSummary={searchSummary}
-              onDismissSearchSummary={() => setSearchSummary(null)}
-              filtersActive={summaryFiltered}
-              jobTitleOf={jobTitleOf}
-              onScoreRemaining={openScoreChoices}
-              // "Change" opens the options of the toggle in the search bar, so only while the bar is there.
-              onChangeAutoScore={status ? openAutoScoreFrom : undefined}
-              matchRuns={matchRuns.runs}
-              finishedMatchRuns={matchSummaries}
-              onDismissMatchSummary={(run) => matchRuns.dismiss(run.id)}
-              onCancelMatchRun={requestCancelRun}
-              cancellingRunIds={cancellingRunIds}
-              areaRef={progressAreaRef}
-            />
-            {!status &&
-              (statusError ? (
-                <Alert
-                  severity="error"
-                  action={
-                    <Button color="inherit" size="small" onClick={() => void refreshStatus()}>
-                      Try again
-                    </Button>
-                  }
-                >
-                  Could not load Jobs For You. Please try again.
-                </Alert>
-              ) : (
-                <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
-                  <CircularProgress aria-label="Loading Jobs For You" />
-                </Box>
-              ))}
-            {status && renderInbox(list)}
-          </Box>
-        </TabPanel>
-
-        <TabPanel tab="searches" current={state.tab}>
-          <SavedSearchesTab
-            savedSearches={savedSearches.savedSearches}
-            isLoading={savedSearches.isLoading}
-            error={savedSearches.error}
-            onRetry={() => void savedSearches.refresh()}
-            onLoad={(saved) => void runSavedSearch(saved)}
-            onDelete={deleteSavedSearch}
-            disabled={searching || applying}
-            saveAction={renderSaveSearch({ label: "Save current search" })}
           />
-        </TabPanel>
-      </Box>
+
+          <Tabs
+            value={state.tab}
+            onChange={(_event, next: JobsTab) => setTab(next)}
+            variant="scrollable"
+            aria-label="Jobs For You sections"
+            sx={{ borderBottom: 1, borderColor: "divider" }}
+          >
+            <Tab value="jobs" label="Jobs" id={tabId("jobs")} aria-controls={panelId("jobs")} />
+            <Tab
+              value="searches"
+              label={`Saved searches (${savedSearches.savedSearches.length})`}
+              id={tabId("searches")}
+              aria-controls={panelId("searches")}
+            />
+          </Tabs>
+
+          {boardCarryOver.notice && (
+            // With Undo it stays (the old draft is not lost by looking away) until closed, used or the draft changes;
+            // without it, it closes by itself. Undo hides while a search starts (the draft it sends must not change)
+            // and comes back if the start fails.
+            <Toast
+              severity="success"
+              onClose={boardCarryOver.dismiss}
+              autoHideDuration={boardCarryOver.notice.undo ? null : undefined}
+              action={
+                boardCarryOver.notice.undo &&
+                !searchRun.starting && (
+                  <Button size="small" color="inherit" onClick={boardCarryOver.notice.undo}>
+                    Undo
+                  </Button>
+                )
+              }
+            >
+              {boardCarryOver.notice.message}
+            </Toast>
+          )}
+
+          {/* Outside the panels: a saved search run from its tab can fail before the Jobs tab opens. */}
+          {notice && (
+            <Toast severity={notice.severity} onClose={() => setNotice(null)}>
+              {notice.message}
+            </Toast>
+          )}
+
+          <TabPanel tab="jobs" current={state.tab}>
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              <RunProgressBanner
+                searchRun={searchRun.run}
+                searchSummary={searchSummary}
+                onDismissSearchSummary={() => setSearchSummary(null)}
+                filtersActive={summaryFiltered}
+                jobTitleOf={jobTitleOf}
+                onScoreRemaining={openScoreChoices}
+                // "Change" opens the options of the toggle in the search bar, so only while the bar is there.
+                onChangeAutoScore={status ? openAutoScoreFrom : undefined}
+                matchRuns={matchRuns.runs}
+                finishedMatchRuns={matchSummaries}
+                onDismissMatchSummary={(run) => matchRuns.dismiss(run.id)}
+                onCancelMatchRun={requestCancelRun}
+                cancellingRunIds={cancellingRunIds}
+                areaRef={progressAreaRef}
+              />
+              {!status &&
+                (statusError ? (
+                  <Alert
+                    severity="error"
+                    action={
+                      <Button color="inherit" size="small" onClick={() => void refreshStatus()}>
+                        Try again
+                      </Button>
+                    }
+                  >
+                    Could not load Jobs For You. Please try again.
+                  </Alert>
+                ) : (
+                  <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
+                    <CircularProgress aria-label="Loading Jobs For You" />
+                  </Box>
+                ))}
+              {status && renderInbox(list)}
+            </Box>
+          </TabPanel>
+
+          <TabPanel tab="searches" current={state.tab}>
+            <SavedSearchesTab
+              savedSearches={savedSearches.savedSearches}
+              isLoading={savedSearches.isLoading}
+              error={savedSearches.error}
+              onRetry={() => void savedSearches.refresh()}
+              onLoad={(saved) => void runSavedSearch(saved)}
+              onDelete={deleteSavedSearch}
+              disabled={searching || applying}
+              saveAction={renderSaveSearch({ label: "Save current search" })}
+            />
+          </TabPanel>
+        </Page>
+      </JobFiltersPanel>
 
       {overlays}
 

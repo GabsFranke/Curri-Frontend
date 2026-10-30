@@ -1,15 +1,9 @@
 "use client";
 
-import React, { useId } from "react";
+import React, { useCallback, useId, useRef, useState } from "react";
 import {
   Box,
   Button,
-  CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
   Divider,
   IconButton,
   LinearProgress,
@@ -31,39 +25,16 @@ import {
 } from "@mui/icons-material";
 import { CvMetadata, CvStatus } from "../cv-view/types/cv.types";
 import { applicationsStayNote } from "../cv-management/cvCardShared";
-import { bottomNavHeight } from "@/styles/theme";
 
 /**
- * The dashboard's fixed controls over the bottom of the page
- * (app/dashboard/layout.tsx): below md the bottom navigation
- * (`bottomNavHeight`); below lg the 56px chat button, 16px from the right
- * and 16px above the navigation (phones) or the bottom (tablets).
+ * Extra bottom padding while the selection bar floats over the page, so it
+ * never hides the last row. The shell's `main` already keeps the page clear
+ * of the bottom navigation on phones.
  */
-const CHAT_FAB_SIZE = 56;
-const CHAT_FAB_INSET = 16;
-/** Room the chat button takes from the right edge, with a gap. */
-export const CHAT_FAB_CLEARANCE = CHAT_FAB_INSET + CHAT_FAB_SIZE + 16;
-/** Extra bottom padding while the selection bar floats over the gallery, so it never hides the last row. */
 export const SELECTION_BAR_CLEARANCE = 88;
 
-/** Bottom padding (px per breakpoint) that keeps the last row clear of the navigation and the chat button. */
-const BOTTOM_PADDING_PX = {
-  xs: bottomNavHeight + CHAT_FAB_INSET + CHAT_FAB_SIZE + 8,
-  sm: CHAT_FAB_INSET + CHAT_FAB_SIZE + 8,
-  lg: 16,
-} as const;
-
-/** The gallery's bottom padding, with room for the selection bar while `selecting`. */
-export const galleryBottomPadding = (selecting: boolean) =>
-  Object.fromEntries(
-    Object.entries(BOTTOM_PADDING_PX).map(([breakpoint, px]) => [
-      breakpoint,
-      `${px + (selecting ? SELECTION_BAR_CLEARANCE : 0)}px`,
-    ])
-  );
-
-/** The gallery's bottom padding when nothing is selected (also used by the Applications page). */
-export const GALLERY_BOTTOM_PADDING = galleryBottomPadding(false);
+/** The gallery's bottom padding: none of its own, and room for the selection bar while `selecting`. */
+export const galleryBottomPadding = (selecting: boolean) => (selecting ? `${SELECTION_BAR_CLEARANCE}px` : 0);
 
 interface CVBulkActionBarProps {
   selectedCvs: CvMetadata[];
@@ -73,7 +44,8 @@ interface CVBulkActionBarProps {
   onClear: () => void;
   onFavorite: () => void;
   onUnfavorite: () => void;
-  onTags: () => void;
+  /** Opens the tags panel from the button that was clicked. */
+  onTags: (anchor: HTMLElement) => void;
   onArchive: () => void;
   onRestore: () => void;
   onDelete: () => void;
@@ -141,6 +113,75 @@ export function useCompactBar() {
   return useMediaQuery(theme.breakpoints.down("sm"));
 }
 
+/** A selection bar's inline delete confirm: whether it shows; Keep puts focus back on the bar's Delete. */
+export function useBulkDeleteConfirm() {
+  const [confirming, setConfirming] = useState(false);
+  const kept = useRef(false);
+  /** The bar's Delete button: it comes back in place of the confirm, and takes the focus after Keep. */
+  const deleteButtonRef = useCallback((button: HTMLButtonElement | null) => {
+    if (!button || !kept.current) return;
+    kept.current = false;
+    button.focus();
+  }, []);
+  return {
+    confirming,
+    ask: () => setConfirming(true),
+    keep: () => {
+      kept.current = true;
+      setConfirming(false);
+    },
+    close: () => setConfirming(false),
+    deleteButtonRef,
+  };
+}
+
+export interface BulkDeleteConfirmProps {
+  /** "Delete 3 CVs?" */
+  question: string;
+  /** What the delete keeps or loses, and that it can't be undone. */
+  note: string;
+  onDelete: () => void;
+  onKeep: () => void;
+}
+
+/**
+ * A selection bar's Delete, confirmed in the bar instead of a dialog: the
+ * question, what it means, then Delete and Keep (focused). Escape keeps.
+ */
+export function BulkDeleteConfirm({ question, note, onDelete, onKeep }: BulkDeleteConfirmProps) {
+  const questionId = useId();
+  const noteId = useId();
+  return (
+    <Box
+      role="group"
+      aria-labelledby={questionId}
+      aria-describedby={noteId}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        // Only the confirm closes: the page's Escape would clear the selection.
+        event.stopPropagation();
+        onKeep();
+      }}
+      sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", columnGap: 1, rowGap: 0.5, minWidth: 0, px: 0.5 }}
+    >
+      <Typography id={questionId} variant="body2" component="span" sx={{ fontWeight: 600 }}>
+        {question}
+      </Typography>
+      <Typography id={noteId} variant="body2" component="span" color="text.secondary">
+        {note}
+      </Typography>
+      <Box sx={{ display: "flex", gap: 0.5, ml: "auto" }}>
+        <Button size="small" color="error" onClick={onDelete}>
+          Delete
+        </Button>
+        <Button size="small" color="inherit" autoFocus onClick={onKeep}>
+          Keep
+        </Button>
+      </Box>
+    </Box>
+  );
+}
+
 export interface BulkActionBarProps {
   /** The toolbar's accessible name, e.g. "Selected CVs". */
   label: string;
@@ -159,10 +200,9 @@ export interface BulkActionBarProps {
 /**
  * BulkActionBar Component
  *
- * A selection bar, floating over the bottom of its page (the nearest
- * positioned box) while items are selected: Clear (the cross), the count,
- * Select all when offered, then the actions. It keeps clear of the
- * dashboard's bottom navigation and chat button.
+ * A selection bar, floating centered 12px above the bottom of its page
+ * (the nearest positioned box, the content area) while items are selected:
+ * Clear (the cross), the count, Select all when offered, then the actions.
  */
 export function BulkActionBar({ label, count, disabled, busy = false, onClear, onSelectAll, children }: BulkActionBarProps) {
   return (
@@ -170,8 +210,8 @@ export function BulkActionBar({ label, count, disabled, busy = false, onClear, o
       sx={{
         position: "absolute",
         left: { xs: 8, sm: 16 },
-        right: { xs: `${CHAT_FAB_CLEARANCE}px`, lg: 16 },
-        bottom: { xs: `${bottomNavHeight + 12}px`, md: 20 },
+        right: { xs: 8, sm: 16 },
+        bottom: 12,
         display: "flex",
         justifyContent: "center",
         pointerEvents: "none",
@@ -195,10 +235,12 @@ export function BulkActionBar({ label, count, disabled, busy = false, onClear, o
           pl: 0.5,
           pr: 1,
           py: 0.5,
-          borderRadius: "16px",
+          borderRadius: (theme) => `${theme.tokens.radius.lg}px`,
           border: 1,
           borderColor: "divider",
+          bgcolor: "background.paper",
           backgroundImage: "none",
+          boxShadow: (theme) => theme.tokens.shadow.lg,
         }}
       >
         <Tooltip title="Clear selection">
@@ -228,8 +270,9 @@ export function BulkActionBar({ label, count, disabled, busy = false, onClear, o
  * CVBulkActionBar Component
  *
  * The gallery's selection bar (`BulkActionBar`): the actions for the
- * selected CVs, with Delete apart. Archive shows when one of them is not
- * archived, Restore when one is. On phones the actions are icons with
+ * selected CVs, with Delete apart, which asks in the bar first ("Delete 3
+ * CVs?", saying their applications stay). Archive shows when one of them is
+ * not archived, Restore when one is. On phones the actions are icons with
  * tooltips. While a request runs it shows progress and every button waits.
  */
 const CVBulkActionBar: React.FC<CVBulkActionBarProps> = ({
@@ -245,98 +288,53 @@ const CVBulkActionBar: React.FC<CVBulkActionBarProps> = ({
   onDelete,
 }) => {
   const compact = useCompactBar();
+  const confirm = useBulkDeleteConfirm();
+  const count = selectedCvs.length;
   const anyArchived = selectedCvs.some((cv) => cv.status === CvStatus.ARCHIVED);
   const anyActive = selectedCvs.some((cv) => cv.status !== CvStatus.ARCHIVED);
+  const applicationCount = selectedCvs.reduce((total, cv) => total + (cv.application_count ?? 0), 0);
   const action = { disabled, compact };
 
   return (
     <BulkActionBar
       label="Selected CVs"
-      count={selectedCvs.length}
+      count={count}
       disabled={disabled}
       busy={disabled}
       onClear={onClear}
       onSelectAll={onSelectAll}
     >
-      <BarAction label="Favorite" icon={<FavoriteIcon fontSize="small" />} onClick={onFavorite} {...action} />
-      <BarAction label="Unfavorite" icon={<FavoriteBorderIcon fontSize="small" />} onClick={onUnfavorite} {...action} />
-      <BarAction label="Tags" icon={<TagIcon fontSize="small" />} onClick={onTags} {...action} />
-      {anyActive && <BarAction label="Archive" icon={<ArchiveIcon fontSize="small" />} onClick={onArchive} {...action} />}
-      {anyArchived && (
-        <BarAction label="Restore" icon={<UnarchiveIcon fontSize="small" />} onClick={onRestore} {...action} />
-      )}
-      <Divider orientation="vertical" flexItem sx={{ my: 0.75, mx: 0.5 }} />
-      <BarAction label="Delete" icon={<DeleteIcon fontSize="small" />} onClick={onDelete} color="error" {...action} />
-    </BulkActionBar>
-  );
-};
-
-/** How many names the delete confirmation lists before "and N more". */
-const LISTED_NAMES = 5;
-
-interface CVBulkDeleteDialogProps {
-  open: boolean;
-  cvs: CvMetadata[];
-  running: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
-}
-
-/**
- * Confirmation before deleting the selected CVs: the count, up to five
- * names, and that their applications stay, without a CV. While the delete
- * runs its Delete button says so, with a spinner, and the dialog waits.
- */
-export const CVBulkDeleteDialog: React.FC<CVBulkDeleteDialogProps> = ({
-  open,
-  cvs,
-  running,
-  onCancel,
-  onConfirm,
-}) => {
-  const titleId = useId();
-  const count = cvs.length;
-  const applicationCount = cvs.reduce((total, cv) => total + (cv.application_count ?? 0), 0);
-  const more = count - LISTED_NAMES;
-
-  return (
-    <Dialog open={open} onClose={running ? undefined : onCancel} aria-labelledby={titleId}>
-      <DialogTitle id={titleId}>
-        Delete {count} {count === 1 ? "CV" : "CVs"}?
-      </DialogTitle>
-      <DialogContent>
-        <Box component="ul" sx={{ m: 0, mb: 1.5, pl: 2.5 }}>
-          {cvs.slice(0, LISTED_NAMES).map((cv) => (
-            <Typography component="li" variant="body2" key={cv.id}>
-              {cv.cv_name || "Untitled CV"}
-            </Typography>
-          ))}
-          {more > 0 && (
-            <Typography component="li" variant="body2" color="text.secondary">
-              and {more} more
-            </Typography>
+      {confirm.confirming ? (
+        <BulkDeleteConfirm
+          question={`Delete ${count} ${count === 1 ? "CV" : "CVs"}?`}
+          note={`${applicationsStayNote(applicationCount, count)} You can't undo this.`.trim()}
+          onDelete={() => {
+            confirm.close();
+            onDelete();
+          }}
+          onKeep={confirm.keep}
+        />
+      ) : (
+        <>
+          <BarAction label="Favorite" icon={<FavoriteIcon fontSize="small" />} onClick={onFavorite} {...action} />
+          <BarAction label="Unfavorite" icon={<FavoriteBorderIcon fontSize="small" />} onClick={onUnfavorite} {...action} />
+          <BarAction label="Tags" icon={<TagIcon fontSize="small" />} onClick={(event) => onTags(event.currentTarget)} {...action} />
+          {anyActive && <BarAction label="Archive" icon={<ArchiveIcon fontSize="small" />} onClick={onArchive} {...action} />}
+          {anyArchived && (
+            <BarAction label="Restore" icon={<UnarchiveIcon fontSize="small" />} onClick={onRestore} {...action} />
           )}
-        </Box>
-        <DialogContentText>
-          {applicationsStayNote(applicationCount, count)}
-          {applicationCount > 0 && " "}You can&apos;t undo this.
-        </DialogContentText>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onCancel} disabled={running}>
-          Cancel
-        </Button>
-        <Button
-          onClick={onConfirm}
-          color="error"
-          variant="contained"
-          disabled={running}
-          startIcon={running ? <CircularProgress size={16} color="inherit" /> : undefined}
-        >
-          {running ? "Deleting..." : "Delete"}
-        </Button>
-      </DialogActions>
-    </Dialog>
+          <Divider orientation="vertical" flexItem sx={{ my: 0.75, mx: 0.5 }} />
+          <BarAction
+            label="Delete"
+            icon={<DeleteIcon fontSize="small" />}
+            onClick={confirm.ask}
+            color="error"
+            buttonRef={confirm.deleteButtonRef}
+            {...action}
+          />
+        </>
+      )}
+    </BulkActionBar>
   );
 };
 

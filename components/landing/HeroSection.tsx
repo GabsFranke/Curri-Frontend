@@ -1,157 +1,104 @@
 "use client";
 
-import React from "react";
+import { useRef, type PointerEvent } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
-import Container from "@mui/material/Container";
-import Link from "next/link";
-import { responsive } from "@/styles/themeUtils";
-import { useWaitlistEnabled } from "@/hooks/useWaitlistEnabled";
-import VideoPlayer from "@/components/common/VideoPlayer";
-import { openJobsText } from "@/components/jobs/BoardStatsLine";
+import { DisplayTitle, Lede, PublicContainer, START_FREE_HREF } from "@/components/public";
+import { formatCount } from "@/components/jobs/BoardStatsLine";
+import { MODEL_PRICES, SIGNUP_CREDIT, formatMoney } from "@/lib/pricing";
 import type { BoardStats } from "@/types/jobs.types";
+import ArrowLink from "./ArrowLink";
+import HeroField from "./HeroField";
+import HeroScene from "./HeroScene";
+import { usePrefersReducedMotion } from "./motion";
+
+/** The pointer tilts the scene only on windows at least this wide (the scene stacks flat below). */
+const TILT_MIN_WIDTH = 900;
 
 export interface HeroSectionProps {
-  /** The job board's open jobs and companies: a link to `/jobs` when present. */
-  boardStats?: BoardStats | null;
+  /** The board's stats: the job count in the link and the field's points; null shows neither. */
+  boardStats: BoardStats | null;
 }
 
-const HeroSection = ({ boardStats = null }: HeroSectionProps) => {
-  const { enabled: waitlistEnabled } = useWaitlistEnabled();
+/** The home page's first band: the pitch and its two calls to action, the 2.5D scene, over the WebGL field. */
+export default function HeroSection({ boardStats }: HeroSectionProps) {
+  const reduced = usePrefersReducedMotion();
+  const pointer = useRef({ x: 0, y: 0 });
+  const stageRef = useRef<HTMLDivElement>(null);
+
+  const handlePointerMove = (event: PointerEvent<HTMLElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const x = (event.clientX - box.left) / box.width - 0.5;
+    const y = (event.clientY - box.top) / box.height - 0.5;
+    pointer.current = { x, y };
+    const stage = stageRef.current;
+    if (!stage || reduced || window.innerWidth < TILT_MIN_WIDTH) return;
+    stage.style.setProperty("--ry", `${(-8 + x * 8).toFixed(2)}deg`);
+    stage.style.setProperty("--rx", `${(6 - y * 6).toFixed(2)}deg`);
+  };
+
+  const handlePointerLeave = () => {
+    pointer.current = { x: 0, y: 0 };
+    stageRef.current?.style.removeProperty("--ry");
+    stageRef.current?.style.removeProperty("--rx");
+  };
 
   return (
     <Box
       component="section"
-      aria-labelledby="hero-heading"
-      sx={{
-        bgcolor: "background.paper",
-        pt: responsive.paddingLarge,
-        pb: responsive.paddingLarge,
-        textAlign: "center",
-        animation: "fadeIn 0.8s ease-in",
-        "@keyframes fadeIn": {
-          from: {
-            opacity: 0,
-          },
-          to: {
-            opacity: 1,
-          },
-        },
-      }}
+      aria-labelledby="hero-title"
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+      sx={{ position: "relative", isolation: "isolate", overflow: "hidden" }}
     >
-      <Container maxWidth="md">
-        <Typography
-          variant="overline"
-          sx={{
-            display: "block",
-            mb: 1,
-            color: "primary.main",
-            fontWeight: 600,
-            fontSize: "0.75rem",
-            letterSpacing: "1px",
-          }}
+      <HeroField jobs={boardStats?.jobs ?? null} ageHistogram={boardStats?.ageHistogram} pointer={pointer} />
+      <PublicContainer>
+        <Box
+          sx={(theme) => ({
+            display: "grid",
+            gridTemplateColumns: "minmax(0, .95fr) minmax(0, 1.1fr)",
+            gap: 5,
+            alignItems: "center",
+            pt: 8,
+            pb: 12,
+            [theme.breakpoints.down("md")]: { gridTemplateColumns: "minmax(0, 1fr)", pt: 5, pb: 8, gap: 4.5 },
+          })}
         >
-          Powered by advanced multi-agent AI
-        </Typography>
-        <Typography
-          id="hero-heading"
-          component="h1"
-          variant="h2"
-          align="center"
-          color="text.primary"
-          gutterBottom
-          sx={{ fontWeight: "bold", fontSize: { xs: "2.5rem", md: "3.5rem" } }}
-        >
-          AI Resume Builder |{" "}
-          <Box component="span" sx={{ color: "primary.main" }}>
-            Job-Winning Resumes
-          </Box>{" "}
-          in Minutes
-        </Typography>
-        <Typography
-          variant="h5"
-          align="center"
-          color="text.secondary"
-          sx={{ mb: 3, fontSize: { xs: "1.25rem", md: "1.5rem" } }}
-        >
-          The AI-powered resume builder and CV maker that creates{" "}
-          <Box component="span" sx={{ color: "primary.main", fontWeight: 600 }}>
-            ATS-friendly, professional resumes
-          </Box>
-          . Upload your CV, paste a job description, get a perfectly tailored resume. No forms to fill. Just results.
-        </Typography>
-        {boardStats && (
-          <Typography variant="body1" align="center" color="text.secondary" sx={{ mb: 3 }}>
-            Browse{" "}
-            <Link href="/jobs" style={{ color: "inherit", textDecoration: "underline", fontWeight: 600 }}>
-              {openJobsText(boardStats)}
-            </Link>{" "}
-            on our free job board.
-          </Typography>
-        )}
-        {waitlistEnabled && (
-          <Typography
-            variant="body1"
-            align="center"
-            color="text.secondary"
-            sx={{ mb: 3, fontStyle: "italic" }}
-          >
-            Curri is currently invite-only.{" "}
-            <Link
-              href="#waitlist-section"
-              style={{
-                color: "inherit",
-                textDecoration: "underline",
-                fontWeight: 600,
-              }}
-            >
-              Join our waitlist
-            </Link>{" "}
-            to get early access{" "}
-            <Box component="span" sx={{ color: "primary.main", fontWeight: 700 }}>
-              + $5 in free credits
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
+            <DisplayTitle level={1} id="hero-title" eyebrow="AI resume builder + free job board">
+              A resume tailored to every job you apply{" "}to.
+            </DisplayTitle>
+            <Lede>
+              Paste a job posting. Curri picks the experience that fits, writes the CV, and shows you each step and what
+              it cost.
+            </Lede>
+            <Box sx={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", alignItems: "center" }}>
+              <Button variant="contained" size="large" href={START_FREE_HREF} sx={{ height: 48, px: 2.5 }}>
+                Start free with ${SIGNUP_CREDIT} credit
+              </Button>
+              <ArrowLink href="/jobs">
+                {boardStats ? `Browse ${formatCount(boardStats.jobs)} open jobs` : "Browse open jobs"}
+              </ArrowLink>
             </Box>
-            !
-          </Typography>
-        )}
-        {!waitlistEnabled && (
-          <Box
-            sx={{
-              display: "flex",
-              gap: 2,
-              justifyContent: "center",
-              flexWrap: "wrap",
-              mb: responsive.padding,
-            }}
-          >
-            <Link
-              href="/auth/login?screen_hint=signup&returnTo=/dashboard"
-              passHref
+            <Typography
+              variant="caption"
+              component="p"
+              color="text.secondary"
+              sx={(theme) => ({
+                m: 0,
+                fontFamily: theme.tokens.font.mono,
+                fontWeight: 400,
+                lineHeight: 1.5,
+                "& b": { color: "text.primary", fontWeight: 500 },
+              })}
             >
-              <Button variant="contained" color="primary" size="large">
-                Get Started
-              </Button>
-            </Link>
-            <Link href="#how-it-works" passHref>
-              <Button variant="text" color="primary" size="large">
-                See How It Works
-              </Button>
-            </Link>
+              CVs from about <b>{formatMoney(MODEL_PRICES.glm.cv)}</b> · Every feature on every account
+            </Typography>
           </Box>
-        )}
-      </Container>
-      <Container sx={{ mt: responsive.padding }}>
-        <VideoPlayer
-          src="/videos/full-workflow/cv-generation-short.mp4"
-          poster="/videos/full-workflow/cv-generation-short.jpg"
-          preload="metadata"
-          eager
-          maxWidth={1350}
-        />
-      </Container>
+          <HeroScene stageRef={stageRef} />
+        </Box>
+      </PublicContainer>
     </Box>
   );
-};
-
-export default HeroSection;
+}

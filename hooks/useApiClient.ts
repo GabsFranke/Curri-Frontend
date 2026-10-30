@@ -76,8 +76,8 @@ export const useApiClient = () => {
         callApiWrapper(apiClient.finalizeCvPdf, cvId),
       getCvDownloadUrl: (cvId: string) =>
         callApiWrapper(apiClient.getCvDownloadUrl, cvId),
-      updateCvMetadata: (cvId: string, data: Record<string, unknown>) =>
-        callApiWrapper(apiClient.updateCvMetadata, cvId, data),
+      updateCvMetadata: (cvId: string, data: Record<string, unknown>, options?: apiClient.SaveRequestOptions) =>
+        callApiWrapper(apiClient.updateCvMetadata, cvId, data, options),
       patchCvMetadata: (
         cvId: string,
         data: Partial<{
@@ -104,11 +104,14 @@ export const useApiClient = () => {
         customization: {
           style_overrides?: Record<string, unknown>;
           section_visibility?: Record<string, boolean>;
+          section_order?: string[];
           template_id?: string;
-        }
-      ) => callApiWrapper(apiClient.updateCvCustomization, cvId, customization),
-      updateCvContent: (cvId: string, content: Record<string, unknown>) =>
-        callApiWrapper(updateCvContentApi, cvId, content),
+          expected_updated_at?: string;
+        },
+        options?: apiClient.SaveRequestOptions
+      ) => callApiWrapper(apiClient.updateCvCustomization, cvId, customization, options),
+      updateCvContent: (cvId: string, content: Record<string, unknown>, options?: apiClient.SaveRequestOptions) =>
+        callApiWrapper(updateCvContentApi, cvId, content, options),
       updateCvStatus: (cvId: string, status: string) =>
         callApiWrapper(apiClient.updateCvStatus, cvId, status),
 
@@ -116,8 +119,8 @@ export const useApiClient = () => {
       fetchTemplates: () => callApiWrapper(apiClient.fetchTemplates),
       fetchTemplateById: (templateId: string) =>
         callApiWrapper(apiClient.fetchTemplateById, templateId),
-      updateTemplate: (templateId: string, data: Record<string, unknown>) =>
-        callApiWrapper(apiClient.updateTemplate, templateId, data),
+      updateTemplate: (templateId: string, data: Record<string, unknown>, options?: { keepalive?: boolean }) =>
+        callApiWrapper(apiClient.updateTemplate, templateId, data, options),
       deleteTemplate: (templateId: string) =>
         callApiWrapper(apiClient.deleteTemplate, templateId),
       duplicateTemplate: (templateId: string, data?: { name?: string }) =>

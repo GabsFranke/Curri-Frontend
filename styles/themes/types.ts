@@ -6,16 +6,13 @@ import { PaletteMode } from "@mui/material";
 export type ThemeVariant = string;
 
 /**
- * Color palette structure for a theme
+ * Color palette structure for a theme: one main colour (`primary`), greys,
+ * and status colours. There is no `secondary`; the theme derives a tint of
+ * `primary` instead (`palette.primary.soft` and `palette.primary.line`).
+ * `primary.contrastText` must reach 4.5:1 on `primary.main`.
  */
 export interface ThemePalette {
   primary: {
-    main: string;
-    light: string;
-    dark: string;
-    contrastText: string;
-  };
-  secondary: {
     main: string;
     light: string;
     dark: string;

@@ -3,6 +3,7 @@ import {
   type SliceCreator,
   type DocumentId,
   type DocumentData,
+  type UpdateDocumentOptions,
 } from "../types";
 import isEqual from "lodash/isEqual";
 
@@ -10,7 +11,11 @@ export const createDocumentStateSlice: SliceCreator<DocumentStateSlice> = (
   set,
   get
 ) => ({
-  updateDocument: <T>(docId: DocumentId, updates: Partial<DocumentData<T>>) => {
+  updateDocument: <T>(
+    docId: DocumentId,
+    updates: Partial<DocumentData<T>>,
+    options?: UpdateDocumentOptions
+  ) => {
     const { documents } = get();
     const docState = documents.get(docId);
 
@@ -23,16 +28,19 @@ export const createDocumentStateSlice: SliceCreator<DocumentStateSlice> = (
       if (docState) {
         const updatedData = { ...docState.current, ...updates };
 
-        // Add to history before updating
-        docState.history.past.push({
-          data: docState.current,
-          timestamp: new Date(),
-        });
-        // Clear future history on new update
-        docState.history.future = [];
-        // Trim history if it exceeds max size
-        if (docState.history.past.length > docState.history.maxSize) {
-          docState.history.past.shift();
+        // Add to history before updating, unless this change belongs to the
+        // history entry an earlier change of the same gesture already made
+        if (options?.history !== false) {
+          docState.history.past.push({
+            data: docState.current,
+            timestamp: new Date(),
+          });
+          // Clear future history on new update
+          docState.history.future = [];
+          // Trim history if it exceeds max size
+          if (docState.history.past.length > docState.history.maxSize) {
+            docState.history.past.shift();
+          }
         }
 
         docState.current = updatedData;

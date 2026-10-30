@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useRef } from "react";
-import { IconButton, Tooltip } from "@mui/material";
-import { useTheme } from "@mui/material/styles";
+import Button from "@mui/material/Button";
 import { useUiStore } from "@/store/uiStore";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import logger from "@/lib/logger";
@@ -27,7 +26,6 @@ const ProfilePdfImportButton: React.FC = () => {
         session.streamState === "streaming"
     )
   );
-  const theme = useTheme();
   const { modelGroup, fastModelId, qualityModelId } = useUserSettingsStore();
   const activeModel = useActiveModel(modelGroup, fastModelId, qualityModelId);
 
@@ -90,26 +88,15 @@ const ProfilePdfImportButton: React.FC = () => {
         ref={fileInputRef}
         onChange={handleFileChange}
       />
-      <Tooltip title="Import from PDF">
-        <IconButton
-          onClick={handleButtonClick}
-          disabled={isAgentProcessing || profileCheckLoading}
-          sx={{
-            backgroundColor: "primary.main",
-            color: "primary.contrastText",
-            "&:hover": {
-              backgroundColor: "primary.dark",
-              transform: "translateY(-2px)",
-              boxShadow: `0 6px 16px ${theme.palette.primary.main}66`,
-            },
-            p: 1,
-            mr: 1,
-            fontWeight: 600,
-          }}
-        >
-          <PictureAsPdfIcon />
-        </IconButton>
-      </Tooltip>
+      <Button
+        variant="outlined"
+        color="inherit"
+        startIcon={<PictureAsPdfIcon />}
+        onClick={handleButtonClick}
+        disabled={isAgentProcessing || profileCheckLoading}
+      >
+        {hasExistingProfile ? "Update from a PDF" : "Import from a PDF"}
+      </Button>
     </>
   );
 };

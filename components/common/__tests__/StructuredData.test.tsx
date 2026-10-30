@@ -7,13 +7,18 @@ import { existsSync } from "fs";
 import path from "path";
 import React from "react";
 import { render, screen } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
 import { boardCollectionPage } from "@/app/jobs/boardSeo";
 import Footer from "@/components/layout/Footer";
+import PricingSection from "@/components/landing/PricingSection";
+import { createAppTheme } from "@/styles/theme";
 import { FeatureStructuredData } from "../FeatureStructuredData";
 import { OrganizationStructuredData, WebsiteStructuredData } from "../StructuredData";
-import TrustSignals from "../TrustSignals";
 
 type JsonLd = Record<string, unknown>;
+
+/** Renders `ui` in the public site's theme (its components read `theme.tokens`). */
+const renderThemed = (ui: React.ReactElement) => render(<ThemeProvider theme={createAppTheme("dark")}>{ui}</ThemeProvider>);
 
 /** The one JSON-LD block `ui` renders, parsed. */
 function jsonLdOf(ui: React.ReactElement): JsonLd {
@@ -54,10 +59,13 @@ describe("home page WebApplication", () => {
   it("lists only AI providers the home page shows", () => {
     const featureList = jsonLdOf(<WebsiteStructuredData />).featureList as string[];
     const models = featureList.map((feature) => /^Multiple AI models \((.+)\)$/.exec(feature)?.[1]).filter(Boolean);
-    render(<TrustSignals />);
+    // The pricing section's model toggle names every model the home page offers.
+    renderThemed(<PricingSection />);
 
     expect(models).toHaveLength(1);
-    expect(screen.getByText(models[0]!)).toBeInTheDocument();
+    for (const model of models[0]!.split(", ")) {
+      expect(screen.getByRole("radio", { name: model })).toBeInTheDocument();
+    }
   });
 
   it("promises no CV in seconds: the hero says minutes", () => {
@@ -70,11 +78,11 @@ describe("Organization", () => {
     expect(jsonLdOf(<OrganizationStructuredData />)).not.toHaveProperty("sameAs");
   });
 
-  it("gives the address of the footer's Contact Us link", () => {
+  it("gives the address of the footer's Contact link", () => {
     const contactPoint = jsonLdOf(<OrganizationStructuredData />).contactPoint as JsonLd;
-    render(<Footer />);
+    renderThemed(<Footer />);
 
-    expect(screen.getByRole("link", { name: "Contact Us" })).toHaveAttribute("href", `mailto:${contactPoint.email}`);
+    expect(screen.getByRole("link", { name: "Contact" })).toHaveAttribute("href", `mailto:${contactPoint.email}`);
   });
 
   it("has a logo the site serves", () => {

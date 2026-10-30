@@ -83,6 +83,14 @@ export interface DocumentState<T = CVMetadata | Template> {
   isSaving: boolean;
   lastSaved: Date | null;
   error: string | null;
+  /** The last save was refused because the document changed elsewhere (another tab): nothing saves until it is reloaded. */
+  conflict: boolean;
+  /**
+   * The server's `updated_at` for the document as this client last knew it (load,
+   * its own saves, Curri's writes). A CV save sends it, and the server refuses
+   * the save when the document changed since.
+   */
+  serverUpdatedAt: string | null;
 
   // Style change tracking for reactivity in previews
   styleRevision: number;
@@ -115,13 +123,28 @@ export interface ManagementSlice {
     docType: DocumentType
   ) => void;
   refreshDocument: (docId: DocumentId, freshData: DocumentData) => void;
+  /**
+   * A CV changed on the server without this editor (Favorite, Finalize): takes its new version,
+   * favorite flag and status, as saved, without marking the document dirty or touching other edits.
+   */
+  syncServerFields: (docId: DocumentId, fresh: DocumentData) => void;
   cleanupDocument: (docId: DocumentId) => void;
+}
+
+export interface UpdateDocumentOptions {
+  /**
+   * False when the change continues one an earlier call already put in the
+   * history (a slider drag, after its first step): the document updates, and
+   * undo still goes back to before the gesture in one step. Defaults to true.
+   */
+  history?: boolean;
 }
 
 export interface DocumentStateSlice {
   updateDocument: <T>(
     docId: DocumentId,
-    updates: Partial<DocumentData<T>>
+    updates: Partial<DocumentData<T>>,
+    options?: UpdateDocumentOptions
   ) => void;
   bumpStyleRevision: (docId: DocumentId) => void;
 }
@@ -133,6 +156,18 @@ export interface HistorySlice {
   clearHistory: (docId: DocumentId) => void;
 }
 
+export interface SaveDocumentOptions {
+  /**
+   * The page is being hidden or unloaded: the requests go as keepalive requests
+   * (when their bodies fit), and when a save is already on its way the latest
+   * content goes at once instead of waiting behind it.
+   */
+  keepalive?: boolean;
+}
+
+/** What a save request may be sent with. */
+type SaveRequestOptions = { keepalive?: boolean };
+
 export interface PersistenceSlice {
   saveDocument: (
     docId: DocumentId,
@@ -140,22 +175,26 @@ export interface PersistenceSlice {
     apiClient: {
       updateCvCustomization: (
         cvId: string,
-        customization: UpdateCvCustomizationPayload
+        customization: UpdateCvCustomizationPayload,
+        options?: SaveRequestOptions
       ) => Promise<ApiResponse>;
       updateCvContent: (
         cvId: string,
-        content: UpdateCvContentPayload
+        content: UpdateCvContentPayload,
+        options?: SaveRequestOptions
       ) => Promise<ApiResponse>;
       updateCvMetadata: (
         cvId: string,
-        data: UpdateCvMetadataPayload
+        data: UpdateCvMetadataPayload,
+        options?: SaveRequestOptions
       ) => Promise<ApiResponse>;
       updateTemplate: (
         templateId: string,
         data: UpdateTemplatePayload
       ) => Promise<ApiResponse>;
     },
-    revalidate?: boolean
+    revalidate?: boolean,
+    options?: SaveDocumentOptions
   ) => Promise<void>;
   setError: (docId: DocumentId, error: string | null) => void;
 }
@@ -202,6 +241,9 @@ export type UpdateCvCustomizationPayload = {
   template_id?: string;
   style_overrides?: Partial<StyleVariables>;
   section_visibility?: CVSectionVisibility;
+  section_order?: string[];
+  /** The `updated_at` the client last saw; the server refuses the save (409) when the CV changed since. */
+  expected_updated_at?: string;
 };
 
 /**
@@ -210,6 +252,7 @@ export type UpdateCvCustomizationPayload = {
 export type UpdateCvMetadataPayload = {
   cv_name?: string;
   is_favorite?: boolean;
+  expected_updated_at?: string;
 };
 
 /**
@@ -218,6 +261,7 @@ export type UpdateCvMetadataPayload = {
 export type UpdateCvContentPayload = {
   preview_content?: Record<string, unknown>;
   section_metadata?: SectionMetadataRecord;
+  expected_updated_at?: string;
 };
 
 /**

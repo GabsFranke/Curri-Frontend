@@ -1,8 +1,7 @@
 import React from 'react';
-import { Box, Typography, Button, useTheme, useMediaQuery } from '@mui/material';
-import AccountBalanceWalletIcon from '@mui/icons-material/AccountBalanceWallet';
+import { Box, Typography, Button } from '@mui/material';
 import { useRouter } from 'next/navigation';
-import { formatCurrency } from '@/lib/formatters';
+import { formatCredit } from '@/lib/formatters';
 
 interface CreditCheckStepProps {
   creditBalance: number;
@@ -12,8 +11,6 @@ interface CreditCheckStepProps {
 const CreditCheckStep: React.FC<CreditCheckStepProps> = ({ 
   creditBalance,
 }) => {
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const router = useRouter();
 
   const handleGetCredits = () => {
@@ -23,87 +20,44 @@ const CreditCheckStep: React.FC<CreditCheckStepProps> = ({
   const hasCredits = creditBalance > 0;
 
   return (
-    <Box
-      sx={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        textAlign: 'center',
-        py: isMobile ? 2 : 3,
-      }}
-    >
-      <Box
-        sx={{
-          width: isMobile ? 64 : 80,
-          height: isMobile ? 64 : 80,
-          borderRadius: '50%',
-          backgroundColor: theme.palette.primary.main + '15',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          mb: isMobile ? 2 : 3,
-        }}
-      >
-        <AccountBalanceWalletIcon
-          sx={{
-            fontSize: isMobile ? 32 : 40,
-            color: theme.palette.primary.main,
-          }}
-        />
-      </Box>
-
-      <Typography
-        variant={isMobile ? 'h6' : 'h5'}
-        sx={{ mb: isMobile ? 1.5 : 2, fontWeight: 600 }}
-      >
+    <>
+      <Typography variant="subtitle1" component="h3" sx={{ fontWeight: 600 }}>
         {hasCredits ? "Credits Ready!" : "Get Credits to Start"}
       </Typography>
 
-      <Typography
-        variant="body1"
-        color="text.secondary"
-        sx={{
-          mb: isMobile ? 2 : 3,
-          maxWidth: isMobile ? '100%' : 400,
-          fontSize: isMobile ? '0.875rem' : '1rem',
-        }}
-      >
+      <Typography variant="body2" color="text.secondary">
         {hasCredits 
-          ? `You have ${formatCurrency(creditBalance)} available for AI-powered CV creation and PDF generation. Need more? You can add credits anytime.`
+          ? `You have ${formatCredit(creditBalance)} available for AI-powered CV creation and PDF generation. Need more? You can add credits anytime.`
           : "Credits power your AI assistant and PDF generation. Get started with our flexible pricing plans."
         }
       </Typography>
 
       {hasCredits ? (
         <Box
-          sx={{
-            p: isMobile ? 1.5 : 2,
-            borderRadius: 2,
-            backgroundColor: theme.palette.success.main + '15',
-            border: `1px solid ${theme.palette.success.main}40`,
-            width: '100%',
-            mb: 2,
-          }}
+          sx={(theme) => ({
+            px: 2,
+            py: 1.5,
+            borderRadius: `${theme.tokens.radius.md}px`,
+            bgcolor: 'success.soft',
+            border: 1,
+            borderColor: 'success.line',
+          })}
         >
-          <Typography variant="body2" color="success.main" sx={{ fontWeight: 500 }}>
-            ✓ {formatCurrency(creditBalance)} available
+          <Typography
+            variant="body2"
+            sx={(theme) => ({ color: 'success.text', fontFamily: theme.tokens.font.mono })}
+          >
+            {formatCredit(creditBalance)} available
           </Typography>
         </Box>
       ) : null}
-      
-      <Button
-        variant={hasCredits ? "outlined" : "contained"}
-        color="primary"
-        onClick={handleGetCredits}
-        size="small"
-        sx={{
-          minHeight: isMobile ? 44 : 36,
-          width: isMobile ? '100%' : 'auto',
-        }}
-      >
-        {hasCredits ? "Add More Credits" : "View Pricing"}
-      </Button>
-    </Box>
+
+      <Box>
+        <Button variant="outlined" onClick={handleGetCredits} size="small">
+          {hasCredits ? "Add More Credits" : "View Pricing"}
+        </Button>
+      </Box>
+    </>
   );
 };
 

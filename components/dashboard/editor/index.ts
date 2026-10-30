@@ -2,9 +2,6 @@
  * Export all editor components for easy importing
  */
 
-// Core StyleEditor components
-export { StyleEditor } from "./StyleEditor";
-
 // Utility functions and hooks
 export * from "./styleUtils";
 
@@ -25,7 +22,5 @@ export type { LivePreviewProps, PreviewContent } from "../preview/LivePreview";
 
 // Re-export preview types from preview module
 export type { ZoomLevel } from "../preview";
-
-export type { TemplatePreviewProps } from "../templates/TemplatePreview";
 
 export { DEFAULT_STYLE_VARIABLES } from "@/types/style.types";

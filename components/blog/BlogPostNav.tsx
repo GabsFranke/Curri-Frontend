@@ -2,7 +2,11 @@ import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import type { BlogPostLink } from "@/types/blog.types";
 import { blogPostPath } from "@/app/blog/blogSeo";
+import { createTokens } from "@/styles/tokens";
 import BlogLink from "./BlogLink";
+
+/** Read from the tokens: this server component cannot hand MUI an sx callback. */
+const { radius } = createTokens("dark");
 
 interface BlogPostNavProps {
   /** The closest older post. */
@@ -20,7 +24,7 @@ function NavLink({ label, post, align }: { label: string; post: BlogPostLink; al
       sx={{
         display: "block",
         p: 2,
-        borderRadius: 2,
+        borderRadius: `${radius.lg}px`,
         border: 1,
         borderColor: "divider",
         textAlign: align,

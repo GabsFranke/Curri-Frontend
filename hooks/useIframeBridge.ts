@@ -67,15 +67,32 @@ interface ElementDoubleClickPayload {
 interface EditModeTogglePayload {
   elementId: string;
   enabled: boolean;
+  /** The element arrives with the next content update (an added bullet). */
+  pending?: boolean;
 }
 
 interface EditSavePayload {
   elementId: string;
   content: string;
+  /** The text is as it was when the edit started: nothing to save. */
+  unchanged?: boolean;
 }
 
 interface EditCancelPayload {
   elementId: string;
+}
+
+/** A line Curri rewrote, drawn on the page with its old text (the CV holds the new one). */
+export interface PageSuggestion {
+  path: string;
+  before: string;
+}
+
+/** A line Curri is rewriting (it shimmers and can't be edited), or whose rewrite failed (a message and Retry). */
+export interface PageRewrite {
+  path: string;
+  status: "pending" | "error";
+  message?: string;
 }
 
 // Create a discriminated union for iframe messages
@@ -94,9 +111,18 @@ export type IframeMessage =
   | { type: "CONTAINER_HOVER"; payload: ElementHoverPayload }
   | { type: "CONTAINER_LEAVE"; payload: Record<string, never> }
   | { type: "ELEMENT_DOUBLE_CLICK"; payload: ElementDoubleClickPayload }
+  | { type: "ELEMENT_CLICK"; payload: ElementHoverPayload }
+  | { type: "SUGGESTIONS"; payload: { items: PageSuggestion[]; canUndo: boolean } }
+  | { type: "SUGGESTION_ACTION"; payload: { path: string; action: "accept" | "undo" } }
+  | { type: "WRITING"; payload: { active: boolean; keywords: string[] } }
+  | { type: "REWRITES"; payload: { items: PageRewrite[] } }
+  | { type: "REWRITE_ACTION"; payload: { path: string; action: "retry" } }
+  | { type: "EDIT_BLOCKED"; payload: { elementId: string } }
+  | { type: "FIT_ZOOM"; payload: { zoom: number } }
   | { type: "EDIT_MODE_TOGGLE"; payload: EditModeTogglePayload }
   | { type: "EDIT_SAVE"; payload: EditSavePayload }
   | { type: "EDIT_CANCEL"; payload: EditCancelPayload }
+  | { type: "EDIT_TAB"; payload: { elementId: string } }
   | { type: "TOOLBAR_MOUSE_ENTER"; payload: Record<string, never> }
   | { type: "TOOLBAR_MOUSE_LEAVE"; payload: Record<string, never> }
   | { type: "TRIGGER_SAVE"; payload: { elementId: string } };
@@ -125,8 +151,11 @@ export type ElementHoverCallback = (
 ) => void;
 export type ElementLeaveCallback = () => void;
 export type ElementDoubleClickCallback = (elementId: string) => void;
-export type EditSaveCallback = (elementId: string, content: string) => void;
+/** A click on an editable element: edit it in place. */
+export type ElementClickCallback = (payload: ElementHoverPayload) => void;
+export type EditSaveCallback = (elementId: string, content: string, unchanged?: boolean) => void;
 export type EditCancelCallback = (elementId: string) => void;
+export type FitZoomCallback = (zoom: number) => void;
 
 export interface UseIframeBridgeOptions {
   enableInlineEdit?: boolean; // Not directly used by the hook, but for the script generator
@@ -140,8 +169,11 @@ export interface UseIframeBridgeOptions {
   onContainerHover?: ElementHoverCallback;
   onContainerLeave?: ElementLeaveCallback;
   onElementDoubleClick?: ElementDoubleClickCallback;
+  onElementClick?: ElementClickCallback;
   onEditSave?: EditSaveCallback;
   onEditCancel?: EditCancelCallback;
+  /** The page measured the zoom that fits its width. */
+  onFitZoom?: FitZoomCallback;
 }
 
 export const useIframeBridge = (
@@ -159,8 +191,10 @@ export const useIframeBridge = (
     onContainerHover,
     onContainerLeave,
     onElementDoubleClick,
+    onElementClick,
     onEditSave,
     onEditCancel,
+    onFitZoom,
   } = options;
 
   const iframeId = useMemo(
@@ -274,15 +308,25 @@ export const useIframeBridge = (
             onElementDoubleClick(event.data.payload.elementId);
           }
           break;
+        case "ELEMENT_CLICK":
+          if (onElementClick) {
+            onElementClick(event.data.payload);
+          }
+          break;
         case "EDIT_SAVE":
           if (onEditSave) {
-            const { elementId, content } = event.data.payload;
-            onEditSave(elementId, content);
+            const { elementId, content, unchanged } = event.data.payload;
+            onEditSave(elementId, content, unchanged === true);
           }
           break;
         case "EDIT_CANCEL":
           if (onEditCancel) {
             onEditCancel(event.data.payload.elementId);
+          }
+          break;
+        case "FIT_ZOOM":
+          if (onFitZoom) {
+            onFitZoom(event.data.payload.zoom);
           }
           break;
         default:
@@ -300,8 +344,10 @@ export const useIframeBridge = (
       onContainerHover,
       onContainerLeave,
       onElementDoubleClick,
+      onElementClick,
       onEditSave,
       onEditCancel,
+      onFitZoom,
       iframeId,
       options.enableInlineEdit,
       sendMessage,
@@ -363,11 +409,43 @@ export const useIframeBridge = (
   );
 
   const sendEditModeToggle = useCallback(
-    (elementId: string, enabled: boolean): boolean => {
+    (elementId: string, enabled: boolean, pending?: boolean): boolean => {
       return sendMessage({
         type: "EDIT_MODE_TOGGLE",
-        payload: { elementId, enabled },
+        payload: pending ? { elementId, enabled, pending } : { elementId, enabled },
       });
+    },
+    [sendMessage]
+  );
+
+  /** Asks the iframe to send the edited element's text (EDIT_SAVE). */
+  const sendTriggerSave = useCallback(
+    (elementId: string): boolean => {
+      return sendMessage({ type: "TRIGGER_SAVE", payload: { elementId } });
+    },
+    [sendMessage]
+  );
+
+  /** Draws Curri's rewrites inside their lines, with Accept and Undo (Undo disabled unless `canUndo`). */
+  const sendSuggestions = useCallback(
+    (items: PageSuggestion[], canUndo: boolean): boolean => {
+      return sendMessage({ type: "SUGGESTIONS", payload: { items, canUndo } });
+    },
+    [sendMessage]
+  );
+
+  /** Curri is writing the CV (its sections still to come shimmer); `keywords` are marked on the page. */
+  const sendWriting = useCallback(
+    (active: boolean, keywords: string[]): boolean => {
+      return sendMessage({ type: "WRITING", payload: { active, keywords } });
+    },
+    [sendMessage]
+  );
+
+  /** The lines Curri is rewriting, and the ones whose rewrite failed. */
+  const sendRewrites = useCallback(
+    (items: PageRewrite[]): boolean => {
+      return sendMessage({ type: "REWRITES", payload: { items } });
     },
     [sendMessage]
   );
@@ -397,6 +475,10 @@ export const useIframeBridge = (
     sendPageNavigation,
     sendInlineEditToggle,
     sendEditModeToggle,
+    sendTriggerSave,
+    sendSuggestions,
+    sendWriting,
+    sendRewrites,
     generateIframeHTML,
   };
 };

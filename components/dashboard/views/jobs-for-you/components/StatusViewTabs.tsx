@@ -51,7 +51,6 @@ export default function StatusViewTabs({ view, counts, onChange, controlsId, sx 
         else onChange(next);
       }}
       variant="scrollable"
-      allowScrollButtonsMobile
       aria-label="Job status"
       sx={[{ minHeight: 40 }, ...(Array.isArray(sx) ? sx : [sx])]}
     >

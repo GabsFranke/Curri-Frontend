@@ -21,7 +21,7 @@ import type {
   ActionStateSelectors,
   ZoomLevel 
 } from './types';
-import { ZOOM_LEVELS } from './types';
+import { MAX_ZOOM, MIN_ZOOM } from './types';
 
 // ==================== ZOOM SELECTORS ====================
 
@@ -53,18 +53,12 @@ export const selectZoomActions = (state: CVPreviewStore) => ({
 /**
  * Derived selector: Can zoom in
  */
-export const selectCanZoomIn = (state: CVPreviewStore): boolean => {
-  const currentIndex = ZOOM_LEVELS.indexOf(state.zoom);
-  return currentIndex < ZOOM_LEVELS.length - 1;
-};
+export const selectCanZoomIn = (state: CVPreviewStore): boolean => state.zoom < MAX_ZOOM;
 
 /**
  * Derived selector: Can zoom out
  */
-export const selectCanZoomOut = (state: CVPreviewStore): boolean => {
-  const currentIndex = ZOOM_LEVELS.indexOf(state.zoom);
-  return currentIndex > 0;
-};
+export const selectCanZoomOut = (state: CVPreviewStore): boolean => state.zoom > MIN_ZOOM;
 
 // ==================== PAGE SELECTORS ====================
 

@@ -1,8 +1,18 @@
 import React, { useState } from "react";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render as rtlRender, screen, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import JobCard from "../JobCard";
 import JobCardStack, { type JobCardStackProps } from "../JobCardStack";
 import type { JobListing } from "@/types/jobs.types";
+
+/** The app theme (its tokens) around every render, as in the app. */
+const appTheme = createAppTheme();
+const ThemeWrapper = ({ children }: { children: React.ReactNode }) => (
+  <ThemeProvider theme={appTheme}>{children}</ThemeProvider>
+);
+const render = (ui: React.ReactElement, options?: Parameters<typeof rtlRender>[1]) =>
+  rtlRender(ui, { wrapper: ThemeWrapper, ...options });
 
 const jobAt = (index: number): JobListing => ({
   id: `job-${index}`,
@@ -110,9 +120,9 @@ describe("JobCardStack", () => {
   });
 
   it("lays the page colour under a stacked card, so a dimmed (seen) card never shows the cards tucked behind it", () => {
-    // The default theme's page colour (`background.default`).
+    // The theme's page colour (`background.default`).
     const stacked = render(<Harness total={3} />);
-    expect(cardBox()).toHaveStyle({ backgroundColor: "#fff" });
+    expect(cardBox()).toHaveStyle({ backgroundColor: appTheme.palette.background.default });
     stacked.unmount();
 
     // One job has no cards behind: the plain card keeps nothing under it.

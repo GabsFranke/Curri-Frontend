@@ -60,7 +60,8 @@ export type TransactionType =
   | 'DEDUCTION'
   | 'REFUND'
   | 'SUBSCRIPTION_CREDIT'
-  | 'ADJUSTMENT';
+  | 'ADJUSTMENT'
+  | 'PROMOTIONAL_CREDIT';
 
 /**
  * Transaction category for filtering
@@ -81,6 +82,8 @@ export interface Transaction {
   subscription_id: string | null;
   created_at: string;
   category?: 'CREDIT' | 'DEDUCTION';
+  /** Context of a usage charge; `modelName` is the model id charged for (several are joined by commas). */
+  metadata?: { modelName?: string | null } | null;
 }
 
 /**

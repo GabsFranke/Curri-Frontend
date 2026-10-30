@@ -10,3 +10,4 @@
 export * from "./types";
 export * from "./palettes";
 export * from "./registry";
+export * from "./tint";

@@ -59,7 +59,8 @@ export interface JobsDialogProps extends Omit<DialogProps, "title" | "children" 
   actions?: React.ReactNode;
   /** A request runs: the backdrop, Escape and the close button do not close the dialog. */
   busy?: boolean;
-  onClose: () => void;
+  /** Without it the dialog cannot be dismissed: no Close button, and the backdrop and Escape do nothing (the terms). */
+  onClose?: () => void;
   /** Makes the header, body and footer one form (Enter in a field submits it). */
   onSubmit?: (event: React.FormEvent<HTMLFormElement>) => void;
   sx?: SxProps<Theme>;
@@ -94,7 +95,7 @@ export default function JobsDialog({
 
   const content = (
     <>
-      <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1, pl: 3, pr: 1.5, pt: 2, pb: 1.5, flexShrink: 0 }}>
+      <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1, pl: 3, pr: onClose ? 1.5 : 3, pt: 2, pb: 1.5, flexShrink: 0 }}>
         <Box sx={{ flex: 1, minWidth: 0, pt: 0.75 }}>
           <Typography id={titleId} variant="h6" component="h2" sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>
             {title}
@@ -105,9 +106,11 @@ export default function JobsDialog({
             </Typography>
           )}
         </Box>
-        <IconButton onClick={onClose} disabled={busy} aria-label="Close">
-          <CloseIcon />
-        </IconButton>
+        {onClose && (
+          <IconButton onClick={onClose} disabled={busy} aria-label="Close">
+            <CloseIcon />
+          </IconButton>
+        )}
       </Box>
       {children && (
         <DialogContent

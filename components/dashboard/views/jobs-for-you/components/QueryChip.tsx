@@ -40,7 +40,10 @@ export default function QueryChip({ query, fromAi = false, reason, onRemove, chi
       // A removable chip is focusable already; one with only a reason becomes so, for its tooltip.
       tabIndex={reason && !onRemove ? 0 : undefined}
       sx={[
-        { maxWidth: "100%", "& .MuiChip-icon": { color: "text.secondary", fontSize: 16 } },
+        (theme) => ({
+          maxWidth: "100%",
+          "& .MuiChip-icon": { color: "text.secondary", fontSize: theme.typography.body1.fontSize },
+        }),
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}
     />

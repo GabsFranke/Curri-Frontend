@@ -3,13 +3,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SWRConfig, unstable_serialize } from "swr";
 import { useUser } from "@auth0/nextjs-auth0";
-import { Alert, Box, CircularProgress, Container, Tab, Tabs, Typography } from "@mui/material";
+import { Alert, Box, CircularProgress, Tab, Tabs, Typography } from "@mui/material";
 import InsightsIcon from "@mui/icons-material/Insights";
 import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import TravelExploreIcon from "@mui/icons-material/TravelExplore";
-import { BoardStatsLine, type EmptyStateProps } from "@/components/jobs";
+import { BoardStatsLine } from "@/components/jobs";
+import PublicContainer from "@/components/public/PublicContainer";
+import type { EmptyStateProps } from "@/components/ui/EmptyState";
 import JobCardActions from "@/components/dashboard/views/jobs-for-you/components/JobCardActions";
+import JobFiltersPanel from "@/components/dashboard/views/jobs-for-you/components/JobFiltersPanel";
 import JobSearchBar, { barIconButtonSx } from "@/components/dashboard/views/jobs-for-you/components/JobSearchBar";
 import JobsResults from "@/components/dashboard/views/jobs-for-you/components/JobsResults";
 import LockedFeatureDialog from "@/components/dashboard/views/jobs-for-you/components/LockedFeatureDialog";
@@ -249,14 +252,14 @@ function JobBoard({ signedIn, stats }: { signedIn: boolean; stats: BoardStats | 
     emptyAll = {
       icon: <TravelExploreIcon />,
       title: "Searching for jobs",
-      message: "New jobs appear here as they arrive.",
+      description: "New jobs appear here as they arrive.",
     };
   } else if (searchState?.unavailable) {
-    emptyAll = { icon: <SearchOffIcon />, title: "Search unavailable", message: PUBLIC_SEARCH_UNAVAILABLE_MESSAGE };
+    emptyAll = { icon: <SearchOffIcon />, title: "Search unavailable", description: PUBLIC_SEARCH_UNAVAILABLE_MESSAGE };
   } else if (search.q.length > 0) {
-    emptyAll = { icon: <SearchOffIcon />, title: "No jobs found", message: "Try other words or remove a filter." };
+    emptyAll = { icon: <SearchOffIcon />, title: "No jobs found", description: "Try other words or remove a filter." };
   } else {
-    emptyAll = { icon: <TravelExploreIcon />, title: "No jobs yet", message: "Try again soon." };
+    emptyAll = { icon: <TravelExploreIcon />, title: "No jobs yet", description: "Try again soon." };
   }
 
   const pageHref = (page: number) => boardHref({ ...boardState, feed: { ...feedState, page, job: null } });
@@ -281,90 +284,92 @@ function JobBoard({ signedIn, stats }: { signedIn: boolean; stats: BoardStats | 
         describeError={describeBoardError}
         stackBar={drawer.renderStackBar()}
       >
-        {({ list, overlays }) => (
-          <Container maxWidth="lg" sx={{ py: { xs: 3, md: 5 } }}>
-            <Box sx={{ mb: 2 }}>
-              <Typography variant="h4" component="h1" sx={{ fontWeight: 700, mb: 1, overflowWrap: "anywhere" }}>
-                {heading}
-              </Typography>
-              {/* About the whole board, whatever the search. */}
-              <BoardStatsLine stats={stats} sx={{ mb: 0.5 }} />
-              <Typography variant="body2" color="text.secondary">
-                Search open jobs for free. Sign up to see how your profile matches each one.
-              </Typography>
-            </Box>
-
-            <Tabs
-              value="jobs"
-              // Saved searches need an account: its panel never opens.
-              onChange={(_event, next: string) => {
-                if (next === "searches") requestAccess("savedSearches");
-              }}
-              variant="scrollable"
-              allowScrollButtonsMobile
-              aria-label="Job board sections"
-              sx={{ borderBottom: 1, borderColor: "divider" }}
-            >
-              <Tab value="jobs" label="Jobs" id="board-tab-jobs" aria-controls="board-tabpanel-jobs" />
-              <LockedTab value="searches" label="Saved searches" feature="savedSearches" sx={{ minHeight: 48 }} />
-            </Tabs>
-
-            {/* Two blocks, search and results, as in Jobs For You. */}
-            <Box
-              role="tabpanel"
-              id="board-tabpanel-jobs"
-              aria-labelledby="board-tab-jobs"
-              sx={{ pt: 3, display: "flex", flexDirection: "column", gap: 3 }}
-            >
-              <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                <JobSearchBar
-                  queries={words}
-                  onAdd={addWord}
-                  onRemove={removeWord}
-                  locations={locations}
-                  onLocationsChange={setLocations}
-                  locationRequired={false}
-                  wordsRequired={false}
-                  onSearch={runSearch}
-                  searching={feed.isLoading}
-                  saveAction={
-                    <LockedButton feature="savedSearches" variant="text" size="small" icon={<SaveOutlinedIcon />}>
-                      Save search
-                    </LockedButton>
-                  }
-                  autoScore={
-                    <LockedIconButton
-                      feature="autoScore"
-                      label="Auto-score"
-                      icon={<InsightsIcon sx={{ fontSize: 18 }} />}
-                      sx={barIconButtonSx}
-                    />
-                  }
-                />
-                {stillLooking && (
-                  <Alert severity="info" role="status" icon={<CircularProgress size={18} aria-hidden />}>
-                    {STILL_LOOKING_MESSAGE}
-                  </Alert>
-                )}
-                <Box role="status" sx={visuallyHiddenSx}>
-                  {announcement}
-                </Box>
+        {({ list, overlays, filters }) => (
+          // The filters panel opens on the left of the page, under the navbar.
+          <JobFiltersPanel {...filters}>
+            <PublicContainer sx={{ py: { xs: 3, md: 5 } }}>
+              <Box sx={{ mb: 2 }}>
+                <Typography variant="h4" component="h1" sx={{ fontWeight: 700, mb: 1, overflowWrap: "anywhere" }}>
+                  {heading}
+                </Typography>
+                {/* About the whole board, whatever the search. */}
+                <BoardStatsLine stats={stats} sx={{ mb: 0.5 }} />
+                <Typography variant="body2" color="text.secondary">
+                  Search open jobs for free. Sign up to see how your profile matches each one.
+                </Typography>
               </Box>
-              {/* The outline's level between the page's h1 and the cards' h3 titles; out of the layout. */}
-              <Typography component="h2" sx={visuallyHiddenSx}>
-                Job listings
-              </Typography>
-              {list}
-            </Box>
-            {overlays}
-            <LockedFeatureDialog
-              feature={locked?.feature ?? null}
-              returnTo={locked?.returnTo ?? ""}
-              signedIn={signedIn}
-              stats={stats}
-              onClose={() => setLocked(null)}
-            />
-          </Container>
+
+              <Tabs
+                value="jobs"
+                // Saved searches need an account: its panel never opens.
+                onChange={(_event, next: string) => {
+                  if (next === "searches") requestAccess("savedSearches");
+                }}
+                variant="scrollable"
+                aria-label="Job board sections"
+                sx={{ borderBottom: 1, borderColor: "divider" }}
+              >
+                <Tab value="jobs" label="Jobs" id="board-tab-jobs" aria-controls="board-tabpanel-jobs" />
+                <LockedTab value="searches" label="Saved searches" feature="savedSearches" sx={{ minHeight: 48 }} />
+              </Tabs>
+
+              {/* Two blocks, search and results, as in Jobs For You. */}
+              <Box
+                role="tabpanel"
+                id="board-tabpanel-jobs"
+                aria-labelledby="board-tab-jobs"
+                sx={{ pt: 3, display: "flex", flexDirection: "column", gap: 3 }}
+              >
+                <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                  <JobSearchBar
+                    queries={words}
+                    onAdd={addWord}
+                    onRemove={removeWord}
+                    locations={locations}
+                    onLocationsChange={setLocations}
+                    locationRequired={false}
+                    wordsRequired={false}
+                    onSearch={runSearch}
+                    searching={feed.isLoading}
+                    saveAction={
+                      <LockedButton feature="savedSearches" variant="text" size="small" icon={<SaveOutlinedIcon />}>
+                        Save search
+                      </LockedButton>
+                    }
+                    autoScore={
+                      <LockedIconButton
+                        feature="autoScore"
+                        label="Auto-score"
+                        icon={<InsightsIcon fontSize="inherit" />}
+                        sx={barIconButtonSx}
+                      />
+                    }
+                  />
+                  {stillLooking && (
+                    <Alert severity="info" role="status" icon={<CircularProgress size={18} aria-hidden />}>
+                      {STILL_LOOKING_MESSAGE}
+                    </Alert>
+                  )}
+                  <Box role="status" sx={visuallyHiddenSx}>
+                    {announcement}
+                  </Box>
+                </Box>
+                {/* The outline's level between the page's h1 and the cards' h3 titles; out of the layout. */}
+                <Typography component="h2" sx={visuallyHiddenSx}>
+                  Job listings
+                </Typography>
+                {list}
+              </Box>
+              {overlays}
+              <LockedFeatureDialog
+                feature={locked?.feature ?? null}
+                returnTo={locked?.returnTo ?? ""}
+                signedIn={signedIn}
+                stats={stats}
+                onClose={() => setLocked(null)}
+              />
+            </PublicContainer>
+          </JobFiltersPanel>
         )}
       </JobsResults>
     </JobsAccessContext.Provider>

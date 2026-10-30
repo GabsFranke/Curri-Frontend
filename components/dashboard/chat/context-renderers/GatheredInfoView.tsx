@@ -27,7 +27,7 @@ export function GatheredInfoView({ data }: GatheredInfoViewProps) {
         size="small"
         sx={{
           height: 20,
-          fontSize: '0.6875rem',
+          fontSize: theme.typography.caption.fontSize,
           fontWeight: 600,
           alignSelf: 'flex-start',
           backgroundColor: alpha(theme.palette.warning.main, 0.1),
@@ -52,7 +52,6 @@ export function GatheredInfoView({ data }: GatheredInfoViewProps) {
               sx={{
                 fontWeight: 600,
                 color: theme.palette.text.primary,
-                fontSize: '0.6875rem',
                 mb: 0.5,
                 display: 'block',
               }}
@@ -63,7 +62,6 @@ export function GatheredInfoView({ data }: GatheredInfoViewProps) {
           <Typography
             variant="body2"
             sx={{
-              fontSize: '0.8125rem',
               color: theme.palette.text.secondary,
               lineHeight: 1.5,
             }}

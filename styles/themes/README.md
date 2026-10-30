@@ -21,7 +21,7 @@ Adding a new theme is simple and requires no changes to core application code:
 
 ### 1. Define the Palette
 
-In `palettes.ts`, create a new palette:
+In `palettes.ts`, create a new palette. A theme is one main colour (`primary`), greys, and status colours. There is no `secondary`: the theme derives a tint of `primary` for you (see [The primary tint](#the-primary-tint)).
 
 ```typescript
 export const myThemePalette: ThemePalette = {
@@ -29,10 +29,7 @@ export const myThemePalette: ThemePalette = {
     main: "#your-color",
     light: "#lighter-shade",
     dark: "#darker-shade",
-    contrastText: "#ffffff",
-  },
-  secondary: {
-    // ... similar structure
+    contrastText: "#ffffff", // at least 4.5:1 on main; use a dark ink on light or bright colours
   },
   background: {
     default: "#background-color",
@@ -152,7 +149,6 @@ A string identifier for a theme (e.g., "light", "dark", "ocean").
 ```typescript
 interface ThemePalette {
   primary: ColorShade;
-  secondary: ColorShade;
   background: BackgroundColors;
   text: TextColors;
   success: ColorShade;
@@ -182,11 +178,22 @@ interface ThemeConfig {
 }
 ```
 
+### The primary tint
+
+`createAppTheme` adds two translucent colours to `primary` (and to each status colour), computed by `getTint` in `tint.ts` and typed in `styles/mui.d.ts`:
+
+| Key | Use | Dark mode | Light mode |
+|-----|-----|-----------|------------|
+| `palette.primary.soft` | selected states, soft buttons, the active nav item, chips | `main` at 14% | `main` at 16% |
+| `palette.primary.line` | the border that goes with `soft` | `main` at 50% | `dark` at 55% |
+
+Put `text.primary` on `soft`, not `primary.main`: the main colour on its own tint is too faint to read in light themes.
+
 ## Best Practices
 
 ### Color Selection
 
-1. **Contrast**: Ensure sufficient contrast between text and background colors
+1. **Contrast**: `styles/__tests__/themeContrast.test.ts` checks every theme in the registry: `primary.contrastText` on `primary.main`, and `text.primary` and `text.secondary` on `background.default` and `background.paper`, all at 4.5:1 or more
 2. **Accessibility**: Follow WCAG guidelines (4.5:1 for normal text, 3:1 for large text)
 3. **Consistency**: Use semantic colors (success, warning, error, info) consistently
 4. **Harmony**: Choose colors that work well together
@@ -233,12 +240,6 @@ export const cyberpunkPalette: ThemePalette = {
     main: "#ff00ff",
     light: "#ff66ff",
     dark: "#cc00cc",
-    contrastText: "#000000",
-  },
-  secondary: {
-    main: "#00ffff",
-    light: "#66ffff",
-    dark: "#00cccc",
     contrastText: "#000000",
   },
   background: {

@@ -5,7 +5,7 @@ import { Box, Link, TextField } from "@mui/material";
 import {
   CUSTOM_DESCRIPTION_MAX_LENGTH,
   CUSTOM_DESCRIPTION_MIN_LENGTH,
-  cleanPastedDescription,
+  pastedDescriptionLength,
 } from "@/lib/jobs/jobUtils";
 
 export const FULL_DESCRIPTION_HELP =
@@ -27,10 +27,10 @@ function tooLongMessage(length: number): string {
 /**
  * Why `text` cannot be saved as a full description, or null when it can
  * (blank means nothing to save). Counts what the backend counts
- * (`cleanPastedDescription`).
+ * (`pastedDescriptionLength`).
  */
 export function fullDescriptionError(text: string): string | null {
-  const length = cleanPastedDescription(text).length;
+  const length = pastedDescriptionLength(text);
   if (length > CUSTOM_DESCRIPTION_MAX_LENGTH) return tooLongMessage(length);
   return length > 0 && length < CUSTOM_DESCRIPTION_MIN_LENGTH
     ? `Paste at least ${CUSTOM_DESCRIPTION_MIN_LENGTH} characters (${length} so far).`
@@ -62,7 +62,7 @@ export default function FullDescriptionField({
   autoFocus = false,
   minRows = 6,
 }: FullDescriptionFieldProps) {
-  const count = cleanPastedDescription(value).length;
+  const count = pastedDescriptionLength(value);
   const tooLong = count > CUSTOM_DESCRIPTION_MAX_LENGTH;
   return (
     <TextField

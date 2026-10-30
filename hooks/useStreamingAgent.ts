@@ -1,6 +1,6 @@
 import { useCallback, useRef, useEffect } from "react";
 import { mutate } from "swr";
-import { useChatStore, selectStreamState } from "@/store/chatStore";
+import { useChatStore, selectStreamState, STREAM_SUPERSEDED } from "@/store/chatStore";
 import { selectUiAction, selectStreamingMessage } from "@/store/chat/selectors";
 import type { InvokeAgentPayload, UiAction } from "@/lib/api";
 import { getAuthToken, getTaskStatus } from "@/lib/api";
@@ -36,6 +36,12 @@ export type StreamEvent =
 
 const MAX_RECONNECT_ATTEMPTS = 3;
 const RECONNECT_BASE_DELAY = 1000;
+
+/** A reconnect attempt: the stream is back, the task already ended, or it failed (try again). */
+type ReconnectResult = "connected" | "finished" | "failed";
+
+const RECONNECT_FAILED_NOTICE =
+  "Connection lost. The response may have been saved. Please check your messages or try again.";
 
 export const useStreamingAgent = (sessionId: string | null) => {
   const { createTask, cancelTask } = useApiClient();
@@ -87,6 +93,22 @@ export const useStreamingAgent = (sessionId: string | null) => {
     [enqueueUiAction]
   );
 
+  /** Hands the UI actions still waiting in the throttle window to the store now (the run ended, or the chat unmounts). */
+  const flushUiActions = useCallback(
+    (sid: string) => {
+      if (uiActionThrottleRef.current) {
+        clearTimeout(uiActionThrottleRef.current);
+        uiActionThrottleRef.current = null;
+      }
+      const actions = pendingUiActionsRef.current;
+      pendingUiActionsRef.current = [];
+      // A closed chat's actions go with it.
+      if (!useChatStore.getState().sessions[sid]) return;
+      actions.forEach((a) => enqueueUiAction(sid, a));
+    },
+    [enqueueUiAction]
+  );
+
   /**
    * Handle incoming stream messages
    */
@@ -117,6 +139,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
             throttledEnqueueUiAction(sid, parsedData.data as UiAction);
             break;
           case "end":
+            flushUiActions(sid);
             finalizeStream(sid);
             es.close();
             updateSessionState(sid, { streamState: "closed" });
@@ -129,7 +152,8 @@ export const useStreamingAgent = (sessionId: string | null) => {
             es.close();
             updateSessionState(sid, {
               streamState: "error",
-              streamingMessage:
+              streamingMessage: "",
+              streamNotice:
                 (parsedData.data.message as string) ||
                 "An error occurred during streaming",
             });
@@ -146,38 +170,67 @@ export const useStreamingAgent = (sessionId: string | null) => {
       getSessionState,
       finalizeStream,
       throttledEnqueueUiAction,
+      flushUiActions,
     ]
   );
+
+  /**
+   * Ends the run's stream when its signal aborts (Stop, the chat closed) and
+   * cancels its task. A newer stream that replaced it leaves the task alone.
+   */
+  const cancelOnAbort = useCallback(
+    (taskId: string, signal: AbortSignal) => {
+      signal.addEventListener(
+        "abort",
+        () => {
+          eventSourceRef.current?.close();
+          if (currentTaskIdRef.current === taskId) currentTaskIdRef.current = null;
+          if (signal.reason === STREAM_SUPERSEDED) return;
+          cancelTask(taskId).catch((err) =>
+            logger.error(`Failed to cancel task ${taskId}`, err)
+          );
+          logger.debug(`Stream aborted for session ${sessionId}`);
+        },
+        { once: true }
+      );
+    },
+    [cancelTask, sessionId]
+  );
+
+  // attemptReconnect and handleDisconnection call each other (a reconnected stream can drop again).
+  const handleDisconnectionRef = useRef<
+    ((taskId: string, signal: AbortSignal) => Promise<void>) | null
+  >(null);
 
   /**
    * Attempt to reconnect to an existing task stream
    */
   const attemptReconnect = useCallback(
-    async (taskId: string, signal: AbortSignal): Promise<boolean> => {
-      if (!sessionId || signal.aborted) return false;
+    async (taskId: string, signal: AbortSignal): Promise<ReconnectResult> => {
+      if (!sessionId || signal.aborted) return "failed";
 
       try {
         // Check if task is still active
         const taskStatus = await getTaskStatus(taskId);
+        if (signal.aborted) return "failed";
         if (!taskStatus.canReconnect) {
           logger.debug(
             `[useStreamingAgent] Task ${taskId} no longer reconnectable (status: ${taskStatus.status})`
           );
           // Revalidate messages to get final state
           await revalidateMessages(sessionId);
-          updateSessionState(sessionId, { streamState: "idle" });
-          return false;
+          updateSessionState(sessionId, { streamState: "idle", streamNotice: "" });
+          return "finished";
         }
 
         const token = await getAuthToken();
         if (!token) {
           throw new Error("Could not retrieve auth token for reconnection");
         }
+        if (signal.aborted) return "failed";
 
         // Close existing EventSource
-        if (eventSourceRef.current) {
-          eventSourceRef.current.close();
-        }
+        eventSourceRef.current?.close();
 
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || "";
         const url = `${apiUrl}/api/v1/agent/tasks/${taskId}/stream/${encodeURIComponent(token)}`;
@@ -188,33 +241,31 @@ export const useStreamingAgent = (sessionId: string | null) => {
         const es = new EventSource(url);
         eventSourceRef.current = es;
 
-        return new Promise((resolve) => {
+        return await new Promise<ReconnectResult>((resolve) => {
+          let opened = false;
           const timeout = setTimeout(() => {
-            if (es.readyState !== EventSource.OPEN) {
+            if (!opened) {
               es.close();
-              resolve(false);
+              resolve("failed");
             }
           }, 10000);
-
-          // Set up abort listener for the reconnected stream
-          const abortHandler = () => {
-            es.close();
-            cancelTask(taskId).catch((err) =>
-              logger.error(`Failed to cancel task ${taskId}`, err)
-            );
-            logger.debug(`Reconnected stream aborted for session ${sessionId}`);
-          };
-
-          signal.addEventListener("abort", abortHandler);
+          signal.addEventListener(
+            "abort",
+            () => {
+              clearTimeout(timeout);
+              if (!opened) resolve("failed");
+            },
+            { once: true }
+          );
 
           es.onopen = () => {
+            opened = true;
             clearTimeout(timeout);
-            logger.debug(
-              `[useStreamingAgent] Reconnected to task ${taskId}`
-            );
-            updateSessionState(sessionId, { streamState: "streaming" });
+            logger.debug(`[useStreamingAgent] Reconnected to task ${taskId}`);
+            // The notice about the dropped connection goes once the stream is back.
+            updateSessionState(sessionId, { streamState: "streaming", streamNotice: "" });
             reconnectAttemptsRef.current = 0;
-            resolve(true);
+            resolve("connected");
           };
 
           es.onmessage = (event) => {
@@ -223,25 +274,13 @@ export const useStreamingAgent = (sessionId: string | null) => {
 
           es.onerror = () => {
             clearTimeout(timeout);
-            signal.removeEventListener("abort", abortHandler);
             es.close();
-            resolve(false);
-          };
-
-          // Clean up abort listener when stream ends normally
-          const originalOnMessage = es.onmessage;
-          es.onmessage = (event) => {
-            try {
-              const parsedData: StreamEvent = JSON.parse(event.data);
-              if (parsedData.event === "end" || parsedData.event === "error") {
-                signal.removeEventListener("abort", abortHandler);
-              }
-            } catch (_e) {
-              // Ignore parse errors
+            if (!opened) {
+              resolve("failed");
+              return;
             }
-            if (originalOnMessage) {
-              originalOnMessage.call(es, event);
-            }
+            // The reconnected stream dropped later: reconnect again, as the first stream does.
+            if (!signal.aborted) void handleDisconnectionRef.current?.(taskId, signal);
           };
         });
       } catch (error) {
@@ -249,10 +288,10 @@ export const useStreamingAgent = (sessionId: string | null) => {
           `[useStreamingAgent] Reconnection attempt failed:`,
           error
         );
-        return false;
+        return "failed";
       }
     },
-    [sessionId, updateSessionState, revalidateMessages, cancelTask, handleStreamMessage]
+    [sessionId, updateSessionState, revalidateMessages, handleStreamMessage]
   );
 
   /**
@@ -270,8 +309,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
       if (!navigator.onLine) {
         updateSessionState(sessionId, {
           streamState: "disconnected",
-          streamingMessage:
-            "Connection lost. Waiting for network to reconnect...",
+          streamNotice: "Connection lost. Waiting for network to reconnect...",
         });
 
         // Wait for network to come back
@@ -294,15 +332,18 @@ export const useStreamingAgent = (sessionId: string | null) => {
           `[useStreamingAgent] Reconnection attempt ${reconnectAttemptsRef.current}/${MAX_RECONNECT_ATTEMPTS} in ${delay}ms`
         );
 
+        // The wait before a retry reads as reconnecting, not live.
+        updateSessionState(sessionId, { streamState: "reconnecting" });
         await new Promise((resolve) => setTimeout(resolve, delay));
 
         if (signal.aborted) return;
 
-        const success = await attemptReconnect(taskId, signal);
-        if (success) {
+        const result = await attemptReconnect(taskId, signal);
+        if (result !== "failed") {
           return;
         }
       }
+      if (signal.aborted) return;
 
       // All reconnection attempts failed
       logger.error(
@@ -311,15 +352,16 @@ export const useStreamingAgent = (sessionId: string | null) => {
 
       // Revalidate messages to get any that were persisted
       await revalidateMessages(sessionId);
+      if (signal.aborted) return;
 
       updateSessionState(sessionId, {
         streamState: "error",
-        streamingMessage:
-          "Connection lost. The response may have been saved. Please check your messages or try again.",
+        streamNotice: RECONNECT_FAILED_NOTICE,
       });
     },
     [sessionId, updateSessionState, attemptReconnect, revalidateMessages]
   );
+  handleDisconnectionRef.current = handleDisconnection;
 
   const streamAgent = useCallback(
     async (payload: InvokeAgentPayload, file?: File) => {
@@ -332,7 +374,17 @@ export const useStreamingAgent = (sessionId: string | null) => {
       try {
         const sessionPayload = { ...payload, session_id: sessionId };
         const { taskId } = await createTask(sessionPayload, file);
+        if (signal.aborted) {
+          // Stopped while the task was being created: it must not run on.
+          if (signal.reason !== STREAM_SUPERSEDED) {
+            cancelTask(taskId).catch((err) =>
+              logger.error(`Failed to cancel task ${taskId}`, err)
+            );
+          }
+          return;
+        }
         currentTaskIdRef.current = taskId;
+        cancelOnAbort(taskId, signal);
 
         mutate("/api/v1/chat/sessions");
 
@@ -345,6 +397,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
         if (!token) {
           throw new Error("Could not retrieve auth token for streaming.");
         }
+        if (signal.aborted) return;
 
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || "";
         const url = `${apiUrl}/api/v1/agent/tasks/${taskId}/stream/${encodeURIComponent(
@@ -356,15 +409,6 @@ export const useStreamingAgent = (sessionId: string | null) => {
         updateSessionState(sessionId, { streamState: "streaming" });
 
         logger.debug(`EventSource created for URL: ${url}`);
-
-        signal.addEventListener("abort", () => {
-          es.close();
-          cancelTask(taskId).catch((err) =>
-            logger.error(`Failed to cancel task ${taskId}`, err)
-          );
-          logger.debug(`Stream aborted for session ${sessionId}`);
-          currentTaskIdRef.current = null;
-        });
 
         es.onopen = () => {
           logger.debug(
@@ -391,9 +435,10 @@ export const useStreamingAgent = (sessionId: string | null) => {
         };
       } catch (error) {
         logger.error("Failed to start streaming agent:", error);
+        if (signal.aborted) return;
         updateSessionState(sessionId, {
           streamState: "error",
-          streamingMessage:
+          streamNotice:
             "Failed to connect to the server. Please check your connection and try again.",
         });
       }
@@ -404,16 +449,18 @@ export const useStreamingAgent = (sessionId: string | null) => {
       updateSessionState,
       createTask,
       cancelTask,
+      cancelOnAbort,
       handleStreamMessage,
       handleDisconnection,
     ]
   );
 
+  /** Stops the run; true when there was one to stop. */
   const stopStreaming = useCallback(async () => {
-    if (sessionId) {
-      stopStreamInStore(sessionId);
-      currentTaskIdRef.current = null;
-    }
+    if (!sessionId) return false;
+    const stopped = stopStreamInStore(sessionId);
+    currentTaskIdRef.current = null;
+    return stopped;
   }, [sessionId, stopStreamInStore]);
 
   const addMessage = useCallback(
@@ -425,17 +472,15 @@ export const useStreamingAgent = (sessionId: string | null) => {
     [sessionId, addMessageToStore]
   );
 
-  // Cleanup on unmount
+  // Cleanup on unmount: the stream closes; UI actions it already sent still reach the store.
   useEffect(() => {
     return () => {
       if (eventSourceRef.current) {
         eventSourceRef.current.close();
       }
-      if (uiActionThrottleRef.current) {
-        clearTimeout(uiActionThrottleRef.current);
-      }
+      if (sessionId) flushUiActions(sessionId);
     };
-  }, []);
+  }, [sessionId, flushUiActions]);
 
   /**
    * Reconnect to an existing task (e.g., after page refresh)
@@ -448,18 +493,25 @@ export const useStreamingAgent = (sessionId: string | null) => {
       const signal = controller.signal;
       reconnectAttemptsRef.current = 0;
       currentTaskIdRef.current = taskId;
+      cancelOnAbort(taskId, signal);
 
       logger.debug(`[useStreamingAgent] Reconnecting to task ${taskId}`);
 
-      const success = await attemptReconnect(taskId, signal);
-      
-      if (!success) {
+      const result = await attemptReconnect(taskId, signal);
+
+      if (result !== "connected") {
         currentTaskIdRef.current = null;
       }
+      if (result === "failed" && !signal.aborted) {
+        updateSessionState(sessionId, {
+          streamState: "error",
+          streamNotice: RECONNECT_FAILED_NOTICE,
+        });
+      }
 
-      return success;
+      return result === "connected";
     },
-    [sessionId, initiateStream, attemptReconnect]
+    [sessionId, initiateStream, attemptReconnect, cancelOnAbort, updateSessionState]
   );
 
   return {

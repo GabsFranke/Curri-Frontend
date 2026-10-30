@@ -1,19 +1,17 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Box,
   Button,
   Typography,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
   Alert,
   TextField,
 } from '@mui/material';
 import DeleteForeverIcon from '@mui/icons-material/DeleteForever';
 import { useApiClient } from '@/hooks/useApiClient';
+import { SettingRow } from '@/components/ui/SettingsSection';
+import InlineConfirm from '@/components/ui/InlineConfirm';
 
 export default function AccountDeletion() {
   const { deleteUserAccount } = useApiClient();
@@ -21,6 +19,7 @@ export default function AccountDeletion() {
   const [confirmText, setConfirmText] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const handleOpen = () => setOpen(true);
   const handleClose = () => {
@@ -40,7 +39,7 @@ export default function AccountDeletion() {
 
     try {
       await deleteUserAccount();
-      
+
       // Redirect to logout
       window.location.href = '/api/auth/logout';
     } catch (err) {
@@ -51,73 +50,81 @@ export default function AccountDeletion() {
   };
 
   return (
-    <Box>
-      <Typography variant="subtitle1" fontWeight={600} gutterBottom color="error">
-        Delete Account
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Permanently delete your account and all associated data. This action cannot be undone.
-      </Typography>
-
-      <Button
-        variant="outlined"
-        color="error"
-        startIcon={<DeleteForeverIcon />}
-        onClick={handleOpen}
-      >
-        Delete My Account
-      </Button>
-
-      <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
-        <DialogTitle>Delete Account</DialogTitle>
-        <DialogContent>
-          <Alert severity="error" sx={{ mb: 3 }}>
-            <Typography variant="body2" fontWeight={600} gutterBottom>
+    <SettingRow
+      title={<Box component="span" sx={{ color: 'error.text' }}>Delete account</Box>}
+      description="Permanently delete your account and all associated data. This action cannot be undone."
+      control={
+        !open && (
+          <Button
+            ref={triggerRef}
+            variant="outlined"
+            color="error"
+            size="small"
+            startIcon={<DeleteForeverIcon />}
+            onClick={handleOpen}
+          >
+            Delete my account
+          </Button>
+        )
+      }
+    >
+      {open && (
+        <InlineConfirm
+          label="Delete account"
+          tone="error"
+          onClose={() => !loading && handleClose()}
+          returnFocusRef={triggerRef}
+          actions={
+            <>
+              <Button
+                onClick={handleDelete}
+                color="error"
+                variant="outlined"
+                size="small"
+                disabled={loading || confirmText !== 'DELETE'}
+              >
+                {loading ? 'Deleting...' : 'Delete account'}
+              </Button>
+              <Button onClick={handleClose} size="small" disabled={loading}>
+                Cancel
+              </Button>
+            </>
+          }
+        >
+          <Box>
+            <Typography variant="body2" sx={{ fontWeight: 600 }}>
               This action is permanent and cannot be undone!
             </Typography>
             <Typography variant="body2">
               All your data will be permanently deleted including:
             </Typography>
-            <ul style={{ margin: '8px 0', paddingLeft: '20px' }}>
+            <Box component="ul" sx={{ my: 1, pl: 2.5, typography: 'body2' }}>
               <li>Profile information</li>
               <li>All CVs and templates</li>
               <li>Chat history</li>
               <li>Subscription (will be cancelled)</li>
-            </ul>
-          </Alert>
+            </Box>
+          </Box>
 
-          {error && (
-            <Alert severity="error" sx={{ mb: 2 }}>
-              {error}
-            </Alert>
-          )}
+          {error && <Alert severity="error">{error}</Alert>}
 
-          <Typography variant="body2" gutterBottom>
-            Type <strong>DELETE</strong> to confirm:
-          </Typography>
-          <TextField
-            fullWidth
-            value={confirmText}
-            onChange={(e) => setConfirmText(e.target.value)}
-            placeholder="DELETE"
-            autoComplete="off"
-            sx={{ mt: 1 }}
-          />
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={handleClose} disabled={loading}>
-            Cancel
-          </Button>
-          <Button
-            onClick={handleDelete}
-            color="error"
-            variant="contained"
-            disabled={loading || confirmText !== 'DELETE'}
-          >
-            {loading ? 'Deleting...' : 'Delete Account'}
-          </Button>
-        </DialogActions>
-      </Dialog>
-    </Box>
+          <Box>
+            <Typography variant="body2" component="label" htmlFor="delete-account-confirm">
+              Type <strong>DELETE</strong> to confirm:
+            </Typography>
+            <TextField
+              id="delete-account-confirm"
+              fullWidth
+              size="small"
+              value={confirmText}
+              onChange={(e) => setConfirmText(e.target.value)}
+              placeholder="DELETE"
+              autoComplete="off"
+              sx={{ mt: 1, maxWidth: 360 }}
+            />
+          </Box>
+        </InlineConfirm>
+      )}
+    </SettingRow>
   );
 }

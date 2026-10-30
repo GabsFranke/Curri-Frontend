@@ -156,6 +156,23 @@ export function matchesFlowNode(nodeId: FlowNodeId, application: ApplicationStat
   return spec.matches(application.status, stage) && (spec.parentId === null || matchesFlowNode(spec.parentId, application));
 }
 
+/**
+ * The path through a node: its ancestors, itself and every node its
+ * applications went on to. Null for no node or one not in the flow.
+ */
+export function flowPath(flow: readonly JobSearchFlowNode[], nodeId: FlowNodeId | null): Set<FlowNodeId> | null {
+  const byId = new Map(flow.map((node) => [node.id, node]));
+  const active = nodeId ? byId.get(nodeId) : undefined;
+  if (!active) return null;
+  const ids = new Set<FlowNodeId>();
+  for (let id: FlowNodeId | null = active.id; id; id = byId.get(id)?.parentId ?? null) ids.add(id);
+  // The flow is in column order: a node's parent is on the path before the node is looked at.
+  for (const node of flow) {
+    if (node.column > active.column && node.parentId && ids.has(node.parentId)) ids.add(node.id);
+  }
+  return ids;
+}
+
 /** The flow's nodes in flow order (by column), with their counts; nodes nobody is in are left out. */
 export function buildJobSearchFlow(applications: readonly ApplicationStatusAndStage[]): JobSearchFlowNode[] {
   return FLOW.map(({ matches: _matches, ...node }) => ({

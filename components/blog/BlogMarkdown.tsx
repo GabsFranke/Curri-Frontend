@@ -11,6 +11,7 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import type { BlogImage } from "@/types/blog.types";
+import { createTokens } from "@/styles/tokens";
 import BlogLink from "./BlogLink";
 import ZoomableImage from "./ZoomableImage";
 
@@ -25,12 +26,19 @@ const H2_SX = { fontWeight: 700, lineHeight: 1.3, mt: { xs: 5, md: 6 }, mb: 2, f
 const H3_SX = { fontWeight: 700, lineHeight: 1.35, mt: 4, mb: 1.5, fontSize: { xs: "1.1875rem", md: "1.25rem" } };
 const H4_SX = { fontWeight: 700, lineHeight: 1.4, mt: 3, mb: 1 };
 const TEXT_SX = { mb: 2, lineHeight: 1.75 };
-/** An image's frame; the img keeps its width and height attributes (a Box would turn them into CSS). */
+/** An image's frame; the img keeps its width and height attributes (a Box would turn them into CSS). ZoomableImage rounds it. */
 const IMAGE_FRAME_SX = {
   display: "block",
   my: 3,
-  "& img": { display: "block", maxWidth: "100%", height: "auto", mx: "auto", borderRadius: 2 },
+  "& img": { display: "block", maxWidth: "100%", height: "auto", mx: "auto" },
 };
+
+/**
+ * Code's font, read from the tokens: this server component cannot hand MUI an
+ * sx callback. Geist Mono matches the body text's size, so code keeps it.
+ */
+const { font, radius } = createTokens("dark");
+const MONO = font.mono;
 
 /** A path on this site (`/pricing`), not a protocol-relative URL (`//host`). */
 const isSitePath = (href: string) => href.startsWith("/") && !href.startsWith("//");
@@ -155,7 +163,7 @@ function blogMarkdownComponents(images: BlogImage[]): Components {
           overflowX: "auto",
           p: 2,
           mb: 2,
-          borderRadius: 2,
+          borderRadius: `${radius.lg}px`,
           bgcolor: "action.hover",
           "& code": { p: 0, bgcolor: "transparent" },
         }}
@@ -166,13 +174,13 @@ function blogMarkdownComponents(images: BlogImage[]): Components {
     code: ({ children }) => (
       <Box
         component="code"
-        sx={{ fontFamily: "monospace", fontSize: "0.9em", px: 0.5, borderRadius: 0.5, bgcolor: "action.hover" }}
+        sx={{ fontFamily: MONO, px: 0.5, borderRadius: `${radius.sm}px`, bgcolor: "action.hover" }}
       >
         {children}
       </Box>
     ),
     table: ({ children }) => (
-      <TableContainer sx={{ my: 3, border: 1, borderColor: "divider", borderRadius: 2 }}>
+      <TableContainer sx={{ my: 3, border: 1, borderColor: "divider", borderRadius: `${radius.lg}px` }}>
         <Table size="small">{children}</Table>
       </TableContainer>
     ),

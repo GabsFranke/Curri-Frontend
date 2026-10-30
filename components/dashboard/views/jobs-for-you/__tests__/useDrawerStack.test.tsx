@@ -31,7 +31,6 @@ const item = (postingId: string, title: string): FeedItem => ({
   },
   isNew: false,
   isStale: false,
-  providerLastSeenAt: "2026-10-07T00:00:00.000Z",
   match: null,
   scoreOutdated: false,
   outdatedReason: null,

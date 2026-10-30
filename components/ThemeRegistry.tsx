@@ -5,19 +5,23 @@ import { ThemeProvider } from "@mui/material/styles";
 import CssBaseline from "@mui/material/CssBaseline";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
+import { usePathname } from "next/navigation";
 import { useUiStore } from "../store/uiStore";
 import { createAppTheme } from "../styles/theme";
 import { revealThemedPage } from "../styles/themeInitScript";
+import { isAppRoute, PUBLIC_THEME_VARIANT } from "../styles/appRoutes";
 
 export default function ThemeRegistry({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const { theme: themeMode } = useUiStore();
+  const { theme: storedTheme } = useUiStore();
+  const pathname = usePathname();
   const [themeLoaded, setThemeLoaded] = React.useState(false);
 
-  // Create a new theme instance based on the current mode.
+  // The app uses the user's theme; the public site always uses one fixed theme.
+  const themeMode = isAppRoute(pathname) ? storedTheme : PUBLIC_THEME_VARIANT;
   const muiTheme = React.useMemo(() => createAppTheme(themeMode), [themeMode]);
 
   // The server and the first client render use the default theme, so the

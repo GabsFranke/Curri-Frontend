@@ -10,7 +10,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
-import { stylePatterns, responsive } from "@/styles/themeUtils";
+import { responsive } from "@/styles/themeUtils";
 
 /**
  * Reusable skeleton loader components for consistent loading states across the application
@@ -52,7 +52,9 @@ export const SessionListSkeleton: React.FC<{ count?: number }> = ({
             alignItems: "center",
             p: 1,
             bgcolor: "background.paper",
-            ...stylePatterns.card(theme),
+            border: 1,
+            borderColor: "divider",
+            borderRadius: `${theme.tokens.radius.lg}px`,
           }}
           data-testid={`session-skeleton-${index}`}
         >
@@ -116,11 +118,12 @@ export const ChatInterfaceSkeleton: React.FC = () => {
               }}
             >
               <Card
+                variant="outlined"
                 sx={{
                   width: "90%",
                   bgcolor:
                     index % 2 === 0 ? "primary.main" : "background.paper",
-                  ...stylePatterns.card(theme),
+                  borderRadius: `${theme.tokens.radius.lg}px`,
                 }}
               >
                 <CardContent sx={{ p: 1.5, "&:last-child": { pb: 1.5 } }}>
@@ -234,7 +237,7 @@ export const CardListSkeleton: React.FC<{ count?: number }> = ({
   return (
     <Stack spacing={2}>
       {Array.from({ length: count }).map((_, index) => (
-        <Card key={index} sx={{ ...stylePatterns.card(theme) }}>
+        <Card key={index} variant="outlined" sx={{ borderRadius: `${theme.tokens.radius.lg}px` }}>
           <CardContent>
             <Box sx={{ display: "flex", alignItems: "center", mb: 2 }}>
               <Skeleton

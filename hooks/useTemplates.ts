@@ -1,7 +1,14 @@
 import { useMemo } from "react";
-import useSWR from "swr";
+import useSWR, { mutate } from "swr";
 import { Template, TemplateStyle } from "@/types/style.types";
 import { swrFetcher } from "@/lib/swrFetchers";
+
+/** Whether an SWR key is a template list (`GET /api/v1/templates?...`), as `useTemplates` builds them. */
+export const isTemplateListKey = (key: unknown): boolean =>
+  typeof key === "string" && key.startsWith("/api/v1/templates?");
+
+/** Refreshes every template list (the gallery, the CV Design tab's picker) without emptying it first. */
+export const revalidateTemplateLists = () => mutate(isTemplateListKey);
 
 /**
  * Options for filtering templates

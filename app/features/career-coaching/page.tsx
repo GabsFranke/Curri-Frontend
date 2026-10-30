@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
-import CareerCoachingPageClient from "./CareerCoachingPageClient";
+import FeaturePage from "@/components/features/FeaturePage";
+import DiffWidget from "@/components/landing/widgets/DiffWidget";
+import { careerCoachingContent } from "../featureContent";
+import { loadRelatedPosts } from "../loadRelatedPosts";
 import { FeatureStructuredData } from "@/components/common/FeatureStructuredData";
 
 export const metadata: Metadata = {
@@ -38,7 +41,11 @@ export const metadata: Metadata = {
   },
 };
 
-export default function CareerCoachingPage() {
+/** Related posts are read from the blog, kept by the Next server as long as its answers. */
+export const revalidate = 300;
+
+export default async function CareerCoachingPage() {
+  const relatedPosts = await loadRelatedPosts(careerCoachingContent.blogKeywords);
   return (
     <>
       <FeatureStructuredData
@@ -54,7 +61,7 @@ export default function CareerCoachingPage() {
           "24/7 availability",
         ]}
       />
-      <CareerCoachingPageClient />
+      <FeaturePage content={careerCoachingContent} visual={<DiffWidget />} relatedPosts={relatedPosts} />
     </>
   );
 }

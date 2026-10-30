@@ -1,5 +1,7 @@
 import React from "react";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import type {
   AutoScoreOutcome,
   FeedCounts,
@@ -33,6 +35,14 @@ import SavedSearchesTab from "../components/SavedSearchesTab";
 import ScoreMatchesButton from "../components/ScoreMatchesButton";
 import StatusViewTabs, { statusViewTabId } from "../components/StatusViewTabs";
 import type { AddQueryResult } from "../hooks/useSearchDraft";
+
+/** The app theme (its tokens) around every render, as in the app: toasts and cards read the tokens. */
+const appTheme = createAppTheme();
+const ThemeWrapper = ({ children }: { children: React.ReactNode }) => (
+  <ThemeProvider theme={appTheme}>{children}</ThemeProvider>
+);
+const render = (ui: React.ReactElement, options?: Parameters<typeof rtlRender>[1]) =>
+  rtlRender(ui, { wrapper: ThemeWrapper, ...options });
 
 const mockShowSnackbar = jest.fn();
 jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: mockShowSnackbar }) }));
@@ -186,10 +196,11 @@ describe("JobSearchBar", () => {
 
   it("colours the AI sparkle as the app's AI actions while it can be pressed, and not while it cannot", () => {
     const { props, rerender } = renderBar();
-    // The test theme's primary colour (MUI's default).
-    expect(sparkle().querySelector("svg")).toHaveStyle({ color: "#1976d2" });
+    // The app theme's primary colour.
+    const primary = appTheme.palette.primary.main;
+    expect(sparkle().querySelector("svg")).toHaveStyle({ color: primary });
     rerender(<JobSearchBar {...props} disabled />);
-    expect(sparkle().querySelector("svg")).not.toHaveStyle({ color: "#1976d2" });
+    expect(sparkle().querySelector("svg")).not.toHaveStyle({ color: primary });
   });
 
   it("holds the AI sparkle, then the auto-score toggle, inside the input box after Location; then the describe face; then Add and Search", () => {
@@ -2034,6 +2045,10 @@ describe("RunProgressBanner", () => {
 });
 
 describe("SavedSearchesTab", () => {
+  // The cards read the design tokens, so they render inside the app theme.
+  const appTheme = createAppTheme();
+  const render = (ui: React.ReactElement) =>
+    rtlRender(ui, { wrapper: ({ children }) => <ThemeProvider theme={appTheme}>{children}</ThemeProvider> });
   const saved: SavedJobSearch = {
     id: "s1",
     name: "Frontend roles",
@@ -2151,7 +2166,7 @@ describe("SavedSearchesTab", () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
-  it("disables Run search while disabled, but not Delete", () => {
+  it("disables Run search while disabled, but not the menu", () => {
     const onLoad = jest.fn();
     render(
       <SavedSearchesTab
@@ -2164,20 +2179,34 @@ describe("SavedSearchesTab", () => {
       />
     );
     expect(screen.getByRole("button", { name: "Run search" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Delete saved search Frontend roles" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "More for Frontend roles" })).toBeEnabled();
   });
 
-  it("deletes only after confirmation", async () => {
+  it("deletes only after the menu's inline confirm", async () => {
     const onDelete = jest.fn();
     render(
       <SavedSearchesTab savedSearches={[saved]} isLoading={false} onRetry={jest.fn()} onLoad={jest.fn()} onDelete={onDelete} />
     );
-    fireEvent.click(screen.getByRole("button", { name: "Delete saved search Frontend roles" }));
+    fireEvent.click(screen.getByRole("button", { name: "More for Frontend roles" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
     expect(onDelete).not.toHaveBeenCalled();
-    const dialog = await screen.findByRole("dialog", { name: "Delete saved search?" });
-    expect(dialog).toHaveAccessibleDescription('"Frontend roles" will be removed.');
-    fireEvent.click(within(dialog).getByRole("button", { name: "Confirm" }));
+    // The confirm is in the menu, not a dialog.
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByText('Delete "Frontend roles"?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
     await waitFor(() => expect(onDelete).toHaveBeenCalledWith(saved));
+  });
+
+  it("keeps the saved search when the confirm is declined", async () => {
+    const onDelete = jest.fn();
+    render(
+      <SavedSearchesTab savedSearches={[saved]} isLoading={false} onRetry={jest.fn()} onLoad={jest.fn()} onDelete={onDelete} />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "More for Frontend roles" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Keep" }));
+    await waitFor(() => expect(screen.queryByRole("menuitem", { name: "Keep" })).not.toBeInTheDocument());
+    expect(onDelete).not.toHaveBeenCalled();
   });
 });
 

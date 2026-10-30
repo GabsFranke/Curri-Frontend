@@ -1,33 +1,8 @@
 import { publicAxiosInstance } from "./client";
 
-export interface WaitlistSubmissionData {
-  email: string;
-  name?: string;
-  metadata?: Record<string, unknown>;
-}
-
-export interface WaitlistSubmissionResponse {
-  id: string;
-  message: string;
-}
-
 export interface ValidateTokenResponse {
   valid: boolean;
   email?: string;
-}
-
-/**
- * Submit email to waitlist
- * Public endpoint - no authentication required
- */
-export async function submitToWaitlist(
-  data: WaitlistSubmissionData
-): Promise<WaitlistSubmissionResponse> {
-  const response = await publicAxiosInstance.post<WaitlistSubmissionResponse>(
-    "/api/v1/waitlist",
-    data
-  );
-  return response.data;
 }
 
 /**

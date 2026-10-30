@@ -19,7 +19,6 @@ export { default as OutdatedScoreChip } from "./OutdatedScoreChip";
 export { default as SalaryDisplay } from "./SalaryDisplay";
 export { default as AgeBadge } from "./AgeBadge";
 export { default as Pagination, MAX_JOB_PAGES } from "./Pagination";
-export { default as EmptyState } from "./EmptyState";
 export { default as BoardStatsLine, openJobsText, formatCount } from "./BoardStatsLine";
 
 export type { JobCardProps } from "./JobCard";
@@ -42,5 +41,4 @@ export type { OutdatedScoreChipProps } from "./OutdatedScoreChip";
 export type { SalaryDisplayProps } from "./SalaryDisplay";
 export type { AgeBadgeProps } from "./AgeBadge";
 export type { PaginationProps } from "./Pagination";
-export type { EmptyStateProps, EmptyStateAction } from "./EmptyState";
 export type { BoardStatsLineProps } from "./BoardStatsLine";

@@ -3,9 +3,10 @@
 import React, { startTransition, useEffect } from "react";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
-import { Container, Link } from "@mui/material";
+import { Box, Link } from "@mui/material";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
-import { EmptyState } from "@/components/jobs";
+import EmptyState from "@/components/ui/EmptyState";
+import { NARROW, PublicContainer } from "@/components/public";
 import { logError } from "@/lib/logger";
 
 interface BlogPostErrorProps {
@@ -33,17 +34,18 @@ export default function BlogPostError({ error, reset }: BlogPostErrorProps) {
     });
 
   return (
-    <Container maxWidth="md" sx={{ py: { xs: 3, md: 5 } }}>
+    <PublicContainer sx={{ pt: 8, pb: 12, [NARROW]: { pt: 5, pb: 8 } }}>
       <EmptyState
         icon={<ErrorOutlineIcon />}
         title="This post could not be loaded"
-        message="Something went wrong on our side. Please try again in a moment."
+        description="Something went wrong on our side. Please try again in a moment."
         action={{ label: "Try again", onClick: retry }}
-      >
-        <Link component={NextLink} href="/blog" underline="hover">
+      />
+      <Box sx={{ textAlign: "center" }}>
+        <Link component={NextLink} href="/blog" underline="hover" sx={{ color: "primary.text" }}>
           Back to the blog
         </Link>
-      </EmptyState>
-    </Container>
+      </Box>
+    </PublicContainer>
   );
 }

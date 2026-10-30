@@ -150,7 +150,14 @@ function ScoreRing({ score }: { score: number }) {
       />
       <Typography
         component="span"
-        sx={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", fontWeight: 700, fontSize: "1.0625rem" }}
+        sx={(theme) => ({
+          position: "absolute",
+          inset: 0,
+          display: "grid",
+          placeItems: "center",
+          typography: "h6",
+          fontFamily: theme.tokens.font.mono,
+        })}
       >
         {`${value}%`}
       </Typography>
@@ -379,7 +386,7 @@ function Attribution({ job }: { job: JobListing }) {
           sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}
         >
           {attribution ? `View on ${attribution.name}` : "View original posting"}
-          <OpenInNewIcon aria-hidden sx={{ fontSize: 14 }} />
+          <OpenInNewIcon aria-hidden fontSize="inherit" />
         </Link>
       )}
       {attribution && <span>{`Job data from ${attribution.name}`}</span>}
@@ -433,7 +440,7 @@ function DetailContent({
         chips={
           <>
             {item.isStale && (
-              <StaleBadge postedDate={job.postedDate} providerLastSeenAt={item.providerLastSeenAt} expiresAt={job.expiresAt} />
+              <StaleBadge postedDate={job.postedDate} expiresAt={job.expiresAt} />
             )}
             <JobStateChips state={item.state} />
           </>

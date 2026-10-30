@@ -53,7 +53,9 @@ const config: Config = {
     // Mock uuid
     "^uuid$": "<rootDir>/__mocks__/uuid.js"
   },
-  testPathIgnorePatterns: ["<rootDir>/node_modules/", "<rootDir>/.next/"], // Corrected path for XML
+  testPathIgnorePatterns: ["<rootDir>/node_modules/", "<rootDir>/.next/", "/_archive/"], // Corrected path for XML
+  // Replaced files kept in `_archive/` folders are never tested or resolved.
+  modulePathIgnorePatterns: ["/_archive/"],
   transformIgnorePatterns: [
     "/node_modules/(?!(@auth0/nextjs-auth0|react-markdown|remark-gfm|react-syntax-highlighter)/)",
     "^.+\\.module\\.(css|sass|scss)$",

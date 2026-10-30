@@ -1,5 +1,5 @@
 import type { ApplicationStage, ApplicationStatus } from "../../cv-management/types";
-import { buildJobSearchFlow, flowNodeFullLabel, matchesFlowNode, type FlowNodeId } from "../summary/jobSearchFlow";
+import { buildJobSearchFlow, flowNodeFullLabel, flowPath, matchesFlowNode, type FlowNodeId } from "../summary/jobSearchFlow";
 
 const app = (status: ApplicationStatus, stage: ApplicationStage = "APPLIED") => ({ status, stage });
 
@@ -137,5 +137,32 @@ describe("flowNodeFullLabel", () => {
     expect(flowNodeFullLabel("rejected-interview")).toBe("Rejected after interviews");
     expect(flowNodeFullLabel("deciding")).toBe("Offer received, not decided");
     expect(flowNodeFullLabel("offers")).toBe("Offers");
+  });
+});
+
+describe("flowPath", () => {
+  const flow = buildJobSearchFlow(EVERY_OUTCOME);
+
+  it("holds a node's ancestors, the node and everything that flows on from it", () => {
+    expect([...(flowPath(flow, "interviews") ?? [])].sort()).toEqual(
+      [
+        "applications",
+        "interviews",
+        "interviewing",
+        "offers",
+        "rejected-interview",
+        "withdrawn-interview",
+        "accepted",
+        "deciding",
+        "declined",
+        "rescinded",
+      ].sort()
+    );
+    expect([...(flowPath(flow, "deciding") ?? [])].sort()).toEqual(["applications", "deciding", "interviews", "offers"]);
+  });
+
+  it("is null for no node and for a node not in the flow", () => {
+    expect(flowPath(flow, null)).toBeNull();
+    expect(flowPath(buildJobSearchFlow([app("APPLIED")]), "offers")).toBeNull();
   });
 });

@@ -80,13 +80,13 @@ const defaultFilters: CVManagementFilters = {
 };
 
 /**
- * Default gallery state: grouped by recency, most recently updated first
+ * Default gallery state: one grid, most recently updated first
  */
 export const defaultGalleryState: CVGalleryState = {
   filters: defaultFilters,
   sortBy: SortFields.UPDATED_AT,
   sortOrder: "desc",
-  groupBy: "recency",
+  groupBy: "none",
   collapsedGroups: [],
 };
 
@@ -194,6 +194,25 @@ export const useCVManagementStore = create<CVManagementStoreState>()(
     })),
     {
       name: "cv-management-storage",
+      // Version 1: the gallery's default grouping went from recency to none; a stored recency was that default.
+      // Its status filter became one chip at a time: a status from the old multi-select starts over at All,
+      // so the pressed chip always matches the CVs shown.
+      version: 1,
+      migrate: (persisted, version) => {
+        const state = persisted as Partial<CVManagementStoreState>;
+        if (version < 1 && state.gallery) {
+          const { gallery } = state;
+          return {
+            ...state,
+            gallery: {
+              ...gallery,
+              groupBy: gallery.groupBy === "recency" ? "none" : gallery.groupBy,
+              filters: { ...gallery.filters, status: [] },
+            },
+          };
+        }
+        return state;
+      },
       // Older payloads have no `gallery`: the shallow merge keeps its defaults.
       partialize: (state) => ({
         selectedCvId: state.selectedCvId,

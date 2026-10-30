@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Typography, useTheme } from "@mui/material";
+import { Box, Typography, useTheme } from "@mui/material";
 import { ChatContextItem } from "@/store/chatContextStore";
 
 const DESCRIPTION_TRUNCATION_LENGTH = 150;
@@ -22,6 +22,19 @@ const ChatContextDetails: React.FC<ChatContextDetailsProps> = ({
   truncationLength = DESCRIPTION_TRUNCATION_LENGTH,
 }) => {
   const theme = useTheme();
+
+  if (item.type === "line") {
+    return (
+      <Box>
+        {typeof item.data.cvName === "string" && item.data.cvName !== "" && (
+          <Typography variant="caption" component="div" color="text.secondary" sx={{ mb: 0.5 }}>
+            From {item.data.cvName}
+          </Typography>
+        )}
+        <Typography variant="body2">{String(item.data.lineText ?? "")}</Typography>
+      </Box>
+    );
+  }
 
   if (item.type === "cv") {
     return (

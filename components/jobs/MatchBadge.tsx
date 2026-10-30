@@ -12,8 +12,8 @@ export const MATCH_TIER_META: Record<
   { label: string; color: "success" | "warning" | "error" }
 > = {
   strong: { label: "Strong match", color: "success" },
-  moderate: { label: "Moderate match", color: "warning" },
-  weak: { label: "Weak match", color: "error" },
+  moderate: { label: "Good match", color: "warning" },
+  weak: { label: "Stretch", color: "error" },
 };
 
 export interface MatchBadgeProps {

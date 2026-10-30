@@ -67,7 +67,6 @@ const CategoryHeader: React.FC<CategoryHeaderProps> = ({ label, isExpanded, onCl
           variant="caption"
           color="text.secondary"
           fontWeight={600}
-          fontSize="0.7rem"
           letterSpacing="0.5px"
         >
           {label}
@@ -78,10 +77,10 @@ const CategoryHeader: React.FC<CategoryHeaderProps> = ({ label, isExpanded, onCl
             size="small"
             sx={{
               height: 16,
-              fontSize: "0.625rem",
+              fontSize: theme.typography.caption.fontSize,
               fontWeight: 500,
-              backgroundColor: theme.palette.primary.main + "20",
-              color: theme.palette.primary.main,
+              backgroundColor: theme.palette.primary.soft,
+              color: theme.palette.primary.text,
               "& .MuiChip-label": {
                 px: 0.75,
                 py: 0,
@@ -265,7 +264,7 @@ export const AgentSelector: React.FC<AgentSelectorProps> = ({ disabled = false, 
         <Chip
           label={
             <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-              <Typography component="span" fontSize="0.875rem">
+              <Typography component="span" variant="body2">
                 {currentDisplay.icon}
               </Typography>
               <Typography component="span" variant="body2">
@@ -277,7 +276,7 @@ export const AgentSelector: React.FC<AgentSelectorProps> = ({ disabled = false, 
           variant="outlined"
           sx={{
             height: 24,
-            fontSize: "0.75rem",
+            fontSize: theme.typography.caption.fontSize,
             borderColor: "transparent",
             borderRadius: theme.spacing(0.5),
             backgroundColor: theme.palette.action.selected,
@@ -310,6 +309,8 @@ export const AgentSelector: React.FC<AgentSelectorProps> = ({ disabled = false, 
           },
           { name: "offset", options: { offset: [0, 8] } },
         ]}
+        // Inside the options menu, not portalled, so the phone sheet's focus trap keeps it.
+        disablePortal
         sx={{ zIndex: 1300 }}
       >
         <Paper
@@ -351,11 +352,11 @@ export const AgentSelector: React.FC<AgentSelectorProps> = ({ disabled = false, 
                   py: 1.5,
                   px: 2,
                   backgroundColor: selectedAgent === "auto" 
-                    ? theme.palette.primary.main + "15"
+                    ? theme.palette.primary.soft
                     : "transparent",
                   "&:hover": {
                     backgroundColor: selectedAgent === "auto"
-                      ? theme.palette.primary.main + "20"
+                      ? theme.palette.primary.soft
                       : theme.palette.action.hover,
                   },
                 }}
@@ -402,11 +403,11 @@ export const AgentSelector: React.FC<AgentSelectorProps> = ({ disabled = false, 
                         py: 1.5,
                         px: 2,
                         backgroundColor: selectedAgent === agent.id
-                          ? theme.palette.primary.main + "15"
+                          ? theme.palette.primary.soft
                           : "transparent",
                         "&:hover": {
                           backgroundColor: selectedAgent === agent.id
-                            ? theme.palette.primary.main + "20"
+                            ? theme.palette.primary.soft
                             : theme.palette.action.hover,
                         },
                       }}
@@ -455,15 +456,11 @@ export const AgentSelector: React.FC<AgentSelectorProps> = ({ disabled = false, 
                         py: 1.5,
                         px: 2,
                         backgroundColor: selectedAgent === agent.id
-                          ? theme.palette.mode === "dark"
-                            ? "rgba(251, 191, 36, 0.15)"
-                            : "rgba(251, 191, 36, 0.1)"
+                          ? theme.palette.primary.soft
                           : "transparent",
                         "&:hover": {
                           backgroundColor: selectedAgent === agent.id
-                            ? theme.palette.mode === "dark"
-                              ? "rgba(251, 191, 36, 0.2)"
-                              : "rgba(251, 191, 36, 0.15)"
+                            ? theme.palette.primary.soft
                             : theme.palette.action.hover,
                         },
                       }}
@@ -512,11 +509,11 @@ export const AgentSelector: React.FC<AgentSelectorProps> = ({ disabled = false, 
                         py: 1.5,
                         px: 2,
                         backgroundColor: selectedAgent === agent.id
-                          ? theme.palette.primary.main + "15"
+                          ? theme.palette.primary.soft
                           : "transparent",
                         "&:hover": {
                           backgroundColor: selectedAgent === agent.id
-                            ? theme.palette.primary.main + "20"
+                            ? theme.palette.primary.soft
                             : theme.palette.action.hover,
                         },
                       }}
@@ -565,11 +562,11 @@ export const AgentSelector: React.FC<AgentSelectorProps> = ({ disabled = false, 
                         py: 1.5,
                         px: 2,
                         backgroundColor: selectedAgent === agent.id
-                          ? theme.palette.primary.main + "15"
+                          ? theme.palette.primary.soft
                           : "transparent",
                         "&:hover": {
                           backgroundColor: selectedAgent === agent.id
-                            ? theme.palette.primary.main + "20"
+                            ? theme.palette.primary.soft
                             : theme.palette.action.hover,
                         },
                       }}

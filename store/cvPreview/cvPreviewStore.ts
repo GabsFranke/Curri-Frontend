@@ -14,7 +14,7 @@ import type {
   CVPreviewStoreConfig,
   ZoomLevel,
 } from "./types";
-import { DEFAULT_ZOOM, MIN_ZOOM, MAX_ZOOM, ZOOM_LEVELS } from "./types";
+import { DEFAULT_ZOOM, MIN_ZOOM, MAX_ZOOM, stepZoom } from "./types";
 
 /**
  * Default initial state for the store
@@ -24,6 +24,8 @@ const createInitialState = (
 ): CVPreviewState => ({
   // Zoom and viewport
   zoom: config?.initialZoom ?? DEFAULT_ZOOM,
+  zoomFit: config?.initialZoom === undefined,
+  fitZoom: DEFAULT_ZOOM,
   minZoom: MIN_ZOOM,
   maxZoom: MAX_ZOOM,
 
@@ -33,7 +35,7 @@ const createInitialState = (
 
   // UI toggles
   showToolbar: config?.initialShowToolbar ?? true,
-  showPageBreaks: config?.initialShowPageBreaks ?? false,
+  showPageBreaks: config?.initialShowPageBreaks ?? true,
   enableInlineEdit: config?.initialEnableInlineEdit ?? false,
 
   // Action states
@@ -60,27 +62,23 @@ export function createCVPreviewStore(config: CVPreviewStoreConfig) {
 
         // ==================== ZOOM CONTROLS ====================
         setZoom: (zoom: ZoomLevel) => {
-          set({ zoom }, false, "setZoom");
+          set({ zoom: stepZoom(zoom, 0), zoomFit: false }, false, "setZoom");
         },
 
         zoomIn: () => {
-          const current = get().zoom;
-          const currentIndex = ZOOM_LEVELS.indexOf(current);
-          if (currentIndex < ZOOM_LEVELS.length - 1) {
-            set({ zoom: ZOOM_LEVELS[currentIndex + 1] }, false, "zoomIn");
-          }
+          set({ zoom: stepZoom(get().zoom, 1), zoomFit: false }, false, "zoomIn");
         },
 
         zoomOut: () => {
-          const current = get().zoom;
-          const currentIndex = ZOOM_LEVELS.indexOf(current);
-          if (currentIndex > 0) {
-            set({ zoom: ZOOM_LEVELS[currentIndex - 1] }, false, "zoomOut");
-          }
+          set({ zoom: stepZoom(get().zoom, -1), zoomFit: false }, false, "zoomOut");
         },
 
         resetZoom: () => {
-          set({ zoom: DEFAULT_ZOOM }, false, "resetZoom");
+          set({ zoom: get().fitZoom, zoomFit: true }, false, "resetZoom");
+        },
+
+        setFitZoom: (fitZoom: ZoomLevel) => {
+          set(get().zoomFit ? { fitZoom, zoom: fitZoom } : { fitZoom }, false, "setFitZoom");
         },
 
         // ==================== PAGE CONTROLS ====================

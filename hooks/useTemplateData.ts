@@ -11,6 +11,9 @@ import useSWR from "swr";
 import { swrFetcher } from "@/lib/swrFetchers";
 import type { Template } from "@/types/style.types";
 
+/** SWR key of one template (`GET /api/v1/templates/:id`). */
+export const templateKey = (templateId: string) => `/api/v1/templates/${templateId}`;
+
 /**
  * Return type for useTemplateData hook
  */
@@ -30,7 +33,7 @@ interface UseTemplateDataReturn {
 export const useTemplateData = (
   templateId: string | null
 ): UseTemplateDataReturn => {
-  const swrKey = templateId ? `/api/v1/templates/${templateId}` : null;
+  const swrKey = templateId ? templateKey(templateId) : null;
 
   const { data, error, isLoading, mutate } = useSWR(swrKey, swrFetcher, {
     refreshInterval: 0, // Don't auto-refresh template data

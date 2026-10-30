@@ -1,11 +1,21 @@
 import React from "react";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import { SWRConfig } from "swr";
 import * as applicationsApi from "@/lib/api/applications";
 import * as jobsApi from "@/lib/api/jobs";
 import type { Application, CreateApplicationResult, SavedJob } from "@/lib/api/applications";
 import ApplicationsView from "../../views/ApplicationsView";
 import { SAVED_COLLAPSED_KEY } from "../board/SavedColumn";
+
+/** The app theme (its tokens) around every render, as in the app. */
+const appTheme = createAppTheme();
+const ThemeWrapper = ({ children }: { children: React.ReactNode }) => (
+  <ThemeProvider theme={appTheme}>{children}</ThemeProvider>
+);
+const render = (ui: React.ReactElement, options?: Parameters<typeof rtlRender>[1]) =>
+  rtlRender(ui, { wrapper: ThemeWrapper, ...options });
 
 /**
  * The page with its real hooks (`useApplications`, `useSavedJobs`) over a
@@ -176,7 +186,10 @@ describe("focus after a card's menu takes the card away", () => {
     const more = await screen.findByRole("button", { name: `More for ${company}` });
     more.focus();
     fireEvent.click(more);
-    fireEvent.click(within(screen.getByRole("menu", { name: company })).getByRole("menuitem", { name: item }));
+    // An application card's menu is named by its More button, a saved card's by the company.
+    fireEvent.click(
+      within(screen.getByRole("menu", { name: new RegExp(`^(More for )?${company}$`) })).getByRole("menuitem", { name: item })
+    );
     // Focus stays where it went once the menu has closed.
     await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
   };

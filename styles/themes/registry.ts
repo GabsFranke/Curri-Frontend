@@ -294,7 +294,7 @@ export const isValidThemeId = (id: string): boolean => {
 };
 
 /** The theme of a first visit, of the server HTML and of an unknown stored id. */
-export const DEFAULT_THEME_ID: ThemeVariant = "github-dark";
+export const DEFAULT_THEME_ID: ThemeVariant = "dark";
 
 // Get default theme
 export const getDefaultTheme = (): ThemeConfig => {

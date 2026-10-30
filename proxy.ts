@@ -5,8 +5,6 @@ const publicPaths = [
   "/",
   "/pricing",
   "/features",
-  "/changelog",
-  "/roadmap",
   "/invite",
   "/terms",
   "/privacy",
@@ -15,8 +13,14 @@ const publicPaths = [
 
 // Public sections matched on a path boundary: "/jobs" and "/jobs/..." are
 // public, "/jobs-x" is not (a plain startsWith would expose it). "/blog"
-// covers its posts and the images rewritten to the backend.
-const publicSections = ["/jobs", "/blog"];
+// covers its posts and the images rewritten to the backend. "/dev" (the
+// /dev/ui component gallery) is public in development only; the page
+// itself 404s everywhere else.
+const publicSections = [
+  "/jobs",
+  "/blog",
+  ...(process.env.NODE_ENV === "development" ? ["/dev"] : []),
+];
 
 /** True when `pathname` can be served without a session. */
 export function isPublicPath(pathname: string): boolean {

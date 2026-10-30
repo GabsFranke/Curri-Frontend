@@ -30,7 +30,7 @@ export function LockedIcon({ children }: { children: React.ReactNode }) {
           color: "text.secondary",
         }}
       >
-        <LockIcon sx={{ fontSize: 10 }} />
+        <LockIcon sx={(theme) => ({ fontSize: theme.typography.caption.fontSize })} />
       </Box>
     </Box>
   );
@@ -118,7 +118,7 @@ export function LockedTab({ feature, ...tabProps }: LockedTabProps) {
       <Tab
         {...tabProps}
         aria-haspopup="dialog"
-        icon={<LockIcon aria-hidden sx={{ fontSize: 14 }} />}
+        icon={<LockIcon aria-hidden fontSize="inherit" />}
         iconPosition="end"
       />
     </LockedTooltip>

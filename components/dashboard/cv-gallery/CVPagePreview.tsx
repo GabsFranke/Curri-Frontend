@@ -11,8 +11,11 @@ const LINE_WIDTHS = ["92%", "86%", "95%", "70%", "0", "40%", "90%", "84%", "93%"
 
 interface CVPagePreviewProps {
   cv: CvMetadata;
-  /** `tile`: the gallery's tray, cropped to the top of the page. `small`: a whole page beside text. */
-  size?: "tile" | "small";
+  /**
+   * `tile`: the gallery's tray, cropped to the top of the page. `page`: a whole
+   * sheet, typeset like the tile (a card's thumbnail). `small`: a whole page beside text.
+   */
+  size?: "tile" | "page" | "small";
   /** On the outer box (the tray for `tile`), e.g. for a parent's selected style. */
   className?: string;
   sx?: SxProps<Theme>;
@@ -28,13 +31,15 @@ interface CVPagePreviewProps {
  * crops the page to its top, where the name and headline are.
  */
 const CVPagePreview: React.FC<CVPagePreviewProps> = ({ cv, size = "tile", className, sx }) => {
-  // The list's signed URL, else the CV's own request (as CVCard does).
+  // The list's signed URL, else the CV's own request.
   const { thumbnailUrl: hookThumbnailUrl } = useCvThumbnail(
     !cv.thumbnailUrl && cv.thumbnail_storage_location_key ? cv.id : null
   );
   const thumbnailUrl = cv.thumbnailUrl || hookThumbnailUrl;
   const heading = cv.job_title || cv.cv_name || "Untitled CV";
   const tile = size === "tile";
+  // The job title, company and every line: large enough to read (tile and page), not beside text (small).
+  const typeset = size !== "small";
 
   const page = (
     <Box
@@ -43,10 +48,10 @@ const CVPagePreview: React.FC<CVPagePreviewProps> = ({ cv, size = "tile", classN
         width: "100%",
         aspectRatio: "210 / 297",
         bgcolor: theme.palette.common.white,
-        // A sheet on its own (small); edge to edge in a card (tile).
+        // A sheet on its own (page, small); edge to edge in a card (tile).
         ...(!tile && {
           borderRadius: "2px",
-          boxShadow: theme.palette.mode === "dark" ? "0 1px 3px rgba(0, 0, 0, 0.5)" : theme.shadows[1],
+          boxShadow: theme.tokens.shadow.sm,
         }),
         overflow: "hidden",
         flexShrink: 0,
@@ -63,16 +68,17 @@ const CVPagePreview: React.FC<CVPagePreviewProps> = ({ cv, size = "tile", classN
           sx={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top", display: "block" }}
         />
       ) : (
-        <Box sx={{ p: tile ? "11% 10%" : "12%", display: "flex", flexDirection: "column", gap: tile ? "5px" : "3px" }}>
+        <Box sx={{ p: typeset ? "11% 10%" : "12%", display: "flex", flexDirection: "column", gap: typeset ? "5px" : "3px" }}>
           {/* Drawn from data attributes (CSS content): decoration, so the CV's name stays
               written once in the document, on the card's title. */}
-          {tile && (
+          {typeset && (
             <>
               <Box
                 component="span"
                 data-text={heading}
                 sx={(theme) => ({
-                  fontSize: 11,
+                  // A drawing of a page at thumbnail scale, sized like the CV paper (components/landing/paper.ts).
+                  fontSize: theme.typography.pxToRem(11),
                   fontWeight: 700,
                   lineHeight: 1.25,
                   color: theme.palette.grey[900],
@@ -88,7 +94,7 @@ const CVPagePreview: React.FC<CVPagePreviewProps> = ({ cv, size = "tile", classN
                   component="span"
                   data-text={cv.company_name}
                   sx={(theme) => ({
-                    fontSize: 8,
+                    fontSize: theme.typography.pxToRem(8),
                     color: theme.palette.grey[600],
                     lineHeight: 1.3,
                     mb: "4px",
@@ -98,11 +104,11 @@ const CVPagePreview: React.FC<CVPagePreviewProps> = ({ cv, size = "tile", classN
               )}
             </>
           )}
-          {(tile ? LINE_WIDTHS : LINE_WIDTHS.slice(0, 9)).map((width, index) => (
+          {(typeset ? LINE_WIDTHS : LINE_WIDTHS.slice(0, 9)).map((width, index) => (
             <Box
               key={index}
               sx={(theme) => ({
-                height: tile ? 4 : 2,
+                height: typeset ? 4 : 2,
                 width,
                 borderRadius: 1,
                 bgcolor: index === 5 || index === 11 ? theme.palette.grey[400] : theme.palette.grey[300],
@@ -116,7 +122,7 @@ const CVPagePreview: React.FC<CVPagePreviewProps> = ({ cv, size = "tile", classN
 
   if (!tile) {
     return (
-      <Box className={className} sx={[{ width: 72 }, ...(Array.isArray(sx) ? sx : [sx])]}>
+      <Box className={className} sx={[size === "small" ? { width: 72 } : {}, ...(Array.isArray(sx) ? sx : [sx])]}>
         {page}
       </Box>
     );

@@ -16,14 +16,13 @@ const DataRow = ({ label, value }: { label: string; value: string }) => {
           fontWeight: 600,
           color: theme.palette.text.primary,
           minWidth: '80px',
-          fontSize: '0.6875rem',
           textTransform: 'uppercase',
           letterSpacing: '0.05em',
         }}
       >
         {label}
       </Typography>
-      <Typography variant="body2" sx={{ fontSize: '0.8125rem', color: theme.palette.text.secondary, flex: 1 }}>
+      <Typography variant="body2" sx={{ color: theme.palette.text.secondary, flex: 1 }}>
         {value}
       </Typography>
     </Box>
@@ -55,7 +54,6 @@ export function JobAnalysisView({ data }: JobAnalysisViewProps) {
             sx={{
               fontWeight: 600,
               color: theme.palette.text.primary,
-              fontSize: '0.6875rem',
               textTransform: 'uppercase',
               letterSpacing: '0.05em',
               mb: 0.75,
@@ -72,7 +70,7 @@ export function JobAnalysisView({ data }: JobAnalysisViewProps) {
                 size="small"
                 sx={{
                   height: 20,
-                  fontSize: '0.6875rem',
+                  fontSize: theme.typography.caption.fontSize,
                   backgroundColor:
                     skill.importance === 'required'
                       ? alpha(theme.palette.error.main, 0.1)
@@ -99,7 +97,6 @@ export function JobAnalysisView({ data }: JobAnalysisViewProps) {
             sx={{
               fontWeight: 600,
               color: theme.palette.text.primary,
-              fontSize: '0.6875rem',
               textTransform: 'uppercase',
               letterSpacing: '0.05em',
               mb: 0.75,
@@ -108,7 +105,7 @@ export function JobAnalysisView({ data }: JobAnalysisViewProps) {
           >
             Technologies
           </Typography>
-          <Typography variant="body2" sx={{ fontSize: '0.8125rem', color: theme.palette.text.secondary }}>
+          <Typography variant="body2" sx={{ color: theme.palette.text.secondary }}>
             {jobData.technologies.join(', ')}
           </Typography>
         </Box>
@@ -121,7 +118,6 @@ export function JobAnalysisView({ data }: JobAnalysisViewProps) {
             sx={{
               fontWeight: 600,
               color: theme.palette.text.primary,
-              fontSize: '0.6875rem',
               textTransform: 'uppercase',
               letterSpacing: '0.05em',
               mb: 0.75,
@@ -130,7 +126,7 @@ export function JobAnalysisView({ data }: JobAnalysisViewProps) {
           >
             Emphasize
           </Typography>
-          <Typography variant="body2" sx={{ fontSize: '0.8125rem', color: theme.palette.text.secondary }}>
+          <Typography variant="body2" sx={{ color: theme.palette.text.secondary }}>
             {jobData.tailoring_strategy.emphasis_areas.join(', ')}
           </Typography>
         </Box>

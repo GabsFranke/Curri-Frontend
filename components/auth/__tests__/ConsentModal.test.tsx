@@ -4,11 +4,11 @@ import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import ConsentModal from "../ConsentModal";
 
-const renderModal = (variant: "light" | "dark") => {
+const renderModal = (variant: "light" | "dark", onAccept = jest.fn(() => Promise.resolve())) => {
   const theme = createAppTheme(variant);
   render(
     <ThemeProvider theme={theme}>
-      <ConsentModal open onAccept={jest.fn(() => Promise.resolve())} />
+      <ConsentModal open onAccept={onAccept} />
     </ThemeProvider>
   );
   return theme;
@@ -31,5 +31,31 @@ describe("ConsentModal", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: /Terms of Service/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /Privacy Policy/ }));
     expect(screen.getByRole("button", { name: "Accept and Continue" })).toBeEnabled();
+  });
+
+  it("saves the consent when Accept and Continue is pressed", () => {
+    const onAccept = jest.fn(() => Promise.resolve());
+    renderModal("light", onAccept);
+    fireEvent.click(screen.getByRole("checkbox", { name: /Terms of Service/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Privacy Policy/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Accept and Continue" }));
+    expect(onAccept).toHaveBeenCalledTimes(1);
+  });
+
+  it("cannot be dismissed without a choice: no Close button, Escape and the backdrop do nothing", () => {
+    renderModal("light");
+    expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
+
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    fireEvent.click(document.querySelector(".MuiBackdrop-root") as HTMLElement);
+
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("names the dialog and keeps the terms and privacy links", () => {
+    renderModal("light");
+    expect(screen.getByRole("dialog", { name: "Welcome to Curri!" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/terms");
+    expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
   });
 });

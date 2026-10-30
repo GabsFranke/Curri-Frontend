@@ -1,0 +1,78 @@
+/**
+ * What Curri costs, in dollars: per CV and per profile import for each model,
+ * the sign-up credit and the monthly plan. The home page receipt and the
+ * pricing page both read these.
+ */
+
+export const MODEL_PRICES = {
+  glm: { label: "GLM", cv: 0.46, profileImport: 0.3 },
+  claude: { label: "Claude Sonnet", cv: 1.56, profileImport: 1.0 },
+} as const;
+
+export type PricedModel = keyof typeof MODEL_PRICES;
+
+/** How much less a CV costs with GLM than with Claude Sonnet, in whole percent. */
+export const GLM_SAVING_PERCENT = Math.round((1 - MODEL_PRICES.glm.cv / MODEL_PRICES.claude.cv) * 100);
+
+/** Free credit on sign-up, in dollars. */
+export const SIGNUP_CREDIT = 5;
+
+/** The monthly plan: what it costs and the credit it adds each month, in dollars. */
+export const MONTHLY_PLAN = { price: 10, credits: 11 } as const;
+
+/**
+ * The fixed one-time top-ups Lemon Squeezy sells, in dollars, smallest first.
+ * The pricing page reads the live amounts from the billing config and falls
+ * back to these; the server-rendered home page always shows these.
+ */
+export const TOP_UP_AMOUNTS = [10, 100] as const;
+
+export interface MonthEstimate {
+  importCost: number;
+  cvsCost: number;
+  subtotal: number;
+  /** The part of the subtotal the sign-up credit covers. */
+  credit: number;
+  /** What is left to pay once the credit is used. */
+  due: number;
+  /** Credit left over. */
+  left: number;
+  /** CVs the monthly plan's credit makes, with the same import choice. */
+  monthlyCvs: number;
+}
+
+/** Money in whole cents, so sums carry no float noise. */
+const toCents = (dollars: number) => Math.round(dollars * 100);
+const toDollars = (cents: number) => cents / 100;
+
+/** How many CVs `credit` dollars make with `model`, after a profile import when `withImport`; never below 0. */
+export function cvsFor(credit: number, model: PricedModel, withImport = false): number {
+  const prices = MODEL_PRICES[model];
+  const available = toCents(credit) - (withImport ? toCents(prices.profileImport) : 0);
+  return Math.max(0, Math.floor(available / toCents(prices.cv)));
+}
+
+/** A first month: `cvs` CVs with `model` (and a profile import when `withImport`), against the sign-up credit. */
+export function estimateMonth(model: PricedModel, cvs: number, withImport: boolean): MonthEstimate {
+  const prices = MODEL_PRICES[model];
+  const importCents = withImport ? toCents(prices.profileImport) : 0;
+  const cvsCents = cvs * toCents(prices.cv);
+  const subtotalCents = importCents + cvsCents;
+  const creditCents = toCents(SIGNUP_CREDIT);
+  return {
+    importCost: toDollars(importCents),
+    cvsCost: toDollars(cvsCents),
+    subtotal: toDollars(subtotalCents),
+    credit: toDollars(Math.min(creditCents, subtotalCents)),
+    due: toDollars(Math.max(0, subtotalCents - creditCents)),
+    left: toDollars(Math.max(0, creditCents - subtotalCents)),
+    monthlyCvs: cvsFor(MONTHLY_PLAN.credits, model, withImport),
+  };
+}
+
+/** Dollars and cents: "$4.82", or "-$1.00" for a negative amount. */
+export function formatMoney(value: number): string {
+  const cents = toCents(value);
+  const amount = `$${(Math.abs(cents) / 100).toFixed(2)}`;
+  return cents < 0 ? `-${amount}` : amount;
+}

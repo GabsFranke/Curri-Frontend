@@ -6,14 +6,32 @@ import { ExpandMore as ExpandMoreIcon } from "@mui/icons-material";
 import { CvMetadata } from "../cv-view/types/cv.types";
 import type { CvGroup } from "./groupCvs";
 
-/** Card columns: two on a phone, more as the width allows; empty columns keep every tile the same size. */
+/** The narrowest card before the grid drops a column (the collection's). */
+export const GALLERY_CARD_MIN_WIDTH = 220;
+
+/** Width of the page preview on a gallery card (a CV's first page, a template). */
+export const GALLERY_THUMBNAIL_WIDTH = 148;
+
+/** Height of the preview's placeholder on a loading gallery card. */
+export const GALLERY_SKELETON_HEIGHT = 210;
+
+/** Card columns as the collection lays them out; empty columns keep every card the same size. */
 export const GALLERY_GRID_SX = {
   display: "grid",
   gap: 2,
-  gridTemplateColumns: {
-    xs: "repeat(auto-fill, minmax(150px, 1fr))",
-    sm: "repeat(auto-fill, minmax(200px, 1fr))",
-  },
+  gridTemplateColumns: `repeat(auto-fill, minmax(min(${GALLERY_CARD_MIN_WIDTH}px, 100%), 1fr))`,
+} as const;
+
+/**
+ * The narrowest CV card (the prototype's): four to a row on a full-width
+ * page, three beside the open chat on a 1440px screen, never five.
+ */
+export const CV_CARD_MIN_WIDTH = 230;
+
+/** The CV gallery's columns. */
+export const CV_GRID_SX = {
+  ...GALLERY_GRID_SX,
+  gridTemplateColumns: `repeat(auto-fill, minmax(min(${CV_CARD_MIN_WIDTH}px, 100%), 1fr))`,
 } as const;
 
 interface CVGalleryGroupProps {
@@ -34,11 +52,11 @@ interface CVGalleryGroupProps {
 /**
  * CVGalleryGroup Component
  *
- * A collapsible group of the All CVs gallery: a heading that holds the
- * collapse button (chevron, label, count), a rule to the edge, and a
- * select-all checkbox (partly checked when some of its CVs are selected;
- * shown on hover or focus, or while selecting). A collapsed group renders no
- * cards.
+ * A collapsible group of the All CVs gallery, across the whole row of the
+ * collection's grid: a heading that holds the collapse button (chevron,
+ * label, count), a rule to the edge, and a select-all checkbox (partly
+ * checked when some of its CVs are selected; shown on hover or focus, or
+ * while selecting). A collapsed group renders no cards.
  */
 const CVGalleryGroup: React.FC<CVGalleryGroupProps> = ({
   group,
@@ -57,7 +75,11 @@ const CVGalleryGroup: React.FC<CVGalleryGroupProps> = ({
   const checkboxVisible = selecting || selectedCount > 0;
 
   return (
-    <Box component="section" aria-label={showHeader ? group.label : undefined} sx={{ mb: 4 }}>
+    <Box
+      component="section"
+      aria-label={showHeader ? group.label : undefined}
+      sx={{ gridColumn: "1 / -1", minWidth: 0, mb: showHeader ? 1.5 : 0 }}
+    >
       {showHeader && (
         <Box
           sx={{
@@ -75,8 +97,8 @@ const CVGalleryGroup: React.FC<CVGalleryGroupProps> = ({
               onClick={() => onToggleCollapsed(group.key)}
               aria-expanded={!collapsed}
               aria-controls={gridId}
-              sx={{
-                borderRadius: 1,
+              sx={(theme) => ({
+                borderRadius: `${theme.tokens.radius.sm}px`,
                 pr: 0.75,
                 py: 0.25,
                 ml: -0.5,
@@ -84,7 +106,7 @@ const CVGalleryGroup: React.FC<CVGalleryGroupProps> = ({
                 font: "inherit",
                 color: "inherit",
                 "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main" },
-              }}
+              })}
             >
               <ExpandMoreIcon
                 fontSize="small"
@@ -97,20 +119,21 @@ const CVGalleryGroup: React.FC<CVGalleryGroupProps> = ({
               <span>{group.label}</span>
               <Box
                 component="span"
-                sx={{
+                sx={(theme) => ({
                   minWidth: 22,
                   height: 20,
                   px: 0.75,
-                  borderRadius: 999,
+                  borderRadius: "999px",
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  fontSize: 12,
-                  fontWeight: 600,
+                  typography: "caption",
+                  fontFamily: theme.tokens.font.mono,
+                  fontWeight: 500,
                   lineHeight: 1,
-                  bgcolor: "action.selected",
+                  bgcolor: "background.alternate",
                   color: "text.secondary",
-                }}
+                })}
               >
                 {group.cvs.length}
               </Box>
@@ -131,7 +154,7 @@ const CVGalleryGroup: React.FC<CVGalleryGroupProps> = ({
       )}
 
       {!collapsed && (
-        <Box id={gridId} sx={GALLERY_GRID_SX}>
+        <Box id={gridId} sx={CV_GRID_SX}>
           {group.cvs.map((cv, index) => (
             <React.Fragment key={cv.id}>{renderCard(cv, index)}</React.Fragment>
           ))}

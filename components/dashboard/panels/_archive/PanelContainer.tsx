@@ -1,0 +1,60 @@
+"use client";
+
+import React from "react";
+import { Box } from "@mui/material";
+import { PanelConfig } from "./types/panel.types";
+import PanelDrawer from "./PanelDrawer";
+import PanelButtonStrip from "./PanelButtonStrip";
+import CVListPanel from "./panels/CVListPanel";
+import CVTemplatesPanel from "./panels/CVTemplatesPanel";
+import FormatPaintIcon from "@mui/icons-material/FormatPaint";
+import FormatListBulletedIcon from "@mui/icons-material/FormatListBulleted";
+
+const panelConfigs: PanelConfig[] = [
+  {
+    id: "cv-lists",
+    title: "CV List",
+    icon: FormatListBulletedIcon,
+    component: CVListPanel,
+    buttonText: "CV List",
+    width: 400,
+  },
+  {
+    id: "cv-templates",
+    title: "CV Templates",
+    icon: FormatPaintIcon,
+    component: CVTemplatesPanel,
+    buttonText: "Templates",
+    width: 400,
+  },
+];
+
+const PanelContainer = () => {
+  return (
+    <Box
+      className="panel-container"
+      sx={{
+        display: "flex",
+        position: "relative",
+        maxWidth: "100%",
+      }}
+    >
+      <PanelButtonStrip panels={panelConfigs} />
+      {panelConfigs.map((panel) => {
+        const Component = panel.component;
+        return (
+          <PanelDrawer
+            key={panel.id}
+            panelId={panel.id}
+            title={panel.title}
+            width={panel.width}
+          >
+            <Component />
+          </PanelDrawer>
+        );
+      })}
+    </Box>
+  );
+};
+
+export default PanelContainer;

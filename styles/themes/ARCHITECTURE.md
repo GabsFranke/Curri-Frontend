@@ -66,7 +66,7 @@ The theme system uses a **registry-based architecture** that separates concerns 
 
 **Exports**:
 - `ThemeVariant` - String identifier for themes
-- `ThemePalette` - Color palette structure
+- `ThemePalette` - Color palette structure: one main colour (`primary`), greys and status colours, no `secondary`
 - `ThemeMetadata` - Theme display information
 - `ThemeConfig` - Complete theme configuration
 
@@ -101,10 +101,20 @@ isValidThemeId(id: string): boolean
 getDefaultTheme(): ThemeConfig
 ```
 
-### 4. index.ts
+`DEFAULT_THEME_ID` is `"dark"` (Curri dark): the theme of a first visit, of the server HTML and of an unknown stored id. A visitor's saved theme still loads.
+
+### 4. tint.ts
+**Purpose**: The tint of a palette colour, in place of a `secondary`
+
+**Exports**:
+- `getTint(color, mode)` - `{ soft, line }`, translucent versions of the colour. `createAppTheme` puts them on `palette.primary` and each status colour (typed in `styles/mui.d.ts`); the theme selector shows the primary tint as a swatch.
+
+**Dependencies**: `@mui/material/styles` (`alpha`)
+
+### 5. index.ts
 **Purpose**: Public exports for the theme system
 
-**Exports**: Re-exports from types, palettes, and registry
+**Exports**: Re-exports from types, palettes, registry and tint
 
 **Dependencies**: All other theme modules
 
@@ -144,7 +154,7 @@ Registry returns ThemeConfig
 createAppTheme(id) called
        │
        ▼
-MUI theme created with palette
+MUI theme created with palette, tints and design tokens (`theme.tokens`, styles/tokens.ts)
        │
        ▼
 Application re-renders with new theme

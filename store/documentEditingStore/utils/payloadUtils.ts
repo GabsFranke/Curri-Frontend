@@ -18,6 +18,7 @@ const CV_CUSTOMIZATION_FIELDS: (keyof UpdateCvCustomizationPayload)[] = [
   "template_id",
   "style_overrides",
   "section_visibility",
+  "section_order",
 ];
 const CV_CONTENT_FIELDS: (keyof UpdateCvContentPayload)[] = [
   "preview_content",

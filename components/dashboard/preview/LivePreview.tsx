@@ -4,6 +4,7 @@ import React from "react";
 import { Box } from "@mui/material";
 import { StyleVariables, Template } from "@/types/style.types";
 import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
+import type { ElementClickCallback } from "@/hooks/useIframeBridge";
 
 /**
  * Content types that can be rendered in the preview
@@ -39,11 +40,8 @@ export interface LivePreviewProps {
   placeholderData?: Record<string, unknown>;
   /** Additional CSS to inject */
   additionalCSS?: string;
-  onSave?: () => Promise<void>;
   /** CV Data for actions, passed down to containers */
   cvData?: CvWithTemplate;
-  /** Whether the CV has unsaved changes in the store */
-  isDirty?: boolean;
   /** Iframe event handlers for inline editing */
   onElementHover?: (
     elementId: string,
@@ -59,7 +57,9 @@ export interface LivePreviewProps {
   ) => void;
   onElementLeave?: () => void;
   onElementDoubleClick?: (elementId: string) => void;
-  onEditSave?: (elementId: string, content: string) => void;
+  /** A click on an editable element (click-to-edit on the CV page). */
+  onElementClick?: ElementClickCallback;
+  onEditSave?: (elementId: string, content: string, unchanged?: boolean) => void;
   onEditCancel?: (elementId: string) => void;
 }
 
@@ -69,12 +69,12 @@ export interface LivePreviewProps {
 export const LivePreview: React.FC<LivePreviewProps> = (props) => {
   const {
     previewType,
-    isDirty,
     styleRevision,
     contentRevision,
     onElementHover,
     onElementLeave,
     onElementDoubleClick,
+    onElementClick,
     onEditSave,
     onEditCancel,
     ...rest
@@ -88,12 +88,12 @@ export const LivePreview: React.FC<LivePreviewProps> = (props) => {
       {previewType === "cv" ? (
         <CVPreviewContainer
           {...rest}
-          isDirty={isDirty}
           styleRevision={styleRevision}
           contentRevision={contentRevision}
           onElementHover={onElementHover}
           onElementLeave={onElementLeave}
           onElementDoubleClick={onElementDoubleClick}
+          onElementClick={onElementClick}
           onEditSave={onEditSave}
           onEditCancel={onEditCancel}
         />

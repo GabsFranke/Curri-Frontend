@@ -1,6 +1,12 @@
 import React from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render as rtlRender, screen, fireEvent } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import BalanceDisplay from "../BalanceDisplay";
+
+const appTheme = createAppTheme();
+const render = (ui: React.ReactElement) =>
+  rtlRender(ui, { wrapper: ({ children }) => <ThemeProvider theme={appTheme}>{children}</ThemeProvider> });
 
 describe("BalanceDisplay", () => {
   const mockOnRefresh = jest.fn();

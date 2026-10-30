@@ -1,0 +1,307 @@
+"use client";
+
+import React, { useState } from "react";
+import Box from "@mui/material/Box";
+import Typography from "@mui/material/Typography";
+import CircularProgress from "@mui/material/CircularProgress";
+import Collapse from "@mui/material/Collapse";
+import Chip from "@mui/material/Chip";
+import { useTheme, alpha, keyframes } from "@mui/material/styles";
+import { ContextGroup } from "@/types/context-gathering.types";
+import { ContextGatheringItem } from "./ContextGatheringItem";
+
+interface ChatStatusBarProps {
+  statusMessage: string | null;
+  subStatusMessage: string | null;
+  isVisible: boolean;
+  isWaitingForUser: boolean;
+  contextGroups: ContextGroup[];
+}
+
+const pulseAnimation = keyframes`
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+`;
+
+const slideIn = keyframes`
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+`;
+
+/**
+ * Unified ChatStatusBar with clean design and proper state management
+ */
+const ChatStatusBar: React.FC<ChatStatusBarProps> = ({
+  statusMessage,
+  subStatusMessage,
+  isVisible,
+  isWaitingForUser,
+  contextGroups,
+}) => {
+  const theme = useTheme();
+  const [expanded, setExpanded] = useState(false);
+
+  const hasContext = contextGroups.length > 0;
+  const isProcessing = isVisible && statusMessage;
+  const showBar = isProcessing || hasContext || isWaitingForUser;
+
+  if (!showBar) {
+    return null;
+  }
+
+  return (
+    <Box
+      sx={{
+        borderTop: `1px solid ${alpha(theme.palette.primary.main, 0.2)}`,
+        backgroundColor: alpha(theme.palette.primary.main, 0.08),
+        backdropFilter: "blur(8px)",
+        animation: `${slideIn} 0.3s ease-out`,
+      }}
+    >
+      {/* Main Bar - Single Row with Status and Compact Context */}
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 2,
+          px: 2,
+          py: 1.5,
+        }}
+      >
+        {/* Left: Status */}
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flex: 1, minWidth: 0 }}>
+          {(isProcessing || isWaitingForUser) && (
+            <>
+              {isWaitingForUser ? (
+                // Waiting state: show pause icon instead of spinner
+                <Box
+                  sx={{
+                    width: 14,
+                    height: 14,
+                    borderRadius: "50%",
+                    border: `2px solid ${theme.palette.warning.main}`,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexShrink: 0,
+                  }}
+                >
+                  <Box
+                    sx={{
+                      width: 6,
+                      height: 6,
+                      borderRadius: "50%",
+                      backgroundColor: theme.palette.warning.main,
+                      animation: `${pulseAnimation} 1.5s ease-in-out infinite`,
+                    }}
+                  />
+                </Box>
+              ) : (
+                <CircularProgress
+                  size={14}
+                  thickness={5}
+                  sx={{
+                    color: theme.palette.primary.main,
+                    flexShrink: 0,
+                  }}
+                />
+              )}
+              <Box sx={{ display: "flex", flexDirection: "column", gap: 0.25, flex: 1, minWidth: 0 }}>
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: isWaitingForUser ? theme.palette.warning.main : theme.palette.text.secondary,
+                    fontWeight: 500,
+                    animation: isWaitingForUser ? `${pulseAnimation} 1.5s ease-in-out infinite` : `${pulseAnimation} 2s ease-in-out infinite`,
+                  }}
+                >
+                  {statusMessage}
+                </Typography>
+                {subStatusMessage && (
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      color: theme.palette.text.disabled,
+                      fontWeight: 400,
+                      fontStyle: "italic",
+                    }}
+                  >
+                    {subStatusMessage}
+                  </Typography>
+                )}
+              </Box>
+            </>
+          )}
+
+          {!isProcessing && !isWaitingForUser && hasContext && (
+            <Typography
+              variant="body2"
+              sx={{
+                fontWeight: 500,
+                color: theme.palette.text.primary,
+              }}
+            >
+              Context gathered
+            </Typography>
+          )}
+        </Box>
+
+        {/* Right: Compact Context Chip */}
+        {hasContext && (
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              gap: 0.75,
+              flexShrink: 0,
+              cursor: "pointer",
+              transition: "all 0.2s ease",
+              borderRadius: 1,
+              px: 1,
+              py: 0.5,
+              mx: -1,
+              "&:hover": {
+                backgroundColor: alpha(theme.palette.action.hover, 0.3),
+              },
+            }}
+            onClick={() => setExpanded(!expanded)}
+          >
+            <Chip
+              label={`Context (${contextGroups.reduce((sum, g) => sum + g.items.length, 0)} items)`}
+              size="small"
+              icon={
+                <Box
+                  component="svg"
+                  sx={{
+                    width: 14,
+                    height: 14,
+                    ml: 0.5,
+                  }}
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                >
+                  <path d="M13 3l-3.5 3.5h-4.5v4.5l-3.5 3.5 3.5 3.5v4.5h4.5l3.5 3.5 3.5-3.5h4.5v-4.5l3.5-3.5-3.5-3.5v-4.5h-4.5z" opacity="0.5" />
+                  <circle cx="12" cy="12" r="3" />
+                </Box>
+              }
+              sx={{
+                height: 24,
+                fontSize: theme.typography.caption.fontSize,
+                fontWeight: 500,
+                backgroundColor: alpha(theme.palette.primary.main, 0.08),
+                color: theme.palette.text.primary,
+                border: `1px solid ${alpha(theme.palette.primary.main, 0.2)}`,
+                transition: "all 0.2s ease",
+                "& .MuiChip-label": {
+                  px: 1,
+                },
+                "& .MuiChip-icon": {
+                  ml: 1,
+                  mr: -0.5,
+                },
+                "&:hover": {
+                  backgroundColor: alpha(theme.palette.primary.main, 0.12),
+                  borderColor: alpha(theme.palette.primary.main, 0.3),
+                },
+              }}
+            />
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                transition: "transform 0.2s ease",
+                transform: expanded ? "rotate(180deg)" : "rotate(0deg)",
+                flexShrink: 0,
+              }}
+            >
+              <Box
+                component="svg"
+                sx={{
+                  width: 16,
+                  height: 16,
+                  color: theme.palette.text.secondary,
+                  opacity: 0.7,
+                  transition: "opacity 0.2s ease",
+                  "&:hover": {
+                    opacity: 1,
+                  },
+                }}
+                viewBox="0 0 24 24"
+                fill="currentColor"
+              >
+                <path d="M7 10l5 5 5-5z" />
+              </Box>
+            </Box>
+          </Box>
+        )}
+      </Box>
+
+      {/* Expanded Details */}
+      {hasContext && (
+        <Collapse in={expanded} timeout={300}>
+          <Box
+            sx={{
+              borderTop: `1px solid ${theme.palette.divider}`,
+              px: 2,
+              py: 2,
+              maxHeight: "200px",
+              overflowY: "auto",
+              backgroundColor: alpha(theme.palette.background.default, 0.5),
+              "&::-webkit-scrollbar": {
+                width: "6px",
+              },
+              "&::-webkit-scrollbar-track": {
+                backgroundColor: "transparent",
+              },
+              "&::-webkit-scrollbar-thumb": {
+                backgroundColor: alpha(theme.palette.text.secondary, 0.2),
+                borderRadius: "3px",
+                "&:hover": {
+                  backgroundColor: alpha(theme.palette.text.secondary, 0.3),
+                },
+              },
+            }}
+          >
+            {contextGroups.map((group, index) => (
+              <Box
+                key={`${group.category}-${index}`}
+                sx={{
+                  mb: 2.5,
+                  "&:last-child": { mb: 0 },
+                  animation: `${slideIn} 0.3s ease-out ${index * 0.05}s both`,
+                }}
+              >
+                <Typography
+                  variant="body2"
+                  sx={{
+                    fontWeight: 600,
+                    mb: 1.5,
+                    color: theme.palette.text.primary,
+                    letterSpacing: "0.01em",
+                  }}
+                >
+                  {group.category}
+                </Typography>
+                <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+                  {group.items.map((item, itemIndex) => (
+                    <ContextGatheringItem key={`${item.id}-${itemIndex}`} item={item} />
+                  ))}
+                </Box>
+              </Box>
+            ))}
+          </Box>
+        </Collapse>
+      )}
+    </Box>
+  );
+};
+
+export default ChatStatusBar;
