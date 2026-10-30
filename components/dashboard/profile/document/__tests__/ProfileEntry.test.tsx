@@ -487,6 +487,91 @@ describe("ProfileEntry", () => {
       expect(document.querySelector("ins")).toHaveTextContent("Technologies: React, GraphQL");
     });
 
+    it("shows a changed field's tracked change in the field's own place: old text once struck, new text once inserted", () => {
+      const schema = aboutMeSchema as SectionSchema;
+      const data = { name: "Maya", lastName: "Patel", description: "I build web apps." };
+      const draft = draftOf({ ...data, description: "I build accessible web apps for clinics." });
+      const section = makeSection();
+      const entry = entryWith({ drafts: [draft] }, data);
+      render(wrap(<ProfileEntry schema={schema} sectionType="ABOUT_ME" entry={entry} section={section} />));
+
+      expect(screen.getAllByText(/I build web apps\./)).toHaveLength(1);
+      expect(screen.getAllByText(/I build accessible web apps for clinics\./)).toHaveLength(1);
+      const del = document.querySelector("del");
+      const ins = document.querySelector("ins");
+      expect(del).toHaveTextContent("I build web apps.");
+      expect(ins).toHaveTextContent("I build accessible web apps for clinics.");
+
+      // Accept and Undo sit with it, and the parts that did not change render normally around it.
+      const change = del!.closest("div")!.parentElement!;
+      expect(within(change).getByText("Suggested by Curri · Professional Summary")).toBeInTheDocument();
+      expect(within(change).getByRole("button", { name: "Accept" })).toBeInTheDocument();
+      expect(within(change).getByRole("button", { name: "Undo" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /^First Name in Maya Patel: Maya/ })).toBeInTheDocument();
+      // The field is not an editor while its change waits.
+      expect(screen.queryByRole("button", { name: /^Professional Summary in Maya Patel: / })).not.toBeInTheDocument();
+
+      fireEvent.click(within(change).getByRole("button", { name: "Accept" }));
+      expect(section.accept).toHaveBeenCalledWith(entry, draft);
+    });
+
+    it("puts each change at its own field, between the parts that did not change", () => {
+      const draft = draftOf({ ...DATA, location: "Berlin", description: "Owned the web app" });
+      renderEntry(entryWith({ drafts: [draft] }));
+
+      const article = screen.getByRole("article", { name: LABEL });
+      const [location, description] = Array.from(article.querySelectorAll("del")).map((element) => element.closest("div")!.parentElement!);
+      expect(location).toHaveTextContent("Suggested by Curri · Location");
+      expect(description).toHaveTextContent("Suggested by Curri · Description");
+      // The location sits in the line under the title, the description among the paragraphs, above the highlights.
+      expect(location.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(description.compareDocumentPosition(screen.getByText("Built the patient portal")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      // Nothing is shown twice: the old location is the struck one only.
+      expect(screen.getAllByText("Remote")).toHaveLength(1);
+    });
+
+    it("shows a changed value in the meta line on one line: old struck, new marked, small Accept and Undo after it", () => {
+      const schema = aboutMeSchema as SectionSchema;
+      const data = { name: "Maya", lastName: "Patel", location: "Brooklyn, NY" };
+      const draft = draftOf({ ...data, location: "New York, NY" });
+      const section = makeSection();
+      const entry = entryWith({ drafts: [draft] }, data);
+      render(wrap(<ProfileEntry schema={schema} sectionType="ABOUT_ME" entry={entry} section={section} />));
+
+      const del = document.querySelector("del")!;
+      const line = del.parentElement!;
+      expect(del).toHaveTextContent("Brooklyn, NY");
+      expect(line.querySelector("ins")).toHaveTextContent("New York, NY");
+      expect(within(line).getByRole("button", { name: "Accept" })).toHaveAccessibleDescription("Suggested by Curri · Location");
+      expect(line.querySelector("div")).toBeNull();
+
+      fireEvent.click(within(line).getByRole("button", { name: "Accept" }));
+      expect(section.accept).toHaveBeenCalledWith(entry, draft);
+    });
+
+    it("keeps an accepted meta value's note and Undo on one line too", () => {
+      const schema = aboutMeSchema as SectionSchema;
+      const data = { name: "Maya", lastName: "Patel", location: "Brooklyn, NY", email: "maya@example.com" };
+      const draft = draftOf({ ...data, location: "New York, NY", email: "m@example.com" });
+      render(wrap(<ProfileEntry schema={schema} sectionType="ABOUT_ME" entry={entryWith({ drafts: [draft] }, data)} section={makeSection()} />));
+
+      fireEvent.click(screen.getAllByRole("button", { name: "Accept" })[0]);
+
+      const note = screen.getByText(/Accepted, saved once the other changes are settled/);
+      expect(note.parentElement!.tagName).toBe("SPAN");
+      expect(within(note.parentElement!).getByRole("button", { name: /^Undo/ })).toBeInTheDocument();
+    });
+
+    it("shows a changed fact where the facts are, in place of its row", () => {
+      const draft = draftOf({ ...DATA, metadata: { ...(DATA.metadata as object), team_size: 5 } });
+      renderEntry(entryWith({ drafts: [draft] }));
+
+      expect(screen.getByText("Suggested by Curri · Facts")).toBeInTheDocument();
+      expect(document.querySelector("del")).toHaveTextContent("Team size: 3");
+      expect(document.querySelector("ins")).toHaveTextContent("Team size: 5");
+      expect(screen.getAllByText(/Team size/)).toHaveLength(2);
+    });
+
     it("closes a field open when Curri's version arrives, keeps the typed text shown and saves nothing", async () => {
       const section = makeSection();
       const schema = experienceSchema as SectionSchema;
@@ -494,7 +579,7 @@ describe("ProfileEntry", () => {
 
       const input = startEdit(n("Job Title"));
       fireEvent.change(input, { target: { value: "Lead Dev" } });
-      rerender(wrap(<ProfileEntry schema={schema} sectionType="EXPERIENCE" entry={entryWith({ drafts: [draftOf({ ...DATA, job_title: "Senior Dev" })] })} section={section} />));
+      rerender(wrap(<ProfileEntry schema={schema} sectionType="EXPERIENCE" entry={entryWith({ drafts: [draftOf({ ...DATA, location: "Berlin" })] })} section={section} />));
 
       await waitFor(() => expect(screen.queryByRole("textbox", { name: n("Job Title") })).not.toBeInTheDocument());
       expect(screen.getByText("Not saved: Lead Dev")).toBeInTheDocument();
@@ -544,7 +629,7 @@ describe("ProfileEntry", () => {
 
       const history = screen.getByRole("region", { name: `History of ${LABEL}` });
       expect(within(history).getByRole("button", { name: "Restore version 1" })).toBeDisabled();
-      expect(within(history).getByText("Accept or undo the suggestion above to restore a version.")).toBeInTheDocument();
+      expect(within(history).getByText("Accept or undo the pending change to restore a version.")).toBeInTheDocument();
     });
   });
 
@@ -580,15 +665,45 @@ describe("ProfileEntry", () => {
   });
 
   describe("Improve with Curri", () => {
-    it("puts the entry in the chat and sends a request through the open chat", () => {
-      renderEntry(entryWith());
+    const createSession = jest.fn().mockReturnValue({ sessionId: "new" });
 
+    beforeEach(() => {
+      createSession.mockClear();
+      useChatSessionStore.setState({ createSessionWithInitialAction: createSession });
+    });
+
+    const improve = () => {
       openMenu();
       fireEvent.click(screen.getByRole("menuitem", { name: "Improve with Curri" }));
+    };
 
-      const { activeContext, pendingMessage } = useChatContextStore.getState();
-      expect(activeContext).toMatchObject({ type: "profile", label: LABEL });
-      expect(pendingMessage).toBe(`Improve the Work Experience entry "${LABEL}" in my profile`);
+    it("starts a new chat with the entry as its only context, even while another chat is focused", () => {
+      renderEntry(entryWith());
+
+      improve();
+
+      expect(createSession).toHaveBeenCalledTimes(1);
+      const [payload] = createSession.mock.calls[0];
+      expect(payload.user_message).toBe(`Improve the Work Experience entry "${LABEL}" in my profile`);
+      expect(payload.context.items).toEqual([expect.objectContaining({ type: "profile", label: LABEL, sectionType: "EXPERIENCE", canonicalId: "experience-1" })]);
+      expect(useChatContextStore.getState().pendingMessage).toBeNull();
+    });
+
+    it("leaves the open chat's chips as they are, and does not add the entry to them", () => {
+      for (let i = 0; i < MAX_CONTEXT_ITEMS; i++) {
+        useChatContextStore.getState().addToContext(templateChatItem({ id: `t-${i}`, name: `Template ${i}` }));
+      }
+      const before = useChatContextStore.getState().items;
+      renderEntry(entryWith());
+
+      improve();
+
+      // A full chat does not stop it: the entry goes to a chat of its own, and the context sent holds only the entry.
+      expect(mockShowSnackbar).not.toHaveBeenCalled();
+      expect(createSession).toHaveBeenCalledTimes(1);
+      expect(createSession.mock.calls[0][0].context.items).toHaveLength(1);
+      expect(useChatContextStore.getState().items).toBe(before);
+      expect(useChatContextStore.getState().lastSentItems).toEqual([]);
     });
 
     it("asks about this entry, not the section, when a list entry has no name yet", () => {
@@ -597,7 +712,7 @@ describe("ProfileEntry", () => {
       fireEvent.click(screen.getByRole("button", { name: "More for Work Experience" }));
       fireEvent.click(screen.getByRole("menuitem", { name: "Improve with Curri" }));
 
-      expect(useChatContextStore.getState().pendingMessage).toBe("Improve this Work Experience entry in my profile");
+      expect(createSession).toHaveBeenCalledWith(expect.objectContaining({ user_message: "Improve this Work Experience entry in my profile" }));
     });
 
     it("asks about the section for a single section", () => {
@@ -607,30 +722,14 @@ describe("ProfileEntry", () => {
       fireEvent.click(screen.getByRole("button", { name: "More for Maya Patel" }));
       fireEvent.click(screen.getByRole("menuitem", { name: "Improve with Curri" }));
 
-      expect(useChatContextStore.getState().pendingMessage).toBe("Improve the About Me section of my profile");
-    });
-
-    it("says the chat is full, and sends no request, when the item cap refuses the entry", () => {
-      for (let i = 0; i < MAX_CONTEXT_ITEMS; i++) {
-        useChatContextStore.getState().addToContext(templateChatItem({ id: `t-${i}`, name: `Template ${i}` }));
-      }
-      renderEntry(entryWith());
-
-      openMenu();
-      fireEvent.click(screen.getByRole("menuitem", { name: "Improve with Curri" }));
-
-      expect(mockShowSnackbar).toHaveBeenCalledWith("The chat holds up to 20 items. Remove one to add another.", "warning");
-      expect(useChatContextStore.getState().pendingMessage).toBeNull();
-      expect(useChatContextStore.getState().items).toHaveLength(MAX_CONTEXT_ITEMS);
+      expect(createSession).toHaveBeenCalledWith(expect.objectContaining({ user_message: "Improve the About Me section of my profile" }));
     });
 
     it("starts a chat when none is open", () => {
-      const createSession = jest.fn().mockReturnValue({ sessionId: "new" });
-      useChatSessionStore.setState({ focusedSessionId: null, createSessionWithInitialAction: createSession });
+      useChatSessionStore.setState({ focusedSessionId: null });
       renderEntry(entryWith());
 
-      openMenu();
-      fireEvent.click(screen.getByRole("menuitem", { name: "Improve with Curri" }));
+      improve();
 
       expect(createSession).toHaveBeenCalledWith(expect.objectContaining({ user_message: `Improve the Work Experience entry "${LABEL}" in my profile` }));
     });

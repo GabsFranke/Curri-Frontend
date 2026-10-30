@@ -4,6 +4,7 @@ import { useId, type ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Tooltip from "@mui/material/Tooltip";
+import type { Theme } from "@mui/material/styles";
 
 export interface SuggestionProps {
   /** The current text, shown struck out. */
@@ -16,6 +17,12 @@ export interface SuggestionProps {
   onUndo: () => void;
   /** When set, Undo is disabled and this says why (its tooltip). */
   undoDisabledReason?: string;
+  /**
+   * `block` (the default) is for paragraphs and lists: the change, then the reason with Accept and Undo under it.
+   * `inline` is for a short value inside a line (a location, a date): old struck, new marked, a space, then small
+   * Accept and Undo, all on the line; the reason is their description and a tooltip, not a visible line.
+   */
+  variant?: "block" | "inline";
 }
 
 // Read by screen readers, which do not announce del and ins on their own.
@@ -31,11 +38,26 @@ const visuallyHidden = {
   whiteSpace: "nowrap",
 } as const;
 
+// The struck and inserted text, the same in both variants.
+const trackedChange = (theme: Theme) => ({
+  "& del": { color: theme.palette.error.text, textDecoration: "line-through" },
+  "& ins": {
+    textDecoration: "none",
+    bgcolor: theme.palette.primary.soft,
+    boxShadow: `inset 0 -1px 0 ${theme.palette.primary.line}`,
+    borderRadius: `${theme.tokens.radius.sm / 2}px`,
+  },
+});
+
+// Accept and Undo small enough to sit in a line of text.
+const compactButton = { minWidth: 0, py: 0, px: 0.75, typography: "caption", verticalAlign: "baseline" } as const;
+
 /** A change Curri suggests, as a tracked change: old text struck out, new text inserted, Accept or Undo. */
-export default function Suggestion({ before, after, reason, onAccept, onUndo, undoDisabledReason }: SuggestionProps) {
+export default function Suggestion({ before, after, reason, onAccept, onUndo, undoDisabledReason, variant = "block" }: SuggestionProps) {
   // Accept and Undo are described by the reason, so each pair can be told apart in a list.
   const reasonId = useId();
   const describedBy = reason ? reasonId : undefined;
+  const inline = variant === "inline";
   const undo = (
     <Button
       size="small"
@@ -44,25 +66,57 @@ export default function Suggestion({ before, after, reason, onAccept, onUndo, un
       onClick={onUndo}
       disabled={!!undoDisabledReason}
       aria-describedby={describedBy}
+      sx={inline ? compactButton : undefined}
     >
       Undo
     </Button>
   );
+  if (inline) {
+    return (
+      <Tooltip title={reason ?? ""} describeChild>
+        <Box component="span" sx={(theme) => ({ position: "relative", ...trackedChange(theme) })}>
+          {before != null && (
+            <del>
+              <Box component="span" sx={visuallyHidden}>
+                Current text:{" "}
+              </Box>
+              {before}
+            </del>
+          )}
+          {before != null && after != null && " "}
+          {after != null && (
+            <ins>
+              <Box component="span" sx={visuallyHidden}>
+                Suggested:{" "}
+              </Box>
+              {after}
+            </ins>
+          )}
+          {reason && (
+            <Box component="span" id={reasonId} sx={visuallyHidden}>
+              {reason}
+            </Box>
+          )}{" "}
+          <Button size="small" variant="outlined" color="inherit" onClick={onAccept} aria-describedby={describedBy} sx={compactButton}>
+            Accept
+          </Button>{" "}
+          {undoDisabledReason ? (
+            <Tooltip title={undoDisabledReason}>
+              <span>{undo}</span>
+            </Tooltip>
+          ) : (
+            undo
+          )}
+        </Box>
+      </Tooltip>
+    );
+  }
   return (
     // Relative, so the absolutely positioned screen reader text stays inside this box
     // instead of stretching whichever scroller is the nearest positioned ancestor.
     <Box sx={{ position: "relative" }}>
       <Box
-        sx={(theme) => ({
-          typography: "body2",
-          "& del": { color: theme.palette.error.text, textDecoration: "line-through" },
-          "& ins": {
-            textDecoration: "none",
-            bgcolor: theme.palette.primary.soft,
-            boxShadow: `inset 0 -1px 0 ${theme.palette.primary.line}`,
-            borderRadius: `${theme.tokens.radius.sm / 2}px`,
-          },
-        })}
+        sx={(theme) => ({ typography: "body2", ...trackedChange(theme) })}
       >
         <del>
           <Box component="span" sx={visuallyHidden}>

@@ -39,14 +39,17 @@ describe("GapsPanel", () => {
     expect(rows[1]).toHaveTextContent("Nice to have · 1 saved job: Role 1 at Company 1");
   });
 
-  it("asks Curri to help cover a requirement", () => {
+  it("asks Curri to help cover a requirement in a new chat, even while another chat is open", () => {
+    const createSession = jest.fn().mockReturnValue({ sessionId: "new" });
+    useChatSessionStore.setState({ createSessionWithInitialAction: createSession });
     renderPanel([gap("PostgreSQL", "must", 1)]);
 
     fireEvent.click(screen.getByRole("button", { name: "Ask Curri about PostgreSQL" }));
 
-    expect(useChatContextStore.getState().pendingMessage).toBe(
-      'Help me cover this requirement from my saved jobs in my profile: "PostgreSQL"'
+    expect(createSession).toHaveBeenCalledWith(
+      expect.objectContaining({ user_message: 'Help me cover this requirement from my saved jobs in my profile: "PostgreSQL"' })
     );
+    expect(useChatContextStore.getState().pendingMessage).toBeNull();
   });
 
   it("says where the gaps come from: the stored scores of the saved jobs", () => {

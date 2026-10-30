@@ -264,6 +264,7 @@ export default function DevUiGallery() {
   const [cvName, setCvName] = useState("Frontend Developer");
   const [summary, setSummary] = useState("I build accessible React interfaces and care about how they feel to use.");
   const [bullet, setBullet] = useState<"pending" | "accepted" | "undone">("pending");
+  const [place, setPlace] = useState<"pending" | "accepted" | "undone">("pending");
 
   const visible = CVS.filter(
     (cv) =>
@@ -404,6 +405,26 @@ export default function DevUiGallery() {
             </Button>
           </Typography>
         )}
+        <Typography variant="body2" color="text.secondary">
+          Location:{" "}
+          {place === "pending" ? (
+            <Suggestion
+              variant="inline"
+              before="Brooklyn, NY"
+              after="New York, NY"
+              reason="Suggested by Curri · Location"
+              onAccept={() => setPlace("accepted")}
+              onUndo={() => setPlace("undone")}
+            />
+          ) : (
+            <>
+              {place === "accepted" ? "New York, NY" : "Brooklyn, NY"}{" "}
+              <Button size="small" onClick={() => setPlace("pending")}>
+                Show again
+              </Button>
+            </>
+          )}
+        </Typography>
       </Section>
 
       <Section title="EmptyState">

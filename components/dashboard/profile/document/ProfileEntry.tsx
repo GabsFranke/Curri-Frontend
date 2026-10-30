@@ -12,15 +12,13 @@ import AddToChatButton, { useAddToChat } from "@/components/ui/AddToChatButton";
 import EntityMenu from "@/components/ui/EntityMenu";
 import InlineEditable from "@/components/ui/InlineEditable";
 import { useAskCurri } from "@/hooks/useAskCurri";
-import { useSnackbar } from "@/hooks/useSnackbar";
 import { validateField } from "@/lib/validation/fieldDefinitionToZod";
-import { CONTEXT_FULL_MESSAGE, useChatContextStore, type ChatContextInput } from "@/store/chatContextStore";
-import { useUiStore } from "@/store/uiStore";
+import { toInvokeContext, type ChatContextInput } from "@/store/chatContextStore";
 import type { FieldDefinition, ProfileItem, SectionSchema } from "@/types/profile-schema.types";
 import EntryFacts from "./EntryFacts";
 import EntryHighlights, { type HighlightsValue } from "./EntryHighlights";
 import EntryHistory from "./EntryHistory";
-import EntrySuggestions from "./EntrySuggestions";
+import EntrySuggestions, { usePendingChanges } from "./EntrySuggestions";
 import InlineDate from "./InlineDate";
 import InlineError from "./InlineError";
 import KeyValueList, { type KeyValueRow } from "./KeyValueList";
@@ -70,8 +68,8 @@ const quiet = {
  * the line under it, its paragraphs, its highlights with their evidence,
  * About Me's links and its facts table (About Me's details among them). Add to chat and the entry menu
  * (Improve with Curri, History, Delete) sit beside the name. Curri's pending
- * versions show as tracked changes above the entry's text, which waits until
- * they are accepted or undone. A save the server rejects shows its message
+ * version of the entry shows as tracked changes in place of the parts it
+ * changes, which wait until the changes are accepted or undone. A save the server rejects shows its message
  * here, and the field that made it keeps the rejected text.
  */
 export default function ProfileEntry({ schema, sectionType, entry, section, autoEdit = false, onDiscard, headsSection = false }: ProfileEntryProps) {
@@ -86,11 +84,8 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
   const busyRef = useRef(false);
   const rootRef = useRef<HTMLElement>(null);
 
-  const addToContext = useChatContextStore((state) => state.addToContext);
   const addToChat = useAddToChat();
   const askCurri = useAskCurri();
-  const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
-  const { showSnackbar } = useSnackbar();
 
   const readOnly = (entry?.drafts.length ?? 0) > 0;
   const label = entryLabel(schema, data);
@@ -126,6 +121,23 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
     }
   };
 
+  // Curri's pending version of an existing entry, shown part by part where each part sits.
+  const pending = usePendingChanges({
+    schema,
+    active: entry?.active ?? null,
+    drafts: entry?.drafts ?? [],
+    onAccept: (draft) => {
+      if (entry) void run(() => section.accept(entry, draft));
+    },
+    onUndo: (draft) => {
+      if (entry) void run(() => section.undo(entry, draft));
+    },
+    onRevise: (draft, next, accept) => {
+      if (entry) void run(() => section.reviseDraft(entry, draft, next, accept));
+    },
+  });
+  const changing = (field: FieldDefinition) => pending.units.includes(field.key);
+
   /** Shows why a change was not saved; resolves false, so the editor that made it keeps the text. */
   const refuse = (message: string) => {
     setError(message);
@@ -135,7 +147,7 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
   /** Saves a change after the entry's earlier saves; resolves whether it was saved. */
   const commit = async (change: ProfileChange): Promise<boolean> => {
     // Curri's version arrived meanwhile: a save now would take its version number.
-    if (readOnly) return refuse("Not saved: accept or undo the suggestion above first.");
+    if (readOnly) return refuse("Not saved: accept or undo the pending change first.");
     setError(null);
     try {
       await section.save(entry, change);
@@ -187,48 +199,52 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
       return withMetadata(current, { ...own, ...rest });
     });
 
+  // A new chat whose first message carries this entry alone: the open chat and its chips are left as they are.
   const improve = () => {
-    if (!addToContext(chatItem)) {
-      setChatDrawerOpen(true);
-      showSnackbar(CONTEXT_FULL_MESSAGE, "warning");
-      return;
-    }
     const name = entryName(schema, data);
     askCurri(
       schema.type !== "list"
         ? `Improve the ${schema.title} section of my profile`
         : name
           ? `Improve the ${schema.title} entry "${name}" in my profile`
-          : `Improve this ${schema.title} entry in my profile`
+          : `Improve this ${schema.title} entry in my profile`,
+      toInvokeContext([{ ...chatItem, timestamp: Date.now() }])
     );
   };
 
-  const textField = (field: FieldDefinition, variant: "h3" | "h6" | "body1" | "body2", multiline = false) => (
-    <InlineEditable
-      value={asString(data[field.key])}
-      onSave={(value) => saveField(field, value)}
-      onCancel={field === layout.title && !entry ? onDiscard : undefined}
-      label={named(field.label)}
-      placeholder={field.label}
-      variant={variant}
-      multiline={multiline}
-      disabled={readOnly}
-    />
-  );
+  // A field with a pending change shows that change in place of itself, so it can't be edited until it is settled.
+  const textField = (field: FieldDefinition, variant: "h3" | "h6" | "body1" | "body2", multiline = false) =>
+    changing(field) ? (
+      pending.at(field.key)
+    ) : (
+      <InlineEditable
+        value={asString(data[field.key])}
+        onSave={(value) => saveField(field, value)}
+        onCancel={field === layout.title && !entry ? onDiscard : undefined}
+        label={named(field.label)}
+        placeholder={field.label}
+        variant={variant}
+        multiline={multiline}
+        disabled={readOnly}
+      />
+    );
 
-  const dateField = (field: FieldDefinition) => (
-    <InlineDate
-      value={asString(data[field.key])}
-      display={fieldText(field, data[field.key]) || (field.format ? field.format(data[field.key]) : "")}
-      onSave={(value) => saveField(field, value)}
-      label={named(field.label)}
-      clearable={!field.required}
-      disabled={readOnly}
-    />
-  );
+  const dateField = (field: FieldDefinition) =>
+    changing(field) ? (
+      pending.at(field.key, "inline")
+    ) : (
+      <InlineDate
+        value={asString(data[field.key])}
+        display={fieldText(field, data[field.key]) || (field.format ? field.format(data[field.key]) : "")}
+        onSave={(value) => saveField(field, value)}
+        label={named(field.label)}
+        clearable={!field.required}
+        disabled={readOnly}
+      />
+    );
 
   const metaItem = (field: FieldDefinition): ReactNode => {
-    if (field.type === "date") return dateField(field);
+    if (field.type === "date" || changing(field)) return field.type === "date" ? dateField(field) : pending.at(field.key, "inline");
     const value = asString(data[field.key]);
     return (
       <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.25, minWidth: 0 }}>
@@ -250,7 +266,7 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
     );
   };
 
-  const isEmpty = (field: FieldDefinition) => fieldText(field, data[field.key]).trim() === "";
+  const isEmpty = (field: FieldDefinition) => !changing(field) && fieldText(field, data[field.key]).trim() === "";
 
   // Start and end dates read as one span: "Aug 2023 to Present".
   const start = layout.meta.find((field) => field.key === "start_date");
@@ -289,7 +305,17 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
       : [];
   const metadata = entryMetadata(schema, data);
   const facts = Object.fromEntries(Object.entries(metadata).filter(([key]) => !OWN_METADATA_KEYS.includes(key)));
-  const restoreDisabledReason = readOnly ? "Accept or undo the suggestion above to restore a version." : undefined;
+  // Facts with a pending change show it above the table, not as a row of it.
+  const pendingFacts = pending.units.filter((unit) => unit.startsWith("meta:") && unit !== "meta:evidence");
+  const shownFacts = Object.fromEntries(Object.entries(facts).filter(([key]) => !pendingFacts.includes(`meta:${key}`)));
+  // The parts the entry shows itself; a changed part with no place here shows in EntrySuggestions.
+  const placed = new Set<string>(
+    [layout.title, layout.subtitle, ...layout.meta, ...layout.body, layout.highlights, layout.links]
+      .filter((field): field is FieldDefinition => Boolean(field))
+      .map((field) => field.key)
+  );
+  if (!hasUnreadableMetadata(data)) pendingFacts.forEach((unit) => placed.add(unit));
+  const restoreDisabledReason = readOnly ? "Accept or undo the pending change to restore a version." : undefined;
 
   return (
     <Box
@@ -426,7 +452,8 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
           drafts={entry.drafts}
           onAccept={(draft: ProfileItem<ProfileData>) => void run(() => section.accept(entry, draft))}
           onUndo={(draft: ProfileItem<ProfileData>) => void run(() => section.undo(entry, draft))}
-          onRevise={(draft, next, accept) => void run(() => section.reviseDraft(entry, draft, next, accept))}
+          pending={pending}
+          placed={placed}
         />
       )}
 
@@ -439,7 +466,8 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
                 {textField(field, "body2", true)}
               </Box>
             ))}
-          {layout.highlights && (
+          {layout.highlights && changing(layout.highlights) && pending.at(layout.highlights.key)}
+          {layout.highlights && !changing(layout.highlights) && (
             <EntryHighlights
               highlights={highlights}
               // The stored evidence always, so a section that does not show it still keeps it.
@@ -450,7 +478,8 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
               disabled={readOnly}
             />
           )}
-          {layout.links && (
+          {layout.links && changing(layout.links) && pending.at(layout.links.key)}
+          {layout.links && !changing(layout.links) && (
             <KeyValueList
               rows={links}
               onChange={(rows) => saveLinks(layout.links!, rows)}
@@ -462,9 +491,10 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
               disabled={readOnly}
             />
           )}
+          {!hasUnreadableMetadata(data) && pendingFacts.map((unit) => pending.at(unit))}
           {!hasUnreadableMetadata(data) && (
             <EntryFacts
-              facts={facts}
+              facts={shownFacts}
               onChange={saveFacts}
               onInvalid={refuse}
               owner={label}
