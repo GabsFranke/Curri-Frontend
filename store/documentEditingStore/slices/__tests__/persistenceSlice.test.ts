@@ -153,6 +153,44 @@ describe("saving a document", () => {
     expect(docState().serverUpdatedAt).toBe("2026-10-29T10:00:02.000Z");
   });
 
+  it("after a part saved and another failed, the retry sends the new version and only what is left", async () => {
+    const client = api();
+    client.updateCvContent.mockResolvedValue({ data: { updated_at: "2026-10-29T10:00:01.000Z" } });
+    client.updateCvCustomization
+      .mockRejectedValueOnce(Object.assign(new Error("Server error"), { statusCode: 500 }))
+      .mockResolvedValueOnce({ data: { updated_at: "2026-10-29T10:00:02.000Z" } });
+
+    store().updateDocument(CV_ID, { preview_content: { summary: "New" }, style_overrides: { a: 1 } } as never);
+    await expect(save(client)).rejects.toThrow("Server error");
+
+    // The content is on the server with its new version; the design is still unsaved.
+    expect(docState().conflict).toBe(false);
+    expect(docState().isDirty).toBe(true);
+    expect(docState().serverUpdatedAt).toBe("2026-10-29T10:00:01.000Z");
+    expect((docState().original as unknown as { preview_content: { summary: string } }).preview_content.summary).toBe("New");
+
+    await save(client);
+    expect(client.updateCvContent).toHaveBeenCalledTimes(1);
+    expect(client.updateCvCustomization).toHaveBeenCalledTimes(2);
+    expect(client.updateCvCustomization.mock.calls[1][1]).toEqual(
+      expect.objectContaining({ expected_updated_at: "2026-10-29T10:00:01.000Z" })
+    );
+    expect(docState().isDirty).toBe(false);
+    expect(docState().serverUpdatedAt).toBe("2026-10-29T10:00:02.000Z");
+  });
+
+  it("on keepalive, only the first request checks the version", async () => {
+    const client = api();
+    client.updateCvContent.mockResolvedValue({ data: {} });
+    client.updateCvCustomization.mockResolvedValue({ data: {} });
+
+    store().updateDocument(CV_ID, { preview_content: { summary: "New" }, style_overrides: { a: 1 } } as never);
+    await save(client, { keepalive: true });
+
+    expect(client.updateCvContent.mock.calls[0][1]).toEqual(expect.objectContaining({ expected_updated_at: OPENED_AT }));
+    expect(client.updateCvCustomization.mock.calls[0][1]).not.toHaveProperty("expected_updated_at");
+  });
+
   it("on keepalive while a save is on its way, sends the latest content at once, unchecked", async () => {
     const client = api();
     const first = deferred();

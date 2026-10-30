@@ -688,9 +688,10 @@ function updateContent(newContent) {
         element.innerHTML = editing.typed;
         placeCaretAtEnd(element);
       } else {
-        // Another line is at that path now: the edit ends, as with Escape.
+        // Another line is at that path now: the edit ends, as with Escape. The reason tells the
+        // workspace the text typed here was dropped by a change from outside.
         editOriginal = null;
-        sendMessage("EDIT_CANCEL", { elementId: editing.path });
+        sendMessage("EDIT_CANCEL", { elementId: editing.path, reason: "content-changed" });
       }
     }
 

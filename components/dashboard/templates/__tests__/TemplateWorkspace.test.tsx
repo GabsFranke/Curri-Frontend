@@ -8,6 +8,7 @@ import type { LivePreviewProps } from "@/components/dashboard/preview/LivePrevie
 import { ApiError } from "@/lib/api/client";
 import { useChatContextStore, templateChatItem } from "@/store/chatContextStore";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
+import { useUiStore } from "@/store/uiStore";
 import type { StyleVariables, Template } from "@/types/style.types";
 
 const USER_ID = "auth0|me";
@@ -134,6 +135,7 @@ const savedStyles = (call: unknown[]) => layout((call[1] as { style_variables: S
 beforeEach(() => {
   jest.useFakeTimers();
   jest.clearAllMocks();
+  useUiStore.getState().hideSnackbar();
   mockTemplates = { [CURRI.id]: CURRI, [MINE.id]: MINE };
   mockError = null;
   previewProps = null;
@@ -398,6 +400,19 @@ describe("TemplateWorkspace: the user's own template", () => {
     await waitFor(() => expect(mockUpdateTemplate).toHaveBeenCalledTimes(1));
     expect(mockUpdateTemplate.mock.calls[0][0]).toBe("tpl-mine");
     expect(savedStyles(mockUpdateTemplate.mock.calls[0])).toEqual({ allow_item_breaks: true, show_dividers: false });
+  });
+
+  it("says so when a change still waiting is not saved as the workspace closes", async () => {
+    mockUpdateTemplate.mockRejectedValueOnce(new Error("offline"));
+    const { unmount } = renderWorkspace(MINE);
+
+    changeAVariable();
+    unmount();
+
+    await waitFor(() => expect(useUiStore.getState().snackbar.isOpen).toBe(true));
+    expect(useUiStore.getState().snackbar).toEqual(
+      expect.objectContaining({ severity: "error", message: 'Your last changes to "Classic (mine)" were not saved.' })
+    );
   });
 
   it("sends a change still waiting as a keepalive request when the page goes away", async () => {

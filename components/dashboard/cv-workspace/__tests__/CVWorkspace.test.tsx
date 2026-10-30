@@ -39,7 +39,12 @@ const CV = {
 
 const mockUpdateCvContent = jest.fn().mockResolvedValue({});
 const mockShowSnackbar = jest.fn();
-const mockMutateCvData = jest.fn(() => Promise.resolve(CV));
+// The CV as the server has it: Favorite and Finalize change it.
+let mockCvData: CvWithTemplate = CV;
+const mockMutateCvData = jest.fn((..._args: unknown[]) => Promise.resolve(mockCvData));
+const mockToggleFavorite = jest.fn().mockResolvedValue(undefined);
+const mockFinalizeCv = jest.fn().mockResolvedValue(undefined);
+const mockSwrFetcher = jest.fn();
 const mockPush = jest.fn();
 const mockCreateApplication = jest.fn().mockResolvedValue({ application: { id: "app-1" }, created: true });
 let previewProps: LivePreviewProps;
@@ -49,13 +54,13 @@ jest.mock("next/navigation", () => ({
   usePathname: () => "/dashboard/my-cvs/cv-1",
 }));
 jest.mock("@/hooks/useCvData", () => ({
-  useCvData: () => ({ data: CV, isLoading: false, error: null, mutate: mockMutateCvData }),
+  useCvData: () => ({ data: mockCvData, isLoading: false, error: null, mutate: mockMutateCvData }),
 }));
 jest.mock("@/hooks/useCvActions", () => ({
   useCvActions: () => ({
-    finalizeCv: jest.fn(),
+    finalizeCv: (...args: unknown[]) => mockFinalizeCv(...args),
     downloadCv: jest.fn(),
-    toggleFavorite: jest.fn(),
+    toggleFavorite: (...args: unknown[]) => mockToggleFavorite(...args),
     duplicateCv: jest.fn(),
     archiveCv: jest.fn(),
     deleteCv: jest.fn(),
@@ -79,6 +84,10 @@ const mockGetActiveTask = jest.fn();
 jest.mock("@/lib/api/agent", () => ({
   ...jest.requireActual("@/lib/api/agent"),
   getActiveTaskForSession: (sessionId: string) => mockGetActiveTask(sessionId),
+}));
+jest.mock("@/lib/swrFetchers", () => ({
+  ...jest.requireActual("@/lib/swrFetchers"),
+  swrFetcher: (...args: unknown[]) => mockSwrFetcher(...args),
 }));
 jest.mock("@/hooks/useActiveModel", () => ({ useActiveModel: () => ({ provider: "openai" }) }));
 jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: mockShowSnackbar }) }));
@@ -187,6 +196,9 @@ const setRunning = (running: boolean) => setRun(running ? "streaming" : "done");
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockCvData = CV;
+  mockSwrFetcher.mockResolvedValue(CV);
+  useUiStore.getState().hideSnackbar();
   useDocumentEditingStore.getState().cleanupDocument(CV_ID);
   useCvSuggestionStore.setState({ byCv: {}, parked: {}, writing: {}, runs: {}, wrote: {} });
   useChatContextStore.getState().reset();
@@ -1048,12 +1060,162 @@ describe("CVWorkspace", () => {
       await act(async () => {
         fireEvent.click(within(canvasToolbar()).getByRole("button", { name: "Reload" }));
       });
-      expect(mockMutateCvData).toHaveBeenCalled();
+      expect(mockSwrFetcher).toHaveBeenCalledWith(`/api/v1/cvs/${CV_ID}/view`);
+      expect(mockMutateCvData).toHaveBeenCalledWith(CV, { revalidate: false });
       expect(doc().preview_content?.summary).toBe("Old summary");
       expect(within(canvasToolbar()).getByRole("status")).toHaveTextContent("Saved");
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it("keeps the user's changes and the conflict when Reload cannot fetch the CV", async () => {
+    jest.useFakeTimers();
+    try {
+      mockUpdateCvContent.mockRejectedValueOnce(Object.assign(new Error("This CV changed elsewhere."), { statusCode: 409 }));
+      mockSwrFetcher.mockRejectedValueOnce(new Error("offline"));
+      renderWorkspace();
+      spyOnPage();
+      clickLine("summary");
+      act(() => previewProps.onEditSave?.("summary", "Mine"));
+      await act(async () => {
+        jest.advanceTimersByTime(800);
+      });
+
+      await act(async () => {
+        fireEvent.click(within(canvasToolbar()).getByRole("button", { name: "Reload" }));
+      });
+      expect(mockShowSnackbar).toHaveBeenCalledWith("Could not reload the CV. Your changes are still here.", "error");
+      expect(mockMutateCvData).not.toHaveBeenCalled();
+      expect(doc().preview_content?.summary).toBe("Mine");
+      expect(within(canvasToolbar()).getByRole("status")).toHaveTextContent("Changed elsewhere");
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("Favorite takes the server's new version and favorite state, so a second click removes it and the next save is not stale", async () => {
+    const savedAt = "2099-10-30T09:00:00.000Z";
+    mockMutateCvData.mockImplementationOnce(() => {
+      mockCvData = { ...CV, is_favorite: true, updated_at: savedAt } as unknown as CvWithTemplate;
+      return Promise.resolve(mockCvData);
+    });
+    renderWorkspace();
+    spyOnPage();
+    const state = () => useDocumentEditingStore.getState().getDocumentState(CV_ID)!;
+
+    await act(async () => {
+      fireEvent.click(within(canvasToolbar()).getByRole("button", { name: "Favorite" }));
+    });
+    expect(mockToggleFavorite).toHaveBeenLastCalledWith(CV_ID, false);
+    expect(state().serverUpdatedAt).toBe(savedAt);
+    expect(state().isDirty).toBe(false);
+    expect(doc().is_favorite).toBe(true);
+
+    await act(async () => {
+      fireEvent.click(within(canvasToolbar()).getByRole("button", { name: "Favorite" }));
+    });
+    expect(mockToggleFavorite).toHaveBeenLastCalledWith(CV_ID, true);
+
+    // The next save expects the version Favorite left.
+    act(() => useDocumentEditingStore.getState().updateDocument(CV_ID, { preview_content: { summary: "After favorite" } }));
+    await act(async () => {
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    expect(mockUpdateCvContent).toHaveBeenCalledWith(
+      CV_ID,
+      expect.objectContaining({ expected_updated_at: savedAt }),
+      expect.anything()
+    );
+  });
+
+  it("Finalize takes the server's new version and status without touching the user's edits", async () => {
+    const savedAt = "2099-10-30T09:30:00.000Z";
+    mockMutateCvData.mockImplementationOnce(() => {
+      mockCvData = { ...CV, status: "FINALIZED", updated_at: savedAt } as unknown as CvWithTemplate;
+      return Promise.resolve(mockCvData);
+    });
+    renderWorkspace();
+    spyOnPage();
+    act(() => useDocumentEditingStore.getState().updateDocument(CV_ID, { preview_content: { summary: "Typed" } }));
+
+    await act(async () => {
+      fireEvent.click(within(canvasToolbar()).getByRole("button", { name: "Finalize and PDF" }));
+    });
+    const state = useDocumentEditingStore.getState().getDocumentState(CV_ID)!;
+    expect(mockFinalizeCv).toHaveBeenCalledWith(CV_ID);
+    expect(state.serverUpdatedAt).toBe(savedAt);
+    expect(doc().status).toBe("FINALIZED");
+    expect(doc().preview_content?.summary).toBe("Typed");
+    expect(state.isDirty).toBe(true);
+  });
+
+  it("says so when the last changes are not saved as the workspace closes, but stays quiet when the page unloads", async () => {
+    const { unmount } = renderWorkspace();
+    act(() => useDocumentEditingStore.getState().updateDocument(CV_ID, { preview_content: { summary: "Unloading" } }));
+    mockUpdateCvContent.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => {
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    expect(useUiStore.getState().snackbar.isOpen).toBe(false);
+
+    mockUpdateCvContent.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => {
+      unmount();
+    });
+    expect(useUiStore.getState().snackbar).toEqual(
+      expect.objectContaining({
+        isOpen: true,
+        severity: "error",
+        message: 'Your last changes to "Frontend CV" were not saved.',
+      })
+    );
+  });
+
+  it("tells the user when Curri changed the line they were editing", () => {
+    renderWorkspace();
+    spyOnPage();
+    fromPage({ type: "EDIT_CANCEL", payload: { elementId: "summary" } });
+    expect(mockShowSnackbar).not.toHaveBeenCalled();
+
+    fromPage({ type: "EDIT_CANCEL", payload: { elementId: "summary", reason: "content-changed" } });
+    expect(mockShowSnackbar).toHaveBeenCalledWith("Curri changed this line while you were editing it.", "info");
+  });
+
+  it("keeps a suggestion on its line when a bullet above it is deleted", () => {
+    renderWorkspace();
+    const post = spyOnPage();
+    agentUpdate({
+      experience: [{ position: "Developer", highlights: ["Built dashboards", "Led the migration to React"] }],
+    });
+    expect(useCvSuggestionStore.getState().byCv[CV_ID]?.map((item) => item.path)).toEqual(["experience.0.highlights.1"]);
+
+    clickLine("experience.0.highlights.0");
+    fireEvent.click(within(screen.getByRole("toolbar", { name: "Line" })).getByRole("button", { name: "Delete" }));
+
+    expect(useCvSuggestionStore.getState().byCv[CV_ID]?.map((item) => item.path)).toEqual(["experience.0.highlights.0"]);
+    expect(useCvSuggestionStore.getState().parked[CV_ID]).toBeUndefined();
+    expect(post).toHaveBeenLastCalledWith(
+      {
+        type: "SUGGESTIONS",
+        payload: { items: [{ path: "experience.0.highlights.0", before: "Led the migration" }], canUndo: true },
+      },
+      expect.anything()
+    );
+  });
+
+  it("moves a suggestion down with its line when a bullet is added above it", () => {
+    renderWorkspace();
+    spyOnPage();
+    agentUpdate({
+      experience: [{ position: "Developer", highlights: ["Built dashboards", "Led the migration to React"] }],
+    });
+
+    clickLine("experience.0.highlights.0");
+    fireEvent.click(within(screen.getByRole("toolbar", { name: "Line" })).getByRole("button", { name: "Add bullet" }));
+    act(() => previewProps.onEditSave?.("experience.0.highlights.0", "Built dashboards"));
+
+    expect(useCvSuggestionStore.getState().byCv[CV_ID]?.map((item) => item.path)).toEqual(["experience.0.highlights.2"]);
   });
 
   it("ignores a page message with an unknown action", () => {

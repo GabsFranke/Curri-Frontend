@@ -87,6 +87,25 @@ export const createManagementSlice: SliceCreator<ManagementSlice> = (
     });
   },
 
+  syncServerFields: (docId, fresh) => {
+    set((state) => {
+      const docState = state.documents.get(docId);
+      if (!docState) return;
+      // A copy that is not newer is the cached one (the refetch failed): it must not move the version back.
+      const at = toServerUpdatedAt(fresh.updated_at);
+      if (!at || (docState.serverUpdatedAt && Date.parse(at) <= Date.parse(docState.serverUpdatedAt))) return;
+      docState.serverUpdatedAt = at;
+      const server = fresh as Record<string, unknown>;
+      const { past, present, future } = docState.history;
+      // Undo and redo go through the same fields: they must not bring the old values back.
+      const copies = [docState.current, docState.original, ...[...past, present, ...future].map((entry) => entry.data)];
+      for (const field of ["is_favorite", "status"]) {
+        if (server[field] === undefined) continue;
+        for (const copy of copies) (copy as Record<string, unknown>)[field] = server[field];
+      }
+    });
+  },
+
   cleanupDocument: (docId) => {
     set((state) => {
       const docState = state.documents.get(docId);

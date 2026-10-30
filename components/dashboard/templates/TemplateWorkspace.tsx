@@ -20,6 +20,7 @@ import { revalidateTemplateLists } from "@/hooks/useTemplates";
 import { useTemplateActions } from "@/hooks/useTemplateActions";
 import { useApiClient } from "@/hooks/useApiClient";
 import { useSnackbar } from "@/hooks/useSnackbar";
+import { useUiStore } from "@/store/uiStore";
 import { templateChatItem, useChatContextStore } from "@/store/chatContextStore";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
 import { selectDocument } from "@/store/documentEditingStore/selectors";
@@ -83,6 +84,8 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
   const doc = useDocumentEditingStore(selectDocument(docId)) as Template | null;
   const styleRevision = useDocumentEditingStore((state) => state.documents.get(docId)?.styleRevision ?? 0);
   const curri = template ? isCurriTemplate(template, userId) : false;
+  const nameRef = useRef("Untitled template");
+  nameRef.current = template?.name || "Untitled template";
 
   const mountedRef = useRef(false);
   /** Where the styles save: the user's own template, or the copy once made (null before that). */
@@ -199,7 +202,12 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
     return () => {
       window.removeEventListener("pagehide", sendNow);
       document.removeEventListener("visibilitychange", onVisibilityChange);
-      if (pendingRef.current) saveRef.current().catch(() => undefined);
+      // The workspace is gone by the time this fails: the global snackbar says so.
+      if (pendingRef.current) {
+        saveRef.current().catch(() =>
+          useUiStore.getState().showSnackbar(`Your last changes to "${nameRef.current}" were not saved.`, "error")
+        );
+      }
       useDocumentEditingStore.getState().cleanupDocument(docId);
     };
   }, [docId]);

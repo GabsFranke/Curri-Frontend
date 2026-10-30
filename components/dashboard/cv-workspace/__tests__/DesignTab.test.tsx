@@ -5,13 +5,18 @@ import { createAppTheme } from "@/styles/theme";
 import DesignTab, { FONT_PAIRS } from "../DesignTab";
 import type { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import type { StyleVariables } from "@/types/style.types";
+import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
 
 const mockDuplicateTemplate = jest.fn();
 const mockUpdateTemplate = jest.fn();
 const mockShowSnackbar = jest.fn();
 let mockTemplates: { id: string; name: string; style_variables: object }[] = [];
+let mockTemplatesError: unknown = null;
+const mockReloadTemplates = jest.fn();
 
-jest.mock("@/hooks/useTemplates", () => ({ useTemplates: () => ({ templates: mockTemplates }) }));
+jest.mock("@/hooks/useTemplates", () => ({
+  useTemplates: () => ({ templates: mockTemplates, error: mockTemplatesError, mutate: mockReloadTemplates }),
+}));
 jest.mock("@/hooks/useApiClient", () => ({
   useApiClient: () => ({ duplicateTemplate: mockDuplicateTemplate, updateTemplate: mockUpdateTemplate }),
 }));
@@ -86,6 +91,7 @@ const search = (text: string) => fireEvent.change(screen.getByRole("searchbox", 
 beforeEach(() => {
   jest.useFakeTimers();
   mockTemplates = [];
+  mockTemplatesError = null;
 });
 afterEach(() => {
   jest.useRealTimers();
@@ -566,7 +572,80 @@ describe("DesignTab for a CV", () => {
   });
 });
 
+describe("DesignTab when the template list fails to load", () => {
+  it("says so with Retry instead of dropping the picker", () => {
+    mockTemplatesError = new Error("offline");
+    renderCv();
+
+    expect(screen.getByText("Could not load the templates.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "retry" }));
+    expect(mockReloadTemplates).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("DesignTab Save as my template", () => {
+  const openCv = () => {
+    const store = useDocumentEditingStore.getState();
+    store.cleanupDocument("cv-1");
+    store.initializeDocument("cv-1", CV as never, "cv");
+    return store;
+  };
+
+  it("does not say it saved when the CV's save did not happen", async () => {
+    jest.useRealTimers();
+    mockDuplicateTemplate.mockResolvedValue({ data: { id: "t-2", name: "Classic (mine)", style_variables: {} } });
+    mockUpdateTemplate.mockResolvedValue({});
+    const store = openCv();
+    // The save resolves without saving: the CV is still dirty.
+    const { onSave } = renderCv();
+    onSave.mockImplementation(async () => {
+      store.updateDocument("cv-1", { template_id: "t-2" } as never);
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save as my template" }));
+    });
+    expect(mockShowSnackbar).toHaveBeenLastCalledWith("Saved the template, but not this CV. Try again.", "error");
+    expect(mockShowSnackbar).not.toHaveBeenCalledWith(expect.stringContaining("Saved as"), "success");
+    store.cleanupDocument("cv-1");
+  });
+
+  it("says the CV changed elsewhere when its save stopped on a conflict", async () => {
+    jest.useRealTimers();
+    mockDuplicateTemplate.mockResolvedValue({ data: { id: "t-2", name: "Classic (mine)", style_variables: {} } });
+    mockUpdateTemplate.mockResolvedValue({});
+    const store = openCv();
+    const { onSave } = renderCv();
+    onSave.mockImplementation(async () => {
+      useDocumentEditingStore.setState((state) => {
+        state.documents.get("cv-1")!.conflict = true;
+      });
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save as my template" }));
+    });
+    expect(mockShowSnackbar).toHaveBeenLastCalledWith(
+      "This CV changed elsewhere, so it did not switch to your template. Reload it first.",
+      "error"
+    );
+    store.cleanupDocument("cv-1");
+  });
+
+  it("says it saved once the CV is saved", async () => {
+    jest.useRealTimers();
+    mockDuplicateTemplate.mockResolvedValue({ data: { id: "t-2", name: "Classic (mine)", style_variables: {} } });
+    mockUpdateTemplate.mockResolvedValue({});
+    const store = openCv();
+    renderCv();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save as my template" }));
+    });
+    expect(mockShowSnackbar).toHaveBeenLastCalledWith('Saved as "Classic (mine)". This CV now uses it.', "success");
+    store.cleanupDocument("cv-1");
+  });
+
   it("retries a failed save with the copy it already made, without making a second one", async () => {
     jest.useRealTimers();
     const copy = { id: "t-2", name: "Classic (mine)", style_variables: {} };

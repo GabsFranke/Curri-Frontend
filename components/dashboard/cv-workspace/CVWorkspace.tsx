@@ -15,6 +15,7 @@ import { usePostingDetail } from "@/components/dashboard/views/jobs-for-you/hook
 import { getEffectiveStyles } from "@/utils/styleUtils";
 import { createApplication, type CreateApplicationRequest } from "@/lib/api/applications";
 import { useCvData } from "@/hooks/useCvData";
+import { swrFetcher } from "@/lib/swrFetchers";
 import { useCvActions } from "@/hooks/useCvActions";
 import { useEditingData } from "@/hooks/useEditingData";
 import { useSnackbar } from "@/hooks/useSnackbar";
@@ -158,6 +159,9 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   );
   const writingRef = useRef(writing);
   writingRef.current = writing;
+  const cvDataRef = useRef(cvData);
+  cvDataRef.current = cvData;
+  const cvNameRef = useRef("Untitled CV");
 
   const addLineToContext = useChatContextStore((state) => state.addLineToContext);
   // Rewrite with Curri runs beside the editor: the line shimmers until its tracked change arrives.
@@ -219,7 +223,14 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       const store = useDocumentEditingStore.getState();
       const saved = !!store.getDocumentState(cvId)?.lastSaved;
-      const pending = canSend() ? sendNow().catch(noop) : null;
+      // The workspace is gone by the time this fails: the global snackbar says so.
+      const pending = canSend()
+        ? sendNow().catch(() =>
+            useUiStore
+              .getState()
+              .showSnackbar(`Your last changes to "${cvNameRef.current}" were not saved.`, "error")
+          )
+        : null;
       store.cleanupDocument(cvId);
       if (saved || pending) void Promise.resolve(pending).then(() => mutate(isCvListKey));
     };
@@ -227,6 +238,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
 
   const cv = content ?? cvData ?? null;
   const cvName = cv?.cv_name || "Untitled CV";
+  cvNameRef.current = cvName;
   const postingId = cv?.posting_id ?? null;
   const { item: posting } = usePostingDetail(postingId);
 
@@ -257,10 +269,19 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   const saveStatus: CvSaveStatus = conflict ? "conflict" : isSaving ? "saving" : saveError && isDirty ? "failed" : "saved";
 
   // Changed elsewhere: Reload puts the server's CV in place of this one's unsaved changes.
+  // It fetches the CV itself: a failed refetch through SWR resolves with the cached copy, which
+  // would replace the user's edits with stale data.
   const reloadCv = useCallback(async () => {
-    const fresh = await mutateCvData();
-    if (fresh) useDocumentEditingStore.getState().refreshDocument(cvId, fresh as unknown as DocumentData);
-  }, [cvId, mutateCvData]);
+    let fresh: CvWithTemplate;
+    try {
+      fresh = (await swrFetcher(`/api/v1/cvs/${cvId}/view`)) as CvWithTemplate;
+    } catch {
+      showSnackbar("Could not reload the CV. Your changes are still here.", "error");
+      return;
+    }
+    useDocumentEditingStore.getState().refreshDocument(cvId, fresh as unknown as DocumentData);
+    await mutateCvData(fresh, { revalidate: false });
+  }, [cvId, mutateCvData, showSnackbar]);
 
   // Reset puts the CV back as it opened, as one step that Undo takes back.
   const resetCv = useCallback(() => {
@@ -377,7 +398,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
 
   // Messages from the page the bridge does not pass on: READY (a new page
   // has no changes drawn yet), EDIT_TAB (Tab from the edited line reaches the
-  // toolbar), Accept or Undo of a change, and a click while Curri writes.
+  // toolbar), Accept or Undo of a change, a click while Curri writes, and an edit ended by a change from outside.
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       const frame = canvasRef.current?.querySelector("iframe");
@@ -392,6 +413,9 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
       } else if (type === "SUGGESTION_ACTION" && typeof payload?.path === "string") {
         if (payload.action === "undo") undoSuggestion(payload.path);
         else if (payload.action === "accept") useCvSuggestionStore.getState().resolve(cvId, payload.path);
+      } else if (type === "EDIT_CANCEL" && payload?.reason === "content-changed") {
+        // The bridge ends the edit; the page says it was a change from outside that dropped the typing.
+        showSnackbar("Curri changed this line while you were editing it.", "info");
       } else if (type === "EDIT_BLOCKED") {
         showSnackbar("Curri is still writing this CV. You can edit it when it finishes.", "info");
       }
@@ -472,6 +496,16 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
 
   // ---- Line actions ----
 
+  // A deleted list item moves the suggestions on the lines after it up, with their lines.
+  const deleteLine = useCallback(
+    (target: string) => {
+      useDocumentEditingStore.getState().deleteElement(cvId, target);
+      const match = target.match(/^(.*)\.(\d+)$/);
+      if (match) useCvSuggestionStore.getState().shiftList(cvId, match[1], Number(match[2]), -1);
+    },
+    [cvId]
+  );
+
   const runLineAction = useCallback(
     (action: LineAction, elementId: string, lineText: string, instruction?: string) => {
       const store = useDocumentEditingStore.getState();
@@ -506,6 +540,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
             ...list.slice(index),
           ]),
         });
+        useCvSuggestionStore.getState().shiftList(cvId, match[1], index, 1);
         const newId = `${match[1]}.${index}`;
         keptContentRef.current = (store.getDocumentState(cvId)?.current as CvWithTemplate | undefined)?.preview_content;
         store.startEdit(cvId, newId, "");
@@ -537,7 +572,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
         if (!target) return;
         setEditMode(elementId, false);
         store.cancelEdit(cvId);
-        store.deleteElement(cvId, target);
+        deleteLine(target);
         setLine(null);
         return;
       }
@@ -559,7 +594,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
         runLineAction(action, elementId, String(getAtPath(doc?.preview_content, elementId) ?? ""), instruction);
       }
     },
-    [line, cvId, setEditMode, syncIframe, sendTriggerSave, runLineAction]
+    [line, cvId, setEditMode, syncIframe, sendTriggerSave, runLineAction, deleteLine]
   );
 
   // ---- Iframe events ----
@@ -600,7 +635,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
       // An emptied bullet goes away.
       if (isBulletPath(elementId) && !text.trim()) {
         store.cancelEdit(cvId);
-        store.deleteElement(cvId, elementId);
+        deleteLine(elementId);
         setLine(null);
         return;
       }
@@ -612,7 +647,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
       // After Enter or a click elsewhere the line is done. After Tab the focus is in the toolbar, which stays.
       else if (!canvasRef.current?.querySelector(LINE_TOOLBAR)?.contains(document.activeElement)) setLine(null);
     },
-    [cvId, setEditMode, runLineAction]
+    [cvId, setEditMode, runLineAction, deleteLine]
   );
 
   const handleEditCancel = useCallback(
@@ -626,10 +661,10 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
       // A new bullet left empty goes away (if its path still holds it).
       const doc = store.getDocumentState(cvId)?.current as CvWithTemplate | undefined;
       if (isBulletPath(elementId) && !original.trim() && getAtPath(doc?.preview_content, elementId) === "") {
-        store.deleteElement(cvId, elementId);
+        deleteLine(elementId);
       }
     },
-    [cvId, setEditMode]
+    [cvId, setEditMode, deleteLine]
   );
 
   // ---- Store wiring ----
@@ -637,20 +672,31 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   const cvIdRef = useRef(cvId);
   cvIdRef.current = cvId;
 
+  // Favorite and Finalize change the CV on the server (and its version) without the editor:
+  // the next autosave expects the new version, and the favorite flag reads right.
+  const syncServerFields = useCallback(async () => {
+    const fresh = await mutateCvData();
+    if (fresh) useDocumentEditingStore.getState().syncServerFields(cvIdRef.current, fresh as unknown as DocumentData);
+  }, [mutateCvData]);
+
   const domainActions: CVPreviewDomainActions = useMemo(
     () => ({
       onFinalize: async () => {
         await finalizeCv(cvIdRef.current);
-        mutateCvData();
+        await syncServerFields();
       },
       onDownload: async () => downloadCv(cvIdRef.current),
       onDuplicate: async () => duplicateCv(cvIdRef.current),
       onArchive: async () => archiveCv(cvIdRef.current),
       onDelete: async () => deleteCv(cvIdRef.current),
-      onToggleFavorite: async () => toggleFavorite(cvIdRef.current, content?.is_favorite ?? false),
+      onToggleFavorite: async () => {
+        // The favorite state comes from the server's CV: the editor's copy only changes with a refresh.
+        await toggleFavorite(cvIdRef.current, cvDataRef.current?.is_favorite ?? false);
+        await syncServerFields();
+      },
       onSave: async () => saveNow(),
     }),
-    [finalizeCv, downloadCv, duplicateCv, archiveCv, deleteCv, toggleFavorite, content?.is_favorite, mutateCvData, saveNow]
+    [finalizeCv, downloadCv, duplicateCv, archiveCv, deleteCv, toggleFavorite, syncServerFields, saveNow]
   );
 
   const storeConfig = useMemo(

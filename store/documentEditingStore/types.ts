@@ -123,6 +123,11 @@ export interface ManagementSlice {
     docType: DocumentType
   ) => void;
   refreshDocument: (docId: DocumentId, freshData: DocumentData) => void;
+  /**
+   * A CV changed on the server without this editor (Favorite, Finalize): takes its new version,
+   * favorite flag and status, as saved, without marking the document dirty or touching other edits.
+   */
+  syncServerFields: (docId: DocumentId, fresh: DocumentData) => void;
   cleanupDocument: (docId: DocumentId) => void;
 }
 

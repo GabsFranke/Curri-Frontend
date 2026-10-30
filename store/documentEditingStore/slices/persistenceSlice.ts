@@ -88,6 +88,9 @@ export const createPersistenceSlice: SliceCreator<PersistenceSlice> = (set, get)
     const sendNumber = ++sendCount;
     const payload = createSavePayload(sent, docState.original, docState.type);
     let serverUpdatedAt = docState.serverUpdatedAt;
+    // The requests that landed before a failure: their fields are saved, and the newest version they left.
+    const landed: string[] = [];
+    let landedAt: string | null = null;
 
     set((state) => {
       const doc = state.documents.get(docId);
@@ -107,6 +110,13 @@ export const createPersistenceSlice: SliceCreator<PersistenceSlice> = (set, get)
           ...("section_metadata" in content ? { section_metadata: cv.section_metadata } : {}),
         };
         const requests: ((expected: string | null) => Promise<unknown>)[] = [];
+        const landing = (fields: object, request: Promise<unknown>) =>
+          request.then((response) => {
+            landed.push(...Object.keys(fields));
+            const at = updatedAtOf(response);
+            if (at && (!landedAt || Date.parse(at) > Date.parse(landedAt))) landedAt = at;
+            return response;
+          });
         const withExpected = <T extends object>(body: T, expected: string | null) =>
           expected ? { ...body, expected_updated_at: expected } : body;
         // Keepalive bodies share one small budget: too big, and they go as normal requests.
@@ -114,24 +124,25 @@ export const createPersistenceSlice: SliceCreator<PersistenceSlice> = (set, get)
         if (Object.keys(contentBody).length > 0) {
           requests.push((expected) => {
             const body = withExpected(contentBody, expected);
-            return apiClient.updateCvContent(docId, body, sendOptions);
+            return landing(contentBody, apiClient.updateCvContent(docId, body, sendOptions));
           });
         }
         if (Object.keys(customization).length > 0) {
           requests.push((expected) => {
             const body = withExpected(customization, expected);
-            return apiClient.updateCvCustomization(docId, body, sendOptions);
+            return landing(customization, apiClient.updateCvCustomization(docId, body, sendOptions));
           });
         }
         if (Object.keys(metadata).length > 0) {
           requests.push((expected) => {
             const body = withExpected(metadata, expected);
-            return apiClient.updateCvMetadata(docId, body, sendOptions);
+            return landing(metadata, apiClient.updateCvMetadata(docId, body, sendOptions));
           });
         }
 
         if (keepalive) {
-          // No time for one request after another: they go together, the first one checking the version.
+          // No time for one request after another: they go together. Only the first checks the
+          // version: each request bumps it, so the others would always fail against the first.
           const responses = await Promise.all(
             requests.map((request, index) => request(index === 0 && checkVersion ? serverUpdatedAt : null))
           );
@@ -185,12 +196,23 @@ export const createPersistenceSlice: SliceCreator<PersistenceSlice> = (set, get)
       });
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
+      const conflict = isConflict(error);
+      const newerSaveApplied = (appliedSave.get(docId) ?? 0) > sendNumber;
       set((state) => {
         const doc = state.documents.get(docId);
         if (!doc) return;
         doc.error = errorMessage;
         doc.isSaving = false;
-        if (isConflict(error)) doc.conflict = true;
+        if (conflict) doc.conflict = true;
+        // A part that landed before the failure is on the server, with a new version: the retry
+        // expects that version and leaves the part alone.
+        if (docState.type === "cv" && !conflict && landed.length > 0 && !newerSaveApplied) {
+          const original = doc.original as Record<string, unknown>;
+          const savedFrom = sent as Record<string, unknown>;
+          for (const field of landed) original[field] = cloneDeep(savedFrom[field]);
+          doc.isDirty = !isEqual(doc.current, doc.original);
+          doc.serverUpdatedAt = landedAt;
+        }
       });
       throw error; // Re-throw for the UI to handle
     }

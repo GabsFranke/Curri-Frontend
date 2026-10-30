@@ -12,8 +12,15 @@ import type { FeedItem } from "@/types/jobs.types";
 jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: jest.fn() }) }));
 
 let mockPosting: FeedItem | null = null;
+let mockPostingError: unknown = null;
+const mockRefreshPosting = jest.fn();
 jest.mock("@/components/dashboard/views/jobs-for-you/hooks/usePostingDetail", () => ({
-  usePostingDetail: (postingId: string | null) => ({ item: postingId ? mockPosting : null }),
+  usePostingDetail: (postingId: string | null) => ({
+    item: postingId ? mockPosting : null,
+    error: postingId ? mockPostingError : null,
+    notFound: false,
+    refresh: mockRefreshPosting,
+  }),
 }));
 
 const renderUi = (ui: React.ReactElement) => render(<ThemeProvider theme={createAppTheme()}>{ui}</ThemeProvider>);
@@ -182,6 +189,17 @@ describe("cvSuggestionStore", () => {
 describe("JobTab", () => {
   beforeEach(() => {
     mockPosting = null;
+    mockPostingError = null;
+    mockRefreshPosting.mockClear();
+  });
+
+  it("says the posting could not load, with Retry, instead of dropping its match and requirements", () => {
+    mockPostingError = new Error("offline");
+    renderUi(<JobTab cv={{ job_title: "Full Stack Developer", company_name: "Sablewind Games", posting_id: "posting-1" }} />);
+
+    expect(screen.getByText("Could not load the job's match and requirements.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "retry" }));
+    expect(mockRefreshPosting).toHaveBeenCalledTimes(1);
   });
 
   it("shows the job stored on the CV with a link to the posting", () => {

@@ -9,6 +9,7 @@ import InputAdornment from "@mui/material/InputAdornment";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import SearchIcon from "@mui/icons-material/Search";
+import { ErrorAlert } from "@/components/ui/ErrorComponents";
 import { InspectorGroup } from "@/components/ui/Inspector";
 import InlineConfirm from "@/components/ui/InlineConfirm";
 import SelectRow from "@/components/ui/SelectRow";
@@ -26,6 +27,7 @@ import { AVAILABLE_FONTS } from "@/config/fonts";
 import { useTemplates } from "@/hooks/useTemplates";
 import { useApiClient } from "@/hooks/useApiClient";
 import { useSnackbar } from "@/hooks/useSnackbar";
+import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
 import type { StyleVariables, Template } from "@/types/style.types";
 import type { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 
@@ -301,7 +303,7 @@ export default function DesignTab(props: DesignTabProps) {
   const [openedStyles] = useState(props.styles);
   // The copy Save as my template made before a later step failed, and the template it copies.
   const madeCopy = useRef<{ sourceId: string; copy: Template } | null>(null);
-  const { templates = [] } = useTemplates({}, cv !== null);
+  const { templates = [], error: templatesError, mutate: reloadTemplates } = useTemplates({}, cv !== null);
   const { duplicateTemplate, updateTemplate } = useApiClient();
   const { showSnackbar } = useSnackbar();
 
@@ -501,6 +503,17 @@ export default function DesignTab(props: DesignTabProps) {
       await updateTemplate(copy.id, { style_variables: styles });
       cvProps.onChange({ template_id: copy.id, template: { ...copy, style_variables: styles }, style_overrides: {} });
       await cvProps.onSave();
+      // A save that did not happen (the CV changed elsewhere, or edits are still waiting) leaves the CV on its old template.
+      const saved = useDocumentEditingStore.getState().getDocumentState(cvProps.cv.id);
+      if (saved?.conflict || saved?.isDirty) {
+        showSnackbar(
+          saved.conflict
+            ? "This CV changed elsewhere, so it did not switch to your template. Reload it first."
+            : "Saved the template, but not this CV. Try again.",
+          "error"
+        );
+        return;
+      }
       madeCopy.current = null;
       mutate((key) => typeof key === "string" && key.includes("/api/v1/templates"), undefined, { revalidate: true });
       showSnackbar(`Saved as "${copy.name}". This CV now uses it.`, "success");
@@ -601,6 +614,10 @@ export default function DesignTab(props: DesignTabProps) {
           props.note
         )}
       </Box>
+
+      {cv && templatesError && templates.length === 0 && (
+        <ErrorAlert message="Could not load the templates." onRetry={() => void reloadTemplates()} />
+      )}
 
       {cv && templates.length > 0 && (
         <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>

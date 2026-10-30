@@ -9,6 +9,7 @@ import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import WorkOutlineIcon from "@mui/icons-material/WorkOutline";
 import AddToChatButton from "@/components/ui/AddToChatButton";
 import EmptyState from "@/components/ui/EmptyState";
+import { ErrorAlert } from "@/components/ui/ErrorComponents";
 import MatchRing from "@/components/ui/MatchRing";
 import { RequirementMark } from "@/components/ui/RequirementChip";
 import JobFactChips from "@/components/jobs/JobFactChips";
@@ -44,7 +45,7 @@ export interface JobTabProps {
  */
 export default function JobTab({ cv }: JobTabProps) {
   const { job_title: storedTitle, company_name: storedCompany, job_description: description, job_post_url: storedUrl } = cv;
-  const { item } = usePostingDetail(cv.posting_id ?? null);
+  const { item, error: postingError, notFound, refresh } = usePostingDetail(cv.posting_id ?? null);
 
   const title = item?.job.title || storedTitle;
   const company = item?.job.company || storedCompany;
@@ -110,6 +111,10 @@ export default function JobTab({ cv }: JobTabProps) {
           }}
         />
       </Box>
+
+      {postingError && !notFound && !item && (
+        <ErrorAlert message="Could not load the job's match and requirements." onRetry={() => void refresh()} />
+      )}
 
       {item && <JobFactChips job={item.job} requirements={item.requirements} showSkills={false} />}
 

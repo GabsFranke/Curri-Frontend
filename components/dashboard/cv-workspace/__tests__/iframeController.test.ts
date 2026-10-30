@@ -104,7 +104,7 @@ describe("iframe controller", () => {
 
     expect(line("list.1").contentEditable).not.toBe("true");
     expect(line("list.1").textContent).toBe("Cut load time by 40%");
-    expect(sent).toContainEqual(expect.objectContaining({ type: "EDIT_CANCEL", payload: { elementId: "list.1" } }));
+    expect(sent).toContainEqual(expect.objectContaining({ type: "EDIT_CANCEL", payload: { elementId: "list.1", reason: "content-changed" } }));
   });
 
   it("edits an added bullet once it arrives, even where another bullet still sits at its path", () => {

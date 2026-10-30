@@ -40,6 +40,12 @@ export interface CvSuggestionState {
   endRun: (sessionId: string) => void;
   /** Parks the suggestions whose path no longer holds their `after` text in `content`, and brings back those it holds again. */
   prune: (cvId: string, content: unknown) => void;
+  /**
+   * An item was inserted (`delta` 1) or deleted (-1) at `index` of the list at `listPath`
+   * ("experience.0.highlights"): the suggestions on the items after it follow their lines to
+   * the new positions. A deleted item's own suggestion goes with it.
+   */
+  shiftList: (cvId: string, listPath: string, index: number, delta: 1 | -1) => void;
   /** Drops one suggestion (accepted or undone). */
   resolve: (cvId: string, path: string) => void;
   clear: (cvId: string) => void;
@@ -69,6 +75,24 @@ const without = <T,>(record: Record<string, T>, key: string): Record<string, T> 
 /** The entries not owned by the session. */
 const withoutSession = (record: Record<string, string>, sessionId: string) =>
   Object.fromEntries(Object.entries(record).filter(([, owner]) => owner !== sessionId));
+
+/** The path after an item was inserted or deleted at `index` of the list at `listPath`; null when the item itself was deleted. */
+const shiftedPath = (path: string, listPath: string, index: number, delta: 1 | -1): string | null => {
+  const prefix = `${listPath}.`;
+  if (!path.startsWith(prefix)) return path;
+  const [position, ...rest] = path.slice(prefix.length).split(".");
+  if (!/^\d+$/.test(position)) return path;
+  const at = Number(position);
+  if (delta === -1 && at === index) return null;
+  if (at < index) return path;
+  return [listPath, at + delta, ...rest].join(".");
+};
+
+const shiftChanges = (changes: CvFieldChange[], listPath: string, index: number, delta: 1 | -1) =>
+  changes.flatMap((change) => {
+    const path = shiftedPath(change.path, listPath, index, delta);
+    return path === null ? [] : [path === change.path ? change : { ...change, path }];
+  });
 
 export const useCvSuggestionStore = create<CvSuggestionState>((set) => ({
   byCv: {},
@@ -148,6 +172,18 @@ export const useCvSuggestionStore = create<CvSuggestionState>((set) => ({
       return {
         byCv: { ...state.byCv, [cvId]: shown },
         parked: waiting.length ? { ...state.parked, [cvId]: waiting } : without(state.parked, cvId),
+      };
+    }),
+
+  shiftList: (cvId, listPath, index, delta) =>
+    set((state) => {
+      const pending = state.byCv[cvId] ?? [];
+      const parked = state.parked[cvId] ?? [];
+      if (pending.length === 0 && parked.length === 0) return state;
+      const shiftedParked = shiftChanges(parked, listPath, index, delta);
+      return {
+        byCv: { ...state.byCv, [cvId]: shiftChanges(pending, listPath, index, delta) },
+        parked: shiftedParked.length ? { ...state.parked, [cvId]: shiftedParked } : without(state.parked, cvId),
       };
     }),
 
