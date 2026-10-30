@@ -12,9 +12,9 @@ const chipOf = (text: string) => screen.getByText(text).closest(".MuiChip-root")
 
 describe("MatchBadge", () => {
   it.each([
-    [59, "59% Weak match", "weak", "MuiChip-colorError"],
-    [60, "60% Moderate match", "moderate", "MuiChip-colorWarning"],
-    [79, "79% Moderate match", "moderate", "MuiChip-colorWarning"],
+    [59, "59% Stretch", "weak", "MuiChip-colorError"],
+    [60, "60% Good match", "moderate", "MuiChip-colorWarning"],
+    [79, "79% Good match", "moderate", "MuiChip-colorWarning"],
     [80, "80% Strong match", "strong", "MuiChip-colorSuccess"],
   ])("score %i shows %s", (score, text, tier, colorClass) => {
     render(<MatchBadge score={score} />);
@@ -31,7 +31,7 @@ describe("MatchBadge", () => {
     expect(screen.getByText("100% Strong match")).toBeInTheDocument();
 
     rerender(<MatchBadge score={-5} />);
-    expect(screen.getByText("0% Weak match")).toBeInTheDocument();
+    expect(screen.getByText("0% Stretch")).toBeInTheDocument();
   });
 });
 

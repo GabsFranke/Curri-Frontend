@@ -113,7 +113,7 @@ describe("JobCard", () => {
     expect(meta()).toHaveTextContent(/^Acme Corp · Berlin, DE$/);
     expect(screen.getByText("$120K - $150K/yr")).toBeInTheDocument();
 
-    expect(screen.queryByText(/% (Strong|Moderate|Weak) match/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/% (Strong match|Good match|Stretch)/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /score breakdown/i })).not.toBeInTheDocument();
     expect(screen.queryByText("New")).not.toBeInTheDocument();
     expect(meta()).not.toHaveTextContent("Viewed");
@@ -172,7 +172,7 @@ describe("JobCard", () => {
 
     // The score is a ring with a plain label, never a red pill.
     expect(screen.getByRole("img", { name: "85% Strong match" })).toBeInTheDocument();
-    expect(screen.queryByText(/Weak match/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/% Stretch/)).not.toBeInTheDocument();
     expect(screen.getByText(match.summary)).toBeInTheDocument();
     // Where the fit insight was: after the divider, with a decorative checklist icon.
     const summary = screen.getByText(match.summary);
@@ -252,7 +252,7 @@ describe("JobCard", () => {
   it("does not render the match area for a null match", () => {
     render(<JobCard job={job} match={null} now={NOW} />);
     expect(screen.queryByText(match.summary)).not.toBeInTheDocument();
-    expect(screen.queryByText(/% (Strong|Moderate|Weak) match/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/% (Strong match|Good match|Stretch)/)).not.toBeInTheDocument();
   });
 
   it("shows no New chip, even when isNew", () => {

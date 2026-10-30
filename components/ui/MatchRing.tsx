@@ -2,12 +2,13 @@
 
 import Box from "@mui/material/Box";
 import { useTheme, type Theme } from "@mui/material/styles";
+import { MATCH_TIER_THRESHOLDS } from "@/lib/jobs/jobUtils";
 
 export type MatchTier = "Strong" | "Good" | "Stretch";
 
-/** Strong from 75, Good from 55, Stretch below. */
+/** The filter's and the backend's tiers: Strong from 80, Good from 60, Stretch below. */
 export const getMatchTier = (score: number): MatchTier =>
-  score >= 75 ? "Strong" : score >= 55 ? "Good" : "Stretch";
+  score >= MATCH_TIER_THRESHOLDS.strong ? "Strong" : score >= MATCH_TIER_THRESHOLDS.moderate ? "Good" : "Stretch";
 
 const TIER_LABEL: Record<MatchTier, string> = {
   Strong: "Strong match",

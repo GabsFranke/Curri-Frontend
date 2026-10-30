@@ -482,7 +482,7 @@ function FiltersBody({
                       />
                     ))
                   ),
-                  `Strong is ${MATCH_TIER_RANGES.strong}, moderate ${MATCH_TIER_RANGES.moderate}, weak ${MATCH_TIER_RANGES.weak}.`
+                  `Strong match is ${MATCH_TIER_RANGES.strong}, good ${MATCH_TIER_RANGES.moderate}, stretch ${MATCH_TIER_RANGES.weak}.`
                 )}
             {field(
               "exclude",

@@ -62,7 +62,7 @@ Use Typography variants (`h3` for a page title, `h6` for a panel title, `body2` 
 | `Inspector`, `InspectorGroup` | The side panel of a workspace: tabs, a scrolling body, collapsible groups with a count; pass `open` and `onToggle` to open groups from outside (a search opening the groups it matches) |
 | `InlineEditable` | Any text the user can change in place |
 | `Suggestion` | A change Curri proposes, shown as a tracked change with Accept and Undo. `block` (default) for paragraphs, lists and facts: the change, then the reason with the buttons under it. `inline` for a short value inside a line (a location, a date): old struck, new marked and small Accept and Undo on the same line, the reason as their description and tooltip |
-| `MatchRing` | A job's match score: Strong match from 75, Good match from 55, Stretch below |
+| `MatchRing` | A job's match score: Strong match from 80, Good match from 60, Stretch below (`MATCH_TIER_THRESHOLDS`: the Jobs match filter and the backend use the same tiers and names) |
 | `RequirementChip` | One job requirement marked met, partial or missing, with an optional note |
 | `StatusDot` | A status in a meta row: Draft, Ready, Finalized, Archived, and the application stages |
 | `EmptyState` | A list or panel with nothing in it: icon, title, one sentence, one action |

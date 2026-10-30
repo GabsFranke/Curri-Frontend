@@ -57,8 +57,8 @@ export const DATE_POSTED_LABELS: Record<DatePosted, string> = {
 
 export const MATCH_TIER_FILTER_LABELS: Record<MatchTierFilter, string> = {
   strong: "Strong match",
-  moderate: "Moderate match",
-  weak: "Weak match",
+  moderate: "Good match",
+  weak: "Stretch",
   unscored: "Not scored",
 };
 
@@ -685,11 +685,6 @@ export function groupFilterChips(chips: readonly FilterChip[]): FilterChipGroup[
 /** Number of active filter values (the "Filters" badge). */
 export function countActiveValues(raw: unknown): number {
   return describeFilters(raw).length;
-}
-
-/** Number of active values of one category. */
-export function countCategoryValues(raw: unknown, category: FilterCategoryId): number {
-  return describeFilters(raw).filter((chip) => chip.category === category).length;
 }
 
 /** Number of active values of one group (its count in the filters panel). */

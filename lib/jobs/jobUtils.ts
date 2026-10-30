@@ -274,7 +274,7 @@ export const CUSTOM_DESCRIPTION_MAX_LENGTH = 12000;
 const CONTROL_CHARACTERS = /[\x00-\x08\x0B-\x1F\x7F-\x9F]/g;
 
 /** Bidi embedding, override and isolate controls (the backend removes them too). */
-const BIDI_CONTROLS = /[‪-‮⁦-⁩]/g;
+const BIDI_CONTROLS = /[\u202A-\u202E\u2066-\u2069]/g;
 
 /**
  * A pasted description as the backend stores it (`cleanCustomDescription`):
@@ -298,7 +298,7 @@ export function cleanPastedDescription(text: string): string {
 export function pastedDescriptionLength(text: string): number {
   const cleaned = cleanPastedDescription(text);
   const pairs = cleaned.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g)?.length ?? 0;
-  const selectors = cleaned.match(/[︎️]/g)?.length ?? 0;
+  const selectors = cleaned.match(/[\uFE0E\uFE0F]/g)?.length ?? 0;
   return cleaned.length - pairs - selectors;
 }
 

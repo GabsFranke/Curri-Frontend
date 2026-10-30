@@ -579,14 +579,27 @@ describe("short and pasted descriptions", () => {
   });
 
   it("removes bidi controls like the backend", () => {
-    expect(cleanPastedDescription("‮Role‬ and ⁦more⁩")).toBe("Role and more");
+    expect(cleanPastedDescription("\u202ERole\u202C and \u2066more\u2069")).toBe("Role and more");
+  });
+
+  it("removes exactly the embedding, override and isolate controls", () => {
+    const bidi = [0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069];
+    for (const code of bidi) expect(cleanPastedDescription(`a${String.fromCharCode(code)}b`)).toBe("ab");
+    // The characters next to the ranges stay (U+2029 is a paragraph separator, U+206A a deprecated format control).
+    for (const code of [0x2029, 0x202f, 0x2065, 0x206a]) {
+      const kept = `a${String.fromCharCode(code)}b`;
+      expect(cleanPastedDescription(kept)).toBe(kept);
+    }
   });
 
   it("counts a pasted description as the backend's validation does: an emoji is one character", () => {
     expect(pastedDescriptionLength("  abc\r\n  ")).toBe(3);
     expect(pastedDescriptionLength("Ship it \u{1F680}")).toBe(9);
-    expect(pastedDescriptionLength("❤️")).toBe(1);
-    expect(pastedDescriptionLength("‮abc‬")).toBe(3);
+    expect(pastedDescriptionLength("\u2764\uFE0F")).toBe(1);
+    expect(pastedDescriptionLength("\u202Eabc\u202C")).toBe(3);
+    // Only U+FE0E and U+FE0F are not counted.
+    expect(pastedDescriptionLength("a\uFE0Eb\uFE0Fc")).toBe(3);
+    expect(pastedDescriptionLength("a\uFE0Db\uFE10c")).toBe(5);
   });
 });
 

@@ -6,7 +6,6 @@ import {
   activeCategories,
   clearCategory,
   countActiveValues,
-  countCategoryValues,
   countGroupValues,
   describeExperience,
   describeRequiredExperience,
@@ -224,7 +223,7 @@ describe("describeFilters", () => {
     [{ datePosted: "2weeks" }, ["Past 2 weeks"]],
     [{ datePosted: "month" }, ["Past month"]],
     [{ datePosted: "any" }, ["Any time"]],
-    [{ matchTiers: ["moderate", "weak"] }, ["Moderate match", "Weak match"]],
+    [{ matchTiers: ["moderate", "weak"] }, ["Good match", "Stretch"]],
   ])("labels %j", (filters, labels) => {
     expect(describeFilters(filters).map((chip) => chip.label)).toEqual(labels);
   });
@@ -254,14 +253,10 @@ describe("describeFilters", () => {
 });
 
 describe("counts and clearing", () => {
-  it("counts active values overall and per category", () => {
+  it("counts active values overall", () => {
     expect(countActiveValues(EVERY_FILTER)).toBe(24);
     expect(countActiveValues({})).toBe(0);
     expect(countActiveValues({ sources: ["fixture"] })).toBe(0);
-    expect(countCategoryValues(EVERY_FILTER, "exclude")).toBe(2);
-    expect(countCategoryValues(EVERY_FILTER, "experience")).toBe(3);
-    expect(countCategoryValues(EVERY_FILTER, "location")).toBe(4);
-    expect(countCategoryValues({ remote: true }, "salary")).toBe(0);
   });
 
   it("counts active values per group of the filters panel", () => {
@@ -303,7 +298,6 @@ describe("counts and clearing", () => {
     const chips = describeFilters({ salaryMin: 2000000, salaryCurrency: "ARS", salaryPeriod: "month", remote: true });
     expect(chips.map((chip) => chip.label.replace(/\u00a0/g, " "))).toEqual(["Remote", "ARS 2M+/month"]);
     expect(chips[1].remove()).toEqual({ remote: true });
-    expect(countCategoryValues({ salaryMin: 2000000, salaryCurrency: "ARS", salaryPeriod: "month" }, "salary")).toBe(1);
     expect(clearCategory({ salaryMin: 1, salaryCurrency: "EUR", salaryPeriod: "month", remote: true }, "salary")).toEqual({
       remote: true,
     });
@@ -527,7 +521,7 @@ describe("groupFilterChips", () => {
       })
     );
     expect(groups.map((group) => [group.name, group.label])).toEqual([
-      ["Match score", "Strong match, Moderate match"],
+      ["Match score", "Strong match, Good match"],
       ["Title not", "Title not: Senior, Lead"],
       ["Seniority", "Entry level, Mid level +1"],
       ["Job type", "Full-time, Contract"],

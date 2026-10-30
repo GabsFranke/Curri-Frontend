@@ -788,8 +788,8 @@ describe("JobFiltersPanel", () => {
     fireEvent.click(tiers.getByRole("button", { name: "Not scored, 25 jobs" }));
     fireEvent.click(tiers.getByRole("button", { name: "Strong match, 5 jobs" }));
     expect(tiers.getByRole("button", { name: "Strong match, 5 jobs" })).toHaveAttribute("aria-pressed", "true");
-    expect(tiers.getByRole("button", { name: "Moderate match, 8 jobs" })).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByText("Strong is 80+, moderate 60-79, weak under 60.")).toBeInTheDocument();
+    expect(tiers.getByRole("button", { name: "Good match, 8 jobs" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("Strong match is 80+, good 60-79, stretch under 60.")).toBeInTheDocument();
 
     fireEvent.click(summaryOf("Role"));
     const seniority = within(screen.getByRole("group", { name: "Seniority" }));
