@@ -59,6 +59,12 @@ beforeEach(() => {
 });
 
 describe("CVTemplatesView", () => {
+  it("links to the New template page from the header", () => {
+    renderGallery();
+
+    expect(screen.getByRole("link", { name: "New template" })).toHaveAttribute("href", "/dashboard/cv-templates/new");
+  });
+
   it("shows every template as a card marked Curri or Yours", () => {
     renderGallery();
 

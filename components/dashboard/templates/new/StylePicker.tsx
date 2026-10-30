@@ -1,0 +1,146 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import { Box, Chip, Typography } from "@mui/material";
+import Toolbar from "@/components/ui/Toolbar";
+import { thinScrollbarSx } from "@/components/jobs/JobsDialog";
+import type { TemplateStyle } from "@/types/style.types";
+
+/** How many of the styles, in the backend's recommendation order, show under Suggested. */
+export const SUGGESTED_COUNT = 8;
+
+export interface StylePickerProps {
+  /** Every style a template can be tagged with. */
+  styles: TemplateStyle[];
+  /** The ids of the chosen styles. */
+  selected: string[];
+  onChange: (styleIds: string[]) => void;
+  disabled?: boolean;
+}
+
+/**
+ * The styles a new template should have: a search, the first few styles
+ * (`sort_order` is the backend's recommendation order) under Suggested, every
+ * style as a toggle chip below, and the chosen ones as removable chips. The
+ * description of the style under the pointer or focus shows in a caption.
+ */
+export default function StylePicker({ styles, selected, onChange, disabled = false }: StylePickerProps) {
+  const [query, setQuery] = useState("");
+  const [activeId, setActiveId] = useState<string | null>(null);
+
+  const sorted = useMemo(() => [...styles].sort((a, b) => a.sort_order - b.sort_order), [styles]);
+  const search = query.trim().toLowerCase();
+  const suggested = search ? [] : sorted.slice(0, SUGGESTED_COUNT);
+  // Every style shows once: below Suggested, the rest; while searching, every match.
+  const shown = useMemo(
+    () =>
+      search
+        ? sorted.filter(
+            (style) => style.name.toLowerCase().includes(search) || style.description?.toLowerCase().includes(search)
+          )
+        : sorted.slice(SUGGESTED_COUNT),
+    [sorted, search]
+  );
+  const chosen = useMemo(
+    () => selected.map((styleId) => sorted.find((style) => style.id === styleId)).filter((style): style is TemplateStyle => style !== undefined),
+    [selected, sorted]
+  );
+  const active = styles.find((style) => style.id === activeId);
+
+  const toggle = (styleId: string) => {
+    onChange(selected.includes(styleId) ? selected.filter((chosenId) => chosenId !== styleId) : [...selected, styleId]);
+  };
+
+  const renderToggle = (style: TemplateStyle) => {
+    const pressed = selected.includes(style.id);
+    return (
+      <Chip
+        key={style.id}
+        label={style.name}
+        size="small"
+        clickable
+        disabled={disabled}
+        aria-pressed={pressed}
+        onClick={() => toggle(style.id)}
+        onMouseEnter={() => setActiveId(style.id)}
+        onMouseLeave={() => setActiveId(null)}
+        onFocus={() => setActiveId(style.id)}
+        onBlur={() => setActiveId(null)}
+        variant="outlined"
+        sx={(theme) => ({
+          borderColor: pressed ? theme.palette.primary.line : "divider",
+          bgcolor: pressed ? theme.palette.primary.soft : "transparent",
+          color: pressed ? "text.primary" : "text.secondary",
+        })}
+      />
+    );
+  };
+
+  return (
+    <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+      <Toolbar
+        search={{
+          value: query,
+          onChange: setQuery,
+          onClear: () => setQuery(""),
+          placeholder: "Search styles",
+          label: "Search styles",
+        }}
+      />
+
+      {chosen.length > 0 && (
+        <Box role="group" aria-label="Chosen styles" sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+          {chosen.map((style) => (
+            <Chip
+              key={style.id}
+              label={style.name}
+              size="small"
+              color="primary"
+              disabled={disabled}
+              onClick={() => toggle(style.id)}
+              onDelete={() => toggle(style.id)}
+              aria-label={`Remove ${style.name}`}
+            />
+          ))}
+        </Box>
+      )}
+
+      {suggested.length > 0 && (
+        <Box>
+          <Typography variant="eyebrow" color="text.secondary" component="h3" sx={{ mb: 0.75 }}>
+            Suggested
+          </Typography>
+          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+            {suggested.map((style) => renderToggle(style))}
+          </Box>
+        </Box>
+      )}
+
+      {(shown.length > 0 || search) && (
+        <Box>
+          <Typography variant="eyebrow" color="text.secondary" component="h3" sx={{ mb: 0.75 }}>
+            {search ? "Results" : "More styles"}
+          </Typography>
+          {shown.length === 0 ? (
+            <Typography variant="body2" color="text.secondary" role="status">
+              No styles match your search.
+            </Typography>
+          ) : (
+            <Box
+              sx={[
+                { display: "flex", flexWrap: "wrap", gap: 0.75, maxHeight: 220, overflowY: "auto", pr: 0.5 },
+                thinScrollbarSx,
+              ]}
+            >
+              {shown.map((style) => renderToggle(style))}
+            </Box>
+          )}
+        </Box>
+      )}
+
+      <Typography variant="caption" color="text.secondary" sx={{ minHeight: "1.5em" }}>
+        {active ? (active.description || active.name) : "Point at or focus a style to read what it means."}
+      </Typography>
+    </Box>
+  );
+}
