@@ -64,6 +64,19 @@ describe("DocumentLayout", () => {
     expect(screen.getByRole("link", { name: /Experience/ })).toHaveTextContent("2");
   });
 
+  it("puts the header and the outline and document grid in one wrapper, so the header ends where the document does", () => {
+    renderUi(
+      <DocumentLayout header={<h1>Profile</h1>} outline={[{ id: "experience", label: "Experience" }]}>
+        <section id="experience">Experience</section>
+      </DocumentLayout>
+    );
+
+    const wrapper = screen.getByRole("heading", { name: "Profile" }).parentElement!;
+    expect(wrapper).toContainElement(screen.getByRole("navigation", { name: "Outline" }));
+    expect(wrapper).toContainElement(screen.getByText("Experience", { selector: "section" }));
+    expect(wrapper).toHaveStyle({ maxWidth: "calc(210px + 28px + 820px)" });
+  });
+
   it("marks the section in view, starting with the first, and the one followed", () => {
     renderUi(
       <DocumentLayout outline={[{ id: "experience", label: "Experience" }, { id: "skills", label: "Skills" }]}>

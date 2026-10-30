@@ -25,6 +25,11 @@ export interface DocumentLayoutProps {
   children: ReactNode;
 }
 
+/** The outline's column, the gap to the document (theme spacing units) and the document's widest, in px. */
+const OUTLINE_WIDTH = 210;
+const COLUMN_GAP = 3.5;
+const DOCUMENT_WIDTH = 820;
+
 /** A scroll has ended once no scroll event comes for this long (or none starts), for browsers without `scrollend`. */
 const QUIET_MS = 150;
 /** How long a scroll to a followed section may take, at most, before it counts as ended. */
@@ -131,6 +136,8 @@ function useCurrentSection(ids: string[]) {
  * section and focuses it, the link stays marked while the page scrolls there,
  * and the section's heading row lights briefly once the scroll ends. Below 1000px of container width the
  * outline becomes a select above the document, which takes the full width.
+ * The header is as wide as the outline, the gap and the document together
+ * (as the document alone below 1000px), so its right edge is the document's.
  */
 export default function DocumentLayout({ header, outline, children }: DocumentLayoutProps) {
   const [current, hold] = useCurrentSection(outline.map((item) => item.id));
@@ -189,103 +196,115 @@ export default function DocumentLayout({ header, outline, children }: DocumentLa
 
   return (
     <Page>
-      {header}
       <Box sx={{ containerType: "inline-size" }}>
+        {/* One wrapper around the header and the grid, as wide as the outline, the gap and the document, so the header's
+            right edge is the document's. It is not the container itself: a container cannot query its own width. */}
         <Box
           sx={(theme) => ({
-            display: "grid",
-            gridTemplateColumns: "210px minmax(0, 1fr)",
-            gap: 3.5,
-            alignItems: "start",
-            [theme.containerQueries.down(1000)]: { gridTemplateColumns: "minmax(0, 1fr)", gap: 2 },
+            display: "flex",
+            flexDirection: "column",
+            gap: 2.5,
+            maxWidth: `calc(${OUTLINE_WIDTH}px + ${theme.spacing(COLUMN_GAP)} + ${DOCUMENT_WIDTH}px)`,
+            [theme.containerQueries.down(1000)]: { maxWidth: DOCUMENT_WIDTH },
           })}
         >
-          <Box
-            component="nav"
-            aria-label="Outline"
-            sx={(theme) => ({
-              position: "sticky",
-              top: 0,
-              display: "flex",
-              flexDirection: "column",
-              gap: 0.25,
-              pt: 0.5,
-              [theme.containerQueries.down(1000)]: { display: "none" },
-            })}
-          >
-            {outline.map((item) => (
-              <Box
-                component="a"
-                key={item.id}
-                href={`#${item.id}`}
-                aria-current={item.id === current ? "location" : undefined}
-                onClick={(event: MouseEvent<HTMLAnchorElement>) => follow(event, item.id)}
-                sx={(theme) => ({
-                  display: "flex",
-                  justifyContent: "space-between",
-                  gap: 1,
-                  px: 1.25,
-                  py: 0.875,
-                  borderRadius: `${theme.tokens.radius.sm + 2}px`,
-                  textDecoration: "none",
-                  typography: "body2",
-                  color: "text.secondary",
-                  "&:hover": { bgcolor: "background.alternate", color: "text.primary" },
-                  "&[aria-current]": { bgcolor: "background.alternate", color: "text.primary" },
-                  "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
-                })}
-              >
-                {item.label}
-                {item.count !== undefined && (
-                  <Box component="span" sx={(theme) => ({ typography: "caption", fontFamily: theme.tokens.font.mono })}>
-                    {item.count}
-                  </Box>
-                )}
-              </Box>
-            ))}
-          </Box>
+          {header}
           <Box
             sx={(theme) => ({
-              display: "none",
-              [theme.containerQueries.down(1000)]: { display: "block" },
+              display: "grid",
+              gridTemplateColumns: `${OUTLINE_WIDTH}px minmax(0, 1fr)`,
+              gap: COLUMN_GAP,
+              alignItems: "start",
+              [theme.containerQueries.down(1000)]: { gridTemplateColumns: "minmax(0, 1fr)", gap: 2 },
             })}
           >
-            <NativeSelect
-              value={current ?? ""}
-              onChange={(event) => go(event.target.value)}
-              inputProps={{ "aria-label": "Outline" }}
-              sx={{ typography: "body2", minWidth: 200, maxWidth: "100%" }}
+            <Box
+              component="nav"
+              aria-label="Outline"
+              sx={(theme) => ({
+                position: "sticky",
+                top: 0,
+                display: "flex",
+                flexDirection: "column",
+                gap: 0.25,
+                pt: 0.5,
+                [theme.containerQueries.down(1000)]: { display: "none" },
+              })}
             >
               {outline.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.count !== undefined ? `${item.label} (${item.count})` : item.label}
-                </option>
+                <Box
+                  component="a"
+                  key={item.id}
+                  href={`#${item.id}`}
+                  aria-current={item.id === current ? "location" : undefined}
+                  onClick={(event: MouseEvent<HTMLAnchorElement>) => follow(event, item.id)}
+                  sx={(theme) => ({
+                    display: "flex",
+                    justifyContent: "space-between",
+                    gap: 1,
+                    px: 1.25,
+                    py: 0.875,
+                    borderRadius: `${theme.tokens.radius.sm + 2}px`,
+                    textDecoration: "none",
+                    typography: "body2",
+                    color: "text.secondary",
+                    "&:hover": { bgcolor: "background.alternate", color: "text.primary" },
+                    "&[aria-current]": { bgcolor: "background.alternate", color: "text.primary" },
+                    "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
+                  })}
+                >
+                  {item.label}
+                  {item.count !== undefined && (
+                    <Box component="span" sx={(theme) => ({ typography: "caption", fontFamily: theme.tokens.font.mono })}>
+                      {item.count}
+                    </Box>
+                  )}
+                </Box>
               ))}
-            </NativeSelect>
-          </Box>
-          <Box
-            sx={(theme) => ({
-              display: "flex",
-              flexDirection: "column",
-              gap: 2.75,
-              minWidth: 0,
-              maxWidth: 820,
-              "--document-flash-fill": theme.palette.primary.soft,
-              "--document-flash-bar": theme.palette.primary.main,
-              // A section focused by the outline shows it by its lit heading, not a ring around the whole section.
-              "& > [tabindex='-1']:focus": { outline: "none" },
-              "& [data-flash] [data-section-heading]": {
-                animation: `${flash} ${FLASH_MS}ms ${theme.tokens.motion.easing}`,
-                // Without motion the heading row is lit for the same time, with no fade.
-                "@media (prefers-reduced-motion: reduce)": {
-                  animation: "none",
-                  backgroundColor: "var(--document-flash-fill)",
-                  boxShadow: FLASH_SHADOW,
+            </Box>
+            <Box
+              sx={(theme) => ({
+                display: "none",
+                [theme.containerQueries.down(1000)]: { display: "block" },
+              })}
+            >
+              <NativeSelect
+                value={current ?? ""}
+                onChange={(event) => go(event.target.value)}
+                inputProps={{ "aria-label": "Outline" }}
+                sx={{ typography: "body2", minWidth: 200, maxWidth: "100%" }}
+              >
+                {outline.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.count !== undefined ? `${item.label} (${item.count})` : item.label}
+                  </option>
+                ))}
+              </NativeSelect>
+            </Box>
+            <Box
+              sx={(theme) => ({
+                display: "flex",
+                flexDirection: "column",
+                gap: 2.75,
+                minWidth: 0,
+                maxWidth: DOCUMENT_WIDTH,
+                "--document-flash-fill": theme.palette.primary.soft,
+                "--document-flash-bar": theme.palette.primary.main,
+                // A section focused by the outline shows it by its lit heading, not a ring around the whole section.
+                "& > [tabindex='-1']:focus": { outline: "none" },
+                "& [data-flash] [data-section-heading]": {
+                  animation: `${flash} ${FLASH_MS}ms ${theme.tokens.motion.easing}`,
+                  // Without motion the heading row is lit for the same time, with no fade.
+                  "@media (prefers-reduced-motion: reduce)": {
+                    animation: "none",
+                    backgroundColor: "var(--document-flash-fill)",
+                    boxShadow: FLASH_SHADOW,
+                  },
                 },
-              },
-            })}
-          >
-            {children}
+              })}
+            >
+              {children}
+            </Box>
           </Box>
         </Box>
       </Box>
