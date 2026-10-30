@@ -48,7 +48,7 @@ describe("ChatPanelHeader", () => {
   it("is one row: the mark, the title, the live dot, New chat, History and Close", () => {
     renderHeader();
 
-    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Chat");
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Curri$/);
     expect(screen.getByRole("status")).toHaveTextContent("Live");
     fireEvent.click(screen.getByRole("button", { name: "New chat" }));
     fireEvent.click(screen.getByRole("button", { name: "Chat history" }));

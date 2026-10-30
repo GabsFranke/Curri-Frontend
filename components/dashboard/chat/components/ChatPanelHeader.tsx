@@ -27,7 +27,7 @@ import { isRunning, liveStateOf, type LiveState } from "../sessionStatus";
 /** The header's height, the same as the top bar's. */
 export const CHAT_HEADER_HEIGHT = 56;
 
-/** What the chat is about: the CV (its name before " - ", as in "Stripe - Frontend Engineer") or template the page edits, else "Chat". */
+/** What the chat is about: the CV (its name before " - ", as in "Stripe - Frontend Engineer") or template the page edits, else "Curri": the top bar button names the thing (Chat), the panel names who you talk to. */
 function useChatTitle(): { name: string; kind: string | null } {
   const route = getShellRoute(usePathname() ?? "");
   const cvId = route.isWorkspace && route.section === "cvs" ? route.entityId : null;
@@ -39,7 +39,7 @@ function useChatTitle(): { name: string; kind: string | null } {
     if (cv) return { name: cv.cv_name?.split(" - ")[0] || "Untitled CV", kind: "CV" };
   }
   if (templateId && template) return { name: template.name, kind: "template" };
-  return { name: "Chat", kind: null };
+  return { name: "Curri", kind: null };
 }
 
 const LIVE_LABELS: Record<LiveState, string> = {
