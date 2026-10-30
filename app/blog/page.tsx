@@ -4,7 +4,7 @@ import Box from "@mui/material/Box";
 import ArticleOutlinedIcon from "@mui/icons-material/ArticleOutlined";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
 import type { BlogPostList } from "@/types/blog.types";
-import { EmptyState } from "@/components/jobs";
+import EmptyState from "@/components/ui/EmptyState";
 import { DisplayTitle, Lede, NARROW, PublicContainer } from "@/components/public";
 import BlogPostCard from "@/components/blog/BlogPostCard";
 import BlogPagination from "@/components/blog/BlogPagination";
@@ -123,13 +123,13 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
         <EmptyState
           icon={<ErrorOutlineIcon />}
           title="The blog could not be loaded"
-          message="Something went wrong on our side. Please try again in a few minutes."
+          description="Something went wrong on our side. Please try again in a few minutes."
         />
       ) : data.items.length === 0 ? (
         <EmptyState
           icon={<ArticleOutlinedIcon />}
           title="No posts yet"
-          message="Guides and career advice are on their way. In the meantime, see what Curri can do."
+          description="Guides and career advice are on their way. In the meantime, see what Curri can do."
           action={{ label: "Explore features", href: "/features" }}
         />
       ) : (

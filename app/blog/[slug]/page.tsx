@@ -104,7 +104,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
         sx={{
           py: { xs: 3, md: 5 },
           display: { md: "flex" },
-          justifyContent: "center",
+          justifyContent: "flex-start",
           alignItems: "flex-start",
           gap: 6,
         }}
@@ -120,7 +120,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
             />
             {cover && (
               // The img keeps its width and height attributes (a Box would turn them into CSS).
-              <Box sx={{ mt: 3, "& img": { display: "block", width: "100%", height: "auto", borderRadius: 2 } }}>
+              <Box sx={{ mt: 3, "& img": { display: "block", width: "100%", height: "auto" } }}>
                 <ZoomableImage
                   src={cover.url}
                   alt={cover.alt}

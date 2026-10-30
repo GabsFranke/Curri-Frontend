@@ -1,5 +1,7 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { render as rtlRender, screen } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import { notFound } from "next/navigation";
 import type { JobListing } from "@/types/jobs.types";
 import { PublicJobsRequestError, fetchPublicJob } from "@/lib/jobs/publicJobsServer";
@@ -55,6 +57,9 @@ const himalayasJob: JobListing = {
 const props = (jobId: string, source = "jsearch") => ({
   params: Promise.resolve({ source, jobId }),
 });
+
+const theme = createAppTheme("dark");
+const render = (ui: React.ReactElement) => rtlRender(<ThemeProvider theme={theme}>{ui}</ThemeProvider>);
 
 describe("job detail generateMetadata", () => {
   it.each([
