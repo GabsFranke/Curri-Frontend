@@ -2,6 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, Box, Button, CircularProgress } from "@mui/material";
+import { keyframes } from "@mui/material/styles";
+import type { Theme } from "@mui/material/styles";
 import BookmarkBorderIcon from "@mui/icons-material/BookmarkBorder";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
@@ -17,6 +19,7 @@ import {
 } from "@/components/jobs";
 import Toast from "@/components/common/Toast";
 import { useSnackbar } from "@/hooks/useSnackbar";
+import { REDUCED_MOTION } from "@/lib/motion";
 import {
   JOB_NOT_FOUND_MESSAGE,
   SHORT_DESCRIPTION_NOT_SCORED_NOTE,
@@ -34,6 +37,16 @@ import JobFilterBar from "./JobFilterBar";
 import type { FiltersReveal, JobFiltersProps } from "./JobFiltersPanel";
 import StackBatchLoader from "./StackBatchLoader";
 import StatusViewTabs, { statusViewTabId } from "./StatusViewTabs";
+
+/** A notice that takes the place of the cards rises in as they fade out. */
+const emptyStateIn = keyframes`
+  from { opacity: 0; transform: translateY(6px); }
+`;
+
+const emptyStateSx = (theme: Theme) => ({
+  animation: `${emptyStateIn} ${theme.tokens.motion.slow}ms ${theme.tokens.motion.easing}`,
+  [REDUCED_MOTION]: { animation: "none" },
+});
 
 /** Id of the job list, controlled by the status view tabs. */
 const FEED_LIST_ID = "jobs-feed-list";
@@ -271,8 +284,8 @@ export default function JobsResults({
   };
 
   const renderFeed = () => {
-    if (searching && state.view === "all") return <EmptyState {...emptyAll} />;
-    if (feed.error && !feed.data) {
+    const searchingAll = searching && state.view === "all";
+    if (!searchingAll && feed.error && !feed.data) {
       return (
         <Alert
           severity="error"
@@ -296,27 +309,25 @@ export default function JobsResults({
         Try again
       </Button>
     ) : undefined;
-    if (feed.data && items.length === 0) {
-      // An empty state would say why this list is empty, which the failed request could not tell:
-      // the reason takes its place (inline, it is all there is to see).
-      return feed.error ? (
-        <Alert severity="warning" action={retry} sx={{ mb: 2 }}>
-          {describeError(feed.error, "Could not load this list.")}
-        </Alert>
-      ) : (
-        <EmptyState {...renderEmptyFeed()} />
-      );
-    }
+    // No cards to show: the grid stays mounted, empty, so the cards that were here fade out, and a notice follows it.
+    const empty = searchingAll || (Boolean(feed.data) && items.length === 0);
     return (
       <>
-        {feed.error && !feedErrorDismissed && (
+        {!empty && feed.error && !feedErrorDismissed && (
           // Over the earlier results: a toast, so the list keeps its place.
           <Toast severity="warning" action={retry} onClose={() => setFeedErrorDismissed(true)}>
             {`${describeError(feed.error, "Could not update the list.")} Showing earlier results.`}
           </Toast>
         )}
-        <JobCardGrid loading={feed.isLoading && !feed.data} aria-label="Your jobs">
-          {stacks
+        <JobCardGrid
+          loading={!empty && feed.isLoading && !feed.data}
+          // The earlier search's cards while the new list is on its way.
+          stale={Boolean(feed.data) && !feed.dataIsCurrent && feed.isValidating}
+          aria-label="Your jobs"
+        >
+          {empty
+            ? null
+            : stacks
             ? stacks.map((stack) => {
                 const item = stack.items[stack.index];
                 return (
@@ -340,6 +351,18 @@ export default function JobsResults({
               })
             : items.map((item) => renderCard(item, undefined, item.postingId))}
         </JobCardGrid>
+        {empty &&
+          (searchingAll ? (
+            <EmptyState {...emptyAll} sx={emptyStateSx} />
+          ) : feed.error ? (
+            // An empty state would say why this list is empty, which the failed request could not tell:
+            // the reason takes its place (inline, it is all there is to see).
+            <Alert severity="warning" action={retry} sx={{ mb: 2 }}>
+              {describeError(feed.error, "Could not load this list.")}
+            </Alert>
+          ) : (
+            <EmptyState {...renderEmptyFeed()} sx={emptyStateSx} />
+          ))}
       </>
     );
   };

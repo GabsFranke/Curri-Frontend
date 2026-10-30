@@ -275,4 +275,32 @@ describe("JobsResults with a stub data context", () => {
       expect(data.getFeed).toHaveBeenCalledWith(expect.objectContaining({ ...withSearch({}), stackKey: "acme" }))
     );
   });
+
+  it("fades the last cards out where they were when a filter leaves no jobs, then shows the empty state", async () => {
+    // A fading card never finishes here: the ghost stays to be looked at.
+    const animate = jest.fn(() => ({ finished: new Promise<void>(() => undefined), cancel: jest.fn() }));
+    Object.defineProperty(Element.prototype, "animate", { configurable: true, writable: true, value: animate });
+    try {
+      const data = stubData();
+      data.getFeed.mockImplementation(async (query: FeedQuery) =>
+        query.datePosted === "week" ? { ...BOARD_FEED, items: [], total: 0, stacks: [], stackTotal: 0 } : BOARD_FEED
+      );
+      renderBoard(data);
+      await screen.findByRole("link", { name: "Engineer 1" });
+
+      fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+      const panel = await screen.findByRole("region", { name: "Filters" });
+      fireEvent.click(within(panel).getByRole("radio", { name: "Past week" }));
+
+      expect(await screen.findByRole("heading", { name: "No jobs match these filters" })).toBeInTheDocument();
+      // The card that was there is a ghost: still on screen, out of the accessibility tree.
+      const ghost = screen.getByText("Engineer 1").closest("[aria-hidden='true']") as HTMLElement;
+      expect(ghost).toHaveAttribute("inert");
+      expect(screen.queryByRole("link", { name: "Engineer 1" })).not.toBeInTheDocument();
+      // The empty grid is not an empty list to announce.
+      expect(screen.queryByRole("list", { name: "Your jobs" })).not.toBeInTheDocument();
+    } finally {
+      delete (Element.prototype as Partial<Element>).animate;
+    }
+  });
 });

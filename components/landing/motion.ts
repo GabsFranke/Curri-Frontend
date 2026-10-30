@@ -1,28 +1,9 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
 import { keyframes } from "@mui/material/styles";
 
-/** The media query of visitors who ask for less motion. */
-export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
-
-/** The same query as an sx media key. */
-export const REDUCED_MOTION = `@media ${REDUCED_MOTION_QUERY}`;
-
-function subscribeReducedMotion(onChange: () => void): () => void {
-  if (typeof window.matchMedia !== "function") return () => {};
-  const query = window.matchMedia(REDUCED_MOTION_QUERY);
-  query.addEventListener?.("change", onChange);
-  return () => query.removeEventListener?.("change", onChange);
-}
-
-const readReducedMotion = () =>
-  typeof window.matchMedia === "function" && window.matchMedia(REDUCED_MOTION_QUERY).matches;
-
-/** True when the visitor asks for reduced motion; false on the server and where `matchMedia` is missing. */
-export function usePrefersReducedMotion(): boolean {
-  return useSyncExternalStore(subscribeReducedMotion, readReducedMotion, () => false);
-}
+// Shared with the dashboard, which must not depend on the landing page; kept here for the landing's imports.
+export { REDUCED_MOTION, REDUCED_MOTION_QUERY, animate, usePrefersReducedMotion } from "@/lib/motion";
 
 /**
  * Calls `onChange` when `element` comes into view or leaves it, or crosses
@@ -134,13 +115,4 @@ export function createLoop(isActive: () => boolean): Loop {
       animations.clear();
     },
   };
-}
-
-/** `element.animate`, or null where the Web Animations API is missing (jsdom). */
-export function animate(
-  element: Element,
-  keyframes: Keyframe[],
-  options: KeyframeAnimationOptions
-): Animation | null {
-  return typeof element.animate === "function" ? element.animate(keyframes, options) : null;
 }
