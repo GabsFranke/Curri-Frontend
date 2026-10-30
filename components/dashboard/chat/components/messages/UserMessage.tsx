@@ -156,7 +156,7 @@ const UserMessage: React.FC<UserMessageProps> = ({
                   sx={{
                     maxWidth: "100%",
                     maxHeight: 300,
-                    borderRadius: 2,
+                    borderRadius: `${theme.tokens.radius.md}px`,
                     cursor: "pointer",
                     transition: "opacity 0.2s",
                     "&:hover": {
@@ -225,7 +225,7 @@ const UserMessage: React.FC<UserMessageProps> = ({
                   justifyContent: "center",
                   minHeight: 100,
                   backgroundColor: theme.palette.action.hover,
-                  borderRadius: 2,
+                  borderRadius: `${theme.tokens.radius.md}px`,
                 }}
               >
                 <CircularProgress size={24} />

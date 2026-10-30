@@ -1,5 +1,7 @@
 import React from "react";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import useSWR, { SWRConfig } from "swr";
 import type { FeedItem, JobListing, JobState } from "@/types/jobs.types";
 import ApplyPanel, { APPLIED_NOTICE_MS, type ApplyPanelProps } from "../components/ApplyPanel";
@@ -8,6 +10,14 @@ import { createApplication, updateApplication } from "@/lib/api/applications";
 import { fetcherCvs } from "@/lib/swrFetchers";
 import { APPLICATIONS_KEY } from "@/hooks/useApplications";
 import { SAVED_JOBS_KEY } from "@/hooks/useSavedJobs";
+
+/** The app theme (its tokens) around every render, as in the app. */
+const appTheme = createAppTheme();
+const ThemeWrapper = ({ children }: { children: React.ReactNode }) => (
+  <ThemeProvider theme={appTheme}>{children}</ThemeProvider>
+);
+const render = (ui: React.ReactElement, options?: Parameters<typeof rtlRender>[1]) =>
+  rtlRender(ui, { wrapper: ThemeWrapper, ...options });
 
 const mockPush = jest.fn();
 jest.mock("next/navigation", () => ({

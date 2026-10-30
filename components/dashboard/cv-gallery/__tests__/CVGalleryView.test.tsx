@@ -268,7 +268,7 @@ describe("CVGalleryView", () => {
       expect(mockApi.deleteCv).not.toHaveBeenCalled();
     });
 
-    it("in the tags dialog", async () => {
+    it("in the tags panel", async () => {
       await selectOne();
       fireEvent.click(within(bulkBar() as HTMLElement).getByRole("button", { name: "Tags" }));
       const dialog = await screen.findByRole("dialog", { name: "Tags for 1 CV" });
@@ -282,6 +282,76 @@ describe("CVGalleryView", () => {
       fireEvent.keyDown(dialog, { key: "Escape" });
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
       expect(selectedCount()).toBe("1 selected");
+      expect(mockApi.bulkCvAction).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("the tags panel", () => {
+    // `hidden`: the open panel hides the rest of the page from the accessibility tree.
+    const tagsButton = () =>
+      within(screen.getByRole("toolbar", { name: "Selected CVs", hidden: true })).getByRole("button", {
+        name: "Tags",
+        hidden: true,
+      });
+    const openTags = async () => {
+      await renderGallery([
+        cv("t1", "Tagged one", { tags: ["remote", "react"] }),
+        cv("t2", "Tagged two", { tags: ["remote"] }),
+        cv("t3", "Untagged"),
+      ]);
+      fireEvent.click(screen.getByRole("checkbox", { name: "Select Tagged one" }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "Select Tagged two" }));
+      // A click focuses the button in a browser; the panel gives focus back to it.
+      act(() => tagsButton().focus());
+      fireEvent.click(tagsButton());
+      return screen.findByRole("dialog", { name: "Tags for 2 CVs" });
+    };
+
+    it("hangs from the Tags button, takes focus on open and gives it back on Escape", async () => {
+      const panel = await openTags();
+
+      expect(within(panel).getByRole("combobox", { name: "Tags to add" })).toHaveFocus();
+
+      fireEvent.keyDown(panel, { key: "Escape" });
+      await waitFor(() => expect(panel).not.toBeInTheDocument());
+      expect(tagsButton()).toHaveFocus();
+      expect(mockApi.bulkCvAction).not.toHaveBeenCalled();
+    });
+
+    it("adds the typed tag to the selected CVs and closes", async () => {
+      const panel = await openTags();
+      const input = within(panel).getByRole("combobox", { name: "Tags to add" });
+
+      expect(within(panel).getByRole("button", { name: "Add" })).toBeDisabled();
+      fireEvent.change(input, { target: { value: " urgent " } });
+      await act(async () => {
+        fireEvent.click(within(panel).getByRole("button", { name: "Add" }));
+      });
+
+      expect(mockApi.bulkCvAction).toHaveBeenCalledWith("add_tags", ["t1", "t2"], ["urgent"]);
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    });
+
+    it("offers only the tags on the selection to remove", async () => {
+      const panel = await openTags();
+
+      fireEvent.click(within(panel).getByRole("button", { name: "Remove tags" }));
+      fireEvent.mouseDown(within(panel).getByRole("combobox", { name: "Tags to remove" }));
+      const options = within(await screen.findByRole("listbox")).getAllByRole("option");
+      expect(options.map((option) => option.textContent)).toEqual(["react", "remote"]);
+
+      fireEvent.click(options[1]);
+      await act(async () => {
+        fireEvent.click(within(panel).getByRole("button", { name: "Remove" }));
+      });
+      expect(mockApi.bulkCvAction).toHaveBeenCalledWith("remove_tags", ["t1", "t2"], ["remote"]);
+    });
+
+    it("closes with Cancel without a request", async () => {
+      const panel = await openTags();
+
+      fireEvent.click(within(panel).getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
       expect(mockApi.bulkCvAction).not.toHaveBeenCalled();
     });
   });

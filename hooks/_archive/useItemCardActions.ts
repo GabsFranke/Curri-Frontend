@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { ActionButton } from "../components/dashboard/profile/shared/ActionButtonGroup";
+import type { ActionButton } from "../../components/dashboard/profile/shared/_archive/ActionButtonGroup";
 import { useRecentlyUpdated } from "@/hooks/useRecentlyUpdated";
 
 // Icons

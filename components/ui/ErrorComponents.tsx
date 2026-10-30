@@ -17,8 +17,7 @@ import {
   Warning as WarningIcon,
   Info as InfoIcon,
 } from "@mui/icons-material";
-import { useTheme } from "@mui/material/styles";
-import { stylePatterns, responsive } from "@/styles/themeUtils";
+import { responsive } from "@/styles/themeUtils";
 
 /**
  * Reusable error handling components for consistent error states across the application
@@ -47,7 +46,6 @@ export const ErrorMessage: React.FC<ErrorComponentProps> = ({
   showRetry = true,
   children,
 }) => {
-  const theme = useTheme();
   const errorMessage =
     message ||
     (error instanceof Error ? error.message : String(error)) ||
@@ -81,9 +79,6 @@ export const ErrorMessage: React.FC<ErrorComponentProps> = ({
           startIcon={<RefreshIcon />}
           onClick={onRetry}
           size="small"
-          sx={{
-            ...stylePatterns.card(theme),
-          }}
         >
           Try Again
         </Button>
@@ -94,7 +89,7 @@ export const ErrorMessage: React.FC<ErrorComponentProps> = ({
 
   if (variant === "card") {
     return (
-      <Card sx={{ ...stylePatterns.card(theme) }}>
+      <Card variant="outlined" sx={(theme) => ({ borderRadius: `${theme.tokens.radius.lg}px` })}>
         <CardContent>{content}</CardContent>
       </Card>
     );
@@ -169,8 +164,6 @@ export const SessionErrorMessage: React.FC<{
   onRetry?: () => void;
   onCreateNew?: () => void;
 }> = ({ error, onRetry, onCreateNew }) => {
-  const theme = useTheme();
-
   return (
     <ErrorMessage
       error={error}
@@ -183,10 +176,7 @@ export const SessionErrorMessage: React.FC<{
           variant="contained"
           onClick={onCreateNew}
           size="small"
-          sx={{
-            mt: 1,
-            ...stylePatterns.card(theme),
-          }}
+          sx={{ mt: 1 }}
         >
           Create New Session
         </Button>
@@ -201,8 +191,6 @@ export const CvErrorMessage: React.FC<{
   onRetry?: () => void;
   onGoBack?: () => void;
 }> = ({ error, onRetry, onGoBack }) => {
-  const theme = useTheme();
-
   return (
     <ErrorMessage
       error={error}
@@ -215,10 +203,7 @@ export const CvErrorMessage: React.FC<{
           variant="outlined"
           onClick={onGoBack}
           size="small"
-          sx={{
-            mt: 1,
-            ...stylePatterns.card(theme),
-          }}
+          sx={{ mt: 1 }}
         >
           Go Back
         </Button>
@@ -243,8 +228,6 @@ export const NetworkErrorMessage: React.FC<{
 export const PermissionErrorMessage: React.FC<{
   onLogin?: () => void;
 }> = ({ onLogin }) => {
-  const theme = useTheme();
-
   return (
     <ErrorMessage
       title="Access Denied"
@@ -257,10 +240,7 @@ export const PermissionErrorMessage: React.FC<{
           variant="contained"
           onClick={onLogin}
           size="small"
-          sx={{
-            mt: 1,
-            ...stylePatterns.card(theme),
-          }}
+          sx={{ mt: 1 }}
         >
           Sign In
         </Button>
@@ -274,8 +254,6 @@ export const NotFoundErrorMessage: React.FC<{
   resource?: string;
   onGoHome?: () => void;
 }> = ({ resource = "resource", onGoHome }) => {
-  const theme = useTheme();
-
   return (
     <ErrorMessage
       title="Not Found"
@@ -288,10 +266,7 @@ export const NotFoundErrorMessage: React.FC<{
           variant="contained"
           onClick={onGoHome}
           size="small"
-          sx={{
-            mt: 1,
-            ...stylePatterns.card(theme),
-          }}
+          sx={{ mt: 1 }}
         >
           Go Home
         </Button>
@@ -305,8 +280,6 @@ export const ErrorBoundaryFallback: React.FC<{
   error: Error;
   resetError: () => void;
 }> = ({ error, resetError }) => {
-  const theme = useTheme();
-
   return (
     <Box
       sx={{
@@ -317,7 +290,7 @@ export const ErrorBoundaryFallback: React.FC<{
         p: responsive.padding,
       }}
     >
-      <Card sx={{ maxWidth: 500, ...stylePatterns.card(theme) }}>
+      <Card variant="outlined" sx={(theme) => ({ maxWidth: 500, borderRadius: `${theme.tokens.radius.lg}px` })}>
         <CardContent>
           <Stack spacing={2} alignItems="center" textAlign="center">
             <ErrorIcon color="error" fontSize="large" />
@@ -340,18 +313,12 @@ export const ErrorBoundaryFallback: React.FC<{
                 variant="contained"
                 onClick={resetError}
                 startIcon={<RefreshIcon />}
-                sx={{
-                  ...stylePatterns.card(theme),
-                }}
               >
                 Try Again
               </Button>
               <Button
                 variant="outlined"
                 onClick={() => window.location.reload()}
-                sx={{
-                  ...stylePatterns.card(theme),
-                }}
               >
                 Refresh Page
               </Button>

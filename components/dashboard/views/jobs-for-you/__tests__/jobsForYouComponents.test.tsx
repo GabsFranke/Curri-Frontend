@@ -1,5 +1,5 @@
 import React from "react";
-import { act, cleanup, fireEvent, render, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import type {
@@ -35,6 +35,14 @@ import SavedSearchesTab from "../components/SavedSearchesTab";
 import ScoreMatchesButton from "../components/ScoreMatchesButton";
 import StatusViewTabs, { statusViewTabId } from "../components/StatusViewTabs";
 import type { AddQueryResult } from "../hooks/useSearchDraft";
+
+/** The app theme (its tokens) around every render, as in the app: toasts and cards read the tokens. */
+const appTheme = createAppTheme();
+const ThemeWrapper = ({ children }: { children: React.ReactNode }) => (
+  <ThemeProvider theme={appTheme}>{children}</ThemeProvider>
+);
+const render = (ui: React.ReactElement, options?: Parameters<typeof rtlRender>[1]) =>
+  rtlRender(ui, { wrapper: ThemeWrapper, ...options });
 
 const mockShowSnackbar = jest.fn();
 jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: mockShowSnackbar }) }));
@@ -188,10 +196,11 @@ describe("JobSearchBar", () => {
 
   it("colours the AI sparkle as the app's AI actions while it can be pressed, and not while it cannot", () => {
     const { props, rerender } = renderBar();
-    // The test theme's primary colour (MUI's default).
-    expect(sparkle().querySelector("svg")).toHaveStyle({ color: "#1976d2" });
+    // The app theme's primary colour.
+    const primary = appTheme.palette.primary.main;
+    expect(sparkle().querySelector("svg")).toHaveStyle({ color: primary });
     rerender(<JobSearchBar {...props} disabled />);
-    expect(sparkle().querySelector("svg")).not.toHaveStyle({ color: "#1976d2" });
+    expect(sparkle().querySelector("svg")).not.toHaveStyle({ color: primary });
   });
 
   it("holds the AI sparkle, then the auto-score toggle, inside the input box after Location; then the describe face; then Add and Search", () => {

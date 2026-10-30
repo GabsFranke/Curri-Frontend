@@ -23,7 +23,7 @@ import CVGalleryToolbar from "./CVGalleryToolbar";
 import CVGalleryGroup, { CV_CARD_MIN_WIDTH, CV_GRID_SX } from "./CVGalleryGroup";
 import CVGalleryCard, { CVGalleryCardActions } from "./CVGalleryCard";
 import CVBulkActionBar, { galleryBottomPadding } from "./CVBulkActionBar";
-import CVTagsDialog, { TagsMode } from "./CVTagsDialog";
+import CVTagsPopover, { TagsMode } from "./CVTagsPopover";
 
 /** The gallery's search also matches the job title and company (the panel: the name only). */
 const GALLERY_SEARCH_FIELDS: readonly CVSearchField[] = ["cv_name", "job_title", "company_name"];
@@ -54,7 +54,8 @@ const CVGalleryView: React.FC = () => {
   const { duplicateCv, archiveCv, deleteCv, toggleFavorite, downloadCv } = useCvActions();
   const { availableTags } = useCVTags(cvs);
 
-  const [tagsDialogOpen, setTagsDialogOpen] = useState(false);
+  // The Tags button the tags panel hangs from, while the panel is open.
+  const [tagsAnchor, setTagsAnchor] = useState<HTMLElement | null>(null);
 
   const { filteredAndSortedCvs } = useCVFiltering({
     cvs,
@@ -111,7 +112,7 @@ const CVGalleryView: React.FC = () => {
   const { run: runBulk, running } = useBulkCvActions({ onSucceeded: deselect });
 
   // A finished action can take the focused control with it (the bar once
-  // nothing is selected, the bar's delete confirm, the tags dialog, a tile):
+  // nothing is selected, the bar's delete confirm, the tags panel, a tile):
   // the focus then comes back here instead of falling to the page.
   const containerRef = useRef<HTMLDivElement>(null);
   const [refocusPending, setRefocusPending] = useState(false);
@@ -121,11 +122,11 @@ const CVGalleryView: React.FC = () => {
     return result;
   };
   useEffect(() => {
-    if (!refocusPending || tagsDialogOpen) return;
+    if (!refocusPending || tagsAnchor) return;
     setRefocusPending(false);
     const container = containerRef.current;
     if (container && !container.contains(document.activeElement)) container.focus();
-  }, [refocusPending, tagsDialogOpen]);
+  }, [refocusPending, tagsAnchor]);
 
   const selectedCvs = useMemo(
     () => (cvs ?? []).filter((cv) => selectedIds.has(cv.id)),
@@ -168,14 +169,14 @@ const CVGalleryView: React.FC = () => {
 
   const handleTagsSubmit = async (mode: TagsMode, tags: string[]) => {
     const result = await run(mode === "add" ? "add_tags" : "remove_tags", allSelectedIds(), tags);
-    if (result) setTagsDialogOpen(false);
+    if (result) setTagsAnchor(null);
   };
 
   // Esc and Ctrl/Cmd+A, for keys pressed in the gallery itself: not in a
-  // field, and not in a dialog or menu (those render outside this box).
+  // field, and not in a dialog, panel or menu (those render outside this box).
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
-    if (tagsDialogOpen || running) return;
+    if (tagsAnchor || running) return;
     if (!event.currentTarget.contains(target) || isEditableTarget(target)) return;
     if (event.key === "Escape" && selecting) {
       event.preventDefault();
@@ -318,20 +319,20 @@ const CVGalleryView: React.FC = () => {
           onClear={selection.clear}
           onFavorite={() => void run("favorite", allSelectedIds())}
           onUnfavorite={() => void run("unfavorite", allSelectedIds())}
-          onTags={() => setTagsDialogOpen(true)}
+          onTags={setTagsAnchor}
           onArchive={() => void run("archive", idsWhere((cv) => cv.status !== CvStatus.ARCHIVED))}
           onRestore={() => void run("restore", idsWhere((cv) => cv.status === CvStatus.ARCHIVED))}
           onDelete={() => void run("delete", allSelectedIds())}
         />
       )}
 
-      <CVTagsDialog
-        open={tagsDialogOpen}
+      <CVTagsPopover
+        anchorEl={tagsAnchor}
         cvCount={selectedCvs.length}
         availableTags={availableTags}
         selectionTags={selectionTags}
         running={running}
-        onClose={() => setTagsDialogOpen(false)}
+        onClose={() => setTagsAnchor(null)}
         onSubmit={handleTagsSubmit}
       />
     </Box>

@@ -261,7 +261,6 @@ const getDesignTokens = (variant: ThemeVariant) => {
           root: ({ theme }: { theme: Theme }) => ({
             marginBottom: 0,
             "& .MuiOutlinedInput-root": {
-              borderRadius: theme.shape.borderRadius,
               transition: "all 0.2s ease-in-out",
               "&:hover .MuiOutlinedInput-notchedOutline": {
                 borderColor: theme.palette.primary.main,
@@ -278,6 +277,15 @@ const getDesignTokens = (variant: ThemeVariant) => {
               },
             },
           }),
+        },
+      },
+      // Every outlined input (text fields, selects, autocompletes) takes the input radius.
+      // Inputs with their own radius set it in `sx`, which wins over this.
+      MuiOutlinedInput: {
+        styleOverrides: {
+          root: {
+            borderRadius: `${tokens.radius.sm}px`,
+          },
         },
       },
       MuiIconButton: {

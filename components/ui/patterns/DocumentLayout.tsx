@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import Box from "@mui/material/Box";
-import NativeSelect from "@mui/material/NativeSelect";
+import TextField from "@mui/material/TextField";
 import { keyframes } from "@mui/material/styles";
 import Page from "./Page";
 
@@ -268,18 +268,22 @@ export default function DocumentLayout({ header, outline, children }: DocumentLa
                 [theme.containerQueries.down(1000)]: { display: "block" },
               })}
             >
-              <NativeSelect
+              {/* Native, so a phone opens its own picker. */}
+              <TextField
+                select
+                fullWidth
+                size="small"
                 value={current ?? ""}
                 onChange={(event) => go(event.target.value)}
-                inputProps={{ "aria-label": "Outline" }}
-                sx={{ typography: "body2", minWidth: 200, maxWidth: "100%" }}
+                slotProps={{ select: { native: true }, htmlInput: { "aria-label": "Outline" } }}
+                sx={{ "& .MuiNativeSelect-select": { typography: "body2" } }}
               >
                 {outline.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.count !== undefined ? `${item.label} (${item.count})` : item.label}
                   </option>
                 ))}
-              </NativeSelect>
+              </TextField>
             </Box>
             <Box
               sx={(theme) => ({

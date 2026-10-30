@@ -5,7 +5,6 @@ import { Box, Card, CardMedia, Typography, Chip, useTheme, CircularProgress } fr
 import { alpha } from "@mui/material/styles";
 import { Image as ImageIcon } from "@mui/icons-material";
 import { Template } from "@/types/style.types";
-import { stylePatterns } from "@/styles/themeUtils";
 import { useTemplateThumbnail } from "@/hooks/useTemplateThumbnail";
 
 interface TemplateThumbnailProps {
@@ -165,8 +164,9 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
 
     return (
       <Card
+        variant="outlined"
         sx={{
-          ...stylePatterns.card(theme),
+          borderRadius: `${theme.tokens.radius.lg}px`,
           display: "flex",
           flexDirection: "column",
           height: CARD_HEIGHT,

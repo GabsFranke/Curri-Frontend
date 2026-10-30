@@ -54,7 +54,7 @@ function ModelCard({ model, prices, checked, onChoose }: { model: ModelConfig; p
       <Typography variant="body1" sx={{ fontWeight: 600 }}>
         {model.name}
       </Typography>
-      <Typography variant="caption" sx={{ color: "primary.text" }}>
+      <Typography variant="caption" color="text.secondary">
         {model.providerName}
       </Typography>
       {prices && (

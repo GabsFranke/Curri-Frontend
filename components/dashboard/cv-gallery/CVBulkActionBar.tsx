@@ -44,7 +44,8 @@ interface CVBulkActionBarProps {
   onClear: () => void;
   onFavorite: () => void;
   onUnfavorite: () => void;
-  onTags: () => void;
+  /** Opens the tags panel from the button that was clicked. */
+  onTags: (anchor: HTMLElement) => void;
   onArchive: () => void;
   onRestore: () => void;
   onDelete: () => void;
@@ -317,7 +318,7 @@ const CVBulkActionBar: React.FC<CVBulkActionBarProps> = ({
         <>
           <BarAction label="Favorite" icon={<FavoriteIcon fontSize="small" />} onClick={onFavorite} {...action} />
           <BarAction label="Unfavorite" icon={<FavoriteBorderIcon fontSize="small" />} onClick={onUnfavorite} {...action} />
-          <BarAction label="Tags" icon={<TagIcon fontSize="small" />} onClick={onTags} {...action} />
+          <BarAction label="Tags" icon={<TagIcon fontSize="small" />} onClick={(event) => onTags(event.currentTarget)} {...action} />
           {anyActive && <BarAction label="Archive" icon={<ArchiveIcon fontSize="small" />} onClick={onArchive} {...action} />}
           {anyArchived && (
             <BarAction label="Restore" icon={<UnarchiveIcon fontSize="small" />} onClick={onRestore} {...action} />

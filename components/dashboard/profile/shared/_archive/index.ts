@@ -23,5 +23,5 @@ export type {
 } from "./FormActionButtons";
 
 // Hooks
-export { useItemCardActions } from "../../../../hooks/useItemCardActions";
-export type { UseItemCardActionsProps } from "../../../../hooks/useItemCardActions";
+export { useItemCardActions } from "../../../../../hooks/_archive/useItemCardActions";
+export type { UseItemCardActionsProps } from "../../../../../hooks/_archive/useItemCardActions";

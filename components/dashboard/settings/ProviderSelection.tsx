@@ -14,39 +14,28 @@ import { ModelConfig } from "@/types/modelConfig";
 import { useModelConfig } from "@/hooks/useModelConfig";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
 
-const getCostColor = (
-  costLabel: string
-): "success" | "info" | "warning" | "error" => {
-  switch (costLabel) {
-    case "Very Cheap":
-      return "success";
-    case "Cheap":
-      return "success";
-    case "Moderate":
-      return "info";
-    case "Expensive":
-      return "warning";
-    case "Premium":
-      return "error";
-    default:
-      return "info";
-  }
-};
-
-/** A small soft label: the colour's tint, its line and its text shade. */
-const softLabelSx = (color: "primary" | "success" | "info" | "warning" | "error") => ({
+/** A small round label: the accent's tint, its line and its text shade (Recommended). */
+const labelSx = {
   display: "inline-flex",
   alignItems: "center",
   px: 0.75,
   borderRadius: "999px",
   border: 1,
-  borderColor: `${color}.line`,
-  bgcolor: `${color}.soft`,
-  color: `${color}.text`,
+  borderColor: "primary.line",
+  bgcolor: "primary.soft",
+  color: "primary.text",
   typography: "caption",
   fontWeight: 600,
   whiteSpace: "nowrap",
-});
+};
+
+/** The price tier: the same label in neutral greys, since a price is not a status. */
+const tierLabelSx = {
+  ...labelSx,
+  borderColor: "divider",
+  bgcolor: "background.alternate",
+  color: "text.secondary",
+};
 
 /**
  * Every fast and quality model, to choose one of each. It sits under
@@ -122,9 +111,9 @@ const ProviderSelection: React.FC = () => {
         <Typography variant="body2" sx={{ fontWeight: 600 }}>
           {model.name}
         </Typography>
-        {model.isRecommended && <Box component="span" sx={softLabelSx("primary")}>Recommended</Box>}
+        {model.isRecommended && <Box component="span" sx={labelSx}>Recommended</Box>}
       </Box>
-      <Typography variant="caption" sx={{ color: "primary.text" }}>
+      <Typography variant="caption" color="text.secondary">
         {model.providerName}
       </Typography>
       <Typography variant="body2" color="text.secondary">
@@ -135,7 +124,7 @@ const ProviderSelection: React.FC = () => {
           Best for: {model.useFor}
         </Typography>
       )}
-      <Box component="span" sx={{ ...softLabelSx(getCostColor(model.costLabel)), mt: 0.5 }}>
+      <Box component="span" sx={{ ...tierLabelSx, mt: 0.5 }}>
         {model.costLabel}
       </Box>
     </Box>
@@ -165,7 +154,7 @@ const ProviderSelection: React.FC = () => {
       <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
         <Box>
           <Typography variant="body2" sx={{ fontWeight: 600, display: "flex", alignItems: "center", gap: 0.75 }}>
-            <FlashOnIcon fontSize="small" sx={{ color: "warning.text" }} />
+            <FlashOnIcon fontSize="small" sx={{ color: "text.secondary" }} />
             Fast models
           </Typography>
           <Typography variant="body2" color="text.secondary">
@@ -179,7 +168,7 @@ const ProviderSelection: React.FC = () => {
       <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
         <Box>
           <Typography variant="body2" sx={{ fontWeight: 600, display: "flex", alignItems: "center", gap: 0.75 }}>
-            <PsychologyIcon fontSize="small" sx={{ color: "primary.text" }} />
+            <PsychologyIcon fontSize="small" sx={{ color: "text.secondary" }} />
             Quality models
           </Typography>
           <Typography variant="body2" color="text.secondary">

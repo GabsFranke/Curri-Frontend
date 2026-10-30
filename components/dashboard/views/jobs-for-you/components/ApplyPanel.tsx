@@ -242,7 +242,7 @@ export default function ApplyPanel({
       sx={[
         { outline: "none", borderRadius: 2, border: 1 },
         variant === "overlay"
-          ? { width: "100%", maxWidth: 360, p: 2, bgcolor: "background.paper", borderColor: "divider", boxShadow: 8 }
+          ? { width: "100%", maxWidth: 360, p: 2, bgcolor: "background.paper", borderColor: "divider", boxShadow: (theme) => theme.tokens.shadow.lg }
           : (theme) => ({
               p: { xs: 2, sm: 2.5 },
               borderColor: alpha(theme.palette.primary.main, 0.4),

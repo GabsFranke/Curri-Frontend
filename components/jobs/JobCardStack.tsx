@@ -157,7 +157,7 @@ export default function JobCardStack({
                 borderTopRightRadius: 0,
                 bgcolor: "background.paper",
                 backgroundImage: `linear-gradient(${shade}, ${shade})`,
-                boxShadow: 1,
+                boxShadow: theme.tokens.shadow.sm,
               };
             }}
           />

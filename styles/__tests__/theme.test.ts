@@ -134,3 +134,13 @@ describe("keyboard focus on buttons", () => {
     });
   });
 });
+
+describe("MuiOutlinedInput", () => {
+  it.each(["light", "dark"] as const)("rounds every outlined input to the input radius (%s)", (variant) => {
+    const theme = createAppTheme(variant);
+
+    expect(theme.components?.MuiOutlinedInput?.styleOverrides?.root).toEqual({
+      borderRadius: `${theme.tokens.radius.sm}px`,
+    });
+  });
+});

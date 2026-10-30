@@ -97,7 +97,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
         mx: maxWidth ? "auto" : undefined,
         borderRadius: 2,
         overflow: "hidden",
-        boxShadow: 3,
+        boxShadow: (theme) => theme.tokens.shadow.sm,
         bgcolor: "background.paper",
         ...containerSx,
       }}
