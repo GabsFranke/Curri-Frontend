@@ -142,6 +142,8 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
   const [confirming, setConfirming] = useState<"delete" | "undo" | null>(null);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
+  // The saves of each skill, in line: two versions of one skill never race for one version number.
+  const saveLines = useRef(new Map<string, Promise<unknown>>());
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // Bumped when a save fails, so the rows show the stored text again instead of the rejected one.
@@ -263,14 +265,25 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
     }
   };
 
+  /** Saves a skill after its earlier saves, whether they went through or not. */
+  const saveInLine = (canonicalId: string, data: SkillItem) => {
+    const job = (saveLines.current.get(canonicalId) ?? Promise.resolve()).then(() => updateActiveItem(SECTION, canonicalId, data));
+    const tail = job.catch(() => undefined);
+    saveLines.current.set(canonicalId, tail);
+    void tail.then(() => {
+      if (saveLines.current.get(canonicalId) === tail) saveLines.current.delete(canonicalId);
+    });
+    return job;
+  };
+
   const saveSkill = async (skill: Skill, data: SkillItem) => {
     const check = validateField(NAME_FIELD, data.skill_name);
     if (!check.success) return fail(check.error);
-    await apply(() => updateActiveItem(SECTION, skill.version.canonical_id, data));
+    await apply(() => saveInLine(skill.version.canonical_id, data));
   };
 
   const updateAll = (items: (SkillEntry & { active: Skill })[], change: Partial<SkillItem>) =>
-    apply(() => Promise.all(items.map((entry) => updateActiveItem(SECTION, entry.canonicalId, { ...entry.active.data, ...change }))));
+    apply(() => Promise.all(items.map((entry) => saveInLine(entry.canonicalId, { ...entry.active.data, ...change }))));
 
   const add = (text: string, category: string) => {
     setAdding(null);

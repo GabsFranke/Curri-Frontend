@@ -143,6 +143,35 @@ describe("SkillsSection", () => {
     );
   });
 
+  it("saves two quick edits to one skill one after the other, so both land in order", async () => {
+    let finishFirst: () => void = () => undefined;
+    store.updateActiveItem.mockImplementationOnce(() => new Promise<object>((resolve) => (finishFirst = () => resolve({}))));
+    renderSkills();
+
+    editName("React", "React.js");
+    fireEvent.click(screen.getByRole("button", { name: "Proficiency for React.js: Advanced" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Expert" }));
+
+    // The second save waits for the first, so the two never race for one version number.
+    await waitFor(() => expect(store.updateActiveItem).toHaveBeenCalledTimes(1));
+    await act(async () => undefined);
+    expect(store.updateActiveItem).toHaveBeenCalledTimes(1);
+
+    await act(async () => finishFirst());
+
+    await waitFor(() => expect(store.updateActiveItem).toHaveBeenCalledTimes(2));
+    expect(store.updateActiveItem).toHaveBeenNthCalledWith(1, "skills", "skill-react", {
+      skill_name: "React.js",
+      category: "Framework",
+      proficiency: "Advanced",
+    });
+    expect(store.updateActiveItem).toHaveBeenNthCalledWith(2, "skills", "skill-react", {
+      skill_name: "React.js",
+      category: "Framework",
+      proficiency: "Expert",
+    });
+  });
+
   it("does not save an empty name and says why", async () => {
     renderSkills();
 

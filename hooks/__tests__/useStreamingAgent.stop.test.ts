@@ -50,4 +50,30 @@ describe("useStreamingAgent stopStreaming", () => {
     expect(mockCancelTask).toHaveBeenCalledWith("task-7");
     expect(useChatStore.getState().sessions["session-1"].streamState).toBe("closed");
   });
+
+  it("clears the offline notice of a run waiting for the network", async () => {
+    mockCreateTask.mockResolvedValue({ taskId: "task-8" });
+    mockCancelTask.mockResolvedValue(undefined);
+    useChatStore.getState().createNewSession("session-2", "auto", "fast");
+
+    const { result } = renderHook(() => useStreamingAgent("session-2"));
+
+    await act(async () => {
+      await result.current.streamAgent({ message: "Tailor my CV" } as never);
+    });
+    await waitFor(() => expect(useChatStore.getState().sessions["session-2"].streamState).toBe("streaming"));
+    act(() =>
+      useChatStore.getState().updateSessionState("session-2", {
+        streamState: "disconnected",
+        streamNotice: "Connection lost. Waiting for network to reconnect...",
+      })
+    );
+
+    await act(async () => {
+      await result.current.stopStreaming();
+    });
+
+    expect(useChatStore.getState().sessions["session-2"].streamState).toBe("closed");
+    expect(useChatStore.getState().sessions["session-2"].streamNotice).toBe("");
+  });
 });

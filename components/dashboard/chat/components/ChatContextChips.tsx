@@ -33,7 +33,7 @@ const ChatContextChips: React.FC = () => {
           <Box
             key={item.id}
             data-testid="chat-context-chip"
-            sx={{
+            sx={(theme) => ({
               display: "inline-flex",
               alignItems: "center",
               gap: 0.75,
@@ -42,12 +42,12 @@ const ChatContextChips: React.FC = () => {
               pr: 0.375,
               minWidth: 0,
               maxWidth: "100%",
-              borderRadius: 999,
+              borderRadius: `${theme.tokens.radius.pill}px`,
               border: 1,
               borderColor: "primary.line",
               bgcolor: "primary.soft",
               color: "text.primary",
-            }}
+            })}
           >
             <Typography variant="caption" component="em" sx={{ fontStyle: "normal", fontWeight: 400, color: "primary.text", flexShrink: 0 }}>
               {CONTEXT_TYPE_LABELS[item.type]}

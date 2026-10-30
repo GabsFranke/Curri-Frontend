@@ -29,6 +29,14 @@ describe("useAskCurri", () => {
     expect(useChatContextStore.getState().items).toEqual([expect.objectContaining({ id: "cv-1" })]);
   });
 
+  it("sends an empty context when it has none, so the chat's first message takes no chips", () => {
+    const { result } = renderHook(() => useAskCurri());
+
+    act(() => result.current("Improve the About Me section of my profile"));
+
+    expect(createSession).toHaveBeenCalledWith(expect.objectContaining({ context: {} }));
+  });
+
   it("starts one chat per request, so two requests are never merged", () => {
     const { result } = renderHook(() => useAskCurri());
 

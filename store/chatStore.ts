@@ -301,6 +301,8 @@ export const useChatStore = create(
           // The aborted controller stays: the run reads as stopped (runOutcome), not done.
           // The unfinished text is not kept: nothing of it shows after the Stopped note.
           session.streamingMessage = "";
+          // Nothing is left to wait for: the offline notice goes with the run.
+          session.streamNotice = "";
         }
       });
       return true;

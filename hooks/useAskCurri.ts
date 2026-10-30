@@ -26,7 +26,8 @@ export function useAskCurri() {
         user_message: message,
         model_group: modelGroup,
         provider: activeModel.provider || "openai",
-        ...(context && { context }),
+        // Always a context, so the open chat's chips do not go with this message
+        context: context ?? {},
       });
     },
     [setChatDrawerOpen, createSessionWithInitialAction, modelGroup, activeModel.provider]

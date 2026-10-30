@@ -199,6 +199,15 @@ describe("ChatInterface initial message", () => {
     expect(useChatContextStore.getState().items).toHaveLength(1);
   });
 
+  it("sends an empty context as it is, and neither sends nor clears the chips", () => {
+    mockStreamState = "idle";
+    act(() => useChatContextStore.getState().addCvToContext({ id: "cv-9", cv_name: "Design CV" } as never));
+    renderChat({ initialMessage: initial({}) });
+
+    expect(mockStreamAgent).toHaveBeenCalledWith(expect.objectContaining({ context: {} }), undefined);
+    expect(useChatContextStore.getState().items).toHaveLength(1);
+  });
+
   it("sends the chips when the payload has no context, and clears them", () => {
     mockStreamState = "idle";
     act(() => useChatContextStore.getState().addCvToContext({ id: "cv-9", cv_name: "Design CV" } as never));
