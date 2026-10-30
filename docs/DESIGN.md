@@ -103,17 +103,19 @@ The public pages (home, features, pricing, blog) are built from `components/publ
 | `CollectionLayout` | Header, toolbar, a grid of cards, a bulk bar while cards are selected | CVs, Templates, Jobs, Applications |
 | `SidePanel` | A 400px panel on the left of a page (`SIDE_PANEL_WIDTH`). It opens from its own button on the page (Filters, Panel), never from an edge control, and while open an `EdgeToggle` tab on its right edge closes it. Docked beside the page while its container is wide enough (`dockedMinWidth`, a prop), floating over the page's left side when narrower, never below it. Closed, nothing is left at the page's edge | Workspace inspector, Jobs filters |
 | `WorkspaceLayout` | The inspector in a `SidePanel` (docks from 880px of container width; open by default, the open or closed choice remembered in localStorage) and a canvas whose toolbar starts with a Panel button that opens and closes it (pressed while open); on phones the inspector stacks under the canvas, with no Panel button | CV workspace, template workspace |
-| `DocumentLayout` | A sticky outline on the left and one document column up to 820px | Profile |
-| `FlowLayout` | One column up to 860px, steps top to bottom | New CV |
+| `DocumentLayout` | A sticky outline on the left (each section's entry count, and a dot with the count of Curri's pending suggestions) and one document column up to 820px | Profile |
+| `FlowLayout` | One column up to 860px, steps top to bottom | New CV, New template |
 
 Workspace and Document decide by their container's width, not the window's, so they still fit when the chat panel is open. Every side panel behaves the same way: docked when there is room, floating when tight, opened by its own toolbar button (pressed while open), closed by that button, its edge tab, its X or Escape. Floating, it takes focus when it opens, and focus goes back to its button when it closes. Every pattern works at phone width with a 16px gutter and no horizontal page scroll.
+
+On phones the dashboard has a bottom nav (Jobs, CVs, Templates, Applications, Profile) and a round + above it that opens the create menu (New CV, New template). The + hides in workspaces, on the create pages, while the chat sheet is open and while a bulk bar shows (`useBulkBarPresence`).
 
 ## Interaction rules
 
 - **Edit in place.** Text changes where it is shown, with `InlineEditable`. There is no Edit button and no edit dialog.
 - **No forms in modals.** A form is a page (`FlowLayout`) or a panel, never a dialog.
 - **Delete is confirmed inline.** The menu's Delete turns into "Delete this X? Delete / Keep" inside the menu, never a dialog.
-- **Curri's suggestions are tracked changes.** Old text struck out, new text inserted, Accept and Undo: inside the line itself on the CV paper, and with `Suggestion` in the profile. A line with a pending change can't be edited until it is accepted or undone.
+- **Curri's suggestions are tracked changes.** Old text struck out, new text inserted, Accept and Undo: inside the line itself on the CV paper, and with `Suggestion` in the profile. A line with a pending change can't be edited until it is accepted or undone. A profile section holding suggestions says so on its heading, with a chip that jumps to the first one.
 - **Every entity has Add to chat and the standard menu.** Jobs, CVs, templates, profile entries and application cards each show `AddToChatButton` and `EntityMenu`.
 - **The chat is open in workspaces and closed on collections.** Its progress shows in the top bar while it is closed.
 - **Money is dollars and cents.** Show amounts like `$4.82`, in the mono font.
