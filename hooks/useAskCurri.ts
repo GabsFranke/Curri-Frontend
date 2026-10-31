@@ -25,7 +25,7 @@ export function useAskCurri() {
         target_agent_id: "supervisor",
         user_message: message,
         model_group: modelGroup,
-        provider: activeModel.provider || "openai",
+        provider: activeModel.provider,
         // Always a context, so the open chat's chips do not go with this message
         context: context ?? {},
       });

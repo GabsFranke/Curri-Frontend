@@ -88,7 +88,7 @@ export async function uploadProfileFile(
       target_agent_id: 'profiling_coordinator', // Direct routing to profiling coordinator
       user_message: message,
       model_group: modelGroup,
-      provider: activeModel.provider || 'openai', // Fallback to openai if provider is undefined
+      provider: activeModel.provider,
     };
 
     createSessionWithInitialAction(payload, file);
