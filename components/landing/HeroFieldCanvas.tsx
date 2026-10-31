@@ -39,9 +39,8 @@ void main() {
   float fresh = 1.0 - smoothstep(0.0, 0.7, age);
   vNew = fresh * step(aSel, uHi);
   p.y += vNew * 0.4;
-  // The amber tint of a young job: full at age 0, still strong for the first few days, gone at uTintDays.
-  float young = clamp(age / uTintDays, 0.0, 1.0);
-  vTint = 1.0 - young * young;
+  // The amber tint of a young job: full at age 0, fading in a straight line, gone at uTintDays.
+  vTint = 1.0 - clamp(age / uTintDays, 0.0, 1.0);
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
   float s = uSize * (1.0 + vNew * 2.2) * (1.0 + vTint * uTintSize) * uPx * (9.0 / -mv.z);

@@ -47,7 +47,7 @@ export const FIELD_LOOK = {
   highlight: 0.035,
   tintDays: 10,
   tintSize: 0.6,
-  tintAlpha: 0.8,
+  tintAlpha: 0.6,
   depthDays: 10,
 } as const;
 
