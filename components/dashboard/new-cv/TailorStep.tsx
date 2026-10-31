@@ -138,7 +138,7 @@ export default function TailorStep({ item }: TailorStepProps) {
       target_agent_id: "application_coordinator",
       user_message: withInstructions(tailorCvMessage(jobTitle, companyName), instructions),
       model_group: modelGroup,
-      provider: activeModel.provider || "openai",
+      provider: activeModel.provider,
       context: {
         cvId: result.cvId,
         jobTitle: jobTitle || undefined,

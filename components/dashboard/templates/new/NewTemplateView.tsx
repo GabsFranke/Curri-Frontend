@@ -121,7 +121,7 @@ export default function NewTemplateView() {
         imageCount: images.length,
       }),
       model_group: modelGroup,
-      provider: activeModel.provider || "openai",
+      provider: activeModel.provider,
       context: { templateId: created.id },
     };
     createSessionWithInitialAction(payload, undefined, images.length > 0 ? images : undefined);

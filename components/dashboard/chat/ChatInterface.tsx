@@ -195,7 +195,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         ...initialMessage.payload,
         session_id: sessionId,
         model_group: model_group,
-        provider: activeModel.provider || 'openai',
+        provider: activeModel.provider,
         context: contextToSend,
         // Respect explicit target_agent_id from payload, otherwise use advanced mode selection
         target_agent_id: initialMessage.payload.target_agent_id || 
@@ -262,7 +262,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           session_id: sessionId,
           user_message: messageText,
           model_group: model_group,
-          provider: activeModel.provider || 'openai',
+          provider: activeModel.provider,
           context: context,
         };
         logger.debug("Streaming agent with existing session", {
@@ -343,7 +343,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         session_id: sessionId,
         user_message: messageText || `Importing profile from ${file.name}`,
         model_group: model_group,
-        provider: activeModel.provider || 'openai',
+        provider: activeModel.provider,
         context: context,
       };
 
