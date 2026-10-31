@@ -1,6 +1,3 @@
-"use client";
-
-import React, { use } from "react";
 import NewCvView from "@/components/dashboard/new-cv/NewCvView";
 
 interface PageProps {
@@ -14,12 +11,12 @@ const oneValue = (value: string | string[] | undefined): string | null =>
  * The New CV page: `/dashboard/my-cvs/new`, or `?postingId=<id>` to start
  * from a saved or scored job (`&runId=<id>`: the run a paste queued for it).
  * A static segment, so it is never read as the workspace of a CV with the
- * id "new". Each job gets a fresh page (`key`).
+ * id "new". Each job gets a fresh page (`key`). A server component that reads
+ * the query per request: a client page's `searchParams` prop is fixed at build
+ * time (`{}`) when the route is prerendered as static.
  */
-const NewCvPage: React.FC<PageProps> = ({ searchParams }) => {
-  const params = use(searchParams);
+export default async function NewCvPage({ searchParams }: PageProps) {
+  const params = await searchParams;
   const id = oneValue(params.postingId);
   return <NewCvView key={id ?? "paste"} postingId={id} runId={oneValue(params.runId)} />;
-};
-
-export default NewCvPage;
+}

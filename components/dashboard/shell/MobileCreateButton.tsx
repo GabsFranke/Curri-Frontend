@@ -21,15 +21,12 @@ const CREATE_ACTIONS = [
 
 const BUTTON_SIZE = 48;
 
-/** Room the shell keeps under a page for the + (its size, its gap above the nav and a little air above it). */
-export const CREATE_BUTTON_CLEARANCE = 72;
-
 /**
  * Whether the + shows: not in a workspace, not on a create page (New CV, New
  * template), not while the phone chat sheet covers the page and not while a
  * bulk action bar fills the page's bottom edge.
  */
-export function useShowCreateButton(): boolean {
+function useShowCreateButton(): boolean {
   const { isWorkspace, pageLabel } = getShellRoute(usePathname() ?? "");
   const isChatOpen = useUiStore((state) => state.isChatDrawerOpen);
   const hasBulkBar = useUiStore((state) => state.bulkBarCount > 0);
