@@ -42,6 +42,7 @@ import { useChatStatus } from "@/hooks/useChatStatus";
 interface InitialMessage {
   payload: Omit<InvokeAgentPayload, "session_id">;
   file?: File;
+  files?: File[];
 }
 
 interface ChatInterfaceProps {
@@ -200,7 +201,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         target_agent_id: initialMessage.payload.target_agent_id || 
           (advancedMode && selectedAgent !== "auto" ? selectedAgent : "supervisor"),
       };
-      streamAgent(fullPayload, initialMessage.file);
+      streamAgent(fullPayload, initialMessage.file, initialMessage.files);
 
       // The chips clear only when they went with the message
       if (sendsChips && contextItems.length > 0) {

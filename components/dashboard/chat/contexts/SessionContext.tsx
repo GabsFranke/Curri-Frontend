@@ -12,7 +12,7 @@ export interface SessionContextType {
   uiAction: UiAction | null;
   streamState: StreamingAgentState;
   isLoadingMessages: boolean;
-  streamAgent: (payload: InvokeAgentPayload, file?: File) => Promise<void>;
+  streamAgent: (payload: InvokeAgentPayload, file?: File, files?: File[]) => Promise<void>;
   /** Stops the run; true when there was one to stop. */
   stopStreaming: () => Promise<boolean>;
   addMessage: (message: ChatMessage) => void;

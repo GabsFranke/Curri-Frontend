@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Box, Button, CircularProgress, TextField, Typography } from "@mui/material";
+import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
 import InsightsIcon from "@mui/icons-material/Insights";
 import { newCvPath } from "@/components/dashboard/cv-management/cvRoutes";
 import { CardScoreErrorLine } from "@/components/dashboard/views/jobs-for-you/components/CardScoreButton";
@@ -75,15 +76,22 @@ export function toPasteScoreError(err: unknown): CardScoreError {
   return toCardScoreError(err);
 }
 
+/** The button whose request is on its way. */
+type PasteAction = "tailor" | "score";
+
 /**
  * The Paste step of the New CV page: the posting's description (required,
  * with its length rule and a counter), title, company and link, inline.
- * Score job stores it as a job only this user sees and scores it like a
- * job card's Score (`POST postings/manual`), then the page continues with
- * that job and the run that scores it (`?postingId=&runId=`). A Score press
- * that finds the description or link wrong moves focus to that field (its
- * error is read with it); a refused score shows under the button and takes
- * focus.
+ * Both buttons store it as a job only this user sees (`POST
+ * postings/manual`). Tailor CV, the main button, asks for no score
+ * (`score: false`), so no run is queued and the page continues with the
+ * unscored job (`?postingId=`), which has its own Score and the Tailor step.
+ * Score job scores it like a job card's Score, then the page continues with
+ * that job and the run that scores it (`?postingId=&runId=`). A press of
+ * either that finds the description or link wrong moves focus to that field
+ * (its error is read with it); a refused request shows under the buttons and
+ * takes focus. While one request runs, both buttons stay focusable but do
+ * nothing.
  */
 export default function PasteStep() {
   const router = useRouter();
@@ -93,7 +101,7 @@ export default function PasteStep() {
   const [url, setUrl] = useState("");
   const [description, setDescription] = useState("");
   const [submitted, setSubmitted] = useState(false);
-  const [requesting, setRequesting] = useState(false);
+  const [requesting, setRequesting] = useState<PasteAction | null>(null);
   const [error, setError] = useState<CardScoreError | null>(null);
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
   const urlRef = useRef<HTMLInputElement>(null);
@@ -113,12 +121,12 @@ export default function PasteStep() {
 
   const length = pastedDescriptionLength(description);
   const tooLong = length > CUSTOM_DESCRIPTION_MAX_LENGTH;
-  // The rule shows until a Score press finds the text wrong; a text over the limit says so at once.
+  // The rule shows until a press finds the text wrong; a text over the limit says so at once.
   const fieldError = submitted || tooLong ? descriptionError(description) : null;
   const urlInvalid = url.trim() !== "" && !isHttpUrl(url.trim());
   const urlError = submitted && urlInvalid ? URL_ERROR : null;
 
-  const handleScore = async () => {
+  const handleSubmit = async (action: PasteAction) => {
     if (requesting) return;
     setSubmitted(true);
     if (descriptionError(description)) {
@@ -133,17 +141,18 @@ export default function PasteStep() {
     if (title.trim()) body.title = title.trim();
     if (company.trim()) body.company = company.trim();
     if (url.trim()) body.url = url.trim();
-    setRequesting(true);
+    if (action === "tailor") body.score = false;
+    setRequesting(action);
     setError(null);
     try {
       const response = await scoreManualPosting(body);
-      // Left while the score was on its way: stay where the user went.
+      // Left while the request was on its way: stay where the user went.
       if (!mountedRef.current) return;
-      // The page continues with the stored job and follows its run; this step goes away.
+      // The page continues with the stored job and follows its run, if any; this step goes away.
       router.replace(newCvPath(response.postingId, response.run?.id));
     } catch (err) {
       setError(toPasteScoreError(err));
-      setRequesting(false);
+      setRequesting(null);
     }
   };
 
@@ -160,11 +169,11 @@ export default function PasteStep() {
         inputRef={descriptionRef}
         value={description}
         onChange={(event) => setDescription(event.target.value)}
-        disabled={requesting}
+        disabled={requesting !== null}
         error={Boolean(fieldError)}
         helperText={
           <Box component="span" sx={{ display: "flex", justifyContent: "space-between", gap: 2 }}>
-            {/* Not live: it changes with every key. A Score press focuses the field, which reads it. */}
+            {/* Not live: it changes with every key. A press of either button focuses the field, which reads it. */}
             <span>{fieldError ?? DESCRIPTION_RULE}</span>
             <Box component="span" sx={{ flexShrink: 0 }}>
               {`${formatCount(length)} / ${formatCount(CUSTOM_DESCRIPTION_MAX_LENGTH)}`}
@@ -184,14 +193,14 @@ export default function PasteStep() {
           label="Job title"
           value={title}
           onChange={(event) => setTitle(event.target.value)}
-          disabled={requesting}
+          disabled={requesting !== null}
           slotProps={{ htmlInput: { maxLength: FIELD_MAX_LENGTH } }}
         />
         <TextField
           label="Company"
           value={company}
           onChange={(event) => setCompany(event.target.value)}
-          disabled={requesting}
+          disabled={requesting !== null}
           slotProps={{ htmlInput: { maxLength: FIELD_MAX_LENGTH } }}
         />
         <TextField
@@ -201,7 +210,7 @@ export default function PasteStep() {
           inputRef={urlRef}
           value={url}
           onChange={(event) => setUrl(event.target.value)}
-          disabled={requesting}
+          disabled={requesting !== null}
           error={Boolean(urlError)}
           helperText={urlError}
           slotProps={{ htmlInput: { maxLength: URL_MAX_LENGTH }, inputLabel: { shrink: true } }}
@@ -211,10 +220,30 @@ export default function PasteStep() {
       <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1.5 }}>
         <Button
           variant="contained"
-          onClick={() => void handleScore()}
-          // Not disabled, so focus stays on it while the score is on its way.
-          aria-disabled={requesting || undefined}
-          startIcon={requesting ? <CircularProgress size={18} color="inherit" /> : <InsightsIcon fontSize="small" />}
+          onClick={() => void handleSubmit("tailor")}
+          // Not disabled, so focus stays on it while the request is on its way.
+          aria-disabled={requesting !== null || undefined}
+          startIcon={
+            requesting === "tailor" ? (
+              <CircularProgress size={18} color="inherit" />
+            ) : (
+              <AutoAwesomeOutlinedIcon fontSize="small" />
+            )
+          }
+        >
+          Tailor CV
+        </Button>
+        <Button
+          variant="outlined"
+          onClick={() => void handleSubmit("score")}
+          aria-disabled={requesting !== null || undefined}
+          startIcon={
+            requesting === "score" ? (
+              <CircularProgress size={18} color="inherit" />
+            ) : (
+              <InsightsIcon fontSize="small" />
+            )
+          }
         >
           Score job
         </Button>

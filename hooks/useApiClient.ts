@@ -150,8 +150,8 @@ export const useApiClient = () => {
         callApiWrapper(apiClient.getTransactions, limit, offset, category),
 
       // Streaming
-      createTask: (payload: apiClient.InvokeAgentPayload, file?: File) =>
-        callApiWrapper(apiClient.createTask, payload, file),
+      createTask: (payload: apiClient.InvokeAgentPayload, file?: File, files?: File[]) =>
+        callApiWrapper(apiClient.createTask, payload, file, files),
       cancelTask: (taskId: string) =>
         callApiWrapper(apiClient.cancelTask, taskId),
 

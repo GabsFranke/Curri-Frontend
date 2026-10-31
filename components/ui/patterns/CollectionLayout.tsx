@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import Box from "@mui/material/Box";
+import { useBulkBarPresence } from "@/store/uiStore";
 import Page from "./Page";
 
 export interface CollectionLayoutProps {
@@ -28,6 +29,7 @@ export default function CollectionLayout({
   selectedCount = 0,
   bulkActions,
 }: CollectionLayoutProps) {
+  useBulkBarPresence(selectedCount > 0 && Boolean(bulkActions));
   return (
     <Page>
       {header}

@@ -186,6 +186,105 @@ describe("ProfileSection", () => {
     });
   });
 
+  describe("suggestions chip", () => {
+    const draftOf = (id: string, canonicalId: string, data: ProfileData) => item(id, canonicalId, "DRAFT", data);
+    const SUGGESTED_B = draftOf("d-b", "experience-b", { job_title: "Lead Developer", company_name: "Bloom" });
+    const SUGGESTED_C = draftOf("d-c", "experience-c", { job_title: "Writer", company_name: "Zine" });
+    const ROLE_B_CHANGED: ProfileEntryState = { ...ROLE_B, drafts: [SUGGESTED_B] };
+    const PROPOSED_C: ProfileEntryState = { canonicalId: "experience-c", active: null, drafts: [SUGGESTED_C], versions: [] };
+
+    const oneSuggestion = () => makeSection({ entries: [ROLE_A, ROLE_B_CHANGED], draftItems: [SUGGESTED_B] });
+    const twoSuggestions = () => makeSection({ entries: [ROLE_A, ROLE_B_CHANGED, PROPOSED_C], draftItems: [SUGGESTED_B, SUGGESTED_C] });
+
+    it("counts the pending suggestions in the heading, in the singular and the plural, and is absent at 0", () => {
+      const { rerender } = render(view());
+      expect(screen.queryByRole("button", { name: /suggestion/ })).not.toBeInTheDocument();
+
+      mockSection = oneSuggestion();
+      rerender(view());
+      expect(screen.getByRole("button", { name: "1 suggestion in Work Experience, show the first" })).toHaveTextContent("1 suggestion");
+
+      // A proposed new entry (only a draft) counts too.
+      mockSection = twoSuggestions();
+      rerender(view());
+      expect(screen.getByRole("button", { name: "2 suggestions in Work Experience, show the first" })).toHaveTextContent("2 suggestions");
+    });
+
+    it("scrolls to the first pending entry and focuses it", () => {
+      mockSection = twoSuggestions();
+      render(view());
+
+      fireEvent.click(screen.getByRole("button", { name: "2 suggestions in Work Experience, show the first" }));
+
+      const first = document.querySelector<HTMLElement>("[data-suggested]");
+      expect(first).toHaveFocus();
+      expect(first).toHaveAccessibleName(/Developer/);
+      const scroll = Element.prototype.scrollIntoView as jest.Mock;
+      expect(scroll).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
+      expect(scroll.mock.contexts[0]).toBe(first);
+    });
+
+    it("scrolls without animation when the user prefers reduced motion", () => {
+      window.matchMedia = jest.fn().mockReturnValue({ matches: true }) as unknown as typeof window.matchMedia;
+      try {
+        mockSection = oneSuggestion();
+        render(view());
+
+        fireEvent.click(screen.getByRole("button", { name: /show the first/ }));
+
+        expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({ behavior: "auto", block: "start" });
+      } finally {
+        // jsdom has no matchMedia of its own.
+        Reflect.deleteProperty(window, "matchMedia");
+      }
+    });
+
+    it("drops the count as suggestions are accepted, and the chip at 0", () => {
+      mockSection = twoSuggestions();
+      const { rerender } = render(view());
+
+      const first = document.querySelector<HTMLElement>("[data-suggested]") as HTMLElement;
+      fireEvent.click(within(first).getByRole("button", { name: "Accept" }));
+      expect(mockSection.accept).toHaveBeenCalledTimes(1);
+
+      mockSection = makeSection({ entries: [ROLE_A, ROLE_B, PROPOSED_C], draftItems: [SUGGESTED_C] });
+      rerender(view());
+      expect(screen.getByRole("button", { name: "1 suggestion in Work Experience, show the first" })).toBeInTheDocument();
+
+      mockSection = makeSection();
+      rerender(view());
+      expect(screen.queryByRole("button", { name: /suggestion/ })).not.toBeInTheDocument();
+    });
+
+    it("counts pending skills, and reports the count to the outline", () => {
+      const onCount = jest.fn();
+      mockSection = makeSection({
+        draftItems: [draftOf("d-1", "skill-go", { skill_name: "Go" }), draftOf("d-2", "skill-rust", { skill_name: "Rust" })],
+      });
+      render(
+        <ThemeProvider theme={createAppTheme()}>
+          <ProfileSection sectionType="SKILLS" schema={skillsSchema as SectionSchema} id="profile-skills" onCount={onCount} />
+        </ThemeProvider>
+      );
+
+      expect(screen.getByRole("button", { name: "2 suggestions in Skills, show the first" })).toBeInTheDocument();
+      expect(onCount).toHaveBeenLastCalledWith(2, 2);
+    });
+
+    it("counts About Me's draft for the outline, which has no heading to hold a chip", () => {
+      const onCount = jest.fn();
+      mockSection = makeSection({ entries: [], draftItems: [draftOf("d-about", "about", { summary: "A new summary" })] });
+      render(
+        <ThemeProvider theme={createAppTheme()}>
+          <ProfileSection sectionType="ABOUT_ME" schema={aboutMeSchema as SectionSchema} id="profile-about" hideHeading onCount={onCount} />
+        </ThemeProvider>
+      );
+
+      expect(onCount).toHaveBeenLastCalledWith(0, 1);
+      expect(screen.queryByRole("button", { name: /show the first/ })).not.toBeInTheDocument();
+    });
+  });
+
   it("shows a Skills load error once, with Retry", () => {
     mockSection = makeSection({ entries: [], activeItems: [], error: new Error("Network Error") });
     render(

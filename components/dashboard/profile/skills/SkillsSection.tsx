@@ -558,14 +558,26 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
                     const who = draft.version.created_by === "AGENT" ? "Suggested by Curri" : "Your draft";
                     const fields = entry.active ? changedFields(entry.active.data, draft.data) : [];
                     return (
-                      <Suggestion
+                      // Focus lands here when the section's suggestions chip shows its first one.
+                      <Box
                         key={draft.version.id}
-                        before={entry.active ? skillText(entry.active.data) : ""}
-                        after={skillText(draft.data)}
-                        reason={fields.length > 0 ? `${who} · ${fields.join(", ")}` : who}
-                        onAccept={() => void run(() => acceptDraft(draft.version.id))}
-                        onUndo={() => void run(() => rejectDraft(draft.version.id))}
-                      />
+                        role="group"
+                        aria-label={`Suggestion for ${draft.data.skill_name || "a skill"}`}
+                        tabIndex={-1}
+                        data-suggested=""
+                        sx={(theme) => ({
+                          scrollMarginTop: 16,
+                          "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2, borderRadius: `${theme.tokens.radius.sm}px` },
+                        })}
+                      >
+                        <Suggestion
+                          before={entry.active ? skillText(entry.active.data) : ""}
+                          after={skillText(draft.data)}
+                          reason={fields.length > 0 ? `${who} · ${fields.join(", ")}` : who}
+                          onAccept={() => void run(() => acceptDraft(draft.version.id))}
+                          onUndo={() => void run(() => rejectDraft(draft.version.id))}
+                        />
+                      </Box>
                     );
                   })}
                 </Box>

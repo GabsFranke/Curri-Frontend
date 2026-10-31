@@ -80,24 +80,33 @@ const ProfileView: React.FC = () => {
   // The panel shows while there are gaps, and says so when they did not load.
   const showGaps = gaps.length > 0 || Boolean(gapsError);
   const addToChat = useAddToChat();
-  // Entry counts each section reports, for the outline.
-  const [counts, setCounts] = useState<Record<string, number>>({});
+  // Entry and pending suggestion counts each section reports, for the outline.
+  const [counts, setCounts] = useState<Record<string, { count: number; pending: number }>>({});
 
   const countSetters = useMemo(
     () =>
       Object.fromEntries(
-        SECTIONS.map(({ id }) => [
+        [ABOUT, ...SECTIONS].map(({ id }) => [
           id,
-          (count: number) => setCounts((current) => (current[id] === count ? current : { ...current, [id]: count })),
+          (count: number, pending: number) =>
+            setCounts((current) =>
+              current[id]?.count === count && current[id]?.pending === pending ? current : { ...current, [id]: { count, pending } }
+            ),
         ])
-      ) as Record<string, (count: number) => void>,
+      ) as Record<string, (count: number, pending: number) => void>,
     []
   );
 
-  const outline: DocumentOutlineItem[] = [
-    { id: ABOUT.id, label: ABOUT.label },
+  // `pending` is the outline's dot and count for the section's pending suggestions.
+  const outline: (DocumentOutlineItem & { pending?: number })[] = [
+    { id: ABOUT.id, label: ABOUT.label, pending: counts[ABOUT.id]?.pending },
     ...(showGaps ? [{ id: GAPS_ID, label: "Gaps", count: gaps.length }] : []),
-    ...SECTIONS.map((section) => ({ id: section.id, label: section.label, count: counts[section.id] })),
+    ...SECTIONS.map((section) => ({
+      id: section.id,
+      label: section.label,
+      count: counts[section.id]?.count,
+      pending: counts[section.id]?.pending,
+    })),
   ];
 
   if (isAuthLoading) {
@@ -144,7 +153,7 @@ const ProfileView: React.FC = () => {
         }
         outline={outline}
       >
-        <ProfileSection sectionType={ABOUT.sectionType} schema={ABOUT.schema} id={ABOUT.id} hideHeading />
+        <ProfileSection sectionType={ABOUT.sectionType} schema={ABOUT.schema} id={ABOUT.id} hideHeading onCount={countSetters[ABOUT.id]} />
         {showGaps && <GapsPanel gaps={gaps} id={GAPS_ID} error={gapsError} onRetry={retryGaps} />}
         {SECTIONS.map((section) => (
           <ProfileSection

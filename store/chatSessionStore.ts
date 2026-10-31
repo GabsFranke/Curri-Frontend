@@ -7,10 +7,13 @@ import { useChatStore } from "./chatStore";
 import { useUserSettingsStore } from "./userSettingsStore";
 import type { InvokeAgentPayload, ApiSessionSummary } from "@/lib/apiClient";
 import { ChatMessage } from "@/components/dashboard/chat/types/chat.types";
+import { localAttachments } from "@/components/dashboard/chat/attachments";
 
 interface InitialMessage {
   payload: Omit<InvokeAgentPayload, "session_id">;
   file?: File;
+  /** Several attachments (the template design run's example images), sent as the `files` field. */
+  files?: File[];
 }
 
 interface ChatSessionState {
@@ -28,7 +31,8 @@ interface ChatSessionActions {
   isSessionActive: (sessionId: string) => boolean;
   createSessionWithInitialAction: (
     payload: Omit<InvokeAgentPayload, "session_id">,
-    file?: File
+    file?: File,
+    files?: File[]
   ) => { sessionId: string };
   consumeInitialMessage: (sessionId: string) => void;
   getInitialMessage: (sessionId: string) => InitialMessage | null;
@@ -103,7 +107,7 @@ export const useChatSessionStore = create<
         return get().activeSessionIds.includes(sessionId);
       },
 
-      createSessionWithInitialAction: (payload, file) => {
+      createSessionWithInitialAction: (payload, file, files) => {
         const newSessionId = uuidv4();
         const { createNewSession, addMessage, setFastModel, setQualityModel } =
           useChatStore.getState();
@@ -127,6 +131,8 @@ export const useChatSessionStore = create<
         }
 
         if (payload.user_message) {
+          // The files go with the first message: it shows their local previews until the stored message is read.
+          const attachments = localAttachments([...(file ? [file] : []), ...(files ?? [])]);
           const optimisticMessage: ChatMessage = {
             id: `optimistic-${newSessionId}`,
             role: "USER",
@@ -134,7 +140,16 @@ export const useChatSessionStore = create<
             timestamp: new Date().toISOString(),
             agent_type: null,
             // The context it carries, so the chat says so under the message like it does for a normal send
-            metadata: payload.context?.items?.length ? { contextItems: payload.context.items } : null,
+            metadata:
+              payload.context?.items?.length || attachments.length > 0
+                ? {
+                    ...(payload.context?.items?.length ? { contextItems: payload.context.items } : {}),
+                    // The stored message keeps `attachment` (the first) and `attachments` (all); the filename is how the stored copy is matched to this one.
+                    ...(attachments.length > 0
+                      ? { fileName: attachments[0].filename, attachment: attachments[0], attachments }
+                      : {}),
+                  }
+                : null,
           };
           addMessage(newSessionId, optimisticMessage);
           // Optimistically update the messages for the new session
@@ -153,6 +168,7 @@ export const useChatSessionStore = create<
             [newSessionId]: {
               payload,
               file,
+              files,
             },
           },
         }));

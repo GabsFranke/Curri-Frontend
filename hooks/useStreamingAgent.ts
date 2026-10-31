@@ -364,7 +364,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
   handleDisconnectionRef.current = handleDisconnection;
 
   const streamAgent = useCallback(
-    async (payload: InvokeAgentPayload, file?: File) => {
+    async (payload: InvokeAgentPayload, file?: File, files?: File[]) => {
       if (!sessionId) return;
 
       const controller = initiateStream(sessionId);
@@ -373,7 +373,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
 
       try {
         const sessionPayload = { ...payload, session_id: sessionId };
-        const { taskId } = await createTask(sessionPayload, file);
+        const { taskId } = await createTask(sessionPayload, file, files);
         if (signal.aborted) {
           // Stopped while the task was being created: it must not run on.
           if (signal.reason !== STREAM_SUPERSEDED) {
