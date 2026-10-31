@@ -8,6 +8,7 @@ import {
   fieldPlan,
   fieldSource,
   fieldSpan,
+  smoothAgeHistogram,
 } from "../fieldPoints";
 
 describe("fieldFov", () => {
@@ -126,6 +127,40 @@ describe("fieldSource", () => {
   });
 });
 
+describe("smoothAgeHistogram", () => {
+  const weekly = Array.from({ length: 60 }, (_, day) => (day % 7 < 5 ? 10 : 1));
+
+  it("leaves a constant histogram unchanged", () => {
+    const smoothed = smoothAgeHistogram(new Array(60).fill(4));
+
+    expect(smoothed).toHaveLength(60);
+    smoothed.forEach((value) => expect(value).toBeCloseTo(4, 10));
+  });
+
+  it("evens out a weekly pattern: every interior day is within 25% of the mean", () => {
+    const smoothed = smoothAgeHistogram(weekly);
+    const mean = (5 * 10 + 2 * 1) / 7;
+
+    expect(smoothed).toHaveLength(60);
+    smoothed.slice(3, -3).forEach((value) => {
+      expect(Math.abs(value - mean) / mean).toBeLessThan(0.25);
+    });
+  });
+
+  it("averages the days available at the ends", () => {
+    const smoothed = smoothAgeHistogram([0, 0, 0, 0, 0, 0, 0, 0, 0, 7]);
+
+    expect(smoothed[0]).toBe(0);
+    expect(smoothed[5]).toBe(0);
+    expect(smoothed[6]).toBeCloseTo(1, 10);
+    expect(smoothed[9]).toBeCloseTo(7 / 4, 10);
+  });
+
+  it("handles an empty histogram", () => {
+    expect(smoothAgeHistogram([])).toEqual([]);
+  });
+});
+
 describe("buildFieldPoints", () => {
   const startAges = (points: ReturnType<typeof buildFieldPoints>) =>
     Array.from(points.phase, (phase, i) => phase * points.life[i]);
@@ -136,12 +171,27 @@ describe("buildFieldPoints", () => {
     histogram[40] = 5;
     const points = buildFieldPoints(2000, histogram);
 
+    // The 7-day smoothing spreads each spike over the three days either side of it.
     const ages = startAges(points);
-    expect(ages.every((age) => (age >= 10 && age < 11) || (age >= 40 && age < 41))).toBe(true);
-    const older = ages.filter((age) => age >= 40).length;
+    expect(ages.every((age) => (age >= 7 && age < 14) || (age >= 37 && age < 44))).toBe(true);
+    const older = ages.filter((age) => age >= 37).length;
     expect(older).toBeGreaterThan(800);
     expect(older).toBeLessThan(1200);
     expect(Array.from(points.phase).every((phase) => phase < 1)).toBe(true);
+  });
+
+  it("no longer leaves the weekend days of a weekly histogram nearly empty", () => {
+    const weekly = Array.from({ length: 60 }, (_, day) => (day % 7 < 5 ? 10 : 1));
+    const ages = startAges(buildFieldPoints(60_000, weekly));
+    const perDay = new Array(60).fill(0);
+    ages.forEach((age) => (perDay[Math.floor(age)] += 1));
+    // Interior days only: the first and last days of the histogram border no neighbours.
+    const share = (weekend: boolean) => {
+      const days = perDay.map((count, day) => ({ count, day })).filter(({ day }) => day >= 7 && day < 53 && (day % 7 >= 5) === weekend);
+      return days.reduce((sum, { count }) => sum + count, 0) / days.length;
+    };
+
+    expect(share(true)).toBeGreaterThanOrEqual(0.6 * share(false));
   });
 
   it.each([
