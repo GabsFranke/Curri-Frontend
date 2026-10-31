@@ -5,10 +5,8 @@
 
 /** Points when the board's stats are missing. */
 export const FIELD_FALLBACK_JOBS = 368_000;
-/** Under this window width the field is on a phone: one point per four jobs, a quarter of the screen. */
+/** Under this window width the field is on a phone, which gets the lower point cap. */
 export const FIELD_NARROW_WIDTH = 700;
-/** Jobs per point on phones, below the cap. */
-const PHONE_JOBS_PER_POINT = 4;
 /**
  * The most points the field draws on each device class. Past the cap each
  * point stands for more jobs (`FieldPlan.weight`) and is drawn as that many
@@ -34,6 +32,37 @@ const BUILD_CHUNK = 25_000;
 export const FIELD_LOOK = { size: 1.05, alpha: 0.36, speed: 1 / 8, highlight: 0.035 } as const;
 
 /**
+ * The field's one scale: a 38 degree vertical view across 660 CSS px (the
+ * desktop hero's height). It holds at every canvas size, so a phone shows the
+ * middle of the desktop field at the desktop's size.
+ */
+export const FIELD_VIEW = { fov: 38, height: 660 } as const;
+/** The field's full width in world units. */
+export const FIELD_WIDTH = 32;
+/** Distance from the camera to the field's far end: the camera at z 9.5 and y 2.6, the far edge at z -10.5. */
+const FAR_DEPTH = 21;
+/** World units added to each side of the visible width: the pointer parallax moves the camera up to 0.45 sideways. */
+const PARALLAX_MARGIN = 0.6;
+/** Tangent of half the field's view angle. */
+const HALF_TAN = Math.tan((FIELD_VIEW.fov / 2) * (Math.PI / 180));
+
+/** The vertical fov, in degrees, that keeps the field's scale on a canvas `canvasHeight` CSS px tall. */
+export function fieldFov(canvasHeight: number): number {
+  if (canvasHeight <= 0) return FIELD_VIEW.fov;
+  return (2 * Math.atan((HALF_TAN * canvasHeight) / FIELD_VIEW.height) * 180) / Math.PI;
+}
+
+/**
+ * The field's width in world units that a window `viewportWidth` CSS px wide
+ * sees at the field's far end at the field's scale, plus the camera parallax,
+ * at most the whole field. The canvas spans the full viewport width.
+ */
+export function fieldSpan(viewportWidth: number): number {
+  const unitsPerPx = (FAR_DEPTH * 2 * HALF_TAN) / FIELD_VIEW.height;
+  return Math.min(FIELD_WIDTH, 2 * ((viewportWidth / 2) * unitsPerPx + PARALLAX_MARGIN));
+}
+
+/**
  * The open jobs the field draws and their ages. In development
  * `NEXT_PUBLIC_DEV_FIELD_JOBS` replaces the board's count, so a small local
  * board shows the field at real scale, with uniform ages as in the prototype:
@@ -54,17 +83,23 @@ export function fieldSource(
 export interface FieldPlan {
   /** Points to build and draw. */
   points: number;
-  /** Jobs each point stands for, relative to one point per job (per four on phones): 1 up to the cap. */
+  /** Jobs each point stands for: 1 up to the cap. */
   weight: number;
+  /** The field's width in world units the points spread across (`fieldSpan`): the part of the field the window sees. */
+  span: number;
 }
 
-/** The points to draw for `jobs` open jobs at `viewportWidth`, and how many jobs each stands for. */
+/**
+ * The points to draw for `jobs` open jobs at `viewportWidth`, and how many
+ * jobs each stands for: one point per job across the full field, and a
+ * narrower window builds only the part of the field it sees.
+ */
 export function fieldPlan(jobs: number | null | undefined, viewportWidth: number): FieldPlan {
   const total = jobs && jobs > 0 ? jobs : FIELD_FALLBACK_JOBS;
-  const phone = viewportWidth < FIELD_NARROW_WIDTH;
-  const cap = phone ? FIELD_CAP.phone : FIELD_CAP.desktop;
-  const wanted = total / (phone ? PHONE_JOBS_PER_POINT : 1);
-  return { points: Math.max(1, Math.min(cap, Math.round(wanted))), weight: Math.max(1, wanted / cap) };
+  const cap = viewportWidth < FIELD_NARROW_WIDTH ? FIELD_CAP.phone : FIELD_CAP.desktop;
+  const span = fieldSpan(viewportWidth);
+  const wanted = (total * span) / FIELD_WIDTH;
+  return { points: Math.max(1, Math.min(cap, Math.round(wanted))), weight: Math.max(1, wanted / cap), span };
 }
 
 export interface FieldPoints {
@@ -112,7 +147,13 @@ function dayAt(sums: number[], target: number): number {
 }
 
 /** Builds the points, pausing (yielding) after every `chunk` of them when `chunk` is above 0. */
-function* pointsBuilder(count: number, ageHistogram: number[] | undefined, seed: number, chunk: number): Generator<void, FieldPoints> {
+function* pointsBuilder(
+  count: number,
+  ageHistogram: number[] | undefined,
+  span: number,
+  seed: number,
+  chunk: number
+): Generator<void, FieldPoints> {
   const random = seededRandom(seed);
   const sums = cumulative(ageHistogram);
   const position = new Float32Array(count);
@@ -120,7 +161,7 @@ function* pointsBuilder(count: number, ageHistogram: number[] | undefined, seed:
   const phase = new Float32Array(count);
   const select = new Float32Array(count);
   for (let i = 0; i < count; i += 1) {
-    position[i] = (random() - 0.5) * 32;
+    position[i] = (random() - 0.5) * span;
     if (sums) {
       const age = dayAt(sums, random() * sums[sums.length - 1]) + random();
       const lifetime = Math.max(5, age + 1.5 + random() * Math.max(0, MAX_AGE_DAYS - age));
@@ -140,10 +181,11 @@ function* pointsBuilder(count: number, ageHistogram: number[] | undefined, seed:
  * `count` points. With an age histogram (index d = open jobs d days old)
  * each point starts at an age drawn from it, plus a random part of a day,
  * and lives at least that long; without one (or with no jobs in it) ages
- * and lifetimes are uniform, as in the prototype.
+ * and lifetimes are uniform, as in the prototype. The points spread across
+ * `span` world units of the field's width, centred.
  */
-export function buildFieldPoints(count: number, ageHistogram?: number[], seed = SEED): FieldPoints {
-  const builder = pointsBuilder(count, ageHistogram, seed, 0);
+export function buildFieldPoints(count: number, ageHistogram?: number[], span = FIELD_WIDTH, seed = SEED): FieldPoints {
+  const builder = pointsBuilder(count, ageHistogram, span, seed, 0);
   let step = builder.next();
   while (!step.done) step = builder.next();
   return step.value;
@@ -159,9 +201,10 @@ export async function buildFieldPointsAsync(
   count: number,
   ageHistogram?: number[],
   signal?: AbortSignal,
+  span = FIELD_WIDTH,
   seed = SEED
 ): Promise<FieldPoints> {
-  const builder = pointsBuilder(count, ageHistogram, seed, BUILD_CHUNK);
+  const builder = pointsBuilder(count, ageHistogram, span, seed, BUILD_CHUNK);
   let step = builder.next();
   while (!step.done) {
     await new Promise((resolve) => setTimeout(resolve, 0));

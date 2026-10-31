@@ -770,10 +770,13 @@ export interface PutPostingDescriptionRequest { text: string; }
  * `POST postings/manual`: a job the user pasted on the New CV page. Strings are
  * trimmed and stripped of control characters; description 200..12000 chars,
  * title and company at most 300, url at most 2048 (kept only when http(s)).
+ * `score: false` only stores the posting: no run is queued (`run` null).
  */
 export interface ScoreManualPostingRequest {
   title?: string;
   company?: string;
   description: string;
   url?: string;
+  /** Default true. */
+  score?: boolean;
 }

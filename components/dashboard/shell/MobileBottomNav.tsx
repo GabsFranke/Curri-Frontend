@@ -9,9 +9,12 @@ import { bottomNavHeight } from "@/styles/theme";
 import { NAV_ICONS } from "./DashboardNav";
 import { SECTION_LABELS, SHELL_PATHS, getShellRoute, type ShellSection } from "./shellRoutes";
 
-const SECTIONS: ShellSection[] = ["jobs", "cvs", "applications", "profile"];
+const SECTIONS: ShellSection[] = ["jobs", "cvs", "templates", "applications", "profile"];
 
-/** The phone nav, fixed to the bottom: Jobs, CVs, Applications and Profile. */
+/**
+ * The phone nav, fixed to the bottom: the same destinations as the desktop
+ * rail. The rail's small label keeps "Applications" inside a fifth of a 360px screen.
+ */
 export default function MobileBottomNav() {
   const { section: activeSection } = getShellRoute(usePathname() ?? "");
 
@@ -28,7 +31,7 @@ export default function MobileBottomNav() {
         zIndex: theme.zIndex.appBar,
         display: "flex",
         height: `calc(${bottomNavHeight}px + env(safe-area-inset-bottom, 0px))`,
-        px: 1,
+        px: 0.5,
         pb: "env(safe-area-inset-bottom, 0px)",
         bgcolor: "background.default",
         borderTop: 1,
@@ -57,7 +60,7 @@ export default function MobileBottomNav() {
             })}
           >
             <Icon fontSize="small" />
-            <Typography variant="caption" component="span">
+            <Typography variant="navLabel" component="span">
               {SECTION_LABELS[section]}
             </Typography>
           </Box>

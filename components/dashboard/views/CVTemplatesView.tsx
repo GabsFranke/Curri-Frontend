@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import { useUser } from "@auth0/nextjs-auth0";
 import { Alert, Box, Button, Skeleton } from "@mui/material";
-import { DashboardOutlined as TemplatesIcon } from "@mui/icons-material";
+import { Add as AddIcon, DashboardOutlined as TemplatesIcon } from "@mui/icons-material";
 import { visuallyHidden } from "@mui/utils";
 import PageHeader from "@/components/ui/PageHeader";
 import Toolbar from "@/components/ui/Toolbar";
@@ -15,6 +16,7 @@ import {
   GALLERY_GRID_SX,
   GALLERY_SKELETON_HEIGHT,
 } from "@/components/dashboard/cv-gallery/CVGalleryGroup";
+import { NEW_TEMPLATE_PATH } from "@/components/dashboard/shell/shellRoutes";
 import TemplateCard from "@/components/dashboard/templates/TemplateCard";
 import { isCurriTemplate, templatePath } from "@/components/dashboard/templates/templateUtils";
 import { useTemplates } from "@/hooks/useTemplates";
@@ -165,6 +167,11 @@ const CVTemplatesView: React.FC = () => {
                   {shown.length === count ? plural(count) : `Showing ${shown.length} of ${plural(count)}`}
                 </Box>
               )
+            }
+            actions={
+              <Button component={NextLink} href={NEW_TEMPLATE_PATH} variant="contained" startIcon={<AddIcon />}>
+                New template
+              </Button>
             }
           />
         }

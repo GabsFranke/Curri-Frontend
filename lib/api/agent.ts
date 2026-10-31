@@ -100,9 +100,15 @@ export interface InvokeAgentPayload {
   setActiveAgent?: boolean;
 }
 
+/**
+ * Starts an agent task. `file` is the chat input's single attachment (the
+ * multipart field `file`); `files` are several (the field `files`, one
+ * append per file, up to 3).
+ */
 export const createTask = async (
   payload: InvokeAgentPayload,
-  file?: File
+  file?: File,
+  files?: File[]
 ): Promise<{ taskId: string }> => {
   const formData = new FormData();
   Object.entries(payload).forEach(([key, value]) => {
@@ -116,6 +122,7 @@ export const createTask = async (
   if (file) {
     formData.append("file", file);
   }
+  files?.forEach((attached) => formData.append("files", attached));
 
   const response = await axiosInstance.post("/api/v1/agent/tasks", formData);
   return response.data;

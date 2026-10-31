@@ -20,6 +20,9 @@ export const SHELL_PATHS: Record<ShellSection, string> = {
   settings: "/dashboard/settings",
 };
 
+/** The New template page. */
+export const NEW_TEMPLATE_PATH = `${SHELL_PATHS.templates}/new`;
+
 export const SECTION_LABELS: Record<ShellSection, string> = {
   jobs: "Jobs",
   cvs: "CVs",
@@ -49,6 +52,7 @@ const WORKSPACE_SECTIONS: ShellSection[] = ["cvs", "templates"];
 /** Pages under a workspace section that are plain pages, not workspaces, with their names. */
 const PLAIN_PAGES: Partial<Record<ShellSection, ReadonlyMap<string, string>>> = {
   cvs: new Map([["new", "New CV"]]),
+  templates: new Map([["new", "New template"]]),
 };
 
 /**

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type Ref } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type Ref } from "react";
 import Box from "@mui/material/Box";
 import { alpha, keyframes, type Theme } from "@mui/material/styles";
 import { BASE_CV, SAMPLE_JOBS, keysOf, toSegments, type SampleCv } from "./heroData";
@@ -73,16 +73,18 @@ interface SceneElements {
 /** A keyword chip flying from the posting into the CV. */
 function fly(loop: Loop, els: SceneElements, from: Element, to: Element): Promise<void> {
   const box = els.scene.getBoundingClientRect();
+  // The chip lives in the scene's own pixels, which a phone scales down; the rects are in viewport pixels.
+  const scale = els.scene.offsetWidth ? box.width / els.scene.offsetWidth : 1;
   const a = from.getBoundingClientRect();
   const b = to.getBoundingClientRect();
   const chip = document.createElement("span");
   chip.className = "hero-flyer";
   chip.textContent = from.textContent;
   els.flyers.appendChild(chip);
-  const x0 = a.left - box.left;
-  const y0 = a.top - box.top - 4;
-  const x1 = b.left - box.left;
-  const y1 = b.top - box.top - 2;
+  const x0 = (a.left - box.left) / scale;
+  const y0 = (a.top - box.top - 4) / scale;
+  const x1 = (b.left - box.left) / scale;
+  const y1 = (b.top - box.top - 2) / scale;
   const mx = (x0 + x1) / 2;
   const my = Math.min(y0, y1) - 56;
   const animation = animate(
@@ -165,16 +167,45 @@ const scanSweep = keyframes`
   100% { top: 100%; opacity: 0; }
 `;
 
+/** The scene's design width in px: its column at the container's widest. Narrower windows scale it down to fit. */
+const SCENE_WIDTH = 600;
+/** The scene's design height in px. */
+const SCENE_HEIGHT = 500;
+
+/** The scene's column: at most the design width, with its height set before any script runs. */
+const wrapperSx = (theme: Theme) => ({
+  minWidth: 0,
+  [theme.breakpoints.down("md")]: {
+    width: "100%",
+    maxWidth: SCENE_WIDTH,
+    mx: "auto",
+    aspectRatio: `${SCENE_WIDTH} / ${SCENE_HEIGHT}`,
+    // Otherwise the unscaled scene inside sets the least height, and the scaled one leaves a gap under it.
+    minHeight: 0,
+  },
+});
+
+/**
+ * The scene box and everything in it, in the design's composition at every
+ * width. Below `md` the box keeps the design size and `--fit` scales it to
+ * its column; it stays hidden until `--fit` is measured, so the unscaled
+ * scene never shows.
+ */
 const sceneSx = (theme: Theme) => {
   const { paper, radius, shadow, font, motion } = theme.tokens;
   const rem = theme.typography.pxToRem;
-  const stacked = theme.breakpoints.down("md");
   return {
     position: "relative",
-    height: 500,
+    height: SCENE_HEIGHT,
     perspective: "1600px",
     minWidth: 0,
-    [stacked]: { height: "auto", perspective: "none" },
+    [theme.breakpoints.down("md")]: {
+      width: SCENE_WIDTH,
+      transform: "scale(var(--fit))",
+      transformOrigin: "0 0",
+      visibility: "hidden",
+      "&[data-fitted]": { visibility: "visible" },
+    },
     [REDUCED_MOTION]: { "& *": { transition: "none !important", animation: "none !important" } },
     "& .stage": {
       position: "absolute",
@@ -183,14 +214,6 @@ const sceneSx = (theme: Theme) => {
       transform: "rotateX(var(--rx, 6deg)) rotateY(var(--ry, -8deg))",
       transition: "transform 700ms cubic-bezier(.2, .7, .2, 1), opacity 250ms",
       "&.swap": { opacity: 0.35 },
-      [stacked]: {
-        position: "relative",
-        inset: "auto",
-        transform: "none !important",
-        display: "flex",
-        flexDirection: "column",
-        gap: "14px",
-      },
     },
     "& .posting": {
       position: "absolute",
@@ -204,7 +227,6 @@ const sceneSx = (theme: Theme) => {
       p: "18px",
       boxShadow: shadow.lg,
       overflow: "hidden",
-      [stacked]: { position: "relative", left: "auto", top: "auto", width: "100%", transform: "none" },
     },
     "& .p-head": { display: "flex", gap: "10px", alignItems: "center" },
     "& .tile": {
@@ -281,7 +303,6 @@ const sceneSx = (theme: Theme) => {
       top: 0,
       width: "min(350px, 62%)",
       transform: "translateZ(30px) rotateY(-6deg)",
-      [stacked]: { position: "relative", right: "auto", top: "auto", width: "100%", transform: "none", minHeight: 380, order: 2 },
       "& .m": {
         backgroundImage: `linear-gradient(${paper.mark}, ${paper.mark})`,
         backgroundRepeat: "no-repeat",
@@ -346,21 +367,23 @@ const srOnlySx = {
 } as const;
 
 export interface HeroSceneProps {
-  /** The tilted stage, for the hero's pointer tilt (`--rx`, `--ry`). */
+  /** The tilted stage, for the hero's tilt (`--rx`, `--ry`). */
   stageRef?: Ref<HTMLDivElement>;
 }
 
 /**
  * The hero's 2.5D scene: a job posting and Maya Patel's CV on CSS 3D
- * planes. Keywords light up in the posting and fly into the CV as each
- * line is rewritten, the coverage counter climbs to full, then the next of
- * three sample jobs. The base CV shows from the first paint; the loop runs
+ * planes, scaled down to fit on phones. Keywords light up in the posting
+ * and fly into the CV as each line is rewritten, the coverage counter
+ * climbs to full, then the next of three sample jobs. The base CV shows from the first paint; the loop runs
  * only while the scene is in view and the tab is shown. Reduced motion
  * shows the first job's finished state, still.
  */
 export default function HeroScene({ stageRef }: HeroSceneProps) {
   const reduced = usePrefersReducedMotion();
   const [state, setState] = useState<SceneState>(() => startState(0));
+  const [fit, setFit] = useState<number | null>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
   const postingRef = useRef<HTMLElement>(null);
   const cvRef = useRef<HTMLElement>(null);
@@ -391,6 +414,17 @@ export default function HeroScene({ stageRef }: HeroSceneProps) {
     };
   }, [reduced]);
 
+  useEffect(() => {
+    const wrapper = wrapperRef.current;
+    if (!wrapper) return;
+    const measure = () => {
+      if (wrapper.clientWidth > 0) setFit(Math.min(1, wrapper.clientWidth / SCENE_WIDTH));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
+
   const sample = SAMPLE_JOBS[state.job];
   const coverage = coverageOf(state);
   let keywordIndex = 0;
@@ -418,8 +452,14 @@ export default function HeroScene({ stageRef }: HeroSceneProps) {
   };
 
   return (
-    <Box sx={{ minWidth: 0 }}>
-      <Box ref={sceneRef} aria-hidden sx={sceneSx}>
+    <Box ref={wrapperRef} sx={wrapperSx}>
+      <Box
+        ref={sceneRef}
+        aria-hidden
+        data-fitted={fit === null ? undefined : ""}
+        style={fit === null ? undefined : ({ "--fit": fit } as CSSProperties)}
+        sx={sceneSx}
+      >
         <div ref={stageRef} className={state.swap ? "stage swap" : "stage"}>
           <article ref={postingRef} className="posting">
             <div key={state.scan} className={state.scan > 0 ? "scanline scanning" : "scanline"} />

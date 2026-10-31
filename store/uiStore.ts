@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { ThemeVariant } from "@/styles/theme";
@@ -45,6 +46,9 @@ interface UiState {
    * A chat opened on purpose on the previous route stays open on a route with no choice yet.
    */
   setChatRoute: (routeKey: string, defaultOpen: boolean) => void;
+  /** How many bulk action bars are on screen (a floating bar covers the page's bottom edge). */
+  bulkBarCount: number;
+  setBulkBarCount: (update: (count: number) => number) => void;
   snackbar: SnackbarState;
   showSnackbar: (message: string, severity?: SnackbarState["severity"]) => void;
   hideSnackbar: () => void;
@@ -117,6 +121,8 @@ export const useUiStore = create<UiState>()(
           }
           return { chatRouteKey: routeKey, isChatDrawerOpen: saved ?? defaultOpen };
         }),
+      bulkBarCount: 0,
+      setBulkBarCount: (update) => set((state) => ({ bulkBarCount: update(state.bulkBarCount) })),
       snackbar: {
         isOpen: false,
         message: "",
@@ -203,6 +209,16 @@ export const useUiStore = create<UiState>()(
     }
   )
 );
+/** Marks a bulk action bar as on screen while the calling component is mounted (or `active`), so the phone's + steps aside. */
+export function useBulkBarPresence(active = true): void {
+  useEffect(() => {
+    if (!active) return;
+    const { setBulkBarCount } = useUiStore.getState();
+    setBulkBarCount((count) => count + 1);
+    return () => setBulkBarCount((count) => count - 1);
+  }, [active]);
+}
+
 // Selector function for checking if an item has pending changes
 export const isItemRecentlyUpdated = (
   state: UiState,

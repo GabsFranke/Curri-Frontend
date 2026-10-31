@@ -1,7 +1,8 @@
 /**
  * The hero scene: hidden from assistive tech (no headings inside), no fade
- * into the job already on screen, and a fade between jobs that finishes even
- * when the scene leaves the view.
+ * into the job already on screen, a fade between jobs that finishes even
+ * when the scene leaves the view, and a scale (`--fit`) that fits it to its
+ * column on narrow windows.
  */
 
 import React from "react";
@@ -30,7 +31,12 @@ beforeEach(() => {
 afterEach(() => {
   jest.useRealTimers();
   window.IntersectionObserver = original;
+  delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
 });
+
+/** Makes every element report `width` as its clientWidth (jsdom has no layout). */
+const setClientWidth = (width: number) =>
+  Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => width });
 
 /** Moves the fake clock on in 50ms steps, letting React render between them. */
 const advance = async (ms: number) => {
@@ -78,5 +84,35 @@ describe("HeroScene", () => {
     act(() => report(false));
     await advance(300);
     expect(stage(container)).not.toHaveClass("swap");
+  });
+
+  it("scales to its column's width over the design width, and a resize measures again", () => {
+    setClientWidth(300);
+    const { container } = renderScene();
+    const scene = container.querySelector("[aria-hidden]") as HTMLElement;
+    expect(scene.style.getPropertyValue("--fit")).toBe("0.5");
+    expect(scene).toHaveAttribute("data-fitted");
+
+    setClientWidth(390);
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(scene.style.getPropertyValue("--fit")).toBe("0.65");
+  });
+
+  it("never scales up past the design width", () => {
+    setClientWidth(900);
+    const { container } = renderScene();
+
+    expect((container.querySelector("[aria-hidden]") as HTMLElement).style.getPropertyValue("--fit")).toBe("1");
+  });
+
+  it("stays unfitted, so hidden below md, until its column has a width", () => {
+    setClientWidth(0);
+    const { container } = renderScene();
+    const scene = container.querySelector("[aria-hidden]") as HTMLElement;
+
+    expect(scene).not.toHaveAttribute("data-fitted");
+    expect(scene.style.getPropertyValue("--fit")).toBe("");
   });
 });

@@ -195,7 +195,7 @@ describe("ChatInterface initial message", () => {
     act(() => useChatContextStore.getState().addCvToContext({ id: "cv-9", cv_name: "Design CV" } as never));
     renderChat({ initialMessage: initial({ cvId: "cv-1", jobTitle: "Staff Engineer" }) });
 
-    expect(mockStreamAgent).toHaveBeenCalledWith(expect.objectContaining({ context: { cvId: "cv-1", jobTitle: "Staff Engineer" } }), undefined);
+    expect(mockStreamAgent).toHaveBeenCalledWith(expect.objectContaining({ context: { cvId: "cv-1", jobTitle: "Staff Engineer" } }), undefined, undefined);
     expect(useChatContextStore.getState().items).toHaveLength(1);
   });
 
@@ -204,8 +204,20 @@ describe("ChatInterface initial message", () => {
     act(() => useChatContextStore.getState().addCvToContext({ id: "cv-9", cv_name: "Design CV" } as never));
     renderChat({ initialMessage: initial({}) });
 
-    expect(mockStreamAgent).toHaveBeenCalledWith(expect.objectContaining({ context: {} }), undefined);
+    expect(mockStreamAgent).toHaveBeenCalledWith(expect.objectContaining({ context: {} }), undefined, undefined);
     expect(useChatContextStore.getState().items).toHaveLength(1);
+  });
+
+  it("sends the initial message's files with it", () => {
+    mockStreamState = "idle";
+    const files = [new File(["x"], "a.png", { type: "image/png" }), new File(["y"], "b.png", { type: "image/png" })];
+    renderChat({ initialMessage: { payload: { user_message: "Design this template." } as never, files } });
+
+    expect(mockStreamAgent).toHaveBeenCalledWith(
+      expect.objectContaining({ user_message: "Design this template." }),
+      undefined,
+      files
+    );
   });
 
   it("sends the chips when the payload has no context, and clears them", () => {
@@ -215,6 +227,7 @@ describe("ChatInterface initial message", () => {
 
     expect(mockStreamAgent).toHaveBeenCalledWith(
       expect.objectContaining({ context: { items: [expect.objectContaining({ type: "cv", cvId: "cv-9" })] } }),
+      undefined,
       undefined
     );
     expect(useChatContextStore.getState().items).toEqual([]);

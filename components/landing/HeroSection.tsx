@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type PointerEvent } from "react";
+import { useEffect, useRef, type PointerEvent } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
@@ -13,7 +13,7 @@ import HeroField from "./HeroField";
 import HeroScene from "./HeroScene";
 import { usePrefersReducedMotion } from "./motion";
 
-/** The pointer tilts the scene only on windows at least this wide (the scene stacks flat below). */
+/** The pointer tilts the scene on windows at least this wide; below it the page's scroll does (a phone has no pointer to follow). */
 const TILT_MIN_WIDTH = 900;
 
 export interface HeroSectionProps {
@@ -40,9 +40,48 @@ export default function HeroSection({ boardStats }: HeroSectionProps) {
 
   const handlePointerLeave = () => {
     pointer.current = { x: 0, y: 0 };
+    // On a phone this fires after every touch, and the scroll owns the tilt there.
+    if (window.innerWidth < TILT_MIN_WIDTH) return;
     stageRef.current?.style.removeProperty("--ry");
     stageRef.current?.style.removeProperty("--rx");
   };
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    const scene = stage?.parentElement;
+    if (!stage || !scene || reduced) return;
+    let frame = 0;
+    let tilted = false;
+    const apply = () => {
+      frame = 0;
+      if (window.innerWidth >= TILT_MIN_WIDTH) {
+        // Wide: the pointer owns the tilt; clear what the scroll set while the window was narrow.
+        if (tilted) {
+          stage.style.removeProperty("--ry");
+          stage.style.removeProperty("--rx");
+          tilted = false;
+        }
+        return;
+      }
+      // The scene box is scaled but not rotated, so reading it never feeds back into the tilt.
+      const rect = scene.getBoundingClientRect();
+      const p = Math.min(1, Math.max(0, (rect.top + rect.height / 2) / window.innerHeight));
+      stage.style.setProperty("--ry", `${(-8 + (0.5 - p) * 8).toFixed(2)}deg`);
+      stage.style.setProperty("--rx", `${(6 + (p - 0.5) * 6).toFixed(2)}deg`);
+      tilted = true;
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(apply);
+    };
+    apply();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
+  }, [reduced]);
 
   return (
     <Box

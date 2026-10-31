@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
 import Typography from "@mui/material/Typography";
 import AddIcon from "@mui/icons-material/Add";
@@ -23,8 +24,8 @@ export interface ProfileSectionProps {
   addLabel?: string;
   /** Hide the heading (About Me opens the document without one). */
   hideHeading?: boolean;
-  /** Reports how many entries the section has, for the outline. */
-  onCount?: (count: number) => void;
+  /** Reports how many entries the section has and how many of Curri's suggestions are pending, for the outline. */
+  onCount?: (count: number, pending: number) => void;
 }
 
 /** The value a new entry starts with for each field. */
@@ -75,9 +76,11 @@ export default function ProfileSection({ sectionType, schema, id, addLabel, hide
   const isSkills = schema.useCustomComponent && schema.id === "skills";
 
   const count = isSkills ? activeItems.length : entries.length;
+  // Every pending version is one suggestion: a change to an entry or skill, a proposed new one, About Me's draft.
+  const pending = draftItems.length;
   useEffect(() => {
-    onCount?.(count);
-  }, [count, onCount]);
+    onCount?.(count, pending);
+  }, [count, pending, onCount]);
 
   const created = newEntry?.id ? entries.find((entry) => entry.canonicalId === newEntry.id) : undefined;
   // Gone once deleted, or not shown yet.
@@ -101,6 +104,15 @@ export default function ProfileSection({ sectionType, schema, id, addLabel, hide
       removed.current = null;
       throw err;
     }
+  };
+
+  /** Brings the section's first pending suggestion into view and focuses it. */
+  const showFirstPending = () => {
+    const first = rootRef.current?.querySelector<HTMLElement>("[data-suggested]");
+    if (!first) return;
+    const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    first.scrollIntoView?.({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    first.focus({ preventScroll: true });
   };
 
   const addEntry = () => {
@@ -157,6 +169,22 @@ export default function ProfileSection({ sectionType, schema, id, addLabel, hide
           <Typography id={`${id}-title`} variant="h5" component="h2" sx={(theme) => ({ fontFamily: theme.tokens.font.display, flex: 1 })}>
             {schema.title}
           </Typography>
+          {pending > 0 && (
+            <Chip
+              size="small"
+              clickable
+              variant="outlined"
+              label={`${pending} ${pending === 1 ? "suggestion" : "suggestions"}`}
+              aria-label={`${pending} ${pending === 1 ? "suggestion" : "suggestions"} in ${schema.title}, show the first`}
+              onClick={showFirstPending}
+              sx={(theme) => ({
+                color: theme.palette.primary.text,
+                bgcolor: theme.palette.primary.soft,
+                borderColor: theme.palette.primary.line,
+                "&&:hover": { bgcolor: theme.palette.primary.soft },
+              })}
+            />
+          )}
           {isList && !isSkills && addLabel && (
             <Button ref={addRef} size="small" variant="text" color="inherit" startIcon={<AddIcon />} onClick={addEntry}>
               {addLabel}

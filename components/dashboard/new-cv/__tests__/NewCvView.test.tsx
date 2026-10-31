@@ -21,6 +21,7 @@ import type {
   JobState,
   ManualPostingScoreResponse,
   MatchRun,
+  ScoreManualPostingRequest,
   SearchStatus,
   TailorCvResponse,
 } from "@/types/jobs.types";
@@ -242,11 +243,32 @@ beforeEach(() => {
 });
 
 describe("NewCvView: paste", () => {
+  it("offers Tailor CV as the main button and Score job as an outlined one, with the cost next to Score job", async () => {
+    renderPage();
+
+    expect(tailorButton()).toHaveClass("MuiButton-contained");
+    expect(tailorButton().querySelector('[data-testid="AutoAwesomeOutlinedIcon"]')).not.toBeNull();
+    expect(scoreButton()).toHaveClass("MuiButton-outlined");
+    await waitFor(() => expect(scoreButton().nextElementSibling).toHaveTextContent("Score this job, free (12 left)"));
+  });
+
+  it("types score as an optional field of the paste request", () => {
+    const tailorOnly: ScoreManualPostingRequest = { description: DESCRIPTION, score: false };
+    const scored: ScoreManualPostingRequest = { description: DESCRIPTION };
+
+    expect(tailorOnly.score).toBe(false);
+    expect(scored.score).toBeUndefined();
+  });
+
   it("shows the paste fields inline with the description's length rule and the score's cost", async () => {
     renderPage();
 
     expect(screen.getByRole("heading", { level: 1, name: "New CV" })).toBeInTheDocument();
-    expect(screen.getByText(/^Paste any job posting, from our board or anywhere else\./)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Paste any job posting, from our board or anywhere else, then tailor a CV for it. Scoring it against your profile is optional."
+      )
+    ).toBeInTheDocument();
     expect(descriptionField()).toBeRequired();
     expect(screen.getByRole("textbox", { name: "Job title" })).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Company" })).toBeInTheDocument();
@@ -288,6 +310,21 @@ describe("NewCvView: paste", () => {
     expect(mockScoreManualPosting).not.toHaveBeenCalled();
   });
 
+  it("gives Tailor CV the same validation: focus goes to the description, nothing is sent", () => {
+    renderPage();
+
+    fireEvent.click(tailorButton());
+    expect(screen.getByText("Paste the job description.")).toBeInTheDocument();
+    expect(descriptionField()).toHaveFocus();
+    expect(descriptionField()).toHaveAccessibleDescription(/Paste the job description\./);
+
+    fireEvent.change(descriptionField(), { target: { value: "Too short" } });
+    fireEvent.click(tailorButton());
+
+    expect(screen.getByText("Paste at least 200 characters (9 so far).")).toBeInTheDocument();
+    expect(mockScoreManualPosting).not.toHaveBeenCalled();
+  });
+
   it("says a description over 12,000 characters is too long as soon as it is pasted", () => {
     renderPage();
 
@@ -324,6 +361,12 @@ describe("NewCvView: paste", () => {
     expect(link).toHaveFocus();
     expect(link).toHaveAttribute("aria-invalid", "true");
     expect(mockScoreManualPosting).not.toHaveBeenCalled();
+
+    // Tailor CV moves focus the same way.
+    descriptionField().focus();
+    fireEvent.click(tailorButton());
+    expect(link).toHaveFocus();
+    expect(mockScoreManualPosting).not.toHaveBeenCalled();
   });
 
   it("scores the pasted posting with what was filled in, then continues with the stored job and its run", async () => {
@@ -351,6 +394,62 @@ describe("NewCvView: paste", () => {
       url: "https://jobs.example.com/1",
     });
   });
+
+  it("tailors without a score: sends score false and continues with the stored job, no run id", async () => {
+    mockScoreManualPosting.mockResolvedValue({ postingId: "posting-new", scoring: null, run: null });
+    renderPage();
+
+    fireEvent.change(descriptionField(), { target: { value: DESCRIPTION } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Job title" }), { target: { value: "  Frontend Engineer " } });
+    fireEvent.click(tailorButton());
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/dashboard/my-cvs/new?postingId=posting-new"));
+
+    expect(mockScoreManualPosting).toHaveBeenCalledTimes(1);
+    expect(mockScoreManualPosting).toHaveBeenCalledWith({
+      description: DESCRIPTION,
+      title: "Frontend Engineer",
+      score: false,
+    });
+  });
+
+  it("sends no score field when scoring, so the server's default (score) applies", async () => {
+    mockScoreManualPosting.mockResolvedValue({ postingId: "posting-new", scoring: "queued", run: makeRun() });
+    renderPage();
+
+    fireEvent.change(descriptionField(), { target: { value: DESCRIPTION } });
+    fireEvent.click(scoreButton());
+    await waitFor(() => expect(mockReplace).toHaveBeenCalled());
+
+    expect(mockScoreManualPosting.mock.calls[0][0]).not.toHaveProperty("score");
+  });
+
+  it.each([
+    ["Tailor CV", tailorButton, scoreButton],
+    ["Score job", scoreButton, tailorButton],
+  ])(
+    "locks both buttons while %s runs: the pressed one spins and keeps focus, a second press sends nothing",
+    async (_name, pressed, other) => {
+      mockScoreManualPosting.mockReturnValue(new Promise(() => undefined));
+      renderPage();
+      fireEvent.change(descriptionField(), { target: { value: DESCRIPTION } });
+
+      pressed().focus();
+      fireEvent.click(pressed());
+
+      await waitFor(() => expect(pressed()).toHaveAttribute("aria-disabled", "true"));
+      expect(other()).toHaveAttribute("aria-disabled", "true");
+      expect(pressed()).toBeEnabled();
+      expect(other()).toBeEnabled();
+      expect(pressed()).toHaveFocus();
+      expect(within(pressed()).getByRole("progressbar")).toBeInTheDocument();
+      expect(within(other()).queryByRole("progressbar")).not.toBeInTheDocument();
+      expect(descriptionField()).toBeDisabled();
+
+      fireEvent.click(pressed());
+      fireEvent.click(other());
+      expect(mockScoreManualPosting).toHaveBeenCalledTimes(1);
+    }
+  );
 
   it("continues with the stored job alone when its current score is reused (no run)", async () => {
     mockScoreManualPosting.mockResolvedValue({ postingId: "posting-new", scoring: null, run: null });
@@ -410,6 +509,23 @@ describe("NewCvView: paste", () => {
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
+  it("says plainly when Tailor CV is refused, moves focus to it and unlocks both buttons", async () => {
+    mockScoreManualPosting.mockRejectedValue(
+      apiError(409, { code: "MANUAL_POSTINGS_LIMIT", message: "server text", details: { maxPostings: 500 } })
+    );
+    renderPage();
+
+    fireEvent.change(descriptionField(), { target: { value: DESCRIPTION } });
+    fireEvent.click(tailorButton());
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("You can keep at most 500 pasted jobs. Unsave one to paste another.");
+    await waitFor(() => expect(alert.parentElement).toHaveFocus());
+    expect(tailorButton()).not.toHaveAttribute("aria-disabled");
+    expect(scoreButton()).not.toHaveAttribute("aria-disabled");
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
   it("offers Add balance when there is not enough credit, and the profile when it is empty", async () => {
     mockScoreManualPosting.mockRejectedValueOnce(apiError(402, { message: "Insufficient funds" }));
     renderPage();
@@ -440,7 +556,7 @@ describe("NewCvView: a saved or scored job (postingId)", () => {
 
     const heading = await screen.findByRole("heading", { name: "Junior Frontend Engineer" });
     await waitFor(() => expect(heading).toHaveFocus());
-    expect(screen.getByText("Curri scores the job against your profile, then tailors a CV.")).toBeInTheDocument();
+    expect(screen.getByText("Tailor a CV for the job. Scoring it against your profile is optional.")).toBeInTheDocument();
     expect(screen.queryByText(/Paste any job posting/)).not.toBeInTheDocument();
     expect(screen.getByText("Bloom Health")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "82% Strong match" })).toBeInTheDocument();
@@ -557,6 +673,17 @@ describe("NewCvView: a saved or scored job (postingId)", () => {
       expect(screen.queryByRole("button", { name: "Score job" })).not.toBeInTheDocument();
     });
     await waitFor(() => expect(heading).toHaveFocus());
+  });
+
+  it("shows a job tailored without a score (no score, no run): its own Score button and the Tailor step", async () => {
+    mockGetPosting.mockResolvedValue(makeItem());
+    renderPage(POSTING);
+
+    expect(await screen.findByRole("button", { name: "Score job" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tailor CV" })).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /match/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(mockGetMatchRun).not.toHaveBeenCalled();
   });
 
   it("shows no cost while the free scores are loading", async () => {
