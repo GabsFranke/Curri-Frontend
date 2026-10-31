@@ -1,6 +1,7 @@
 /**
  * The hero field's points, without three.js (so Jest can test them): one
- * point per open job up to a cap, its depth its age in days.
+ * point per open job up to a cap, its depth its age in days (on a curve that
+ * stretches the newest days: see `FIELD_LOOK.depthDays`).
  */
 
 /** Points when the board's stats are missing. */
@@ -28,8 +29,27 @@ const SEED = 20261028;
 /** Points `buildFieldPointsAsync` builds between yields to the browser (a few milliseconds of work). */
 const BUILD_CHUNK = 25_000;
 
-/** The shader's look: point size, alpha, days of age per second, the share of jobs that flash amber. */
-export const FIELD_LOOK = { size: 1.05, alpha: 0.36, speed: 1 / 8, highlight: 0.035 } as const;
+/**
+ * The shader's look:
+ * - `size`, `alpha`: a point's size and opacity;
+ * - `speed`: days of age per second;
+ * - `highlight`: the share of jobs that flash amber when new;
+ * - `tintDays`: days until the amber tint of a young job is gone (full amber at 0);
+ * - `tintSize`: the size a young job gains at full tint (size times 1 + `tintSize` x tint);
+ * - `tintAlpha`: the opacity a young job reaches at full tint, as a share of full opacity;
+ * - `depthDays`: the depth curve's scale, `(1 - exp(-age / depthDays))` over its value at 60 days: the
+ *   first `depthDays` days fill about the top third of the field on screen.
+ */
+export const FIELD_LOOK = {
+  size: 1.05,
+  alpha: 0.36,
+  speed: 1 / 8,
+  highlight: 0.035,
+  tintDays: 10,
+  tintSize: 0.6,
+  tintAlpha: 0.6,
+  depthDays: 10,
+} as const;
 
 /**
  * The field's one scale: a 38 degree vertical view across 660 CSS px (the
@@ -122,6 +142,21 @@ function seededRandom(seed: number): () => number {
   };
 }
 
+/**
+ * The histogram with each day replaced by the mean of the 7 days centred on
+ * it (fewer at the ends). Employers post on weekdays, so unsmoothed, every
+ * weekend leaves an empty strip across the field.
+ */
+export function smoothAgeHistogram(histogram: number[]): number[] {
+  return histogram.map((_, day) => {
+    const from = Math.max(0, day - 3);
+    const to = Math.min(histogram.length - 1, day + 3);
+    let sum = 0;
+    for (let i = from; i <= to; i += 1) sum += histogram[i];
+    return sum / (to - from + 1);
+  });
+}
+
 /** Running totals of the histogram, or null when it has no jobs. */
 function cumulative(histogram: number[] | undefined): number[] | null {
   if (!histogram || histogram.length === 0) return null;
@@ -155,7 +190,7 @@ function* pointsBuilder(
   chunk: number
 ): Generator<void, FieldPoints> {
   const random = seededRandom(seed);
-  const sums = cumulative(ageHistogram);
+  const sums = cumulative(ageHistogram && smoothAgeHistogram(ageHistogram));
   const position = new Float32Array(count);
   const life = new Float32Array(count);
   const phase = new Float32Array(count);
@@ -178,11 +213,12 @@ function* pointsBuilder(
 }
 
 /**
- * `count` points. With an age histogram (index d = open jobs d days old)
- * each point starts at an age drawn from it, plus a random part of a day,
- * and lives at least that long; without one (or with no jobs in it) ages
- * and lifetimes are uniform, as in the prototype. The points spread across
- * `span` world units of the field's width, centred.
+ * `count` points. With an age histogram (index d = open jobs d days old,
+ * smoothed over a week by `smoothAgeHistogram`) each point starts at an age
+ * drawn from it, plus a random part of a day, and lives at least that long;
+ * without one (or with no jobs in it) ages and lifetimes are uniform, as in
+ * the prototype. The points spread across `span` world units of the field's
+ * width, centred.
  */
 export function buildFieldPoints(count: number, ageHistogram?: number[], span = FIELD_WIDTH, seed = SEED): FieldPoints {
   const builder = pointsBuilder(count, ageHistogram, span, seed, 0);
