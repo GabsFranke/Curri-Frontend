@@ -91,7 +91,13 @@ export default function HeroSection({ boardStats }: HeroSectionProps) {
       onPointerLeave={handlePointerLeave}
       sx={{ position: "relative", isolation: "isolate", overflow: "hidden" }}
     >
-      <HeroField jobs={boardStats?.jobs ?? null} ageHistogram={boardStats?.ageHistogram} pointer={pointer} />
+      <HeroField
+        jobs={boardStats?.jobs ?? null}
+        ageHistogram={boardStats?.ageHistogram}
+        countries={boardStats?.countries}
+        placeless={boardStats?.placeless}
+        pointer={pointer}
+      />
       <PublicContainer>
         <Box
           sx={(theme) => ({

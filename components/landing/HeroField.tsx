@@ -1,11 +1,18 @@
 "use client";
 
-import { Component, useCallback, useEffect, useState, type ComponentType, type ReactNode, type RefObject } from "react";
+import { Component, useCallback, useEffect, useMemo, useState, type ComponentType, type ReactNode, type RefObject } from "react";
+import dynamic from "next/dynamic";
 import Box from "@mui/material/Box";
 import { alpha } from "@mui/material/styles";
-import type { HeroFieldCanvasProps } from "./HeroFieldCanvas";
-import { buildFieldPointsAsync, fieldPlan, fieldSource, type FieldPoints } from "./fieldPoints";
+import type { HeroGlobeCanvasProps } from "./HeroGlobeCanvas";
+import { FIELD_WIDTH, buildFieldPointsAsync, fieldPlan, fieldSource, type FieldPoints } from "./fieldPoints";
 import { REDUCED_MOTION_QUERY, usePrefersReducedMotion } from "./motion";
+
+/**
+ * The field lab, a tuning tool for development (see `./fieldLab`). The condition is replaced by
+ * `next build`, so production bundles never include the lab or its import.
+ */
+const FieldLab = process.env.NODE_ENV === "development" ? dynamic(() => import("./fieldLab/FieldLab"), { ssr: false }) : null;
 
 /** True when the browser can create a WebGL context (never in jsdom, which has no WebGLRenderingContext). */
 function supportsWebGL(): boolean {
@@ -51,29 +58,34 @@ function StaticField() {
 
 export interface HeroFieldProps {
   /**
-   * Open jobs on the board: one point each across the full field (a narrower
-   * window builds only the part it sees) up to the cap, past which each point
+   * Open jobs on the board: one point each up to the cap, past which each point
    * stands for more; the prototype's 368,000 when missing. In development
    * `NEXT_PUBLIC_DEV_FIELD_JOBS` replaces it (see `fieldSource`).
    */
   jobs: number | null;
   /** Open jobs per day of age (60 counts), where new points start. */
   ageHistogram?: number[];
+  /** Open jobs per country (uppercase alpha-2 codes) and with no place: where the globe puts each job. Without them it draws the land only. */
+  countries?: Record<string, number>;
+  placeless?: number;
   /** The pointer over the hero, for the camera's parallax. */
   pointer: RefObject<{ x: number; y: number }>;
 }
 
 /**
- * The WebGL field behind the hero, client only. The canvas module (and
+ * The WebGL globe behind the hero, client only. The canvas module (and
  * three.js with it) is imported, and the points built in chunks, only after
  * a WebGL check passes and only without reduced motion. With reduced motion,
  * without WebGL or after the context is lost, a quiet dotted gradient shows
- * instead; turning reduced motion off loads (or brings back) the moving field.
+ * instead; turning reduced motion off loads (or brings back) the moving globe.
+ * In development the field lab replaces the canvas, to tune it.
  */
-export default function HeroField({ jobs, ageHistogram, pointer }: HeroFieldProps) {
+export default function HeroField({ jobs, ageHistogram, countries, placeless, pointer }: HeroFieldProps) {
   const still = usePrefersReducedMotion();
-  const [field, setField] = useState<{ Canvas: ComponentType<HeroFieldCanvasProps>; points: FieldPoints; weight: number } | null>(null);
+  const [field, setField] = useState<{ Canvas: ComponentType<HeroGlobeCanvasProps>; points: FieldPoints; weight: number } | null>(null);
   const [failed, setFailed] = useState(false);
+  // Stable, so the canvas places the jobs once.
+  const counts = useMemo(() => (countries ? { countries, placeless: placeless ?? 0 } : undefined), [countries, placeless]);
   // The static field takes over, and the points (megabytes of arrays) are let go.
   const handleContextLost = useCallback(() => {
     setFailed(true);
@@ -90,7 +102,8 @@ export default function HeroField({ jobs, ageHistogram, pointer }: HeroFieldProp
     const build = new AbortController();
     const source = fieldSource(jobs, ageHistogram);
     const plan = fieldPlan(source.jobs, window.innerWidth);
-    Promise.all([import("./HeroFieldCanvas"), buildFieldPointsAsync(plan.points, source.ageHistogram, build.signal, plan.span)]).then(
+    // The globe shows the whole sphere at every width: the points spread across the field's full width.
+    Promise.all([import("./HeroGlobeCanvas"), buildFieldPointsAsync(plan.points, source.ageHistogram, build.signal, FIELD_WIDTH)]).then(
       ([module, points]) => {
         if (!build.signal.aborted) setField({ Canvas: module.default, points, weight: plan.weight });
       },
@@ -108,7 +121,14 @@ export default function HeroField({ jobs, ageHistogram, pointer }: HeroFieldProp
       sx={(theme) => {
         const opaque = theme.palette.common.black;
         const mask = `linear-gradient(to bottom, transparent 0%, ${opaque} 30%, ${opaque} 72%, transparent 100%)`;
-        return { position: "absolute", inset: 0, zIndex: -1, pointerEvents: "none", maskImage: mask, WebkitMaskImage: mask };
+        return {
+          position: "absolute",
+          inset: 0,
+          zIndex: -1,
+          pointerEvents: "none",
+          maskImage: mask,
+          WebkitMaskImage: mask,
+        };
       }}
     >
       {still || failed ? (
@@ -116,7 +136,15 @@ export default function HeroField({ jobs, ageHistogram, pointer }: HeroFieldProp
       ) : (
         field && (
           <FieldBoundary fallback={<StaticField />}>
-            <field.Canvas points={field.points} weight={field.weight} pointer={pointer} onContextLost={handleContextLost} />
+            {FieldLab ? (
+              <FieldLab
+                Globe={field.Canvas}
+                globeProps={{ points: field.points, weight: field.weight, counts, pointer, onContextLost: handleContextLost }}
+                ageHistogram={fieldSource(jobs, ageHistogram).ageHistogram}
+              />
+            ) : (
+              <field.Canvas points={field.points} weight={field.weight} counts={counts} pointer={pointer} onContextLost={handleContextLost} />
+            )}
           </FieldBoundary>
         )
       )}

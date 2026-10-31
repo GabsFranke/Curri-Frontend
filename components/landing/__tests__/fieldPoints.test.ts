@@ -8,7 +8,6 @@ import {
   fieldFov,
   fieldPlan,
   fieldSource,
-  fieldSpan,
   nonIncreasing,
   smoothAgeHistogram,
 } from "../fieldPoints";
@@ -32,60 +31,41 @@ describe("fieldFov", () => {
   });
 });
 
-describe("fieldSpan", () => {
-  it("is the whole field on desktop", () => {
-    expect(fieldSpan(1440)).toBe(FIELD_WIDTH);
-  });
-
-  it("is the middle of the field on a phone", () => {
-    expect(fieldSpan(390)).toBeCloseTo(9.7, 1);
-  });
-
-  it("grows with the window's width", () => {
-    expect(fieldSpan(700)).toBeGreaterThan(fieldSpan(390));
-    expect(fieldSpan(1000)).toBeGreaterThan(fieldSpan(700));
-  });
-});
-
 describe("fieldPlan", () => {
-  it("draws one point per open job across the full field on wide screens, each standing for itself", () => {
-    expect(fieldPlan(21509, 1440)).toEqual({ points: 21509, weight: 1, span: FIELD_WIDTH });
+  it("draws one point per open job on wide screens, each standing for itself", () => {
+    expect(fieldPlan(21509, 1440)).toEqual({ points: 21509, weight: 1 });
   });
 
-  it("builds only the part of the field a phone sees, at the same density", () => {
-    const span = fieldSpan(390);
-
-    expect(fieldPlan(368_000, 390)).toEqual({ points: Math.round((368_000 * span) / FIELD_WIDTH), weight: 1, span });
-    expect(span).toBeLessThan(FIELD_WIDTH);
+  it("draws as many points on a phone as on a desktop, up to the phone's cap", () => {
+    expect(fieldPlan(200_000, 390)).toEqual({ points: 200_000, weight: 1 });
+    expect(fieldPlan(200_000, 1440)).toEqual({ points: 200_000, weight: 1 });
   });
 
   it("uses 368,000 jobs without stats", () => {
-    expect(fieldPlan(null, 1440)).toEqual({ points: FIELD_FALLBACK_JOBS, weight: 1, span: FIELD_WIDTH });
-    expect(fieldPlan(0, 390).points).toBe(Math.round((FIELD_FALLBACK_JOBS * fieldSpan(390)) / FIELD_WIDTH));
+    expect(fieldPlan(null, 1440)).toEqual({ points: FIELD_FALLBACK_JOBS, weight: 1 });
+    expect(fieldPlan(0, 1440)).toEqual({ points: FIELD_FALLBACK_JOBS, weight: 1 });
   });
 
   it("draws every job up to the cap on desktop", () => {
-    expect(fieldPlan(1_000_000, 1440)).toEqual({ points: FIELD_CAP.desktop, weight: 1, span: FIELD_WIDTH });
+    expect(fieldPlan(1_000_000, 1440)).toEqual({ points: FIELD_CAP.desktop, weight: 1 });
   });
 
   it("past the cap, lets each point stand for more jobs", () => {
-    expect(fieldPlan(3_000_000, 1440)).toEqual({ points: 1_000_000, weight: 3, span: FIELD_WIDTH });
+    expect(fieldPlan(3_000_000, 1440)).toEqual({ points: 1_000_000, weight: 3 });
     expect(fieldPlan(10_000_000, 1440).weight).toBe(10);
   });
 
-  it("gives a phone above its cap a weight, on the part of the field it builds", () => {
-    const span = fieldSpan(390);
-    const jobs = 10_000_000;
+  it("gives a phone above its cap a weight", () => {
+    const jobs = 1_000_000;
     const plan = fieldPlan(jobs, 390);
 
     expect(plan.points).toBe(FIELD_CAP.phone);
-    expect(plan.weight).toBeCloseTo((jobs * span) / FIELD_WIDTH / FIELD_CAP.phone, 10);
-    expect(plan.weight).toBeGreaterThan(1);
+    expect(plan.weight).toBeCloseTo(jobs / FIELD_CAP.phone, 10);
   });
 
   it("never lets a point stand for less than one job on a small board", () => {
-    expect(fieldPlan(30, 390)).toEqual({ points: Math.round((30 * fieldSpan(390)) / FIELD_WIDTH), weight: 1, span: fieldSpan(390) });
-    expect(fieldPlan(1, 390)).toEqual({ points: 1, weight: 1, span: fieldSpan(390) });
+    expect(fieldPlan(30, 390)).toEqual({ points: 30, weight: 1 });
+    expect(fieldPlan(1, 390)).toEqual({ points: 1, weight: 1 });
   });
 });
 

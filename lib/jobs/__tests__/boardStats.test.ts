@@ -58,3 +58,43 @@ describe("toBoardStats ageHistogram", () => {
     expect(stats).not.toHaveProperty("ageHistogram");
   });
 });
+
+describe("toBoardStats countries and placeless", () => {
+  const countries = { AR: 120, US: 4000, SG: 0 };
+
+  it("keeps countries and placeless", () => {
+    expect(toBoardStats({ ...STATS, countries, placeless: 35 })).toEqual({ ...STATS, countries, placeless: 35 });
+  });
+
+  it("keeps an empty countries object and a placeless of 0", () => {
+    expect(toBoardStats({ ...STATS, countries: {}, placeless: 0 })).toEqual({ ...STATS, countries: {}, placeless: 0 });
+  });
+
+  it.each([
+    ["an array", [1, 2]],
+    ["null", null],
+    ["text", "AR:1"],
+    ["a lowercase code", { ar: 1 }],
+    ["a three letter code", { ARG: 1 }],
+    ["a one letter code", { A: 1 }],
+    ["a count as text", { AR: "1" }],
+    ["a negative count", { AR: -1 }],
+    ["a fractional count", { AR: 1.5 }],
+    ["one bad count among good ones", { ...countries, DE: null }],
+  ])("leaves countries out when it is %s, and keeps the stats", (_label, value) => {
+    const stats = toBoardStats({ ...STATS, countries: value });
+    expect(stats).toEqual(STATS);
+    expect(stats).not.toHaveProperty("countries");
+  });
+
+  it.each([
+    ["text", "3"],
+    ["negative", -1],
+    ["fractional", 0.5],
+    ["null", null],
+  ])("leaves placeless out when it is %s, and keeps the stats", (_label, value) => {
+    const stats = toBoardStats({ ...STATS, placeless: value });
+    expect(stats).toEqual(STATS);
+    expect(stats).not.toHaveProperty("placeless");
+  });
+});
