@@ -23,19 +23,28 @@ uniform float uPx;
 uniform float uSize;
 uniform float uSpeed;
 uniform float uHi;
+uniform float uTintDays;
+uniform float uTintSize;
+uniform float uDepthDays;
 varying float vNew;
+varying float vTint;
 varying float vFade;
 varying float vSub;
 void main() {
   float age = mod(aPhase * aLife + uTime * uSpeed, aLife);
-  vec3 p = vec3(position.x, 0.0, -10.5 + age / 60.0 * 15.0);
+  // Depth in age: an exponential curve, finite at age 0, that stretches the newest days (0 at the horizon, 1 at 60 days).
+  float depth = (1.0 - exp(-age / uDepthDays)) / (1.0 - exp(-60.0 / uDepthDays));
+  vec3 p = vec3(position.x, 0.0, -10.5 + depth * 15.0);
   p.y += sin(p.x * 0.5 + uTime * 0.3) * 0.16 + cos(p.z * 0.65 + uTime * 0.22) * 0.13;
   float fresh = 1.0 - smoothstep(0.0, 0.7, age);
   vNew = fresh * step(aSel, uHi);
   p.y += vNew * 0.4;
+  // The amber tint of a young job: full at age 0, still strong for the first few days, gone at uTintDays.
+  float young = clamp(age / uTintDays, 0.0, 1.0);
+  vTint = 1.0 - young * young;
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
-  float s = uSize * (1.0 + vNew * 2.2) * uPx * (9.0 / -mv.z);
+  float s = uSize * (1.0 + vNew * 2.2) * (1.0 + vTint * uTintSize) * uPx * (9.0 / -mv.z);
   // Never drawn under one CSS pixel (uPx device pixels): a smaller point fades instead, as it does on a 1x screen.
   vSub = clamp(s / uPx, 0.0, 1.0);
   gl_PointSize = max(s, uPx);
@@ -49,15 +58,19 @@ uniform vec3 uJob;
 uniform vec3 uAccent;
 uniform float uAlpha;
 uniform float uWeight;
+uniform float uTintAlpha;
 varying float vNew;
+varying float vTint;
 varying float vFade;
 varying float vSub;
 void main() {
   float d = length(gl_PointCoord - 0.5);
   float a = smoothstep(0.5, 0.34, d);
-  vec3 col = mix(mix(uDot, uJob, 0.55), uAccent, vNew);
+  vec3 col = mix(mix(uDot, uJob, 0.55), uAccent, max(vNew, vTint));
   // A point that stands for uWeight jobs is drawn as that many stacked on one spot: brighter and more opaque.
   float alpha = 1.0 - pow(1.0 - a * uAlpha * vSub * vFade, uWeight);
+  // A young job glows: more opaque the more tinted it is.
+  alpha = max(alpha, a * vTint * uTintAlpha * vFade);
   alpha = max(alpha, a * vNew * 0.95 * smoothstep(0.0, 0.12, vFade));
   gl_FragColor = vec4(col, alpha);
   #include <colorspace_fragment>
@@ -126,6 +139,10 @@ function FieldPoints({ points, weight, pointer, colors }: Pick<HeroFieldCanvasPr
           uWeight: { value: 1 },
           uSpeed: { value: FIELD_LOOK.speed },
           uHi: { value: FIELD_LOOK.highlight },
+          uTintDays: { value: FIELD_LOOK.tintDays },
+          uTintSize: { value: FIELD_LOOK.tintSize },
+          uTintAlpha: { value: FIELD_LOOK.tintAlpha },
+          uDepthDays: { value: FIELD_LOOK.depthDays },
           uDot: { value: new Color() },
           uJob: { value: new Color() },
           uAccent: { value: new Color() },
