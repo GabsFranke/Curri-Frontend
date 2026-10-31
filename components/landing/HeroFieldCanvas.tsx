@@ -36,8 +36,9 @@ void main() {
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
   float s = uSize * (1.0 + vNew * 2.2) * uPx * (9.0 / -mv.z);
-  vSub = clamp(s, 0.0, 1.0);
-  gl_PointSize = max(s, 1.0);
+  // Never drawn under one CSS pixel (uPx device pixels): a smaller point fades instead, as it does on a 1x screen.
+  vSub = clamp(s / uPx, 0.0, 1.0);
+  gl_PointSize = max(s, uPx);
   vFade = (0.4 + 0.6 * smoothstep(-24.0, -8.0, mv.z)) * smoothstep(0.0, 0.12, age) * (1.0 - smoothstep(aLife - 1.5, aLife, age));
 }
 `;
