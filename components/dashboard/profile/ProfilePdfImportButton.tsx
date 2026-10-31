@@ -61,7 +61,7 @@ const ProfilePdfImportButton: React.FC = () => {
         target_agent_id: "profiling_coordinator", // Direct routing to profiling coordinator
         user_message: message,
         model_group: modelGroup,
-        provider: activeModel.provider || 'openai',
+        provider: activeModel.provider,
       };
       createSessionWithInitialAction(payload, file);
       setChatDrawerOpen(true);
