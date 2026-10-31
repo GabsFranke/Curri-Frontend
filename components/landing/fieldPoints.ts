@@ -22,8 +22,6 @@ export const FIELD_NARROW_WIDTH = 700;
  * brightness that 3M real points add.
  */
 export const FIELD_CAP = { desktop: 1_000_000, phone: 250_000 } as const;
-/** Days of age a point lives through at most. */
-const MAX_AGE_DAYS = 60;
 /** The field's seed, so it looks the same on every visit. */
 const SEED = 20261028;
 /** Points `buildFieldPointsAsync` builds between yields to the browser (a few milliseconds of work). */
@@ -127,7 +125,7 @@ export interface FieldPoints {
   position: Float32Array;
   /** Each point's lifetime in days. */
   life: Float32Array;
-  /** Where in its life the point starts (age / life). */
+  /** Where in its life the point starts (age / life), uniform in 0 to 1. */
   phase: Float32Array;
   /** Picks the points that flash amber when new. */
   select: Float32Array;
@@ -157,6 +155,28 @@ export function smoothAgeHistogram(histogram: number[]): number[] {
   });
 }
 
+/**
+ * The non-increasing sequence closest to `values` (least squares) with the
+ * same total, by pooling adjacent violators: each rise is replaced by the mean
+ * of the days it spans. Read as an age histogram, it is the share of jobs that
+ * reach each age, which can only fall with age.
+ */
+export function nonIncreasing(values: number[]): number[] {
+  const blocks: { sum: number; count: number }[] = [];
+  for (const value of values) {
+    blocks.push({ sum: value, count: 1 });
+    while (blocks.length > 1) {
+      const top = blocks[blocks.length - 1];
+      const below = blocks[blocks.length - 2];
+      if (below.sum * top.count >= top.sum * below.count) break;
+      below.sum += top.sum;
+      below.count += top.count;
+      blocks.pop();
+    }
+  }
+  return blocks.flatMap(({ sum, count }) => new Array<number>(count).fill(sum / count));
+}
+
 /** Running totals of the histogram, or null when it has no jobs. */
 function cumulative(histogram: number[] | undefined): number[] | null {
   if (!histogram || histogram.length === 0) return null;
@@ -181,6 +201,18 @@ function dayAt(sums: number[], target: number): number {
   return low;
 }
 
+/**
+ * How likely each whole day is to hold a point's lifetime, so that the ages
+ * on screen follow `smoothed` at every moment. The jobs whose life ends in day
+ * d are those that reach day d and not day d + 1 on the non-increasing
+ * envelope of `smoothed`; a point with a longer life is on screen more of the
+ * time, so each day's jobs count for the day's mean length, d + 0.5.
+ */
+function lifetimeWeights(smoothed: number[]): number[] {
+  const envelope = [...nonIncreasing(smoothed), 0];
+  return smoothed.map((_, day) => (envelope[day] - envelope[day + 1]) * (day + 0.5));
+}
+
 /** Builds the points, pausing (yielding) after every `chunk` of them when `chunk` is above 0. */
 function* pointsBuilder(
   count: number,
@@ -190,7 +222,7 @@ function* pointsBuilder(
   chunk: number
 ): Generator<void, FieldPoints> {
   const random = seededRandom(seed);
-  const sums = cumulative(ageHistogram && smoothAgeHistogram(ageHistogram));
+  const sums = cumulative(ageHistogram && lifetimeWeights(smoothAgeHistogram(ageHistogram)));
   const position = new Float32Array(count);
   const life = new Float32Array(count);
   const phase = new Float32Array(count);
@@ -198,10 +230,9 @@ function* pointsBuilder(
   for (let i = 0; i < count; i += 1) {
     position[i] = (random() - 0.5) * span;
     if (sums) {
-      const age = dayAt(sums, random() * sums[sums.length - 1]) + random();
-      const lifetime = Math.max(5, age + 1.5 + random() * Math.max(0, MAX_AGE_DAYS - age));
-      life[i] = lifetime;
-      phase[i] = age / lifetime;
+      const day = dayAt(sums, random() * sums[sums.length - 1]);
+      life[i] = Math.sqrt(day * day + random() * (2 * day + 1));
+      phase[i] = random();
     } else {
       life[i] = 5 + 55 * random();
       phase[i] = random();
@@ -214,11 +245,14 @@ function* pointsBuilder(
 
 /**
  * `count` points. With an age histogram (index d = open jobs d days old,
- * smoothed over a week by `smoothAgeHistogram`) each point starts at an age
- * drawn from it, plus a random part of a day, and lives at least that long;
- * without one (or with no jobs in it) ages and lifetimes are uniform, as in
- * the prototype. The points spread across `span` world units of the field's
- * width, centred.
+ * smoothed over a week by `smoothAgeHistogram`) each point draws a lifetime
+ * and a uniform start in it, such that the ages on screen follow the
+ * histogram's envelope (`nonIncreasing`) at every moment, not only at load.
+ * A start that is not the loop's steady state leaves a gap below the horizon
+ * after load, while the youngest points age away and nothing is reborn.
+ * Without a histogram (or with no jobs in it) ages and lifetimes are uniform,
+ * as in the prototype. The points spread across `span` world units of the
+ * field's width, centred.
  */
 export function buildFieldPoints(count: number, ageHistogram?: number[], span = FIELD_WIDTH, seed = SEED): FieldPoints {
   const builder = pointsBuilder(count, ageHistogram, span, seed, 0);
