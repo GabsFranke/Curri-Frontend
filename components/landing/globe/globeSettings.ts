@@ -59,26 +59,26 @@ export interface GlobeSettings {
 
 /** The settings the landing page ships. */
 export const GLOBE_SETTINGS: GlobeSettings = {
-  dotSize: 1.05,
-  dotAlpha: 0.36,
+  dotSize: 1,
+  dotAlpha: 0.2,
   stack: 2,
-  speed: 0.125,
+  speed: 0.02,
   tintDays: 4,
   tintSize: 0.5,
   tintAlpha: 1,
   glowDays: 1,
   desktop: { x: 0.4, y: 0.5, size: 0.75 },
   phone: { x: 0.5, y: 0.4, size: 0.9 },
-  spin: 0.15,
-  tilt: 13,
+  spin: 0.1,
+  tilt: 5,
   shell: 0.02,
   ringRadius: 1.5,
-  ringWidth: 0.12,
-  ringTilt: 20,
-  ringSpin: -0.15,
-  riseDays: 1,
-  landSize: 1.2,
-  landAlpha: 0.2,
+  ringWidth: 0.1,
+  ringTilt: -25,
+  ringSpin: -0.1,
+  riseDays: 0.25,
+  landSize: 1,
+  landAlpha: 0.5,
 };
 
 /** The camera's distance from the origin, where the canvas looks (on the globe's plane, z = 0). */
