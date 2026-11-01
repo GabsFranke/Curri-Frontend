@@ -245,7 +245,7 @@ describe("ApplicationsView", () => {
     const stripe = { ...APPLICATIONS[0], id: uuid("a1") };
     renderView(`application=${stripe.id}`, { applications: [stripe, ...APPLICATIONS.slice(1)] });
 
-    const drawer = screen.getByRole("dialog", { name: "Stripe" });
+    const drawer = screen.getByRole("dialog", { name: "Frontend Engineer" });
     fireEvent.click(within(drawer).getByRole("button", { name: "Close application details" }));
 
     expect(router.replace).toHaveBeenCalledWith(PATH, { scroll: false });
@@ -931,8 +931,8 @@ describe("ApplicationsView", () => {
       fireEvent.click(addButton());
 
       const panel = screen.getByRole("dialog", { name: "Add application" });
-      // A panel on the right over the page: it does not dim it.
-      expect(document.querySelector(".MuiBackdrop-root")).toHaveClass("MuiBackdrop-invisible");
+      // A panel on the right over the dimmed page.
+      expect(document.querySelector(".MuiBackdrop-root")).not.toHaveClass("MuiBackdrop-invisible");
       expect(within(panel).getByRole("textbox", { name: "Company" })).toHaveValue("");
       expect(within(panel).getByRole("combobox", { name: "Sent with" })).toHaveTextContent("No CV");
 

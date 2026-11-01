@@ -8,7 +8,7 @@ export { default as JobSkillChips, SkillChip, MAX_SKILL_CHIPS } from "./JobSkill
 export { default as JobFactsGrid } from "./JobFactsGrid";
 export { default as JobDetailHeader } from "./JobDetailHeader";
 export { default as JobDescriptionText } from "./JobDescriptionText";
-export { default as CompanyAvatar } from "./CompanyAvatar";
+export { default as CompanyTile } from "./CompanyTile";
 export { default as JobListAttribution } from "./JobListAttribution";
 export { default as JobStateChips } from "./JobStateChips";
 export { default as StaleBadge } from "./StaleBadge";
@@ -30,7 +30,7 @@ export type { JobSkillChipsProps, SkillChipEntry, SkillChipProps, SkillMatch } f
 export type { JobFactsGridProps } from "./JobFactsGrid";
 export type { JobDetailHeaderProps } from "./JobDetailHeader";
 export type { JobDescriptionTextProps } from "./JobDescriptionText";
-export type { CompanyAvatarProps } from "./CompanyAvatar";
+export type { CompanyTileProps } from "./CompanyTile";
 export type { JobListAttributionProps } from "./JobListAttribution";
 export type { JobStateChipsProps } from "./JobStateChips";
 export type { StaleBadgeProps } from "./StaleBadge";

@@ -34,7 +34,9 @@ import SwitchRow from "@/components/ui/SwitchRow";
 import Toolbar from "@/components/ui/Toolbar";
 import CollectionLayout from "@/components/ui/patterns/CollectionLayout";
 import DocumentLayout from "@/components/ui/patterns/DocumentLayout";
+import DetailPanel, { DetailPanelHeader, DetailSection } from "@/components/ui/patterns/DetailPanel";
 import FlowLayout from "@/components/ui/patterns/FlowLayout";
+import CompanyTile from "@/components/jobs/CompanyTile";
 import WorkspaceLayout from "@/components/ui/patterns/WorkspaceLayout";
 import { CostEstimate, CtaBand, DisplayTitle, Eyebrow, FaqList, Lede, Logo, LogoMark, PublicContainer, PublicSection, SectionHead } from "@/components/public";
 
@@ -265,6 +267,7 @@ export default function DevUiGallery() {
   const [summary, setSummary] = useState("I build accessible React interfaces and care about how they feel to use.");
   const [bullet, setBullet] = useState<"pending" | "accepted" | "undone">("pending");
   const [place, setPlace] = useState<"pending" | "accepted" | "undone">("pending");
+  const [panelOpen, setPanelOpen] = useState(false);
 
   const visible = CVS.filter(
     (cv) =>
@@ -610,6 +613,44 @@ export default function DevUiGallery() {
             </Box>
           </DocumentLayout>
         </Frame>
+      </Section>
+
+      <Section title="DetailPanel, DetailSection, CompanyTile">
+        <Box sx={{ display: "flex", gap: 1.25, alignItems: "center", flexWrap: "wrap" }}>
+          <Button variant="outlined" onClick={() => setPanelOpen(true)}>Open a detail panel</Button>
+          <CompanyTile name="Stripe" />
+          <CompanyTile name="Linear" size={32} />
+        </Box>
+        <DetailPanel
+          open={panelOpen}
+          onClose={() => setPanelOpen(false)}
+          labelledBy="dev-ui-detail-panel-title"
+          header={
+            <DetailPanelHeader
+              titleId="dev-ui-detail-panel-title"
+              title="Frontend Engineer"
+              subtitle="Cobaltune Media"
+              tile={<CompanyTile name="Cobaltune Media" />}
+              closeLabel="Close the detail panel"
+              onClose={() => setPanelOpen(false)}
+            />
+          }
+          actions={
+            <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+              <Button variant="contained">Tailor a CV</Button>
+              <Button variant="outlined" color="inherit">Save</Button>
+            </Box>
+          }
+        >
+          <DetailSection title="About the role">
+            <Typography variant="body2">
+              Build the design system and the screens on top of it, with a small team that ships every week.
+            </Typography>
+          </DetailSection>
+          <DetailSection title="What they ask for" aside={<Button size="small" color="inherit">Edit</Button>}>
+            <Typography variant="body2">React and TypeScript, accessibility work, and a feel for how an interface moves.</Typography>
+          </DetailSection>
+        </DetailPanel>
       </Section>
 
       <Section title="FlowLayout">

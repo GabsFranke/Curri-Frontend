@@ -18,13 +18,14 @@ import {
 } from "@mui/material";
 import type { Application } from "@/lib/api/applications";
 import type { ApplicationStatus } from "../../cv-management/types";
+import CompanyTile from "@/components/jobs/CompanyTile";
 import { thinScrollbarSx } from "@/components/jobs/JobsDialog";
 import AddToChatButton from "@/components/ui/AddToChatButton";
 import { JOBS_SELECT_MENU_PROPS } from "../../views/jobs-for-you/components/cvOptions";
 import { StatusDot } from "../ApplicationDrawer";
 import { APPLICATION_STATUS_LABELS, APPLICATION_STATUS_ORDER } from "../applicationStatus";
 import { followUpOf, formatDay } from "../applicationDates";
-import { CARD_ATTR, CARD_TITLE_ATTR, CompanyTile, NoDrag, applicationChatItem } from "../board/ApplicationBoardCard";
+import { CARD_ATTR, CARD_TITLE_ATTR, NoDrag, applicationChatItem } from "../board/ApplicationBoardCard";
 import { closedOutcome } from "../board/boardColumns";
 import { nextListSort, shownFollowUpDate, type ListSort, type ListSortKey } from "./listSort";
 

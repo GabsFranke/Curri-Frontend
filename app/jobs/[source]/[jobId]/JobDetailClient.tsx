@@ -18,7 +18,7 @@ export interface JobDetailClientProps {
 }
 
 /**
- * Public job detail, with the drawer's header, key facts and description
+ * Public job detail, with the job header, key facts and description
  * (`JobDetailHeader`, `JobFactsGrid`, `JobDescriptionText`): the full
  * description as text (a source's short excerpt is noted as such), the apply
  * link and the sign-up CTA. A provider that asks for credit (L4) gets "View
@@ -44,7 +44,7 @@ export default function JobDetailClient({ job }: JobDetailClientProps) {
           Back to jobs
         </Link>
 
-        <JobDetailHeader job={job} titleComponent="h1" titleVariant="h3" avatarSize={56} />
+        <JobDetailHeader job={job} titleComponent="h1" titleVariant="h3" />
 
         <Box sx={{ mt: 3 }}>
           {applyUrl ? (

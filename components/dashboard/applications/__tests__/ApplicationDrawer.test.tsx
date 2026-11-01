@@ -73,7 +73,7 @@ const renderDrawer = (props: Partial<ApplicationDrawerProps> = {}) => {
   return { ...allProps, rerender };
 };
 
-const drawer = () => screen.getByRole("dialog", { name: "Stripe" });
+const drawer = () => screen.getByRole("dialog", { name: "Frontend Engineer" });
 
 /** Opens an EditableField by its label, replaces its value (`from`) and saves with Enter. */
 const editField = (label: string, from: string, value: string) => {
@@ -98,11 +98,11 @@ beforeEach(() => {
 });
 
 describe("ApplicationDrawer", () => {
-  it("shows the application with its status, labelled by its company", () => {
+  it("shows the application with its status, labelled by its job title", () => {
     renderDrawer();
 
-    const heading = within(drawer()).getByRole("heading", { level: 2, name: "Stripe" });
-    expect(heading.nextElementSibling).toHaveTextContent("Frontend Engineer");
+    const heading = within(drawer()).getByRole("heading", { level: 2, name: "Frontend Engineer" });
+    expect(heading.nextElementSibling).toHaveTextContent("Stripe");
     expect(within(drawer()).getByRole("combobox", { name: "Status" })).toHaveTextContent("Interviewing");
     expect(within(drawer()).getByRole("button", { name: "Close application details" })).toBeInTheDocument();
   });
@@ -217,7 +217,7 @@ describe("ApplicationDrawer", () => {
     mockUseApplication.mockReturnValue({ application: { ...linear, events: [] }, error: undefined, isLoading: false, refresh: jest.fn() });
     rerender({ applicationId: "a2", application: linear });
 
-    const second = screen.getByRole("dialog", { name: "Linear" });
+    const second = screen.getByRole("dialog", { name: "Product Engineer" });
     expect(within(second).queryByDisplayValue("Half typed")).not.toBeInTheDocument();
     expect(within(second).getAllByText("Product Engineer").length).toBeGreaterThan(0);
   });
@@ -339,15 +339,26 @@ describe("ApplicationDrawer", () => {
     expect(within(drawer()).getByRole("group", { name: "Delete the application to Stripe?" })).toBeInTheDocument();
     expect(deleteButton).not.toHaveAttribute("aria-disabled");
   });
-  it("is a panel on the right with a 56px header: the company's tile, the company, the job title and Close", () => {
+  it("is a panel on the right with a 56px header: the company's tile, the job title, the company and Close", () => {
     const { onClose } = renderDrawer();
 
-    const header = within(drawer()).getByRole("heading", { level: 2, name: "Stripe" }).parentElement?.parentElement as HTMLElement;
+    const header = within(drawer()).getByRole("heading", { level: 2, name: "Frontend Engineer" }).parentElement?.parentElement as HTMLElement;
     expect(header).toHaveStyle({ height: "56px" });
-    expect(header).toHaveTextContent("SStripeFrontend Engineer");
-    expect(document.querySelector(".MuiBackdrop-root")).toHaveClass("MuiBackdrop-invisible");
+    expect(header).toHaveTextContent("SFrontend EngineerStripe");
+    // The page behind is dimmed.
+    expect(document.querySelector(".MuiBackdrop-root")).not.toHaveClass("MuiBackdrop-invisible");
     fireEvent.click(within(header).getByRole("button", { name: "Close application details" }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("titles the header with the company when the application has no job title", () => {
+    const untitled = { ...application, job_title: null };
+    mockUseApplication.mockReturnValue({ application: { ...detail, job_title: null }, error: undefined, isLoading: false, refresh: jest.fn() });
+    renderDrawer({ application: untitled });
+
+    const heading = screen.getByRole("heading", { level: 2, name: "Stripe" });
+    expect(heading.nextElementSibling).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Stripe" })).toBeInTheDocument();
   });
 
   describe("adding", () => {
