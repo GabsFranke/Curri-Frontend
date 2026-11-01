@@ -12,6 +12,7 @@ import EmptyState from "@/components/ui/EmptyState";
 import { ErrorAlert } from "@/components/ui/ErrorComponents";
 import MatchRing from "@/components/ui/MatchRing";
 import { RequirementMark } from "@/components/ui/RequirementChip";
+import CompanyTile from "@/components/jobs/CompanyTile";
 import JobFactChips from "@/components/jobs/JobFactChips";
 import { requirementChipEntries, type RequirementChipEntry } from "@/components/jobs/JobRequirementChips";
 import { usePostingDetail } from "@/components/dashboard/views/jobs-for-you/hooks/usePostingDetail";
@@ -72,24 +73,7 @@ export default function JobTab({ cv }: JobTabProps) {
     <>
       <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1.25 }}>
         {item && company && (
-          <Typography
-            variant="monogram"
-            component="span"
-            aria-hidden
-            sx={(theme) => ({
-              flex: "none",
-              width: 32,
-              height: 32,
-              display: "grid",
-              placeItems: "center",
-              borderRadius: `${theme.tokens.radius.sm}px`,
-              border: 1,
-              borderColor: "divider",
-              bgcolor: "background.alternate",
-            })}
-          >
-            {company.trim().charAt(0).toUpperCase()}
-          </Typography>
+          <CompanyTile name={company} size={32} />
         )}
         <Box sx={{ flex: 1, minWidth: 0 }}>
           {company && (

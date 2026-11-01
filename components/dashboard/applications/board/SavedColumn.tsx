@@ -33,6 +33,7 @@ import type { ApplicationStatus } from "../../cv-management/types";
 import { MATCH_TIER_FILTER_LABELS } from "@/lib/jobs/jobFilters";
 import { formatJobLocation } from "@/lib/jobs/jobUtils";
 import { JOBS_FOR_YOU_PATH } from "@/lib/jobs/boardUrlState";
+import CompanyTile from "@/components/jobs/CompanyTile";
 import { jobsPaperSx } from "@/components/jobs/JobsDialog";
 import AddToChatButton from "@/components/ui/AddToChatButton";
 import type { ChatContextInput } from "@/store/chatContextStore";
@@ -43,7 +44,6 @@ import {
   CARD_TITLE_ATTR,
   CardLine,
   CardTitle,
-  CompanyTile,
   MoveToItem,
   NoDrag,
   aboveTitleSx,

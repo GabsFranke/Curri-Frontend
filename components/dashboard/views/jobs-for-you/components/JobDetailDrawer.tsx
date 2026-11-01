@@ -1,21 +1,17 @@
 "use client";
 
-import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import {
   Alert,
   Box,
   Button,
   Chip,
   CircularProgress,
-  Drawer,
-  IconButton,
-  LinearProgress,
   Link,
   Skeleton,
   Typography,
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
-import CloseIcon from "@mui/icons-material/Close";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import AutorenewIcon from "@mui/icons-material/Autorenew";
@@ -24,8 +20,9 @@ import InsightsIcon from "@mui/icons-material/Insights";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import PostAddIcon from "@mui/icons-material/PostAdd";
 import {
+  CompanyTile,
   JobDescriptionText,
-  JobDetailHeader,
+  JobFactChips,
   JobFactsGrid,
   JobStateChips,
   MATCH_TIER_META,
@@ -36,7 +33,8 @@ import {
   StaleBadge,
 } from "@/components/jobs";
 import { skillKey, uniqueSkills } from "@/components/jobs/JobSkillChips";
-import JobsDialog, { jobsPaperSx } from "@/components/jobs/JobsDialog";
+import JobsDialog from "@/components/jobs/JobsDialog";
+import DetailPanel, { DetailPanelHeader, DetailSection } from "@/components/ui/patterns/DetailPanel";
 import { describeRequiredExperience } from "@/lib/jobs/jobFilters";
 import {
   SHORT_DESCRIPTION_NOTE,
@@ -69,7 +67,7 @@ export interface JobDetailDrawerProps {
   onSeen?: (postingId: string) => void;
   /** The posting is not in the user's feed (404); the caller explains and closes the drawer. */
   onNotFound: (postingId: string) => void;
-  /** Action row for the posting (Apply, Tailor, Score, Save, Hide or Unhide), kept in reach while scrolling. */
+  /** Action row for the posting (Apply, Tailor, Score, Save, Hide or Unhide), a fixed row under the header. */
   renderActions: (item: FeedItem) => React.ReactNode;
   /** "See how you match" in the match section of an unscored posting (it scores the job); left out without it. */
   onScore?: (item: FeedItem) => void;
@@ -87,13 +85,10 @@ export interface JobDetailDrawerProps {
   renderApplyPanel?: (item: FeedItem) => React.ReactNode;
   /**
    * The bar of the stack the posting is in (`JobStackBar`), or nothing: the
-   * first row of the drawer, in view while the details scroll under it.
+   * row between the header and the actions, in view while the details scroll.
    */
   stackBar?: React.ReactNode;
 }
-
-/** Side padding of the drawer's header, action bar and content. */
-const gutterX = { xs: 2, sm: 3 } as const;
 
 const listResetSx = { listStyle: "none", p: 0, m: 0, display: "flex", flexWrap: "wrap", gap: 0.75 } as const;
 
@@ -215,136 +210,116 @@ function MatchSection({
   }, [describing, offersAddDescription]);
 
   return (
-    <Box
-      component="section"
-      aria-labelledby={headingId}
-      sx={{
-        border: 1,
-        borderColor: "divider",
-        borderRadius: 2,
-        p: { xs: 2, sm: 2.5 },
-        display: "flex",
-        flexDirection: "column",
-        gap: 2,
-      }}
-    >
-      <Typography
-        ref={headingRef}
-        id={headingId}
-        tabIndex={-1}
-        component="h3"
-        variant="subtitle1"
-        sx={{ fontWeight: 600, "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main" } }}
-      >
-        How you match
-      </Typography>
-      {guest ? (
-        <>
-          <LockedButton
-            feature="match"
-            size="small"
-            variant="outlined"
-            icon={<InsightsIcon fontSize="small" />}
-            sx={{ alignSelf: "flex-start" }}
-          >
-            See how you match
-          </LockedButton>
-          <SkillLists requirements={item.requirements} />
-        </>
-      ) : match ? (
-        <>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-            <ScoreRing score={match.overall} />
-            <Box sx={{ flexGrow: 1, minWidth: 0, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
-              <Typography variant="subtitle2" component="p" sx={{ fontWeight: 600 }}>
-                {MATCH_TIER_META[toMatchTier(match.overall)].label}
-              </Typography>
-              {notice === "outdated" && <OutdatedScoreChip reason={item.outdatedReason} />}
-              {notice === "updating" && (
-                <Chip size="small" variant="outlined" icon={<AutorenewIcon />} label="Updating..." />
-              )}
-            </Box>
-          </Box>
-          {summary && (
-            <Box
-              sx={(theme) => ({
-                display: "flex",
-                gap: 1.25,
-                alignItems: "flex-start",
-                p: 1.5,
-                borderRadius: 1.5,
-                bgcolor: alpha(theme.palette.primary.main, theme.palette.mode === "dark" ? 0.12 : 0.08),
-              })}
+    <Box sx={{ border: 1, borderColor: "divider", borderRadius: 2, p: { xs: 2, sm: 2.5 } }}>
+      <DetailSection title="How you match" titleId={headingId} headingRef={headingRef} headingTabIndex={-1}>
+        {guest ? (
+          <>
+            <LockedButton
+              feature="match"
+              size="small"
+              variant="outlined"
+              icon={<InsightsIcon fontSize="small" />}
+              sx={{ alignSelf: "flex-start" }}
             >
-              <FactCheckOutlinedIcon fontSize="small" color="primary" aria-hidden sx={{ mt: 0.25 }} />
-              <Typography variant="body2">{summary}</Typography>
+              See how you match
+            </LockedButton>
+            <SkillLists requirements={item.requirements} />
+          </>
+        ) : match ? (
+          <>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+              <ScoreRing score={match.overall} />
+              <Box sx={{ flexGrow: 1, minWidth: 0, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
+                <Typography variant="subtitle2" component="p" sx={{ fontWeight: 600 }}>
+                  {MATCH_TIER_META[toMatchTier(match.overall)].label}
+                </Typography>
+                {notice === "outdated" && <OutdatedScoreChip reason={item.outdatedReason} />}
+                {notice === "updating" && (
+                  <Chip size="small" variant="outlined" icon={<AutorenewIcon />} label="Updating..." />
+                )}
+              </Box>
             </Box>
-          )}
-          {(match.requirements ?? []).length === 0 && <SkillLists requirements={item.requirements} />}
-          <MatchChecklist match={match} />
-        </>
-      ) : (
-        <>
-          {waiting ? (
-            // Queued, scoring or being sent: the match shows here when it is ready.
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1, color: "text.secondary" }}>
-              {item.scoring === "scoring" && <CircularProgress size={16} color="inherit" aria-hidden />}
-              <Typography variant="body2">
-                {item.scoring === "scoring"
-                  ? "Scoring this job. The match shows here when it is ready."
-                  : "Waiting to be scored. The match shows here when it is ready."}
-              </Typography>
-            </Box>
-          ) : item.scorable === false ? (
-            needsFullDescription(item) ? (
+            {summary && (
+              <Box
+                sx={(theme) => ({
+                  display: "flex",
+                  gap: 1.25,
+                  alignItems: "flex-start",
+                  p: 1.5,
+                  borderRadius: 1.5,
+                  bgcolor: alpha(theme.palette.primary.main, theme.palette.mode === "dark" ? 0.12 : 0.08),
+                })}
+              >
+                <FactCheckOutlinedIcon fontSize="small" color="primary" aria-hidden sx={{ mt: 0.25 }} />
+                <Typography variant="body2">{summary}</Typography>
+              </Box>
+            )}
+            {(match.requirements ?? []).length === 0 && <SkillLists requirements={item.requirements} />}
+            <MatchChecklist match={match} />
+          </>
+        ) : (
+          <>
+            {waiting ? (
+              // Queued, scoring or being sent: the match shows here when it is ready.
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1, color: "text.secondary" }}>
+                {item.scoring === "scoring" && <CircularProgress size={16} color="inherit" aria-hidden />}
+                <Typography variant="body2">
+                  {item.scoring === "scoring"
+                    ? "Scoring this job. The match shows here when it is ready."
+                    : "Waiting to be scored. The match shows here when it is ready."}
+                </Typography>
+              </Box>
+            ) : item.scorable === false ? (
+              needsFullDescription(item) ? (
+                <Box
+                  sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1.5 }}
+                >
+                  <Typography variant="body2" color="text.secondary">
+                    This job only has a short description, so it is not scored. Add the full description from the posting
+                    to score it.
+                  </Typography>
+                  {onAddDescription && (
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      startIcon={<PostAddIcon fontSize="small" />}
+                      onClick={() => {
+                        focusHeadingRef.current = true;
+                        onAddDescription(item);
+                      }}
+                    >
+                      Add description and score
+                    </Button>
+                  )}
+                </Box>
+              ) : (
+                <Typography variant="body2" color="text.secondary">
+                  This job&apos;s description is too short to score.
+                </Typography>
+              )
+            ) : (
               <Box
                 sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1.5 }}
               >
                 <Typography variant="body2" color="text.secondary">
-                  This job only has a short description, so it is not scored. Add the full description from the posting
-                  to score it.
+                  Not scored yet. Score this job to see how well you fit it.
                 </Typography>
-                {onAddDescription && (
+                {onScore && (
                   <Button
                     size="small"
                     variant="outlined"
-                    startIcon={<PostAddIcon fontSize="small" />}
-                    onClick={() => {
-                      focusHeadingRef.current = true;
-                      onAddDescription(item);
-                    }}
+                    startIcon={<InsightsIcon fontSize="small" />}
+                    onClick={() => onScore(item)}
                   >
-                    Add description and score
+                    See how you match
                   </Button>
                 )}
               </Box>
-            ) : (
-              <Typography variant="body2" color="text.secondary">
-                This job&apos;s description is too short to score.
-              </Typography>
-            )
-          ) : (
-            <Box
-              sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1.5 }}
-            >
-              <Typography variant="body2" color="text.secondary">
-                Not scored yet. Score this job to see how well you fit it.
-              </Typography>
-              {onScore && (
-                <Button
-                  size="small"
-                  variant="outlined"
-                  startIcon={<InsightsIcon fontSize="small" />}
-                  onClick={() => onScore(item)}
-                >
-                  See how you match
-                </Button>
-              )}
-            </Box>
-          )}
-          <SkillLists requirements={item.requirements} />
-        </>
-      )}
+            )}
+            <SkillLists requirements={item.requirements} />
+          </>
+        )}
+      </DetailSection>
     </Box>
   );
 }
@@ -397,25 +372,21 @@ function Attribution({ job }: { job: JobListing }) {
 function DetailContent({
   item,
   titleId,
-  renderActions,
   onScore,
   onAddDescription,
   scoreRequesting,
   describing,
   renderApplyPanel,
-  onClose,
   detailFailed,
   onRetryDetail,
 }: {
   item: FeedItem;
   titleId: string;
-  renderActions: (item: FeedItem) => React.ReactNode;
   onScore?: (item: FeedItem) => void;
   onAddDescription?: (item: FeedItem) => void;
   scoreRequesting?: boolean;
   describing?: boolean;
   renderApplyPanel?: (item: FeedItem) => React.ReactNode;
-  onClose: () => void;
   /** The full posting could not be loaded (the card's item is shown). */
   detailFailed: boolean;
   onRetryDetail: () => void;
@@ -424,73 +395,42 @@ function DetailContent({
 
   return (
     <>
-      <JobDetailHeader
-        job={job}
-        titleId={titleId}
-        requirements={item.requirements}
-        match={item.match}
-        aside={
-          <>
-            {item.match && <MatchBadge score={item.match.overall} size="small" />}
-            <IconButton onClick={onClose} aria-label="Close job details" sx={{ mr: -1 }}>
-              <CloseIcon />
-            </IconButton>
-          </>
-        }
-        chips={
-          <>
-            {item.isStale && (
-              <StaleBadge postedDate={job.postedDate} expiresAt={job.expiresAt} />
-            )}
-            <JobStateChips state={item.state} />
-          </>
-        }
-        sx={{ px: gutterX, pt: 2, pb: 2.5, flexShrink: 0 }}
+      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.75, "&:empty": { display: "none" } }}>
+        {item.match && <MatchBadge score={item.match.overall} size="small" />}
+        {/* display: contents, so the fact chips wrap in this row, after the badge. */}
+        <JobFactChips
+          job={job}
+          requirements={item.requirements}
+          match={item.match}
+          childrenBeforeSkills
+          sx={{ display: "contents" }}
+        >
+          {item.isStale && <StaleBadge postedDate={job.postedDate} expiresAt={job.expiresAt} />}
+          <JobStateChips state={item.state} />
+        </JobFactChips>
+      </Box>
+      {renderApplyPanel?.(item)}
+      <MatchSection
+        item={item}
+        headingId={`${titleId}-match`}
+        onScore={onScore}
+        onAddDescription={onAddDescription}
+        scoreRequesting={scoreRequesting}
+        describing={describing}
       />
-
-      {/* Stays at the top of the scrolling area (under a stack bar) while the details scroll under it. */}
-      <Box
-        sx={{
-          position: "sticky",
-          // Stuck, its top border goes out of view: under a stack bar the two borders do not double up.
-          top: "-1px",
-          zIndex: 2,
-          flexShrink: 0,
-          px: gutterX,
-          py: 1.25,
-          bgcolor: "background.paper",
-          borderTop: 1,
-          borderBottom: 1,
-          borderColor: "divider",
-        }}
-      >
-        {renderActions(item)}
-      </Box>
-
-      <Box sx={{ px: gutterX, pt: 3, pb: 4, display: "flex", flexDirection: "column", gap: 4 }}>
-        {renderApplyPanel?.(item)}
-        <MatchSection
-          item={item}
-          headingId={`${titleId}-match`}
-          onScore={onScore}
-          onAddDescription={onAddDescription}
-          scoreRequesting={scoreRequesting}
-          describing={describing}
-        />
-        <JobFactsGrid
-          key={`facts-${item.postingId}`}
-          job={withRequiredExperience(job, item.requirements)}
-          experience={describeRequiredExperience(item.requirements, job)}
-        />
-        <DescriptionSection
-          key={item.postingId}
-          item={item}
-          headingId={`${titleId}-description`}
-          detailFailed={detailFailed}
-          onRetryDetail={onRetryDetail}
-        />
-        <Attribution job={job} />
-      </Box>
+      <JobFactsGrid
+        key={`facts-${item.postingId}`}
+        job={withRequiredExperience(job, item.requirements)}
+        experience={describeRequiredExperience(item.requirements, job)}
+      />
+      <DescriptionSection
+        key={item.postingId}
+        item={item}
+        headingId={`${titleId}-description`}
+        detailFailed={detailFailed}
+        onRetryDetail={onRetryDetail}
+      />
+      <Attribution job={job} />
     </>
   );
 }
@@ -566,24 +506,19 @@ function DescriptionSection({
   };
 
   return (
-    <Box component="section" aria-labelledby={headingId} sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1 }}>
-        <Typography
-          ref={headingRef}
-          id={headingId}
-          tabIndex={-1}
-          variant="subtitle1"
-          component="h3"
-          sx={{ fontWeight: 600, "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main" } }}
-        >
-          Job description
-        </Typography>
-        {!guest && !hasCustom && !short && (
+    <DetailSection
+      title="Job description"
+      titleId={headingId}
+      headingRef={headingRef}
+      headingTabIndex={-1}
+      aside={
+        !guest && !hasCustom && !short ? (
           <Button size="small" color="inherit" onClick={() => setDialog("replace")} sx={{ color: "text.secondary" }}>
             Replace description
           </Button>
-        )}
-      </Box>
+        ) : undefined
+      }
+    >
       {custom !== null ? (
         <>
           <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
@@ -698,24 +633,26 @@ function DescriptionSection({
           </>
         }
       />
-    </Box>
+    </DetailSection>
   );
 }
 
 /**
- * Job detail drawer, opened while the URL has `job=<postingId>` (D10), laid
- * out as a job page: the header (`JobDetailHeader`: company avatar, title,
- * company and location, fact chips with "May be closed" and the state chips,
- * the match badge), the job actions in a bar that stays at the top while the
- * rest scrolls, the "Did you apply?" panel after Apply, "How you match", the key facts (`JobFactsGrid`), the
+ * Job detail drawer, opened while the URL has `job=<postingId>` (D10), a
+ * `DetailPanel` on the right (640px, full width below `sm`, the page behind
+ * dimmed). Its fixed rows are the 56px header (company tile, the job title,
+ * the company and Close), the stack bar (`stackBar`, for a posting in a
+ * stack), the job actions (`renderActions`) and a loading line while the full
+ * posting loads. The body scrolls, and goes back to its top whenever another
+ * posting shows: a row of chips (the match badge, the fact chips with "May be
+ * closed" and the state chips), the "Did you apply?" panel after Apply, "How
+ * you match", the key facts (`JobFactsGrid`, with the location), the
  * description (plain text set for reading, never HTML) and the provider
  * credit ("View on {provider}" with "Job data from {provider}" when the
  * provider asks for it). The user can paste the full description of a job
  * that only has a short excerpt (or replace any description), then edit or
- * remove it. Showing an unseen posting marks it seen. A posting in a stack
- * gets the stack's bar (`stackBar`) as a fixed first row, above the area
- * that scrolls; that area goes back to the top whenever another posting
- * shows. Anchored right, full width below `sm`.
+ * remove it. Showing an unseen posting marks it seen. While it slides out,
+ * the last posting stays on screen with its stack bar inert.
  */
 export default function JobDetailDrawer({
   postingId,
@@ -732,25 +669,6 @@ export default function JobDetailDrawer({
   stackBar,
 }: JobDetailDrawerProps) {
   const titleId = useId();
-  /** The area under the stack bar that scrolls (the action bar sticks at its top). */
-  const scrollRef = useRef<HTMLDivElement>(null);
-  /**
-   * The area that scrolls takes focus when the drawer opens, before the
-   * drawer's focus trap would put it on the paper (which no longer scrolls),
-   * so PageDown, the arrow keys and Space scroll the details.
-   */
-  const scrollAreaRef = useCallback((node: HTMLDivElement | null) => {
-    scrollRef.current = node;
-    if (node && !node.contains(document.activeElement)) node.focus({ preventScroll: true });
-  }, []);
-  // Reopened while it still slid out, the area stays mounted (no new ref call), and focus is wherever
-  // the last close left it (the paper, the Close button): the area takes it, as on a first open.
-  const openRef = useRef(postingId !== null);
-  useEffect(() => {
-    const opened = postingId !== null && !openRef.current;
-    openRef.current = postingId !== null;
-    if (opened) scrollRef.current?.focus({ preventScroll: true });
-  }, [postingId]);
   const { item, error, notFound, isLoading, refresh } = usePostingDetail(postingId, fallback);
   // Keeps the last posting on screen while the drawer slides out.
   const lastItemRef = useRef<FeedItem | null>(null);
@@ -770,112 +688,61 @@ export default function JobDetailDrawer({
     if (postingId && notFound) onNotFound(postingId);
   }, [postingId, notFound, onNotFound]);
 
-  // Another posting (e.g. the next one of its stack) starts at its top, from its first frame.
-  useLayoutEffect(() => {
-    if (postingId && scrollRef.current) scrollRef.current.scrollTop = 0;
-  }, [postingId]);
-
   return (
-    <Drawer
-      anchor="right"
+    <DetailPanel
       open={postingId !== null}
       onClose={onClose}
-      slotProps={{
-        paper: {
-          role: "dialog",
-          "aria-labelledby": shown ? titleId : undefined,
-          "aria-label": shown ? undefined : "Job details",
-          // The jobs paper look (no dark mode elevation tint), its divider border on the open edge only.
-          sx: {
-            ...jobsPaperSx,
-            border: 0,
-            borderLeft: 1,
-            borderRadius: 0,
-            width: { xs: "100%", sm: 640 },
-            maxWidth: "100%",
-            // Keyboard focus on the details that scroll: a frame around the drawer, drawn over the
-            // sticky action bar (an outline on the area itself would be broken by it).
-            "&:has(> [data-scroll-area]:focus-visible)::after": {
-              content: '""',
-              position: "absolute",
-              inset: 0,
-              border: 2,
-              borderColor: "primary.main",
-              pointerEvents: "none",
-              zIndex: 3,
-            },
-          },
-        },
-      }}
+      labelledBy={shown ? titleId : undefined}
+      label="Job details"
+      header={
+        <DetailPanelHeader
+          titleId={shown ? titleId : undefined}
+          title={shown ? shown.job.title : "Job"}
+          subtitle={shown?.job.company}
+          tile={shown?.job.company ? <CompanyTile name={shown.job.company} /> : undefined}
+          closeLabel="Close job details"
+          onClose={onClose}
+        />
+      }
+      beforeActions={
+        shownStackBar ? <Box inert={postingId === null}>{shownStackBar}</Box> : undefined
+      }
+      actions={shown ? renderActions(shown) : undefined}
+      loading={isLoading && Boolean(shown)}
+      loadingLabel="Loading the full posting"
+      contentKey={postingId}
     >
-      {shownStackBar && (
-        <Box inert={postingId === null} sx={{ flexShrink: 0 }}>
-          {shownStackBar}
-        </Box>
+      {shown ? (
+        <DetailContent
+          item={shown}
+          titleId={titleId}
+          onScore={onScore}
+          onAddDescription={onAddDescription}
+          scoreRequesting={scoreRequesting}
+          describing={describing}
+          renderApplyPanel={renderApplyPanel}
+          // Only while the card's item stands in: a failed refresh of a loaded detail says nothing.
+          detailFailed={Boolean(error) && !notFound && shown === fallback}
+          onRetryDetail={() => void refresh()}
+        />
+      ) : error && !notFound ? (
+        <Alert
+          severity="error"
+          action={
+            <Button color="inherit" size="small" onClick={() => void refresh()}>
+              Try again
+            </Button>
+          }
+        >
+          {getJobsErrorMessage(error, "Could not load this job. Please try again.")}
+        </Alert>
+      ) : (
+        postingId !== null && (
+          <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
+            <CircularProgress aria-label="Loading the job" />
+          </Box>
+        )
       )}
-      {isLoading && shown && <LinearProgress aria-label="Loading the full posting" sx={{ flexShrink: 0 }} />}
-      {/* Everything else scrolls under the stack bar; the action bar sticks at the top of this area. */}
-      <Box
-        ref={scrollAreaRef}
-        data-scroll-area=""
-        tabIndex={0}
-        role="region"
-        aria-labelledby={shown ? titleId : undefined}
-        aria-label={shown ? undefined : "Job details"}
-        sx={{
-          flex: 1,
-          minHeight: 0,
-          overflowY: "auto",
-          display: "flex",
-          flexDirection: "column",
-          "&:focus-visible": { outline: "none" },
-        }}
-      >
-        {shown ? (
-          <DetailContent
-            item={shown}
-            titleId={titleId}
-            renderActions={renderActions}
-            onScore={onScore}
-            onAddDescription={onAddDescription}
-            scoreRequesting={scoreRequesting}
-            describing={describing}
-            renderApplyPanel={renderApplyPanel}
-            onClose={onClose}
-            // Only while the card's item stands in: a failed refresh of a loaded detail says nothing.
-            detailFailed={Boolean(error) && !notFound && shown === fallback}
-            onRetryDetail={() => void refresh()}
-          />
-        ) : (
-          <>
-            <Box sx={{ display: "flex", justifyContent: "flex-end", px: 1, pt: 1 }}>
-              <IconButton onClick={onClose} aria-label="Close job details">
-                <CloseIcon />
-              </IconButton>
-            </Box>
-            <Box sx={{ px: gutterX, pb: 4 }}>
-              {error && !notFound ? (
-                <Alert
-                  severity="error"
-                  action={
-                    <Button color="inherit" size="small" onClick={() => void refresh()}>
-                      Try again
-                    </Button>
-                  }
-                >
-                  {getJobsErrorMessage(error, "Could not load this job. Please try again.")}
-                </Alert>
-              ) : (
-                postingId !== null && (
-                  <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
-                    <CircularProgress aria-label="Loading the job" />
-                  </Box>
-                )
-              )}
-            </Box>
-          </>
-        )}
-      </Box>
-    </Drawer>
+    </DetailPanel>
   );
 }

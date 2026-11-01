@@ -28,6 +28,9 @@ export const updateTemplate = (
 export const deleteTemplate = (templateId: string) =>
   axiosInstance.delete(`/api/v1/templates/${templateId}`);
 
+export const createTemplate = (data: Record<string, unknown>) =>
+  axiosInstance.post("/api/v1/templates", data);
+
 export const duplicateTemplate = (
   templateId: string,
   data?: { name?: string }

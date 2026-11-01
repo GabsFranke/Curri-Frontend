@@ -75,6 +75,7 @@ Use Typography variants (`h3` for a page title, `h6` for a panel title, `body2` 
 | `SwatchPicker` | One colour out of a few: round swatches as a radio group (arrow keys move the choice), the chosen one ringed in `primary.main`; the presets inside `ColorPicker` |
 | `SwitchRow` | A setting that is on or off inside a panel or inspector group: its label on the left, the switch on the right |
 | `EdgeToggle` | The slim tab (18px by 44px) on the right edge of an open side panel, flush against its border with only its outer corners rounded, and a chevron pointing left: it closes the panel and exists only while the panel is open. `SidePanel` renders it, so a new side panel gets it from there |
+| `CompanyTile` | A company's first letter on a small square tile (22px, `size` for others), the only company mark; decorative, the name is always written beside it |
 
 ### Public site
 
@@ -105,6 +106,7 @@ The public pages (home, features, pricing, blog) are built from `components/publ
 | `WorkspaceLayout` | The inspector in a `SidePanel` (docks from 880px of container width; open by default, the open or closed choice remembered in localStorage) and a canvas whose toolbar starts with a Panel button that opens and closes it (pressed while open); on phones the inspector stacks under the canvas, with no Panel button | CV workspace, template workspace |
 | `DocumentLayout` | A sticky outline on the left (each section's entry count, and a dot with the count of Curri's pending suggestions) and one document column up to 820px | Profile |
 | `FlowLayout` | One column up to 860px, steps top to bottom | New CV, New template |
+| `DetailPanel` | A 640px panel on the right for one item, over the dimmed page: a 56px header (`CompanyTile`, the title, a muted line, Close), the item's actions in a row under it that stays in view, then its sections (`DetailSection`), which scroll. Close, Escape or a click on the dimmed page closes it; full width on phones | Job details, Application details |
 
 Workspace and Document decide by their container's width, not the window's, so they still fit when the chat panel is open. Every side panel behaves the same way: docked when there is room, floating when tight, opened by its own toolbar button (pressed while open), closed by that button, its edge tab, its X or Escape. Floating, it takes focus when it opens, and focus goes back to its button when it closes. Every pattern works at phone width with a 16px gutter and no horizontal page scroll.
 

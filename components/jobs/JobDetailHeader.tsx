@@ -5,22 +5,18 @@ import { Box, Typography } from "@mui/material";
 import type { TypographyProps } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import type { JobListing, JobRequirements } from "@/types/jobs.types";
-import CompanyAvatar from "./CompanyAvatar";
+import CompanyTile from "./CompanyTile";
 import JobFactChips from "./JobFactChips";
 import type { SkillMatch } from "./JobSkillChips";
 
 export interface JobDetailHeaderProps {
   job: JobListing;
-  /** Id of the title, e.g. for the drawer's `aria-labelledby`. */
+  /** Id of the title, e.g. for `aria-labelledby`. */
   titleId?: string;
-  /** Element of the title: h2 in the drawer (default), h1 on the public page. */
+  /** Element of the title: h2 by default, h1 on the public page. */
   titleComponent?: React.ElementType;
   /** Defaults to h5. */
   titleVariant?: TypographyProps["variant"];
-  /** Avatar diameter in px, defaults to 48. */
-  avatarSize?: number;
-  /** Right of the avatar, e.g. the match badge and a close button. */
-  aside?: React.ReactNode;
   /** The job's extracted requirements (dashboard): skill chips after the facts. */
   requirements?: JobRequirements | null;
   /** The user's match: its checklist's skills show, those it found in the profile with a check. */
@@ -33,17 +29,15 @@ export interface JobDetailHeaderProps {
 }
 
 /**
- * Top of a job's detail view (drawer and public page): the company avatar
- * with `aside` on its right, then the title, "{company} · {location}" (the
- * location as the provider gives it) and the fact chips.
+ * Top of the public job page: the title, then the company tile before
+ * "{company} · {location}" (the location as the provider gives it), then the
+ * fact chips.
  */
 export default function JobDetailHeader({
   job,
   titleId,
   titleComponent = "h2",
   titleVariant = "h5",
-  avatarSize = 48,
-  aside,
   requirements,
   match,
   chips,
@@ -54,30 +48,26 @@ export default function JobDetailHeader({
 
   return (
     <Box sx={[{ display: "flex", flexDirection: "column", gap: 1.5 }, ...(Array.isArray(sx) ? sx : [sx])]}>
-      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1.5 }}>
-        <CompanyAvatar name={job.company} size={avatarSize} />
-        {aside && <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>{aside}</Box>}
-      </Box>
-      <Box>
-        <Typography
-          id={titleId}
-          component={titleComponent}
-          variant={titleVariant}
-          sx={{ fontWeight: 600, lineHeight: 1.3, overflowWrap: "anywhere" }}
-        >
-          {job.title}
-        </Typography>
-        {meta && (
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, overflowWrap: "anywhere" }}>
+      <Typography
+        id={titleId}
+        component={titleComponent}
+        variant={titleVariant}
+        sx={{ fontWeight: 600, lineHeight: 1.3, overflowWrap: "anywhere" }}
+      >
+        {job.title}
+      </Typography>
+      {meta && (
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          {job.company && <CompanyTile name={job.company} />}
+          <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
             {meta}
           </Typography>
-        )}
-      </Box>
+        </Box>
+      )}
       <JobFactChips
         job={job}
         requirements={requirements}
         match={match}
-       
         now={now}
         childrenBeforeSkills
       >

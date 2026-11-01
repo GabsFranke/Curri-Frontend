@@ -2,17 +2,17 @@ import React from "react";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
-import type { HeroFieldCanvasProps } from "../HeroFieldCanvas";
+import type { HeroGlobeCanvasProps } from "../HeroGlobeCanvas";
 import HeroField from "../HeroField";
 import { REDUCED_MOTION_QUERY } from "../motion";
 
 let mockCanvasLoaded = false;
-let mockCanvasProps: HeroFieldCanvasProps | null = null;
-jest.mock("../HeroFieldCanvas", () => {
+let mockCanvasProps: HeroGlobeCanvasProps | null = null;
+jest.mock("../HeroGlobeCanvas", () => {
   mockCanvasLoaded = true;
   return {
     __esModule: true,
-    default: (props: HeroFieldCanvasProps) => {
+    default: (props: HeroGlobeCanvasProps) => {
       mockCanvasProps = props;
       return null;
     },
@@ -35,6 +35,7 @@ function withWebGL() {
 
 beforeEach(() => {
   reducedMotion = false;
+  mockCanvasProps = null;
   jest.clearAllMocks();
   window.matchMedia = jest.fn((query: string) => ({
     matches: reducedMotion && query === REDUCED_MOTION_QUERY,
@@ -50,10 +51,10 @@ afterEach(() => {
   HTMLCanvasElement.prototype.getContext = originalGetContext;
 });
 
-const renderField = () =>
+const renderField = (props: { countries?: Record<string, number>; placeless?: number } = {}) =>
   render(
     <ThemeProvider theme={createAppTheme("dark")}>
-      <HeroField jobs={1200} pointer={{ current: { x: 0, y: 0 } }} />
+      <HeroField jobs={1200} pointer={{ current: { x: 0, y: 0 } }} {...props} />
     </ThemeProvider>
   );
 
@@ -79,7 +80,6 @@ describe("HeroField", () => {
 
   it("loads the canvas with the points built, releases the probe context, and falls back when the context is lost", async () => {
     withWebGL();
-    // A desktop window: jsdom's 1024 would build only the part of the field it sees.
     Object.defineProperty(window, "innerWidth", { value: 1440, configurable: true });
 
     renderField();
@@ -90,10 +90,25 @@ describe("HeroField", () => {
     expect(mockCanvasProps?.points.life).toHaveLength(1200);
     expect(Math.max(...Array.from(mockCanvasProps?.points.position ?? [], Math.abs))).toBeLessThanOrEqual(16);
     expect(mockCanvasProps?.weight).toBe(1);
+    // No counts from the board: the canvas draws the land only.
+    expect(mockCanvasProps?.counts).toBeUndefined();
     expect(screen.queryByTestId("hero-field-fallback")).not.toBeInTheDocument();
 
     act(() => mockCanvasProps?.onContextLost());
 
     expect(screen.getByTestId("hero-field-fallback")).toBeInTheDocument();
+  });
+
+  it("passes the board's counts to the canvas, and builds the whole field on a phone too", async () => {
+    withWebGL();
+    Object.defineProperty(window, "innerWidth", { value: 390, configurable: true });
+
+    renderField({ countries: { US: 700, DE: 300 }, placeless: 200 });
+
+    await waitFor(() => expect(mockCanvasProps).not.toBeNull());
+    expect(mockCanvasProps?.counts).toEqual({ countries: { US: 700, DE: 300 }, placeless: 200 });
+    // A phone gets the whole sphere: every job a point, spread across the field's full width.
+    expect(mockCanvasProps?.points.life).toHaveLength(1200);
+    expect(Math.max(...Array.from(mockCanvasProps?.points.position ?? [], Math.abs))).toBeGreaterThan(10);
   });
 });

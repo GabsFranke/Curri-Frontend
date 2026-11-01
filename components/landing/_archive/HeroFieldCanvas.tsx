@@ -26,24 +26,67 @@ uniform float uHi;
 uniform float uTintDays;
 uniform float uTintSize;
 uniform float uDepthDays;
+uniform float uNearZ;
+uniform float uDrop;
+uniform float uDropDays;
+uniform float uDropShare;
+uniform float uCurrent;
+uniform float uCrest;
+uniform float uFocus;
 varying float vNew;
 varying float vTint;
 varying float vFade;
 varying float vSub;
+varying float vBlur;
+varying float vDim;
 void main() {
   float age = mod(aPhase * aLife + uTime * uSpeed, aLife);
   // Depth in age: an exponential curve, finite at age 0, that stretches the newest days (0 at the horizon, 1 at 60 days).
   float depth = (1.0 - exp(-age / uDepthDays)) / (1.0 - exp(-60.0 / uDepthDays));
-  vec3 p = vec3(position.x, 0.0, -10.5 + depth * 15.0);
-  p.y += sin(p.x * 0.5 + uTime * 0.3) * 0.16 + cos(p.z * 0.65 + uTime * 0.22) * 0.13;
+  // 60 days lands at z = uNearZ.
+  float z = -10.5 + depth * (uNearZ + 10.5);
+
+  // Currents: x only, along streamlines that are smooth in depth and in the start x. Zero at the horizon.
+  float x0 = position.x;
+  float ramp = smoothstep(0.0, 0.2, depth);
+  float x = x0 + uCurrent * ramp * (
+      0.65 * sin(depth * 9.0 + x0 * 0.42 + aSel * 0.5 + uTime * 0.05)
+    + 0.35 * sin(depth * 17.0 - x0 * 0.9 + 1.7 + uTime * 0.03));
+
+  // Cascade: a young point of the chosen share falls in an arc (see below).
+  float falling = step(aSel, uDropShare) * (1.0 - step(uDropDays, age));
+  float fallT = age / max(uDropDays, 0.001);
+
+  vec3 p = vec3(x, 0.0, z);
+
+  // Waves: a sideways term, and a ripple that travels toward the camera, with the flow.
+  p.y += sin(p.x * 0.5 + uTime * 0.3) * 0.16 + cos(p.z * 0.65 - uTime * 0.30) * 0.17 + 0.05 * cos(p.z * 1.4 - uTime * 0.55 + p.x * 0.35);
+
+  // Crest: the near part bends down by uCrest so its end drops below the frame.
+  float ct = clamp((z + 2.0) / (uNearZ + 2.0), 0.0, 1.0);
+  p.y -= uCrest * ct * ct;
+
   float fresh = 1.0 - smoothstep(0.0, 0.7, age);
   vNew = fresh * step(aSel, uHi);
   p.y += vNew * 0.4;
-  // The amber tint of a young job: full at age 0, fading in a straight line, gone at uTintDays.
+
+  // Cascade: a young point is lifted by uDrop and falls in an arc (slow at the top, fast at the landing).
+  p.y += falling * uDrop * (1.0 - fallT * fallT);
+
+  // The amber tint of a young job: full at age 0, fading in a straight line, gone at uTintDays. A falling point is fully tinted.
   vTint = 1.0 - clamp(age / uTintDays, 0.0, 1.0);
+  vTint = max(vTint, falling);
+
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
-  float s = uSize * (1.0 + vNew * 2.2) * (1.0 + vTint * uTintSize) * uPx * (9.0 / -mv.z);
+
+  // Focus: points close to the camera grow and soften like an out of focus lens.
+  vBlur = uFocus * (1.0 - smoothstep(2.0, 6.5, -mv.z));
+  float grow = 1.0 + vBlur * 4.0;
+  vDim = mix(1.0, 1.8 / (grow * grow), vBlur);
+
+  float s = uSize * (1.0 + vNew * 2.2) * (1.0 + vTint * uTintSize) * (1.0 + falling * 0.9) * grow * uPx * (9.0 / -mv.z);
+  s = min(s, 28.0 * uPx);
   // Never drawn under one CSS pixel (uPx device pixels): a smaller point fades instead, as it does on a 1x screen.
   vSub = clamp(s / uPx, 0.0, 1.0);
   gl_PointSize = max(s, uPx);
@@ -57,20 +100,27 @@ uniform vec3 uJob;
 uniform vec3 uAccent;
 uniform float uAlpha;
 uniform float uWeight;
+uniform float uStack;
 uniform float uTintAlpha;
 varying float vNew;
 varying float vTint;
 varying float vFade;
 varying float vSub;
+varying float vBlur;
+varying float vDim;
 void main() {
   float d = length(gl_PointCoord - 0.5);
-  float a = smoothstep(0.5, 0.34, d);
+  // The edge softens with the focus blur.
+  float inner = mix(0.34, 0.02, vBlur);
+  float a = 1.0 - smoothstep(inner, 0.5, d);
   vec3 col = mix(mix(uDot, uJob, 0.55), uAccent, max(vNew, vTint));
-  // A point that stands for uWeight jobs is drawn as that many stacked on one spot: brighter and more opaque.
-  float alpha = 1.0 - pow(1.0 - a * uAlpha * vSub * vFade, uWeight);
+  // A point that stands for uWeight jobs is drawn as that many stacked on one spot (uStack times as many): brighter and more opaque.
+  float alpha = 1.0 - pow(1.0 - a * uAlpha * vSub * vFade, uWeight * uStack);
   // A young job glows: more opaque the more tinted it is.
   alpha = max(alpha, a * vTint * uTintAlpha * vFade);
   alpha = max(alpha, a * vNew * 0.95 * smoothstep(0.0, 0.12, vFade));
+  // An out of focus point is dimmer.
+  alpha *= vDim;
   gl_FragColor = vec4(col, alpha);
   #include <colorspace_fragment>
 }
@@ -142,6 +192,14 @@ function FieldPoints({ points, weight, pointer, colors }: Pick<HeroFieldCanvasPr
           uTintSize: { value: FIELD_LOOK.tintSize },
           uTintAlpha: { value: FIELD_LOOK.tintAlpha },
           uDepthDays: { value: FIELD_LOOK.depthDays },
+          uNearZ: { value: FIELD_LOOK.nearZ },
+          uDrop: { value: FIELD_LOOK.drop },
+          uDropDays: { value: FIELD_LOOK.dropDays },
+          uDropShare: { value: FIELD_LOOK.dropShare },
+          uCurrent: { value: FIELD_LOOK.current },
+          uCrest: { value: FIELD_LOOK.crest },
+          uFocus: { value: FIELD_LOOK.focus },
+          uStack: { value: FIELD_LOOK.stack },
           uDot: { value: new Color() },
           uJob: { value: new Color() },
           uAccent: { value: new Color() },

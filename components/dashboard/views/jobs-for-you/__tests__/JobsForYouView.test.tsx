@@ -3095,7 +3095,7 @@ describe("JobsForYouView: Apply and seen cards", () => {
     expect(panelOf(card)).not.toBeInTheDocument();
   });
 
-  it("lays the drawer out as a job page: header, action bar, How you match, facts, description, credit", async () => {
+  it("lays the drawer out as a job page: header, actions, chips, How you match, facts, description, credit", async () => {
     const scored = makeItem(POSTING_A, 1, {
       job: { company: "Acme Robotics", location: "Berlin, DE", isRemote: true, minYearsExperience: 3, description: "Intro.\n\nTasks:\n- Build" },
       state: { savedAt: FOUND_AT },
@@ -3120,8 +3120,9 @@ describe("JobsForYouView: Apply and seen cards", () => {
 
     const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
     expect(within(drawer).getByRole("heading", { level: 2, name: "Engineer 1" })).toBeInTheDocument();
-    expect(within(drawer).getByText("AR")).toHaveAttribute("aria-hidden", "true");
-    expect(within(drawer).getByText("Acme Robotics · Berlin, DE")).toBeInTheDocument();
+    expect(within(drawer).getByText("A")).toHaveAttribute("aria-hidden", "true");
+    expect(within(drawer).getByText("Acme Robotics")).toBeInTheDocument();
+    expect(factDetail(drawer, "Location").textContent).toBe("Berlin, DE (Remote)");
     expect(within(drawer).getByText("82% Strong match")).toBeInTheDocument();
     for (const chip of ["Remote", "3+ yrs", "May be closed", "Saved"]) expect(within(drawer).getByText(chip)).toBeInTheDocument();
     expect(within(drawer).queryByText("New")).not.toBeInTheDocument();
@@ -3152,6 +3153,31 @@ describe("JobsForYouView: Apply and seen cards", () => {
     expect(within(description).getByRole("heading", { level: 4, name: "Tasks" })).toBeInTheDocument();
     expect(within(within(description).getByRole("list")).getByText("Build")).toBeInTheDocument();
     expect(within(drawer).getByRole("link", { name: /View original posting/ })).toBeInTheDocument();
+  });
+
+  it("shows the title, the company and Close in the header, the actions in a row and the match badge in the chips row", async () => {
+    api.getPosting.mockResolvedValue(
+      makeItem(POSTING_A, 1, { job: { company: "Acme Robotics", isRemote: true }, match: makeMatch(82), state: { savedAt: FOUND_AT } })
+    );
+    renderView(`job=${POSTING_A}`);
+
+    const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
+    const title = within(drawer).getByRole("heading", { level: 2, name: "Engineer 1" });
+    const header = title.parentElement?.parentElement as HTMLElement;
+    expect(within(header).getByText("Acme Robotics")).toBeInTheDocument();
+    expect(within(header).getByRole("button", { name: "Close job details" })).toBeInTheDocument();
+
+    // The actions are a fixed row between the header and the scrolling body.
+    const body = within(drawer).getByRole("region", { name: "Engineer 1" });
+    const apply = within(drawer).getByRole("button", { name: "Apply" });
+    expect(body).not.toContainElement(apply);
+    expect(header.compareDocumentPosition(apply) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // The chips row is the body's first row: the match badge, then the fact and state chips.
+    const chipsRow = within(drawer).getByText("82% Strong match").closest(".MuiChip-root")?.parentElement as HTMLElement;
+    expect(body.firstElementChild).toBe(chipsRow);
+    expect(within(chipsRow).getByText("Remote")).toBeInTheDocument();
+    expect(within(chipsRow).getByText("Saved")).toBeInTheDocument();
   });
 
   it("shows the panel inline in the drawer, where Escape closes the panel and not the drawer", async () => {
@@ -4196,11 +4222,12 @@ describe("JobsForYouView: scoring control", () => {
 
     fireEvent.click(within(card).getByRole("button", { name: "Engineer 1" }));
     const drawer = await screen.findByRole("dialog", { name: "Engineer 1" });
-    // In the header, the state chips come before the skills, so they never read as skills.
-    const header = within(drawer).getByRole("heading", { level: 2, name: "Engineer 1" }).parentElement?.parentElement as HTMLElement;
-    const labels = Array.from(header.querySelectorAll(".MuiChip-label"), (label) => label.firstChild?.textContent);
+    // In the chips row (the body's first row), the state chips come before the skills, so they never read as skills.
+    const chipsRow = within(drawer).getByRole("region", { name: "Engineer 1" }).firstElementChild as HTMLElement;
+    const labels = Array.from(chipsRow.querySelectorAll(".MuiChip-label"), (label) => label.firstChild?.textContent);
+    expect(labels.indexOf("Saved")).toBeGreaterThanOrEqual(0);
     expect(labels.indexOf("Saved")).toBeLessThan(labels.indexOf("React"));
-    expect(within(header).getByText("React").closest(".MuiChip-root")).toHaveAttribute("data-matched", "true");
+    expect(within(chipsRow).getByText("React").closest(".MuiChip-root")).toHaveAttribute("data-matched", "true");
     const match = within(drawer).getByRole("region", { name: "How you match" });
     expect(
       within(within(match).getByRole("list", { name: "Must-have" }))
@@ -5139,10 +5166,14 @@ describe("JobsForYouView: stacks by company", () => {
 
       const drawer = await openFromCard("Mercado Libre job 1");
       expect(within(drawer).getByRole("group", { name: "1 of 3 jobs at Mercado Libre" })).toBeInTheDocument();
-      // The first row of the drawer, above the details that scroll.
-      expect(drawer.firstElementChild).toContainElement(drawerBar(drawer));
-      expect(drawerBar(drawer).compareDocumentPosition(within(drawer).getByRole("heading", { name: "Mercado Libre job 1" })) &
+      // A fixed row under the header, above the details that scroll.
+      expect(drawer.children[1]).toContainElement(drawerBar(drawer));
+      const bar = drawerBar(drawer);
+      const details = within(drawer).getByRole("region", { name: "Mercado Libre job 1" });
+      expect(within(drawer).getByRole("heading", { name: "Mercado Libre job 1" }).compareDocumentPosition(bar) &
         Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(bar.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(details).not.toContainElement(bar);
 
       fireEvent.click(within(drawer).getByRole("button", { name: "Close job details" }));
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument(), AFTER_DIALOG);
@@ -5245,7 +5276,7 @@ describe("JobsForYouView: stacks by company", () => {
       const drawer = await openFromCard("Mercado Libre job 1");
       // The details scroll in the drawer's last area, under the bar.
       const area = drawer.lastElementChild as HTMLElement;
-      expect(area).toContainElement(within(drawer).getByRole("heading", { name: "Mercado Libre job 1" }));
+      expect(area).toBe(within(drawer).getByRole("region", { name: "Mercado Libre job 1" }));
       let top = 480;
       Object.defineProperty(area, "scrollTop", {
         configurable: true,

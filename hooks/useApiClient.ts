@@ -123,6 +123,8 @@ export const useApiClient = () => {
         callApiWrapper(apiClient.updateTemplate, templateId, data, options),
       deleteTemplate: (templateId: string) =>
         callApiWrapper(apiClient.deleteTemplate, templateId),
+      createTemplate: (data: Record<string, unknown>) =>
+        callApiWrapper(apiClient.createTemplate, data),
       duplicateTemplate: (templateId: string, data?: { name?: string }) =>
         callApiWrapper(apiClient.duplicateTemplate, templateId, data),
 

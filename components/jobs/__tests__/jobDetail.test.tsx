@@ -1,6 +1,5 @@
 import React from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import CompanyAvatar, { companyInitials } from "../CompanyAvatar";
 import JobDescriptionText from "../JobDescriptionText";
 import JobFactChips from "../JobFactChips";
 import JobFactsGrid from "../JobFactsGrid";
@@ -256,33 +255,5 @@ describe("JobDescriptionText", () => {
     const { container } = render(<JobDescriptionText text={"Benefits:\n- Laptop"} headingComponent="h3" />);
     expect(screen.getByRole("heading", { level: 3, name: "Benefits" })).toBeInTheDocument();
     expect(container.firstElementChild).toHaveStyle({ maxWidth: "72ch" });
-  });
-});
-
-describe("CompanyAvatar", () => {
-  it.each([
-    ["Acme Robotics", "AR"],
-    ["Parqet Fintech GmbH", "PF"],
-    ["globant", "G"],
-    ["Émile & Zoé", "ÉZ"],
-    ["3M Company", "3C"],
-    ["", ""],
-  ])("takes the initials of %p: %p", (name, initials) => {
-    expect(companyInitials(name)).toBe(initials);
-  });
-
-  it("is decorative, keeps one colour per company and shows an icon without a name", () => {
-    const { container, rerender } = render(<CompanyAvatar name="Acme Robotics" />);
-    const avatar = container.firstElementChild as HTMLElement;
-    expect(avatar).toHaveAttribute("aria-hidden", "true");
-    expect(avatar).toHaveTextContent("AR");
-    const color = avatar.getAttribute("data-color");
-    expect(["primary", "info", "success"]).toContain(color);
-
-    rerender(<CompanyAvatar name="  acme robotics " />);
-    expect(container.firstElementChild).toHaveAttribute("data-color", color);
-
-    rerender(<CompanyAvatar name="" />);
-    expect(container.querySelector("[data-testid='BusinessOutlinedIcon']")).not.toBeNull();
   });
 });

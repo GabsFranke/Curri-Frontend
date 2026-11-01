@@ -112,6 +112,17 @@ describe("StylePicker", () => {
     expect(screen.getByText("Description of style 10")).toBeInTheDocument();
   });
 
+  it("reserves the height of the longest description with a sizer hidden from the accessibility tree", () => {
+    render(<Harness />);
+
+    // Styles 10 and 11 have the longest descriptions (the same length).
+    const sizer = screen.getByTestId("style-description-sizer");
+    expect(sizer.textContent).toMatch(/^Description of style 1[01]$/);
+    expect(sizer).toHaveAttribute("aria-hidden", "true");
+    expect(screen.queryByText("Description of style 3")).not.toBeInTheDocument();
+    expect(screen.getByText("Point at or focus a style to read what it means.")).toBeInTheDocument();
+  });
+
   it("keeps the chips off while disabled", () => {
     render(<Harness disabled />);
 

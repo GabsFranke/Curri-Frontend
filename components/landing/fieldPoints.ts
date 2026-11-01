@@ -1,7 +1,7 @@
 /**
  * The hero field's points, without three.js (so Jest can test them): one
- * point per open job up to a cap, its depth its age in days (on a curve that
- * stretches the newest days: see `FIELD_LOOK.depthDays`).
+ * point per open job up to a cap, each with an age in days that the shader
+ * turns into where the point is, how tinted and how bright.
  */
 
 /** Points when the board's stats are missing. */
@@ -22,8 +22,6 @@ export const FIELD_NARROW_WIDTH = 700;
  * brightness that 3M real points add.
  */
 export const FIELD_CAP = { desktop: 1_000_000, phone: 250_000 } as const;
-/** Days of age a point lives through at most. */
-const MAX_AGE_DAYS = 60;
 /** The field's seed, so it looks the same on every visit. */
 const SEED = 20261028;
 /** Points `buildFieldPointsAsync` builds between yields to the browser (a few milliseconds of work). */
@@ -37,8 +35,15 @@ const BUILD_CHUNK = 25_000;
  * - `tintDays`: days until the amber tint of a young job is gone (full amber at 0);
  * - `tintSize`: the size a young job gains at full tint (size times 1 + `tintSize` x tint);
  * - `tintAlpha`: the opacity a young job reaches at full tint, as a share of full opacity;
- * - `depthDays`: the depth curve's scale, `(1 - exp(-age / depthDays))` over its value at 60 days: the
- *   first `depthDays` days fill about the top third of the field on screen.
+ * - `depthDays`: the depth curve's scale, `(1 - exp(-age / depthDays))` over its value at 60 days;
+ * - `nearZ`: the world z where 60 days lands (the far end is at -10.5; the camera is at 9.5);
+ * - `drop`: the height, in world units, a newly posted job is lifted to before it falls;
+ * - `dropDays`: days a new job takes to fall from that height to its place;
+ * - `dropShare`: the share of jobs that fall when new (the rest appear in place);
+ * - `current`: how far, in world units, the currents bend the field sideways (zero at the far end);
+ * - `crest`: how far, in world units, the near end of the field bends down;
+ * - `focus`: how out of focus points close to the camera are, 0 to 1 (bigger, softer and dimmer);
+ * - `stack`: the factor on a point's weight in its brightness, as if each point stood for `stack` times as many jobs.
  */
 export const FIELD_LOOK = {
   size: 1.05,
@@ -48,7 +53,15 @@ export const FIELD_LOOK = {
   tintDays: 10,
   tintSize: 0.6,
   tintAlpha: 0.6,
-  depthDays: 10,
+  depthDays: 16,
+  nearZ: 8,
+  drop: 1,
+  dropDays: 1.5,
+  dropShare: 0.8,
+  current: 1.5,
+  crest: 7,
+  focus: 0.2,
+  stack: 2,
 } as const;
 
 /**
@@ -59,10 +72,6 @@ export const FIELD_LOOK = {
 export const FIELD_VIEW = { fov: 38, height: 660 } as const;
 /** The field's full width in world units. */
 export const FIELD_WIDTH = 32;
-/** Distance from the camera to the field's far end: the camera at z 9.5 and y 2.6, the far edge at z -10.5. */
-const FAR_DEPTH = 21;
-/** World units added to each side of the visible width: the pointer parallax moves the camera up to 0.45 sideways. */
-const PARALLAX_MARGIN = 0.6;
 /** Tangent of half the field's view angle. */
 const HALF_TAN = Math.tan((FIELD_VIEW.fov / 2) * (Math.PI / 180));
 
@@ -70,16 +79,6 @@ const HALF_TAN = Math.tan((FIELD_VIEW.fov / 2) * (Math.PI / 180));
 export function fieldFov(canvasHeight: number): number {
   if (canvasHeight <= 0) return FIELD_VIEW.fov;
   return (2 * Math.atan((HALF_TAN * canvasHeight) / FIELD_VIEW.height) * 180) / Math.PI;
-}
-
-/**
- * The field's width in world units that a window `viewportWidth` CSS px wide
- * sees at the field's far end at the field's scale, plus the camera parallax,
- * at most the whole field. The canvas spans the full viewport width.
- */
-export function fieldSpan(viewportWidth: number): number {
-  const unitsPerPx = (FAR_DEPTH * 2 * HALF_TAN) / FIELD_VIEW.height;
-  return Math.min(FIELD_WIDTH, 2 * ((viewportWidth / 2) * unitsPerPx + PARALLAX_MARGIN));
 }
 
 /**
@@ -105,21 +104,16 @@ export interface FieldPlan {
   points: number;
   /** Jobs each point stands for: 1 up to the cap. */
   weight: number;
-  /** The field's width in world units the points spread across (`fieldSpan`): the part of the field the window sees. */
-  span: number;
 }
 
 /**
  * The points to draw for `jobs` open jobs at `viewportWidth`, and how many
- * jobs each stands for: one point per job across the full field, and a
- * narrower window builds only the part of the field it sees.
+ * jobs each stands for: one point per job up to the device's cap.
  */
 export function fieldPlan(jobs: number | null | undefined, viewportWidth: number): FieldPlan {
   const total = jobs && jobs > 0 ? jobs : FIELD_FALLBACK_JOBS;
   const cap = viewportWidth < FIELD_NARROW_WIDTH ? FIELD_CAP.phone : FIELD_CAP.desktop;
-  const span = fieldSpan(viewportWidth);
-  const wanted = (total * span) / FIELD_WIDTH;
-  return { points: Math.max(1, Math.min(cap, Math.round(wanted))), weight: Math.max(1, wanted / cap), span };
+  return { points: Math.max(1, Math.min(cap, total)), weight: Math.max(1, total / cap) };
 }
 
 export interface FieldPoints {
@@ -127,7 +121,7 @@ export interface FieldPoints {
   position: Float32Array;
   /** Each point's lifetime in days. */
   life: Float32Array;
-  /** Where in its life the point starts (age / life). */
+  /** Where in its life the point starts (age / life), uniform in 0 to 1. */
   phase: Float32Array;
   /** Picks the points that flash amber when new. */
   select: Float32Array;
@@ -157,6 +151,28 @@ export function smoothAgeHistogram(histogram: number[]): number[] {
   });
 }
 
+/**
+ * The non-increasing sequence closest to `values` (least squares) with the
+ * same total, by pooling adjacent violators: each rise is replaced by the mean
+ * of the days it spans. Read as an age histogram, it is the share of jobs that
+ * reach each age, which can only fall with age.
+ */
+export function nonIncreasing(values: number[]): number[] {
+  const blocks: { sum: number; count: number }[] = [];
+  for (const value of values) {
+    blocks.push({ sum: value, count: 1 });
+    while (blocks.length > 1) {
+      const top = blocks[blocks.length - 1];
+      const below = blocks[blocks.length - 2];
+      if (below.sum * top.count >= top.sum * below.count) break;
+      below.sum += top.sum;
+      below.count += top.count;
+      blocks.pop();
+    }
+  }
+  return blocks.flatMap(({ sum, count }) => new Array<number>(count).fill(sum / count));
+}
+
 /** Running totals of the histogram, or null when it has no jobs. */
 function cumulative(histogram: number[] | undefined): number[] | null {
   if (!histogram || histogram.length === 0) return null;
@@ -181,6 +197,18 @@ function dayAt(sums: number[], target: number): number {
   return low;
 }
 
+/**
+ * How likely each whole day is to hold a point's lifetime, so that the ages
+ * on screen follow `smoothed` at every moment. The jobs whose life ends in day
+ * d are those that reach day d and not day d + 1 on the non-increasing
+ * envelope of `smoothed`; a point with a longer life is on screen more of the
+ * time, so each day's jobs count for the day's mean length, d + 0.5.
+ */
+function lifetimeWeights(smoothed: number[]): number[] {
+  const envelope = [...nonIncreasing(smoothed), 0];
+  return smoothed.map((_, day) => (envelope[day] - envelope[day + 1]) * (day + 0.5));
+}
+
 /** Builds the points, pausing (yielding) after every `chunk` of them when `chunk` is above 0. */
 function* pointsBuilder(
   count: number,
@@ -190,7 +218,7 @@ function* pointsBuilder(
   chunk: number
 ): Generator<void, FieldPoints> {
   const random = seededRandom(seed);
-  const sums = cumulative(ageHistogram && smoothAgeHistogram(ageHistogram));
+  const sums = cumulative(ageHistogram && lifetimeWeights(smoothAgeHistogram(ageHistogram)));
   const position = new Float32Array(count);
   const life = new Float32Array(count);
   const phase = new Float32Array(count);
@@ -198,10 +226,9 @@ function* pointsBuilder(
   for (let i = 0; i < count; i += 1) {
     position[i] = (random() - 0.5) * span;
     if (sums) {
-      const age = dayAt(sums, random() * sums[sums.length - 1]) + random();
-      const lifetime = Math.max(5, age + 1.5 + random() * Math.max(0, MAX_AGE_DAYS - age));
-      life[i] = lifetime;
-      phase[i] = age / lifetime;
+      const day = dayAt(sums, random() * sums[sums.length - 1]);
+      life[i] = Math.sqrt(day * day + random() * (2 * day + 1));
+      phase[i] = random();
     } else {
       life[i] = 5 + 55 * random();
       phase[i] = random();
@@ -214,11 +241,14 @@ function* pointsBuilder(
 
 /**
  * `count` points. With an age histogram (index d = open jobs d days old,
- * smoothed over a week by `smoothAgeHistogram`) each point starts at an age
- * drawn from it, plus a random part of a day, and lives at least that long;
- * without one (or with no jobs in it) ages and lifetimes are uniform, as in
- * the prototype. The points spread across `span` world units of the field's
- * width, centred.
+ * smoothed over a week by `smoothAgeHistogram`) each point draws a lifetime
+ * and a uniform start in it, such that the ages on screen follow the
+ * histogram's envelope (`nonIncreasing`) at every moment, not only at load.
+ * A start that is not the loop's steady state leaves a gap below the horizon
+ * after load, while the youngest points age away and nothing is reborn.
+ * Without a histogram (or with no jobs in it) ages and lifetimes are uniform,
+ * as in the prototype. The points spread across `span` world units of the
+ * field's width, centred.
  */
 export function buildFieldPoints(count: number, ageHistogram?: number[], span = FIELD_WIDTH, seed = SEED): FieldPoints {
   const builder = pointsBuilder(count, ageHistogram, span, seed, 0);

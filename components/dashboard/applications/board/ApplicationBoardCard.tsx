@@ -14,6 +14,7 @@ import type { Application } from "@/lib/api/applications";
 import type { ApplicationStatus } from "../../cv-management/types";
 import AddToChatButton, { useAddToChat } from "@/components/ui/AddToChatButton";
 import EntityMenu from "@/components/ui/EntityMenu";
+import CompanyTile from "@/components/jobs/CompanyTile";
 import type { ChatContextInput } from "@/store/chatContextStore";
 import { statusDotColor } from "../applicationStatus";
 import { formatDay } from "../applicationDates";
@@ -113,32 +114,6 @@ export const CARD_MORE_CLASS = "board-card-more";
 
 /** A card's own icon buttons are 26px. */
 const CARD_BUTTON = 26;
-
-/** The company's first letter on a small tile (22px), as the prototype's cards and rows draw it. */
-export function CompanyTile({ name }: { name: string }) {
-  const letter = Array.from(name.trim())[0]?.toLocaleUpperCase() ?? "";
-  return (
-    <Typography
-      variant="monogram"
-      component="span"
-      aria-hidden
-      sx={(theme) => ({
-        width: 22,
-        height: 22,
-        flexShrink: 0,
-        display: "grid",
-        placeItems: "center",
-        borderRadius: `${theme.tokens.radius.sm}px`,
-        border: 1,
-        borderColor: "divider",
-        bgcolor: "background.alternate",
-        color: "text.primary",
-      })}
-    >
-      {letter}
-    </Typography>
-  );
-}
 
 /**
  * A board card's surface: outlined on the paper, its border the accent line
