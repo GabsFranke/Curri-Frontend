@@ -26,6 +26,20 @@ const TEMPLATE_NAME_MAX_LENGTH = 120;
 /** The name a template gets when the user leaves the field empty. */
 export const DEFAULT_TEMPLATE_NAME = "New template";
 
+/**
+ * The first free default name, "New template", "New template 2", ... : the
+ * backend rejects a name the user already has.
+ */
+export const nextDefaultTemplateName = (takenNames: string[]) => {
+  const taken = new Set(takenNames);
+  let name = DEFAULT_TEMPLATE_NAME;
+  for (let n = 2; taken.has(name); n += 1) name = `${DEFAULT_TEMPLATE_NAME} ${n}`;
+  return name;
+};
+
+/** A template with no overrides: the backend gives it the default layout. */
+const BLANK_STYLE_VARIABLES = { typography: {}, colors: {}, layout: {} };
+
 /** A bordered panel for the steps, like a card (the same as the New CV page's). */
 const panelSx = {
   display: "flex",
@@ -46,18 +60,20 @@ const formatCount = (count: number) => count.toLocaleString("en-US");
 
 /**
  * The New template page (`FlowLayout`): the user picks the styles they want,
- * optionally a template to start from, up to three example images and
- * instructions, and names it. Create template copies the start template, sets
- * the copy's name and styles, opens its workspace and starts a run of the
- * design coordinator in the chat panel, so the user watches Curri build it.
- * A failed copy shows its error here and the page stays; a copy whose name or
- * styles could not be saved still opens, with a snackbar saying so. Once the
- * workspace is on its way every input stays off until the page changes.
+ * optionally a template to start from (Blank by default), up to three example
+ * images and instructions, and names it. Create template creates a blank
+ * template, or copies the start template and sets the copy's name and styles,
+ * opens its workspace and starts a run of the design coordinator in the chat
+ * panel, so the user watches Curri build it. An empty name becomes the first
+ * free "New template", "New template 2", ... A failed create or copy shows its
+ * error here and the page stays; a copy whose name or styles could not be
+ * saved still opens, with a snackbar saying so. Once the workspace is on its
+ * way every input stays off until the page changes.
  */
 export default function NewTemplateView() {
   const router = useRouter();
   const { showSnackbar } = useSnackbar();
-  const { duplicateTemplate, updateTemplate } = useApiClient();
+  const { createTemplate, duplicateTemplate, updateTemplate } = useApiClient();
   const id = useId();
   const templateLabelId = `${id}-template`;
 
@@ -70,7 +86,8 @@ export default function NewTemplateView() {
   const { templates, isLoading: templatesLoading, error: templatesError } = useTemplates({ limit: 100 });
 
   const [styleIds, setStyleIds] = useState<string[]>([]);
-  const [templateChoice, setTemplateChoice] = useState<string | null>(null);
+  // "" is Blank: no template to copy.
+  const [templateId, setTemplateId] = useState("");
   const [images, setImages] = useState<File[]>([]);
   const [instructions, setInstructions] = useState("");
   const [name, setName] = useState("");
@@ -79,11 +96,8 @@ export default function NewTemplateView() {
   // The template's workspace is opening: nothing may start a second copy meanwhile.
   const [navigating, setNavigating] = useState(false);
 
-  // The default until the user picks: the first template, as on the New CV page.
-  const templateId = templateChoice ?? templates[0]?.id ?? "";
-
   const hasInput = styleIds.length > 0 || images.length > 0 || instructions.trim() !== "";
-  const ready = hasInput && templateId !== "";
+  const ready = hasInput;
   const busy = submitting || navigating;
 
   const handleSubmit = async () => {
@@ -91,25 +105,30 @@ export default function NewTemplateView() {
     setSubmitting(true);
     setError(null);
 
+    const templateName = name.trim() || nextDefaultTemplateName(templates.map((template) => template.name));
+    const styleFields = styleIds.length > 0 ? { styleIds } : {};
+
     let created: Template;
     try {
-      const response = await duplicateTemplate(templateId);
+      const response =
+        templateId === ""
+          ? await createTemplate({ name: templateName, style_variables: BLANK_STYLE_VARIABLES, ...styleFields })
+          : await duplicateTemplate(templateId);
       created = (response as { data: Template }).data;
-      if (!created?.id) throw new Error("The copy has no id");
+      if (!created?.id) throw new Error("The new template has no id");
     } catch (err) {
       setError(serverMessage(err) ?? "Could not create the template. Please try again.");
       setSubmitting(false);
       return;
     }
 
-    // The copy exists: whatever fails from here on, its workspace opens.
-    try {
-      await updateTemplate(created.id, {
-        name: name.trim() || DEFAULT_TEMPLATE_NAME,
-        ...(styleIds.length > 0 ? { styleIds } : {}),
-      });
-    } catch {
-      showSnackbar("Your template was created, but its name or styles were not saved.", "warning");
+    // The template exists: whatever fails from here on, its workspace opens.
+    if (templateId !== "") {
+      try {
+        await updateTemplate(created.id, { name: templateName, ...styleFields });
+      } catch {
+        showSnackbar("Your template was created, but its name or styles were not saved.", "warning");
+      }
     }
     void revalidateTemplateLists();
 
@@ -154,17 +173,21 @@ export default function NewTemplateView() {
       return <CircularProgress size={24} aria-label="Loading templates" sx={{ alignSelf: "center" }} />;
     }
     if (templatesError) {
-      return <Alert severity="error">Could not load templates. Reload the page and try again.</Alert>;
+      return (
+        <Alert severity="error">
+          Could not load templates. You can start blank, or reload the page to pick one.
+        </Alert>
+      );
     }
-    if (templates.length === 0) return <Alert severity="info">No templates available yet.</Alert>;
     if (templates.some(hasPreview)) {
       return (
         <TemplatePicker
           templates={templates}
           value={templateId}
-          onChange={setTemplateChoice}
+          onChange={setTemplateId}
           disabled={busy}
           labelId={templateLabelId}
+          blankLabel="Blank"
         />
       );
     }
@@ -174,12 +197,18 @@ export default function NewTemplateView() {
         select
         fullWidth
         value={templateId}
-        onChange={(event) => setTemplateChoice(event.target.value)}
+        onChange={(event) => setTemplateId(event.target.value)}
         disabled={busy}
         slotProps={{
-          select: { MenuProps: JOBS_SELECT_MENU_PROPS, SelectDisplayProps: { "aria-labelledby": templateLabelId } },
+          select: {
+            // So the empty value shows its item, Blank.
+            displayEmpty: true,
+            MenuProps: JOBS_SELECT_MENU_PROPS,
+            SelectDisplayProps: { "aria-labelledby": templateLabelId },
+          },
         }}
       >
+        <MenuItem value="">Blank</MenuItem>
         {templates.map((template) => (
           <MenuItem key={template.id} value={template.id}>
             {template.name}
@@ -210,10 +239,10 @@ export default function NewTemplateView() {
           <Box component="section" aria-labelledby={templateLabelId} sx={sectionSx}>
             <Box>
               <Typography id={templateLabelId} variant="h6" component="h2">
-                Start from
+                Start from (optional)
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                Curri copies this template and builds on the copy.
+                Curri copies the template you pick, or starts blank.
               </Typography>
             </Box>
             {renderTemplates()}

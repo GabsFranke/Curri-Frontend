@@ -22,7 +22,8 @@ export interface StylePickerProps {
  * The styles a new template should have: a search, the first few styles
  * (`sort_order` is the backend's recommendation order) under Suggested, every
  * style as a toggle chip below, and the chosen ones as removable chips. The
- * description of the style under the pointer or focus shows in a caption.
+ * description of the style under the pointer or focus shows in a caption that
+ * keeps the height of the longest description, so the page below never moves.
  */
 export default function StylePicker({ styles, selected, onChange, disabled = false }: StylePickerProps) {
   const [query, setQuery] = useState("");
@@ -46,6 +47,15 @@ export default function StylePicker({ styles, selected, onChange, disabled = fal
     [selected, sorted]
   );
   const active = styles.find((style) => style.id === activeId);
+  // The caption reserves the height of the longest description.
+  const longestDescription = useMemo(
+    () =>
+      styles.reduce((longest, style) => {
+        const description = style.description ?? "";
+        return description.length > longest.length ? description : longest;
+      }, ""),
+    [styles]
+  );
 
   const toggle = (styleId: string) => {
     onChange(selected.includes(styleId) ? selected.filter((chosenId) => chosenId !== styleId) : [...selected, styleId]);
@@ -138,9 +148,20 @@ export default function StylePicker({ styles, selected, onChange, disabled = fal
         </Box>
       )}
 
-      <Typography variant="caption" color="text.secondary" sx={{ minHeight: "1.5em" }}>
-        {active ? (active.description || active.name) : "Point at or focus a style to read what it means."}
-      </Typography>
+      {/* One cell holds the text and an invisible copy of the longest description, so the caption never changes height. */}
+      <Box sx={{ display: "grid" }}>
+        <Typography variant="caption" color="text.secondary" sx={{ gridArea: "1 / 1" }}>
+          {active ? (active.description || active.name) : "Point at or focus a style to read what it means."}
+        </Typography>
+        <Typography
+          variant="caption"
+          aria-hidden
+          data-testid="style-description-sizer"
+          sx={{ gridArea: "1 / 1", visibility: "hidden" }}
+        >
+          {longestDescription}
+        </Typography>
+      </Box>
     </Box>
   );
 }
