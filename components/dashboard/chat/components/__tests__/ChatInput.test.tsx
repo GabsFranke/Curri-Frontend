@@ -31,8 +31,7 @@ jest.mock("@/hooks/useModelConfig", () => ({
   })),
 }));
 
-// The pickers read the agents and models from the API; here they only need to be there.
-jest.mock("../../AgentSelector", () => ({ AgentSelector: () => <button type="button">Agent</button> }));
+// The picker reads the models from the API; here it only needs to be there.
 jest.mock("../../ModelSelector", () => ({ ModelSelector: () => <button type="button">Model</button> }));
 
 const theme = createAppTheme();
@@ -100,7 +99,7 @@ describe("ChatInput", () => {
     fireEvent.click(screen.getByRole("button", { name: "Chat options (Fast)" }));
     const options = screen.getByRole("group", { name: "Chat options" });
     expect(within(options).getByRole("radio", { name: "Fast" })).toHaveAttribute("aria-checked", "true");
-    expect(within(options).queryByRole("button", { name: "Agent" })).not.toBeInTheDocument();
+    expect(within(options).queryByRole("button", { name: "Model" })).not.toBeInTheDocument();
     fireEvent.click(within(options).getByRole("radio", { name: "Quality" }));
     expect(defaultProps.onModelGroupChange).toHaveBeenCalledWith("quality");
 
@@ -176,13 +175,12 @@ describe("ChatInput", () => {
     expect(screen.queryByText("Drop file here")).not.toBeInTheDocument();
   });
 
-  it("shows the agent and model pickers in the menu in advanced mode only", () => {
+  it("shows the model picker in the menu in advanced mode only", () => {
     useUserSettingsStore.setState({ advancedMode: true });
     try {
       renderWithTheme(<ChatInput {...defaultProps} />);
       fireEvent.click(screen.getByRole("button", { name: "Chat options (Fast)" }));
       const options = screen.getByRole("group", { name: "Chat options" });
-      expect(within(options).getByRole("button", { name: "Agent" })).toBeInTheDocument();
       expect(within(options).getByRole("button", { name: "Model" })).toBeInTheDocument();
     } finally {
       useUserSettingsStore.setState({ advancedMode: false });

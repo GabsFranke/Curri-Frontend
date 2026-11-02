@@ -32,7 +32,7 @@ const renderBar = (compact = false) =>
 const chatButton = () => screen.getByRole("button", { name: "Chat" });
 
 function startRun() {
-  useChatStore.getState().createNewSession("s1", "auto", "fast");
+  useChatStore.getState().createNewSession("s1", "fast");
   useChatStore.getState().updateSessionState("s1", { streamState: "streaming" });
   useChatSessionStore.setState({ focusedSessionId: "s1" });
 }

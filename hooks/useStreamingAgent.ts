@@ -109,6 +109,30 @@ export const useStreamingAgent = (sessionId: string | null) => {
     [enqueueUiAction]
   );
 
+  // Tokens come far faster than the screen draws, several in one browser task. Each one as a store
+  // update is a sync React commit; in one task the commits pile up with a Default-lane update still
+  // pending (any MUI TextField leaves one) and React throws "Maximum update depth exceeded" at 50.
+  // So tokens are gathered and handed to the store once per frame.
+  const pendingTokensRef = useRef<{ sid: string; text: string } | null>(null);
+  const tokenFrameRef = useRef<number | null>(null);
+
+  /** Drops the gathered tokens (the run stopped or failed: its text is not kept). */
+  const dropTokens = useCallback(() => {
+    if (tokenFrameRef.current !== null) cancelAnimationFrame(tokenFrameRef.current);
+    tokenFrameRef.current = null;
+    pendingTokensRef.current = null;
+  }, []);
+
+  /** Hands the gathered tokens to the store now; anything that reads or ends the streamed text calls it first. */
+  const flushTokens = useCallback(() => {
+    const pending = pendingTokensRef.current;
+    dropTokens();
+    if (!pending) return;
+    updateSessionState(pending.sid, {
+      streamingMessage: (getSessionState(pending.sid).streamingMessage || "") + pending.text,
+    });
+  }, [dropTokens, updateSessionState, getSessionState]);
+
   /**
    * Handle incoming stream messages
    */
@@ -120,7 +144,13 @@ export const useStreamingAgent = (sessionId: string | null) => {
         switch (parsedData.event) {
           case "message":
             const message = parsedData.data as ChatMessage;
+            flushTokens();
             addMessageToStore(sid, message);
+
+            // The reply was already streamed as tokens: drop that text so the end does not add it again.
+            if (message.role === "AGENT" && getSessionState(sid).streamingMessage) {
+              updateSessionState(sid, { streamingMessage: "" });
+            }
 
             if (message.role === "AGENT" && message.agent_type) {
               logger.debug(
@@ -129,16 +159,23 @@ export const useStreamingAgent = (sessionId: string | null) => {
             }
             break;
           case "token":
-            updateSessionState(sid, {
-              streamingMessage:
-                (getSessionState(sid).streamingMessage || "") +
-                (parsedData.data.text || ""),
-            });
+            if (pendingTokensRef.current && pendingTokensRef.current.sid !== sid) flushTokens();
+            pendingTokensRef.current = {
+              sid,
+              text: (pendingTokensRef.current?.text || "") + (parsedData.data.text || ""),
+            };
+            if (tokenFrameRef.current === null) {
+              tokenFrameRef.current = requestAnimationFrame(() => {
+                tokenFrameRef.current = null;
+                flushTokens();
+              });
+            }
             break;
           case "ui_action":
             throttledEnqueueUiAction(sid, parsedData.data as UiAction);
             break;
           case "end":
+            flushTokens();
             flushUiActions(sid);
             finalizeStream(sid);
             es.close();
@@ -149,6 +186,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
             break;
           case "error":
             logger.error("Stream error event received:", parsedData.data);
+            dropTokens();
             es.close();
             updateSessionState(sid, {
               streamState: "error",
@@ -171,6 +209,8 @@ export const useStreamingAgent = (sessionId: string | null) => {
       finalizeStream,
       throttledEnqueueUiAction,
       flushUiActions,
+      flushTokens,
+      dropTokens,
     ]
   );
 
@@ -183,6 +223,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
       signal.addEventListener(
         "abort",
         () => {
+          dropTokens();
           eventSourceRef.current?.close();
           if (currentTaskIdRef.current === taskId) currentTaskIdRef.current = null;
           if (signal.reason === STREAM_SUPERSEDED) return;
@@ -194,7 +235,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
         { once: true }
       );
     },
-    [cancelTask, sessionId]
+    [cancelTask, sessionId, dropTokens]
   );
 
   // attemptReconnect and handleDisconnection call each other (a reconnected stream can drop again).
@@ -478,9 +519,10 @@ export const useStreamingAgent = (sessionId: string | null) => {
       if (eventSourceRef.current) {
         eventSourceRef.current.close();
       }
+      dropTokens();
       if (sessionId) flushUiActions(sessionId);
     };
-  }, [sessionId, flushUiActions]);
+  }, [sessionId, flushUiActions, dropTokens]);
 
   /**
    * Reconnect to an existing task (e.g., after page refresh)

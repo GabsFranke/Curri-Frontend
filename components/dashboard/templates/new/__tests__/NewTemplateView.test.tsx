@@ -149,7 +149,6 @@ describe("NewTemplateView", () => {
     expect(mockUpdate).not.toHaveBeenCalled();
     expect(mockCreateSession).toHaveBeenCalledWith(
       {
-        target_agent_id: "design_coordinator",
         user_message:
           "Design this template. Styles: Style 2, Style 4. Use the 2 attached images as visual references for the layout, colours and typography. Instructions: Two columns",
         model_group: "quality",
@@ -366,7 +365,7 @@ describe("NewTemplateView", () => {
       "warning"
     );
     expect(mockCreateSession).toHaveBeenCalledWith(
-      expect.objectContaining({ target_agent_id: "design_coordinator", context: { templateId: "copy-1" } }),
+      expect.objectContaining({ context: { templateId: "copy-1" } }),
       undefined,
       undefined
     );

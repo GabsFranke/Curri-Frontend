@@ -46,7 +46,7 @@ jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: je
 jest.mock("@/hooks/useContextWarning", () => ({ useContextWarning: () => ({ showWarning: false, severity: "low", percentage: 0 }) }));
 jest.mock("@/hooks/useContextWarningState", () => ({ useContextWarningState: () => ({ shouldShow: false, dismiss: jest.fn() }) }));
 jest.mock("@/hooks/useChatStatus", () => ({
-  useChatStatus: () => ({ mainStatus: null, subStatus: null, isWaitingForUser: false }),
+  useChatStatus: () => ({ mainStatus: null, subStatus: null }),
 }));
 jest.mock("@/lib/api/agent", () => ({ getSessionTodos: jest.fn().mockResolvedValue([]) }));
 jest.mock("../components/ChatMessages", () => ({
@@ -179,7 +179,7 @@ describe("ChatInterface sending", () => {
   it("shows the stream's notice apart from Curri's text", () => {
     mockStreamState = "error";
     act(() => {
-      useChatStore.getState().createNewSession("session-1", "auto", "fast");
+      useChatStore.getState().createNewSession("session-1", "fast");
       useChatStore.getState().updateSessionState("session-1", { streamNotice: "Connection lost." });
     });
     renderChat();

@@ -22,7 +22,6 @@ export function useAskCurri() {
     (message: string, context?: InvokeAgentPayloadContext) => {
       setChatDrawerOpen(true);
       createSessionWithInitialAction({
-        target_agent_id: "supervisor",
         user_message: message,
         model_group: modelGroup,
         provider: activeModel.provider,

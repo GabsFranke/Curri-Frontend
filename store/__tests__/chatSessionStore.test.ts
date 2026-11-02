@@ -14,7 +14,6 @@ describe("createSessionWithInitialAction", () => {
     const items = [{ type: "profile" as const, label: "About Me", section: "About Me" }];
 
     const { sessionId } = useChatSessionStore.getState().createSessionWithInitialAction({
-      target_agent_id: "supervisor",
       user_message: "Improve the About Me section of my profile",
       context: { items },
     });
@@ -24,7 +23,6 @@ describe("createSessionWithInitialAction", () => {
 
   it("carries no context metadata when the first message has none", () => {
     const { sessionId } = useChatSessionStore.getState().createSessionWithInitialAction({
-      target_agent_id: "supervisor",
       user_message: "Hello",
     });
 
@@ -36,13 +34,13 @@ describe("createSessionWithInitialAction", () => {
     const files = [new File(["y"], "b.png", { type: "image/png" })];
 
     const { sessionId } = useChatSessionStore.getState().createSessionWithInitialAction(
-      { target_agent_id: "design_coordinator", user_message: "Design this template." },
+      { user_message: "Design this template." },
       file,
       files
     );
 
     expect(useChatSessionStore.getState().getInitialMessage(sessionId)).toEqual({
-      payload: { target_agent_id: "design_coordinator", user_message: "Design this template." },
+      payload: { user_message: "Design this template." },
       file,
       files,
     });
@@ -52,7 +50,7 @@ describe("createSessionWithInitialAction", () => {
     const files = [new File(["x"], "a.png", { type: "image/png" }), new File(["y"], "b.png", { type: "image/webp" })];
 
     const { sessionId } = useChatSessionStore.getState().createSessionWithInitialAction(
-      { target_agent_id: "design_coordinator", user_message: "Design this template." },
+      { user_message: "Design this template." },
       undefined,
       files
     );
@@ -72,7 +70,7 @@ describe("createSessionWithInitialAction", () => {
     const file = new File(["x"], "cv.pdf", { type: "application/pdf" });
 
     const { sessionId } = useChatSessionStore.getState().createSessionWithInitialAction(
-      { target_agent_id: "supervisor", user_message: "Import this", context: { items } },
+      { user_message: "Import this", context: { items } },
       file,
       [new File(["y"], "b.png", { type: "image/png" })]
     );
@@ -90,7 +88,7 @@ describe("createSessionWithInitialAction", () => {
     useChatStore.setState({ sessions: {} });
     const file = new File(["x"], "a.png", { type: "image/png" });
     const { sessionId } = useChatSessionStore.getState().createSessionWithInitialAction(
-      { target_agent_id: "design_coordinator", user_message: "Design this template." },
+      { user_message: "Design this template." },
       undefined,
       [file]
     );

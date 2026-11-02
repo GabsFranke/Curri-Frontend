@@ -13,7 +13,6 @@ export const selectChatActions = (
   finalizeStream: state.finalizeStream,
   stopStream: state.stopStream,
   cleanupSession: state.cleanupSession,
-  setActiveAgentId: state.setActiveAgentId,
   setModelGroup: state.setModelGroup,
   setFastModel: state.setFastModel,
   setQualityModel: state.setQualityModel,

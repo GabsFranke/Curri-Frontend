@@ -23,12 +23,10 @@ import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
 import { useModelConfig } from "@/hooks/useModelConfig";
 import ChatContextChips from "./ChatContextChips";
-import { AgentSelector } from "../AgentSelector";
 import { ModelSelector } from "../ModelSelector";
 import { getFilledShade } from "@/styles/theme";
 
 interface ChatInputProps {
-  sessionId?: string;
   onSendMessage: (messageText: string) => void;
   onStopSending: () => void;
   isSending: boolean;
@@ -68,7 +66,6 @@ const MODEL_GROUPS = [
 
 interface ChatOptionsProps {
   disabled: boolean;
-  sessionId?: string;
   selectedModelGroup: "fast" | "quality";
   onModelGroupChange: (group: "fast" | "quality") => void;
   activeModelId?: string;
@@ -79,7 +76,7 @@ interface ChatOptionsProps {
  * One small button for how Curri answers: Fast or Quality, and in advanced
  * mode the agent and the model. Its icon shows the current choice.
  */
-function ChatOptions({ disabled, sessionId, selectedModelGroup, onModelGroupChange, activeModelId, onModelChange }: ChatOptionsProps) {
+function ChatOptions({ disabled, selectedModelGroup, onModelGroupChange, activeModelId, onModelChange }: ChatOptionsProps) {
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<HTMLButtonElement>(null);
   const advancedMode = useUserSettingsStore((state) => state.advancedMode);
@@ -205,10 +202,9 @@ function ChatOptions({ disabled, sessionId, selectedModelGroup, onModelGroupChan
             {advancedMode && (
               <Box sx={{ display: "flex", flexDirection: "column", gap: 0.75 }}>
                 <Typography variant="caption" component="div" sx={{ color: "text.secondary" }}>
-                  Agent and model
+                  Model
                 </Typography>
                 <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
-                  <AgentSelector disabled={disabled} sessionId={sessionId} />
                   <ModelSelector
                     selectedModelGroup={selectedModelGroup}
                     selectedModelId={activeModelId}
@@ -237,7 +233,6 @@ const ALLOWED_IMAGE_TYPES = [
 
 const ChatInput: React.FC<ChatInputProps> = React.memo(
   ({
-    sessionId,
     onSendMessage,
     onStopSending,
     isSending,
@@ -600,7 +595,6 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
 
           <ChatOptions
             disabled={disabled || isSending}
-            sessionId={sessionId}
             selectedModelGroup={selectedModelGroup}
             onModelGroupChange={onModelGroupChange}
             activeModelId={activeModelId}

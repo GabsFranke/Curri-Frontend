@@ -16,24 +16,18 @@ interface TypingRowProps {
   animate: boolean;
   /** What Curri is doing now; "Writing..." until it says. */
   status: string | null;
-  /** Curri asked a question and waits for the user's answer. */
-  isWaitingForUser: boolean;
 }
 
-/** The row under a running turn: what Curri is doing, or that it waits for an answer. */
-export default function TypingRow({ avatar, animate, status, isWaitingForUser }: TypingRowProps) {
+/** The row under a running turn: what Curri is doing. */
+export default function TypingRow({ avatar, animate, status }: TypingRowProps) {
   return (
     <CurriRow avatar={avatar} animate={animate} data-testid="typing-row">
       <Box role="status" aria-live="polite" sx={{ display: "flex", alignItems: "center", gap: 1, minHeight: 22 }}>
-        {isWaitingForUser ? (
-          <Box component="span" aria-hidden="true" sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: "warning.main", flex: "none" }} />
-        ) : (
-          <Spinner />
-        )}
+        <Spinner />
         <Typography
           variant="body2"
           sx={{
-            color: isWaitingForUser ? "warning.text" : "text.secondary",
+            color: "text.secondary",
             animation: `${pulse} 1.6s ease-in-out infinite`,
             "@media (prefers-reduced-motion: reduce)": { animation: "none" },
           }}

@@ -82,6 +82,8 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
   // The template as saved (name, owner, details), and the styles being edited in the editing store.
   const { template, error } = useTemplateData(activeId);
   const doc = useDocumentEditingStore(selectDocument(docId)) as Template | null;
+  // Moves when the template is replaced from the server, so the Design tab takes its new fonts and ranges as its own.
+  const refreshRevision = useDocumentEditingStore((state) => state.documents.get(docId)?.refreshRevision ?? 0);
   const styleRevision = useDocumentEditingStore((state) => state.documents.get(docId)?.styleRevision ?? 0);
   const curri = template ? isCurriTemplate(template, userId) : false;
   const nameRef = useRef("Untitled template");
@@ -367,7 +369,7 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
             {/* Both tabs stay mounted, so open groups and the variable search survive a switch. */}
             <Box sx={{ display: tab === "design" ? "contents" : "none" }}>
               {doc?.style_variables && (
-                <DesignTab styles={doc.style_variables} onStylesChange={handleStylesChange} note={note} />
+                <DesignTab styles={doc.style_variables} refreshKey={refreshRevision} onStylesChange={handleStylesChange} note={note} />
               )}
             </Box>
             <Box sx={{ display: tab === "info" ? "contents" : "none" }}>

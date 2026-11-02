@@ -3,10 +3,12 @@
  */
 
 /**
- * Tool names for specialist messages that should be filtered from the main chat
- * but captured for context gathering display
+ * Tool names from the old multi-agent chat (routing steps and the specialists'
+ * messages). Saved chats from before the single agent still hold their rows;
+ * they stay out of the chat.
  */
-export const SPECIALIST_MESSAGE_TOOLS = [
+export const LEGACY_ORCHESTRATION_TOOLS = [
+  'route_to',
   'store_extracted_facts',
   'send_tailored_profile_data',
   'submit_gathered_information',
@@ -15,11 +17,7 @@ export const SPECIALIST_MESSAGE_TOOLS = [
   'send_tailored_content',
 ];
 
-export type SpecialistMessageTool = (typeof SPECIALIST_MESSAGE_TOOLS)[number];
-
-/**
- * Type guard to check if a tool name is a specialist message tool
- */
-export function isSpecialistMessageTool(toolName: string): toolName is SpecialistMessageTool {
-  return SPECIALIST_MESSAGE_TOOLS.includes(toolName);
+/** Whether a tool name is one of the old orchestration tools. */
+export function isLegacyOrchestrationTool(toolName: string): boolean {
+  return LEGACY_ORCHESTRATION_TOOLS.includes(toolName);
 }

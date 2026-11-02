@@ -131,4 +131,45 @@ describe("Tool Label Utils", () => {
       );
     });
   });
+
+  describe("new tools", () => {
+    it("labels task without naming agents", () => {
+      expect(getToolLabel("task", "loading")).toBe("Working on it...");
+      expect(getToolLabel("task", "success")).toBe("Worked on it");
+    });
+
+    it("labels analyze_job", () => {
+      expect(getToolLabel("analyze_job", "loading")).toBe("Analyzing the job...");
+      expect(getToolLabel("analyze_job", "success")).toBe("Analyzed the job");
+    });
+
+    it("labels get_job", () => {
+      expect(getToolLabel("get_job", "loading")).toBe("Reading the job...");
+      expect(getToolLabel("get_job", "success")).toBe("Read the job");
+      expect(getToolLabel("get_job", "error")).toBe("Could not read the job");
+    });
+
+    it("labels file tools by where the path points", () => {
+      expect(getToolLabel("edit_file", "loading", { path: "/templates/t1/styles.css" })).toBe("Editing the template...");
+      expect(getToolLabel("write_file", "success", { path: "/templates/t1/styles.css" })).toBe("Edited the template");
+      expect(getToolLabel("read_file", "loading", { path: "/templates/t1/preview.png" })).toBe("Checking the template preview...");
+      expect(getToolLabel("read_file", "success", { path: "/uploads/u1/cv.pdf" })).toBe("Read your file");
+      expect(getToolLabel("read_file", "loading", { path: "/uploads/u1/cv.pdf" })).toBe("Reading your file...");
+      expect(getToolLabel("grep", "loading", { pattern: "x", path: "/somewhere" })).toBe("Looking something up...");
+      expect(getToolLabel("delete", "success")).toBe("Made changes");
+    });
+
+    it("never shows a raw path or the words skill, agent or subagent", () => {
+      const labels = [
+        getToolLabel("read_file", "loading", { path: "/templates/t1/preview.png" }),
+        getToolLabel("edit_file", "error", { path: "/templates/t1/styles.css" }),
+        getToolLabel("ls", "default", { path: "/uploads/u1" }),
+        getToolLabel("glob", "success", { pattern: "/templates/*/styles.css" }),
+        getToolLabel("task", "error"),
+      ];
+      for (const label of labels) {
+        expect(label).not.toMatch(/\/|skill|agent/i);
+      }
+    });
+  });
 });

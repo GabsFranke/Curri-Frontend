@@ -30,7 +30,6 @@ export interface ChatTurnProps {
   isRunning: boolean;
   streamState: StreamingAgentState;
   status: string | null;
-  isWaitingForUser: boolean;
   /** Whether a row fades in: only rows that arrive while the chat is open do. `position` is the row's place in the turn. */
   animateRow: (key: string, position: string) => boolean;
 }
@@ -70,7 +69,7 @@ function PartContent({ part }: { part: TurnPart }) {
  * space after), the plan card after Curri's first paragraph, the tool steps,
  * the answer, and a closing line once the turn is done.
  */
-export default function ChatTurn({ turn, plan, planStepCount, notice, isRunning, streamState, status, isWaitingForUser, animateRow }: ChatTurnProps) {
+export default function ChatTurn({ turn, plan, planStepCount, notice, isRunning, streamState, status, animateRow }: ChatTurnProps) {
   const rows: Array<{ key: string; position: string; content: React.ReactNode; time?: string }> = [];
   const insertAt = plan ? planInsertIndex(turn) : -1;
   const planRow = () => ({ key: "plan", position: "plan", content: <PlanCard todos={plan!} isRunning={isRunning} /> });
@@ -119,7 +118,7 @@ export default function ChatTurn({ turn, plan, planStepCount, notice, isRunning,
         </CurriRow>
       ))}
       {isRunning && (
-        <TypingRow avatar={rows.length === 0} animate={animateRow("typing", "typing")} status={status} isWaitingForUser={isWaitingForUser} />
+        <TypingRow avatar={rows.length === 0} animate={animateRow("typing", "typing")} status={status} />
       )}
       {showMeta && (
         // Close under the answer, as one block with it.

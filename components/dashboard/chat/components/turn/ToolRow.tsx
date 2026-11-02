@@ -45,7 +45,7 @@ export function toolRowLabel(toolCall: ChatMessage, toolResult: ChatMessage | un
     if (state === "error") return isMerge ? "Failed to update todo" : "Failed to write todo";
     return isMerge ? "Updated todo" : "Wrote todo";
   }
-  return getToolLabel(name, state);
+  return getToolLabel(name, state, toolCall.metadata?.tool_input);
 }
 
 /** One block of the details: a caption, then the text in mono. */

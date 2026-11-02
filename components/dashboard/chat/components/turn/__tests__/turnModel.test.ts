@@ -55,13 +55,45 @@ describe("buildTurns", () => {
     expect(turns[0].parts[0]).toMatchObject({ state: "error" });
   });
 
-  it("drops route_to steps and the specialists' messages from the parts", () => {
-    const specialist = call("s1", "send_job_analysis", {
-      context_metadata: { type: "context_gathering", agent: "analyst", category: "Job analysis", item_label: "Requirements", item_id: "job_analysis", raw_data: {} },
+  it("shows the tool steps of a started copy of Curri, whose own text never arrives", () => {
+    const task = call("k1", "task", { tool_input: { description: "Draft the summary", subagent_type: "general-purpose" } });
+    const inner = msg("TOOL_CALL", "get_profile", {
+      metadata: { type: "tool_call", tool_call_id: "k2", tool_name: "get_profile", agentName: "general-purpose" },
     });
-    const turns = buildTurns([user("Go"), call("r1", "route_to"), result("r1", "route_to"), specialist, agent("Done")]);
+    const turns = buildTurns([user("Go"), task, inner, result("k2", "get_profile"), result("k1", "task"), agent("Done")]);
+
+    expect(turns[0].parts.map((part) => part.kind)).toEqual(["tool", "tool", "text"]);
+  });
+
+  it("keeps the legacy routing and specialist rows of old chats out of the parts", () => {
+    const turns = buildTurns([
+      user("Go"),
+      call("r1", "route_to"),
+      result("r1", "route_to"),
+      call("s1", "send_job_analysis"),
+      result("s1", "send_job_analysis"),
+      agent("Done"),
+    ]);
 
     expect(turns[0].parts.map((part) => part.kind)).toEqual(["text"]);
+  });
+
+  it("builds context groups from legacy specialist rows that stay hidden", () => {
+    const gathered = call("s1", "send_job_analysis", {
+      context_metadata: { type: "context_gathering", agent: "analyst", category: "Job analysis", item_label: "Requirements", item_id: "job_analysis", raw_data: {} },
+    });
+    const turns = buildTurns([user("Go"), gathered, agent("Done")]);
+
+    expect(turns[0].parts.map((part) => part.kind)).toEqual(["text"]);
+    expect(turns[0].contextGroups).toHaveLength(1);
+  });
+
+  it("builds context groups from context_metadata", () => {
+    const gathered = call("s1", "analyze_job", {
+      context_metadata: { type: "context_gathering", agent: "analyst", category: "Job analysis", item_label: "Requirements", item_id: "job_analysis", raw_data: {} },
+    });
+    const turns = buildTurns([user("Go"), gathered, agent("Done")]);
+
     expect(turns[0].contextGroups).toEqual([
       expect.objectContaining({ category: "Job analysis", items: [expect.objectContaining({ itemLabel: "Requirements" })] }),
     ]);

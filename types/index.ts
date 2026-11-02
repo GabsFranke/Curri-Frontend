@@ -129,12 +129,6 @@ export type {
   CvPreviewContentType,
 } from "./cv-content.types";
 
-export type {
-  // Agent types
-  AgentMetadata,
-  GroupedAgents,
-} from "./agent.types";
-
 // ==================== PROFILE SCHEMA TYPES ====================
 export type {
   // Field types

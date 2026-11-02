@@ -263,6 +263,7 @@ interface CvDesignProps {
   /** Saves the CV (after Save as my template switches it to the new template). */
   onSave: () => Promise<void>;
   styles?: never;
+  refreshKey?: never;
   onStylesChange?: never;
   note?: never;
 }
@@ -270,6 +271,8 @@ interface CvDesignProps {
 /** Styling a set of styles directly (a template's own): the variables only. */
 interface StylesDesignProps {
   styles: StyleVariables;
+  /** Changes when the styles are replaced from the server, not by an edit: the template's own values are then taken again. */
+  refreshKey?: number;
   /** Called with every variable after a change (`options` as for a CV's `onChange`). */
   onStylesChange: (styles: StyleVariables, options?: ChangeOptions) => void;
   /** The line on top: what the changes apply to. */
@@ -300,7 +303,10 @@ export default function DesignTab(props: DesignTabProps) {
   const [confirmReset, setConfirmReset] = useState(false);
   const resetRef = useRef<HTMLButtonElement>(null);
   // A template's styles as the tab opened with them: slider ranges and the heading switch go back to them.
-  const [openedStyles] = useState(props.styles);
+  const [opened, setOpened] = useState({ styles: props.styles, key: props.refreshKey });
+  // Adjusted while rendering, not in an effect, so the tab keeps its open groups and search and renders once.
+  if (opened.key !== props.refreshKey) setOpened({ styles: props.styles, key: props.refreshKey });
+  const openedStyles = opened.styles;
   // The copy Save as my template made before a later step failed, and the template it copies.
   const madeCopy = useRef<{ sourceId: string; copy: Template } | null>(null);
   const { templates = [], error: templatesError, mutate: reloadTemplates } = useTemplates({}, cv !== null);

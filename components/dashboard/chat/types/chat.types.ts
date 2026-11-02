@@ -64,8 +64,8 @@ export interface AgentTask {
   messages: ChatMessage[];
   startIndex: number;
   endIndex: number;
-  completionStatus?: string; // from __end__ or wait_for_user reasoning
-  isWaiting?: boolean; // true if closed by wait_for_user
+  completionStatus?: string;
+  isWaiting?: boolean;
   
   // Development mode metadata
   agentName?: string;

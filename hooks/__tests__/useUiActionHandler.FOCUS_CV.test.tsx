@@ -20,9 +20,6 @@ jest.mock("@/store/documentEditingStore/documentEditingStore", () => ({
 jest.mock("@/store/cvViewStore", () => ({
   useCvViewStore: jest.fn(() => ({ optimisticallyUpdateCvData: jest.fn() })),
 }));
-jest.mock("../useChatSessionState", () => ({
-  useChatSessionState: jest.fn(() => ({ setActiveAgentId: jest.fn() })),
-}));
 const mockPush = jest.fn();
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: mockPush }) }));
 

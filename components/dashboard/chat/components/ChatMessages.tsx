@@ -25,7 +25,6 @@ interface ChatMessagesProps {
   streamState?: StreamingAgentState;
   /** What Curri is doing now, for the row under a running turn. */
   status?: string | null;
-  isWaitingForUser?: boolean;
   /** What went wrong with the stream, shown at the end of the last turn. */
   notice?: string;
   /** The turns the user stopped (by their user message's number), each closing with the Stopped note. */
@@ -49,7 +48,6 @@ const ChatMessages: React.FC<ChatMessagesProps> = ({
   todos = NO_TODOS,
   streamState = "idle",
   status = null,
-  isWaitingForUser = false,
   notice = "",
   stoppedTurns = NO_STOPPED,
   isVisible = true,
@@ -156,12 +154,11 @@ const ChatMessages: React.FC<ChatMessagesProps> = ({
             isRunning={running}
             streamState={streamState}
             status={status}
-            isWaitingForUser={isWaitingForUser}
             animateRow={(key, position) => animateRow(`${index}:${key}`, `${index}:${position}`)}
           />
         );
       })}
-      {typingAlone && <TypingRow avatar animate={animateRow("typing", "typing")} status={status} isWaitingForUser={isWaitingForUser} />}
+      {typingAlone && <TypingRow avatar animate={animateRow("typing", "typing")} status={status} />}
       {turns.length === 0 && notice && (
         <ErrorMessage
           message={{ id: "stream-notice", role: "ERROR", content: notice, timestamp: "", agent_type: null, metadata: null }}

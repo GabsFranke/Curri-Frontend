@@ -23,7 +23,7 @@ describe("useAskCurri", () => {
 
     expect(createSession).toHaveBeenCalledTimes(1);
     expect(createSession).toHaveBeenCalledWith(
-      expect.objectContaining({ target_agent_id: "supervisor", user_message: "Improve the About Me section of my profile" })
+      expect.objectContaining({ user_message: "Improve the About Me section of my profile" })
     );
     expect(useChatContextStore.getState().pendingMessage).toBeNull();
     expect(useChatContextStore.getState().items).toEqual([expect.objectContaining({ id: "cv-1" })]);

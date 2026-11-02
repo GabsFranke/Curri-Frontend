@@ -225,6 +225,15 @@ describe("saving a document", () => {
     expect(fitsKeepalive({ summary: "short" })).toBe(true);
   });
 
+  it("does not move the refresh revision, so a saved change is not taken as the server's", async () => {
+    const client = api();
+    client.updateCvContent.mockResolvedValue({ data: { updated_at: "2026-10-29T10:00:01.000Z" } });
+    type("Saved");
+    await save(client);
+
+    expect(docState().refreshRevision).toBe(0);
+  });
+
   it("sends nothing when the document is not dirty", async () => {
     const client = api();
     await save(client);

@@ -5,7 +5,6 @@ import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEd
 import { useCvViewStore } from "@/store/cvViewStore";
 import { UiAction } from "@/lib/apiClient";
 import logger from "@/lib/logger";
-import { useChatSessionState } from "./useChatSessionState";
 import { mutate } from "swr";
 import { produce } from "immer";
 import isEqual from "lodash/isEqual";
@@ -20,7 +19,6 @@ import { isRunAlive } from "./useCurriRunStatus";
 export const useUiActionHandler = (sessionId: string | null) => {
   const router = useRouter();
   const { showSnackbar } = useUiStore();
-  const { setActiveAgentId } = useChatSessionState(sessionId);
   const { updateDocument, getDocumentState, initializeDocument, refreshDocument } =
     useDocumentEditingStore();
   const { optimisticallyUpdateCvData } = useCvViewStore();
@@ -154,14 +152,6 @@ export const useUiActionHandler = (sessionId: string | null) => {
           if (uiAction.payload && typeof uiAction.payload.path === "string") {
             router.push(uiAction.payload.path);
             return true;
-          }
-          break;
-        case "SET_AGENT_SELECTOR":
-          if (
-            uiAction.payload &&
-            typeof uiAction.payload.agentId === "string"
-          ) {
-            setActiveAgentId(uiAction.payload.agentId);
           }
           break;
         case "SHOW_SNACKBAR":
@@ -394,7 +384,6 @@ export const useUiActionHandler = (sessionId: string | null) => {
     },
     [
       router,
-      setActiveAgentId,
       showSnackbar,
       getDocumentState,
       refreshDocument,

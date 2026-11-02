@@ -108,13 +108,74 @@ export const getVerbForState = (
   return mapping[verb.toLowerCase()] || verb;
 };
 
+type ToolState = "loading" | "success" | "error" | "default";
+
+/** The label in each state: [loading, success, error, default]. */
+type Forms = [string, string, string, string];
+
+const formFor = (forms: Forms, state: ToolState): string =>
+  forms[{ loading: 0, success: 1, error: 2, default: 3 }[state]];
+
+const READ_FILE_TOOLS = ["ls", "read_file", "glob", "grep"];
+const CHANGE_FILE_TOOLS = ["write_file", "edit_file", "delete"];
+
+const TOOL_FORMS: Record<string, Forms> = {
+  task: ["Working on it...", "Worked on it", "Could not finish that", "Work on it"],
+  analyze_job: ["Analyzing the job...", "Analyzed the job", "Could not analyze the job", "Analyze the job"],
+  get_job: ["Reading the job...", "Read the job", "Could not read the job", "Read the job"],
+};
+
+/** The path a file tool works on (or the pattern it searches), from the call's input. */
+const pathOf = (input: unknown): string => {
+  if (!input || typeof input !== "object") return "";
+  const record = input as Record<string, unknown>;
+  for (const key of ["path", "file_path", "pattern"]) {
+    if (typeof record[key] === "string") return record[key] as string;
+  }
+  return "";
+};
+
+/** A file tool's label in user terms, from where its path points. Never the path itself. */
+const fileToolLabel = (toolName: string, input: unknown, state: ToolState): string | null => {
+  const reads = READ_FILE_TOOLS.includes(toolName);
+  if (!reads && !CHANGE_FILE_TOOLS.includes(toolName)) return null;
+  const path = pathOf(input);
+
+  let forms: Forms;
+  if (path.startsWith("/templates/")) {
+    if (reads && /preview\.png$/i.test(path)) {
+      forms = ["Checking the template preview...", "Checked the template preview", "Could not check the template preview", "Check the template preview"];
+    } else if (reads) {
+      forms = ["Looking at the template...", "Looked at the template", "Could not look at the template", "Look at the template"];
+    } else {
+      forms = ["Editing the template...", "Edited the template", "Could not edit the template", "Edit the template"];
+    }
+  } else if (path.startsWith("/uploads/")) {
+    forms = toolName === "delete"
+      ? ["Removing your file...", "Removed your file", "Could not remove your file", "Remove your file"]
+      : ["Reading your file...", "Read your file", "Could not read your file", "Read your file"];
+  } else if (reads) {
+    forms = ["Looking something up...", "Looked something up", "Could not look that up", "Look something up"];
+  } else {
+    forms = ["Making changes...", "Made changes", "Could not make the changes", "Make changes"];
+  }
+  return formFor(forms, state);
+};
+
 /**
- * Gets the user-friendly label for a tool based on its name and state
+ * Gets the user-friendly label for a tool based on its name and state.
+ * File tools read their call's `input` (a path) to say what they work on.
  */
 export const getToolLabel = (
   toolName: string,
-  state: "loading" | "success" | "error" | "default" = "default"
+  state: ToolState = "default",
+  input?: unknown
 ): string => {
+  const forms = TOOL_FORMS[toolName];
+  if (forms) return formFor(forms, state);
+  const fileLabel = fileToolLabel(toolName, input, state);
+  if (fileLabel) return fileLabel;
+
   // Parse the tool name
   const { verb, sections, objectType } = parseToolName(toolName);
 

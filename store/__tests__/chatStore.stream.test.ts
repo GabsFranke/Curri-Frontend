@@ -2,7 +2,7 @@ import { STREAM_SUPERSEDED, useChatStore } from "../chatStore";
 
 beforeEach(() => {
   useChatStore.setState({ sessions: {} });
-  useChatStore.getState().createNewSession("s1", "auto", "fast");
+  useChatStore.getState().createNewSession("s1", "fast");
 });
 
 describe("chatStore streams", () => {

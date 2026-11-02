@@ -49,7 +49,7 @@ const renderManager = (historyOpen = true) =>
 const open = (states: Record<string, StreamingAgentState>, focused: string) => {
   useChatSessionStore.setState({ activeSessionIds: Object.keys(states), focusedSessionId: focused, initialMessageForSession: {} });
   for (const [id, streamState] of Object.entries(states)) {
-    useChatStore.getState().createNewSession(id, "auto", "fast");
+    useChatStore.getState().createNewSession(id, "fast");
     useChatStore.getState().updateSessionState(id, { streamState });
   }
 };

@@ -12,7 +12,7 @@ describe("chatStore - UI Action Queue", () => {
     const { enqueueUiAction, getSessionState } = useChatStore.getState();
 
     // Create session first
-    useChatStore.getState().createNewSession(sessionId, "supervisor", "fast");
+    useChatStore.getState().createNewSession(sessionId, "fast");
 
     const action1: UiAction = {
       id: "action-1",
@@ -55,7 +55,7 @@ describe("chatStore - UI Action Queue", () => {
       useChatStore.getState();
 
     // Create session first
-    useChatStore.getState().createNewSession(sessionId, "supervisor", "fast");
+    useChatStore.getState().createNewSession(sessionId, "fast");
 
     const action1: UiAction = {
       id: "action-1",
@@ -96,7 +96,7 @@ describe("chatStore - UI Action Queue", () => {
     const { enqueueUiAction, getSessionState } = useChatStore.getState();
 
     // Create session first
-    useChatStore.getState().createNewSession(sessionId, "supervisor", "fast");
+    useChatStore.getState().createNewSession(sessionId, "fast");
 
     const action1: UiAction = {
       id: "action-1",
@@ -120,7 +120,7 @@ describe("chatStore - UI Action Queue", () => {
       useChatStore.getState();
 
     // Create session first
-    useChatStore.getState().createNewSession(sessionId, "supervisor", "fast");
+    useChatStore.getState().createNewSession(sessionId, "fast");
 
     const action1: UiAction = {
       id: "action-1",

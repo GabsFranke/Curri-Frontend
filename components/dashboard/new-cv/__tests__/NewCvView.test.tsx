@@ -27,6 +27,7 @@ import type {
 } from "@/types/jobs.types";
 import NewCvView from "../NewCvView";
 import { useCvSuggestionStore } from "@/store/cvSuggestionStore";
+import { useChatContextStore } from "@/store/chatContextStore";
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
@@ -59,18 +60,12 @@ jest.mock("@/hooks/useActiveModel", () => ({
 
 const mockSetChatDrawerOpen = jest.fn();
 const mockCreateSession = jest.fn(() => ({ sessionId: "tailor-session" }));
-const mockAddJobToContext = jest.fn().mockReturnValue(true);
 jest.mock("@/store/uiStore", () => ({
   useUiStore: (selector: (state: unknown) => unknown) => selector({ setChatDrawerOpen: mockSetChatDrawerOpen }),
 }));
 jest.mock("@/store/chatSessionStore", () => ({
   useChatSessionStore: (selector: (state: unknown) => unknown) =>
     selector({ createSessionWithInitialAction: mockCreateSession }),
-}));
-jest.mock("@/store/chatContextStore", () => ({
-  ...jest.requireActual("@/store/chatContextStore"),
-  useChatContextStore: (selector: (state: unknown) => unknown) =>
-    selector({ addJobToContext: mockAddJobToContext, addToContext: jest.fn() }),
 }));
 jest.mock("@/store/userSettingsStore", () => ({
   useUserSettingsStore: () => ({ modelGroup: "quality", fastModelId: "model-f", qualityModelId: "model-q" }),
@@ -234,6 +229,7 @@ const choose = (select: HTMLElement, option: string) => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  useChatContextStore.getState().reset();
   mockTemplates = NO_PREVIEWS;
   mockGetSearchStatus.mockResolvedValue(makeStatus(12));
   mockGetActiveMatchRun.mockResolvedValue({ run: null, runs: [] });
@@ -736,18 +732,29 @@ describe("NewCvView: tailor", () => {
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/cv-1"));
     expect(mockTailorPosting).toHaveBeenCalledWith(POSTING, { templateId: "tpl-1" });
     expect(mockShowSnackbar).toHaveBeenCalledWith("CV ready", "success");
-    expect(mockAddJobToContext).toHaveBeenCalledWith({
-      jobTitle: "Junior Frontend Engineer",
-      companyName: "Bloom Health",
-      jobDescription: DESCRIPTION,
-      jobPostUrl: "https://jobs.example.com/1",
-    });
     expect(mockCreateSession).toHaveBeenCalledWith(
       expect.objectContaining({
-        target_agent_id: "application_coordinator",
         user_message: FIRST_MESSAGE,
         provider: "anthropic",
-        context: expect.objectContaining({ cvId: "cv-1", jobTitle: "Junior Frontend Engineer" }),
+        context: {
+          items: [
+            {
+              type: "cv",
+              cvId: "cv-1",
+              cvName: "Junior Frontend Engineer at Bloom Health",
+              label: "Junior Frontend Engineer at Bloom Health",
+            },
+            {
+              type: "job",
+              postingId: POSTING,
+              jobTitle: "Junior Frontend Engineer",
+              companyName: "Bloom Health",
+              jobDescription: DESCRIPTION,
+              jobPostUrl: "https://jobs.example.com/1",
+              label: "Junior Frontend Engineer",
+            },
+          ],
+        },
       })
     );
     expect(mockSetChatDrawerOpen).toHaveBeenCalledWith(true);
@@ -755,17 +762,43 @@ describe("NewCvView: tailor", () => {
     expect(useCvSuggestionStore.getState().writing["cv-1"]).toBe("tailor-session");
   });
 
-  it("says the chat is full when the cap refuses the job, and still starts the AI with the job in its context", async () => {
+  it("leaves no Job chip in the chat context, since the run carries the job itself", async () => {
     mockTailorPosting.mockResolvedValue(tailored);
-    mockAddJobToContext.mockReturnValueOnce(false);
     await renderScoredJob();
 
     fireEvent.click(tailorButton());
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/cv-1"));
-    expect(mockShowSnackbar).toHaveBeenCalledWith("The chat holds up to 20 items. Remove one to add another.", "warning");
+    expect(useChatContextStore.getState().items).toEqual([]);
+    expect(mockShowSnackbar).not.toHaveBeenCalledWith(expect.stringContaining("The chat holds up to"), "warning");
+  });
+
+  it("leaves out the job fields the posting has none of", async () => {
+    mockTailorPosting.mockResolvedValue({
+      ...tailored,
+      job: { jobTitle: "", companyName: "Bloom Health", jobDescription: DESCRIPTION, jobPostUrl: "" },
+    });
+    await renderScoredJob();
+
+    fireEvent.click(tailorButton());
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard/my-cvs/cv-1"));
+    expect(mockCreateSession).toHaveBeenCalledTimes(1);
     expect(mockCreateSession).toHaveBeenCalledWith(
-      expect.objectContaining({ context: expect.objectContaining({ cvId: "cv-1", jobTitle: "Junior Frontend Engineer" }) })
+      expect.objectContaining({
+        context: {
+          items: [
+            expect.objectContaining({ type: "cv" }),
+            {
+              type: "job",
+              postingId: POSTING,
+              companyName: "Bloom Health",
+              jobDescription: DESCRIPTION,
+              label: "Bloom Health",
+            },
+          ],
+        },
+      })
     );
   });
 
@@ -927,7 +960,7 @@ describe("NewCvView: tailor", () => {
       expect(mockShowSnackbar).toHaveBeenCalledWith("Opening your tailored CV", "info");
       expect(mockShowSnackbar).not.toHaveBeenCalledWith("CV ready", "success");
       expect(mockCreateSession).not.toHaveBeenCalled();
-      expect(mockAddJobToContext).not.toHaveBeenCalled();
+      expect(useChatContextStore.getState().items).toEqual([]);
     });
 
     it("starts the AI on it when the user wrote instructions", async () => {
@@ -941,7 +974,7 @@ describe("NewCvView: tailor", () => {
       expect(mockCreateSession).toHaveBeenCalledWith(
         expect.objectContaining({
           user_message: `${FIRST_MESSAGE}\n\nMy instructions: dont add projects`,
-          context: expect.objectContaining({ cvId: "cv-existing" }),
+          context: { items: expect.arrayContaining([expect.objectContaining({ type: "cv", cvId: "cv-existing" })]) },
         })
       );
       expect(mockSetChatDrawerOpen).toHaveBeenCalledWith(true);

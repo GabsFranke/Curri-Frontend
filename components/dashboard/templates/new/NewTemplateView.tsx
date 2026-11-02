@@ -133,7 +133,6 @@ export default function NewTemplateView() {
     void revalidateTemplateLists();
 
     const payload: Omit<InvokeAgentPayload, "session_id"> = {
-      target_agent_id: "design_coordinator",
       user_message: templateDesignMessage({
         styles: styleIds.flatMap((styleId) => styles.find((style) => style.id === styleId)?.name ?? []),
         instructions,

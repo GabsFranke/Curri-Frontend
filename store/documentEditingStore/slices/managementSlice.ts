@@ -43,6 +43,7 @@ export const createManagementSlice: SliceCreator<ManagementSlice> = (
       error: null,
       conflict: false,
       serverUpdatedAt: toServerUpdatedAt(docData.updated_at),
+      refreshRevision: 0,
       styleRevision: 0,
       contentRevision: 0,
       history: {
@@ -75,6 +76,7 @@ export const createManagementSlice: SliceCreator<ManagementSlice> = (
         docState.error = null;
         docState.conflict = false;
         docState.serverUpdatedAt = toServerUpdatedAt(freshData.updated_at);
+        docState.refreshRevision += 1;
         // Bump revisions to force re-render
         docState.styleRevision += 1;
         docState.contentRevision += 1;

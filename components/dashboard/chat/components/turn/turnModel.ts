@@ -1,6 +1,6 @@
 import { ChatMessage } from "../../types/chat.types";
 import { groupMessages } from "@/lib/chat/messageProcessing";
-import { isSpecialistMessageTool } from "@/lib/chat/constants";
+import { isLegacyOrchestrationTool } from "@/lib/chat/constants";
 import { getLeafTasks } from "@/lib/chat/taskUtils";
 import type { ToolState } from "@/lib/chat/toolStateManager";
 import type { TodoItem } from "@/hooks/useTodoState";
@@ -32,7 +32,7 @@ export interface Turn {
   parts: TurnPart[];
   /** What the user's message carried, from the message itself or the turn's context event. */
   sentContext: ChatContextItem[];
-  /** What Curri's specialists gathered during the turn. */
+  /** What the turn's messages gathered, from their `context_metadata`. */
   contextGroups: ContextGroup[];
   /** The run's cost in cents: `credits_used` is the run's running total, so the turn's highest value. */
   creditsUsed: number | null;
@@ -67,10 +67,10 @@ const isToolCallMessage = (message: ChatMessage) =>
 const isToolResultMessage = (message: ChatMessage) =>
   message.metadata?.type === "tool_result" || message.role === "TOOL_RESULT";
 
-/** A message between Curri's specialists: kept out of the turn, shown as gathered context. */
-export function isSpecialistToolMessage(message: ChatMessage): boolean {
+/** A routing step or specialist message from a chat saved before the single agent: kept out of the turn. */
+function isLegacyOrchestrationMessage(message: ChatMessage): boolean {
   const name = toolName(message);
-  return (message.role === "TOOL_CALL" || message.role === "TOOL_RESULT") && !!name && isSpecialistMessageTool(name);
+  return (message.role === "TOOL_CALL" || message.role === "TOOL_RESULT") && !!name && isLegacyOrchestrationTool(name);
 }
 
 const toolCallId = (message: ChatMessage) => String(message.metadata?.tool_call_id || message.id);
@@ -182,11 +182,10 @@ export function describeContextItems(items: ChatContextItem[]): string {
   return items.map((item) => `${CONTEXT_TYPE_LABELS[item.type]}: ${item.label}`).join(", ");
 }
 
-/** The context groups of a turn's specialist messages, by category, as the status bar built them. */
+/** The context groups of a turn's messages that carry `context_metadata`, by category. */
 function contextGroupsOf(messages: ChatMessage[]): ContextGroup[] {
   const groups = new Map<string, ContextGroup>();
   for (const message of messages) {
-    if (!isSpecialistToolMessage(message)) continue;
     const meta = message.metadata?.context_metadata as ContextMetadata | undefined;
     if (!meta?.category || !meta.agent) continue;
     const group = groups.get(meta.category) ?? { category: meta.category, agent: meta.agent, items: [], expanded: false };
@@ -230,8 +229,8 @@ function segments(messages: ChatMessage[]): ChatMessage[][] {
 
 /**
  * The turns of a conversation. Tool calls pair with their results by
- * `tool_call_id` across all messages; `route_to` steps and the specialists'
- * messages stay out of the parts.
+ * `tool_call_id` across all messages; the legacy routing and specialist rows
+ * of old chats stay out of the parts.
  */
 export interface BuildTurnsOptions {
   /** Curri still works on the last turn: its calls without a result are running, not stopped. */
@@ -245,7 +244,7 @@ export function buildTurns(
   getToolState: (id: string) => ToolState | undefined = () => undefined,
   { lastTurnRunning = true, stoppedTurns = [] }: BuildTurnsOptions = {}
 ): Turn[] {
-  const visible = messages.filter((message) => !isSpecialistToolMessage(message));
+  const visible = messages.filter((message) => !isLegacyOrchestrationMessage(message));
   const resultsById = new Map<string, ChatMessage>();
   for (const message of visible) {
     if (isToolResultMessage(message) && message.metadata?.tool_call_id != null) {
@@ -262,7 +261,7 @@ export function buildTurns(
     const running = lastTurnRunning && turnIndex === allSegments.length - 1;
     const parts: TurnPart[] = [];
     let contextEvent: unknown = null;
-    const curri = segment.filter((message) => message !== user && !isSpecialistToolMessage(message));
+    const curri = segment.filter((message) => message !== user && !isLegacyOrchestrationMessage(message));
 
     for (const group of groupMessages(curri)) {
       group.messages.forEach((message) => {
@@ -272,14 +271,13 @@ export function buildTurns(
           contextEvent = message.metadata.context;
           if (message.role === "SYSTEM") return;
         }
-        if (toolName(message) === "route_to") return;
 
         if (isToolCallMessage(message)) {
           const id = toolCallId(message);
           const toolResult = resultsById.get(id);
           parts.push({ kind: "tool", key: `tool-${id}-${parts.length}`, toolCall: message, toolResult, state: toolRunState(toolResult, getToolState(id), running) });
         } else if (isToolResultMessage(message)) {
-          // Shown with its call; a result without one (or of a route_to call) shows nothing.
+          // Shown with its call; a result without one shows nothing.
           return;
         } else if (message.role === "AGENT") {
           parts.push({ kind: "text", key, message });

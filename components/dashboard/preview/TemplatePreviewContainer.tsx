@@ -115,11 +115,14 @@ export const TemplatePreviewContainer: React.FC<
     }
   }, [isHandlebarsReady, templateData]);
 
-  useEffect(() => {
-    setIsIframeReady(false);
-  }, [renderedHtml]);
-
   const handleIframeReady = useCallback(() => setIsIframeReady(true), []);
+  // Only a real iframe reload resets readiness. The srcDoc is stable, so an
+  // HTML change must not reset it: no READY message would ever follow.
+  const handleIframeReset = useCallback(() => setIsIframeReady(false), []);
+  const handleIframeLoad = useCallback(() => {
+    // Small delay to ensure iframe is fully ready before sending content
+    setTimeout(() => setIsIframeReady(true), 100);
+  }, []);
   const handleError = useCallback(
     (errorMessage: string) => setRenderError(errorMessage),
     []
@@ -214,6 +217,8 @@ export const TemplatePreviewContainer: React.FC<
       onStyleChange={handleStyleChange}
       onPageCountChange={() => {}} // No page count for templates
       onError={handleError}
+      onIframeReset={handleIframeReset}
+      onIframeLoad={handleIframeLoad}
       onFitZoom={setFitZoom}
     />
   );

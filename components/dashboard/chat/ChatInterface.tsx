@@ -23,7 +23,6 @@ import { useActiveModel } from "@/hooks/useActiveModel";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useChatStore, selectTodos } from "@/store/chatStore";
 import { toInvokeContext, useChatContextStore, type ChatContextItem } from "@/store/chatContextStore";
-import { useUserSettingsStore } from "@/store/userSettingsStore";
 import { useContextWarning } from "@/hooks/useContextWarning";
 import { useContextWarningState } from "@/hooks/useContextWarningState";
 
@@ -187,19 +186,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       const sendsChips = !initialMessage.payload.context;
       const contextToSend = initialMessage.payload.context || toInvokeContext(contextItems);
 
-      // Get selected agent from user settings (for advanced mode)
-      const selectedAgent = useUserSettingsStore.getState().selectedAgent;
-      const advancedMode = useUserSettingsStore.getState().advancedMode;
-
       const fullPayload: InvokeAgentPayload = {
         ...initialMessage.payload,
         session_id: sessionId,
         model_group: model_group,
         provider: activeModel.provider,
         context: contextToSend,
-        // Respect explicit target_agent_id from payload, otherwise use advanced mode selection
-        target_agent_id: initialMessage.payload.target_agent_id || 
-          (advancedMode && selectedAgent !== "auto" ? selectedAgent : "supervisor"),
       };
       streamAgent(fullPayload, initialMessage.file, initialMessage.files);
 
@@ -249,16 +241,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         // Every item added to the chat goes with the message
         const context = toInvokeContext(contextItems);
 
-        // Get selected agent from session state (persisted per session)
-        // This ensures consistent routing throughout the conversation
-        const sessionState = useChatStore.getState().sessions[sessionId];
-        const sessionAgent = sessionState?.activeAgentId || "auto";
-        
-        // Map "auto" to "supervisor" for backend
-        const targetAgentId = sessionAgent === "auto" ? "supervisor" : sessionAgent;
-
         const payload: InvokeAgentPayload = {
-          target_agent_id: targetAgentId,
           session_id: sessionId,
           user_message: messageText,
           model_group: model_group,
@@ -267,8 +250,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         };
         logger.debug("Streaming agent with existing session", {
           payload,
-          sessionAgent,
-          targetAgentId,
           contextItemCount: contextItems.length,
         });
         streamAgent(payload);
@@ -333,13 +314,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       // Every item added to the chat goes with the file
       const context = toInvokeContext(contextItems);
 
-      // Get selected agent from user settings (for advanced mode)
-      const selectedAgent = useUserSettingsStore.getState().selectedAgent;
-      const advancedMode = useUserSettingsStore.getState().advancedMode;
-
       const payload: InvokeAgentPayload = {
-        // Use advanced mode selection for file uploads (no explicit override)
-        target_agent_id: advancedMode && selectedAgent !== "auto" ? selectedAgent : "supervisor",
         session_id: sessionId,
         user_message: messageText || `Importing profile from ${file.name}`,
         model_group: model_group,
@@ -393,8 +368,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     [sessionId]
   );
 
-  // Track current agent status from route_to messages
-  const { mainStatus, subStatus, isWaitingForUser } = useChatStatus(messages, isAgentProcessing);
+  // Track Curri's current status from its tool calls
+  const { mainStatus, subStatus } = useChatStatus(messages, isAgentProcessing);
 
   // Stop: the run is cancelled, and the turn closes with a note saying what that means (kept in this browser).
   const [stoppedTurns, setStoppedTurns] = useState(() => loadStoppedTurns(sessionId));
@@ -455,7 +430,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         todos={currentTodos}
         streamState={streamState}
         status={isAgentProcessing ? subStatus || mainStatus : null}
-        isWaitingForUser={isWaitingForUser}
         notice={streamNotice}
         stoppedTurns={stoppedTurns}
         isVisible={isVisible}
@@ -466,7 +440,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       )}
       <Box sx={{ px: 2, pt: 1.25, pb: "max(14px, env(safe-area-inset-bottom, 0px))" }}>
         <ChatInput
-          sessionId={sessionId || undefined}
           onSendMessage={handleSendMessage}
           onStopSending={() => void handleStop()}
           isSending={isAgentProcessing}

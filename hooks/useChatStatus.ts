@@ -1,20 +1,18 @@
 import { useReducer, useEffect, useRef } from "react";
 import { ChatMessage } from "@/components/dashboard/chat/types/chat.types";
+import { STREAMING_MESSAGE_ID } from "@/components/dashboard/chat/components/turn/turnModel";
 
 const DEFAULT_STATUS = "Processing your request...";
-const WAITING_STATUS = "Waiting for your input...";
+const WORKING_STATUS = "Working on it...";
 
 interface ChatStatus {
   mainStatus: string | null;
   subStatus: string | null;
-  isWaitingForUser: boolean;
 }
 
 interface StatusState {
   mainStatus: string | null;
   subStatus: string | null;
-  waitingReason: string | null;
-  isWaitingForUser: boolean;
   hasSetStatus: boolean;
 }
 
@@ -22,8 +20,6 @@ type StatusAction =
   | { type: "SET_MAIN_STATUS"; payload: string }
   | { type: "SET_SUB_STATUS"; payload: string }
   | { type: "CLEAR_SUB_STATUS" }
-  | { type: "SET_WAITING_FOR_USER"; payload?: string }
-  | { type: "CLEAR_WAITING_STATE" }
   | { type: "RESET_STATUS" }
   | { type: "SET_DEFAULT_STATUS" };
 
@@ -45,27 +41,10 @@ function statusReducer(state: StatusState, action: StatusAction): StatusState {
         ...state,
         subStatus: null,
       };
-    case "SET_WAITING_FOR_USER":
-      return {
-        ...state,
-        mainStatus: WAITING_STATUS,
-        waitingReason: action.payload || null,
-        isWaitingForUser: true,
-        hasSetStatus: true,
-      };
-    case "CLEAR_WAITING_STATE":
-      return {
-        ...state,
-        isWaitingForUser: false,
-        waitingReason: null,
-        mainStatus: DEFAULT_STATUS,
-      };
     case "RESET_STATUS":
       return {
         mainStatus: null,
         subStatus: null,
-        waitingReason: null,
-        isWaitingForUser: false,
         hasSetStatus: false,
       };
     case "SET_DEFAULT_STATUS":
@@ -82,17 +61,14 @@ function statusReducer(state: StatusState, action: StatusAction): StatusState {
 const initialState: StatusState = {
   mainStatus: null,
   subStatus: null,
-  waitingReason: null,
-  isWaitingForUser: false,
   hasSetStatus: false,
 };
 
 /**
- * Tracks the current agent status from route_to messages and tool calls.
+ * Tracks the current status of Curri's run from its tool calls.
  * Returns:
- * - mainStatus: From route_to user_facing_msg (agent activity)
- * - subStatus: From tool call user_facing_msg (current action)
- * - isWaitingForUser: True when agent routes to wait_for_user
+ * - mainStatus: "Working on it..." while a `task` call is open, else the default
+ * - subStatus: From other tool calls' user_facing_msg (current action)
  */
 export function useChatStatus(
   messages: ChatMessage[],
@@ -102,65 +78,17 @@ export function useChatStatus(
   const lastProcessedIndexRef = useRef(0);
 
   useEffect(() => {
-    // On initial load (not processing), scan all messages to detect waiting state
-    if (!isAgentProcessing && lastProcessedIndexRef.current === 0 && messages.length > 0) {
-      // Scan from the end to find the most recent wait_for_user routing
-      for (let i = messages.length - 1; i >= 0; i--) {
-        const msg = messages[i];
-        
-        // Stop if we hit a user message (means conversation continued)
-        if (msg.role === "USER") {
-          break;
-        }
-
-        // Check for wait_for_user routing
-        if (msg.metadata?.tool_name === "route_to") {
-          let isWaitingForUser = false;
-          let waitingReason: string | undefined;
-
-          if (msg.role === "TOOL_CALL" && msg.metadata?.tool_input) {
-            const toolInput = msg.metadata.tool_input as { next?: string };
-            isWaitingForUser = toolInput.next === "wait_for_user";
-          }
-
-          if (msg.role === "TOOL_RESULT" && msg.metadata?.tool_output) {
-            try {
-              const toolOutput = JSON.parse(
-                msg.metadata.tool_output as string
-              ) as { next_agent?: string; user_facing_msg?: string };
-              isWaitingForUser = toolOutput.next_agent === "wait_for_user";
-              if (isWaitingForUser && toolOutput.user_facing_msg) {
-                waitingReason = String(toolOutput.user_facing_msg).trim();
-              }
-            } catch {
-              // Ignore parse errors
-            }
-          }
-
-          if (isWaitingForUser) {
-            dispatch({ type: "SET_WAITING_FOR_USER", payload: waitingReason });
-            break;
-          }
-        }
-      }
-      lastProcessedIndexRef.current = messages.length;
-      return;
-    }
-
     // If agent stopped processing, clear status after a brief delay
-    // BUT keep waiting state if we're waiting for user
     if (!isAgentProcessing) {
       const timer = setTimeout(() => {
-        if (!state.isWaitingForUser) {
-          dispatch({ type: "RESET_STATUS" });
-          lastProcessedIndexRef.current = 0;
-        }
+        dispatch({ type: "RESET_STATUS" });
+        lastProcessedIndexRef.current = 0;
       }, 500);
       return () => clearTimeout(timer);
     }
 
     // If agent just started and we haven't set any status yet, show default
-    if (isAgentProcessing && !state.hasSetStatus) {
+    if (!state.hasSetStatus) {
       dispatch({ type: "SET_DEFAULT_STATUS" });
     }
 
@@ -168,58 +96,19 @@ export function useChatStatus(
     const newMessages = messages.slice(lastProcessedIndexRef.current);
 
     for (const msg of newMessages) {
-      // Main status: route_to with user_facing_msg (agent activity)
-      if (
-        msg.metadata?.tool_name === "route_to" &&
-        msg.metadata?.user_facing_msg
-      ) {
-        const statusMsg = String(msg.metadata.user_facing_msg).trim();
-        if (statusMsg.length > 0) {
-          dispatch({ type: "SET_MAIN_STATUS", payload: statusMsg });
-        }
-      }
+      const isTask = msg.metadata?.tool_name === "task";
 
-      // Detect wait_for_user routing
-      // Check both TOOL_CALL (tool_input.next) and TOOL_RESULT (tool_output.next_agent)
-      if (msg.metadata?.tool_name === "route_to") {
-        let isWaitingForUser = false;
-        let waitingReason: string | undefined;
-
-        // Check TOOL_CALL: tool_input.next === "wait_for_user"
-        if (msg.role === "TOOL_CALL" && msg.metadata?.tool_input) {
-          const toolInput = msg.metadata.tool_input as { next?: string };
-          isWaitingForUser = toolInput.next === "wait_for_user";
-        }
-
-        // Check TOOL_RESULT: parse tool_output JSON and check next_agent
-        if (msg.role === "TOOL_RESULT" && msg.metadata?.tool_output) {
-          try {
-            const toolOutput = JSON.parse(
-              msg.metadata.tool_output as string
-            ) as { next_agent?: string; user_facing_msg?: string };
-            isWaitingForUser = toolOutput.next_agent === "wait_for_user";
-            if (isWaitingForUser && toolOutput.user_facing_msg) {
-              waitingReason = String(toolOutput.user_facing_msg).trim();
-            }
-          } catch {
-            // Ignore parse errors
-          }
-        }
-
-        if (isWaitingForUser) {
-          dispatch({ type: "SET_WAITING_FOR_USER", payload: waitingReason });
-        }
-      }
-
-      // Clear waiting state when user sends a new message
-      if (msg.role === "USER" && state.isWaitingForUser) {
-        dispatch({ type: "CLEAR_WAITING_STATE" });
+      // Main status: a task call is open until its result arrives
+      if (isTask && msg.role === "TOOL_CALL") {
+        dispatch({ type: "SET_MAIN_STATUS", payload: WORKING_STATUS });
+      } else if (isTask && msg.role === "TOOL_RESULT") {
+        dispatch({ type: "SET_MAIN_STATUS", payload: DEFAULT_STATUS });
       }
 
       // Sub-status: other tool calls with user_facing_msg (current action)
       if (
         msg.role === "TOOL_CALL" &&
-        msg.metadata?.tool_name !== "route_to" &&
+        !isTask &&
         msg.metadata?.user_facing_msg
       ) {
         const subStatusMsg = String(msg.metadata.user_facing_msg).trim();
@@ -234,12 +123,17 @@ export function useChatStatus(
       }
     }
 
-    lastProcessedIndexRef.current = messages.length;
-  }, [messages, isAgentProcessing, state.hasSetStatus, state.isWaitingForUser]);
+    // The streaming row (the text Curri is typing) is temporary and always last: it is not
+    // counted as read, so the row that takes its place, or arrives after it, is read next time.
+    // Counting it froze the sub-status for the rest of the run when the streamed text was
+    // never saved (only whitespace, or a call that failed mid-stream).
+    const last = messages[messages.length - 1];
+    lastProcessedIndexRef.current =
+      last?.id === STREAMING_MESSAGE_ID ? messages.length - 1 : messages.length;
+  }, [messages, isAgentProcessing, state.hasSetStatus]);
 
   return {
-    mainStatus: state.isWaitingForUser ? WAITING_STATUS : (isAgentProcessing ? state.mainStatus : null),
-    subStatus: state.isWaitingForUser && state.waitingReason ? state.waitingReason : (isAgentProcessing ? state.subStatus : null),
-    isWaitingForUser: state.isWaitingForUser,
+    mainStatus: isAgentProcessing ? state.mainStatus : null,
+    subStatus: isAgentProcessing ? state.subStatus : null,
   };
 }

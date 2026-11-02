@@ -5141,8 +5141,6 @@ components:
     InvokeAgentDto:
       type: object
       properties:
-        target_agent_id:
-          type: string
         session_id:
           type: string
         user_message:
@@ -5157,7 +5155,6 @@ components:
         context:
           $ref: '#/components/schemas/InvokeAgentContextDto'
       required:
-        - target_agent_id
         - session_id
         - user_message
     SummarizeSessionDto:

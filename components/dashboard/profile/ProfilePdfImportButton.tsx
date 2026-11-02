@@ -58,7 +58,6 @@ const ProfilePdfImportButton: React.FC = () => {
       const message = getImportMessage(file.name, hasExistingProfile);
 
       const payload = {
-        target_agent_id: "profiling_coordinator", // Direct routing to profiling coordinator
         user_message: message,
         model_group: modelGroup,
         provider: activeModel.provider,

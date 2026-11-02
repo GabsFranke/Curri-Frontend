@@ -53,7 +53,7 @@ beforeEach(() => {
   mockCancelTask.mockReset().mockResolvedValue(undefined);
   mockGetTaskStatus.mockReset();
   useChatStore.setState({ sessions: {} });
-  useChatStore.getState().createNewSession("s1", "auto", "fast");
+  useChatStore.getState().createNewSession("s1", "fast");
 });
 
 describe("Stop while connecting", () => {

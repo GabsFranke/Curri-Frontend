@@ -92,6 +92,9 @@ export interface DocumentState<T = CVMetadata | Template> {
    */
   serverUpdatedAt: string | null;
 
+  /** Counts the times the document was replaced from the server (`refreshDocument`); no edit, save or undo moves it. */
+  refreshRevision: number;
+
   // Style change tracking for reactivity in previews
   styleRevision: number;
 

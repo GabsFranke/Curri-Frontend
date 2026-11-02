@@ -18,7 +18,7 @@ export function startNewChat(isSaved: (sessionId: string) => boolean = () => fal
   }
 
   const sessionId = uuidv4();
-  useChatStore.getState().createNewSession(sessionId, "auto", useUserSettingsStore.getState().modelGroup);
+  useChatStore.getState().createNewSession(sessionId, useUserSettingsStore.getState().modelGroup);
   sessions.openSession(sessionId);
   return sessionId;
 }
