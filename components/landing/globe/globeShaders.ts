@@ -1,21 +1,15 @@
 /**
  * The globe's shaders: one pair draws the jobs, a second, smaller pair the
- * fixed land dots. Both place a point with the same GLSL (`PLACEMENT_GLSL`),
- * so the land turns with the globe.
+ * fixed land dots. Both place a point with the same GLSL (`PLACEMENT_GLSL`)
+ * and turn it with the same orientation matrix (`uOrient`), so the land turns
+ * with the globe.
  */
 
-/** Shared by both vertex shaders: the globe's turn and lean, and the test for a point the globe hides. */
+/** Shared by both vertex shaders: the turn about the view axis (the ring's tilt), and the test for a point the globe hides. */
 const PLACEMENT_GLSL = /* glsl */ `
 const float TAU = 6.283185307179586;
 
-// Turns p about the vertical axis (a positive angle turns eastward).
-vec3 globeRotY(vec3 p, float a) {
-  float c = cos(a);
-  float s = sin(a);
-  return vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z);
-}
-
-// Turns p about the view axis (the lean of the globe's axis, the tilt of the ring).
+// Turns p about the view axis (the tilt of the ring).
 vec3 globeRotZ(vec3 p, float a) {
   float c = cos(a);
   float s = sin(a);
@@ -57,8 +51,7 @@ uniform float uGlowDays;
 uniform float uSpan;
 uniform vec3 uCenter;
 uniform float uRadius;
-uniform float uSpin;
-uniform float uTilt;
+uniform mat3 uOrient;
 uniform float uShell;
 uniform float uRingRadius;
 uniform float uRingWidth;
@@ -80,8 +73,8 @@ void main() {
   float u = clamp(position.x / max(uSpan, 0.001) + 0.5, 0.0, 1.0);
   float v = globeHash(aPhase * 12.9898 + aSel * 78.233);
 
-  // The job's country direction, spun about the globe's own axis, then leaned.
-  vec3 surf = globeRotZ(globeRotY(aDir, uTime * uSpin), radians(uTilt));
+  // The job's country direction, turned to the globe's orientation (its spin, its lean and the visitor's drags).
+  vec3 surf = uOrient * aDir;
 
   // Where a ring job goes: around the ring, with a width and a little vertical scatter, in a tilted plane.
   float angle = TAU * u + uTime * uRingSpin;
@@ -158,23 +151,21 @@ void main() {
 `;
 
 /**
- * The land: a faint dot on every land point, placed by the same turn, lean,
+ * The land: a faint dot on every land point, placed by the same orientation,
  * center and radius as the globe's jobs. `position` holds the point's unit
  * direction.
  */
 export const LAND_VERTEX_SHADER = /* glsl */ `
-uniform float uTime;
 uniform float uPx;
 uniform vec3 uCenter;
 uniform float uRadius;
-uniform float uSpin;
-uniform float uTilt;
+uniform mat3 uOrient;
 uniform float uShell;
 uniform float uLandSize;
 varying float vShade;
 ${PLACEMENT_GLSL}
 void main() {
-  vec3 dir = globeRotZ(globeRotY(position, uTime * uSpin), radians(uTilt));
+  vec3 dir = uOrient * position;
   vec3 pos = uCenter + dir * uRadius;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
 

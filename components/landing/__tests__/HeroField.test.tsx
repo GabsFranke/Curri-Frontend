@@ -51,7 +51,7 @@ afterEach(() => {
   HTMLCanvasElement.prototype.getContext = originalGetContext;
 });
 
-type FieldProps = { jobs?: number; countries?: Record<string, number>; placeless?: number };
+type FieldProps = { jobs?: number; countries?: Record<string, number>; placeless?: number; dragArea?: React.RefObject<HTMLElement | null> };
 const POINTER = { current: { x: 0, y: 0 } };
 const field = (props: FieldProps) => (
   <ThemeProvider theme={createAppTheme("dark")}>
@@ -112,6 +112,16 @@ describe("HeroField", () => {
     // A phone gets the whole sphere: every job a point, spread across the field's full width.
     expect(mockCanvasProps?.points.life).toHaveLength(1200);
     expect(Math.max(...Array.from(mockCanvasProps?.points.position ?? [], Math.abs))).toBeGreaterThan(10);
+  });
+
+  it("hands the drag area to the canvas, which turns the globe with it", async () => {
+    withWebGL();
+    const dragArea = { current: document.createElement("section") };
+
+    renderField({ dragArea });
+
+    await waitFor(() => expect(mockCanvasProps).not.toBeNull());
+    expect(mockCanvasProps?.dragArea).toBe(dragArea);
   });
 
   it("rebuilds the points when newer stats bring the counts, without probing WebGL again", async () => {

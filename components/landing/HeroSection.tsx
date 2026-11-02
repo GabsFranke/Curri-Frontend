@@ -33,6 +33,7 @@ export default function HeroSection({ boardStats }: HeroSectionProps) {
   const reduced = usePrefersReducedMotion();
   const pointer = useRef({ x: 0, y: 0 });
   const stageRef = useRef<HTMLDivElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
 
   const handlePointerMove = (event: PointerEvent<HTMLElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -93,10 +94,12 @@ export default function HeroSection({ boardStats }: HeroSectionProps) {
   return (
     <Box
       component="section"
+      ref={sectionRef}
       aria-labelledby="hero-title"
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      sx={{ position: "relative", isolation: "isolate", overflow: "hidden" }}
+      // A sideways swipe turns the globe; a vertical one still scrolls the page.
+      sx={{ position: "relative", isolation: "isolate", overflow: "hidden", touchAction: "pan-y pinch-zoom" }}
     >
       <HeroField
         jobs={stats?.jobs ?? null}
@@ -104,6 +107,7 @@ export default function HeroSection({ boardStats }: HeroSectionProps) {
         countries={stats?.countries}
         placeless={stats?.placeless}
         pointer={pointer}
+        dragArea={sectionRef}
       />
       <PublicContainer>
         <Box

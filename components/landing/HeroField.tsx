@@ -71,6 +71,8 @@ export interface HeroFieldProps {
   placeless?: number;
   /** The pointer over the hero, for the camera's parallax. */
   pointer: RefObject<{ x: number; y: number }>;
+  /** The element whose pointer drags turn the globe (the hero). */
+  dragArea?: RefObject<HTMLElement | null>;
 }
 
 /**
@@ -82,7 +84,7 @@ export interface HeroFieldProps {
  * New stats (the browser's, when the page's were old) rebuild the points and
  * the canvas stays. In development the field lab replaces the canvas, to tune it.
  */
-export default function HeroField({ jobs, ageHistogram, countries, placeless, pointer }: HeroFieldProps) {
+export default function HeroField({ jobs, ageHistogram, countries, placeless, pointer, dragArea }: HeroFieldProps) {
   const still = usePrefersReducedMotion();
   const [field, setField] = useState<{
     Canvas: ComponentType<HeroGlobeCanvasProps>;
@@ -148,11 +150,18 @@ export default function HeroField({ jobs, ageHistogram, countries, placeless, po
             {FieldLab ? (
               <FieldLab
                 Globe={field.Canvas}
-                globeProps={{ points: field.points, weight: field.weight, counts: field.from.counts, pointer, onContextLost: handleContextLost }}
+                globeProps={{ points: field.points, weight: field.weight, counts: field.from.counts, pointer, dragArea, onContextLost: handleContextLost }}
                 ageHistogram={fieldSource(jobs, ageHistogram).ageHistogram}
               />
             ) : (
-              <field.Canvas points={field.points} weight={field.weight} counts={field.from.counts} pointer={pointer} onContextLost={handleContextLost} />
+              <field.Canvas
+                points={field.points}
+                weight={field.weight}
+                counts={field.from.counts}
+                pointer={pointer}
+                dragArea={dragArea}
+                onContextLost={handleContextLost}
+              />
             )}
           </FieldBoundary>
         )

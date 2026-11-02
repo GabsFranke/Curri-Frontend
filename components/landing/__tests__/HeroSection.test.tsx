@@ -70,6 +70,12 @@ describe("HeroSection", () => {
     expect(mockFieldProps).toMatchObject({ jobs: 21509, countries: { US: 20000 }, placeless: 1509 });
   });
 
+  it("gives the field the hero section as the area whose drags turn the globe", () => {
+    const { container } = renderHero(STATS);
+
+    expect(mockFieldProps?.dragArea?.current).toBe(container.querySelector("section"));
+  });
+
   it.each([
     ["without countries (an old page)", STATS],
     ["missing", null],

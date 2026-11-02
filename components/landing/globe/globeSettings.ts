@@ -84,6 +84,23 @@ export const GLOBE_SETTINGS: GlobeSettings = {
 /** The camera's distance from the origin, where the canvas looks (on the globe's plane, z = 0). */
 export const GLOBE_CAMERA_DISTANCE = 11;
 
+/** The globe's disc on a canvas, in CSS px from the canvas's top left corner. */
+export interface GlobeDisc {
+  x: number;
+  y: number;
+  radius: number;
+}
+
+/**
+ * Where the globe's disc is on a canvas `widthPx` by `heightPx` CSS px, with
+ * the same layout choice as `globeFrame`: the phone's under `FIELD_NARROW_WIDTH`,
+ * else the desktop's. Used to tell if a pointer is over the globe.
+ */
+export function globeDisc(widthPx: number, heightPx: number, settings: GlobeSettings): GlobeDisc {
+  const layout = widthPx < FIELD_NARROW_WIDTH ? settings.phone : settings.desktop;
+  return { x: layout.x * widthPx, y: layout.y * heightPx, radius: (layout.size * Math.min(widthPx, heightPx)) / 2 };
+}
+
 export interface GlobeFrame {
   /** The globe's center in world units, on the plane z = 0. */
   center: [number, number, number];

@@ -1,5 +1,5 @@
 import { FIELD_NARROW_WIDTH, fieldFov } from "../../fieldPoints";
-import { GLOBE_CAMERA_DISTANCE, GLOBE_SETTINGS, globeFrame } from "../globeSettings";
+import { GLOBE_CAMERA_DISTANCE, GLOBE_SETTINGS, globeDisc, globeFrame } from "../globeSettings";
 
 /** CSS px per world unit on the globe's plane: the fov holds this the same at every canvas height. */
 function pxPerUnit(heightPx: number): number {
@@ -49,5 +49,29 @@ describe("globeFrame", () => {
     const wide = globeFrame(1800, 660, GLOBE_SETTINGS, GLOBE_CAMERA_DISTANCE);
 
     expect(narrow.radius).toBeCloseTo(wide.radius, 10);
+  });
+});
+
+describe("globeDisc", () => {
+  it("puts the desktop globe at its shares of the canvas, with half its size as the radius", () => {
+    const disc = globeDisc(1440, 660, GLOBE_SETTINGS);
+
+    expect(disc.x).toBeCloseTo(GLOBE_SETTINGS.desktop.x * 1440, 10);
+    expect(disc.y).toBeCloseTo(GLOBE_SETTINGS.desktop.y * 660, 10);
+    expect(disc.radius).toBeCloseTo((GLOBE_SETTINGS.desktop.size * 660) / 2, 10);
+  });
+
+  it("uses the phone layout under the narrow width, sized by the smaller side", () => {
+    const disc = globeDisc(390, 844, GLOBE_SETTINGS);
+
+    expect(disc.x).toBeCloseTo(GLOBE_SETTINGS.phone.x * 390, 10);
+    expect(disc.y).toBeCloseTo(GLOBE_SETTINGS.phone.y * 844, 10);
+    expect(disc.radius).toBeCloseTo((GLOBE_SETTINGS.phone.size * 390) / 2, 10);
+  });
+
+  it("agrees with the frame's radius in px", () => {
+    const [width, height] = [1440, 660];
+
+    expect(globeDisc(width, height, GLOBE_SETTINGS).radius).toBeCloseTo(globeFrame(width, height, GLOBE_SETTINGS, GLOBE_CAMERA_DISTANCE).radius * pxPerUnit(height), 6);
   });
 });

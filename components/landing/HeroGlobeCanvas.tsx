@@ -9,11 +9,23 @@
 
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { BufferAttribute, BufferGeometry, Color, type PerspectiveCamera, ShaderMaterial, Sphere, Vector3 } from "three";
+import {
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  Matrix3,
+  Matrix4,
+  type PerspectiveCamera,
+  Quaternion,
+  ShaderMaterial,
+  Sphere,
+  Vector3,
+} from "three";
 import { decomposeColor, recomposeColor, useTheme } from "@mui/material/styles";
 import { FIELD_VIEW, FIELD_WIDTH, fieldFov, type FieldPoints as FieldPointsData } from "./fieldPoints";
 import { earthLand } from "./globe/earth";
-import { GLOBE_CAMERA_DISTANCE, GLOBE_SETTINGS, globeFrame, type GlobeSettings } from "./globe/globeSettings";
+import { isGlobeDragStart, turnByDrag } from "./globe/globeDrag";
+import { GLOBE_CAMERA_DISTANCE, GLOBE_SETTINGS, globeDisc, globeFrame, type GlobeSettings } from "./globe/globeSettings";
 import { JOB_FRAGMENT_SHADER, JOB_VERTEX_SHADER, LAND_FRAGMENT_SHADER, LAND_VERTEX_SHADER } from "./globe/globeShaders";
 import { placeJobs, type GlobeCounts } from "./globe/placeJobs";
 
@@ -21,6 +33,14 @@ import { placeJobs, type GlobeCounts } from "./globe/placeJobs";
 const FRAME_MS = 1000 / 30;
 /** The seed for where each job sits within its country, so the globe looks the same on every visit. */
 const PLACEMENT_SEED = 20261031;
+
+// Scratch objects for composing the globe's orientation each frame, so the frame allocates nothing.
+const AXIS_Y = new Vector3(0, 1, 0);
+const AXIS_Z = new Vector3(0, 0, 1);
+const spinTurn = new Quaternion();
+const leanTurn = new Quaternion();
+const orientTurn = new Quaternion();
+const orientMatrix = new Matrix4();
 
 /** `from` moved `amount` of the way to `to`, in sRGB (as CSS mixes). */
 function mix(from: string, to: string, amount: number): string {
@@ -86,6 +106,8 @@ export interface HeroGlobeCanvasProps {
   onContextLost: () => void;
   /** The globe's look and place; the tuned `GLOBE_SETTINGS` unless the field lab drives it. */
   settings?: GlobeSettings;
+  /** The element whose pointer drags turn the globe (the hero); without it the globe cannot be dragged. */
+  dragArea?: RefObject<HTMLElement | null>;
 }
 
 function Globe({
@@ -93,14 +115,94 @@ function Globe({
   weight,
   counts,
   pointer,
+  dragArea,
   settings,
   colors,
-}: Pick<HeroGlobeCanvasProps, "points" | "weight" | "counts" | "pointer"> & { settings: GlobeSettings; colors: FieldColors }) {
+}: Pick<HeroGlobeCanvasProps, "points" | "weight" | "counts" | "pointer" | "dragArea"> & { settings: GlobeSettings; colors: FieldColors }) {
   const camera = useThree((state) => state.camera);
+  const gl = useThree((state) => state.gl);
   const dpr = useThree((state) => state.viewport.dpr);
   const invalidate = useThree((state) => state.invalidate);
   const height = useThree((state) => state.size.height);
   const parallax = useRef({ x: 0, y: 0 });
+  // The visitor's drags in world space, and how far the globe has turned about its own axis.
+  const dragTurn = useRef(new Quaternion());
+  const spinAngle = useRef(0);
+  // The pointer held on the globe, and the drag not yet turned into a rotation by `useFrame`.
+  const drag = useRef({ active: false, pointerId: -1, x: 0, y: 0, dx: 0, dy: 0 });
+  const latestSettings = useRef(settings);
+  // The globe's orientation, shared by both materials: its spin, its lean and the visitor's drags.
+  const orient = useMemo(() => new Matrix3(), []);
+
+  useEffect(() => {
+    latestSettings.current = settings;
+  }, [settings]);
+
+  // A press on the globe's disc, in the hero but not on a link or a button, holds the globe; moving the pointer turns it.
+  useEffect(() => {
+    const area = dragArea?.current;
+    if (!area) return;
+    const canvas = gl.domElement;
+    const state = drag.current;
+    const overDisc = (event: PointerEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      const disc = globeDisc(rect.width, rect.height, latestSettings.current);
+      return Math.hypot(event.clientX - rect.left - disc.x, event.clientY - rect.top - disc.y) <= disc.radius;
+    };
+    const handleDown = (event: PointerEvent) => {
+      if (event.button !== 0 || state.active || !isGlobeDragStart(event.target) || !overDisc(event)) return;
+      state.active = true;
+      state.pointerId = event.pointerId;
+      state.x = event.clientX;
+      state.y = event.clientY;
+      area.setPointerCapture(event.pointerId);
+      area.style.cursor = "grabbing";
+      invalidate();
+    };
+    // Stops the browser selecting text or dragging an image along with the globe; the pointer events fire before this.
+    const handleMouseDown = (event: MouseEvent) => {
+      if (state.active) event.preventDefault();
+    };
+    const handleMove = (event: PointerEvent) => {
+      if (!state.active) {
+        area.style.cursor = overDisc(event) ? "grab" : "";
+        return;
+      }
+      if (event.pointerId !== state.pointerId) return;
+      state.dx += event.clientX - state.x;
+      state.dy += event.clientY - state.y;
+      state.x = event.clientX;
+      state.y = event.clientY;
+      invalidate();
+    };
+    const handleEnd = (event: PointerEvent) => {
+      if (!state.active || event.pointerId !== state.pointerId) return;
+      state.active = false;
+      if (area.hasPointerCapture(event.pointerId)) area.releasePointerCapture(event.pointerId);
+      area.style.cursor = overDisc(event) ? "grab" : "";
+    };
+    const handleLeave = () => {
+      if (!state.active) area.style.cursor = "";
+    };
+    area.addEventListener("pointerdown", handleDown);
+    area.addEventListener("mousedown", handleMouseDown);
+    area.addEventListener("pointermove", handleMove);
+    area.addEventListener("pointerup", handleEnd);
+    area.addEventListener("pointercancel", handleEnd);
+    area.addEventListener("lostpointercapture", handleEnd);
+    area.addEventListener("pointerleave", handleLeave);
+    return () => {
+      area.removeEventListener("pointerdown", handleDown);
+      area.removeEventListener("mousedown", handleMouseDown);
+      area.removeEventListener("pointermove", handleMove);
+      area.removeEventListener("pointerup", handleEnd);
+      area.removeEventListener("pointercancel", handleEnd);
+      area.removeEventListener("lostpointercapture", handleEnd);
+      area.removeEventListener("pointerleave", handleLeave);
+      state.active = false;
+      area.style.cursor = "";
+    };
+  }, [dragArea, gl, invalidate]);
 
   // The globe keeps one scale at every canvas height: the fov follows the height (see `FIELD_VIEW`).
   useEffect(() => {
@@ -163,8 +265,7 @@ function Globe({
           uSpan: { value: FIELD_WIDTH },
           uCenter: { value: new Vector3() },
           uRadius: { value: 1 },
-          uSpin: { value: GLOBE_SETTINGS.spin },
-          uTilt: { value: GLOBE_SETTINGS.tilt },
+          uOrient: { value: orient },
           uShell: { value: GLOBE_SETTINGS.shell },
           uRingRadius: { value: GLOBE_SETTINGS.ringRadius },
           uRingWidth: { value: GLOBE_SETTINGS.ringWidth },
@@ -180,18 +281,16 @@ function Globe({
         transparent: true,
         depthWrite: false,
       }),
-    []
+    [orient]
   );
   const landMaterial = useMemo(
     () =>
       new ShaderMaterial({
         uniforms: {
-          uTime: { value: 0 },
           uPx: { value: 1 },
           uCenter: { value: new Vector3() },
           uRadius: { value: 1 },
-          uSpin: { value: GLOBE_SETTINGS.spin },
-          uTilt: { value: GLOBE_SETTINGS.tilt },
+          uOrient: { value: orient },
           uShell: { value: GLOBE_SETTINGS.shell },
           uLandSize: { value: GLOBE_SETTINGS.landSize },
           uLandAlpha: { value: GLOBE_SETTINGS.landAlpha },
@@ -202,7 +301,7 @@ function Globe({
         transparent: true,
         depthWrite: false,
       }),
-    []
+    [orient]
   );
 
   useEffect(() => () => geometry?.dispose(), [geometry]);
@@ -226,7 +325,20 @@ function Globe({
     const jobs = material.uniforms;
     const land = landMaterial.uniforms;
     jobs.uTime.value += step;
-    land.uTime.value = jobs.uTime.value;
+
+    // The globe spins about its own axis, except while the visitor holds it; the time above keeps running either way.
+    const held = drag.current;
+    if (!held.active) spinAngle.current += step * settings.spin;
+    if (held.dx !== 0 || held.dy !== 0) {
+      turnByDrag(dragTurn.current, held.dx, held.dy, globeDisc(state.size.width, state.size.height, settings).radius);
+      held.dx = 0;
+      held.dy = 0;
+    }
+    // The drags, then the lean, then the spin: so the spin stays about the globe's own axis, wherever the drags left it.
+    spinTurn.setFromAxisAngle(AXIS_Y, spinAngle.current);
+    leanTurn.setFromAxisAngle(AXIS_Z, (settings.tilt * Math.PI) / 180);
+    orientTurn.copy(dragTurn.current).multiply(leanTurn).multiply(spinTurn);
+    orient.setFromMatrix4(orientMatrix.makeRotationFromQuaternion(orientTurn));
 
     jobs.uSize.value = settings.dotSize;
     jobs.uAlpha.value = settings.dotAlpha;
@@ -243,10 +355,8 @@ function Globe({
     jobs.uRiseDays.value = settings.riseDays;
     land.uLandSize.value = settings.landSize;
     land.uLandAlpha.value = settings.landAlpha;
-    // The jobs and the land share the globe's turn, lean, shell and place.
+    // The jobs and the land share the globe's orientation (above), shell and place.
     for (const uniforms of [jobs, land]) {
-      uniforms.uSpin.value = settings.spin;
-      uniforms.uTilt.value = settings.tilt;
       uniforms.uShell.value = settings.shell;
     }
     const frame = globeFrame(state.size.width, state.size.height, settings, GLOBE_CAMERA_DISTANCE);
@@ -307,9 +417,10 @@ export function ContextLossWatch({ onLost }: { onLost: () => void }) {
 /**
  * Two draw calls: the land's points and the jobs' points, each over a
  * BufferGeometry and a ShaderMaterial, rendered on demand about 30 times a
- * second, only while it is on screen and the tab is shown.
+ * second, only while it is on screen and the tab is shown. A visitor can drag
+ * the globe to turn it (see `dragArea`).
  */
-export default function HeroGlobeCanvas({ points, weight, counts, pointer, onContextLost, settings = GLOBE_SETTINGS }: HeroGlobeCanvasProps) {
+export default function HeroGlobeCanvas({ points, weight, counts, pointer, dragArea, onContextLost, settings = GLOBE_SETTINGS }: HeroGlobeCanvasProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const running = useFieldRunning(hostRef);
   const colors = useFieldColors();
@@ -324,7 +435,7 @@ export default function HeroGlobeCanvas({ points, weight, counts, pointer, onCon
         camera={{ fov: FIELD_VIEW.fov, near: 0.1, far: 100, position: [0, 0, GLOBE_CAMERA_DISTANCE] }}
         style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
       >
-        <Globe points={points} weight={weight} counts={counts} pointer={pointer} settings={settings} colors={colors} />
+        <Globe points={points} weight={weight} counts={counts} pointer={pointer} dragArea={dragArea} settings={settings} colors={colors} />
         <FrameCap running={running} />
         <ContextLossWatch onLost={onContextLost} />
       </Canvas>
