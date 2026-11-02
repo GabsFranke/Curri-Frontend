@@ -49,6 +49,16 @@ describe("useBoardStats", () => {
     expect(result.current).toBeUndefined();
   });
 
+  it("asks for nothing when it is off", async () => {
+    api.getBoardStats.mockResolvedValue(STATS);
+
+    const { result } = renderHook(() => useBoardStats(false), { wrapper });
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(api.getBoardStats).not.toHaveBeenCalled();
+    expect(result.current).toBeUndefined();
+  });
+
   it("gives nothing when the request fails, and does not ask again by itself", async () => {
     api.getBoardStats.mockRejectedValue(Object.assign(new Error("503"), { statusCode: 503 }));
 

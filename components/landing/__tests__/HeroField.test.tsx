@@ -51,12 +51,14 @@ afterEach(() => {
   HTMLCanvasElement.prototype.getContext = originalGetContext;
 });
 
-const renderField = (props: { countries?: Record<string, number>; placeless?: number } = {}) =>
-  render(
-    <ThemeProvider theme={createAppTheme("dark")}>
-      <HeroField jobs={1200} pointer={{ current: { x: 0, y: 0 } }} {...props} />
-    </ThemeProvider>
-  );
+type FieldProps = { jobs?: number; countries?: Record<string, number>; placeless?: number };
+const POINTER = { current: { x: 0, y: 0 } };
+const field = (props: FieldProps) => (
+  <ThemeProvider theme={createAppTheme("dark")}>
+    <HeroField jobs={1200} pointer={POINTER} {...props} />
+  </ThemeProvider>
+);
+const renderField = (props: FieldProps = {}) => render(field(props));
 
 // In this order: the canvas module, once loaded, stays loaded for the file.
 describe("HeroField", () => {
@@ -110,5 +112,20 @@ describe("HeroField", () => {
     // A phone gets the whole sphere: every job a point, spread across the field's full width.
     expect(mockCanvasProps?.points.life).toHaveLength(1200);
     expect(Math.max(...Array.from(mockCanvasProps?.points.position ?? [], Math.abs))).toBeGreaterThan(10);
+  });
+
+  it("rebuilds the points when newer stats bring the counts, without probing WebGL again", async () => {
+    withWebGL();
+    Object.defineProperty(window, "innerWidth", { value: 1440, configurable: true });
+    const { rerender } = renderField();
+    await waitFor(() => expect(mockCanvasProps).not.toBeNull());
+    expect(mockCanvasProps?.counts).toBeUndefined();
+
+    rerender(field({ jobs: 1500, countries: { US: 700, DE: 300 }, placeless: 500 }));
+
+    // The points and the counts reach the canvas together.
+    await waitFor(() => expect(mockCanvasProps?.points.life).toHaveLength(1500));
+    expect(mockCanvasProps?.counts).toEqual({ countries: { US: 700, DE: 300 }, placeless: 500 });
+    expect(getContext).toHaveBeenCalledTimes(1);
   });
 });

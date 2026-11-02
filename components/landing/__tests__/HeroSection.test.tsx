@@ -2,18 +2,39 @@ import React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
+import type { BoardStats } from "@/types/jobs.types";
+import type { HeroFieldProps } from "../HeroField";
 import HeroSection from "../HeroSection";
 
-jest.mock("../HeroField", () => ({ __esModule: true, default: () => null }));
+let mockFieldProps: HeroFieldProps | null = null;
+jest.mock("../HeroField", () => ({
+  __esModule: true,
+  default: (props: HeroFieldProps) => {
+    mockFieldProps = props;
+    return null;
+  },
+}));
 
-const STATS = {
+let mockBrowserStats: BoardStats | undefined;
+const mockUseBoardStats = jest.fn((enabled?: boolean) => (enabled === false ? undefined : mockBrowserStats));
+jest.mock("@/components/dashboard/views/jobs-for-you/hooks/useBoardStats", () => ({
+  useBoardStats: (enabled?: boolean) => mockUseBoardStats(enabled),
+}));
+
+const STATS: BoardStats = {
   jobs: 21509,
   companies: 1966,
   checkedAt: "2026-10-15T06:30:00.000Z",
   computedAt: "2026-10-15T20:00:00.000Z",
 };
 
-const renderHero = (boardStats: typeof STATS | null) =>
+beforeEach(() => {
+  mockFieldProps = null;
+  mockBrowserStats = undefined;
+  mockUseBoardStats.mockClear();
+});
+
+const renderHero = (boardStats: BoardStats | null) =>
   render(
     <ThemeProvider theme={createAppTheme("dark")}>
       <HeroSection boardStats={boardStats} />
@@ -40,6 +61,26 @@ describe("HeroSection", () => {
     renderHero(null);
 
     expect(screen.getByRole("link", { name: /^Browse open jobs/ })).toHaveAttribute("href", "/jobs");
+  });
+
+  it("gives the globe the page's stats when they carry the countries, and asks the browser for nothing", () => {
+    renderHero({ ...STATS, countries: { US: 20000 }, placeless: 1509 });
+
+    expect(mockUseBoardStats).toHaveBeenLastCalledWith(false);
+    expect(mockFieldProps).toMatchObject({ jobs: 21509, countries: { US: 20000 }, placeless: 1509 });
+  });
+
+  it.each([
+    ["without countries (an old page)", STATS],
+    ["missing", null],
+  ])("uses the browser's stats when the page's are %s", (_label, pageStats) => {
+    mockBrowserStats = { ...STATS, jobs: 30000, countries: { DE: 25000 }, placeless: 5000 };
+
+    renderHero(pageStats);
+
+    expect(mockUseBoardStats).toHaveBeenLastCalledWith(true);
+    expect(mockFieldProps).toMatchObject({ jobs: 30000, countries: { DE: 25000 }, placeless: 5000 });
+    expect(screen.getByRole("link", { name: /Browse 30,000 open jobs/ })).toBeInTheDocument();
   });
 
   it("renders the base CV on the first paint", () => {
