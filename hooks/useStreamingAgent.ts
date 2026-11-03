@@ -180,19 +180,13 @@ export const useStreamingAgent = (sessionId: string | null) => {
               updateSessionState(sid, { liveReasoning: "" });
             }
 
-            // The saved call replaces the one that was shown while it was written. A model call's rows are
-            // sent after it finished streaming, so a call of the same agent still announced without its
-            // input will never get it: it goes too. Other started Curris keep theirs.
-            if (message.role === "TOOL_CALL" || message.role === "AGENT") {
-              const id = message.role === "TOOL_CALL" && message.metadata?.tool_call_id != null ? String(message.metadata.tool_call_id) : null;
-              const agent = message.metadata?.parent_tool_call_id ?? null;
+            // The saved call replaces the one that was shown while it was written.
+            if (message.role === "TOOL_CALL" && message.metadata?.tool_call_id != null) {
+              const id = String(message.metadata.tool_call_id);
               const live = getSessionState(sid).liveCalls;
-              const kept = live.filter(
-                (call) =>
-                  !(id !== null && String(call.metadata?.tool_call_id) === id) &&
-                  !(call.metadata?.input_complete === false && (call.metadata?.parent_tool_call_id ?? null) === agent)
-              );
-              if (kept.length !== live.length) updateSessionState(sid, { liveCalls: kept });
+              if (live.some((call) => String(call.metadata?.tool_call_id) === id)) {
+                updateSessionState(sid, { liveCalls: live.filter((call) => String(call.metadata?.tool_call_id) !== id) });
+              }
             }
 
             // The reply was already streamed as tokens: drop that text so the end does not add it again.

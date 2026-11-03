@@ -601,16 +601,10 @@ function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { 
   });
 
   // Calls Curri is still writing show as running steps after the saved rows, until their saved rows arrive.
-  // A call announced at its start, with no input yet, is no row: its area and kind are not known, so it would show
-  // as its own step and merge into its group once the input completes, and the items would jump. It only sets the activity.
-  let starting: ChatMessage | undefined;
   if (running) {
     const saved = new Set(rows.filter((row) => row.kind === "call").map((row) => toolCallId(row.message)));
-    const unsaved = liveCalls.filter((message) => !saved.has(toolCallId(message)));
-    const latest = unsaved[unsaved.length - 1];
-    if (latest?.metadata?.input_complete === false) starting = latest;
-    for (const message of unsaved) {
-      if (message.metadata?.input_complete === false) continue;
+    for (const message of liveCalls) {
+      if (saved.has(toolCallId(message))) continue;
       rows.push({ index: segment.length + rows.length, kind: "call", message, parent: str(message.metadata?.parent_tool_call_id), live: true });
     }
   }
@@ -760,7 +754,7 @@ function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { 
   const items = buildItems(workRows.filter((row) => !row.live), running);
   const lastRow = rows[rows.length - 1];
   // Reasoning and text of one model call stream together: once the answer streams or its calls are written, the thinking is no longer live.
-  const writing = running && ((lastRow?.kind === "text" && lastRow.message.id === STREAMING_MESSAGE_ID) || lastRow?.live === true || starting !== undefined);
+  const writing = running && ((lastRow?.kind === "text" && lastRow.message.id === STREAMING_MESSAGE_ID) || lastRow?.live === true);
   const livePending = running && liveReasoning.trim() !== "";
   if (livePending) items.push({ type: "thinking", key: "live-thinking", text: liveReasoning, seconds: null, live: !writing });
   buildItems(workRows.filter((row) => row.live), running, items);
@@ -769,8 +763,7 @@ function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { 
   let activity = "Working";
   if (running) {
     const leaves = open.filter((call) => call.name !== "task");
-    if (starting) activity = labelOf(toolNameOf(starting), inputOf(starting), str(starting.metadata?.user_facing_msg), "running");
-    else if ((livePending && !writing) || lastRow?.kind === "thinking") activity = "Thinking";
+    if ((livePending && !writing) || lastRow?.kind === "thinking") activity = "Thinking";
     else if (lastRow?.kind === "text") activity = "Writing";
     else if (lastRow && str(lastRow.message.metadata?.skill)) activity = "Reading the rules";
     else if (leaves.length === 1) activity = labelOf(leaves[0].name, leaves[0].input, leaves[0].own, "running");

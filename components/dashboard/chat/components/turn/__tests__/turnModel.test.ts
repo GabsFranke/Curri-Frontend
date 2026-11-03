@@ -311,106 +311,15 @@ describe("calls being written", () => {
     expect(turn.activity).toBe("Writing the summary section");
   });
 
-  const started = (id: string, name: string) => live(id, name, {}, { input_complete: false });
-  const complete = (id: string, name: string, input: Record<string, unknown>) => live(id, name, input, { input_complete: true });
-
-  it("keeps a call announced at its start out of the items, and says what it does in the activity", () => {
+  it("updates the label when the complete announcement replaces the start-only one", () => {
     const messages = [user("Go")];
 
-    const before = running(messages, [started("b", "write_file")], "Planning the summary");
-    expect(before.items.map((item) => item.type)).toEqual(["thinking"]);
-    expect(before.items[0]).toMatchObject({ key: "live-thinking", live: false });
-    expect(before.steps).toBe(0);
-    expect(before.activity).toBe("Writing the template files");
+    const started = running(messages, [live("b", "write_file")]);
+    expect(stepsOf(started.items)[0]).toMatchObject({ id: "b", state: "running", label: "Writing the template files" });
 
-    const after = running(messages, [complete("b", "write_file", section("summary"))], "Planning the summary");
-    expect(stepsOf(after.items)[0]).toMatchObject({ id: "b", state: "running", label: "Writing the summary section" });
-    expect(after.items[0].key).toBe(before.items[0].key);
-  });
-
-  it("lets a later complete live call decide the activity over an earlier start-only one", () => {
-    const turn = running([user("Go")], [started("a", "write_file"), complete("b", "write_file", section("summary"))]);
-
-    expect(stepsOf(turn.items).map((s) => s.id)).toEqual(["b"]);
-    expect(turn.activity).toBe("Writing the summary section");
-  });
-
-  it("keeps the items steady while three model calls of a template turn stream in", () => {
-    const sections = [
-      ["summary", "experience"],
-      ["skills", "education"],
-      ["projects", "languages"],
-    ];
-    const messages: ChatMessage[] = [user("Build my template")];
-    let liveCalls: ChatMessage[] = [];
-    let liveReasoning = "";
-    const announce = (message: ChatMessage) => {
-      const id = message.metadata?.tool_call_id;
-      liveCalls = liveCalls.some((c) => c.metadata?.tool_call_id === id) ? liveCalls.map((c) => (c.metadata?.tool_call_id === id ? message : c)) : [...liveCalls, message];
-    };
-    const build = () => turnOf(messages, { lastTurnRunning: true, liveCalls, liveReasoning });
-
-    type Replay = { label: string; apply: () => void; check?: (turn: ReturnType<typeof build>, previous: ReturnType<typeof build>) => void };
-    const replay: Replay[] = [];
-    sections.forEach(([first, second], k) => {
-      const ids = [`m${k}a`, `m${k}b`];
-      const paths = [first, second].map((name) => section(name));
-      replay.push({ label: `thinking ${k}`, apply: () => (liveReasoning = `Thought ${k}`) });
-      [first, second].forEach((name, n) => {
-        replay.push({
-          label: `start ${name}`,
-          apply: () => announce(started(ids[n], "write_file")),
-          check: (turn, previous) => {
-            expect(turn.items.length).toBe(previous.items.length);
-            expect(turn.steps).toBe(previous.steps);
-            expect(turn.activity).toBe("Writing the template files");
-          },
-        });
-        replay.push({
-          label: `complete ${name}`,
-          apply: () => announce(complete(ids[n], "write_file", paths[n])),
-          check: (turn) => {
-            const latest = turn.items.filter((item) => item.type === "group" || item.type === "step").at(-1)!;
-            const steps = stepsOf([latest]);
-            expect(steps.map((s) => [s.id, s.state])).toEqual(ids.slice(0, n + 1).map((id) => [id, "running"]));
-            expect(latest.type).toBe(n === 0 ? "step" : "group");
-          },
-        });
-      });
-      [0, 1].forEach((n) => {
-        replay.push({
-          label: `saved ${sections[k][n]}`,
-          apply: () => {
-            messages.push(call(ids[n], "write_file", paths[n], n === 0 ? { reasoning: `Thought ${k}`, reasoning_seconds: 2 } : {}));
-            liveCalls = liveCalls.filter((c) => c.metadata?.tool_call_id !== ids[n]);
-            if (n === 0) liveReasoning = "";
-          },
-        });
-      });
-      [0, 1].forEach((n) => replay.push({ label: `result ${sections[k][n]}`, apply: () => messages.push(result(ids[n], "write_file")) }));
-    });
-
-    const problems: string[] = [];
-    // The live thinking item has one key for every model call, so it is not followed.
-    const windowOf = (items: WorkItem[]) => items.slice(-4).map((item) => item.key).filter((key) => key !== "live-thinking");
-    const left = new Set<string>();
-    let previous = build();
-    let previousWindow = windowOf(previous.items);
-    for (const { label, apply, check } of replay) {
-      apply();
-      const turn = build();
-      if (turn.items.length < previous.items.length) problems.push(`${label}: items went from ${previous.items.length} to ${turn.items.length}`);
-      const current = windowOf(turn.items);
-      const back = current.filter((key) => left.has(key));
-      if (back.length > 0) problems.push(`${label}: ${back.join(", ")} came back into the window`);
-      previousWindow.filter((key) => !current.includes(key)).forEach((key) => left.add(key));
-      check?.(turn, previous);
-      previous = turn;
-      previousWindow = current;
-    }
-
-    expect(problems).toEqual([]);
-    expect(previous.items.length).toBeGreaterThan(4);
+    const complete = running(messages, [live("b", "write_file", section("summary"))]);
+    expect(stepsOf(complete.items)[0]).toMatchObject({ id: "b", state: "running", label: "Writing the summary section" });
+    expect(complete.items[0].key).toBe(started.items[0].key);
   });
 
   it("groups live calls of one kind with each other and with the saved ones", () => {
