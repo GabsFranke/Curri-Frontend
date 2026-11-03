@@ -294,6 +294,62 @@ describe("the tool calls being written", () => {
     expect(liveIds()).toEqual(["c1"]);
   });
 
+  it("drops a call that never got its input when a saved row of the same agent arrives", async () => {
+    await startRun();
+
+    act(() => {
+      latest().send({ event: "tool_call_live", data: callRow("c1", {}, { input_complete: false }) });
+      latest().send({ event: "message", data: agentRow("Hello") });
+    });
+
+    expect(session().liveCalls).toEqual([]);
+
+    act(() => {
+      latest().send({ event: "tool_call_live", data: callRow("c2", {}, { input_complete: false }) });
+      latest().send({ event: "message", data: callRow("c3", { file_path: "/notes.md" }) });
+    });
+
+    expect(session().liveCalls).toEqual([]);
+  });
+
+  it("keeps the unfinished call of a started Curri when Curri's own row arrives, and the reverse", async () => {
+    await startRun();
+
+    act(() => {
+      latest().send({ event: "tool_call_live", data: callRow("s1", {}, { input_complete: false, parent_tool_call_id: "task-1" }) });
+      latest().send({ event: "tool_call_live", data: callRow("c1", {}, { input_complete: false }) });
+      latest().send({ event: "message", data: callRow("c9", { file_path: "/notes.md" }) });
+    });
+
+    expect(liveIds()).toEqual(["s1"]);
+
+    act(() => {
+      latest().send({ event: "tool_call_live", data: callRow("c2", {}, { input_complete: false }) });
+      latest().send({ event: "message", data: callRow("s9", { file_path: "/notes.md" }, { parent_tool_call_id: "task-1" }) });
+    });
+
+    expect(liveIds()).toEqual(["c2"]);
+  });
+
+  it("drops a complete live call only with its own saved row", async () => {
+    await startRun();
+
+    act(() => {
+      latest().send({ event: "tool_call_live", data: callRow("c1", { file_path: "/a.md" }, { input_complete: true }) });
+      latest().send({ event: "tool_call_live", data: callRow("c2", { file_path: "/b.md" }, { input_complete: true }) });
+      latest().send({ event: "message", data: agentRow("Hello") });
+      latest().send({ event: "message", data: callRow("c9", { file_path: "/c.md" }) });
+    });
+
+    expect(liveIds()).toEqual(["c1", "c2"]);
+
+    act(() => {
+      latest().send({ event: "message", data: callRow("c1", { file_path: "/a.md" }) });
+    });
+
+    expect(liveIds()).toEqual(["c2"]);
+  });
+
   it("clears on end", async () => {
     await startRun();
     act(() => {
