@@ -24,6 +24,8 @@ interface ChatMessagesProps {
   streamState?: StreamingAgentState;
   /** The thinking text streaming in for the model call in progress. */
   liveReasoning?: string;
+  /** The tool calls Curri is writing, not saved yet: steps of the running turn. */
+  liveCalls?: ChatMessage[];
   /** What went wrong with the stream, shown at the end of the last turn. */
   notice?: string;
   /** The turns the user stopped (by their user message's number), each closing with the Stopped note. */
@@ -35,6 +37,7 @@ interface ChatMessagesProps {
 }
 
 const NO_STOPPED: number[] = [];
+const NO_LIVE_CALLS: ChatMessage[] = [];
 
 /**
  * The conversation as turns: each user message, then Curri's reply as a work
@@ -47,6 +50,7 @@ const ChatMessages: React.FC<ChatMessagesProps> = ({
   todos = NO_TODOS,
   streamState = "idle",
   liveReasoning = "",
+  liveCalls = NO_LIVE_CALLS,
   notice = "",
   stoppedTurns = NO_STOPPED,
   isVisible = true,
@@ -56,8 +60,8 @@ const ChatMessages: React.FC<ChatMessagesProps> = ({
   const motion = !usePrefersReducedMotion();
 
   const turns = useMemo(
-    () => buildTurns(messages, { lastTurnRunning: isAgentProcessing, stoppedTurns, liveReasoning }),
-    [messages, isAgentProcessing, stoppedTurns, liveReasoning]
+    () => buildTurns(messages, { lastTurnRunning: isAgentProcessing, stoppedTurns, liveReasoning, liveCalls }),
+    [messages, isAgentProcessing, stoppedTurns, liveReasoning, liveCalls]
   );
 
   const anchor = planAnchorIndex(turns, todos);
@@ -116,7 +120,7 @@ const ChatMessages: React.FC<ChatMessagesProps> = ({
   useEffect(() => {
     const frame = requestAnimationFrame(() => scrollToBottom());
     return () => cancelAnimationFrame(frame);
-  }, [messages, isAgentProcessing, todos, liveReasoning, scrollToBottom]);
+  }, [messages, isAgentProcessing, todos, liveReasoning, liveCalls, scrollToBottom]);
 
   return (
     <Box

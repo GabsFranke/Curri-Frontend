@@ -233,3 +233,117 @@ describe("the live thinking text", () => {
     expect(session().liveReasoning).toBe("");
   });
 });
+
+describe("the tool calls being written", () => {
+  const callRow = (id: string, toolInput: Record<string, unknown> = {}, metadata: Record<string, unknown> = {}) => ({
+    id: `row-${id}`,
+    role: "TOOL_CALL",
+    content: "",
+    timestamp: "2026-11-02T10:00:01Z",
+    agent_type: null,
+    metadata: { tool_name: "write_file", tool_call_id: id, tool_input: toolInput, ...metadata },
+  });
+  const liveIds = () => session().liveCalls.map((c) => c.metadata?.tool_call_id);
+
+  it("adds each call by its id, in order of first arrival, and replaces it with the complete announcement", async () => {
+    await startRun();
+
+    act(() => {
+      latest().send({ event: "tool_call_live", data: callRow("c1") });
+      latest().send({ event: "tool_call_live", data: callRow("c2") });
+      latest().send({ event: "tool_call_live", data: callRow("c1", { file_path: "/notes.md" }) });
+    });
+
+    expect(liveIds()).toEqual(["c1", "c2"]);
+    expect(session().liveCalls[0].metadata?.tool_input).toEqual({ file_path: "/notes.md" });
+    expect(session().messages).toHaveLength(0);
+  });
+
+  it("drops a live call when its saved row arrives, and keeps the others", async () => {
+    await startRun();
+
+    act(() => {
+      latest().send({ event: "tool_call_live", data: callRow("c1") });
+      latest().send({ event: "tool_call_live", data: callRow("c2") });
+      latest().send({ event: "message", data: callRow("c1", { file_path: "/notes.md" }) });
+    });
+
+    expect(liveIds()).toEqual(["c2"]);
+    expect(session().messages.map((m) => m.metadata?.tool_call_id)).toEqual(["c1"]);
+  });
+
+  it("ignores a live announcement that comes after the saved row", async () => {
+    await startRun();
+
+    act(() => {
+      latest().send({ event: "message", data: callRow("c1", { file_path: "/notes.md" }) });
+      latest().send({ event: "tool_call_live", data: callRow("c1") });
+    });
+
+    expect(session().liveCalls).toEqual([]);
+  });
+
+  it("keeps the live calls when a row of another call arrives", async () => {
+    await startRun();
+
+    act(() => {
+      latest().send({ event: "tool_call_live", data: callRow("c1") });
+      latest().send({ event: "message", data: agentRow("Hello") });
+    });
+
+    expect(liveIds()).toEqual(["c1"]);
+  });
+
+  it("clears on end", async () => {
+    await startRun();
+    act(() => {
+      latest().send({ event: "tool_call_live", data: callRow("c1") });
+    });
+
+    act(() => {
+      latest().send({ event: "end", data: {} });
+    });
+
+    expect(session().liveCalls).toEqual([]);
+  });
+
+  it("clears on error", async () => {
+    await startRun();
+    act(() => {
+      latest().send({ event: "tool_call_live", data: callRow("c1") });
+    });
+
+    act(() => {
+      latest().send({ event: "error", data: { message: "Boom" } });
+    });
+
+    expect(session().liveCalls).toEqual([]);
+  });
+
+  it("clears on stop", async () => {
+    const hook = await startRun();
+    act(() => {
+      latest().send({ event: "tool_call_live", data: callRow("c1") });
+    });
+    expect(liveIds()).toEqual(["c1"]);
+
+    await act(async () => {
+      await hook.result.current.stopStreaming();
+    });
+
+    expect(session().liveCalls).toEqual([]);
+  });
+
+  it("starts a new run with none", async () => {
+    const hook = await startRun();
+    act(() => {
+      latest().send({ event: "tool_call_live", data: callRow("c1") });
+    });
+
+    await act(async () => {
+      await hook.result.current.streamAgent({ user_message: "Again" } as never);
+    });
+
+    expect(session().liveCalls).toEqual([]);
+  });
+});

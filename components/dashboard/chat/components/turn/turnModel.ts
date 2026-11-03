@@ -513,6 +513,8 @@ interface Row {
   parent?: string;
   text?: string;
   seconds?: number | null;
+  /** A call Curri is still writing: not saved yet. */
+  live?: boolean;
 }
 
 interface OpenCall {
@@ -549,12 +551,14 @@ interface TurnOptions {
   running: boolean;
   /** The thinking text streaming in for the model call in progress. */
   liveReasoning: string;
+  /** The tool calls Curri is writing, not saved yet. */
+  liveCalls: ChatMessage[];
   /** The turn's number among the user's messages (1 for the first), for the Stopped note. */
   stopped: boolean;
   turnIndex: number;
 }
 
-function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { running, liveReasoning, stopped, turnIndex }: TurnOptions): Turn {
+function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { running, liveReasoning, liveCalls, stopped, turnIndex }: TurnOptions): Turn {
   const user = segment[0].role === "USER" ? segment[0] : null;
   const events: TurnEvent[] = [];
   const rows: Row[] = [];
@@ -596,6 +600,15 @@ function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { 
     }
   });
 
+  // Calls Curri is still writing show as running steps after the saved rows, until their saved rows arrive.
+  if (running) {
+    const saved = new Set(rows.filter((row) => row.kind === "call").map((row) => toolCallId(row.message)));
+    for (const message of liveCalls) {
+      if (saved.has(toolCallId(message))) continue;
+      rows.push({ index: segment.length + rows.length, kind: "call", message, parent: str(message.metadata?.parent_tool_call_id), live: true });
+    }
+  }
+
   // Rows of a started Curri go into its lane, unless its task call is not in view.
   const taskIds = new Set(rows.filter((r) => r.kind === "call" && toolNameOf(r.message) === "task").map((r) => toolCallId(r.message)));
   const inLane = (row: Row) => row.parent !== undefined && taskIds.has(row.parent);
@@ -616,6 +629,15 @@ function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { 
 
   const stats = { steps: 0 };
   const open: OpenCall[] = [];
+
+  // A call's item is keyed by its tool call id, so the saved row takes over from the live one without a new element.
+  const keys = new Set<string>();
+  const keyOf = (row: Row): string => {
+    const id = row.kind === "call" ? str(row.message.metadata?.tool_call_id) : undefined;
+    const key = id && !keys.has(`call-${id}`) ? `call-${id}` : `r${row.index}`;
+    keys.add(key);
+    return key;
+  };
 
   const stepOf = (row: Row, result: ChatMessage | undefined, runs: boolean): Step => {
     const call = row.message;
@@ -647,10 +669,9 @@ function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { 
   };
 
   /** The items of one run's rows, with consecutive steps of one kind merged. `runs`: its tool calls may still get a result. */
-  const buildItems = (scope: Row[], runs: boolean): WorkItem[] => {
-    const items: WorkItem[] = [];
+  const buildItems = (scope: Row[], runs: boolean, items: WorkItem[] = []): WorkItem[] => {
     for (const row of scope) {
-      const key = `r${row.index}`;
+      const key = keyOf(row);
       const last = items[items.length - 1];
       if (row.kind === "thinking") {
         items.push({ type: "thinking", key: `think-${row.index}`, text: row.text!, seconds: row.seconds ?? null, live: false });
@@ -730,12 +751,13 @@ function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { 
     return items;
   };
 
-  const items = buildItems(workRows, running);
+  const items = buildItems(workRows.filter((row) => !row.live), running);
   const lastRow = rows[rows.length - 1];
-  // Reasoning and text of one model call stream together: once the answer streams, the thinking is no longer live.
-  const writing = running && lastRow?.kind === "text" && lastRow.message.id === STREAMING_MESSAGE_ID;
+  // Reasoning and text of one model call stream together: once the answer streams or its calls are written, the thinking is no longer live.
+  const writing = running && ((lastRow?.kind === "text" && lastRow.message.id === STREAMING_MESSAGE_ID) || lastRow?.live === true);
   const livePending = running && liveReasoning.trim() !== "";
   if (livePending) items.push({ type: "thinking", key: "live-thinking", text: liveReasoning, seconds: null, live: !writing });
+  buildItems(workRows.filter((row) => row.live), running, items);
 
   // What Curri does now.
   let activity = "Working";
@@ -831,6 +853,8 @@ export interface BuildTurnsOptions {
   stoppedTurns?: number[];
   /** The thinking text streaming in for the model call in progress (the last turn, while it runs). */
   liveReasoning?: string;
+  /** The tool calls Curri is writing, not saved yet: running steps of the last turn, while it runs. */
+  liveCalls?: ChatMessage[];
 }
 
 /**
@@ -840,7 +864,7 @@ export interface BuildTurnsOptions {
  */
 export function buildTurns(
   messages: ChatMessage[],
-  { lastTurnRunning = true, stoppedTurns = [], liveReasoning = "" }: BuildTurnsOptions = {}
+  { lastTurnRunning = true, stoppedTurns = [], liveReasoning = "", liveCalls = [] }: BuildTurnsOptions = {}
 ): Turn[] {
   const results = resultsByCallId(messages);
   const all = segments(messages);
@@ -851,6 +875,7 @@ export function buildTurns(
     return buildTurn(segment, results, {
       running: lastTurnRunning && isLast,
       liveReasoning: isLast ? liveReasoning : "",
+      liveCalls: isLast ? liveCalls : [],
       stopped: segment[0].role === "USER" && stoppedTurns.includes(userCount),
       turnIndex,
     });
@@ -861,7 +886,7 @@ export function buildTurns(
 export function runActivity(messages: ChatMessage[], liveReasoning = ""): string {
   const last = segments(messages).at(-1);
   if (!last) return "Working";
-  return buildTurn(last, resultsByCallId(messages), { running: true, liveReasoning, stopped: false, turnIndex: 0 }).activity;
+  return buildTurn(last, resultsByCallId(messages), { running: true, liveReasoning, liveCalls: [], stopped: false, turnIndex: 0 }).activity;
 }
 
 // ---------------------------------------------------------------- plan
