@@ -59,17 +59,17 @@ const at = (styles: unknown, path: string) =>
 const theme = createAppTheme();
 const NOTE = "Editing ATS Modern. Changes save as you go.";
 
-function renderStyles(styles: StyleVariables) {
+function renderStyles(styles: StyleVariables, refreshKey?: number) {
   const onStylesChange = jest.fn();
   const view = render(
     <ThemeProvider theme={theme}>
-      <DesignTab styles={styles} onStylesChange={onStylesChange} note={NOTE} />
+      <DesignTab styles={styles} refreshKey={refreshKey} onStylesChange={onStylesChange} note={NOTE} />
     </ThemeProvider>
   );
-  const rerender = (next: StyleVariables) =>
+  const rerender = (next: StyleVariables, nextKey = refreshKey) =>
     view.rerender(
       <ThemeProvider theme={theme}>
-        <DesignTab styles={next} onStylesChange={onStylesChange} note={NOTE} />
+        <DesignTab styles={next} refreshKey={nextKey} onStylesChange={onStylesChange} note={NOTE} />
       </ThemeProvider>
     );
   /** The styles of the last change, after the tab's short delay. */
@@ -385,6 +385,42 @@ describe("DesignTab font pairing", () => {
     } as unknown as StyleVariables);
 
     expect(screen.getByRole("combobox", { name: /^Font pairing/ })).toHaveTextContent("Template default");
+  });
+
+  describe("when the template is replaced from the server", () => {
+    const withFonts = (font: string) =>
+      ({
+        ...STYLES,
+        typography: { ...STYLES.typography, font_family: { body: font, headings: font } },
+      }) as unknown as StyleVariables;
+    const pairing = () => screen.getByRole("combobox", { name: /^Font pairing/ });
+
+    it("keeps comparing against the opened fonts when only the styles change", () => {
+      const { rerender } = renderStyles(withFonts("'Lato', sans-serif"), 0);
+      expect(pairing()).toHaveTextContent("Template default");
+
+      rerender(withFonts("Arial, sans-serif"), 0);
+      expect(pairing()).toHaveTextContent("Your own fonts");
+    });
+
+    it("takes the new fonts as the template's own when the refresh key changes", () => {
+      const { rerender } = renderStyles(withFonts("'Lato', sans-serif"), 0);
+
+      rerender(withFonts("Arial, sans-serif"), 1);
+      expect(pairing()).toHaveTextContent("Template default");
+    });
+
+    it("keeps the open groups and the search across a refresh", () => {
+      const { rerender } = renderStyles(STYLES, 0);
+      expect(group("Spacing and layout")).not.toHaveAttribute("open");
+      search("accent");
+      expect(screen.getByRole("searchbox", { name: "Search settings" })).toHaveValue("accent");
+      expect(group("Colors")).toHaveAttribute("open");
+
+      rerender(withFonts("Arial, sans-serif"), 1);
+      expect(screen.getByRole("searchbox", { name: "Search settings" })).toHaveValue("accent");
+      expect(group("Colors")).toHaveAttribute("open");
+    });
   });
 
   it("is left out of a template with no body or heading font", () => {

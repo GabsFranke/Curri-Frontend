@@ -38,9 +38,9 @@ export default function CtaBand({ title, titleId, buttonLabel, href, micro }: Ct
             <Typography
               variant="caption"
               component="span"
-              color="text.secondary"
-              sx={(theme) => ({ fontFamily: theme.tokens.font.mono, fontWeight: 400, lineHeight: 1.5 })}
-            >
+              sx={[{
+                color: "text.secondary"
+              }, (theme) => ({ fontFamily: theme.tokens.font.mono, fontWeight: 400, lineHeight: 1.5 })]}>
               {micro}
             </Typography>
           )}

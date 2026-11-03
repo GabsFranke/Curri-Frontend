@@ -4,7 +4,7 @@ import React, { startTransition, useEffect } from "react";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import { Box, Link } from "@mui/material";
-import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
+import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlined";
 import EmptyState from "@/components/ui/EmptyState";
 import { NARROW, PublicContainer } from "@/components/public";
 import { logError } from "@/lib/logger";

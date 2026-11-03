@@ -34,10 +34,24 @@ function NavLink({ label, post, align }: { label: string; post: BlogPostLink; al
         "&:hover": { borderColor: "primary.main" },
       }}
     >
-      <Typography component="span" variant="caption" color="text.secondary" sx={{ display: "block", mb: 0.5 }}>
+      <Typography
+        component="span"
+        variant="caption"
+        sx={{
+          color: "text.secondary",
+          display: "block",
+          mb: 0.5
+        }}>
         {label}
       </Typography>
-      <Typography component="span" variant="body1" color="text.primary" sx={{ display: "block", fontWeight: 600 }}>
+      <Typography
+        component="span"
+        variant="body1"
+        sx={{
+          color: "text.primary",
+          display: "block",
+          fontWeight: 600
+        }}>
         {post.title}
       </Typography>
     </BlogLink>

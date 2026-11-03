@@ -12,6 +12,12 @@ on:
 
 jobs:
   build_and_test_frontend:
+    # A pull request from develop, main or staging in this repo already
+    # gets a push run on the same commit, so skip the duplicate PR run.
+    if: >-
+      github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name != github.repository ||
+      !contains(fromJSON('["develop","main","staging"]'), github.head_ref)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Frontend Code

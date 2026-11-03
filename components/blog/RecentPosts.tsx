@@ -27,7 +27,7 @@ export default function RecentPosts({ posts }: RecentPostsProps) {
             >
               {post.title}
             </BlogLink>
-            <Typography variant="caption" color="text.secondary" component="time" dateTime={post.publishedAt}>
+            <Typography variant="caption" component="time" dateTime={post.publishedAt} sx={{ color: "text.secondary" }}>
               {formatBlogDate(post.publishedAt)}
             </Typography>
           </Box>

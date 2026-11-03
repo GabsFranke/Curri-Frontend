@@ -320,6 +320,28 @@ describe("History Slice with Inline Edit Integration", () => {
     });
   });
 
+  describe("Refresh revision", () => {
+    const refreshes = () => getCvDocumentState(store, docId)?.refreshRevision;
+    const blue = { colors: { primary: "#1d4ed8" } };
+
+    it("moves on only when the document is replaced from the server", () => {
+      const { refreshDocument, updateDocument, undo, redo, reset } = store.getState();
+      expect(refreshes()).toBe(0);
+
+      refreshDocument(docId, mockDocumentData);
+      expect(refreshes()).toBe(1);
+
+      updateDocument(docId, { style_overrides: blue });
+      undo(docId);
+      redo(docId);
+      reset(docId);
+      expect(refreshes()).toBe(1);
+
+      refreshDocument(docId, mockDocumentData);
+      expect(refreshes()).toBe(2);
+    });
+  });
+
   describe("Document Cleanup", () => {
     it("should cancel editing mode when cleaning up document", () => {
       const { startEdit, cleanupDocument } = store.getState();

@@ -6,6 +6,7 @@ import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import { DisplayTitle, Lede, PublicContainer, START_FREE_HREF } from "@/components/public";
 import { formatCount } from "@/components/jobs/BoardStatsLine";
+import { useBoardStats } from "@/components/dashboard/views/jobs-for-you/hooks/useBoardStats";
 import { MODEL_PRICES, SIGNUP_CREDIT, formatMoney } from "@/lib/pricing";
 import type { BoardStats } from "@/types/jobs.types";
 import ArrowLink from "./ArrowLink";
@@ -17,15 +18,22 @@ import { usePrefersReducedMotion } from "./motion";
 const TILT_MIN_WIDTH = 900;
 
 export interface HeroSectionProps {
-  /** The board's stats: the job count in the link and the field's points; null shows neither. */
+  /** The board's stats: the job count in the link and the field's points. Null, or without countries, has the browser ask for them; until they come the count is left out. */
   boardStats: BoardStats | null;
 }
 
 /** The home page's first band: the pitch and its two calls to action, the 2.5D scene, over the WebGL field. */
 export default function HeroSection({ boardStats }: HeroSectionProps) {
+  // The page's stats can be missing (the backend did not answer in time) or old: a new server
+  // instance first serves the page as it was built. Without the countries the globe draws the
+  // land only, so the browser then asks for the stats itself.
+  const partial = !boardStats?.countries;
+  const live = useBoardStats(partial);
+  const stats = partial && live ? live : boardStats;
   const reduced = usePrefersReducedMotion();
   const pointer = useRef({ x: 0, y: 0 });
   const stageRef = useRef<HTMLDivElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
 
   const handlePointerMove = (event: PointerEvent<HTMLElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -86,17 +94,19 @@ export default function HeroSection({ boardStats }: HeroSectionProps) {
   return (
     <Box
       component="section"
+      ref={sectionRef}
       aria-labelledby="hero-title"
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       sx={{ position: "relative", isolation: "isolate", overflow: "hidden" }}
     >
       <HeroField
-        jobs={boardStats?.jobs ?? null}
-        ageHistogram={boardStats?.ageHistogram}
-        countries={boardStats?.countries}
-        placeless={boardStats?.placeless}
+        jobs={stats?.jobs ?? null}
+        ageHistogram={stats?.ageHistogram}
+        countries={stats?.countries}
+        placeless={stats?.placeless}
         pointer={pointer}
+        dragArea={sectionRef}
       />
       <PublicContainer>
         <Box
@@ -108,9 +118,13 @@ export default function HeroSection({ boardStats }: HeroSectionProps) {
             pt: 8,
             pb: 12,
             [theme.breakpoints.down("md")]: { gridTemplateColumns: "minmax(0, 1fr)", pt: 5, pb: 8, gap: 4.5 },
+            // A sideways swipe turns the globe; a vertical one still scrolls the page. Only where a drag can start:
+            // touch-action also binds a parent's children, so the text (which cannot start one) keeps double-tap zoom.
+            "& > :not([data-globe-nodrag])": { touchAction: "pan-y pinch-zoom" },
           })}
         >
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
+          {/* data-globe-nodrag: a press on the text selects it; it never turns the globe (see globeDrag). */}
+          <Box data-globe-nodrag="" sx={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
             <DisplayTitle level={1} id="hero-title" eyebrow="AI resume builder + free job board">
               A resume tailored to every job you apply{" "}to.
             </DisplayTitle>
@@ -123,21 +137,21 @@ export default function HeroSection({ boardStats }: HeroSectionProps) {
                 Start free with ${SIGNUP_CREDIT} credit
               </Button>
               <ArrowLink href="/jobs">
-                {boardStats ? `Browse ${formatCount(boardStats.jobs)} open jobs` : "Browse open jobs"}
+                {stats ? `Browse ${formatCount(stats.jobs)} open jobs` : "Browse open jobs"}
               </ArrowLink>
             </Box>
             <Typography
               variant="caption"
               component="p"
-              color="text.secondary"
-              sx={(theme) => ({
+              sx={[{
+                color: "text.secondary"
+              }, (theme) => ({
                 m: 0,
                 fontFamily: theme.tokens.font.mono,
                 fontWeight: 400,
                 lineHeight: 1.5,
                 "& b": { color: "text.primary", fontWeight: 500 },
-              })}
-            >
+              })]}>
               CVs from about <b>{formatMoney(MODEL_PRICES.glm.cv)}</b> · Every feature on every account
             </Typography>
           </Box>

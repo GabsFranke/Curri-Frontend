@@ -141,7 +141,7 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
             }}
           >
             <ImageIcon sx={{ fontSize: theme.typography.h1.fontSize, opacity: 0.3 }} />
-            <Typography variant="caption" color="text.disabled">
+            <Typography variant="caption" sx={{ color: "text.disabled" }}>
               {imageError ? "Preview unavailable" : "Generating preview..."}
             </Typography>
           </Box>
@@ -216,16 +216,15 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
           {/* Template Name */}
           <Typography
             variant={size === "small" ? "body2" : "subtitle2"}
-            fontWeight={600}
             sx={{
+              fontWeight: 600,
               overflow: "hidden",
               textOverflow: "ellipsis",
               whiteSpace: "nowrap",
               width: "90%",
               textAlign: "center",
-              ...onPaper,
-            }}
-          >
+              ...onPaper
+            }}>
             {template.name}
           </Typography>
 

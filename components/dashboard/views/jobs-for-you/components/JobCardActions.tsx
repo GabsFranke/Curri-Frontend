@@ -5,7 +5,7 @@ import { Box, Button } from "@mui/material";
 import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
 import BookmarkBorderIcon from "@mui/icons-material/BookmarkBorder";
 import ChatIcon from "@mui/icons-material/Chat";
-import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
+import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlined";
 import InsightsIcon from "@mui/icons-material/Insights";
 import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
 import type { FeedItem } from "@/types/jobs.types";

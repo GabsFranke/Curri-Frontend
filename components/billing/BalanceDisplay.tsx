@@ -183,7 +183,7 @@ const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
           {isLoading ? (
             <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
               <CircularProgress size={20} />
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>
                 Loading balance...
               </Typography>
             </Box>
@@ -215,7 +215,12 @@ const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
               )}
             </Box>
           )}
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              mt: 0.5
+            }}>
             Available credits
           </Typography>
         </Box>
@@ -254,12 +259,13 @@ const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
           <Box sx={{ flex: 1 }}>
             <Typography
               variant="caption"
-              color="text.secondary"
-              display="block"
-            >
+              sx={{
+                color: "text.secondary",
+                display: "block"
+              }}>
               Next credit addition
             </Typography>
-            <Typography variant="body2" fontWeight={600}>
+            <Typography variant="body2" sx={{ fontWeight: 600 }}>
               {nextCreditAmount} on {nextCreditDate}
             </Typography>
           </Box>

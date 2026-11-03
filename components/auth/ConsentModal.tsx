@@ -41,7 +41,6 @@ export default function ConsentModal({ open, onAccept }: ConsentModalProps) {
     // No onClose: the terms need a choice, so there is no Close button and Escape and the backdrop do nothing.
     <JobsDialog
       open={open}
-      disableEscapeKeyDown
       maxWidth="sm"
       fullScreen={false}
       title="Welcome to Curri!"
@@ -91,7 +90,7 @@ export default function ConsentModal({ open, onAccept }: ConsentModalProps) {
         />
       </Box>
 
-      <Typography variant="caption" color="text.secondary">
+      <Typography variant="caption" sx={{ color: "text.secondary" }}>
         By accepting, you acknowledge that your data will be processed by AI providers 
         (OpenAI, Google Gemini, Anthropic Claude) to generate CV content, and stored on Microsoft Azure.
       </Typography>

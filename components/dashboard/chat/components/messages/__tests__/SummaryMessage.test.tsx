@@ -1,6 +1,7 @@
 import React from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { ThemeProvider, createTheme } from "@mui/material/styles";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
 import SummaryMessage from "../SummaryMessage";
 import { ChatMessage } from "../../../types/chat.types";
 
@@ -11,7 +12,7 @@ jest.mock("@/lib/markdown/MarkdownRenderer", () => {
   };
 });
 
-const theme = createTheme();
+const theme = createAppTheme();
 
 const TestWrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <ThemeProvider theme={theme}>{children}</ThemeProvider>
@@ -57,6 +58,9 @@ describe("SummaryMessage", () => {
     expect(screen.getByTestId("markdown-content")).toHaveTextContent(
       mockSummaryMessage.content as string
     );
+    expect(
+      screen.getByTestId("markdown-content").closest('[data-testid="bounded-area"]')
+    ).not.toBeNull();
   });
 
   it("collapses when toggle button is clicked again", async () => {

@@ -79,9 +79,15 @@ function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
       <Typography
         component="ol"
         variant="body2"
-        color="text.secondary"
-        sx={{ display: "flex", m: 0, p: 0, listStyle: "none", whiteSpace: "nowrap", minWidth: 0 }}
-      >
+        sx={{
+          color: "text.secondary",
+          display: "flex",
+          m: 0,
+          p: 0,
+          listStyle: "none",
+          whiteSpace: "nowrap",
+          minWidth: 0
+        }}>
         {crumbs.map((crumb, index) => {
           const last = index === crumbs.length - 1;
           const menu = last && (crumb.cvId || crumb.openCvs);

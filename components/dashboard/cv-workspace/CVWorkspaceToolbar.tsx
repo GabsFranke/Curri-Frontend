@@ -202,17 +202,22 @@ export default function CVWorkspaceToolbar({
       </Tooltip>
       <Typography
         variant="caption"
-        color="text.secondary"
-        sx={(theme) => ({ fontFamily: theme.tokens.font.mono, whiteSpace: "nowrap" })}
-      >
+        sx={[{
+          color: "text.secondary"
+        }, (theme) => ({ fontFamily: theme.tokens.font.mono, whiteSpace: "nowrap" })]}>
         {totalPages} {totalPages === 1 ? "page" : "pages"}
       </Typography>
       <Typography
         role="status"
         variant="caption"
-        color="text.secondary"
-        sx={{ px: 0.75, whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 0.75 }}
-      >
+        sx={{
+          color: "text.secondary",
+          px: 0.75,
+          whiteSpace: "nowrap",
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 0.75
+        }}>
         {writing && saveStatus !== "conflict" ? (
           <>
             <CircularProgress size={11} thickness={5} color="inherit" aria-hidden />

@@ -2376,7 +2376,7 @@ describe("JobsForYouView: inbox", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Build from my profile" }));
     const alert = (await screen.findByText(message)).closest(".MuiAlert-root") as HTMLElement;
     // A toast (filled), not a line on the page.
-    expect(alert).toHaveClass("MuiAlert-filledError");
+    expect(alert).toHaveClass("MuiAlert-filled", "MuiAlert-colorError");
     expect(mockShowSnackbar).not.toHaveBeenCalled();
 
     fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
@@ -2455,7 +2455,7 @@ describe("JobsForYouView: inbox", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Build from my profile" }));
     expect(await screen.findByText("Insufficient balance")).toBeInTheDocument();
-    expect(screen.getByText("Insufficient balance").closest('[role="alert"]')).toHaveClass("MuiAlert-filledWarning");
+    expect(screen.getByText("Insufficient balance").closest('[role="alert"]')).toHaveClass("MuiAlert-filled", "MuiAlert-colorWarning");
     expect(screen.getByText("Required $0.06, available $0.01, short by $0.05.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Add balance" })).toHaveAttribute("href", "/dashboard/billing");
     expect(mockShowSnackbar).not.toHaveBeenCalled();
@@ -3783,7 +3783,7 @@ describe("JobsForYouView: scoring control", () => {
 
     fireEvent.click(toggle);
     const error = await screen.findByText("Could not change auto-score. Please try again.", undefined, { timeout: 3000 });
-    expect(error.closest('[role="alert"]')).toHaveClass("MuiAlert-filledError");
+    expect(error.closest('[role="alert"]')).toHaveClass("MuiAlert-filled", "MuiAlert-colorError");
     expect(search).not.toContainElement(error);
     expect(screen.queryByText(/Internal server error/)).not.toBeInTheDocument();
     // The settings are read again: the toggle shows what is saved.
@@ -3824,7 +3824,7 @@ describe("JobsForYouView: scoring control", () => {
     fireEvent.click(within(menu).getByRole("button", { name: "Done" }));
     await waitFor(() => expect(api.putScoreSettings).toHaveBeenLastCalledWith({ limitCents: 300 }));
     const line = await screen.findByText("Could not save your auto-score settings. Please check them and try again.");
-    expect(line.closest('[role="alert"]')).toHaveClass("MuiAlert-filledError");
+    expect(line.closest('[role="alert"]')).toHaveClass("MuiAlert-filled", "MuiAlert-colorError");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 

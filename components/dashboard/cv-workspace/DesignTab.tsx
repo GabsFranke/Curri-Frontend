@@ -237,7 +237,14 @@ function SectionBlock({ id, title, children }: { id: string; title: string | nul
       }}
     >
       {title && (
-        <Typography id={id} variant="eyebrow" component="h4" color="text.secondary" sx={{ m: 0 }}>
+        <Typography
+          id={id}
+          variant="eyebrow"
+          component="h4"
+          sx={{
+            color: "text.secondary",
+            m: 0
+          }}>
           {title}
         </Typography>
       )}
@@ -263,6 +270,7 @@ interface CvDesignProps {
   /** Saves the CV (after Save as my template switches it to the new template). */
   onSave: () => Promise<void>;
   styles?: never;
+  refreshKey?: never;
   onStylesChange?: never;
   note?: never;
 }
@@ -270,6 +278,8 @@ interface CvDesignProps {
 /** Styling a set of styles directly (a template's own): the variables only. */
 interface StylesDesignProps {
   styles: StyleVariables;
+  /** Changes when the template is replaced by a new version of its own (Curri changed it), not by an edit or a catch-up with the server: the template's own values are then taken again. */
+  refreshKey?: number;
   /** Called with every variable after a change (`options` as for a CV's `onChange`). */
   onStylesChange: (styles: StyleVariables, options?: ChangeOptions) => void;
   /** The line on top: what the changes apply to. */
@@ -300,7 +310,10 @@ export default function DesignTab(props: DesignTabProps) {
   const [confirmReset, setConfirmReset] = useState(false);
   const resetRef = useRef<HTMLButtonElement>(null);
   // A template's styles as the tab opened with them: slider ranges and the heading switch go back to them.
-  const [openedStyles] = useState(props.styles);
+  const [opened, setOpened] = useState({ styles: props.styles, key: props.refreshKey });
+  // Adjusted while rendering, not in an effect, so the tab keeps its open groups and search and renders once.
+  if (opened.key !== props.refreshKey) setOpened({ styles: props.styles, key: props.refreshKey });
+  const openedStyles = opened.styles;
   // The copy Save as my template made before a later step failed, and the template it copies.
   const madeCopy = useRef<{ sourceId: string; copy: Template } | null>(null);
   const { templates = [], error: templatesError, mutate: reloadTemplates } = useTemplates({}, cv !== null);
@@ -621,7 +634,13 @@ export default function DesignTab(props: DesignTabProps) {
 
       {cv && templates.length > 0 && (
         <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-          <Typography variant="eyebrow" component="h3" color="text.secondary" sx={{ m: 0 }}>
+          <Typography
+            variant="eyebrow"
+            component="h3"
+            sx={{
+              color: "text.secondary",
+              m: 0
+            }}>
             Template
           </Typography>
           <Box
@@ -742,7 +761,7 @@ export default function DesignTab(props: DesignTabProps) {
       ))}
 
       {search && shownGroups.length === 0 && (
-        <Typography variant="body2" color="text.secondary" role="status">
+        <Typography variant="body2" role="status" sx={{ color: "text.secondary" }}>
           No setting matches &quot;{query.trim()}&quot;.
         </Typography>
       )}
@@ -780,7 +799,7 @@ export default function DesignTab(props: DesignTabProps) {
                 </>
               }
             >
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>
                 This CV&apos;s fonts, colors and spacing go back to {templateName}&apos;s. Undo brings them back.
               </Typography>
             </InlineConfirm>

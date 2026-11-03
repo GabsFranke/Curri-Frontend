@@ -41,7 +41,13 @@ const listSx = { listStyle: "none", p: 0, m: 0, display: "flex", flexWrap: "wrap
 function SummaryList({ label, items }: { label: string; items: string[] }) {
   return (
     <Box>
-      <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 0.5 }}>
+      <Typography
+        variant="caption"
+        component="p"
+        sx={{
+          color: "text.secondary",
+          mb: 0.5
+        }}>
         {label}
       </Typography>
       <Box component="ul" aria-label={label} sx={listSx}>
@@ -163,7 +169,7 @@ export default function SaveSearchButton({
           slotProps={{ htmlInput: { maxLength: MAX_SAVED_SEARCH_NAME } }}
         />
         <Box>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
             {summary}
           </Typography>
           <Button

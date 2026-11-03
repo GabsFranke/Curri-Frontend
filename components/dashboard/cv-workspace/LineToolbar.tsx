@@ -19,7 +19,7 @@ import { alpha, type Theme } from "@mui/material/styles";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import AddCommentOutlinedIcon from "@mui/icons-material/AddCommentOutlined";
 import AddIcon from "@mui/icons-material/Add";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import DeleteSweepOutlinedIcon from "@mui/icons-material/DeleteSweepOutlined";
 import CheckIcon from "@mui/icons-material/Check";
 import KeyboardReturnIcon from "@mui/icons-material/KeyboardReturn";

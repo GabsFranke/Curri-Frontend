@@ -16,7 +16,7 @@ import {
 import {
   ArchiveOutlined as ArchiveIcon,
   Close as CloseIcon,
-  DeleteOutline as DeleteIcon,
+  DeleteOutlined as DeleteIcon,
   Favorite as FavoriteIcon,
   FavoriteBorder as FavoriteBorderIcon,
   KeyboardArrowDown as KeyboardArrowDownIcon,
@@ -168,7 +168,7 @@ export function BulkDeleteConfirm({ question, note, onDelete, onKeep }: BulkDele
       <Typography id={questionId} variant="body2" component="span" sx={{ fontWeight: 600 }}>
         {question}
       </Typography>
-      <Typography id={noteId} variant="body2" component="span" color="text.secondary">
+      <Typography id={noteId} variant="body2" component="span" sx={{ color: "text.secondary" }}>
         {note}
       </Typography>
       <Box sx={{ display: "flex", gap: 0.5, ml: "auto" }}>

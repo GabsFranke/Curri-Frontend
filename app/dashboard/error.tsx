@@ -4,7 +4,7 @@ import React from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
-import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
+import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlined";
 import EmptyState from "@/components/ui/EmptyState";
 import Page from "@/components/ui/patterns/Page";
 
@@ -23,7 +23,13 @@ export default function DashboardError({
           title="Unable to load the dashboard"
           description={error.message || "An unexpected error occurred"}
         />
-        <Typography variant="body2" color="text.secondary" align="center" sx={{ maxWidth: "26rem" }}>
+        <Typography
+          variant="body2"
+          align="center"
+          sx={{
+            color: "text.secondary",
+            maxWidth: "26rem"
+          }}>
           If you just signed up, your account may not be fully set up yet. Please try logging out and logging back in.
         </Typography>
         <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", justifyContent: "center" }}>

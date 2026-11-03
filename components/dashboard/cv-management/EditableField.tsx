@@ -180,13 +180,11 @@ const EditableField: React.FC<EditableFieldProps> = ({
       >
         <Typography
           variant="caption"
-          color="text.secondary"
-          sx={
-            hideLabel
-              ? visuallyHiddenSx
-              : { mb: 0.5, display: "block", fontWeight: 600 }
-          }
-        >
+          sx={[{
+            color: "text.secondary"
+          }, hideLabel
+            ? visuallyHiddenSx
+            : { mb: 0.5, display: "block", fontWeight: 600 }]}>
           {label}
         </Typography>
         <Box sx={{ display: "flex", alignItems: "flex-start", gap: 0.75 }}>
@@ -268,8 +266,8 @@ const EditableField: React.FC<EditableFieldProps> = ({
     <Typography
       id={valueId}
       variant={variant}
-      color={value ? "text.primary" : "text.disabled"}
       sx={{
+        color: value ? "text.primary" : "text.disabled",
         minWidth: 0,
         whiteSpace: multiline ? "pre-wrap" : "nowrap",
         overflow: multiline ? "auto" : "hidden",
@@ -337,7 +335,12 @@ const EditableField: React.FC<EditableFieldProps> = ({
             }}
           >
             <Box sx={{ display: "flex", gap: 0.5, alignItems: "center" }}>
-              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+              <Typography
+                variant="caption"
+                sx={{
+                  color: "text.secondary",
+                  fontWeight: 600
+                }}>
                 {label}
               </Typography>
               {showLinkIcon && (

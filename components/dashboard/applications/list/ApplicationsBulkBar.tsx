@@ -2,7 +2,7 @@
 
 import React, { useId, useState } from "react";
 import { Divider, ListSubheader, Menu } from "@mui/material";
-import { DeleteOutline as DeleteIcon, DriveFileMoveOutlined as MoveIcon } from "@mui/icons-material";
+import { DeleteOutlined as DeleteIcon, DriveFileMoveOutlined as MoveIcon } from "@mui/icons-material";
 import type { ApplicationStatus } from "../../cv-management/types";
 import { jobsPaperSx } from "@/components/jobs/JobsDialog";
 import {

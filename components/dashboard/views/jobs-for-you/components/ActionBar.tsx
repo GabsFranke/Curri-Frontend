@@ -50,7 +50,7 @@ export default function ActionBar({ total, totalLabel, scoreAction, sx }: Action
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}
     >
-      <Typography variant="body2" color="text.secondary" component="p">
+      <Typography variant="body2" component="p" sx={{ color: "text.secondary" }}>
         <Box component="span" aria-live="polite" sx={{ fontWeight: 500 }}>
           {total === null ? "Loading jobs..." : (totalLabel ?? `${total} ${total === 1 ? "job" : "jobs"}`)}
         </Box>

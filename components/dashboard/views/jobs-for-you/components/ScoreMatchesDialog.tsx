@@ -239,7 +239,7 @@ function EstimateDetails({ estimate, topCount }: { estimate: ScoreEstimate; topC
         )}
       </List>
       {capNote && (
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
           {estimate.free
             ? `Your free scores cover ${jobsLabel(estimate.cap)} of these. Score the rest after.`
             : `Only the first ${jobsLabel(estimate.cap)} are scored per request.`}
@@ -250,7 +250,7 @@ function EstimateDetails({ estimate, topCount }: { estimate: ScoreEstimate; topC
           <>
             <Chip color="success" label="Free" />
             {freeLeft !== undefined && (
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>
                 {`Uses ${estimate.selectedJobs} of your ${freeScoresLabel(freeLeft)}.`}
               </Typography>
             )}
@@ -263,24 +263,24 @@ function EstimateDetails({ estimate, topCount }: { estimate: ScoreEstimate; topC
             <Typography variant="subtitle1" component="p" sx={{ fontWeight: 600 }}>
               {`Estimated cost ${formatEstimatedCost(estimate.estimatedCostCents)}`}
             </Typography>
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>
               {`Available ${formatCredit(estimate.availableCents)}`}
             </Typography>
           </>
         )}
       </Box>
       {!estimate.free && reserved && (
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
           {`${formatCredit(estimate.reservedCents)} of your ${formatCredit(estimate.balanceCents)} balance is set aside for scoring already waiting.`}
         </Typography>
       )}
       {estimate.queueAhead.runs > 0 && (
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
           {`Starts after ${jobsLabel(estimate.queueAhead.jobs)} ahead in the queue.`}
         </Typography>
       )}
       {shortOfBalance && estimate.affordableJobs > 0 && (
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
           {`Your available balance covers ${jobsLabel(estimate.affordableJobs)}.`}
         </Typography>
       )}
@@ -672,12 +672,12 @@ function ScoreMatchesDialogContent({
         />
       </RadioGroup>
       {choice === "top" && topCount === null && (
-        <Typography variant="body2" color="error.main" role="alert">
+        <Typography variant="body2" role="alert" sx={{ color: "error.main" }}>
           {`Choose a number from 1 to ${MAX_TOP_JOBS}.`}
         </Typography>
       )}
       {choice === "top" && choices.preset && (
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
           Uses the filters of your latest search.
         </Typography>
       )}

@@ -15,25 +15,23 @@ jest.mock("@auth0/nextjs-auth0", () => ({
   })),
 }));
 
+let mockActiveModel: unknown;
+
 // Mock useModelConfig hook
 jest.mock("@/hooks/useModelConfig", () => ({
   useModelConfig: jest.fn(() => ({
     models: [],
     isLoading: false,
     error: undefined,
-    getFastModels: () => [],
+    getFastModels: () => [{ id: "gemini-flash-latest", name: "Flash", providerName: "Google" }],
     getQualityModels: () => [],
-    getModelById: () => undefined,
+    getModelById: () => mockActiveModel,
     getProviderForModel: () => undefined,
     getDefaultFastModel: () => undefined,
     getDefaultQualityModel: () => undefined,
     getRecommendedModels: () => [],
   })),
 }));
-
-// The pickers read the agents and models from the API; here they only need to be there.
-jest.mock("../../AgentSelector", () => ({ AgentSelector: () => <button type="button">Agent</button> }));
-jest.mock("../../ModelSelector", () => ({ ModelSelector: () => <button type="button">Model</button> }));
 
 const theme = createAppTheme();
 
@@ -59,6 +57,27 @@ const renderWithTheme = (component: React.ReactElement) => {
 describe("ChatInput", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockActiveModel = undefined;
+  });
+
+  it("keeps Thinking out of the row and in the options menu, only when the active model has it", () => {
+    const onThinkingLevelChange = jest.fn();
+    const { unmount } = renderWithTheme(<ChatInput {...defaultProps} />);
+    expect(screen.queryByRole("button", { name: /Thinking/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Chat options: Fast" }));
+    expect(screen.queryByRole("radiogroup", { name: "Thinking" })).not.toBeInTheDocument();
+    unmount();
+
+    mockActiveModel = { thinking: { levels: ["off", "low", "high"], default: "high" } };
+    renderWithTheme(
+      <ChatInput {...defaultProps} selectedThinkingLevel="low" onThinkingLevelChange={onThinkingLevelChange} />
+    );
+    expect(screen.queryByRole("button", { name: /^Thinking/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Chat options: Fast, thinking Low" }));
+    const options = screen.getByRole("group", { name: "Chat options" });
+    expect(within(options).getByRole("radio", { name: "Low" })).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(within(options).getByRole("radio", { name: "Off" }));
+    expect(onThinkingLevelChange).toHaveBeenCalledWith("off");
   });
 
   it("is one row: the input, the options, attach and Send", () => {
@@ -66,7 +85,7 @@ describe("ChatInput", () => {
 
     const row = screen.getByTestId("composer");
     expect(within(row).getByPlaceholderText("Type your message...")).toBeInTheDocument();
-    expect(within(row).getByRole("button", { name: "Chat options (Fast)" })).toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: "Chat options: Fast" })).toBeInTheDocument();
     expect(within(row).getByRole("button", { name: "Attach image or PDF" })).toBeInTheDocument();
     expect(within(row).getByRole("button", { name: "Send" })).toBeInTheDocument();
   });
@@ -97,28 +116,28 @@ describe("ChatInput", () => {
   it("folds Fast and Quality into the options menu", () => {
     renderWithTheme(<ChatInput {...defaultProps} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Chat options (Fast)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chat options: Fast" }));
     const options = screen.getByRole("group", { name: "Chat options" });
     expect(within(options).getByRole("radio", { name: "Fast" })).toHaveAttribute("aria-checked", "true");
-    expect(within(options).queryByRole("button", { name: "Agent" })).not.toBeInTheDocument();
+    expect(within(options).queryByRole("radiogroup", { name: "Model" })).not.toBeInTheDocument();
     fireEvent.click(within(options).getByRole("radio", { name: "Quality" }));
     expect(defaultProps.onModelGroupChange).toHaveBeenCalledWith("quality");
 
     fireEvent.keyDown(options, { key: "Escape" });
     expect(screen.queryByRole("group", { name: "Chat options" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Chat options (Fast)" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Chat options: Fast" })).toHaveFocus();
   });
 
   it("keeps the options menu in place, not portalled, so the phone sheet's focus trap keeps it", () => {
     renderWithTheme(<ChatInput {...defaultProps} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Chat options (Fast)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chat options: Fast" }));
     expect(screen.getByTestId("composer")).toContainElement(screen.getByRole("group", { name: "Chat options" }));
   });
 
   it("moves the Fast or Quality choice with the arrow keys (one tab stop, on the checked radio)", () => {
     const { rerender } = renderWithTheme(<ChatInput {...defaultProps} />);
-    fireEvent.click(screen.getByRole("button", { name: "Chat options (Fast)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chat options: Fast" }));
     // Mounting syncs the group from the saved settings; only the keys count here.
     defaultProps.onModelGroupChange.mockClear();
     const fast = screen.getByRole("radio", { name: "Fast" });
@@ -142,7 +161,7 @@ describe("ChatInput", () => {
 
   it("leaves the choice alone on arrow keys while Curri works", () => {
     renderWithTheme(<ChatInput {...defaultProps} isSending />);
-    fireEvent.click(screen.getByRole("button", { name: "Chat options (Fast)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chat options: Fast" }));
     defaultProps.onModelGroupChange.mockClear();
 
     fireEvent.keyDown(screen.getByRole("radio", { name: "Fast" }), { key: "ArrowDown" });
@@ -176,14 +195,13 @@ describe("ChatInput", () => {
     expect(screen.queryByText("Drop file here")).not.toBeInTheDocument();
   });
 
-  it("shows the agent and model pickers in the menu in advanced mode only", () => {
+  it("shows the model list in the menu in advanced mode only", () => {
     useUserSettingsStore.setState({ advancedMode: true });
     try {
       renderWithTheme(<ChatInput {...defaultProps} />);
-      fireEvent.click(screen.getByRole("button", { name: "Chat options (Fast)" }));
+      fireEvent.click(screen.getByRole("button", { name: "Chat options: Fast" }));
       const options = screen.getByRole("group", { name: "Chat options" });
-      expect(within(options).getByRole("button", { name: "Agent" })).toBeInTheDocument();
-      expect(within(options).getByRole("button", { name: "Model" })).toBeInTheDocument();
+      expect(within(options).getByRole("radiogroup", { name: "Model" })).toBeInTheDocument();
     } finally {
       useUserSettingsStore.setState({ advancedMode: false });
     }

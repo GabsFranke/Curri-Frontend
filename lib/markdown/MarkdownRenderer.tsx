@@ -42,7 +42,7 @@ export interface MarkdownRendererProps {
  * - Fallback handling for rendering errors
  * - Dynamic theming using MUI theme system
  */
-export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
+const MarkdownRendererBase: React.FC<MarkdownRendererProps> = ({
   content,
   className = '',
   components = {},
@@ -127,5 +127,24 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
     );
   }
 };
+
+const sameStyle = (a: React.CSSProperties = {}, b: React.CSSProperties = {}) => {
+  const keys = Object.keys(a) as (keyof React.CSSProperties)[];
+  return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
+};
+
+/**
+ * Memoized: a streaming chat re-renders every frame, and callers pass a fresh
+ * `style` object each time, so styles compare by value.
+ */
+export const MarkdownRenderer = React.memo(
+  MarkdownRendererBase,
+  (prev, next) =>
+    prev.content === next.content &&
+    prev.className === next.className &&
+    prev.enableGFM === next.enableGFM &&
+    prev.components === next.components &&
+    sameStyle(prev.style, next.style)
+);
 
 export default MarkdownRenderer;

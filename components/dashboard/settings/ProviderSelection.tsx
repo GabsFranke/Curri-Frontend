@@ -114,14 +114,14 @@ const ProviderSelection: React.FC = () => {
         </Typography>
         {model.isRecommended && <Box component="span" sx={labelSx}>Recommended</Box>}
       </Box>
-      <Typography variant="caption" color="text.secondary">
+      <Typography variant="caption" sx={{ color: "text.secondary" }}>
         {model.providerName}
       </Typography>
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" sx={{ color: "text.secondary" }}>
         {model.description}
       </Typography>
       {model.useFor && (
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" sx={{ color: "text.secondary" }}>
           Best for: {model.useFor}
         </Typography>
       )}
@@ -158,7 +158,7 @@ const ProviderSelection: React.FC = () => {
             <FlashOnIcon fontSize="small" sx={{ color: "text.secondary" }} />
             Fast models
           </Typography>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
             Select your preferred model for quick responses
           </Typography>
         </Box>
@@ -172,7 +172,7 @@ const ProviderSelection: React.FC = () => {
             <PsychologyIcon fontSize="small" sx={{ color: "text.secondary" }} />
             Quality models
           </Typography>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
             Select your preferred model for high-quality, thoughtful responses
           </Typography>
         </Box>

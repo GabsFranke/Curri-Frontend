@@ -116,9 +116,9 @@ function ExampleVisual({ example }: { example: FeatureExample }) {
         <Typography
           variant="overline"
           component="p"
-          color="text.secondary"
-          sx={(theme) => ({ fontFamily: theme.tokens.font.mono, lineHeight: 1.4, mb: 1.5 })}
-        >
+          sx={[{
+            color: "text.secondary"
+          }, (theme) => ({ fontFamily: theme.tokens.font.mono, lineHeight: 1.4, mb: 1.5 })]}>
           {example.input.label}
         </Typography>
         <Box component="ul" sx={{ m: 0, p: 0, listStyle: "none", display: "grid", gap: 1 }}>
@@ -257,9 +257,9 @@ export default function FeaturePage({ content, visual, relatedPosts }: FeaturePa
             <Typography
               variant="caption"
               component="p"
-              color="text.secondary"
-              sx={(theme) => ({ fontFamily: theme.tokens.font.mono, fontWeight: 400, lineHeight: 1.5 })}
-            >
+              sx={[{
+                color: "text.secondary"
+              }, (theme) => ({ fontFamily: theme.tokens.font.mono, fontWeight: 400, lineHeight: 1.5 })]}>
               {MICRO}
             </Typography>
           </Box>
@@ -289,7 +289,7 @@ export default function FeaturePage({ content, visual, relatedPosts }: FeaturePa
                   <Typography variant="h6" component="h3">
                     {card.title}
                   </Typography>
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" sx={{ color: "text.secondary" }}>
                     {card.text}
                   </Typography>
                   <ArrowLabel>Read more</ArrowLabel>
@@ -330,7 +330,7 @@ export default function FeaturePage({ content, visual, relatedPosts }: FeaturePa
               <Typography variant="h6" component="h3">
                 {step.title}
               </Typography>
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>
                 {step.text}
               </Typography>
             </Box>
@@ -375,9 +375,13 @@ export default function FeaturePage({ content, visual, relatedPosts }: FeaturePa
                   </Typography>
                   <Typography
                     variant="body2"
-                    color="text.secondary"
-                    sx={{ display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}
-                  >
+                    sx={{
+                      color: "text.secondary",
+                      display: "-webkit-box",
+                      WebkitLineClamp: 3,
+                      WebkitBoxOrient: "vertical",
+                      overflow: "hidden"
+                    }}>
                     {post.excerpt}
                   </Typography>
                   <ArrowLabel>Read the post</ArrowLabel>

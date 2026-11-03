@@ -1,4 +1,8 @@
+import { createElement } from "react";
+import { render, screen } from "@testing-library/react";
+import Button from "@mui/material/Button";
 import type { Theme } from "@mui/material/styles";
+import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme, getDefaultTheme, getThemePalette } from "../theme";
 import { DEFAULT_THEME_VARIANT } from "../themeInitScript";
 import { useUiStore } from "@/store/uiStore";
@@ -17,12 +21,20 @@ describe("default theme", () => {
   });
 });
 
-/** The containedPrimary override of a theme variant, applied to that theme. */
-const containedPrimary = (theme: Theme) => {
-  const override = theme.components?.MuiButton?.styleOverrides?.containedPrimary;
-  if (typeof override !== "function") throw new Error("containedPrimary is not a function override");
-  return override({ theme } as never) as Record<string, unknown>;
+/** The style of the Button root override variant matching the given variant and colour, applied to that theme. */
+const buttonVariantStyle = (theme: Theme, variant: string) => {
+  const override = theme.components?.MuiButton?.styleOverrides?.root;
+  if (typeof override !== "function") throw new Error("MuiButton root is not a function override");
+  const { variants } = override({ theme } as never) as {
+    variants: { props: Record<string, string>; style: Record<string, unknown> }[];
+  };
+  const match = variants.find((v) => v.props.variant === variant && v.props.color === "primary");
+  if (!match) throw new Error(`no ${variant} primary variant on the MuiButton root override`);
+  return match.style;
 };
+
+/** The containedPrimary style of a theme variant, applied to that theme. */
+const containedPrimary = (theme: Theme) => buttonVariantStyle(theme, "contained");
 
 describe("MuiButton containedPrimary", () => {
   it.each(["light", "dark"] as const)("drops the gradient, lift and shadow on a disabled button (%s)", (variant) => {
@@ -142,5 +154,53 @@ describe("MuiOutlinedInput", () => {
     expect(theme.components?.MuiOutlinedInput?.styleOverrides?.root).toEqual({
       borderRadius: `${theme.tokens.radius.sm}px`,
     });
+  });
+});
+
+describe("MuiButton colour variants in the rendered CSS", () => {
+  /** Every CSS rule emotion inserted into the document head that applies to the element's own class. */
+  const cssOf = (element: HTMLElement) => {
+    const classes = element.className.split(/\s+/).filter((name) => name.startsWith("css-"));
+    // Emotion inserts through the CSSOM in some modes and as text nodes in others, so read both.
+    const sheets = Array.from(document.head.querySelectorAll("style")).map((tag) =>
+      tag.textContent || Array.from(tag.sheet?.cssRules ?? []).map((rule) => rule.cssText).join(" ")
+    );
+    return sheets.join(" ").split("}").filter((rule) => classes.some((name) => rule.includes(`.${name}`))).join("}");
+  };
+
+  const renderButtons = (theme: Theme) =>
+    render(
+      createElement(
+        ThemeProvider,
+        { theme },
+        createElement(Button, { variant: "contained" }, "contained primary"),
+        createElement(Button, { variant: "contained", color: "secondary" }, "contained secondary"),
+        createElement(Button, { variant: "outlined" }, "outlined primary"),
+        createElement(Button, { variant: "outlined", color: "secondary" }, "outlined secondary")
+      )
+    );
+
+  it.each(["light", "dark"] as const)("applies the gradient to contained primary only (%s)", (variant) => {
+    const theme = createAppTheme(variant);
+    renderButtons(theme);
+
+    const primary = cssOf(screen.getByRole("button", { name: "contained primary" }));
+    const secondary = cssOf(screen.getByRole("button", { name: "contained secondary" }));
+    const gradient = `linear-gradient(135deg, ${theme.palette.primary.main}`;
+
+    expect(primary.replace(/\s+/g, " ")).toContain(gradient);
+    expect(secondary).not.toContain("linear-gradient");
+  });
+
+  it.each(["light", "dark"] as const)("applies the primary border to outlined primary only (%s)", (variant) => {
+    const theme = createAppTheme(variant);
+    renderButtons(theme);
+
+    const primary = cssOf(screen.getByRole("button", { name: "outlined primary" }));
+    const secondary = cssOf(screen.getByRole("button", { name: "outlined secondary" }));
+    const border = `border-color:${theme.palette.primary.main}`;
+
+    expect(primary.replace(/\s+/g, "")).toContain(border);
+    expect(secondary.replace(/\s+/g, "")).not.toContain(border);
   });
 });

@@ -6,7 +6,7 @@ import Button from "@mui/material/Button";
 import LinearProgress from "@mui/material/LinearProgress";
 import Typography from "@mui/material/Typography";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
-import WorkOutlineIcon from "@mui/icons-material/WorkOutline";
+import WorkOutlineIcon from "@mui/icons-material/WorkOutlined";
 import AddToChatButton from "@/components/ui/AddToChatButton";
 import EmptyState from "@/components/ui/EmptyState";
 import { ErrorAlert } from "@/components/ui/ErrorComponents";
@@ -77,7 +77,13 @@ export default function JobTab({ cv }: JobTabProps) {
         )}
         <Box sx={{ flex: 1, minWidth: 0 }}>
           {company && (
-            <Typography variant="caption" color="text.secondary" component="p" sx={{ fontWeight: item ? 600 : undefined }}>
+            <Typography
+              variant="caption"
+              component="p"
+              sx={{
+                color: "text.secondary",
+                fontWeight: item ? 600 : undefined
+              }}>
               {company}
               {item?.job.location ? ` · ${item.job.location}` : ""}
             </Typography>
@@ -106,7 +112,7 @@ export default function JobTab({ cv }: JobTabProps) {
         <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
           <MatchRing score={match.overall} />
           {match.summary && (
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>
               {match.summary}
             </Typography>
           )}
@@ -116,7 +122,13 @@ export default function JobTab({ cv }: JobTabProps) {
       {requirements.length > 0 && (
         <>
           <Box>
-            <Typography variant="eyebrow" component="h3" color="text.secondary" sx={{ mb: 1 }}>
+            <Typography
+              variant="eyebrow"
+              component="h3"
+              sx={{
+                color: "text.secondary",
+                mb: 1
+              }}>
               Requirements
             </Typography>
             <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gap: 1.125 }}>
@@ -212,7 +224,12 @@ function RequirementRow({ entry, keywords, why }: { entry: RequirementChipEntry;
         )}
       </Typography>
       {why && (
-        <Typography variant="caption" color="text.secondary" sx={{ gridColumn: 2 }}>
+        <Typography
+          variant="caption"
+          sx={{
+            color: "text.secondary",
+            gridColumn: 2
+          }}>
           {why}
         </Typography>
       )}
@@ -225,7 +242,14 @@ function Description({ text }: { text: string }) {
   const [expanded, setExpanded] = useState(false);
   return (
     <Box>
-      <Typography variant="caption" color="text.secondary" component="h3" sx={{ fontWeight: 600, mb: 0.5 }}>
+      <Typography
+        variant="caption"
+        component="h3"
+        sx={{
+          color: "text.secondary",
+          fontWeight: 600,
+          mb: 0.5
+        }}>
         Description
       </Typography>
       <Typography

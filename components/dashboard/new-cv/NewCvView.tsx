@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Alert, Box, Button, CircularProgress, Divider } from "@mui/material";
 import { visuallyHidden } from "@mui/utils";
-import WorkOutlineIcon from "@mui/icons-material/WorkOutline";
+import WorkOutlineIcon from "@mui/icons-material/WorkOutlined";
 import PageHeader from "@/components/ui/PageHeader";
 import EmptyState from "@/components/ui/EmptyState";
 import FlowLayout from "@/components/ui/patterns/FlowLayout";

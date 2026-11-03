@@ -128,7 +128,7 @@ const TutorialReset = () => {
           <Typography variant="body2">
             This will start the interactive dashboard tour that highlights key features and navigation.
           </Typography>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
             The tour will guide you through the main areas of the dashboard.
           </Typography>
         </InlineConfirm>
@@ -167,7 +167,7 @@ const TutorialReset = () => {
               <Typography variant="body2">
                 This will reset your tutorial progress and restart the onboarding experience from the beginning.
               </Typography>
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>
                 Your profile data, CVs, and other settings will not be affected.
               </Typography>
             </>

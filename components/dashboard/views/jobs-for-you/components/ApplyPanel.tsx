@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useSWRConfig } from "swr";
 import { Box, Button, CircularProgress, IconButton, Link, MenuItem, TextField, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
-import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
+import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlined";
 import CloseIcon from "@mui/icons-material/Close";
 import { format } from "date-fns";
 import { createApplication, updateApplication } from "@/lib/api/applications";
@@ -259,7 +259,7 @@ export default function ApplyPanel({
               <Typography id={titleId} variant="subtitle1" component="p" sx={{ fontWeight: 600, lineHeight: 1.4 }}>
                 Did you apply?
               </Typography>
-              <Typography variant="body2" color="text.secondary" noWrap title={job.title}>
+              <Typography variant="body2" noWrap title={job.title} sx={{ color: "text.secondary" }}>
                 {job.title}
               </Typography>
             </Box>
@@ -269,11 +269,11 @@ export default function ApplyPanel({
           </Box>
 
           {isLoading ? (
-            <Typography variant="caption" color="text.secondary" component="p">
+            <Typography variant="caption" component="p" sx={{ color: "text.secondary" }}>
               Loading your CVs...
             </Typography>
           ) : cvsError ? (
-            <Typography variant="caption" color="text.secondary" component="p">
+            <Typography variant="caption" component="p" sx={{ color: "text.secondary" }}>
               Could not load your CVs. You can still mark the job as applied.
             </Typography>
           ) : hasNoCvs ? (
@@ -315,7 +315,7 @@ export default function ApplyPanel({
             </Typography>
           )}
           {tracked && (
-            <Typography variant="caption" color="text.secondary" component="p">
+            <Typography variant="caption" component="p" sx={{ color: "text.secondary" }}>
               The application is tracked in Applications. Retry to mark this job as applied.
             </Typography>
           )}

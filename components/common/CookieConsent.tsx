@@ -124,7 +124,7 @@ export default function CookieConsent() {
         </IconButton>
       </Box>
 
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" sx={{ color: "text.secondary" }}>
         We use cookies to improve your experience on our site. Essential cookies are required for the site to function. 
         Analytics cookies help us understand how you use Curri so we can improve it.
       </Typography>
@@ -141,14 +141,19 @@ export default function CookieConsent() {
           <Typography variant="subtitle2" gutterBottom>
             Essential Cookies (Always Active)
           </Typography>
-          <Typography variant="body2" color="text.secondary" paragraph>
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              marginBottom: "16px"
+            }}>
             Required for authentication, security, and basic site functionality. These cannot be disabled.
           </Typography>
 
           <Typography variant="subtitle2" gutterBottom>
             Analytics Cookies (Optional)
           </Typography>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
             Google Analytics helps us understand how visitors use our site. This data is anonymized and helps us improve Curri.
           </Typography>
         </Box>
@@ -173,7 +178,14 @@ export default function CookieConsent() {
         </Button>
       </Box>
 
-      <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 2, mb: 0 }}>
+      <Typography
+        variant="caption"
+        component="p"
+        sx={{
+          color: "text.secondary",
+          mt: 2,
+          mb: 0
+        }}>
         Read our{' '}
         <Link href="/privacy" target="_blank" rel="noopener" sx={{ color: 'primary.text' }}>
           Privacy Policy

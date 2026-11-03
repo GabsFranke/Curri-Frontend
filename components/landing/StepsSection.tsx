@@ -50,7 +50,7 @@ export default function StepsSection() {
             <Typography variant="subtitle1" component="h3" sx={{ fontWeight: 600, lineHeight: 1.3, letterSpacing: "-0.01em" }}>
               {step.title}
             </Typography>
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>
               {step.text}
             </Typography>
           </Box>

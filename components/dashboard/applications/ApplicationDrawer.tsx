@@ -12,7 +12,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { DeleteOutline as DeleteIcon, FileOpenOutlined as FileOpenIcon } from "@mui/icons-material";
+import { DeleteOutlined as DeleteIcon, FileOpenOutlined as FileOpenIcon } from "@mui/icons-material";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
@@ -212,7 +212,7 @@ function History({ applicationId }: { applicationId: string }) {
           )}
           <Box sx={{ minWidth: 0 }}>
             <Typography variant="body2">{describeEvent(event)}</Typography>
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
               {format(new Date(event.created_at), "MMM d, yyyy, h:mm a")}
             </Typography>
           </Box>
@@ -267,7 +267,12 @@ function AddApplicationForm({
 
   return (
     <Box>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5 }}>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          mb: 2.5
+        }}>
         A job you applied to, and how it is going.
       </Typography>
       <ApplicationForm

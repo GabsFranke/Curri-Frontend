@@ -31,11 +31,6 @@ jest.mock('@/store/cvViewStore', () => ({
     optimisticallyUpdateCvData: jest.fn(),
   })),
 }));
-jest.mock('../useChatSessionState', () => ({
-  useChatSessionState: jest.fn(() => ({
-    setActiveAgentId: jest.fn(),
-  })),
-}));
 jest.mock('next/navigation', () => ({
   useRouter: () => ({
     push: jest.fn(),

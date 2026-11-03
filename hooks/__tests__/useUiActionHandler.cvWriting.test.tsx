@@ -17,9 +17,6 @@ jest.mock("@/store/uiStore");
 jest.mock("@/store/cvViewStore", () => ({
   useCvViewStore: jest.fn(() => ({ optimisticallyUpdateCvData: jest.fn() })),
 }));
-jest.mock("../useChatSessionState", () => ({
-  useChatSessionState: jest.fn(() => ({ setActiveAgentId: jest.fn() })),
-}));
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }));
 
 const SESSION = "session-1";

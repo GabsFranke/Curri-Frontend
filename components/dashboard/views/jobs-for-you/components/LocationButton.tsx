@@ -178,7 +178,7 @@ export default function LocationButton({
             disabled={disabled}
             autoFocus
           />
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
             {LOCATION_HELP}
           </Typography>
           {empty && suggestion && (

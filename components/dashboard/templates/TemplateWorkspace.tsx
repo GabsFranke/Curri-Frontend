@@ -3,7 +3,11 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { mutate } from "swr";
+import cloneDeep from "lodash/cloneDeep";
+import get from "lodash/get";
 import isEqual from "lodash/isEqual";
+import isPlainObject from "lodash/isPlainObject";
+import set from "lodash/set";
 import { useUser } from "@auth0/nextjs-auth0";
 import Box from "@mui/material/Box";
 import Skeleton from "@mui/material/Skeleton";
@@ -51,6 +55,16 @@ const patchCachedTemplate = (templateId: string, changes: Partial<Template>) =>
 const storedStyles = (docId: string) =>
   (useDocumentEditingStore.getState().getDocumentState(docId)?.current as Template | undefined)?.style_variables;
 
+/** The paths of the values `edited` holds that `base` does not: what was changed or added. */
+const changedPaths = (base: unknown, edited: unknown, path: string[] = []): string[][] => {
+  if (isPlainObject(base) && isPlainObject(edited)) {
+    const from = base as Record<string, unknown>;
+    const to = edited as Record<string, unknown>;
+    return Object.keys(to).flatMap((key) => changedPaths(from[key], to[key], [...path, key]));
+  }
+  return isEqual(base, edited) ? [] : [path];
+};
+
 export interface TemplateWorkspaceProps {
   templateId: string;
 }
@@ -82,6 +96,9 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
   // The template as saved (name, owner, details), and the styles being edited in the editing store.
   const { template, error } = useTemplateData(activeId);
   const doc = useDocumentEditingStore(selectDocument(docId)) as Template | null;
+  // Moves when Curri replaces the template, so the Design tab takes its new fonts and ranges as its own.
+  // Not when the workspace catches up with the server (below): the user's saved values are not "the template's own".
+  const baselineRevision = useDocumentEditingStore((state) => state.documents.get(docId)?.baselineRevision ?? 0);
   const styleRevision = useDocumentEditingStore((state) => state.documents.get(docId)?.styleRevision ?? 0);
   const curri = template ? isCurriTemplate(template, userId) : false;
   const nameRef = useRef("Untitled template");
@@ -100,6 +117,12 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
   const queueRef = useRef<Promise<void>>(Promise.resolve());
   const savingRef = useRef(false);
   const copyingRef = useRef(false);
+  /**
+   * The styles as the server last had them for this editor (load, a refresh, our last save) and the latest the
+   * user made. What differs between them is the user's change the server does not have yet.
+   */
+  const serverStylesRef = useRef<StyleVariables | null>(null);
+  const editedStylesRef = useRef<StyleVariables | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -121,6 +144,7 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
     const state = store.getDocumentState(docId);
     if (!state) {
       store.initializeDocument(docId, template as unknown as DocumentData, "template");
+      serverStylesRef.current = editedStylesRef.current = template.style_variables;
     } else if (
       !pendingRef.current &&
       !savingRef.current &&
@@ -128,6 +152,7 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
       !isEqual((state.current as Template).style_variables, template.style_variables)
     ) {
       store.refreshDocument(docId, template as unknown as DocumentData);
+      serverStylesRef.current = editedStylesRef.current = template.style_variables;
     }
   }, [docId, template]);
 
@@ -151,6 +176,7 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
       try {
         if (keepalive) await updateTemplate(id, { style_variables: styles }, { keepalive });
         else await updateTemplate(id, { style_variables: styles });
+        serverStylesRef.current = styles;
       } catch (saveError) {
         // Kept for the next change, Retry or the next flush, unless newer styles replaced them.
         if (!pendingRef.current) pendingRef.current = styles;
@@ -260,9 +286,31 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
   /** The styles changed (a change, undo, redo or reset): save them shortly, or make the copy first. */
   const queueStyles = (styles: StyleVariables) => {
     pendingRef.current = styles;
+    editedStylesRef.current = styles;
     if (targetRef.current) scheduleSave();
     else if (!copyingRef.current && template) void makeCopy(template);
   };
+
+  const queueStylesRef = useRef(queueStyles);
+  queueStylesRef.current = queueStyles;
+
+  // Curri replaced the template (the editing store took the new version): a change of the user's still on its
+  // way (waiting, in a save or in the copy) is put back over it, key by key, and saves with it. Only the keys
+  // the user changed, so Curri's other changes stay; the same key is the user's, the later word.
+  useEffect(() => {
+    const store = useDocumentEditingStore.getState();
+    const fresh = (store.getDocumentState(docId)?.current as Template | undefined)?.style_variables;
+    if (!fresh) return;
+    const server = serverStylesRef.current;
+    const edited = editedStylesRef.current;
+    serverStylesRef.current = editedStylesRef.current = fresh;
+    const paths = server && edited ? changedPaths(server, edited) : [];
+    if (paths.length === 0) return;
+    const merged = cloneDeep(fresh);
+    for (const path of paths) set(merged, path, get(edited, path));
+    store.updateDocument(docId, { style_variables: merged }, { history: false });
+    queueStylesRef.current(merged);
+  }, [docId, baselineRevision]);
 
   const handleStylesChange = (styles: StyleVariables, options?: { history: boolean }) => {
     useDocumentEditingStore.getState().updateDocument(docId, { style_variables: styles }, options);
@@ -367,7 +415,7 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
             {/* Both tabs stay mounted, so open groups and the variable search survive a switch. */}
             <Box sx={{ display: tab === "design" ? "contents" : "none" }}>
               {doc?.style_variables && (
-                <DesignTab styles={doc.style_variables} onStylesChange={handleStylesChange} note={note} />
+                <DesignTab styles={doc.style_variables} refreshKey={baselineRevision} onStylesChange={handleStylesChange} note={note} />
               )}
             </Box>
             <Box sx={{ display: tab === "info" ? "contents" : "none" }}>

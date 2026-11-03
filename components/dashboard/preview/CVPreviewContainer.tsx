@@ -252,10 +252,10 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
           height: "100%",
         }}
       >
-        <Typography variant="h5" color="text.secondary" gutterBottom>
+        <Typography variant="h5" gutterBottom sx={{ color: "text.secondary" }}>
           No CV Selected
         </Typography>
-        <Typography variant="body1" color="text.secondary">
+        <Typography variant="body1" sx={{ color: "text.secondary" }}>
           Select a CV to see a detailed preview.
         </Typography>
       </Box>

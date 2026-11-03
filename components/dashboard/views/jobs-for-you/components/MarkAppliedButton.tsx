@@ -3,7 +3,7 @@
 import React, { useEffect, useRef } from "react";
 import { IconButton, Tooltip } from "@mui/material";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
+import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlined";
 import type { FeedItem } from "@/types/jobs.types";
 
 export interface MarkAppliedButtonProps {

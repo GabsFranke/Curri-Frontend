@@ -159,7 +159,15 @@ function ViewSection({ title, children }: { title: string; children: React.React
   const headingId = useId();
   return (
     <Box role="group" aria-labelledby={headingId}>
-      <Typography id={headingId} variant="caption" component="div" color="text.secondary" sx={{ fontWeight: 600, mb: 0.75 }}>
+      <Typography
+        id={headingId}
+        variant="caption"
+        component="div"
+        sx={{
+          color: "text.secondary",
+          fontWeight: 600,
+          mb: 0.75
+        }}>
         {title}
       </Typography>
       <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>{children}</Box>
@@ -333,7 +341,7 @@ const CVGalleryToolbar: React.FC<CVGalleryToolbarProps> = ({ gallery, availableT
                 <ToggleChip key={tag} label={tag} selected={filters.tags.includes(tag)} onClick={() => toggleTag(tag)} />
               ))
             ) : (
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>
                 No tags yet. Select CVs and use Tags to add some.
               </Typography>
             )}

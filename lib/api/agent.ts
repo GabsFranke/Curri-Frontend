@@ -1,9 +1,8 @@
 import { axiosInstance } from "./client";
-import { AgentMetadata } from "@/types/agent.types";
+import type { ThinkingLevel } from "@/types/modelConfig";
 
 export type UiActionType =
   | "REDIRECT"
-  | "SET_AGENT_SELECTOR"
   | "SHOW_SNACKBAR"
   | "UPDATE_STATE"
   | "UPDATE_PROFILE_ITEM"
@@ -46,7 +45,6 @@ export interface ApiSessionSummary {
   titlePreview: string;
   lastActivity: string;
   messageCount?: number;
-  lastAgentId?: string | null;
   activeContext?: ActiveContext;
   activeContextUpdatedAt?: string;
 }
@@ -91,11 +89,12 @@ export interface InvokeAgentContextItem extends Record<string, unknown> {
 }
 
 export interface InvokeAgentPayload {
-  target_agent_id?: string; // Agent to invoke (supervisor for normal mode, specific agent ID for advanced mode)
   session_id?: string;
   user_message?: string;
   model_group?: "fast" | "quality";
   provider?: string;
+  /** How hard the model thinks; absent means the model's default. */
+  thinking_level?: ThinkingLevel;
   context?: InvokeAgentPayloadContext;
   setActiveAgent?: boolean;
 }
@@ -244,15 +243,5 @@ export const getTaskStatus = async (
   const response = await axiosInstance.get<TaskStatusInfo>(
     `/api/v1/agent/tasks/${taskId}/status`
   );
-  return response.data;
-};
-
-/**
- * Get all available agents for poweruser mode
- */
-export const getAvailableAgents = async (): Promise<{
-  agents: AgentMetadata[];
-}> => {
-  const response = await axiosInstance.get("/api/v1/agent/tasks/agents");
   return response.data;
 };

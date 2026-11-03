@@ -243,7 +243,13 @@ export default function SalaryAmountInput({
 
       {suggestions.length > 0 && shownCurrency && (
         <Box>
-          <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 0.75 }}>
+          <Typography
+            variant="caption"
+            component="p"
+            sx={{
+              color: "text.secondary",
+              mb: 0.75
+            }}>
             {`Suggestions ${perLabel}`}
           </Typography>
           <Box role="group" aria-label={`Suggested amounts ${perLabel}`} sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
@@ -264,7 +270,7 @@ export default function SalaryAmountInput({
         </Box>
       )}
       {optionsError !== undefined && (
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" sx={{ color: "text.secondary" }}>
           {getJobsErrorMessage(optionsError, "Could not load the currencies and suggested amounts.")}
         </Typography>
       )}

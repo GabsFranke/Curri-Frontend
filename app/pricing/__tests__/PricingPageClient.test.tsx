@@ -251,7 +251,7 @@ describe("PricingPageClient", () => {
     expect(within(card("Monthly")).getByText("$10.00")).toBeInTheDocument();
     expect(within(card("Monthly")).getByText("$11.00 in credits each month, cancel any time")).toBeInTheDocument();
     expect(within(card("One-time")).getByText("From $10.00")).toBeInTheDocument();
-    expect(within(card("One-time")).getByRole("button", { name: "Buy credits" })).toBeEnabled();
+    expect(within(card("One-time")).getByRole("link", { name: "Buy credits" })).toBeEnabled();
   });
 
   it("sends visitors to log in, coming back to the plan they picked", () => {
@@ -262,19 +262,22 @@ describe("PricingPageClient", () => {
       "/auth/login?screen_hint=signup&returnTo=/dashboard"
     );
 
-    fireEvent.click(within(card("Monthly")).getByRole("button", { name: "Subscribe" }));
-    expect(mockPush).toHaveBeenLastCalledWith(
+    // Plain links: the Auth0 /auth routes need a full page load, not the client router.
+    expect(within(card("Monthly")).getByRole("link", { name: "Subscribe" })).toHaveAttribute(
+      "href",
       `/auth/login?returnTo=${encodeURIComponent("/pricing?priceId=variant-monthly")}`
     );
-
-    fireEvent.click(within(card("Yearly")).getByRole("button", { name: "Subscribe" }));
-    expect(mockPush).toHaveBeenLastCalledWith(
+    expect(within(card("Yearly")).getByRole("link", { name: "Subscribe" })).toHaveAttribute(
+      "href",
       `/auth/login?returnTo=${encodeURIComponent("/pricing?priceId=variant-yearly")}`
     );
 
     fireEvent.click(within(card("One-time")).getByRole("radio", { name: "$100.00" }));
-    fireEvent.click(within(card("One-time")).getByRole("button", { name: "Buy $100.00" }));
-    expect(mockPush).toHaveBeenLastCalledWith(`/auth/login?returnTo=${encodeURIComponent("/pricing?priceId=variant-100")}`);
+    expect(within(card("One-time")).getByRole("link", { name: "Buy $100.00" })).toHaveAttribute(
+      "href",
+      `/auth/login?returnTo=${encodeURIComponent("/pricing?priceId=variant-100")}`
+    );
+    expect(mockPush).not.toHaveBeenCalled();
     expect(mockSubscribeToPlan).not.toHaveBeenCalled();
     expect(mockPurchaseCredits).not.toHaveBeenCalled();
     expect(mockFetchSubscription).not.toHaveBeenCalled();
@@ -324,7 +327,7 @@ describe("PricingPageClient", () => {
 
     const contained = screen.getAllByRole("article").flatMap((plan) => [...plan.querySelectorAll(".MuiButton-contained")]);
     expect(contained).toHaveLength(1);
-    expect(within(card("Monthly")).getByRole("button", { name: "Subscribe" })).toHaveClass("MuiButton-contained");
+    expect(within(card("Monthly")).getByRole("link", { name: "Subscribe" })).toHaveClass("MuiButton-contained");
   });
 
   it("goes to the dashboard after a checkout succeeds", () => {

@@ -69,7 +69,7 @@ describe("MatchChecklist", () => {
     expect(react.querySelector("[data-testid='CheckCircleIcon']")).toHaveAttribute("aria-hidden", "true");
     expect(within(react).getByText("Met:", { exact: false })).toBeInTheDocument();
     expect(graphql).toHaveAttribute("data-met", "false");
-    expect(graphql.querySelector("[data-testid='RemoveCircleOutlineIcon']")).toHaveAttribute("aria-hidden", "true");
+    expect(graphql.querySelector("[data-testid='RemoveCircleOutlinedIcon']")).toHaveAttribute("aria-hidden", "true");
   });
 
   it("gives the experience verdict in words with the judge's note, then what the posting and the profile say", () => {

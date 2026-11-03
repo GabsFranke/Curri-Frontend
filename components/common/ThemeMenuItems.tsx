@@ -96,7 +96,7 @@ export function themeMenuItems({
         aria-expanded={isExpanded}
         sx={(theme) => ({ ...rowSx(theme), justifyContent: "space-between" })}
       >
-        <Typography variant="eyebrow" color="text.secondary">
+        <Typography variant="eyebrow" sx={{ color: "text.secondary" }}>
           {category.label}
         </Typography>
         <ExpandMoreIcon
@@ -122,6 +122,8 @@ export function themeMenuItems({
             aria-disabled={!isExpanded}
             inert={!isExpanded}
             selected={selected}
+            // MUI 9 no longer moves focus to a changed child list: when the menu turns into the themes, this is what lands focus on the current one.
+            autoFocus={selected}
             onClick={() => onSelect(config.id)}
             sx={(theme) => {
               const { slow, easing } = theme.tokens.motion;
@@ -143,7 +145,7 @@ export function themeMenuItems({
               };
             }}
           >
-            <ListItemText primary={config.metadata.name} slotProps={{ primary: { variant: "body2", fontWeight: 500 } }} />
+            <ListItemText primary={config.metadata.name} slotProps={{ primary: { variant: "body2", sx: { fontWeight: 500 } } }} />
             <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
               <ColorPalette
                 background={config.palette.background.default}

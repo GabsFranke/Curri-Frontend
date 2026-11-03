@@ -25,7 +25,7 @@ const CreditCheckStep: React.FC<CreditCheckStepProps> = ({
         {hasCredits ? "Credits Ready!" : "Get Credits to Start"}
       </Typography>
 
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" sx={{ color: "text.secondary" }}>
         {hasCredits 
           ? `You have ${formatCredit(creditBalance)} available for AI-powered CV creation and PDF generation. Need more? You can add credits anytime.`
           : "Credits power your AI assistant and PDF generation. Get started with our flexible pricing plans."

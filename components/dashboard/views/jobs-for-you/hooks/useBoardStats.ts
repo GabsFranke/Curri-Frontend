@@ -16,10 +16,11 @@ const STATS_DEDUPING_MS = 5 * 60_000;
  * down), when the answer is not the stats, and for an empty board (no "0
  * open jobs"): the caller then shows nothing. The answer is checked as the
  * server's (`toBoardStats`), so an odd one never reaches the formatting.
- * Not asked again on focus, nor retried after a failure.
+ * Not asked again on focus, nor retried after a failure. With `enabled`
+ * false nothing is asked (undefined).
  */
-export function useBoardStats(): BoardStats | undefined {
-  const { data } = useSWR<BoardStats | null>(BOARD_STATS_KEY, async () => toBoardStats(await getBoardStats()), {
+export function useBoardStats(enabled = true): BoardStats | undefined {
+  const { data } = useSWR<BoardStats | null>(enabled ? BOARD_STATS_KEY : null, async () => toBoardStats(await getBoardStats()), {
     revalidateOnFocus: false,
     shouldRetryOnError: false,
     dedupingInterval: STATS_DEDUPING_MS,

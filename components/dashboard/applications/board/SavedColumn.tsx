@@ -21,11 +21,11 @@ import {
   CalendarTodayOutlined as DateIcon,
   ChevronLeft as CollapseIcon,
   ChevronRight as ExpandIcon,
-  ErrorOutline as ErrorIcon,
+  ErrorOutlined as ErrorIcon,
   MoreHoriz as MoreIcon,
   OpenInNew as OpenPostingIcon,
   PlaceOutlined as PlaceIcon,
-  WorkOutline as JobsForYouIcon,
+  WorkOutlined as JobsForYouIcon,
 } from "@mui/icons-material";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import type { SavedJob } from "@/lib/api/applications";
@@ -466,7 +466,7 @@ function SavedJobsColumn({
         ))}
       {failed && (
         <Box component="li" sx={{ py: 3, px: 1, textAlign: "center" }}>
-          <Typography role="alert" variant="caption" color="text.secondary">
+          <Typography role="alert" variant="caption" sx={{ color: "text.secondary" }}>
             {LOAD_FAILED}{" "}
             <Link
               component="button"

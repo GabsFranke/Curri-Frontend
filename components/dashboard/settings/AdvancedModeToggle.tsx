@@ -42,7 +42,7 @@ const AdvancedModeToggle: React.FC = () => {
         })}
       >
         {FEATURES.map((feature) => (
-          <Typography key={feature} component="li" variant="body2" color="inherit">
+          <Typography key={feature} component="li" variant="body2" sx={{ color: "inherit" }}>
             {feature}
           </Typography>
         ))}

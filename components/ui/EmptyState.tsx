@@ -54,7 +54,7 @@ export default function EmptyState({ icon, title, description, action, sx }: Emp
       <Typography variant="h6" component="h2">
         {title}
       </Typography>
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" sx={{ color: "text.secondary" }}>
         {description}
       </Typography>
       {action && (

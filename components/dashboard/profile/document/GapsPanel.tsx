@@ -91,7 +91,13 @@ export default function GapsPanel({ gaps, id, error, onRetry }: GapsPanelProps) 
                 <Typography variant="subtitle2" component="p" sx={{ overflowWrap: "anywhere" }}>
                   {gap.text}
                 </Typography>
-                <Typography variant="caption" color="text.secondary" component="p" sx={{ overflowWrap: "anywhere" }}>
+                <Typography
+                  variant="caption"
+                  component="p"
+                  sx={{
+                    color: "text.secondary",
+                    overflowWrap: "anywhere"
+                  }}>
                   <Box component="span" sx={{ color: gap.kind === "must" ? "text.primary" : "text.secondary" }}>
                     {gap.kind === "must" ? "Must-have" : "Nice to have"}
                   </Box>

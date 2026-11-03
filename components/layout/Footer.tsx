@@ -56,15 +56,21 @@ export default function Footer() {
       >
         <Box>
           <Logo />
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5, maxWidth: "20rem" }}>
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              mt: 1.5,
+              maxWidth: "20rem"
+            }}>
             AI resume builder and free job board.
           </Typography>
           <Typography
             variant="caption"
             component="p"
-            color="text.secondary"
-            sx={(theme) => ({ mt: 2, fontFamily: theme.tokens.font.mono, fontWeight: 400 })}
-          >
+            sx={[{
+              color: "text.secondary"
+            }, (theme) => ({ mt: 2, fontFamily: theme.tokens.font.mono, fontWeight: 400 })]}>
             {`©${year} Curri`}
           </Typography>
         </Box>
@@ -73,8 +79,9 @@ export default function Footer() {
             <Typography
               variant="overline"
               component="h2"
-              color="text.secondary"
-              sx={(theme) => ({
+              sx={[{
+                color: "text.secondary"
+              }, (theme) => ({
                 display: "block",
                 m: 0,
                 mb: 1.25,
@@ -82,8 +89,7 @@ export default function Footer() {
                 fontWeight: 500,
                 letterSpacing: "0.1em",
                 lineHeight: 1,
-              })}
-            >
+              })]}>
               {column.title}
             </Typography>
             <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gap: 0.5 }}>

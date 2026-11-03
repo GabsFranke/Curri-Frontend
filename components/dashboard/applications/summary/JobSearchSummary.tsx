@@ -484,7 +484,12 @@ export default function JobSearchSummary({
         </Tooltip>
       </Box>
       {caption && (
-        <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            overflowWrap: "anywhere"
+          }}>
           {caption}
         </Typography>
       )}
@@ -496,7 +501,7 @@ export default function JobSearchSummary({
           sx={{ mt: 1.5, flex: 1, display: "flex", flexDirection: "column", justifyContent: "center" }}
         >
           {!hasData ? (
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>
               {emptyMessage}
             </Typography>
           ) : view === "table" || !chartFits ? (

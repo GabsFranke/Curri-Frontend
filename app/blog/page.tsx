@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, unstable_rethrow } from "next/navigation";
 import Box from "@mui/material/Box";
 import ArticleOutlinedIcon from "@mui/icons-material/ArticleOutlined";
-import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
+import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlined";
 import type { BlogPostList } from "@/types/blog.types";
 import EmptyState from "@/components/ui/EmptyState";
 import { DisplayTitle, Lede, NARROW, PublicContainer } from "@/components/public";

@@ -44,6 +44,7 @@ const EVERY_FILTER: JobSearchFilters = {
   remote: true,
   eligibleCountries: ["AR", "BR"],
   excludeWorldwide: true,
+  includeUnknownReach: true,
   locations: ["Berlin, Germany"],
   salaryMin: 2000000,
   salaryCurrency: "ARS",
@@ -110,6 +111,9 @@ describe("normalizeFilters", () => {
     ).toEqual({ eligibleCountries: ["BR", "AR", "CL"], excludeWorldwide: true });
     expect(normalizeFilters({ eligibleCountries: [], excludeWorldwide: false })).toEqual({});
     expect(normalizeFilters({ eligibleCountries: "AR", excludeWorldwide: "true" })).toEqual({});
+    expect(normalizeFilters({ includeUnknownReach: true })).toEqual({ includeUnknownReach: true });
+    expect(normalizeFilters({ includeUnknownReach: false })).toEqual({});
+    expect(normalizeFilters({ includeUnknownReach: "true" })).toEqual({});
     const many = ["AR", "BR", "CL", "CO", "MX", "PE", "UY", "PY", "BO", "EC", "VE"];
     expect(normalizeFilters({ eligibleCountries: many }).eligibleCountries).toEqual(many.slice(0, 10));
   });
@@ -202,6 +206,7 @@ describe("describeFilters", () => {
       ["location", "Open to: Argentina"],
       ["location", "Open to: Brazil"],
       ["location", "No worldwide jobs"],
+      ["location", "Includes jobs that don't say who can apply"],
       ["location", "Location: Berlin, Germany"],
       ["salary", "ARS\u00a02M+/month"],
       ["salary", "Salary listed"],
@@ -254,7 +259,7 @@ describe("describeFilters", () => {
 
 describe("counts and clearing", () => {
   it("counts active values overall", () => {
-    expect(countActiveValues(EVERY_FILTER)).toBe(24);
+    expect(countActiveValues(EVERY_FILTER)).toBe(25);
     expect(countActiveValues({})).toBe(0);
     expect(countActiveValues({ sources: ["fixture"] })).toBe(0);
   });
@@ -262,7 +267,7 @@ describe("counts and clearing", () => {
   it("counts active values per group of the filters panel", () => {
     expect(countGroupValues(EVERY_FILTER, "results")).toBe(5);
     expect(countGroupValues(EVERY_FILTER, "role")).toBe(10);
-    expect(countGroupValues(EVERY_FILTER, "location")).toBe(5);
+    expect(countGroupValues(EVERY_FILTER, "location")).toBe(6);
     expect(countGroupValues(EVERY_FILTER, "pay")).toBe(2);
     expect(countGroupValues(EVERY_FILTER, "company")).toBe(2);
     expect(countGroupValues({ sources: ["fixture"] }, "results")).toBe(0);
@@ -288,6 +293,15 @@ describe("counts and clearing", () => {
       eligibleCountries: ["AR", "BR"],
     });
     expect(clearCategory({ eligibleCountries: ["AR"], excludeWorldwide: true, locations: ["Berlin"], remote: true }, "location")).toEqual({
+      remote: true,
+    });
+  });
+
+  it("labels the unknown reach switch with a removable chip that clearing Location also drops", () => {
+    const chips = describeFilters({ eligibleCountries: ["AR"], includeUnknownReach: true });
+    expect(chips.map((chip) => chip.label)).toEqual(["Open to: Argentina", "Includes jobs that don't say who can apply"]);
+    expect(chips[1].remove()).toEqual({ eligibleCountries: ["AR"] });
+    expect(clearCategory({ eligibleCountries: ["AR"], includeUnknownReach: true, remote: true }, "location")).toEqual({
       remote: true,
     });
   });

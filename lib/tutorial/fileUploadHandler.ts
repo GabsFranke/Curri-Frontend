@@ -85,7 +85,6 @@ export async function uploadProfileFile(
 
     // Create chat session with file upload (same as ProfilePdfImportButton)
     const payload = {
-      target_agent_id: 'profiling_coordinator', // Direct routing to profiling coordinator
       user_message: message,
       model_group: modelGroup,
       provider: activeModel.provider,

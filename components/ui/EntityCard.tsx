@@ -124,7 +124,6 @@ export default function EntityCard({
           size="small"
           checked={selected}
           onChange={(event) => onSelectedChange?.(event.target.checked, isShiftChange(event))}
-          inputProps={{ "aria-label": `Select ${title}` }}
           sx={(theme) => ({
             position: "absolute",
             top: 6,
@@ -135,6 +134,9 @@ export default function EntityCard({
             bgcolor: "background.paper",
             "&:hover": { bgcolor: "background.paper" },
           })}
+          slotProps={{
+            input: { "aria-label": `Select ${title}` }
+          }}
         />
       )}
       {thumbnail && (

@@ -33,7 +33,7 @@ const renderHeader = (historyOpen = false) =>
 const setSessions = (states: Record<string, "idle" | "streaming" | "reconnecting" | "disconnected" | "error">, focused: string) => {
   useChatSessionStore.setState({ activeSessionIds: Object.keys(states), focusedSessionId: focused });
   for (const [id, streamState] of Object.entries(states)) {
-    useChatStore.getState().createNewSession(id, "auto", "fast");
+    useChatStore.getState().createNewSession(id, "fast");
     useChatStore.getState().updateSessionState(id, { streamState });
   }
 };

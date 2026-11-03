@@ -80,7 +80,6 @@ describe('File Upload Error Handling', () => {
       expect(result.error).toBeUndefined();
       expect(mockCreateSession).toHaveBeenCalledWith(
         {
-          target_agent_id: 'profiling_coordinator',
           user_message: 'Import my profile from this PDF: resume.pdf',
           model_group: mockModelGroup,
           provider: mockActiveModel.provider,
@@ -167,7 +166,6 @@ describe('File Upload Error Handling', () => {
       expect(result.success).toBe(true);
       expect(mockCreateSession).toHaveBeenCalledWith(
         {
-          target_agent_id: 'profiling_coordinator',
           user_message: 'Add information from this PDF to my existing profile: resume.pdf',
           model_group: mockModelGroup,
           provider: mockActiveModel.provider,

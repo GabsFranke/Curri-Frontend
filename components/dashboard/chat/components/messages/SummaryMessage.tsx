@@ -6,6 +6,7 @@ import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import ErrorIcon from "@mui/icons-material/Error";
 import MarkdownRenderer from "@/lib/markdown/MarkdownRenderer";
 import { MessageComponentProps } from "../../types/chat.types";
+import BoundedArea from "../turn/BoundedArea";
 import SystemMessage from "./SystemMessage";
 
 export interface SummaryMessageProps extends MessageComponentProps {
@@ -63,17 +64,19 @@ const SummaryMessage: React.FC<SummaryMessageProps> = ({
       collapsible={state !== "loading"}
     >
       {state !== "loading" && (
-        <MarkdownRenderer
-          content={content}
-          className="summary-message-content"
-          style={{
-            fontSize: theme.typography.body2.fontSize,
-            color:
-              state === "error"
-                ? theme.palette.error.dark
-                : theme.palette.text.primary,
-          }}
-        />
+        <BoundedArea label="Conversation summary">
+          <MarkdownRenderer
+            content={content}
+            className="summary-message-content"
+            style={{
+              fontSize: theme.typography.body2.fontSize,
+              color:
+                state === "error"
+                  ? theme.palette.error.dark
+                  : theme.palette.text.primary,
+            }}
+          />
+        </BoundedArea>
       )}
     </SystemMessage>
   );

@@ -41,7 +41,8 @@ export default function AccountDeletion() {
       await deleteUserAccount();
 
       // Redirect to logout
-      window.location.href = '/api/auth/logout';
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- the Auth0 /auth routes are handled by the proxy, not App Router pages, so they need a full page load
+      window.location.href = '/auth/logout';
     } catch (err) {
       console.error('Error deleting account:', err);
       setError('Failed to delete account. Please contact support.');

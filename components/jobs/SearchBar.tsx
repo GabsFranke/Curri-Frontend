@@ -106,11 +106,17 @@ function MultiSearchBar({
 }: MultiSearchBarProps) {
   return (
     <Box role="group" aria-label={label} sx={Array.isArray(sx) ? sx : [sx]}>
-      <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 0.5 }}>
+      <Typography
+        variant="caption"
+        component="p"
+        sx={{
+          color: "text.secondary",
+          mb: 0.5
+        }}>
         {label}
       </Typography>
       {queries.length === 0 ? (
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
           {emptyText}
         </Typography>
       ) : (

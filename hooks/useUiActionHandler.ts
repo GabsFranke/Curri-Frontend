@@ -5,7 +5,6 @@ import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEd
 import { useCvViewStore } from "@/store/cvViewStore";
 import { UiAction } from "@/lib/apiClient";
 import logger from "@/lib/logger";
-import { useChatSessionState } from "./useChatSessionState";
 import { mutate } from "swr";
 import { produce } from "immer";
 import isEqual from "lodash/isEqual";
@@ -20,7 +19,6 @@ import { isRunAlive } from "./useCurriRunStatus";
 export const useUiActionHandler = (sessionId: string | null) => {
   const router = useRouter();
   const { showSnackbar } = useUiStore();
-  const { setActiveAgentId } = useChatSessionState(sessionId);
   const { updateDocument, getDocumentState, initializeDocument, refreshDocument } =
     useDocumentEditingStore();
   const { optimisticallyUpdateCvData } = useCvViewStore();
@@ -156,14 +154,6 @@ export const useUiActionHandler = (sessionId: string | null) => {
             return true;
           }
           break;
-        case "SET_AGENT_SELECTOR":
-          if (
-            uiAction.payload &&
-            typeof uiAction.payload.agentId === "string"
-          ) {
-            setActiveAgentId(uiAction.payload.agentId);
-          }
-          break;
         case "SHOW_SNACKBAR":
           if (
             uiAction.payload &&
@@ -243,7 +233,9 @@ export const useUiActionHandler = (sessionId: string | null) => {
                 const docState = getDocumentState(templateId);
                 if (docState) {
                   logger.debug(`[UiActionHandler] Refreshing document editing store for ${templateId}`);
-                  refreshDocument(templateId, freshData);
+                  // Curri replaced the template: its new values are the editor's baseline. An open
+                  // template workspace re-applies any style edit of the user's still waiting to save.
+                  refreshDocument(templateId, freshData, { rebase: true });
                 } else {
                   // If document isn't in the store yet, initialize it
                   logger.debug(`[UiActionHandler] Initializing document in store for ${templateId}`);
@@ -394,7 +386,6 @@ export const useUiActionHandler = (sessionId: string | null) => {
     },
     [
       router,
-      setActiveAgentId,
       showSnackbar,
       getDocumentState,
       refreshDocument,

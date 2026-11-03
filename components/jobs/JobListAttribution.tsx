@@ -93,7 +93,7 @@ export default function JobListAttribution({
       {credits.map(({ name, href, remoteOnly }) => {
         const label = `${remoteOnly ? "Remote jobs" : "Jobs"} from ${name}`;
         return (
-          <Typography key={name} variant="caption" color="text.secondary">
+          <Typography key={name} variant="caption" sx={{ color: "text.secondary" }}>
             {href ? (
               <Link href={href} target="_blank" rel="noopener" underline="hover">
                 {label}
@@ -105,7 +105,7 @@ export default function JobListAttribution({
         );
       })}
       {ratesUsed && (
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" sx={{ color: "text.secondary" }}>
           <Link href={EXCHANGE_RATES_CREDIT.href} target="_blank" rel="noopener" underline="hover">
             {EXCHANGE_RATES_CREDIT.label}
           </Link>

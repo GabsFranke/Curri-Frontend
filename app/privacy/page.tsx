@@ -15,11 +15,11 @@ export default function PrivacyPolicyPage() {
         <Typography variant="h3" component="h2" gutterBottom>
           1. Introduction
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           Curri {`("we," "our," or "us")`} is committed to protecting your privacy. This Privacy Policy explains how we 
           collect, use, disclose, and safeguard your personal information when you use our AI-powered CV builder platform.
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           By using Curri, you consent to the data practices described in this policy. If you do not agree with this 
           policy, please do not use our Service.
         </Typography>
@@ -33,7 +33,7 @@ export default function PrivacyPolicyPage() {
         <Typography variant="h5" component="h3" gutterBottom sx={{ mt: 2 }}>
           2.1 Information You Provide
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           We collect information you voluntarily provide when using our Service:
         </Typography>
         <Typography component="ul" sx={{ pl: 4 }}>
@@ -65,7 +65,7 @@ export default function PrivacyPolicyPage() {
         <Typography variant="h5" component="h3" gutterBottom sx={{ mt: 2 }}>
           2.4 Jobs For You
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           When you use Jobs For You, we store:
         </Typography>
         <Typography component="ul" sx={{ pl: 4 }}>
@@ -74,7 +74,7 @@ export default function PrivacyPolicyPage() {
           <li><strong>Run History:</strong> A record of each search and match scoring run, including what it searched or scored and what it cost</li>
           <li><strong>Settings:</strong> Whether the jobs a search finds are scored automatically, your spending limit for that, and how many of your free scores you have used</li>
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           This data is included in your data export and deleted with your account.
         </Typography>
       </section>
@@ -83,7 +83,7 @@ export default function PrivacyPolicyPage() {
         <Typography variant="h3" component="h2" gutterBottom>
           3. How We Use Your Information
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           We use your information for the following purposes:
         </Typography>
         <Typography component="ul" sx={{ pl: 4 }}>
@@ -102,7 +102,7 @@ export default function PrivacyPolicyPage() {
         <Typography variant="h3" component="h2" gutterBottom>
           4. How We Share Your Information
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           We share your information with the following third parties:
         </Typography>
 
@@ -155,18 +155,18 @@ export default function PrivacyPolicyPage() {
         <Typography variant="h5" component="h3" gutterBottom sx={{ mt: 2 }}>
           4.2 Job Sources
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           When you search for jobs, we send the search words, and where the site supports them the Location and the
           remote filter, to these job sites: Himalayas, Jobicy, Workable and Careerjet. TheirStack, Jobven, Reed (United
           Kingdom searches only), SerpApi (which searches Google Jobs) and OpenWeb Ninja (which searches Indeed,
           LinkedIn, Google Jobs, Bing, Monster, Glassdoor and ZipRecruiter) are used only for Jobs For You searches,
           which need an account.
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           Careerjet is searched only when a search has a Location. With each search it also receives your IP address and
           browser user agent, which Careerjet requires.
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           RemoteOK and company job boards on Greenhouse, Lever, Ashby and SmartRecruiters receive no search words: we
           read their job lists and search them on our servers.
         </Typography>
@@ -174,14 +174,14 @@ export default function PrivacyPolicyPage() {
         <Typography variant="h5" component="h3" gutterBottom sx={{ mt: 2 }}>
           4.3 Legal Requirements
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           We may disclose your information if required by law, court order, or to protect our rights and safety.
         </Typography>
 
         <Typography variant="h5" component="h3" gutterBottom sx={{ mt: 2 }}>
           4.4 Business Transfers
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           In the event of a merger, acquisition, or sale of assets, your information may be transferred to the new entity.
         </Typography>
       </section>
@@ -190,7 +190,7 @@ export default function PrivacyPolicyPage() {
         <Typography variant="h3" component="h2" gutterBottom>
           5. AI Data Processing
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           <strong>Important:</strong> When you use our AI features, your profile data and prompts are sent to third-party 
           AI providers (OpenAI, Google, Anthropic) for processing. These providers:
         </Typography>
@@ -200,12 +200,12 @@ export default function PrivacyPolicyPage() {
           <li>Do not use your data to train their models (per API terms)</li>
           <li>Are bound by their respective privacy policies</li>
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           Jobs For You uses the same providers: your profile and a job&apos;s description to score how well you match the
           job, your profile and current search words to suggest new searches, and job descriptions (including any you
           paste) to read a job&apos;s requirements.
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           We proxy all AI requests through our backend to protect your API keys and add security controls.
         </Typography>
       </section>
@@ -214,7 +214,7 @@ export default function PrivacyPolicyPage() {
         <Typography variant="h3" component="h2" gutterBottom>
           6. Data Retention
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           We retain your information for as long as your account is active or as needed to provide services:
         </Typography>
         <Typography component="ul" sx={{ pl: 4 }}>
@@ -236,21 +236,21 @@ export default function PrivacyPolicyPage() {
         <Typography variant="h5" component="h3" gutterBottom sx={{ mt: 2 }}>
           7.1 Access and Portability
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           You can access and export your data at any time through your account settings.
         </Typography>
 
         <Typography variant="h5" component="h3" gutterBottom sx={{ mt: 2 }}>
           7.2 Correction
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           You can update your profile information and CV content directly in the application.
         </Typography>
 
         <Typography variant="h5" component="h3" gutterBottom sx={{ mt: 2 }}>
           7.3 Deletion
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           You can delete individual CVs, profile sections, or your entire account through account settings. 
           Account deletion is permanent and cannot be undone.
         </Typography>
@@ -258,14 +258,14 @@ export default function PrivacyPolicyPage() {
         <Typography variant="h5" component="h3" gutterBottom sx={{ mt: 2 }}>
           7.4 Opt-Out
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           You can opt out of marketing emails by clicking &quot;unsubscribe&quot; in any email or updating your preferences.
         </Typography>
 
         <Typography variant="h5" component="h3" gutterBottom sx={{ mt: 2 }}>
           7.5 GDPR Rights (EU Users)
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           If you are in the European Union, you have additional rights under GDPR:
         </Typography>
         <Typography component="ul" sx={{ pl: 4 }}>
@@ -281,7 +281,7 @@ export default function PrivacyPolicyPage() {
         <Typography variant="h5" component="h3" gutterBottom sx={{ mt: 2 }}>
           7.6 CCPA Rights (California Users)
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           If you are a California resident, you have rights under CCPA:
         </Typography>
         <Typography component="ul" sx={{ pl: 4 }}>
@@ -297,7 +297,7 @@ export default function PrivacyPolicyPage() {
         <Typography variant="h3" component="h2" gutterBottom>
           8. Data Security
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           We implement industry-standard security measures to protect your data:
         </Typography>
         <Typography component="ul" sx={{ pl: 4 }}>
@@ -308,7 +308,7 @@ export default function PrivacyPolicyPage() {
           <li>Access controls and monitoring</li>
           <li>Secure cloud infrastructure (Google Cloud Platform)</li>
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           However, no method of transmission over the internet is 100% secure. We cannot guarantee absolute security.
         </Typography>
       </section>
@@ -317,7 +317,7 @@ export default function PrivacyPolicyPage() {
         <Typography variant="h3" component="h2" gutterBottom>
           9. International Data Transfers
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           Your data may be transferred to and processed in countries other than your own. We ensure appropriate 
           safeguards are in place:
         </Typography>
@@ -332,7 +332,7 @@ export default function PrivacyPolicyPage() {
         <Typography variant="h3" component="h2" gutterBottom>
           10. Children&apos;s Privacy
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           Our Service is not intended for children under 16 (or 13 with parental consent where permitted). 
           We do not knowingly collect personal information from children. If you believe we have collected 
           information from a child, please contact us immediately.
@@ -343,7 +343,7 @@ export default function PrivacyPolicyPage() {
         <Typography variant="h3" component="h2" gutterBottom>
           11. Cookies and Tracking
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           We use cookies and similar technologies for:
         </Typography>
         <Typography component="ul" sx={{ pl: 4 }}>
@@ -351,11 +351,11 @@ export default function PrivacyPolicyPage() {
           <li><strong>Functional Cookies:</strong> Remember your preferences</li>
           <li><strong>Analytics Cookies:</strong> Google Analytics to understand how you use the Service (optional, requires consent)</li>
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           When you first visit Curri, you&apos;ll see a cookie consent banner where you can accept or reject analytics cookies. 
           You can change your cookie preferences at any time in your account settings.
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           Essential cookies are necessary for the site to function and cannot be disabled. Disabling analytics cookies 
           will prevent us from tracking your usage, but will not affect your ability to use Curri.
         </Typography>
@@ -365,7 +365,7 @@ export default function PrivacyPolicyPage() {
         <Typography variant="h3" component="h2" gutterBottom>
           12. Changes to This Privacy Policy
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           We may update this Privacy Policy from time to time. We will notify you of material changes by:
         </Typography>
         <Typography component="ul" sx={{ pl: 4 }}>
@@ -373,7 +373,7 @@ export default function PrivacyPolicyPage() {
           <li>Sending an email notification (for significant changes)</li>
           <li>Displaying a notice in the application</li>
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           Continued use of the Service after changes constitutes acceptance of the updated policy.
         </Typography>
       </section>
@@ -382,13 +382,18 @@ export default function PrivacyPolicyPage() {
         <Typography variant="h3" component="h2" gutterBottom>
           13. Contact Us
         </Typography>
-        <Typography variant="body1" paragraph>
+        <Typography variant="body1" sx={{ marginBottom: "16px" }}>
           For questions about this Privacy Policy or to exercise your rights, contact us at:
         </Typography>
         <Typography variant="body1">
           <strong>Email:</strong> contact@curri-ai.com
         </Typography>
-        <Typography variant="body1" paragraph sx={{ mt: 2 }}>
+        <Typography
+          variant="body1"
+          sx={{
+            mt: 2,
+            marginBottom: "16px"
+          }}>
           We will respond to your request within 30 days.
         </Typography>
       </section>

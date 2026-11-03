@@ -22,7 +22,12 @@ export const updateTemplate = (
   { keepalive = false }: { keepalive?: boolean } = {}
 ) =>
   keepalive
-    ? axiosInstance.patch(`/api/v1/templates/${templateId}`, data, { adapter: "fetch", fetchOptions: { keepalive: true } })
+    ? // "User-Agent": false stops the fetch adapter adding axios/<version>, which is not CORS safelisted and fails the preflight.
+      axiosInstance.patch(`/api/v1/templates/${templateId}`, data, {
+        adapter: "fetch",
+        fetchOptions: { keepalive: true },
+        headers: { "User-Agent": false },
+      })
     : axiosInstance.patch(`/api/v1/templates/${templateId}`, data);
 
 export const deleteTemplate = (templateId: string) =>

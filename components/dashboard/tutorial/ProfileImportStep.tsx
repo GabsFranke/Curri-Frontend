@@ -98,7 +98,7 @@ const ProfileImportStep: React.FC<ProfileImportStepProps> = ({
         {hasProfile ? "Enhance Your Profile" : "Import Your Profile"}
       </Typography>
 
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" sx={{ color: "text.secondary" }}>
         {hasProfile 
           ? "Import another CV to add more experience, or continue to explore the platform."
           : "Upload your existing CV or resume to get started quickly, or skip to build your profile manually."
@@ -158,17 +158,22 @@ const ProfileImportStep: React.FC<ProfileImportStepProps> = ({
         ) : !hasCredits ? (
           <>
             <Typography variant="body2">Credits required to import</Typography>
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
               Go back to get credits or skip to continue
             </Typography>
           </>
         ) : (
           <>
             <Typography variant="body2">Drag and drop your file here</Typography>
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
               or click to browse
             </Typography>
-            <Typography variant="caption" color="text.secondary" sx={{ mt: 1 }}>
+            <Typography
+              variant="caption"
+              sx={{
+                color: "text.secondary",
+                mt: 1
+              }}>
               Supported format: PDF (max 2MB)
             </Typography>
           </>

@@ -115,11 +115,14 @@ export const TemplatePreviewContainer: React.FC<
     }
   }, [isHandlebarsReady, templateData]);
 
-  useEffect(() => {
-    setIsIframeReady(false);
-  }, [renderedHtml]);
-
   const handleIframeReady = useCallback(() => setIsIframeReady(true), []);
+  // Only a real iframe reload resets readiness. The srcDoc is stable, so an
+  // HTML change must not reset it: no READY message would ever follow.
+  const handleIframeReset = useCallback(() => setIsIframeReady(false), []);
+  const handleIframeLoad = useCallback(() => {
+    // Small delay to ensure iframe is fully ready before sending content
+    setTimeout(() => setIsIframeReady(true), 100);
+  }, []);
   const handleError = useCallback(
     (errorMessage: string) => setRenderError(errorMessage),
     []
@@ -185,10 +188,10 @@ export const TemplatePreviewContainer: React.FC<
           height: "100%",
         }}
       >
-        <Typography variant="h5" color="text.secondary" gutterBottom>
+        <Typography variant="h5" gutterBottom sx={{ color: "text.secondary" }}>
           No Template Selected
         </Typography>
-        <Typography variant="body1" color="text.secondary">
+        <Typography variant="body1" sx={{ color: "text.secondary" }}>
           Select a template to see a live preview.
         </Typography>
       </Box>
@@ -214,6 +217,8 @@ export const TemplatePreviewContainer: React.FC<
       onStyleChange={handleStyleChange}
       onPageCountChange={() => {}} // No page count for templates
       onError={handleError}
+      onIframeReset={handleIframeReset}
+      onIframeLoad={handleIframeLoad}
       onFitZoom={setFitZoom}
     />
   );

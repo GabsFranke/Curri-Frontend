@@ -572,7 +572,7 @@ export default function RunProgressBanner({
                         key={run.id}
                         sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 1, minHeight: 30 }}
                       >
-                        <Typography variant="body2" color="text.secondary">
+                        <Typography variant="body2" sx={{ color: "text.secondary" }}>
                           {text}
                         </Typography>
                         {onCancelMatchRun && (

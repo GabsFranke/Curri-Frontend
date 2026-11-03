@@ -109,7 +109,7 @@ export default function ExampleImages({ files, onChange, disabled = false }: Exa
         >
           Choose images
         </Button>
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
           or drop them here. PNG, JPEG, WebP or GIF, up to {EXAMPLE_IMAGE_LIMIT} images.
         </Typography>
         <input

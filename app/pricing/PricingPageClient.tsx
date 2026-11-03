@@ -114,18 +114,18 @@ export default function PricingPageClient() {
             <Typography
               id="pricing-model"
               variant="caption"
-              color="text.secondary"
-              sx={(theme) => ({ fontFamily: theme.tokens.font.mono, letterSpacing: "0.1em", textTransform: "uppercase" })}
-            >
+              sx={[{
+                color: "text.secondary"
+              }, (theme) => ({ fontFamily: theme.tokens.font.mono, letterSpacing: "0.1em", textTransform: "uppercase" })]}>
               Model
             </Typography>
             <Segmented labelledBy="pricing-model" value={model} onChange={setModel} options={MODEL_OPTIONS} />
             <Typography
               variant="body2"
-              color="text.secondary"
               aria-live="polite"
-              sx={(theme) => ({ fontFamily: theme.tokens.font.mono })}
-            >
+              sx={[{
+                color: "text.secondary"
+              }, (theme) => ({ fontFamily: theme.tokens.font.mono })]}>
               {prices.label}: about {formatMoney(prices.cv)} per CV, {formatMoney(prices.profileImport)} per profile
               import
             </Typography>

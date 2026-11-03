@@ -948,6 +948,23 @@ describe("JobFiltersPanel", () => {
     await applied(props, { eligibleCountries: ["AR"] });
   });
 
+  it("keeps the remote jobs that don't say who can apply when asked, and stops calling them left out", async () => {
+    const { props } = renderPanel();
+    fireEvent.click(summaryOf("Location"));
+    const unknown = screen.getByRole("switch", { name: "Include jobs that don't say who can apply, 3 jobs" });
+    expect(unknown).not.toBeChecked();
+    expect(screen.getByText(/3 remote jobs don't say who can apply and are left out/)).toBeInTheDocument();
+
+    fireEvent.click(unknown);
+    expect(unknown).toBeChecked();
+    expect(screen.queryByText(/left out once you choose a country/)).not.toBeInTheDocument();
+    await applied(props, { includeUnknownReach: true });
+
+    fireEvent.click(unknown);
+    expect(unknown).not.toBeChecked();
+    await applied(props, {});
+  });
+
   describe("Salary", () => {
     const currencyField = () => screen.getByRole("combobox", { name: "Currency" });
     const amountField = (period: "month" | "year" = "year") =>

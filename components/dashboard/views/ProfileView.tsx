@@ -113,7 +113,7 @@ const ProfileView: React.FC = () => {
     return (
       <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 2, height: "100%", py: 6 }}>
         <CircularProgress size={24} />
-        <Typography color="text.secondary">Loading profile...</Typography>
+        <Typography sx={{ color: "text.secondary" }}>Loading profile...</Typography>
       </Box>
     );
   }

@@ -6,7 +6,7 @@ import useSWR, { useSWRConfig } from "swr";
 import { Alert, Box, Button, Chip, CircularProgress, Collapse, Skeleton, Typography } from "@mui/material";
 import type { Theme } from "@mui/material/styles";
 import {
-  CheckCircleOutline as FinalizeIcon,
+  CheckCircleOutlined as FinalizeIcon,
   ExpandMore as ExpandMoreIcon,
   FileDownloadOutlined as DownloadIcon,
   FileOpenOutlined as FileOpenIcon,
@@ -175,10 +175,15 @@ export default function CVHeaderCard({ cvId }: { cvId: string }) {
         {(statusLabel || jobLine) && (
           <Typography
             variant="body2"
-            color="text.secondary"
-            sx={{ flex: "1 1 12rem", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
             title={jobLine || undefined}
-          >
+            sx={{
+              color: "text.secondary",
+              flex: "1 1 12rem",
+              minWidth: 0,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap"
+            }}>
             {statusLabel && cv.status && (
               <>
                 <Box
@@ -306,7 +311,13 @@ export default function CVHeaderCard({ cvId }: { cvId: string }) {
 
           {cv.tags && cv.tags.length > 0 && (
             <Box sx={{ px: 0.5 }}>
-              <Typography variant="caption" color="text.secondary" sx={{ mb: 0.75, display: "block" }}>
+              <Typography
+                variant="caption"
+                sx={{
+                  color: "text.secondary",
+                  mb: 0.75,
+                  display: "block"
+                }}>
                 Tags
               </Typography>
               <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>

@@ -49,10 +49,15 @@ export default function SalaryDisplay({
     <Typography
       component="span"
       variant={variant}
-      color={text ? "text.primary" : "text.secondary"}
       tabIndex={text && hint ? 0 : undefined}
       sx={[
-        { display: "inline-flex", alignItems: "center", gap: 0.5, fontWeight: text ? 500 : 400 },
+        {
+          color: text ? "text.primary" : "text.secondary",
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 0.5,
+          fontWeight: text ? 500 : 400,
+        },
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}
     >

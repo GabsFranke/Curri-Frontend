@@ -41,7 +41,6 @@ import { useSnackbar } from "@/hooks/useSnackbar";
 import { useActiveModel } from "@/hooks/useActiveModel";
 import { useUiStore } from "@/store/uiStore";
 import { useChatSessionStore } from "@/store/chatSessionStore";
-import { CONTEXT_FULL_MESSAGE, useChatContextStore } from "@/store/chatContextStore";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
 import TemplatePicker, { hasPreview } from "./TemplatePicker";
 import { useCvSuggestionStore } from "@/store/cvSuggestionStore";
@@ -79,7 +78,6 @@ export default function TailorStep({ item }: TailorStepProps) {
 
   const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
   const createSessionWithInitialAction = useChatSessionStore((state) => state.createSessionWithInitialAction);
-  const addJobToContext = useChatContextStore((state) => state.addJobToContext);
   const { modelGroup, fastModelId, qualityModelId } = useUserSettingsStore();
   const activeModel = useActiveModel(modelGroup, fastModelId, qualityModelId);
 
@@ -125,26 +123,29 @@ export default function TailorStep({ item }: TailorStepProps) {
 
   const startAiTailoring = (result: TailorCvResponse) => {
     const { jobTitle, companyName, jobDescription, jobPostUrl } = result.job;
-    // The run below carries the job in its own context, so a full chat only costs the job its chip.
-    const added = addJobToContext({
-      jobTitle: jobTitle || undefined,
-      companyName: companyName || undefined,
-      jobDescription,
-      jobPostUrl: jobPostUrl || undefined,
-    });
-    if (!added) showSnackbar(CONTEXT_FULL_MESSAGE, "warning");
-
+    // The run carries the CV and the job as items, as the chat's chips do, so no chip is left behind.
     const payload: Omit<InvokeAgentPayload, "session_id"> = {
-      target_agent_id: "application_coordinator",
       user_message: withInstructions(tailorCvMessage(jobTitle, companyName), instructions),
       model_group: modelGroup,
       provider: activeModel.provider,
       context: {
-        cvId: result.cvId,
-        jobTitle: jobTitle || undefined,
-        companyName: companyName || undefined,
-        jobDescription,
-        jobPostUrl: jobPostUrl || undefined,
+        items: [
+          {
+            type: "cv",
+            cvId: result.cvId,
+            ...(result.cvName ? { cvName: result.cvName } : {}),
+            label: result.cvName || "Untitled CV",
+          },
+          {
+            type: "job",
+            ...(item.postingId ? { postingId: item.postingId } : {}),
+            ...(jobTitle ? { jobTitle } : {}),
+            ...(companyName ? { companyName } : {}),
+            ...(jobDescription ? { jobDescription } : {}),
+            ...(jobPostUrl ? { jobPostUrl } : {}),
+            label: jobTitle || companyName || "Job Opportunity",
+          },
+        ],
       },
     };
 
@@ -345,12 +346,12 @@ export default function TailorStep({ item }: TailorStepProps) {
       {offerDescription &&
         !tailored &&
         (descriptionSaved ? (
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
             Full description saved. It is written onto the CV and used for tailoring.
           </Typography>
         ) : (
           <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>
               This job only has a short description.
             </Typography>
             <CollapsedFullDescriptionField
@@ -391,7 +392,7 @@ export default function TailorStep({ item }: TailorStepProps) {
         >
           {aiStartFailed ? "Open CV" : "Tailor CV"}
         </Button>
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" sx={{ color: "text.secondary" }}>
           The AI assistant then tailors the content in the chat panel. This uses AI credits.
         </Typography>
       </Box>

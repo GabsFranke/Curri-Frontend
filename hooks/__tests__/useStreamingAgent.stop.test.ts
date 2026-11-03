@@ -34,7 +34,7 @@ describe("useStreamingAgent stopStreaming", () => {
   it("cancels the running task", async () => {
     mockCreateTask.mockResolvedValue({ taskId: "task-7" });
     mockCancelTask.mockResolvedValue(undefined);
-    useChatStore.getState().createNewSession("session-1", "auto", "fast");
+    useChatStore.getState().createNewSession("session-1", "fast");
 
     const { result } = renderHook(() => useStreamingAgent("session-1"));
 
@@ -54,7 +54,7 @@ describe("useStreamingAgent stopStreaming", () => {
   it("clears the offline notice of a run waiting for the network", async () => {
     mockCreateTask.mockResolvedValue({ taskId: "task-8" });
     mockCancelTask.mockResolvedValue(undefined);
-    useChatStore.getState().createNewSession("session-2", "auto", "fast");
+    useChatStore.getState().createNewSession("session-2", "fast");
 
     const { result } = renderHook(() => useStreamingAgent("session-2"));
 

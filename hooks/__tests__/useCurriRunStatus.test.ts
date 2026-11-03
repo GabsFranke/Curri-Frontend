@@ -2,7 +2,9 @@
  * How a chat session's run ended (`runOutcome`): done, stopped by the user, failed, or
  * still going.
  */
-import { runOutcome } from "../useCurriRunStatus";
+import { renderHook } from "@testing-library/react";
+import { runOutcome, useCurriRunStatus } from "../useCurriRunStatus";
+import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useChatStore, type SessionState } from "@/store/chatStore";
 
 const session = (streamState: SessionState["streamState"], abortController: AbortController | null) =>
@@ -29,5 +31,28 @@ describe("runOutcome", () => {
     expect(runOutcome(session("reconnecting", null))).toBeNull();
     expect(runOutcome(session("idle", null))).toBeNull();
     expect(runOutcome(undefined)).toBeNull();
+  });
+});
+
+describe("useCurriRunStatus", () => {
+  const rows = [
+    { id: "u1", role: "USER", content: "Go", timestamp: "2026-10-29T10:00:00Z", agent_type: null, metadata: null },
+    {
+      id: "c1",
+      role: "TOOL_CALL",
+      content: "write_file",
+      timestamp: "2026-10-29T10:00:01Z",
+      agent_type: null,
+      metadata: { type: "tool_call", tool_call_id: "a", tool_name: "write_file", tool_input: { file_path: "/templates/t1/sections/skills.hbs" } },
+    },
+  ];
+
+  it("says what the running turn does now, and nothing while idle", () => {
+    useChatSessionStore.setState({ activeSessionIds: ["s1"], focusedSessionId: "s1" });
+    useChatStore.setState({ sessions: { s1: { streamState: "streaming", abortController: null, messages: rows } as unknown as SessionState } });
+    expect(renderHook(() => useCurriRunStatus()).result.current).toEqual({ isRunning: true, label: "Writing the skills section" });
+
+    useChatStore.setState({ sessions: { s1: { streamState: "closed", abortController: null, messages: rows } as unknown as SessionState } });
+    expect(renderHook(() => useCurriRunStatus()).result.current).toEqual({ isRunning: false, label: null });
   });
 });

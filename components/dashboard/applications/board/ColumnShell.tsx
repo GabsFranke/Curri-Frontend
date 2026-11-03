@@ -130,7 +130,15 @@ const ColumnShell = forwardRef<HTMLElement, ColumnShellProps>(function ColumnShe
         >
           {children}
           {count === 0 && empty !== null && (
-            <Typography component="li" variant="caption" color="text.secondary" sx={{ py: 3, px: 1, textAlign: "center" }}>
+            <Typography
+              component="li"
+              variant="caption"
+              sx={{
+                color: "text.secondary",
+                py: 3,
+                px: 1,
+                textAlign: "center"
+              }}>
               {empty}
             </Typography>
           )}

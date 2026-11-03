@@ -59,7 +59,12 @@ export default function JobDetailHeader({
       {meta && (
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           {job.company && <CompanyTile name={job.company} />}
-          <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              overflowWrap: "anywhere"
+            }}>
             {meta}
           </Typography>
         </Box>

@@ -51,7 +51,11 @@ export default function BoardStatsLine({ stats, sx }: BoardStatsLineProps) {
     checked && new Date(stats.computedAt).getTime() - (checkedAt as Date).getTime() <= BOARD_CHECK_FRESH_MS;
 
   return (
-    <Typography variant="body1" color="text.secondary" sx={sx}>
+    <Typography
+      variant="body1"
+      sx={[{
+        color: "text.secondary"
+      }, ...(Array.isArray(sx) ? sx : [sx])]}>
       {`${openJobsText(stats)}.`}
       {checked && stats.checkedAt && (
         <>

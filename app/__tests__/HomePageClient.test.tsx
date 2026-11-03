@@ -5,6 +5,8 @@ import { createAppTheme } from "@/styles/theme";
 import HomePageClient from "../HomePageClient";
 
 jest.mock("@/components/landing/HeroField", () => ({ __esModule: true, default: () => null }));
+// The page's stats have no countries, so the hero would ask the browser for them.
+jest.mock("@/components/dashboard/views/jobs-for-you/hooks/useBoardStats", () => ({ useBoardStats: () => undefined }));
 
 const STATS = {
   jobs: 368000,

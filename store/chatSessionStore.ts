@@ -116,11 +116,7 @@ export const useChatSessionStore = create<
         const { fastModelId, qualityModelId } =
           useUserSettingsStore.getState();
 
-        createNewSession(
-          newSessionId,
-          payload.target_agent_id || "supervisor",
-          payload.model_group || "fast"
-        );
+        createNewSession(newSessionId, payload.model_group || "fast");
 
         // Set model IDs from user settings
         if (fastModelId) {
@@ -182,7 +178,6 @@ export const useChatSessionStore = create<
                 (payload.user_message || "New Chat").substring(0, 50) + "...",
               lastActivity: new Date().toISOString(),
               messageCount: 1,
-              lastAgentId: payload.target_agent_id,
             };
             return [optimisticSession, ...currentData];
           },

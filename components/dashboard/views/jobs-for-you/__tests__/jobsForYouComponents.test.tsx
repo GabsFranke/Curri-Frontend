@@ -285,7 +285,7 @@ describe("JobSearchBar", () => {
     const error = screen.getByRole("alert");
     expect(error).toHaveTextContent(/^Could not change auto-score\. Please try again\.$/);
     expect(form).not.toContainElement(error);
-    expect(error).toHaveClass("MuiAlert-filledError");
+    expect(error).toHaveClass("MuiAlert-filled", "MuiAlert-colorError");
 
     fireEvent.click(within(error).getByRole("button", { name: "Close" }));
     expect(onDismissAutoScoreError).toHaveBeenCalledTimes(1);
