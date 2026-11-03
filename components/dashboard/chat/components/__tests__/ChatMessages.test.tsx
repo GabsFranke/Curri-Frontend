@@ -4,6 +4,7 @@ import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import type { TodoItem } from "@/hooks/useTodoState";
 import ChatMessages from "../ChatMessages";
+import { EMPTY_TURN_STREAM, applyTurnEvents } from "@/lib/chat/turnStream";
 import { ChatMessage } from "../../types/chat.types";
 
 jest.mock("@/lib/markdown/MarkdownRenderer", () => ({
@@ -68,15 +69,16 @@ const setReducedMotion = (reduced: boolean) => {
 beforeEach(() => setReducedMotion(false));
 
 describe("ChatMessages turn layout", () => {
-  it("lays a turn out as the bubble, the work line, the fold and the answer", () => {
+  it("lays a turn out in order: the bubble, Curri's opening text, the fold and the answer", () => {
     renderMessages({ messages: tailoringRun(), todos: plan });
 
     const bubble = screen.getByTestId("user-message");
     expect(bubble).toHaveTextContent("Tailor my CV for the Staff Engineer role.");
     expect(within(bubble).getByRole("button", { name: "With Job: Staff Engineer at Beta" })).toBeInTheDocument();
 
-    // One reply row, with the mark; the finished turn's work is folded away.
-    expect(screen.getAllByTestId("curri-row").map((row) => row.getAttribute("data-avatar"))).toEqual(["true"]);
+    // The opening text, the fold of work and the answer, in arrival order, with the mark on the first row; the work is folded away.
+    expect(screen.getAllByTestId("curri-row").map((row) => row.getAttribute("data-avatar"))).toEqual(["true", "false", "false"]);
+    expect(screen.getAllByTestId("markdown")[0]).toHaveTextContent("I'll read the posting");
     const line = screen.getByRole("button", { name: "Worked 42s · 2 steps · $0.46" });
     expect(line).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByText("Read your profile")).not.toBeInTheDocument();
@@ -86,7 +88,6 @@ describe("ChatMessages turn layout", () => {
     expect(screen.getByRole("region", { name: "Plan" })).toBeInTheDocument();
     expect(screen.getByText("Read your profile")).toBeInTheDocument();
     expect(screen.getByText("Saved your CV")).toBeInTheDocument();
-    expect(screen.getAllByTestId("markdown")[0]).toHaveTextContent("I'll read the posting");
     // The plan block stands for the plan's own steps.
     expect(screen.queryByText("Write todo")).not.toBeInTheDocument();
   });
@@ -127,7 +128,10 @@ describe("ChatMessages turn layout", () => {
     renderMessages({
       messages: [msg("USER", "Go"), call("t1", "get_profile", { user_facing_msg: "Reading your profile" })],
       isAgentProcessing: true,
-      liveReasoning: "Looking at the gaps first",
+      turnStream: applyTurnEvents(EMPTY_TURN_STREAM, [
+        { id: 1, event: "block_start", data: { key: "c1:0", callId: "c1", blockIndex: 0, kind: "thinking", agent: { name: "Curri", parentToolCallId: null } } },
+        { id: 2, event: "block_delta", data: { key: "c1:0", text: "Looking at the gaps first" } },
+      ]),
     });
 
     expect(screen.getByText("Looking at the gaps first")).toBeInTheDocument();

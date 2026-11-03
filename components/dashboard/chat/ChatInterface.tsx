@@ -23,7 +23,7 @@ import { useActiveModel } from "@/hooks/useActiveModel";
 import { useModelConfig } from "@/hooks/useModelConfig";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useChatStore, selectTodos } from "@/store/chatStore";
-import { selectLiveReasoning } from "@/store/chat/selectors";
+import { selectTurnStream } from "@/store/chat/selectors";
 import { toInvokeContext, useChatContextStore, type ChatContextItem } from "@/store/chatContextStore";
 import { useContextWarning } from "@/hooks/useContextWarning";
 import { useContextWarningState } from "@/hooks/useContextWarningState";
@@ -403,8 +403,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   // What went wrong with the stream, apart from Curri's text
   const streamNotice = useChatStore((state) => (sessionId ? state.sessions[sessionId]?.streamNotice : "") || "");
 
-  // Curri's thinking for the model call in progress
-  const liveReasoning = useChatStore(selectLiveReasoning(sessionId || ""));
+  // The running turn as elements, built from the stream's block events
+  const turnStream = useChatStore(selectTurnStream(sessionId || ""));
 
   // The context window warning, over the composer
   const { showWarning, severity, percentage } = useContextWarning();
@@ -461,7 +461,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         isAgentProcessing={isAgentProcessing}
         todos={currentTodos}
         streamState={streamState}
-        liveReasoning={liveReasoning}
+        turnStream={turnStream}
         notice={streamNotice}
         stoppedTurns={stoppedTurns}
         isVisible={isVisible}

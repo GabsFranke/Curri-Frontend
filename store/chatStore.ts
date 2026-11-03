@@ -5,6 +5,7 @@ import { ChatMessage } from "@/components/dashboard/chat/types/chat.types";
 import { UiAction, TodoItem } from "@/lib/apiClient";
 import logger from "@/lib/logger";
 import { fetcherChatMessages } from "@/lib/swrFetchers";
+import { EMPTY_TURN_STREAM, finishTurnStream, type TurnStream } from "@/lib/chat/turnStream";
 
 export type StreamingAgentState =
   | "idle"
@@ -22,6 +23,8 @@ export interface SessionState {
   streamingMessage: string;
   /** Curri's thinking text for the model call in progress; its row holds it once that arrives. */
   liveReasoning: string;
+  /** The running turn as one ordered element list, built from the stream's block events (see lib/chat/turnStream). */
+  turnStream: TurnStream;
   /** What went wrong with the stream (an error, a dropped connection): shown apart from Curri's text, never saved as it. */
   streamNotice: string;
   uiAction: UiAction | null;
@@ -75,6 +78,7 @@ const createDefaultSessionState = (): SessionState => ({
   todos: [],
   streamingMessage: "",
   liveReasoning: "",
+  turnStream: EMPTY_TURN_STREAM,
   streamNotice: "",
   uiAction: null,
   uiActionQueue: [],
@@ -140,6 +144,7 @@ export const useChatStore = create(
           todos: existingSession?.todos || [],
           streamingMessage: "",
           liveReasoning: "",
+          turnStream: EMPTY_TURN_STREAM,
           streamNotice: "",
           uiAction: null,
           uiActionQueue: [],
@@ -299,6 +304,7 @@ export const useChatStore = create(
           // The unfinished text is not kept: nothing of it shows after the Stopped note.
           session.streamingMessage = "";
           session.liveReasoning = "";
+          session.turnStream = finishTurnStream(session.turnStream);
           // Nothing is left to wait for: the offline notice goes with the run.
           session.streamNotice = "";
         }

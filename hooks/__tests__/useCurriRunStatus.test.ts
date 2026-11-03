@@ -6,9 +6,10 @@ import { renderHook } from "@testing-library/react";
 import { runOutcome, useCurriRunStatus } from "../useCurriRunStatus";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useChatStore, type SessionState } from "@/store/chatStore";
+import { EMPTY_TURN_STREAM } from "@/lib/chat/turnStream";
 
 const session = (streamState: SessionState["streamState"], abortController: AbortController | null) =>
-  ({ streamState, abortController, messages: [] }) as unknown as SessionState;
+  ({ streamState, abortController, messages: [], turnStream: EMPTY_TURN_STREAM }) as unknown as SessionState;
 
 describe("runOutcome", () => {
   it("a run that closed by itself is done, with its abort controller or without one", () => {

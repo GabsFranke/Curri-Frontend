@@ -6,7 +6,6 @@ import Typography from "@mui/material/Typography";
 import { formatCurrencyValue, formatElapsedTime } from "@/lib/formatters";
 import { Spinner } from "./CurriRow";
 import { monoSx } from "./parts";
-import type { Turn } from "./turnModel";
 
 /** Cents as dollars and cents; a cost under a cent reads "<$0.01". */
 export function formatCost(cents: number): string {
@@ -28,34 +27,45 @@ function useRunSeconds(startedAt: number, active: boolean): number {
   return Number.isFinite(startedAt) ? Math.max(0, Math.round((now - startedAt) / 1000)) : 0;
 }
 
+/** What a stretch of work took: its time, its steps and its cost. */
+interface WorkLineProps {
+  /** Curri works on this stretch now: the line shows what it does, with the running clock. */
+  running: boolean;
+  activity: string;
+  /** When the stretch began, in ms. */
+  startedAt: number;
+  seconds: number | null;
+  steps: number;
+  cost: number | null;
+}
+
 /** "Worked 3m 6s · 40 steps · $2.50". */
-export function workedText(turn: Pick<Turn, "seconds" | "steps" | "cost">): string {
-  const parts = [turn.seconds ? `Worked ${formatElapsedTime(turn.seconds)}` : "Worked"];
-  if (turn.steps > 0) parts.push(`${turn.steps} ${turn.steps === 1 ? "step" : "steps"}`);
-  if (turn.cost !== null) parts.push(formatCost(turn.cost));
+export function workedText({ seconds, steps, cost }: Pick<WorkLineProps, "seconds" | "steps" | "cost">): string {
+  const parts = [seconds ? `Worked ${formatElapsedTime(seconds)}` : "Worked"];
+  if (steps > 0) parts.push(`${steps} ${steps === 1 ? "step" : "steps"}`);
+  if (cost !== null) parts.push(formatCost(cost));
   return parts.join(" · ");
 }
 
-/** The turn's status: what Curri does now with the time, or what the turn took. */
-export default function WorkLine({ turn }: { turn: Turn }) {
-  const running = turn.status === "running";
-  const seconds = useRunSeconds(turn.startedAt, running);
+/** A stretch's status: what Curri does now with the time, or what the stretch took. */
+export default function WorkLine({ running, activity, startedAt, seconds: took, steps, cost }: WorkLineProps) {
+  const seconds = useRunSeconds(startedAt, running);
   if (running) {
     return (
       <Box sx={{ display: "inline-flex", alignItems: "center", gap: 1, minWidth: 0 }}>
         <Spinner />
         <Typography variant="caption" noWrap sx={{ fontWeight: 500, color: "text.primary", minWidth: 0 }}>
-          {turn.activity}
+          {activity}
         </Typography>
         <Typography variant="caption" sx={(theme) => ({ ...monoSx(theme), color: "text.secondary", flex: "none" })}>
-          {clock(Math.max(seconds, turn.seconds ?? 0))}
+          {clock(Math.max(seconds, took ?? 0))}
         </Typography>
       </Box>
     );
   }
   return (
     <Typography variant="caption" sx={(theme) => ({ ...monoSx(theme), color: "text.secondary" })}>
-      {workedText(turn)}
+      {workedText({ seconds: took, steps, cost })}
     </Typography>
   );
 }

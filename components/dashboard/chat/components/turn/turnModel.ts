@@ -1,4 +1,5 @@
 import { ChatMessage } from "../../types/chat.types";
+import { EMPTY_TURN_STREAM, applyTurnEvents, toolRunState, type TurnElement } from "@/lib/chat/turnStream";
 import { isLegacyOrchestrationTool } from "@/lib/chat/constants";
 import { getLeafTasks } from "@/lib/chat/taskUtils";
 import type { TodoItem } from "@/hooks/useTodoState";
@@ -6,8 +7,10 @@ import { CONTEXT_TYPE_LABELS, type ChatContextItem } from "@/store/chatContextSt
 
 /**
  * A turn of the chat: the user's message, then everything Curri did for it up
- * to the next user message, as the work (thinking, skills, narration, steps,
- * started Curris), the result cards and the answer.
+ * to the next user message, in arrival order as stretches of work (thinking,
+ * skills, steps, started Curris) and Curri's messages between them, then the
+ * result cards. Live and saved turns are laid out by the same builder, from
+ * the same elements.
  */
 
 // ---------------------------------------------------------------- types
@@ -79,13 +82,47 @@ export type TurnEvent =
   | { kind: "error"; key: string; message: ChatMessage; before: boolean }
   | { kind: "stopped"; key: string; text: string; before: false };
 
+/** A stretch of work: thinking, skills, steps and started Curris between two messages. One Fold. */
+export interface Stretch {
+  type: "stretch";
+  /** The key of the stretch's first element. */
+  key: string;
+  items: WorkItem[];
+  /** Tool steps, started Curris' included; the plan's own calls and skill reads are not steps. */
+  steps: number;
+  /** The stretch's duration in seconds: the run's total at its end less the total before it. */
+  seconds: number | null;
+  /** The stretch's cost in cents, the same way. */
+  cost: number | null;
+  /** When its first element began, in ms: the running clock. */
+  startedAt: number;
+  /** The stretch wrote Curri's plan (a `write_todo` call that did not fail). */
+  writesPlan: boolean;
+  /** The turn runs and this is its last block: the work line shows what Curri does now. */
+  running: boolean;
+}
+
+/** One text block of Curri, in place; the last one of a turn is the answer. */
+export interface MessageBlock {
+  type: "message";
+  /** The element's key, from its first byte. */
+  key: string;
+  text: string;
+  /** Still streaming in. */
+  live: boolean;
+  /** The message's time, for its hover. */
+  at: string;
+}
+
+export type TurnBlock = Stretch | MessageBlock;
+
 export interface Turn {
   id: string;
   user: ChatMessage | null;
   /** What the user's message carried, from the message itself or the turn's context event. */
   sentContext: ChatContextItem[];
   status: "running" | "done";
-  /** The turn's first message time in ms, for the running clock. */
+  /** The turn's first message time in ms. */
   startedAt: number;
   /** What Curri does now (meaningful while running). */
   activity: string;
@@ -93,16 +130,12 @@ export interface Turn {
   seconds: number | null;
   /** The run's cost in cents: `credits_used` is the run's running total, so the turn's highest value. */
   cost: number | null;
-  /** Tool steps, started Curris' included; the plan's own calls and skill reads are not steps. */
+  /** Tool steps of the whole turn. */
   steps: number;
-  items: WorkItem[];
+  blocks: TurnBlock[];
+  /** The key of the stretch that shows the plan; null without stretches. */
+  planKey: string | null;
   results: ResultCard[];
-  /** Curri's last text (a finished turn). */
-  answer: string | null;
-  /** The time of the answer's last message, for its hover. */
-  answerAt: string | null;
-  /** Text still streaming in, not yet known to be narration or the answer (a running turn). */
-  liveText: string | null;
   events: TurnEvent[];
   /** The turn wrote Curri's plan (a `write_todo` call that did not fail). */
   writesPlan: boolean;
@@ -125,11 +158,6 @@ export const STOPPED_NOTE_TEXT = "Stopped. Nothing after the last finished step 
 
 /** `metadata.type` of the system rows shown as a line between turns. */
 const DIVIDER_TYPES = ["context_summarized", "model_fallback"];
-
-/** Longer outputs are data (a job description, a CV), not an error message: their text is not searched for error words. */
-const ERROR_TEXT_MAX_LENGTH = 500;
-
-const ERROR_PATTERNS = ["error:", "failed to", "exception:"];
 
 const CV_READ = ["get_cv_by_id", "list_user_cvs", "list_available_cv_templates"];
 const PROFILE_READ = ["get_user_profile", "get_about_me", "get_skills_summary", "get_profile_section", "list_profile_section_items", "get_section_item", "search_profile", "search_profile_for_job"];
@@ -176,6 +204,8 @@ const GROUP_TITLES: Record<Area, [string, string]> = {
   other: ["Working", "{n} steps"],
 };
 
+export { toolRunState };
+
 // ---------------------------------------------------------------- message reads
 
 const str = (value: unknown): string | undefined => (typeof value === "string" && value.trim() !== "" ? value : undefined);
@@ -200,8 +230,6 @@ function isLegacyOrchestrationMessage(message: ChatMessage): boolean {
   return (message.role === "TOOL_CALL" || message.role === "TOOL_RESULT") && !!name && isLegacyOrchestrationTool(name);
 }
 
-const toolCallId = (message: ChatMessage) => String(message.metadata?.tool_call_id || message.id);
-
 const inputOf = (toolCall: ChatMessage): Record<string, unknown> => {
   const input = toolCall.metadata?.tool_input;
   return input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
@@ -209,36 +237,6 @@ const inputOf = (toolCall: ChatMessage): Record<string, unknown> => {
 
 /** The text of a message's content, or the JSON of a content that is not text. */
 const contentText = (message: ChatMessage) => (typeof message.content === "string" ? message.content : JSON.stringify(message.content));
-
-/** Every text a tool result could carry an error in. */
-function resultText(toolResult: ChatMessage): string {
-  const contents: string[] = [];
-  const collect = (value: unknown) => {
-    if (typeof value === "string") {
-      contents.push(value);
-    } else if (value && typeof value === "object") {
-      const record = value as Record<string, unknown>;
-      if (record.error) contents.push(String(record.error));
-      if (record.output) contents.push(String(record.output));
-    }
-  };
-  collect(toolResult.content);
-  collect(toolResult.metadata?.tool_output);
-  return contents.join(" ");
-}
-
-/**
- * The text rule for results saved without `metadata.status`: an error by
- * its status, an `error` field, or error text in a short output.
- */
-export function toolRunState(toolResult: ChatMessage): "success" | "error" {
-  const text = resultText(toolResult).toLowerCase();
-  const hasError =
-    (text.length <= ERROR_TEXT_MAX_LENGTH && ERROR_PATTERNS.some((pattern) => text.includes(pattern))) ||
-    toolResult.metadata?.status === "error" ||
-    !!(toolResult.metadata?.tool_output as Record<string, unknown> | undefined)?.error;
-  return hasError ? "error" : "success";
-}
 
 /** A result's state: its `metadata.status`, else the text rule. */
 function resultState(toolResult: ChatMessage): "done" | "failed" | "rejected" {
@@ -475,22 +473,15 @@ function combinedState(states: StepState[]): StepState {
   return "done";
 }
 
-/** Reads of any kind merge with each other; changes merge with changes to the same kind of thing. */
-const kindOf = (step: Step): Area => (isRead(step.name) ? "reads" : step.area);
-
 // ---------------------------------------------------------------- turn building
 
-/**
- * What a call row becomes: the plan's own call and a listing under /skills
- * show nothing, a skill read joins the skills line, any other call is a step.
- */
-function callKindOf(call: ChatMessage): "plan" | "listing" | "skill" | "step" {
-  const name = toolNameOf(call);
-  if (PLAN_TOOLS.includes(name)) return "plan";
-  if (str(call.metadata?.skill)) return "skill";
-  // A listing under /skills carries no skill name: it shows nothing.
-  if (FILE_READ.includes(name) && pathOf(inputOf(call)).startsWith("/skills")) return "listing";
-  return "step";
+/** The name-based kind two consecutive steps must share to merge: reads of any kind, else the kind of change. Input never changes it. */
+const kindByName = (name: string): Area => (isRead(name) ? "reads" : areaOf(name, {}));
+
+/** The skill a `read_file` of /skills/<folder>/... followed; the call row's own `skill` when the path does not say. */
+function skillOf(name: string, input: Record<string, unknown>, row: ChatMessage | null): string | undefined {
+  const folder = name === "read_file" ? /^\/skills\/([^/]+)\/./.exec(pathOf(input))?.[1] : undefined;
+  return folder ?? str(row?.metadata?.skill);
 }
 
 /** Steps in the items, started Curris' own included: what "N earlier steps" counts. */
@@ -504,15 +495,9 @@ export function countSteps(items: WorkItem[]): number {
   return n;
 }
 
-interface Row {
-  /** The message's place in the turn. */
-  index: number;
-  kind: "thinking" | "text" | "call";
-  message: ChatMessage;
-  /** The `task` call this row belongs to, when a started Curri made it. */
-  parent?: string;
-  text?: string;
-  seconds?: number | null;
+/** Every work item of the turn, in order (a lane's own items stay inside it). */
+export function turnItems(turn: Pick<Turn, "blocks">): WorkItem[] {
+  return turn.blocks.flatMap((block) => (block.type === "stretch" ? block.items : []));
 }
 
 interface OpenCall {
@@ -547,19 +532,57 @@ function resultsByCallId(messages: ChatMessage[]): Map<string, ChatMessage> {
 interface TurnOptions {
   /** Curri still works on this turn: its calls without a result are running, not stopped. */
   running: boolean;
-  /** The thinking text streaming in for the model call in progress. */
-  liveReasoning: string;
-  /** The turn's number among the user's messages (1 for the first), for the Stopped note. */
   stopped: boolean;
+  /** The turn's number among the user's messages (1 for the first), for the Stopped note. */
   turnIndex: number;
+  /** The stream's elements, for the turn the stream carries. */
+  stream: TurnElement[];
 }
 
-function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { running, liveReasoning, stopped, turnIndex }: TurnOptions): Turn {
+/** Whether `stream` holds the row-made element: a tool call by key, a thinking or text block by its model call. */
+const streamHas = (stream: TurnElement[], element: TurnElement) =>
+  element.kind === "tool_call" ? stream.some((s) => s.key === element.key) : stream.some((s) => s.callId === element.callId);
+
+/**
+ * The turn's elements: the stream's, while it holds them all. After a rejoin the stream replays only the
+ * end of the run, so the saved rows it does not hold come first.
+ */
+function mergeStream(fromRows: TurnElement[], stream: TurnElement[]): TurnElement[] {
+  if (stream.length === 0) return fromRows;
+  const missing = fromRows.filter((element) => !streamHas(stream, element));
+  return missing.length === 0 ? stream : [...missing, ...stream];
+}
+
+const elementName = (element: TurnElement): string => element.toolName ?? (element.row ? toolNameOf(element.row) : "unknown_tool");
+
+const elementInput = (element: TurnElement): Record<string, unknown> => element.input ?? (element.row ? inputOf(element.row) : {});
+
+/** A `write_todo` call that did not fail wrote the plan. */
+const planWriteHolds = (element: TurnElement, result: ChatMessage | null) =>
+  result ? resultState(result) === "done" : element.state !== "failed" && element.state !== "rejected";
+
+/**
+ * A row saved before block keys has no call id or key: it gets its place in the turn, so its element keeps its
+ * key when a refetch gives the rows new ids (as the key of a row always was).
+ */
+function placed(message: ChatMessage, index: number): ChatMessage {
+  const meta = message.metadata ?? {};
+  if (meta.call_id) return message;
+  const place = `r${index}`;
+  return { ...message, metadata: { ...meta, call_id: place, ...(message.role === "AGENT" && !meta.key && { key: `${place}:text` }) } };
+}
+
+type RawBlock =
+  | { type: "message"; element: TurnElement; index: number }
+  | { type: "stretch"; elements: TurnElement[]; first: number; last: number };
+
+function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { running, stopped, turnIndex, stream }: TurnOptions): Turn {
   const user = segment[0].role === "USER" ? segment[0] : null;
   const events: TurnEvent[] = [];
-  const rows: Row[] = [];
+  const rows: ChatMessage[] = [];
   let contextEvent: unknown = null;
   let seenContent = false;
+  const streamed = stream.length > 0;
 
   segment.forEach((message, index) => {
     if (message === user || isLegacyOrchestrationMessage(message)) return;
@@ -568,25 +591,18 @@ function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { 
       contextEvent = meta.context;
       if (message.role === "SYSTEM") return;
     }
-    const parent = str(meta.parent_tool_call_id);
-
-    // Thinking rides on the first row its model call produced.
-    const reasoning = str(meta.reasoning);
-    if (reasoning && (message.role === "AGENT" || isToolCallMessage(message) || isToolResultMessage(message))) {
-      const seconds = typeof meta.reasoning_seconds === "number" ? meta.reasoning_seconds : null;
-      rows.push({ index, kind: "thinking", message, parent, text: reasoning, seconds });
-    }
 
     if (isToolCallMessage(message)) {
       seenContent = true;
-      rows.push({ index, kind: "call", message, parent });
-    } else if (isToolResultMessage(message) || message.role === "USER") {
-      // A result shows with its call.
+      rows.push(placed(message, index));
+    } else if (isToolResultMessage(message)) {
+      // A result shows with its call; its row may carry a call's thinking.
+      rows.push(placed(message, index));
     } else if (message.role === "AGENT") {
-      const body = contentText(message);
-      if (body.trim() === "") return;
-      seenContent = true;
-      rows.push({ index, kind: "text", message, parent, text: body });
+      // The stream holds the text still streaming in: the synthetic row stands for it only without a stream.
+      if (streamed && message.id === STREAMING_MESSAGE_ID) return;
+      if (contentText(message).trim() !== "") seenContent = true;
+      rows.push(placed(message, index));
     } else if (message.role === "ERROR") {
       events.push({ kind: "error", key: `error-${index}`, message, before: !seenContent });
     } else if (message.role === "SYSTEM" && message.agent_type === "summarizer") {
@@ -596,101 +612,116 @@ function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { 
     }
   });
 
-  // Rows of a started Curri go into its lane, unless its task call is not in view.
-  const taskIds = new Set(rows.filter((r) => r.kind === "call" && toolNameOf(r.message) === "task").map((r) => toolCallId(r.message)));
-  const inLane = (row: Row) => row.parent !== undefined && taskIds.has(row.parent);
-  const own = rows.filter((row) => !inLane(row));
+  // Finished turns and the stream's turn go through the same reducer path, so one builder lays out both.
+  const fromRows = applyTurnEvents(
+    EMPTY_TURN_STREAM,
+    rows.map((row) => ({ id: null, event: "message", data: row }))
+  ).elements;
+  const elements = mergeStream(fromRows, stream);
+  const resultOf = (element: TurnElement) => element.result ?? results.get(element.key) ?? null;
+  const indexOf = new Map(elements.map((element, index) => [element.key, index]));
 
-  // The text after Curri's last call is the answer (or still streaming); earlier text is narration.
-  // Calls that show nothing (the plan's, skill reads) do not end the answer once the turn is over:
-  // "Here is your CV" followed by a write_todo that ticks the last todo is still the answer.
-  const textAfter = (index: number) => own.some((row) => row.kind === "text" && row.index > index);
-  let lastCall = -1;
-  for (const row of own) {
-    if (row.kind !== "call") continue;
-    if (running || callKindOf(row.message) === "step" || textAfter(row.index)) lastCall = row.index;
-  }
-  const trailing = own.filter((row) => row.kind === "text" && row.index > lastCall);
-  const trailingText = trailing.map((row) => row.text!).join("\n\n");
-  const workRows = own.filter((row) => !trailing.includes(row));
+  // Started Curris: the elements of a `task` call's agent go into its lane, unless the call is not in view.
+  const taskKeys = new Set(elements.filter((e) => e.kind === "tool_call" && elementName(e) === "task").map((e) => e.key));
+  const inLane = (element: TurnElement) => element.agent.parentToolCallId !== null && taskKeys.has(element.agent.parentToolCallId);
+  const own = elements.filter((element) => !inLane(element));
 
   const stats = { steps: 0 };
   const open: OpenCall[] = [];
 
-  const stepOf = (row: Row, result: ChatMessage | undefined, runs: boolean): Step => {
-    const call = row.message;
-    const name = toolNameOf(call);
-    const input = inputOf(call);
+  const stateOf = (element: TurnElement, result: ChatMessage | null, runs: boolean): StepState => {
+    if (result) return resultState(result);
+    if (element.state === "done" || element.state === "failed" || element.state === "rejected") return element.state;
+    return runs && element.state !== "stopped" ? "running" : "stopped";
+  };
+
+  const stepOf = (element: TurnElement, runs: boolean): Step => {
+    const name = elementName(element);
+    const input = elementInput(element);
+    const result = resultOf(element);
     const path = pathOf(input);
-    const state: StepState = result ? resultState(result) : runs ? "running" : "stopped";
+    const state = stateOf(element, result, runs);
     const images = result?.metadata?.images;
     const target = path.startsWith("/templates/") ? templateTarget(path) : null;
-    const own = str(call.metadata?.user_facing_msg);
+    const ownLabel = str(element.row?.metadata?.user_facing_msg);
     // A failed step says what went wrong in the result's own words, when it has them.
     const output = result?.metadata?.tool_output;
     const failedMsg = output && typeof output === "object" ? str((output as Record<string, unknown>).user_facing_msg) : undefined;
-    if (state === "running") open.push({ name, input, own });
+    if (state === "running") open.push({ name, input, own: ownLabel });
     return {
-      id: toolCallId(call),
+      id: element.key,
       name,
       area: areaOf(name, input),
-      label: labelOf(name, input, own, state, failedMsg),
+      label: labelOf(name, input, ownLabel, state, failedMsg),
       state,
       target,
       input,
-      output: outputOf(result),
+      output: outputOf(result ?? undefined),
       images: Array.isArray(images) ? images.filter((src): src is string => typeof src === "string") : [],
-      order: row.index,
+      order: indexOf.get(element.key) ?? 0,
       templateId: templateIdOf(path),
       cvId: str(result?.metadata?.cv_id) ?? null,
     };
   };
 
-  /** The items of one run's rows, with consecutive steps of one kind merged. `runs`: its tool calls may still get a result. */
-  const buildItems = (scope: Row[], runs: boolean): WorkItem[] => {
+  /**
+   * The items of one run's elements. Where an element goes is decided from its tool name, its agent and its place; its
+   * input only refines labels and titles, so an item never changes group while it is written. Reads wait for their
+   * input (a skill read or not), which is complete before the next element starts. `runs`: its tool calls may still get a result.
+   */
+  const buildItems = (scope: TurnElement[], runs: boolean): WorkItem[] => {
     const items: WorkItem[] = [];
-    for (const row of scope) {
-      const key = `r${row.index}`;
+    const groupKinds = new Map<string, Area>();
+    const previewSteps = new Map<string, Step[]>();
+    for (const element of scope) {
       const last = items[items.length - 1];
-      if (row.kind === "thinking") {
-        items.push({ type: "thinking", key: `think-${row.index}`, text: row.text!, seconds: row.seconds ?? null, live: false });
+      if (element.kind === "thinking") {
+        if (element.state !== "streaming" && element.text.trim() === "") continue;
+        items.push({ type: "thinking", key: element.key, text: element.text, seconds: element.seconds, live: element.state === "streaming" });
         continue;
       }
-      if (row.kind === "text") {
-        items.push({ type: "narration", key, text: row.text! });
+      if (element.kind === "text") {
+        if (element.text.trim() !== "") items.push({ type: "narration", key: element.key, text: element.text });
         continue;
       }
 
-      const call = row.message;
-      const name = toolNameOf(call);
-      const kind = callKindOf(call);
-      if (kind === "plan" || kind === "listing") continue;
-      if (kind === "skill") {
-        const skill = str(call.metadata?.skill)!;
+      const name = elementName(element);
+      if (PLAN_TOOLS.includes(name)) continue;
+      if (element.state === "writing" && FILE_READ.includes(name)) {
+        if (runs) open.push({ name, input: {}, own: undefined });
+        continue;
+      }
+
+      const input = elementInput(element);
+      if (FILE_READ.includes(name) && pathOf(input).startsWith("/skills")) {
+        const skill = skillOf(name, input, element.row);
+        // A listing under /skills carries no skill name: it shows nothing.
+        if (!skill) continue;
         const label = SKILL_NAMES[skill] ?? capitalize(words(skill));
         if (last?.type === "skills") {
           if (!last.names.includes(label)) last.names.push(label);
         } else {
-          items.push({ type: "skills", key, names: [label] });
+          items.push({ type: "skills", key: element.key, names: [label] });
         }
         continue;
       }
 
       stats.steps++;
-      const result = results.get(toolCallId(call));
+      const result = resultOf(element);
 
       if (name === "task") {
-        const id = toolCallId(call);
-        const brief = str(inputOf(call).description) ?? "";
+        const brief = str(input.description) ?? "";
         const before = stats.steps;
-        const laneRuns = runs && !result;
-        const children = buildItems(rows.filter((r) => r.parent === id), laneRuns);
-        const state: StepState = result ? resultState(result) : runs ? "running" : "stopped";
-        if (state === "running") open.push({ name, input: inputOf(call), own: undefined });
+        const children = buildItems(
+          elements.filter((e) => e.agent.parentToolCallId === element.key),
+          runs && !result
+        );
+        const state = stateOf(element, result, runs);
+        if (state === "running") open.push({ name, input, own: undefined });
         const report = typeof result?.metadata?.tool_output === "string" ? outputOf(result) : null;
         items.push({
           type: "lane",
-          key,
+          key: element.key,
           title: brief.split("\n").map((line) => line.trim()).find((line) => line !== "") ?? "Started Curri",
           brief,
           state,
@@ -701,27 +732,39 @@ function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { 
         continue;
       }
 
-      const step = stepOf(row, result, runs);
-      if (step.target?.startsWith("Preview") || step.images.length > 0) {
-        if (last?.type === "preview" && last.state !== "running") {
-          last.pages.push(...step.images);
-          last.state = step.state;
+      const step = stepOf(element, runs);
+      const kind = kindByName(name);
+      if (FILE_READ.includes(name) && step.target?.startsWith("Preview")) {
+        // Consecutive preview reads are one item, whatever state the earlier ones are in.
+        if (last?.type === "preview") {
+          previewSteps.get(last.key)!.push(step);
         } else {
-          items.push({ type: "preview", key, state: step.state, pages: [...step.images], label: step.label, templateId: step.templateId });
+          previewSteps.set(element.key, [step]);
+          items.push({ type: "preview", key: element.key, state: step.state, pages: [], label: step.label, templateId: step.templateId });
         }
-      } else if (last?.type === "group" && last.area === kindOf(step)) {
+      } else if (last?.type === "group" && groupKinds.get(last.key) === kind) {
         last.steps.push(step);
-      } else if (last?.type === "step" && kindOf(last.step) === kindOf(step) && step.area !== "other") {
-        items[items.length - 1] = { type: "group", key: last.key, area: kindOf(step), title: "", state: "done", steps: [last.step, step], issues: 0, fixed: 0 };
+      } else if (last?.type === "step" && kindByName(last.step.name) === kind && kind !== "other") {
+        groupKinds.set(last.key, kind);
+        items[items.length - 1] = { type: "group", key: last.key, area: kind, title: "", state: "done", steps: [last.step, step], issues: 0, fixed: 0 };
       } else {
-        items.push({ type: "step", key, step });
+        items.push({ type: "step", key: element.key, step });
       }
     }
 
-    // Titles and issues once every step is in: a rejected write followed by a good one to the same file counts as fixed.
+    // States, titles and issues once every step is in: a rejected write followed by a good one to the same file counts as fixed.
     for (const item of items) {
+      if (item.type === "preview") {
+        const steps = previewSteps.get(item.key)!;
+        item.state = combinedState(steps.map((s) => s.state));
+        item.pages = steps.flatMap((s) => s.images);
+        continue;
+      }
       if (item.type !== "group") continue;
       item.state = combinedState(item.steps.map((s) => s.state));
+      // The kind said who merges; the title says what they did, from the steps' own input.
+      const areas = new Set(item.steps.map((s) => s.area));
+      if (areas.size === 1 && item.area !== "reads") item.area = item.steps[0].area;
       item.title = groupTitle(item.area, item.steps, item.state);
       const bad = item.steps.filter((s) => s.state === "failed" || s.state === "rejected");
       item.issues = bad.length;
@@ -730,20 +773,76 @@ function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { 
     return items;
   };
 
-  const items = buildItems(workRows, running);
-  const lastRow = rows[rows.length - 1];
-  // Reasoning and text of one model call stream together: once the answer streams, the thinking is no longer live.
-  const writing = running && lastRow?.kind === "text" && lastRow.message.id === STREAMING_MESSAGE_ID;
-  const livePending = running && liveReasoning.trim() !== "";
-  if (livePending) items.push({ type: "thinking", key: "live-thinking", text: liveReasoning, seconds: null, live: !writing });
+  // Curri's text is a message in place, outside the work; everything else joins the current stretch of work.
+  const raw: RawBlock[] = [];
+  for (const element of own) {
+    const index = indexOf.get(element.key) ?? 0;
+    if (element.kind === "text") {
+      // A text block counts once it has words: one that streams or ends blank never splits the stretch it sits in.
+      if (element.text.trim() === "") continue;
+      raw.push({ type: "message", element, index });
+      continue;
+    }
+    const previous = raw[raw.length - 1];
+    if (previous?.type === "stretch") {
+      previous.elements.push(element);
+      previous.last = index;
+    } else {
+      raw.push({ type: "stretch", elements: [element], first: index, last: index });
+    }
+  }
+
+  // The latest elapsed time and credits the rows carry, as a running total up to each element.
+  let secondsSoFar = 0;
+  let costSoFar = 0;
+  const totals = elements.map((element) => {
+    const carried = [element.row, resultOf(element)].filter((row): row is ChatMessage => row !== null);
+    secondsSoFar = Math.max(secondsSoFar, highest(carried, (row) => row.elapsed_time) ?? 0);
+    costSoFar = Math.max(costSoFar, highest(carried, (row) => row.credits_used) ?? 0);
+    return { seconds: secondsSoFar, cost: costSoFar };
+  });
+
+  const blocks: TurnBlock[] = raw.map((block, position) => {
+    if (block.type === "message") {
+      const { element } = block;
+      const live = element.state === "streaming" || (running && element.row?.id === STREAMING_MESSAGE_ID);
+      return { type: "message", key: element.key, text: element.text, live, at: element.row?.timestamp || new Date(element.at).toISOString() };
+    }
+    const before = stats.steps;
+    const items = buildItems(block.elements, running);
+    // The stretch's work and the message that closes it: the run's totals at its end less those before it.
+    const next = raw[position + 1];
+    const end = next?.type === "message" ? next.index : block.last;
+    const start = block.first > 0 ? totals[block.first - 1] : { seconds: 0, cost: 0 };
+    let seconds: number | null = totals[end].seconds - start.seconds;
+    if (seconds <= 0) {
+      // No saved row carries it yet, in a run still going: the clock of the elements.
+      const until = next?.type === "message" ? next.element.at : Math.max(...block.elements.map((e) => e.at));
+      const span = Math.round((until - block.elements[0].at) / 1000);
+      seconds = running && next && span > 0 ? span : null;
+    }
+    const cost = totals[end].cost - start.cost;
+    return {
+      type: "stretch",
+      key: block.elements[0].key,
+      items,
+      steps: stats.steps - before,
+      seconds,
+      cost: cost > 0 ? cost : null,
+      startedAt: block.elements[0].at,
+      writesPlan: block.elements.some((e) => elementName(e) === PLAN_TOOL && planWriteHolds(e, resultOf(e))),
+      running: running && position === raw.length - 1,
+    };
+  });
 
   // What Curri does now.
+  const last = elements[elements.length - 1];
   let activity = "Working";
   if (running) {
     const leaves = open.filter((call) => call.name !== "task");
-    if ((livePending && !writing) || lastRow?.kind === "thinking") activity = "Thinking";
-    else if (lastRow?.kind === "text") activity = "Writing";
-    else if (lastRow && str(lastRow.message.metadata?.skill)) activity = "Reading the rules";
+    if (last?.kind === "thinking") activity = "Thinking";
+    else if (last?.kind === "text") activity = "Writing";
+    else if (last?.kind === "tool_call" && FILE_READ.includes(elementName(last)) && skillOf(elementName(last), elementInput(last), last.row)) activity = "Reading the rules";
     else if (leaves.length === 1) activity = labelOf(leaves[0].name, leaves[0].input, leaves[0].own, "running");
     else if (leaves.length > 1) {
       const kinds = new Set(leaves.map((call) => (isRead(call.name) ? "reads" : areaOf(call.name, call.input))));
@@ -755,6 +854,7 @@ function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { 
   const sentContext = Array.isArray(carried) ? contextItemsFrom({ items: carried }) : contextItemsFrom(contextEvent);
   if (stopped) events.push({ kind: "stopped", key: `stopped-${turnIndex}`, text: STOPPED_NOTE_TEXT, before: false });
 
+  const stretches = blocks.filter((block): block is Stretch => block.type === "stretch");
   return {
     id: segment[0].id || `turn-${turnIndex}`,
     user,
@@ -765,18 +865,13 @@ function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { 
     seconds: highest(segment, (message) => message.elapsed_time),
     cost: highest(segment, (message) => message.credits_used),
     steps: stats.steps,
-    items,
-    results: resultsOf(items, sentContext),
-    answer: !running && trailingText.trim() !== "" ? trailingText : null,
-    answerAt: trailing.length > 0 ? trailing[trailing.length - 1].message.timestamp || null : null,
-    liveText: running && trailingText.trim() !== "" ? trailingText : null,
+    blocks,
+    // The plan sits in the first stretch that wrote it, else the first stretch: a place that never changes while the turn runs.
+    planKey: (stretches.find((s) => s.writesPlan) ?? stretches[0])?.key ?? null,
+    results: resultsOf(turnItems({ blocks }), sentContext),
     events,
     // A failed write left the plan as it was: it does not move the plan here.
-    writesPlan: rows.some((row) => {
-      if (row.kind !== "call" || toolNameOf(row.message) !== PLAN_TOOL) return false;
-      const result = results.get(toolCallId(row.message));
-      return !result || resultState(result) === "done";
-    }),
+    writesPlan: stretches.some((s) => s.writesPlan),
   };
 }
 
@@ -829,19 +924,18 @@ export interface BuildTurnsOptions {
   lastTurnRunning?: boolean;
   /** The turns the user stopped, by their user message's number (1 for the first): each closes with the Stopped note. */
   stoppedTurns?: number[];
-  /** The thinking text streaming in for the model call in progress (the last turn, while it runs). */
-  liveReasoning?: string;
+  /** The stream's elements: the last turn is laid out from them, running or just ended, until the chat reloads. */
+  stream?: TurnElement[];
 }
+
+const NO_ELEMENTS: TurnElement[] = [];
 
 /**
  * The turns of a conversation. Tool calls pair with their results by
  * `tool_call_id` across all messages; the legacy routing and specialist rows
  * of old chats stay out of the turns.
  */
-export function buildTurns(
-  messages: ChatMessage[],
-  { lastTurnRunning = true, stoppedTurns = [], liveReasoning = "" }: BuildTurnsOptions = {}
-): Turn[] {
+export function buildTurns(messages: ChatMessage[], { lastTurnRunning = true, stoppedTurns = [], stream = NO_ELEMENTS }: BuildTurnsOptions = {}): Turn[] {
   const results = resultsByCallId(messages);
   const all = segments(messages);
   let userCount = 0;
@@ -850,18 +944,18 @@ export function buildTurns(
     const isLast = turnIndex === all.length - 1;
     return buildTurn(segment, results, {
       running: lastTurnRunning && isLast,
-      liveReasoning: isLast ? liveReasoning : "",
       stopped: segment[0].role === "USER" && stoppedTurns.includes(userCount),
       turnIndex,
+      stream: isLast ? stream : NO_ELEMENTS,
     });
   });
 }
 
 /** What Curri does now in the conversation's last turn: the work line's text and the top bar's. */
-export function runActivity(messages: ChatMessage[], liveReasoning = ""): string {
+export function runActivity(messages: ChatMessage[]): string {
   const last = segments(messages).at(-1);
   if (!last) return "Working";
-  return buildTurn(last, resultsByCallId(messages), { running: true, liveReasoning, stopped: false, turnIndex: 0 }).activity;
+  return buildTurn(last, resultsByCallId(messages), { running: true, stopped: false, turnIndex: 0, stream: NO_ELEMENTS }).activity;
 }
 
 // ---------------------------------------------------------------- plan

@@ -6,6 +6,7 @@ import { createAppTheme } from "@/styles/theme";
 import type { ChatMessage } from "../../../types/chat.types";
 import ChatTurn from "../ChatTurn";
 import { buildTurns } from "../turnModel";
+import { EMPTY_TURN_STREAM, applyTurnEvents, type TurnElement, type TurnEventInput } from "@/lib/chat/turnStream";
 
 jest.mock("@/lib/markdown/MarkdownRenderer", () => ({
   __esModule: true,
@@ -31,9 +32,22 @@ const finished = (id: string, name: string, label: string, input: Record<string,
   msg("TOOL_RESULT", `Result from: ${name}`, { metadata: { type: "tool_result", tool_call_id: id, tool_name: name, tool_output: "ok", status: "ok", ...resultExtra } }),
 ];
 
-const renderTurn = (messages: ChatMessage[], { running = false, liveReasoning = "" } = {}) => {
-  const view = (isRunning: boolean, reasoning = liveReasoning) => {
-    const [turn] = buildTurns(messages, { lastTurnRunning: isRunning, liveReasoning: reasoning });
+/** The stream's elements after a thinking block with this text started (and, with `ended`, finished). */
+const thinkingStream = (text: string, ended = false): TurnElement[] => {
+  const events: Array<[string, unknown]> = [
+    ["block_start", { key: "c9:0", callId: "c9", blockIndex: 0, kind: "thinking", agent: { name: "Curri", parentToolCallId: null } }],
+    ["block_delta", { key: "c9:0", text }],
+    ...(ended ? ([["block_end", { key: "c9:0" }]] as Array<[string, unknown]>) : []),
+  ];
+  return applyTurnEvents(
+    EMPTY_TURN_STREAM,
+    events.map(([event, data], index): TurnEventInput => ({ id: index + 1, event, data, at: 1_000 * (index + 1) }))
+  ).elements;
+};
+
+const renderTurn = (messages: ChatMessage[], { running = false, stream = [] as TurnElement[] } = {}) => {
+  const view = (isRunning: boolean, elements = stream) => {
+    const [turn] = buildTurns(messages, { lastTurnRunning: isRunning, stream: elements });
     return (
       <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
         <ThemeProvider theme={createAppTheme()}>
@@ -43,7 +57,7 @@ const renderTurn = (messages: ChatMessage[], { running = false, liveReasoning = 
     );
   };
   const utils = render(view(running));
-  return { ...utils, rerunAs: (isRunning: boolean, reasoning?: string) => utils.rerender(view(isRunning, reasoning)) };
+  return { ...utils, rerunAs: (isRunning: boolean, elements?: TurnElement[]) => utils.rerender(view(isRunning, elements)) };
 };
 
 const inBoundedArea = (el: HTMLElement) => el.closest('[data-testid="bounded-area"]');
@@ -94,6 +108,50 @@ describe("the work line", () => {
 
     const line = screen.getByRole("button", { name: /Reading the job/ });
     expect(line).toHaveTextContent(/\d+:\d{2}$/);
+  });
+});
+
+describe("a fold per stretch of work", () => {
+  const twoStretches = [
+    msg("USER", "Go"),
+    ...finished("a", "get_job", "Reading the job"),
+    msg("AGENT", "Read it, now the CV.", { elapsed_time: 20, credits_used: 10 }),
+    ...finished("b", "update_summary_section", "Writing the summary"),
+    msg("AGENT", "All done.", { elapsed_time: 50, credits_used: 40 }),
+  ];
+
+  it("draws each stretch as its own fold with its own work line, the messages between them in place", () => {
+    renderTurn(twoStretches);
+
+    const folds = screen.getAllByTestId("fold");
+    expect(folds.map((fold) => within(fold).getByRole("button").textContent)).toEqual(["Worked 20s · 1 step · $0.10", "Worked 30s · 1 step · $0.30"]);
+    expect(screen.getAllByTestId("message-block").map((block) => block.textContent)).toEqual(["Read it, now the CV.", "All done."]);
+    // Fold, message, fold, message.
+    const order = Array.from(document.querySelectorAll('[data-testid="fold"], [data-testid="message-block"]')).map((el) => el.getAttribute("data-testid"));
+    expect(order).toEqual(["fold", "message-block", "fold", "message-block"]);
+
+    fireEvent.click(within(folds[1]).getByRole("button"));
+    expect(screen.getByText("Wrote the summary")).toBeInTheDocument();
+    expect(screen.queryByText("Read the job")).not.toBeInTheDocument();
+  });
+
+  it("keeps every fold open while the turn runs and closes them all at its end", async () => {
+    const { rerunAs } = renderTurn(twoStretches, { running: true });
+    expect(screen.getAllByTestId("fold").map((fold) => fold.getAttribute("data-open"))).toEqual(["true", "true"]);
+    expect(screen.getByText("Read the job")).toBeInTheDocument();
+    expect(screen.getByText("Wrote the summary")).toBeInTheDocument();
+
+    rerunAs(false);
+    expect(screen.getAllByTestId("fold").map((fold) => fold.getAttribute("data-open"))).toEqual(["false", "false"]);
+    await waitFor(() => expect(screen.queryByText("Read the job")).not.toBeInTheDocument());
+  });
+
+  it("shows only the status line while Curri works and nothing shows it yet", () => {
+    renderTurn([msg("USER", "Go")], { running: true });
+
+    expect(screen.queryByTestId("fold")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Working").length).toBeGreaterThan(0);
+    expect(screen.getByRole("status")).toHaveTextContent("Working");
   });
 });
 
@@ -163,7 +221,9 @@ describe("thinking", () => {
 
   it("shows Thought for 6s, opening to the summary of the reasoning", () => {
     renderTurn([msg("USER", "Go"), thought({}), ...finished("a", "get_job", "Reading the job"), msg("AGENT", "Done")]);
-    fireEvent.click(screen.getByRole("button", { name: /Worked/ }));
+    // Two stretches: the thinking before "On it.", then the job read before "Done".
+    const [thinkingFold] = screen.getAllByRole("button", { name: /Worked/ });
+    fireEvent.click(thinkingFold);
 
     const row = screen.getByRole("button", { name: "Thought for 6s" });
     expect(screen.queryByText("They want a one-page CV.")).not.toBeInTheDocument();
@@ -176,7 +236,7 @@ describe("thinking", () => {
     mockLayout({ scrollHeight: () => 500, clientHeight: () => 224 });
     try {
       renderTurn([msg("USER", "Go"), thought({}), ...finished("a", "get_job", "Reading the job"), msg("AGENT", "Done")]);
-      fireEvent.click(screen.getByRole("button", { name: /Worked/ }));
+      fireEvent.click(screen.getAllByRole("button", { name: /Worked/ })[0]);
       fireEvent.click(screen.getByRole("button", { name: "Thought for 6s" }));
 
       const area = screen.getByRole("region", { name: "Thinking" });
@@ -195,35 +255,35 @@ describe("thinking", () => {
     it("scrolls to the end each time the text changes", () => {
       let height = 300;
       mockLayout({ scrollHeight: () => height, clientHeight: () => 80 });
-      const { rerunAs } = renderTurn(running, { running: true, liveReasoning: "First line of thought" });
+      const { rerunAs } = renderTurn(running, { running: true, stream: thinkingStream("First line of thought") });
       expect(liveText().scrollTop).toBe(300);
 
       height = 420;
-      rerunAs(true, "First line of thought and a good deal more");
+      rerunAs(true, thinkingStream("First line of thought and a good deal more"));
       expect(liveText().scrollTop).toBe(420);
     });
 
     it("stops following once the reader scrolls up, and resumes at the end", () => {
       let height = 300;
       mockLayout({ scrollHeight: () => height, clientHeight: () => 80 });
-      const { rerunAs } = renderTurn(running, { running: true, liveReasoning: "First line of thought" });
+      const { rerunAs } = renderTurn(running, { running: true, stream: thinkingStream("First line of thought") });
 
       liveText().scrollTop = 40;
       fireEvent.scroll(liveText());
       height = 420;
-      rerunAs(true, "First line of thought and a good deal more");
+      rerunAs(true, thinkingStream("First line of thought and a good deal more"));
       expect(liveText().scrollTop).toBe(40);
 
       liveText().scrollTop = 340;
       fireEvent.scroll(liveText());
       height = 500;
-      rerunAs(true, "First line of thought and a good deal more, then more still");
+      rerunAs(true, thinkingStream("First line of thought and a good deal more, then more still"));
       expect(liveText().scrollTop).toBe(500);
     });
   });
 
   it("streams the live reasoning as Thinking while the turn runs", () => {
-    renderTurn([msg("USER", "Go"), ...finished("a", "get_job", "Reading the job")], { running: true, liveReasoning: "Comparing the job with the profile" });
+    renderTurn([msg("USER", "Go"), ...finished("a", "get_job", "Reading the job")], { running: true, stream: thinkingStream("Comparing the job with the profile") });
 
     const live = screen.getAllByTestId("thinking-row").find((row) => row.getAttribute("data-live") === "true")!;
     expect(within(live).getByText("Thinking")).toBeInTheDocument();
@@ -277,12 +337,14 @@ describe("result cards", () => {
     expect(inBoundedArea(within(profile).getByText("Added your Curri project"))).not.toBeNull();
   });
 
-  it("shows the cards before the answer", () => {
-    renderTurn([msg("USER", "Go"), ...finished("c", "add_experience_data_tool", "Adding your Curri project"), msg("AGENT", "Done.")]);
+  it("shows the cards after the last message, once the turn ended", () => {
+    const { rerunAs } = renderTurn([msg("USER", "Go"), ...finished("c", "add_experience_data_tool", "Adding your Curri project"), msg("AGENT", "Done.")], { running: true });
+    expect(screen.queryByTestId("result-card")).not.toBeInTheDocument();
 
+    rerunAs(false);
     const card = screen.getByTestId("result-card");
     const answer = screen.getByTestId("markdown");
-    expect(card.compareDocumentPosition(answer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(answer.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 
@@ -334,19 +396,20 @@ describe("the reader's actions in the fold", () => {
     expect(screen.getByText("First step").closest('[tabindex="-1"]')).toHaveFocus();
   });
 
-  it("counts steps, not items: a group counts its steps, thinking and narration none", () => {
+  it("counts steps, not items: a group counts its steps, thinking none", () => {
     const messages = [
       msg("USER", "Go"),
       ...finished("a", "write_file", "", { file_path: "/templates/t1/sections/summary.hbs", content: "x" }),
       ...finished("b", "write_file", "", { file_path: "/templates/t1/sections/skills.hbs", content: "y" }),
-      msg("AGENT", "Now the rest.", { metadata: { reasoning: "Next.", reasoning_seconds: 1 } }),
-      ...finished("c", "custom_tool_1", "Third step"),
-      ...finished("d", "custom_tool_2", "Fourth step"),
+      msg("TOOL_CALL", "custom_tool_1", { metadata: { type: "tool_call", tool_call_id: "c", tool_name: "custom_tool_1", user_facing_msg: "Third step", reasoning: "Next.", reasoning_seconds: 1 } }),
+      msg("TOOL_RESULT", "ok", { metadata: { type: "tool_result", tool_call_id: "c", tool_name: "custom_tool_1", tool_output: "ok", status: "ok" } }),
+      msg("TOOL_CALL", "custom_tool_2", { metadata: { type: "tool_call", tool_call_id: "d", tool_name: "custom_tool_2", user_facing_msg: "Fourth step", reasoning: "Then.", reasoning_seconds: 1 } }),
+      msg("TOOL_RESULT", "ok", { metadata: { type: "tool_result", tool_call_id: "d", tool_name: "custom_tool_2", tool_output: "ok", status: "ok" } }),
       ...finished("e", "custom_tool_3", "Fifth step"),
     ];
     renderTurn(messages, { running: true });
 
-    // Hidden: the group of 2 steps, the thinking and the narration.
+    // Hidden: the group of 2 steps and a thinking item; the window holds the last four items.
     expect(screen.getByRole("button", { name: "2 earlier steps" })).toBeInTheDocument();
   });
 });
