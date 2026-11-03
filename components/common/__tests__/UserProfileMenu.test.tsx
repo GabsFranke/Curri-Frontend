@@ -6,9 +6,6 @@ import { useBillingStore } from "@/store/billingStore";
 import { useUiStore } from "@/store/uiStore";
 import UserProfileMenu from "../UserProfileMenu";
 
-const mockPush = jest.fn();
-jest.mock("next/navigation", () => ({ useRouter: () => ({ push: mockPush }) }));
-
 let mockUser: { name?: string; nickname?: string; email?: string; picture?: string } | undefined;
 let mockLoading = false;
 jest.mock("@auth0/nextjs-auth0", () => ({ useUser: () => ({ user: mockUser, isLoading: mockLoading }) }));
@@ -25,7 +22,6 @@ const renderMenu = (props: React.ComponentProps<typeof UserProfileMenu> = {}) =>
 beforeEach(() => {
   mockUser = { name: "Maya Patel", email: "maya@curri.demo" };
   mockLoading = false;
-  mockPush.mockClear();
   mockFetchBalance.mockClear();
   useUiStore.setState({ theme: "github-dark" });
   useBillingStore.setState({ balanceCents: 482, fetchBalance: mockFetchBalance });
@@ -161,13 +157,15 @@ describe("UserProfileMenu", () => {
     ]);
   });
 
-  it("logs out from its last item", () => {
+  it("logs out from its last item, a plain link so Auth0 gets a full page load", () => {
     renderMenu();
     fireEvent.click(screen.getByRole("button", { name: "Account: Maya Patel" }));
 
-    fireEvent.click(screen.getByRole("menuitem", { name: "Log out" }));
+    const logout = screen.getByRole("menuitem", { name: "Log out" });
+    expect(logout).toHaveAttribute("href", "/auth/logout");
 
-    expect(mockPush).toHaveBeenCalledWith("/auth/logout");
+    fireEvent.click(logout);
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
   it("names an email sign-up (whose name is its email) by its nickname, with the email under it", () => {

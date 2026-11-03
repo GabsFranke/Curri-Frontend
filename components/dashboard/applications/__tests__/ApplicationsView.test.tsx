@@ -1,6 +1,6 @@
 import React from "react";
 import { act, fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
-import { ThemeProvider } from "@mui/material/styles";
+import { createTheme, ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { format, subDays } from "date-fns";
@@ -11,11 +11,33 @@ import { useSavedJobs } from "@/hooks/useSavedJobs";
 import { SAVED_COLLAPSED_KEY } from "../board/SavedColumn";
 import ApplicationsView from "../../views/ApplicationsView";
 
-/** The app theme (its tokens) around every render, as in the app. */
-const appTheme = createAppTheme();
+/**
+ * The app theme (its tokens) around every render, as in the app, without
+ * transitions. MUI keeps the page aria-hidden until the drawer's exit
+ * transition ends, so a timed one made the focus and role queries below flaky
+ * under load.
+ */
+const appTheme = createTheme(createAppTheme(), {
+  transitions: {
+    create: () => "none",
+    duration: {
+      shortest: 0,
+      shorter: 0,
+      short: 0,
+      standard: 0,
+      complex: 0,
+      enteringScreen: 0,
+      leavingScreen: 0,
+    },
+  },
+});
 const ThemeWrapper = ({ children }: { children: React.ReactNode }) => (
   <ThemeProvider theme={appTheme}>{children}</ThemeProvider>
 );
+
+// Every test renders the whole page (board, list, drawers), which is slow under a full parallel run:
+// this file took about 2 minutes there, and single tests passed 5 s.
+jest.setTimeout(20_000);
 const render = (ui: React.ReactElement, options?: Parameters<typeof rtlRender>[1]) =>
   rtlRender(ui, { wrapper: ThemeWrapper, ...options });
 
@@ -358,7 +380,7 @@ describe("ApplicationsView", () => {
     (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams(""));
     view.rerender(<ApplicationsView />);
     // The page stays hidden from assistive technology until the drawer has slid out.
-    expect(await screen.findByRole("button", { name: "Linear" })).toHaveFocus();
+    expect(await screen.findByRole("button", { name: "Linear" }, { timeout: 5000 })).toHaveFocus();
   });
 
   it("closes the drawer of an id from the URL that no card has, focus on the page's title", async () => {

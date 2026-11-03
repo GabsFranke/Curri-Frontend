@@ -1,5 +1,5 @@
 # Build stage
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 
 # Update base packages for security
 RUN apk update && apk upgrade --no-cache
@@ -52,7 +52,7 @@ RUN npm run build
 RUN npm prune --production && npm install typescript
 
 # Production stage
-FROM node:20-alpine AS production
+FROM node:24-alpine AS production
 
 # Update base packages for security
 RUN apk update && apk upgrade --no-cache

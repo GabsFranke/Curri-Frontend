@@ -2,7 +2,6 @@
 
 import React, { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useUser } from "@auth0/nextjs-auth0";
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
@@ -78,7 +77,6 @@ export default function UserProfileMenu({
   showTheme = true,
 }: UserProfileMenuProps) {
   const { user, isLoading } = useUser();
-  const router = useRouter();
   const muiTheme = useTheme();
   const balanceCents = useBillingStore((state) => state.balanceCents);
   const fetchBalance = useBillingStore((state) => state.fetchBalance);
@@ -261,10 +259,10 @@ export default function UserProfileMenu({
               <Divider key="out-divider" sx={{ my: 0.75 }} />,
               <MenuItem
                 key="logout"
-                onClick={() => {
-                  close();
-                  router.push("/auth/logout");
-                }}
+                // A full page load: the client router would run the Auth0 logout handler in a background fetch.
+                component="a"
+                href="/auth/logout"
+                onClick={close}
                 sx={itemSx}
               >
                 <ListItemIcon>

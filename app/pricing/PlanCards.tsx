@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
@@ -39,7 +38,10 @@ function interval(months: number): { name: string; per: string; period: string }
   return { name: `Every ${months} months`, per: `/${months} mo`, period: `${months} months` };
 }
 
-/** Log in, then come back to this page with the variant chosen. */
+/**
+ * Log in, then come back to this page with the variant chosen. Visitors get a
+ * plain link: the Auth0 /auth routes need a full page load, not the client router.
+ */
 const loginHref = (variantId?: string) =>
   `/auth/login?returnTo=${encodeURIComponent(variantId ? `/pricing?priceId=${variantId}` : "/pricing")}`;
 
@@ -49,7 +51,6 @@ const loginHref = (variantId?: string) =>
  * subscriber sees their plan as active and can switch to another.
  */
 export default function PlanCards({ model, preselectedPriceId, isAuthenticated, isAuthLoading, onError }: PlanCardsProps) {
-  const router = useRouter();
   const subscription = useBillingStore((state) => state.subscription);
   const fetchSubscription = useBillingStore((state) => state.fetchSubscription);
   const { subscribeToPlan, purchaseCredits, isLoading: isBuying } = useBillingActions();
@@ -91,10 +92,6 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
   const topUpDollars = topUp ? topUp.amountCents / 100 : smallestTopUp;
 
   const buy = async (variantId: string, tier?: string) => {
-    if (!isAuthenticated) {
-      router.push(loginHref(variantId));
-      return;
-    }
     try {
       if (tier) await subscribeToPlan(variantId, tier);
       else await purchaseCredits(variantId);
@@ -118,7 +115,9 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
         fullWidth
         // Without the tiers there is nothing to subscribe to yet; visitors can still log in.
         disabled={planBusy || (isAuthenticated && !plan.variantId)}
-        onClick={() => (plan.variantId ? buy(plan.variantId, plan.tier) : router.push(loginHref()))}
+        {...(isAuthenticated
+          ? { onClick: () => plan.variantId && buy(plan.variantId, plan.tier) }
+          : { href: loginHref(plan.variantId) })}
       >
         {label}
       </Button>
@@ -200,7 +199,9 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
               size="large"
               fullWidth
               disabled={busy || (isAuthenticated && !topUp)}
-              onClick={() => (topUp ? buy(topUp.variantId) : router.push(loginHref()))}
+              {...(isAuthenticated
+                ? { onClick: () => topUp && buy(topUp.variantId) }
+                : { href: loginHref(topUp?.variantId) })}
             >
               {topUp ? `Buy ${formatMoney(topUp.amountCents / 100)}` : "Buy credits"}
             </Button>
