@@ -76,6 +76,17 @@ describe("HeroSection", () => {
     expect(mockFieldProps?.dragArea?.current).toBe(container.querySelector("section"));
   });
 
+  it("marks the text block (title, lede, calls to action) as no place to start a globe drag, and the scene as one", () => {
+    const { container } = renderHero(STATS);
+
+    const text = container.querySelector("[data-globe-nodrag]");
+    expect(text).toContainElement(screen.getByRole("heading", { level: 1 }));
+    expect(text).toContainElement(screen.getByRole("link", { name: /Browse 21,509 open jobs/ }));
+    expect(text).toContainElement(screen.getByText(/CVs from about/));
+    expect(text).not.toContainElement(screen.getByTestId("hero-cv"));
+    expect(container.querySelectorAll("[data-globe-nodrag]")).toHaveLength(1);
+  });
+
   it.each([
     ["without countries (an old page)", STATS],
     ["missing", null],

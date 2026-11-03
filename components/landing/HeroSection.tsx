@@ -98,8 +98,7 @@ export default function HeroSection({ boardStats }: HeroSectionProps) {
       aria-labelledby="hero-title"
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      // A sideways swipe turns the globe; a vertical one still scrolls the page.
-      sx={{ position: "relative", isolation: "isolate", overflow: "hidden", touchAction: "pan-y pinch-zoom" }}
+      sx={{ position: "relative", isolation: "isolate", overflow: "hidden" }}
     >
       <HeroField
         jobs={stats?.jobs ?? null}
@@ -119,9 +118,13 @@ export default function HeroSection({ boardStats }: HeroSectionProps) {
             pt: 8,
             pb: 12,
             [theme.breakpoints.down("md")]: { gridTemplateColumns: "minmax(0, 1fr)", pt: 5, pb: 8, gap: 4.5 },
+            // A sideways swipe turns the globe; a vertical one still scrolls the page. Only where a drag can start:
+            // touch-action also binds a parent's children, so the text (which cannot start one) keeps double-tap zoom.
+            "& > :not([data-globe-nodrag])": { touchAction: "pan-y pinch-zoom" },
           })}
         >
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
+          {/* data-globe-nodrag: a press on the text selects it; it never turns the globe (see globeDrag). */}
+          <Box data-globe-nodrag="" sx={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
             <DisplayTitle level={1} id="hero-title" eyebrow="AI resume builder + free job board">
               A resume tailored to every job you apply{" "}to.
             </DisplayTitle>

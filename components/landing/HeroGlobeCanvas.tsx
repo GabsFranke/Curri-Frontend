@@ -149,13 +149,20 @@ function Globe({
       const disc = globeDisc(rect.width, rect.height, latestSettings.current);
       return Math.hypot(event.clientX - rect.left - disc.x, event.clientY - rect.top - disc.y) <= disc.radius;
     };
+    // Where a press would start a drag: over the disc, and not on a link, a button or the hero's text.
+    const canGrab = (event: PointerEvent) => isGlobeDragStart(event.target) && overDisc(event);
     const handleDown = (event: PointerEvent) => {
-      if (event.button !== 0 || state.active || !isGlobeDragStart(event.target) || !overDisc(event)) return;
+      if (event.button !== 0 || state.active || !canGrab(event)) return;
+      // The drag only starts once the pointer is captured: a refused capture must not leave it held.
+      try {
+        area.setPointerCapture(event.pointerId);
+      } catch {
+        return;
+      }
       state.active = true;
       state.pointerId = event.pointerId;
       state.x = event.clientX;
       state.y = event.clientY;
-      area.setPointerCapture(event.pointerId);
       area.style.cursor = "grabbing";
       invalidate();
     };
@@ -165,7 +172,7 @@ function Globe({
     };
     const handleMove = (event: PointerEvent) => {
       if (!state.active) {
-        area.style.cursor = overDisc(event) ? "grab" : "";
+        area.style.cursor = canGrab(event) ? "grab" : "";
         return;
       }
       if (event.pointerId !== state.pointerId) return;
@@ -179,7 +186,7 @@ function Globe({
       if (!state.active || event.pointerId !== state.pointerId) return;
       state.active = false;
       if (area.hasPointerCapture(event.pointerId)) area.releasePointerCapture(event.pointerId);
-      area.style.cursor = overDisc(event) ? "grab" : "";
+      area.style.cursor = canGrab(event) ? "grab" : "";
     };
     const handleLeave = () => {
       if (!state.active) area.style.cursor = "";

@@ -77,6 +77,15 @@ describe("isGlobeDragStart", () => {
     expect(isGlobeDragStart(document.getElementById("h"))).toBe(true);
   });
 
+  it("is false on the marked text block and what is inside it, so the text stays selectable", () => {
+    document.body.innerHTML = '<div id="d"><div id="text" data-globe-nodrag=""><h1 id="h">Title</h1><p id="p"><b id="b">Lede</b></p></div></div>';
+
+    for (const id of ["text", "h", "p", "b"]) {
+      expect(isGlobeDragStart(document.getElementById(id))).toBe(false);
+    }
+    expect(isGlobeDragStart(document.getElementById("d"))).toBe(true);
+  });
+
   it("is false without a target", () => {
     expect(isGlobeDragStart(null)).toBe(false);
   });
