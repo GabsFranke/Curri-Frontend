@@ -23,7 +23,7 @@ import { useActiveModel } from "@/hooks/useActiveModel";
 import { useModelConfig } from "@/hooks/useModelConfig";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useChatStore, selectTodos } from "@/store/chatStore";
-import { selectLiveCalls, selectLiveReasoning } from "@/store/chat/selectors";
+import { selectLiveReasoning } from "@/store/chat/selectors";
 import { toInvokeContext, useChatContextStore, type ChatContextItem } from "@/store/chatContextStore";
 import { useContextWarning } from "@/hooks/useContextWarning";
 import { useContextWarningState } from "@/hooks/useContextWarningState";
@@ -406,9 +406,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   // Curri's thinking for the model call in progress
   const liveReasoning = useChatStore(selectLiveReasoning(sessionId || ""));
 
-  // The calls Curri is writing now, shown as steps until their saved rows arrive
-  const liveCalls = useChatStore(selectLiveCalls(sessionId || ""));
-
   // The context window warning, over the composer
   const { showWarning, severity, percentage } = useContextWarning();
   const { shouldShow: showContextWarning, dismiss: dismissContextWarning } = useContextWarningState(severity, showWarning);
@@ -465,7 +462,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         todos={currentTodos}
         streamState={streamState}
         liveReasoning={liveReasoning}
-        liveCalls={liveCalls}
         notice={streamNotice}
         stoppedTurns={stoppedTurns}
         isVisible={isVisible}

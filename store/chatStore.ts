@@ -22,8 +22,6 @@ export interface SessionState {
   streamingMessage: string;
   /** Curri's thinking text for the model call in progress; its row holds it once that arrives. */
   liveReasoning: string;
-  /** TOOL_CALL rows Curri is still writing, by tool call id in order of first arrival; the saved row replaces each. Never saved. */
-  liveCalls: ChatMessage[];
   /** What went wrong with the stream (an error, a dropped connection): shown apart from Curri's text, never saved as it. */
   streamNotice: string;
   uiAction: UiAction | null;
@@ -77,7 +75,6 @@ const createDefaultSessionState = (): SessionState => ({
   todos: [],
   streamingMessage: "",
   liveReasoning: "",
-  liveCalls: [],
   streamNotice: "",
   uiAction: null,
   uiActionQueue: [],
@@ -143,7 +140,6 @@ export const useChatStore = create(
           todos: existingSession?.todos || [],
           streamingMessage: "",
           liveReasoning: "",
-          liveCalls: [],
           streamNotice: "",
           uiAction: null,
           uiActionQueue: [],
@@ -271,7 +267,6 @@ export const useChatStore = create(
     finalizeStream: (sessionId) => {
       set((state) => {
         const session = state.sessions[sessionId];
-        if (session) session.liveCalls = [];
         if (session && session.streamingMessage) {
           const finalMessage: ChatMessage = {
             id: `agent-message-${Date.now()}`, // Or generate a more robust ID
@@ -304,7 +299,6 @@ export const useChatStore = create(
           // The unfinished text is not kept: nothing of it shows after the Stopped note.
           session.streamingMessage = "";
           session.liveReasoning = "";
-          session.liveCalls = [];
           // Nothing is left to wait for: the offline notice goes with the run.
           session.streamNotice = "";
         }

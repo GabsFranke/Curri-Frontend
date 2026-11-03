@@ -421,34 +421,3 @@ describe("the answer's time", () => {
     expect(screen.getByTestId("markdown").closest("[title]")).toHaveAttribute("title", "10:05 AM");
   });
 });
-
-describe("a call being written", () => {
-  const write = (extra: Record<string, unknown> = {}) =>
-    msg("TOOL_CALL", "write_file", {
-      metadata: { type: "tool_call", tool_call_id: "w1", tool_name: "write_file", tool_input: { file_path: "/templates/t1/sections/summary.hbs", content: "<div/>" }, ...extra },
-    });
-
-  it("keeps the same step element when the saved row replaces the live one", () => {
-    const base = [msg("USER", "Go"), ...finished("a", "get_job", "Reading the job")];
-    const view = (messages: ChatMessage[], liveCalls: ChatMessage[], liveReasoning = "") => {
-      const [turn] = buildTurns(messages, { lastTurnRunning: true, liveCalls, liveReasoning });
-      return (
-        <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
-          <ThemeProvider theme={createAppTheme()}>
-            <ChatTurn turn={turn} plan={null} streamState="streaming" animateRow={() => false} />
-          </ThemeProvider>
-        </SWRConfig>
-      );
-    };
-    const rowOf = (label: string) => screen.getAllByTestId("step-row").find((row) => within(row).queryByText(label))!;
-
-    const { rerender } = render(view(base, [write()], "Planning the summary"));
-    const live = rowOf("Writing the summary section");
-    expect(live).toHaveAttribute("data-state", "running");
-
-    // The saved row brings the thinking along and the live call goes.
-    rerender(view([...base, msg("TOOL_CALL", "write_file", { ...write(), metadata: { ...write().metadata, reasoning: "Planning the summary" } })], []));
-
-    expect(rowOf("Writing the summary section")).toBe(live);
-  });
-});

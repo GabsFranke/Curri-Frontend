@@ -31,8 +31,6 @@ export type StreamEvent =
   | { event: "token"; data: { text: string } }
   | { event: "reasoning"; data: { text: string } }
   | { event: "message"; data: ChatMessage }
-  /** A TOOL_CALL row while Curri writes it: first with empty arguments, then complete. Never saved. */
-  | { event: "tool_call_live"; data: ChatMessage }
   | { event: "ui_action"; data: UiAction }
   | { event: "end"; data: { status: string } }
   | { event: "error"; data: { message: string } };
@@ -180,15 +178,6 @@ export const useStreamingAgent = (sessionId: string | null) => {
               updateSessionState(sid, { liveReasoning: "" });
             }
 
-            // The saved call replaces the one that was shown while it was written.
-            if (message.role === "TOOL_CALL" && message.metadata?.tool_call_id != null) {
-              const id = String(message.metadata.tool_call_id);
-              const live = getSessionState(sid).liveCalls;
-              if (live.some((call) => String(call.metadata?.tool_call_id) === id)) {
-                updateSessionState(sid, { liveCalls: live.filter((call) => String(call.metadata?.tool_call_id) !== id) });
-              }
-            }
-
             // The reply was already streamed as tokens: drop that text so the end does not add it again.
             if (message.role === "AGENT" && getSessionState(sid).streamingMessage) {
               updateSessionState(sid, { streamingMessage: "" });
@@ -200,19 +189,6 @@ export const useStreamingAgent = (sessionId: string | null) => {
               );
             }
             break;
-          case "tool_call_live": {
-            const call = parsedData.data as ChatMessage;
-            if (call.role !== "TOOL_CALL" || call.metadata?.tool_call_id == null) break;
-            const id = String(call.metadata.tool_call_id);
-            const session = getSessionState(sid);
-            // A saved row already holds this call (the announcement came late).
-            if (session.messages.some((m) => m.role === "TOOL_CALL" && String(m.metadata?.tool_call_id) === id)) break;
-            const at = session.liveCalls.findIndex((c) => String(c.metadata?.tool_call_id) === id);
-            updateSessionState(sid, {
-              liveCalls: at === -1 ? [...session.liveCalls, call] : session.liveCalls.map((c, i) => (i === at ? call : c)),
-            });
-            break;
-          }
           case "token":
             if (pendingTokensRef.current && pendingTokensRef.current.sid !== sid) flushTokens();
             pendingTokensRef.current = {
@@ -254,7 +230,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
             const run = getSessionState(sid).abortController;
             if (!rejoined) finalizeStream(sid);
             es.close();
-            updateSessionState(sid, { streamState: "closed", liveReasoning: "", liveCalls: [] });
+            updateSessionState(sid, { streamState: "closed", liveReasoning: "" });
 
             currentTaskIdRef.current = null;
             mutate("/api/v1/chat/sessions");
@@ -278,7 +254,6 @@ export const useStreamingAgent = (sessionId: string | null) => {
               streamState: "error",
               streamingMessage: "",
               liveReasoning: "",
-              liveCalls: [],
               streamNotice:
                 (parsedData.data.message as string) ||
                 "An error occurred during streaming",

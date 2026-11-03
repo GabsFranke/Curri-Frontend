@@ -1,4 +1,3 @@
-import type { ChatMessage } from "@/components/dashboard/chat/types/chat.types";
 import { ChatStoreState, ChatStoreActions } from "../chatStore";
 
 export const selectChatActions = (
@@ -29,12 +28,6 @@ export const selectUiAction = (sessionId: string) => (state: ChatStoreState) =>
 export const selectLiveReasoning =
   (sessionId: string) => (state: ChatStoreState) =>
     state.sessions[sessionId]?.liveReasoning || "";
-
-const NO_LIVE_CALLS: ChatMessage[] = [];
-
-export const selectLiveCalls =
-  (sessionId: string) => (state: ChatStoreState) =>
-    state.sessions[sessionId]?.liveCalls ?? NO_LIVE_CALLS;
 
 export const selectStreamingMessage =
   (sessionId: string) => (state: ChatStoreState) =>
