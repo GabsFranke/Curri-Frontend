@@ -53,7 +53,8 @@ const config: Config = {
     // Mock uuid
     "^uuid$": "<rootDir>/__mocks__/uuid.js"
   },
-  testPathIgnorePatterns: ["<rootDir>/node_modules/", "<rootDir>/.next/", "/_archive/"], // Corrected path for XML
+  // A `*.harness.tsx` file next to tests holds what several test files share; it is not a test.
+  testPathIgnorePatterns: ["<rootDir>/node_modules/", "<rootDir>/.next/", "/_archive/", "\\.harness\\.tsx?$"], // Corrected path for XML
   // Replaced files kept in `_archive/` folders are never tested or resolved.
   modulePathIgnorePatterns: ["/_archive/"],
   transformIgnorePatterns: [

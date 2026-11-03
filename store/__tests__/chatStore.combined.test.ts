@@ -81,4 +81,19 @@ describe("selectCombinedMessages", () => {
     useChatStore.getState().updateSessionState("s1", { streamingMessage: "" });
     expect(combined()).toBe(useChatStore.getState().sessions["s1"].messages);
   });
+
+  it("returns the new rows when the list grows without streamed text", () => {
+    useChatStore.getState().setMessages("s1", []);
+    expect(combined()).toEqual([]);
+    useChatStore.getState().addMessage("s1", row("u1", "USER", "Hi"));
+    expect(combined().map((m) => m.id)).toEqual(["u1"]);
+    useChatStore.getState().addMessage("s1", row("t1", "TOOL_CALL", ""));
+    expect(combined().map((m) => m.id)).toEqual(["u1", "t1"]);
+  });
+
+  it("shows a saved chat's rows once they load", () => {
+    expect(combined()).toEqual([]);
+    useChatStore.getState().setFetchedMessages("s1", [row("u1", "USER", "Hi"), row("a1", "AGENT", "Hello")]);
+    expect(combined().map((m) => m.id)).toEqual(["u1", "a1"]);
+  });
 });

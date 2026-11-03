@@ -10,9 +10,12 @@ import {
   planSteps,
   runActivity,
   toolRunState,
+  turnItems,
   type Step,
+  type Turn,
   type WorkItem,
 } from "../turnModel";
+import { EMPTY_TURN_STREAM, applyTurnEvents, type TurnEventInput } from "@/lib/chat/turnStream";
 
 let seq = 0;
 const msg = (role: ChatMessage["role"], content: ChatMessage["content"], extra: Partial<ChatMessage> = {}): ChatMessage => ({
@@ -43,6 +46,18 @@ const finished = (id: string, name: string, input: Record<string, unknown> = {},
 const stepsOf = (items: WorkItem[]): Step[] =>
   items.flatMap((item) => (item.type === "step" ? [item.step] : item.type === "group" ? item.steps : []));
 
+const itemsOf = (turn: Turn): WorkItem[] => turnItems(turn);
+/** The turn's blocks in order, as "stretch" and "message: text". */
+const layoutOf = (turn: Turn) => turn.blocks.map((block) => (block.type === "stretch" ? "stretch" : `message: ${block.text}`));
+const messagesOf = (turn: Turn) => turn.blocks.flatMap((block) => (block.type === "message" ? [block.text] : []));
+const CURRI = { name: "Curri", parentToolCallId: null };
+/** The stream's elements after these block events (ids from 1, in order). */
+const streamOf = (...events: Array<[string, unknown]>) =>
+  applyTurnEvents(
+    EMPTY_TURN_STREAM,
+    events.map(([event, data], index): TurnEventInput => ({ id: index + 1, event, data, at: 1_000 * (index + 1) }))
+  ).elements;
+
 describe("steps", () => {
   it("merges reads of any kind into one group", () => {
     const turn = turnOf([
@@ -52,7 +67,7 @@ describe("steps", () => {
       ...finished("c", "read_file", { file_path: "/notes.md" }),
     ]);
 
-    expect(turn.items).toEqual([expect.objectContaining({ type: "group", title: "Looked up 3 things", state: "done" })]);
+    expect(itemsOf(turn)).toEqual([expect.objectContaining({ type: "group", title: "Looked up 3 things", state: "done" })]);
     expect(turn.steps).toBe(3);
   });
 
@@ -65,25 +80,25 @@ describe("steps", () => {
       ...finished("d", "write_file", section("skills")),
     ]);
 
-    expect(turn.items.map((item) => item.type)).toEqual(["group", "step", "step"]);
-    expect(turn.items[0]).toMatchObject({ title: "Wrote 2 template files" });
+    expect(itemsOf(turn).map((item) => item.type)).toEqual(["group", "step", "step"]);
+    expect(itemsOf(turn)[0]).toMatchObject({ title: "Wrote 2 template files" });
   });
 
   it("labels a file step from its path, in past tense once done", () => {
     const messages = [user("Go"), ...finished("a", "write_file", section("experience")), call("b", "edit_file", { file_path: "/templates/t1/styles.css" })];
 
     const finishedTurn = turnOf(messages);
-    expect(stepsOf(finishedTurn.items).map((s) => [s.label, s.state])).toEqual([
+    expect(stepsOf(itemsOf(finishedTurn)).map((s) => [s.label, s.state])).toEqual([
       ["Wrote the experience section", "done"],
       ["Editing the global styles (stopped)", "stopped"],
     ]);
-    expect(stepsOf(turnOf(messages, { lastTurnRunning: true }).items)[1]).toMatchObject({ label: "Editing the global styles", state: "running" });
+    expect(stepsOf(itemsOf(turnOf(messages, { lastTurnRunning: true })))[1]).toMatchObject({ label: "Editing the global styles", state: "running" });
   });
 
   it("labels a step from its own message, in past tense once done", () => {
     const turn = turnOf([user("Go"), ...finished("a", "add_project", {}, { user_facing_msg: "Adding your Curri project..." })]);
 
-    expect(stepsOf(turn.items)[0].label).toBe("Added your Curri project");
+    expect(stepsOf(itemsOf(turn))[0].label).toBe("Added your Curri project");
     expect(pastTense("Writing the skills section")).toBe("Wrote the skills section");
     expect(pastTense("Updating the title")).toBe("Updated the title");
     expect(pastTense("Reading the job")).toBe("Read the job");
@@ -94,7 +109,7 @@ describe("steps", () => {
     const turn = turnOf([user("Go"), ...finished("w", "write_todo"), ...finished("a", "get_job")]);
 
     expect(turn.steps).toBe(1);
-    expect(turn.items).toHaveLength(1);
+    expect(itemsOf(turn)).toHaveLength(1);
   });
 
   it("makes a preview read an item with the pages Curri saw, merging consecutive ones", () => {
@@ -105,7 +120,7 @@ describe("steps", () => {
       ...finished("b", "read_file", { file_path: "/templates/t1/preview-3.png" }, {}, { images: [page(3)] }),
     ]);
 
-    expect(turn.items).toEqual([expect.objectContaining({ type: "preview", pages: [page(1), page(2), page(3)], templateId: "t1" })]);
+    expect(itemsOf(turn)).toEqual([expect.objectContaining({ type: "preview", pages: [page(1), page(2), page(3)], templateId: "t1" })]);
   });
 
   it("counts a rejected write that a later write fixed", () => {
@@ -116,13 +131,13 @@ describe("steps", () => {
       ...finished("b", "write_file", section("summary")),
     ]);
 
-    expect(turn.items[0]).toMatchObject({ type: "group", issues: 1, fixed: 1 });
+    expect(itemsOf(turn)[0]).toMatchObject({ type: "group", issues: 1, fixed: 1 });
   });
 });
 
 describe("step wording", () => {
   const failedTurn = (name: string, input: Record<string, unknown>, callExtra: Record<string, unknown> = {}, output: unknown = "boom") =>
-    stepsOf(turnOf([user("Go"), call("a", name, input, callExtra), result("a", name, output, { status: "error" })]).items)[0];
+    stepsOf(itemsOf(turnOf([user("Go"), call("a", name, input, callExtra), result("a", name, output, { status: "error" })])))[0];
 
   it("says Failed to <verb> <object> for a failed step, from the tool name as main did", () => {
     expect(failedTurn("update_experience_item", {}, { user_facing_msg: "Updating your experience" }).label).toBe("Failed to update Experience");
@@ -138,8 +153,8 @@ describe("step wording", () => {
   it("marks a stopped step stopped, and leaves rejected and running wording alone", () => {
     const messages = [user("Go"), call("a", "get_job", {}, { user_facing_msg: "Reading the job" })];
 
-    expect(stepsOf(turnOf(messages).items)[0].label).toBe("Reading the job (stopped)");
-    expect(stepsOf(turnOf(messages, { lastTurnRunning: true }).items)[0].label).toBe("Reading the job");
+    expect(stepsOf(itemsOf(turnOf(messages)))[0].label).toBe("Reading the job (stopped)");
+    expect(stepsOf(itemsOf(turnOf(messages, { lastTurnRunning: true })))[0].label).toBe("Reading the job");
   });
 });
 
@@ -155,7 +170,7 @@ describe("status", () => {
       result("c", "write_file", "plain text", { status: "rejected" }),
     ]);
 
-    expect(stepsOf(turn.items).map((s) => s.state)).toEqual(["done", "failed", "rejected"]);
+    expect(stepsOf(itemsOf(turn)).map((s) => s.state)).toEqual(["done", "failed", "rejected"]);
   });
 
   it("falls back to the text rule for old rows without a status", () => {
@@ -166,93 +181,101 @@ describe("status", () => {
     };
     const turn = turnOf([user("Go"), call("a", "get_job"), old("a", "Error: no such job"), call("b", "get_user_profile"), old("b", "4 roles"), call("c", "list_user_cvs"), old("c", { error: "boom" })]);
 
-    expect(stepsOf(turn.items).map((s) => s.state)).toEqual(["failed", "done", "failed"]);
+    expect(stepsOf(itemsOf(turn)).map((s) => s.state)).toEqual(["failed", "done", "failed"]);
   });
 
   it("reads a call with no result as running while its turn runs, else stopped", () => {
     const messages = [user("Go"), call("a", "get_job"), user("Again"), call("b", "get_job")];
 
     const turns = buildTurns(messages, { lastTurnRunning: true });
-    expect(turns.map((turn) => stepsOf(turn.items)[0].state)).toEqual(["stopped", "running"]);
+    expect(turns.map((turn) => stepsOf(itemsOf(turn))[0].state)).toEqual(["stopped", "running"]);
     expect(buildTurns(messages, done)[1].status).toBe("done");
-    expect(stepsOf(buildTurns(messages, done)[1].items)[0].state).toBe("stopped");
+    expect(stepsOf(itemsOf(buildTurns(messages, done)[1]))[0].state).toBe("stopped");
   });
 
   it("pairs a call with its result even when the result comes in a later turn", () => {
     const turns = buildTurns([user("Go"), call("a", "get_job"), user("And?"), result("a", "get_job")], done);
 
-    expect(stepsOf(turns[0].items)[0].state).toBe("done");
+    expect(stepsOf(itemsOf(turns[0]))[0].state).toBe("done");
   });
 });
 
-describe("text, narration and the answer", () => {
-  it("makes text followed by a call narration, and the last text the answer", () => {
+describe("text and the fold layout", () => {
+  it("lays Curri's text out in place between stretches of work, the last text the answer", () => {
     const turn = turnOf([user("Go"), agent("I'll read the job first."), ...finished("a", "get_job"), agent("Here is what I found.")]);
 
-    expect(turn.items.map((item) => item.type)).toEqual(["narration", "step"]);
-    expect(turn.items[0]).toMatchObject({ text: "I'll read the job first." });
-    expect(turn.answer).toBe("Here is what I found.");
-    expect(turn.liveText).toBeNull();
+    expect(layoutOf(turn)).toEqual(["message: I'll read the job first.", "stretch", "message: Here is what I found."]);
+    expect(itemsOf(turn).map((item) => item.type)).toEqual(["step"]);
+    expect(turn.blocks.at(-1)).toMatchObject({ type: "message", live: false });
   });
 
-  it("shows the streaming row and trailing text as live text while the turn runs", () => {
+  it("opens a new stretch after each message", () => {
+    const turn = turnOf([user("Go"), ...finished("a", "get_job"), agent("Read it."), ...finished("b", "update_summary_section"), ...finished("c", "get_job"), agent("Done.")]);
+
+    expect(layoutOf(turn)).toEqual(["stretch", "message: Read it.", "stretch", "message: Done."]);
+    const stretches = turn.blocks.flatMap((block) => (block.type === "stretch" ? [block] : []));
+    expect(stretches.map((s) => s.steps)).toEqual([1, 2]);
+    expect(stretches.map((s) => s.key)).toEqual(["a", "b"]);
+  });
+
+  it("shows the streaming row as live text while the turn runs, and as plain text once it ended", () => {
     const messages = [user("Go"), ...finished("a", "get_job"), agent("Half of the answ", { id: "streaming-agent-message" })];
-    const running = turnOf(messages, { lastTurnRunning: true });
 
-    expect(running.liveText).toBe("Half of the answ");
-    expect(running.answer).toBeNull();
-    expect(turnOf(messages).answer).toBe("Half of the answ");
+    expect(turnOf(messages, { lastTurnRunning: true }).blocks.at(-1)).toMatchObject({ type: "message", text: "Half of the answ", live: true });
+    expect(turnOf(messages).blocks.at(-1)).toMatchObject({ type: "message", text: "Half of the answ", live: false });
   });
 
-  it("moves live text into the work when a call follows it", () => {
+  it("keeps live text where it streams when a call follows it", () => {
     const turn = turnOf([user("Go"), agent("Let me check.", { id: "streaming-agent-message" }), call("a", "get_job")], { lastTurnRunning: true });
 
-    expect(turn.liveText).toBeNull();
-    expect(turn.items.map((item) => item.type)).toEqual(["narration", "step"]);
+    expect(layoutOf(turn)).toEqual(["message: Let me check.", "stretch"]);
   });
 
-  it("carries no text item for empty content", () => {
+  it("carries no message for empty content", () => {
     const turn = turnOf([user("Go"), agent("   "), ...finished("a", "get_job"), agent("")]);
 
-    expect(turn.items.map((item) => item.type)).toEqual(["step"]);
-    expect(turn.answer).toBeNull();
+    expect(layoutOf(turn)).toEqual(["stretch"]);
   });
 
-  it("shows text before the plan call as narration", () => {
+  it("puts a text before the plan call outside, and the plan call in a stretch of its own", () => {
     const turn = turnOf([user("Go"), agent("Planning."), ...finished("w", "write_todo"), agent("All set.")]);
 
-    expect(turn.items).toEqual([expect.objectContaining({ type: "narration", text: "Planning." })]);
-    expect(turn.answer).toBe("All set.");
+    expect(layoutOf(turn)).toEqual(["message: Planning.", "stretch", "message: All set."]);
+    expect(itemsOf(turn)).toEqual([]);
   });
 });
 
-describe("the answer next to the plan", () => {
-  it("shows the text before a closing write_todo as the answer, outside the work", () => {
+describe("the plan's stretch", () => {
+  it("is the first stretch that wrote the plan, and the first stretch without a write in view", () => {
+    const turn = turnOf([
+      user("Go"),
+      ...finished("a", "get_job"),
+      agent("Planning."),
+      ...finished("w", "write_todo"),
+      agent("All set."),
+      ...finished("b", "update_summary_section"),
+      ...finished("w2", "write_todo"),
+    ]);
+
+    expect(turn.planKey).toBe("w");
+    expect(turn.writesPlan).toBe(true);
+    const noWrite = turnOf([user("Go"), ...finished("a", "get_job"), agent("Done."), ...finished("b", "update_summary_section")]);
+    expect(noWrite.planKey).toBe("a");
+    expect(noWrite.writesPlan).toBe(false);
+    expect(turnOf([user("Go"), agent("Hi")]).planKey).toBeNull();
+  });
+
+  it("keeps a closing write_todo after the text in its own stretch, with the text as the answer message", () => {
     const turn = turnOf([user("Go"), ...finished("a", "get_job"), agent("Here is your tailored CV."), ...finished("w", "write_todo")]);
 
-    expect(turn.answer).toBe("Here is your tailored CV.");
-    expect(turn.items.map((item) => item.type)).toEqual(["step"]);
+    expect(layoutOf(turn)).toEqual(["stretch", "message: Here is your tailored CV.", "stretch"]);
+    expect(turn.planKey).toBe("w");
   });
 
-  it("does the same for a turn with only the text and the plan call, and for a closing skill read", () => {
-    expect(turnOf([user("Go"), agent("Done."), ...finished("w", "write_todo")]).answer).toBe("Done.");
-    const skill = finished("s", "read_file", { file_path: "/skills/cv/SKILL.md" }, { skill: "cv" });
-    expect(turnOf([user("Go"), ...finished("a", "get_job"), agent("Done."), ...skill]).answer).toBe("Done.");
-  });
+  it("times a message by its row", () => {
+    const turn = turnOf([user("Go"), agent("All set.", { timestamp: "2026-10-29T10:05:00Z" })]);
 
-  it("keeps text that a later text follows as narration, and the time of the answer", () => {
-    const turn = turnOf([user("Go"), agent("Planning."), ...finished("w", "write_todo"), agent("All set.", { timestamp: "2026-10-29T10:05:00Z" }), ...finished("w2", "write_todo")]);
-
-    expect(turn.items).toEqual([expect.objectContaining({ type: "narration", text: "Planning." })]);
-    expect(turn.answer).toBe("All set.");
-    expect(turn.answerAt).toBe("2026-10-29T10:05:00Z");
-  });
-
-  it("keeps text before a plan call narration while the turn runs", () => {
-    const turn = turnOf([user("Go"), agent("Planning."), call("w", "write_todo")], { lastTurnRunning: true });
-
-    expect(turn.liveText).toBeNull();
-    expect(turn.items).toEqual([expect.objectContaining({ type: "narration" })]);
+    expect(turn.blocks.at(-1)).toMatchObject({ type: "message", at: "2026-10-29T10:05:00Z" });
   });
 });
 
@@ -260,40 +283,89 @@ describe("thinking", () => {
   it("puts a thinking item before the text row that carries the reasoning", () => {
     const turn = turnOf([user("Go"), agent("On it.", { metadata: { reasoning: "They want a CV.", reasoning_seconds: 6 } }), ...finished("a", "get_job"), agent("Done")]);
 
-    expect(turn.items.map((item) => item.type)).toEqual(["thinking", "narration", "step"]);
-    expect(turn.items[0]).toMatchObject({ text: "They want a CV.", seconds: 6, live: false });
+    expect(layoutOf(turn)).toEqual(["stretch", "message: On it.", "stretch", "message: Done"]);
+    expect(itemsOf(turn).map((item) => item.type)).toEqual(["thinking", "step"]);
+    expect(itemsOf(turn)[0]).toMatchObject({ text: "They want a CV.", seconds: 6, live: false });
   });
 
   it("puts a thinking item before the tool row that carries the reasoning", () => {
     const turn = turnOf([user("Go"), ...finished("a", "get_job", {}, { reasoning: "Read the job.", reasoning_seconds: 2 })]);
 
-    expect(turn.items.map((item) => item.type)).toEqual(["thinking", "step"]);
+    expect(itemsOf(turn).map((item) => item.type)).toEqual(["thinking", "step"]);
   });
 
-  it("keeps the reasoning of an answer text in the work", () => {
+  it("opens a stretch with the reasoning of an answer text, ahead of the answer", () => {
     const turn = turnOf([user("Go"), agent("Quick answer", { metadata: { reasoning: "Simple question.", reasoning_seconds: 1 } })]);
 
-    expect(turn.items).toEqual([expect.objectContaining({ type: "thinking" })]);
-    expect(turn.answer).toBe("Quick answer");
+    expect(layoutOf(turn)).toEqual(["stretch", "message: Quick answer"]);
+    expect(itemsOf(turn)).toEqual([expect.objectContaining({ type: "thinking" })]);
   });
 
-  it("puts the live reasoning last in the work of the running turn", () => {
-    const messages = [user("Go"), ...finished("a", "get_job")];
-    const running = turnOf(messages, { lastTurnRunning: true, liveReasoning: "Comparing the job with" });
+  it("shows the streaming thinking live, in the stretch it opens, and says Thinking", () => {
+    const stream = streamOf(["block_start", { key: "c1:0", callId: "c1", blockIndex: 0, kind: "thinking", agent: CURRI }], ["block_delta", { key: "c1:0", text: "Comparing the job with" }]);
+    const running = buildTurns([user("Go")], { lastTurnRunning: true, stream })[0];
 
-    expect(running.items.map((item) => item.type)).toEqual(["step", "thinking"]);
-    expect(running.items[1]).toMatchObject({ live: true, text: "Comparing the job with" });
+    expect(itemsOf(running)).toEqual([expect.objectContaining({ type: "thinking", live: true, text: "Comparing the job with", key: "c1:0" })]);
     expect(running.activity).toBe("Thinking");
-    expect(turnOf(messages, { lastTurnRunning: false, liveReasoning: "Comparing" }).items.map((item) => item.type)).toEqual(["step"]);
+    expect(running.blocks[0]).toMatchObject({ type: "stretch", running: true });
   });
 
-  it("stops the live thinking and says Writing once the answer streams", () => {
-    const messages = [user("Go"), ...finished("a", "get_job"), agent("Half of the answ", { id: "streaming-agent-message" })];
-    const running = turnOf(messages, { lastTurnRunning: true, liveReasoning: "Comparing the job with" });
+  it("ends the live thinking and says Writing once the text starts, which streams outside", () => {
+    const stream = streamOf(
+      ["block_start", { key: "c1:0", callId: "c1", blockIndex: 0, kind: "thinking", agent: CURRI }],
+      ["block_delta", { key: "c1:0", text: "Comparing" }],
+      ["block_end", { key: "c1:0" }],
+      ["block_start", { key: "c1:1", callId: "c1", blockIndex: 1, kind: "text", agent: CURRI }],
+      ["block_delta", { key: "c1:1", text: "Half of the answ" }]
+    );
+    const running = buildTurns([user("Go")], { lastTurnRunning: true, stream })[0];
 
-    expect(running.items[1]).toMatchObject({ type: "thinking", live: false });
+    expect(itemsOf(running)).toEqual([expect.objectContaining({ type: "thinking", live: false })]);
+    expect(running.blocks.at(-1)).toMatchObject({ type: "message", key: "c1:1", live: true, text: "Half of the answ" });
     expect(running.activity).toBe("Writing");
-    expect(runActivity(messages, "Comparing the job with")).toBe("Writing");
+  });
+
+  it("never splits a stretch on a text block that is still blank or ends blank", () => {
+    const steps = (...events: Array<[string, Record<string, unknown>]>) =>
+      streamOf(
+        ["block_start", { key: "t1", callId: "c1", blockIndex: 0, kind: "tool_call", agent: CURRI, toolName: "get_job", toolCallId: "t1" }],
+        ["block_end", { key: "t1", input: { job_id: "j" } }],
+        ...events
+      );
+    const blankStart: Array<[string, Record<string, unknown>]> = [["block_start", { key: "c2:0", callId: "c2", blockIndex: 0, kind: "text", agent: CURRI }]];
+    const layouts = [
+      steps(...blankStart),
+      steps(...blankStart, ["block_delta", { key: "c2:0", text: "\n\n" }]),
+      steps(...blankStart, ["block_delta", { key: "c2:0", text: "\n\n" }], ["block_end", { key: "c2:0" }], ["block_start", { key: "t2", callId: "c2", blockIndex: 1, kind: "tool_call", agent: CURRI, toolName: "get_job", toolCallId: "t2" }]),
+    ].map((stream) => buildTurns([user("Go")], { lastTurnRunning: true, stream })[0].blocks.map((block) => `${block.type}:${block.key}`));
+
+    expect(layouts).toEqual([["stretch:t1"], ["stretch:t1"], ["stretch:t1"]]);
+  });
+});
+
+describe("a stream that holds only the end of the run", () => {
+  it("puts the saved rows it does not hold first, then lays out the stream's elements", () => {
+    const stream = streamOf(
+      ["block_start", { key: "c2:0", callId: "c2", blockIndex: 0, kind: "thinking", agent: CURRI }],
+      ["block_delta", { key: "c2:0", text: "Now the summary." }]
+    );
+    const messages = [user("Go"), agent("Read it.", { metadata: { call_id: "c1", key: "c1:text" } }), ...finished("a", "get_job", {}, { call_id: "c1" })];
+    const turn = buildTurns(messages, { lastTurnRunning: true, stream })[0];
+
+    expect(layoutOf(turn)).toEqual(["message: Read it.", "stretch"]);
+    expect(itemsOf(turn).map((item) => item.type)).toEqual(["step", "thinking"]);
+    expect(itemsOf(turn)[1]).toMatchObject({ key: "c2:0", live: true });
+  });
+
+  it("uses the stream alone when it holds every saved row, and drops the synthetic streaming row", () => {
+    const stream = streamOf(
+      ["block_start", { key: "c1:1", callId: "c1", blockIndex: 1, kind: "text", agent: CURRI }],
+      ["block_delta", { key: "c1:1", text: "Half" }]
+    );
+    const messages = [user("Go"), agent("Half", { id: "streaming-agent-message" })];
+    const turn = buildTurns(messages, { lastTurnRunning: true, stream })[0];
+
+    expect(turn.blocks).toEqual([expect.objectContaining({ type: "message", key: "c1:1", text: "Half", live: true })]);
   });
 });
 
@@ -306,14 +378,14 @@ describe("skills", () => {
       ...finished("c", "read_file", { file_path: "/skills/template/SKILL.md" }, { skill: "template" }),
     ]);
 
-    expect(turn.items).toEqual([expect.objectContaining({ type: "skills", names: ["Templates", "Template design"] })]);
+    expect(itemsOf(turn)).toEqual([expect.objectContaining({ type: "skills", names: ["Templates", "Template design"] })]);
     expect(turn.steps).toBe(0);
   });
 
   it("shows nothing for a listing under /skills", () => {
     const turn = turnOf([user("Go"), ...finished("a", "ls", { path: "/skills/" }), ...finished("b", "glob", { pattern: "/skills/*" })]);
 
-    expect(turn.items).toEqual([]);
+    expect(itemsOf(turn)).toEqual([]);
     expect(turn.steps).toBe(0);
   });
 });
@@ -331,22 +403,22 @@ describe("started Curris", () => {
   it("puts the rows of a started Curri inside its lane, with its title, brief and report", () => {
     const turn = turnOf([user("Go"), ...lane, result("c2", "get_job", "ok", { parent_tool_call_id: "k1" }), result("k1", "task", "The Marvik CV is ready.", {}), agent("Both are ready.")]);
 
-    expect(turn.items).toHaveLength(1);
-    const item = turn.items[0];
+    expect(itemsOf(turn)).toHaveLength(1);
+    const item = itemsOf(turn)[0];
     if (item.type !== "lane") throw new Error("expected a lane");
     expect(item).toMatchObject({ title: "Tailor the Marvik CV", brief, state: "done", steps: 2, report: "The Marvik CV is ready." });
     expect(item.items.map((i) => i.type)).toEqual(["thinking", "step", "narration", "step"]);
     expect(item.items[0]).toMatchObject({ text: "Lead with impact." });
-    expect(turn.answer).toBe("Both are ready.");
+    expect(messagesOf(turn)).toEqual(["Both are ready."]);
   });
 
   it("is running while its task has no result, and stopped when the turn ended without one", () => {
     const messages = [user("Go"), ...lane];
 
-    const running = turnOf(messages, { lastTurnRunning: true }).items[0];
+    const running = itemsOf(turnOf(messages, { lastTurnRunning: true }))[0];
     expect(running).toMatchObject({ type: "lane", state: "running" });
     expect(running.type === "lane" && stepsOf(running.items).map((s) => s.state)).toEqual(["done", "running"]);
-    const stopped = turnOf(messages).items[0];
+    const stopped = itemsOf(turnOf(messages))[0];
     expect(stopped).toMatchObject({ type: "lane", state: "stopped", report: null });
     expect(stopped.type === "lane" && stepsOf(stopped.items)[1].state).toBe("stopped");
   });
@@ -354,7 +426,7 @@ describe("started Curris", () => {
   it("leaves rows whose task is not in view in the turn", () => {
     const turn = turnOf([user("Go"), ...finished("c1", "get_job", {}, { parent_tool_call_id: "gone" })]);
 
-    expect(turn.items.map((item) => item.type)).toEqual(["step"]);
+    expect(itemsOf(turn).map((item) => item.type)).toEqual(["step"]);
   });
 
   it("keeps the activity on the started Curri's current step", () => {
@@ -442,7 +514,7 @@ describe("event rows", () => {
       expect.objectContaining({ kind: "divider", text: "Earlier messages summarized", before: true }),
       expect.objectContaining({ kind: "divider", text: "Switched to Haiku 5.5", before: false }),
     ]);
-    expect(turn.items).toHaveLength(1);
+    expect(itemsOf(turn)).toHaveLength(1);
   });
 
   it("keeps summaries and errors, and closes a stopped turn with the Stopped note", () => {
@@ -459,9 +531,9 @@ describe("event rows", () => {
   it("keeps the legacy routing and specialist rows of old chats out of the turn", () => {
     const turn = turnOf([user("Go"), ...finished("r1", "route_to"), ...finished("s1", "send_job_analysis"), agent("Done")]);
 
-    expect(turn.items).toEqual([]);
+    expect(itemsOf(turn)).toEqual([]);
     expect(turn.steps).toBe(0);
-    expect(turn.answer).toBe("Done");
+    expect(messagesOf(turn)).toEqual(["Done"]);
   });
 });
 
@@ -490,7 +562,7 @@ describe("the turn's totals and context", () => {
     const turns = buildTurns([user("Hi"), agent("Hello"), user("Tailor my CV"), agent("On it")], done);
 
     expect(turns.map((turn) => turn.user?.content)).toEqual(["Hi", "Tailor my CV"]);
-    expect(turns.map((turn) => turn.answer)).toEqual(["Hello", "On it"]);
+    expect(turns.map((turn) => messagesOf(turn))).toEqual([["Hello"], ["On it"]]);
   });
 
   it("keeps the context a summarized chat starts with, in a turn with no user message", () => {
@@ -578,5 +650,55 @@ describe("contextItemsFrom", () => {
     expect(contextItemsFrom({ templateId: "tpl-1" }).map((item) => item.type)).toEqual(["template"]);
     expect(contextItemsFrom({ type: "profile", entry: "Engineer at Acme" }).map((item) => item.label)).toEqual(["Engineer at Acme"]);
     expect(contextItemsFrom(null)).toEqual([]);
+  });
+});
+
+describe("a reply with no text and no tool call", () => {
+  const read = { file_path: "/templates/t1/global.css" };
+  const thinking = (callId: string, text: string): Array<[string, unknown]> => [
+    ["block_start", { key: `${callId}:0`, callId, kind: "thinking", agent: CURRI }],
+    ["block_delta", { key: `${callId}:0`, text }],
+    ["block_end", { key: `${callId}:0` }],
+  ];
+  const thoughts = (turn: Turn) => itemsOf(turn).flatMap((item) => (item.type === "thinking" ? [item.text] : []));
+
+  it("leaves the turn's work and its thinking in the Fold when the turn ends", () => {
+    const stream = streamOf(
+      ...thinking("c1", "Let me read the styles"),
+      ["block_start", { key: "r1", callId: "c1", kind: "tool_call", toolName: "read_file", toolCallId: "r1", agent: CURRI }],
+      ["block_end", { key: "r1", input: read }],
+      ...thinking("c2", "A long think that ends in no reply"),
+      ["end", { status: "COMPLETE" }]
+    );
+
+    const turn = turnOf([user("Design this template")], { lastTurnRunning: false, stream });
+
+    expect(layoutOf(turn)).toEqual(["stretch"]);
+    expect(thoughts(turn)).toEqual(["Let me read the styles", "A long think that ends in no reply"]);
+    expect(stepsOf(itemsOf(turn))).toHaveLength(1);
+  });
+
+  it("fills its thinking from the saved row, with no message and no second item", () => {
+    const row = agent("", { metadata: { reasoning: "The full thought", reasoning_seconds: 39, call_id: "c2", key: "c2:text" } });
+    const stream = streamOf(...thinking("c2", "The full"), ["message", row], ["end", { status: "COMPLETE" }]);
+
+    const turn = turnOf([user("Design this template"), row], { lastTurnRunning: false, stream });
+
+    expect(layoutOf(turn)).toEqual(["stretch"]);
+    expect(itemsOf(turn)).toEqual([expect.objectContaining({ type: "thinking", text: "The full thought", seconds: 39 })]);
+  });
+
+  it("shows the same work after a reload", () => {
+    const rows = [
+      user("Design this template"),
+      ...finished("r1", "read_file", read, { reasoning: "Let me read the styles", reasoning_seconds: 2, call_id: "c1" }),
+      agent("", { metadata: { reasoning: "A long think that ends in no reply", reasoning_seconds: 39, call_id: "c2", key: "c2:text" } }),
+    ];
+
+    const turn = turnOf(rows);
+
+    expect(layoutOf(turn)).toEqual(["stretch"]);
+    expect(thoughts(turn)).toEqual(["Let me read the styles", "A long think that ends in no reply"]);
+    expect(stepsOf(itemsOf(turn))).toHaveLength(1);
   });
 });

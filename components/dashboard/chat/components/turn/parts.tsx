@@ -55,9 +55,13 @@ export function ordinalsOf(items: WorkItem[]): Record<string, number> {
 }
 
 /** Fades its content in when it arrives while the chat is open. */
-export function Appear({ id, children }: { id: string; children: React.ReactNode }) {
+export function Appear({ id, itemKey, children }: { id: string; itemKey?: string; children: React.ReactNode }) {
   const { animate } = useContext(TurnContext);
-  return <Box sx={messageInSx(animate(id))}>{children}</Box>;
+  return (
+    <Box data-item-key={itemKey} sx={messageInSx(animate(id))}>
+      {children}
+    </Box>
+  );
 }
 
 // ---------------------------------------------------------------- marks and rows
@@ -639,7 +643,7 @@ export function ItemList({ items, listRef }: { items: WorkItem[]; listRef?: Reac
   return (
     <Box ref={listRef} sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 0.5, minWidth: 0 }}>
       {items.map((item) => (
-        <Appear key={item.key} id={`item-${item.key}`}>
+        <Appear key={item.key} id={`item-${item.key}`} itemKey={item.key}>
           <ItemView item={item} />
         </Appear>
       ))}

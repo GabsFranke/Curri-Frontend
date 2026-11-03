@@ -5,6 +5,7 @@ import { createAppTheme } from "@/styles/theme";
 import ChatInterface from "../ChatInterface";
 import { useChatContextStore } from "@/store/chatContextStore";
 import { useChatStore } from "@/store/chatStore";
+import { EMPTY_TURN_STREAM, applyTurnEvents } from "@/lib/chat/turnStream";
 
 const mockStreamAgent = jest.fn();
 const mockAddMessage = jest.fn();
@@ -18,7 +19,7 @@ const mockModels: Record<string, { thinking?: { levels: string[]; default: strin
   "plain-b": {},
 };
 let mockActiveModelId = "claude-a";
-let messagesProps: { stoppedTurns?: number[]; notice?: string; liveReasoning?: string } | null = null;
+let messagesProps: { stoppedTurns?: number[]; notice?: string; turnStream?: { elements: Array<{ key: string; text: string }> } } | null = null;
 let inputProps: { onSendMessage: (text: string) => void; onStopSending: () => void; isSending: boolean; disabled?: boolean } | null = null;
 
 jest.mock("swr", () => ({ __esModule: true, default: () => ({ data: [] }) }));
@@ -234,15 +235,20 @@ describe("ChatInterface thinking", () => {
     expect(mockSetThinkingLevel).not.toHaveBeenCalled();
   });
 
-  it("passes the level and the live thinking text on", () => {
+  it("passes the level and the stream's elements on", () => {
     mockStreamState = "streaming";
     mockThinkingLevel = "high";
     act(() => {
       useChatStore.getState().createNewSession("session-1", "fast");
-      useChatStore.getState().updateSessionState("session-1", { liveReasoning: "Weighing the options" });
+      useChatStore.getState().updateSessionState("session-1", {
+        turnStream: applyTurnEvents(EMPTY_TURN_STREAM, [
+          { id: 1, event: "block_start", data: { key: "c1:0", callId: "c1", blockIndex: 0, kind: "thinking", agent: { name: "Curri", parentToolCallId: null } } },
+          { id: 2, event: "block_delta", data: { key: "c1:0", text: "Weighing the options" } },
+        ]),
+      });
     });
     renderChat();
-    expect(messagesProps!.liveReasoning).toBe("Weighing the options");
+    expect(messagesProps!.turnStream?.elements.map((e) => [e.key, e.text])).toEqual([["c1:0", "Weighing the options"]]);
     expect(inputProps).toMatchObject({ selectedThinkingLevel: "high" });
   });
 });

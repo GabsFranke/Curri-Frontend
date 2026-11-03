@@ -13,6 +13,7 @@ import ChatTurn from "./turn/ChatTurn";
 import ErrorMessage from "./messages/ErrorMessage";
 import CurriRow, { Spinner } from "./turn/CurriRow";
 import { buildTurns, planAnchorIndex } from "./turn/turnModel";
+import { EMPTY_TURN_STREAM, type TurnStream } from "@/lib/chat/turnStream";
 
 const NO_TODOS: TodoItem[] = [];
 
@@ -22,8 +23,8 @@ interface ChatMessagesProps {
   /** The session's plan (its todos). */
   todos?: TodoItem[];
   streamState?: StreamingAgentState;
-  /** The thinking text streaming in for the model call in progress. */
-  liveReasoning?: string;
+  /** The stream's turn as elements: the last turn is laid out from them, running or just ended. */
+  turnStream?: TurnStream;
   /** What went wrong with the stream, shown at the end of the last turn. */
   notice?: string;
   /** The turns the user stopped (by their user message's number), each closing with the Stopped note. */
@@ -37,16 +38,16 @@ interface ChatMessagesProps {
 const NO_STOPPED: number[] = [];
 
 /**
- * The conversation as turns: each user message, then Curri's reply as a work
- * line that opens to the work, the result cards and the answer. Scrolls to
- * the newest message while the reader is at the bottom.
+ * The conversation as turns: each user message, then Curri's reply in arrival
+ * order as a Fold per stretch of work and Curri's messages between them, then
+ * the result cards. Scrolls to the newest message while the reader is at the bottom.
  */
 const ChatMessages: React.FC<ChatMessagesProps> = ({
   messages,
   isAgentProcessing,
   todos = NO_TODOS,
   streamState = "idle",
-  liveReasoning = "",
+  turnStream = EMPTY_TURN_STREAM,
   notice = "",
   stoppedTurns = NO_STOPPED,
   isVisible = true,
@@ -56,8 +57,8 @@ const ChatMessages: React.FC<ChatMessagesProps> = ({
   const motion = !usePrefersReducedMotion();
 
   const turns = useMemo(
-    () => buildTurns(messages, { lastTurnRunning: isAgentProcessing, stoppedTurns, liveReasoning }),
-    [messages, isAgentProcessing, stoppedTurns, liveReasoning]
+    () => buildTurns(messages, { lastTurnRunning: isAgentProcessing, stoppedTurns, stream: turnStream.elements }),
+    [messages, isAgentProcessing, stoppedTurns, turnStream.elements]
   );
 
   const anchor = planAnchorIndex(turns, todos);
@@ -116,7 +117,7 @@ const ChatMessages: React.FC<ChatMessagesProps> = ({
   useEffect(() => {
     const frame = requestAnimationFrame(() => scrollToBottom());
     return () => cancelAnimationFrame(frame);
-  }, [messages, isAgentProcessing, todos, liveReasoning, scrollToBottom]);
+  }, [messages, isAgentProcessing, todos, turnStream.elements, scrollToBottom]);
 
   return (
     <Box
@@ -156,7 +157,7 @@ const ChatMessages: React.FC<ChatMessagesProps> = ({
           <Box role="status" aria-live="polite" sx={{ display: "flex", alignItems: "center", gap: 1, minHeight: 22 }}>
             <Spinner />
             <Typography variant="caption" sx={{ fontWeight: 500, color: "text.primary" }}>
-              {liveReasoning.trim() ? "Thinking" : "Working"}
+              {turnStream.elements.at(-1)?.kind === "thinking" ? "Thinking" : "Working"}
             </Typography>
           </Box>
         </CurriRow>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { format } from "date-fns";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
@@ -20,8 +20,8 @@ import PlanBlock from "./PlanBlock";
 import ResultCards from "./ResultCards";
 import SentContext from "./SentContext";
 import WorkLine from "./WorkLine";
-import { Appear, ItemList, TurnContext, focusRing, ordinalsOf } from "./parts";
-import { countSteps, type Turn, type TurnEvent } from "./turnModel";
+import { ItemList, TurnContext, focusRing, ordinalsOf } from "./parts";
+import { countSteps, turnItems, type MessageBlock, type Stretch, type Turn, type TurnEvent } from "./turnModel";
 
 export interface ChatTurnProps {
   turn: Turn;
@@ -40,10 +40,12 @@ const VISIBLE_WHILE_RUNNING = 4;
 const blink = keyframes`50% { opacity: 0; }`;
 
 /** Curri's text at full size; text still streaming ends with a caret. */
-function AnswerText({ text, live, title }: { text: string; live: boolean; title?: string }) {
+function AnswerText({ text, live, title, id }: { text: string; live: boolean; title?: string; id: string }) {
   const theme = useTheme();
   return (
     <Box
+      data-testid="message-block"
+      data-message-key={id}
       title={title}
       sx={{
         color: "text.primary",
@@ -83,12 +85,12 @@ function Divider({ text }: { text: string }) {
 }
 
 /**
- * Curri's work on a turn: the work line, which opens the fold (the plan and
- * the items) while the turn runs and closes it when the turn ends, then the
- * result cards and the answer.
+ * One stretch of Curri's work: its work line, which opens the Fold (the plan
+ * and the items) while the turn runs and closes it when the turn ends. While
+ * the turn runs the Fold shows its newest items; the window only moves forward,
+ * since the stretch's items only grow.
  */
-function Work({ turn, plan }: { turn: Turn; plan: TodoItem[] | null }) {
-  const running = turn.status === "running";
+function Fold({ stretch, plan, running, activity }: { stretch: Stretch; plan: TodoItem[] | null; running: boolean; activity: string }) {
   // null = the user has not touched the fold: it follows the run.
   const [userOpen, setUserOpen] = useState<boolean | null>(null);
   const [showEarlier, setShowEarlier] = useState(false);
@@ -105,16 +107,14 @@ function Work({ turn, plan }: { turn: Turn; plan: TodoItem[] | null }) {
     wasRunning.current = running;
   }, [running]);
 
-  const hasFold = turn.items.length > 0 || !!plan;
-  const hasLine = running || hasFold;
+  const hasFold = stretch.items.length > 0 || !!plan;
   const open = hasFold && (userOpen ?? running);
-  const clipped = running && !showEarlier && turn.items.length > VISIBLE_WHILE_RUNNING;
-  const items = clipped ? turn.items.slice(-VISIBLE_WHILE_RUNNING) : turn.items;
-  const hidden = turn.items.slice(0, turn.items.length - items.length);
-  const earlier = countSteps(hidden);
-  const foldId = `fold-${turn.id}`;
-  const text = turn.answer ?? turn.liveText;
-  const answerTime = turn.answerAt && !Number.isNaN(new Date(turn.answerAt).getTime()) ? format(new Date(turn.answerAt), "p") : undefined;
+  const clipped = running && !showEarlier && stretch.items.length > VISIBLE_WHILE_RUNNING;
+  const start = clipped ? stretch.items.length - VISIBLE_WHILE_RUNNING : 0;
+  const items = stretch.items.slice(start);
+  const earlier = countSteps(stretch.items.slice(0, start));
+  const foldId = `fold-${useId()}`;
+  const line = <WorkLine running={stretch.running} activity={activity} startedAt={stretch.startedAt} seconds={stretch.seconds} steps={stretch.steps} cost={stretch.cost} />;
 
   // Opening an item or moving into the fold is the reader's: the fold stays open, with every item in view.
   const keep = () => {
@@ -134,81 +134,70 @@ function Work({ turn, plan }: { turn: Turn; plan: TodoItem[] | null }) {
   });
 
   return (
-    <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 1.25, minWidth: 0 }}>
-      {hasLine && (
-        <Box>
-          {running && (
-            <Box role="status" aria-live="polite" sx={visuallyHidden}>
-              {turn.activity}
-            </Box>
-          )}
-          {hasFold ? (
+    <Box data-testid="fold" data-key={stretch.key} data-open={open ? "true" : "false"} data-window-start={start} data-items={stretch.items.length}>
+      {hasFold ? (
+        <ButtonBase
+          aria-expanded={open}
+          aria-controls={open ? foldId : undefined}
+          onClick={() => setUserOpen(!open)}
+          sx={(theme) => ({
+            display: "flex",
+            alignItems: "center",
+            gap: 0.75,
+            maxWidth: "100%",
+            minHeight: 22,
+            borderRadius: `${theme.tokens.radius.sm}px`,
+            textAlign: "left",
+            "&:hover .fold-chevron": { color: "text.primary" },
+            ...focusRing(theme),
+          })}
+        >
+          {line}
+          <ExpandMoreIcon
+            className="fold-chevron"
+            aria-hidden="true"
+            sx={(theme) => ({
+              flex: "none",
+              width: 16,
+              height: 16,
+              color: "text.secondary",
+              transform: open ? "rotate(180deg)" : "none",
+              transition: `transform ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
+              "@media (prefers-reduced-motion: reduce)": { transition: "none" },
+            })}
+          />
+        </ButtonBase>
+      ) : (
+        <Box sx={{ minHeight: 22, display: "flex", alignItems: "center" }}>{line}</Box>
+      )}
+      <Collapse in={open} unmountOnExit>
+        <Box id={foldId} onClickCapture={keep} onFocusCapture={keep} sx={{ mt: 1, ml: 0.5, pl: 1.5, borderLeft: 1, borderColor: "divider", display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 1, minWidth: 0 }}>
+          {plan && <PlanBlock todos={plan} running={running} />}
+          {earlier > 0 && (
             <ButtonBase
-              aria-expanded={open}
-              aria-controls={open ? foldId : undefined}
-              onClick={() => setUserOpen(!open)}
-              sx={(theme) => ({
-                display: "flex",
-                alignItems: "center",
-                gap: 0.75,
-                maxWidth: "100%",
-                minHeight: 22,
-                borderRadius: `${theme.tokens.radius.sm}px`,
-                textAlign: "left",
-                "&:hover .fold-chevron": { color: "text.primary" },
-                ...focusRing(theme),
-              })}
+              onClick={() => {
+                focusFirst.current = true;
+                setShowEarlier(true);
+              }}
+              sx={(theme) => ({ justifySelf: "start", gap: 0.5, borderRadius: `${theme.tokens.radius.sm}px`, color: "text.secondary", "&:hover": { color: "text.primary" }, ...focusRing(theme) })}
             >
-              <WorkLine turn={turn} />
-              <ExpandMoreIcon
-                className="fold-chevron"
-                aria-hidden="true"
-                sx={(theme) => ({
-                  flex: "none",
-                  width: 16,
-                  height: 16,
-                  color: "text.secondary",
-                  transform: open ? "rotate(180deg)" : "none",
-                  transition: `transform ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
-                  "@media (prefers-reduced-motion: reduce)": { transition: "none" },
-                })}
-              />
+              <Typography variant="caption" sx={{ fontWeight: 400, color: "inherit" }}>
+                {`${earlier} earlier ${earlier === 1 ? "step" : "steps"}`}
+              </Typography>
+              <ExpandMoreIcon aria-hidden="true" sx={{ width: 16, height: 16 }} />
             </ButtonBase>
-          ) : (
-            <Box sx={{ minHeight: 22, display: "flex", alignItems: "center" }}>
-              <WorkLine turn={turn} />
-            </Box>
           )}
-          <Collapse in={open} unmountOnExit>
-            <Box id={foldId} onClickCapture={keep} onFocusCapture={keep} sx={{ mt: 1, ml: 0.5, pl: 1.5, borderLeft: 1, borderColor: "divider", display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 1, minWidth: 0 }}>
-              {plan && <PlanBlock todos={plan} running={running} />}
-              {earlier > 0 && (
-                <ButtonBase
-                  onClick={() => {
-                    focusFirst.current = true;
-                    setShowEarlier(true);
-                  }}
-                  sx={(theme) => ({ justifySelf: "start", gap: 0.5, borderRadius: `${theme.tokens.radius.sm}px`, color: "text.secondary", "&:hover": { color: "text.primary" }, ...focusRing(theme) })}
-                >
-                  <Typography variant="caption" sx={{ fontWeight: 400, color: "inherit" }}>
-                    {earlier > 0 ? `${earlier} earlier ${earlier === 1 ? "step" : "steps"}` : "Earlier activity"}
-                  </Typography>
-                  <ExpandMoreIcon aria-hidden="true" sx={{ width: 16, height: 16 }} />
-                </ButtonBase>
-              )}
-              <ItemList items={items} listRef={listRef} />
-            </Box>
-          </Collapse>
+          <ItemList items={items} listRef={listRef} />
         </Box>
-      )}
-      <ResultCards results={turn.results} />
-      {text && (
-        <Appear id="answer">
-          <AnswerText text={text} live={turn.answer === null} title={answerTime} />
-        </Appear>
-      )}
+      </Collapse>
     </Box>
   );
+}
+
+/** One of Curri's messages, in place: it streams where it stays. */
+function MessageView({ block }: { block: MessageBlock }) {
+  const time = new Date(block.at);
+  return <AnswerText id={block.key} text={block.text} live={block.live} title={Number.isNaN(time.getTime()) ? undefined : format(time, "p")} />;
 }
 
 function EventRow({ event }: { event: Exclude<TurnEvent, { kind: "divider" }> }) {
@@ -227,13 +216,14 @@ function EventRow({ event }: { event: Exclude<TurnEvent, { kind: "divider" }> })
 }
 
 /**
- * A turn: the user's bubble, then Curri's reply (the mark on its first row):
- * the work line with its fold, the result cards and the answer, with the
- * turn's divider lines, summaries, errors and Stopped note around them.
+ * A turn: the user's bubble, then Curri's reply in arrival order (the mark on
+ * its first row): a Fold for each stretch of work and Curri's messages between
+ * them, streaming in place, then the result cards, with the turn's divider
+ * lines, summaries, errors and Stopped note around them.
  */
 export default function ChatTurn({ turn, plan, notice, streamState, animateRow }: ChatTurnProps) {
   const running = turn.status === "running";
-  const context = { animate: (key: string) => running && animateRow(key), ordinals: ordinalsOf(turn.items) };
+  const context = { animate: (key: string) => running && animateRow(key), ordinals: ordinalsOf(turnItems(turn)) };
 
   const rows: Array<{ key: string; divider?: string; content?: React.ReactNode }> = [];
   const pushEvent = (event: TurnEvent) =>
@@ -241,8 +231,28 @@ export default function ChatTurn({ turn, plan, notice, streamState, animateRow }
 
   if (!turn.user && turn.sentContext.length > 0) rows.push({ key: "context", content: <SentContext items={turn.sentContext} /> });
   turn.events.filter((event) => event.before).forEach(pushEvent);
-  const hasWork = running || turn.items.length > 0 || !!plan || turn.results.length > 0 || !!(turn.answer ?? turn.liveText);
-  if (hasWork) rows.push({ key: "work", content: <Work turn={turn} plan={plan} /> });
+
+  // A plan with no write in view has no stretch to sit in: it gets a Fold of its own.
+  const planOnly: Stretch = { type: "stretch", key: "plan", items: [], steps: 0, seconds: null, cost: null, startedAt: turn.startedAt, writesPlan: false, running };
+  const blocks = plan && turn.planKey === null ? [...turn.blocks, planOnly] : turn.blocks;
+  let foldShown = false;
+  for (const block of blocks) {
+    if (block.type === "message") {
+      rows.push({ key: block.key, content: <MessageView block={block} /> });
+      continue;
+    }
+    const stretchPlan = plan && (block.key === turn.planKey || block === planOnly) ? plan : null;
+    if (block.items.length === 0 && !stretchPlan) continue;
+    foldShown = block.running;
+    rows.push({ key: block.key, content: <Fold stretch={block} plan={stretchPlan} running={running} activity={turn.activity} /> });
+  }
+
+  // Curri works and nothing shows it yet (or the last message is done): the status line stands alone.
+  const last = blocks[blocks.length - 1];
+  if (running && !foldShown && !(last?.type === "message" && last.live)) {
+    rows.push({ key: "waiting", content: <WorkLine running activity={turn.activity} startedAt={turn.startedAt} seconds={turn.seconds} steps={0} cost={null} /> });
+  }
+  if (!running && turn.results.length > 0) rows.push({ key: "results", content: <ResultCards results={turn.results} /> });
   turn.events.filter((event) => !event.before).forEach(pushEvent);
   if (notice) {
     // A dropped connection waits for the network or retries; anything else failed.
@@ -268,6 +278,11 @@ export default function ChatTurn({ turn, plan, notice, streamState, animateRow }
           animate={animateRow("user")}
           context={turn.sentContext.length > 0 ? <SentContext items={turn.sentContext} /> : null}
         />
+      )}
+      {running && (
+        <Box role="status" aria-live="polite" sx={visuallyHidden}>
+          {turn.activity}
+        </Box>
       )}
       {rows.map((row) => {
         if (row.divider) return <Divider key={row.key} text={row.divider} />;

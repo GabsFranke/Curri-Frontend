@@ -8,6 +8,14 @@ import logger from "@/lib/logger";
 import { useApiClient } from "./useApiClient";
 import { ChatMessage } from "@/components/dashboard/chat/types/chat.types";
 import { waitForOnline } from "./useNetworkStatus";
+import {
+  applyTurnEvents,
+  parseSseId,
+  type BlockDeltaData,
+  type BlockEndData,
+  type BlockStartData,
+  type TurnEventInput,
+} from "@/lib/chat/turnStream";
 
 export type StreamingAgentState =
   | "idle"
@@ -30,6 +38,10 @@ export type ChatMessageRole =
 export type StreamEvent =
   | { event: "token"; data: { text: string } }
   | { event: "reasoning"; data: { text: string } }
+  | { event: "block_start"; data: BlockStartData }
+  | { event: "block_delta"; data: BlockDeltaData }
+  | { event: "block_end"; data: BlockEndData }
+  | { event: "ping"; data: Record<string, never> }
   | { event: "message"; data: ChatMessage }
   | { event: "ui_action"; data: UiAction }
   | { event: "end"; data: { status: string } }
@@ -158,6 +170,45 @@ export const useStreamingAgent = (sessionId: string | null) => {
     });
   }, [dropReasoning, updateSessionState, getSessionState]);
 
+  // The turn's element list is fed every event, in order, once per frame (block deltas come as fast as tokens).
+  // The queue is applied whole before anything reads the store, so the order of the events never changes.
+  const pendingTurnEventsRef = useRef<{ sid: string; events: TurnEventInput[] } | null>(null);
+  const turnFrameRef = useRef<number | null>(null);
+
+  /** Drops the queued events (the run stopped: the store finalizes the list itself). */
+  const dropTurnEvents = useCallback(() => {
+    if (turnFrameRef.current !== null) cancelAnimationFrame(turnFrameRef.current);
+    turnFrameRef.current = null;
+    pendingTurnEventsRef.current = null;
+  }, []);
+
+  /** Applies the queued events to the session's element list now. */
+  const flushTurnEvents = useCallback(() => {
+    const pending = pendingTurnEventsRef.current;
+    dropTurnEvents();
+    if (!pending || !useChatStore.getState().sessions[pending.sid]) return;
+    const current = getSessionState(pending.sid).turnStream;
+    const next = applyTurnEvents(current, pending.events);
+    if (next !== current) updateSessionState(pending.sid, { turnStream: next });
+  }, [dropTurnEvents, getSessionState, updateSessionState]);
+
+  /** Queues one event for the element list; the frame (or the next flush) applies it. */
+  const queueTurnEvent = useCallback(
+    (sid: string, input: TurnEventInput) => {
+      if (pendingTurnEventsRef.current && pendingTurnEventsRef.current.sid !== sid) flushTurnEvents();
+      const pending = pendingTurnEventsRef.current ?? { sid, events: [] };
+      pending.events.push(input);
+      pendingTurnEventsRef.current = pending;
+      if (turnFrameRef.current === null) {
+        turnFrameRef.current = requestAnimationFrame(() => {
+          turnFrameRef.current = null;
+          flushTurnEvents();
+        });
+      }
+    },
+    [flushTurnEvents]
+  );
+
   /**
    * Handle incoming stream messages
    */
@@ -165,6 +216,18 @@ export const useStreamingAgent = (sessionId: string | null) => {
     (event: MessageEvent, sid: string, es: EventSource) => {
       try {
         const parsedData: StreamEvent = JSON.parse(event.data);
+
+        if (parsedData.event !== "ping") {
+          queueTurnEvent(sid, {
+            id: parseSseId(event.lastEventId),
+            event: parsedData.event,
+            data: parsedData.data,
+          });
+          // These read or end the run right here: the list is current before they do.
+          if (parsedData.event === "message" || parsedData.event === "end" || parsedData.event === "error") {
+            flushTurnEvents();
+          }
+        }
 
         switch (parsedData.event) {
           case "message":
@@ -277,6 +340,8 @@ export const useStreamingAgent = (sessionId: string | null) => {
       dropTokens,
       flushReasoning,
       dropReasoning,
+      queueTurnEvent,
+      flushTurnEvents,
     ]
   );
 
@@ -291,6 +356,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
         () => {
           dropTokens();
           dropReasoning();
+          dropTurnEvents();
           eventSourceRef.current?.close();
           if (currentTaskIdRef.current === taskId) currentTaskIdRef.current = null;
           if (signal.reason === STREAM_SUPERSEDED) return;
@@ -302,7 +368,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
         { once: true }
       );
     },
-    [cancelTask, sessionId, dropTokens, dropReasoning]
+    [cancelTask, sessionId, dropTokens, dropReasoning, dropTurnEvents]
   );
 
   // attemptReconnect and handleDisconnection call each other (a reconnected stream can drop again).
@@ -340,8 +406,13 @@ export const useStreamingAgent = (sessionId: string | null) => {
         // Close existing EventSource
         eventSourceRef.current?.close();
 
+        // Events already received are applied first, then the server replays only what came after the last one.
+        flushTurnEvents();
+        const after = getSessionState(sessionId).turnStream.lastSeq;
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || "";
-        const url = `${apiUrl}/api/v1/agent/tasks/${taskId}/stream/${encodeURIComponent(token)}`;
+        const url =
+          `${apiUrl}/api/v1/agent/tasks/${taskId}/stream/${encodeURIComponent(token)}` +
+          (after > 0 ? `?after=${after}` : "");
 
         logger.debug(`[useStreamingAgent] Reconnecting to task ${taskId}`);
         updateSessionState(sessionId, { streamState: "reconnecting" });
@@ -399,7 +470,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
         return "failed";
       }
     },
-    [sessionId, updateSessionState, revalidateMessages, handleStreamMessage]
+    [sessionId, updateSessionState, getSessionState, revalidateMessages, handleStreamMessage, flushTurnEvents]
   );
 
   /**
@@ -590,9 +661,10 @@ export const useStreamingAgent = (sessionId: string | null) => {
       }
       dropTokens();
       dropReasoning();
+      dropTurnEvents();
       if (sessionId) flushUiActions(sessionId);
     };
-  }, [sessionId, flushUiActions, dropTokens, dropReasoning]);
+  }, [sessionId, flushUiActions, dropTokens, dropReasoning, dropTurnEvents]);
 
   /**
    * Reconnect to an existing task (e.g., after page refresh)
