@@ -7,12 +7,7 @@ import IconButton from "@mui/material/IconButton";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import StopRoundedIcon from "@mui/icons-material/StopRounded";
 import Tooltip from "@mui/material/Tooltip";
-import FlashOnIcon from "@mui/icons-material/FlashOn";
-import PsychologyIcon from "@mui/icons-material/Psychology";
 import Chip from "@mui/material/Chip";
-import ClickAwayListener from "@mui/material/ClickAwayListener";
-import Paper from "@mui/material/Paper";
-import Popper from "@mui/material/Popper";
 import { useTheme, type Theme } from "@mui/material/styles";
 import AttachFileIcon from "@mui/icons-material/AttachFile";
 import Badge from "@mui/material/Badge";
@@ -23,8 +18,7 @@ import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
 import { useModelConfig } from "@/hooks/useModelConfig";
 import ChatContextChips from "./ChatContextChips";
-import { ModelSelector } from "../ModelSelector";
-import { ThinkingSelector } from "../ThinkingSelector";
+import ChatOptions from "./ChatOptions";
 import type { ThinkingLevel } from "@/types/modelConfig";
 import { getFilledShade } from "@/styles/theme";
 
@@ -64,168 +58,6 @@ const iconButtonSx = (theme: Theme) => ({
   "&:hover": { bgcolor: "background.alternate", color: "text.primary" },
   "&.Mui-disabled": { bgcolor: "background.alternate", color: "text.disabled" },
 });
-
-const MODEL_GROUPS = [
-  { value: "fast", label: "Fast", hint: "Quicker and cheaper", Icon: FlashOnIcon },
-  { value: "quality", label: "Quality", hint: "Slower, more careful", Icon: PsychologyIcon },
-] as const;
-
-interface ChatOptionsProps {
-  disabled: boolean;
-  selectedModelGroup: "fast" | "quality";
-  onModelGroupChange: (group: "fast" | "quality") => void;
-  activeModelId?: string;
-  onModelChange: (modelId: string) => void;
-}
-
-/**
- * One small button for how Curri answers: Fast or Quality, and in advanced
- * mode the agent and the model. Its icon shows the current choice.
- */
-function ChatOptions({ disabled, selectedModelGroup, onModelGroupChange, activeModelId, onModelChange }: ChatOptionsProps) {
-  const [open, setOpen] = useState(false);
-  const anchorRef = useRef<HTMLButtonElement>(null);
-  const advancedMode = useUserSettingsStore((state) => state.advancedMode);
-  const current = MODEL_GROUPS.find((group) => group.value === selectedModelGroup) ?? MODEL_GROUPS[0];
-  const CurrentIcon = current.Icon;
-
-  const close = () => {
-    setOpen(false);
-    anchorRef.current?.focus();
-  };
-
-  return (
-    <>
-      <Tooltip title={open ? "" : `Chat options: ${current.label}`}>
-        <IconButton
-          ref={anchorRef}
-          aria-label={`Chat options (${current.label})`}
-          aria-haspopup="true"
-          aria-expanded={open}
-          aria-controls={open ? "chat-options" : undefined}
-          onClick={() => setOpen(!open)}
-          sx={iconButtonSx}
-        >
-          <CurrentIcon fontSize="small" />
-        </IconButton>
-      </Tooltip>
-      {/* In place, not portalled, so the phone sheet's focus trap keeps it; fixed, so the panel's overflow never clips it. */}
-      <Popper
-        open={open}
-        anchorEl={anchorRef.current}
-        placement="top-end"
-        disablePortal
-        popperOptions={{ strategy: "fixed" }}
-        sx={(theme) => ({ zIndex: theme.zIndex.modal })}
-      >
-        <ClickAwayListener onClickAway={(event) => {
-          if (anchorRef.current?.contains(event.target as Node)) return;
-          setOpen(false);
-        }}>
-          <Paper
-            id="chat-options"
-            role="group"
-            aria-label="Chat options"
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                event.stopPropagation();
-                close();
-              }
-            }}
-            sx={(theme) => ({
-              mb: 1,
-              p: 1.25,
-              minWidth: 230,
-              display: "flex",
-              flexDirection: "column",
-              gap: 1.25,
-              border: 1,
-              borderColor: "divider",
-              borderRadius: `${theme.tokens.radius.lg}px`,
-              boxShadow: theme.tokens.shadow.md,
-            })}
-          >
-            <Box>
-              <Typography variant="caption" component="div" sx={{ color: "text.secondary", mb: 0.75 }}>
-                Answer with
-              </Typography>
-              <Box
-                role="radiogroup"
-                aria-label="Answer with"
-                onKeyDown={(event: React.KeyboardEvent<HTMLElement>) => {
-                  // Arrow keys move the choice, as in Segmented.
-                  const step = ({ ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 } as Record<string, number>)[event.key];
-                  if (!step || disabled) return;
-                  event.preventDefault();
-                  const index = MODEL_GROUPS.findIndex((group) => group.value === selectedModelGroup);
-                  const next = (Math.max(index, 0) + step + MODEL_GROUPS.length) % MODEL_GROUPS.length;
-                  onModelGroupChange(MODEL_GROUPS[next].value);
-                  event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
-                }}
-                sx={(theme) => ({ display: "flex", gap: 0.25, p: 0.375, borderRadius: `${theme.tokens.radius.sm + 3}px`, border: 1, borderColor: "divider", bgcolor: "background.default" })}
-              >
-                {MODEL_GROUPS.map(({ value, label, hint, Icon }) => {
-                  const checked = value === selectedModelGroup;
-                  return (
-                    <Box
-                      key={value}
-                      component="button"
-                      type="button"
-                      role="radio"
-                      aria-checked={checked}
-                      tabIndex={checked ? 0 : -1}
-                      title={hint}
-                      disabled={disabled}
-                      autoFocus={checked}
-                      onClick={() => onModelGroupChange(value)}
-                      sx={(theme) => ({
-                        ...theme.typography.caption,
-                        flex: 1,
-                        display: "inline-flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        gap: 0.5,
-                        minHeight: 28,
-                        px: 1.25,
-                        border: 0,
-                        borderRadius: `${theme.tokens.radius.sm}px`,
-                        cursor: disabled ? "default" : "pointer",
-                        color: checked ? "text.primary" : "text.secondary",
-                        bgcolor: checked ? "background.alternate" : "transparent",
-                        boxShadow: checked ? `0 0 0 1px ${theme.palette.divider}` : "none",
-                        transition: `background-color ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
-                        "&:disabled": { opacity: 0.6 },
-                        "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 1 },
-                      })}
-                    >
-                      <Icon fontSize="inherit" />
-                      {label}
-                    </Box>
-                  );
-                })}
-              </Box>
-            </Box>
-            {advancedMode && (
-              <Box sx={{ display: "flex", flexDirection: "column", gap: 0.75 }}>
-                <Typography variant="caption" component="div" sx={{ color: "text.secondary" }}>
-                  Model
-                </Typography>
-                <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
-                  <ModelSelector
-                    selectedModelGroup={selectedModelGroup}
-                    selectedModelId={activeModelId}
-                    onModelChange={onModelChange}
-                    disabled={disabled}
-                  />
-                </Box>
-              </Box>
-            )}
-          </Paper>
-        </ClickAwayListener>
-      </Popper>
-    </>
-  );
-}
 
 // Constants for file validation (moved outside component for performance)
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
@@ -601,13 +433,6 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
             </Box>
           )}
 
-          <ThinkingSelector
-            thinking={activeModel?.thinking}
-            value={selectedThinkingLevel}
-            onChange={(level) => onThinkingLevelChange?.(level)}
-            disabled={disabled || isSending}
-          />
-
           <ChatOptions
             disabled={disabled || isSending}
             selectedModelGroup={selectedModelGroup}
@@ -620,6 +445,9 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
                 onQualityModelChange(modelId);
               }
             }}
+            thinking={activeModel?.thinking}
+            thinkingLevel={selectedThinkingLevel}
+            onThinkingLevelChange={(level) => onThinkingLevelChange?.(level)}
           />
 
           {allowFileAttachment && (

@@ -4,7 +4,7 @@
  * The pieces of a turn's work: marks, rows, thinking, skills, narration,
  * steps with their details, groups, previews and started Curris.
  */
-import React, { createContext, useContext, useState } from "react";
+import React, { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import ButtonBase from "@mui/material/ButtonBase";
@@ -20,6 +20,7 @@ import MenuBookOutlinedIcon from "@mui/icons-material/MenuBookOutlined";
 import PriorityHighRoundedIcon from "@mui/icons-material/PriorityHighRounded";
 import CurriMark from "@/components/dashboard/shell/CurriMark";
 import MarkdownRenderer from "@/lib/markdown/MarkdownRenderer";
+import BoundedArea, { scrollerSx } from "./BoundedArea";
 import { Check, Spinner, messageInSx } from "./CurriRow";
 import type { Step, StepState, WorkItem } from "./turnModel";
 
@@ -141,19 +142,16 @@ export function Row({ mark, label, right, open, onToggle, controls, strong, warn
 
 // ---------------------------------------------------------------- code and details
 
-function CodeBlock({ text, maxHeight = 220, tone }: { text: string; maxHeight?: number; tone?: "before" | "after" | "warn" }) {
+function CodeBlock({ text, tone }: { text: string; tone?: "before" | "after" | "warn" }) {
   return (
     <Box
       component="pre"
-      tabIndex={0}
       sx={(theme) => ({
         ...theme.typography.caption,
         fontFamily: theme.tokens.font.mono,
         fontWeight: 400,
         m: 0,
         p: 1,
-        maxHeight,
-        overflow: "auto",
         whiteSpace: "pre-wrap",
         wordBreak: "break-word",
         borderRadius: `${theme.tokens.radius.sm}px`,
@@ -248,8 +246,8 @@ function StepDetails({ step }: { step: Step }) {
       return (
         <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 1 }}>
           <Caption>{`Edited ${target || "a file"}`}</Caption>
-          {typeof input.old_string === "string" && <CodeBlock text={input.old_string} maxHeight={140} tone="before" />}
-          {typeof input.new_string === "string" && <CodeBlock text={input.new_string} maxHeight={140} tone="after" />}
+          {typeof input.old_string === "string" && <CodeBlock text={input.old_string} tone="before" />}
+          {typeof input.new_string === "string" && <CodeBlock text={input.new_string} tone="after" />}
         </Box>
       );
     }
@@ -272,23 +270,27 @@ function StepDetails({ step }: { step: Step }) {
   };
 
   return (
-    <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 1, pl: INDENT, pt: 0.5, pb: 1 }}>
-      {raw ? (
-        <CodeBlock text={JSON.stringify({ input, output: step.output }, null, 2)} />
-      ) : (
-        <>
-          {body()}
-          {output && (
-            <Box>
-              <Caption>{step.state === "rejected" ? "Turned down, Curri retries" : step.state === "failed" ? "The tool returned an error" : "Result"}</Caption>
-              <OutputBlock text={output} warn={bad} />
-            </Box>
+    <Box sx={{ pl: INDENT, pt: 0.5, pb: 1 }}>
+      <BoundedArea label="Step details">
+        <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 1 }}>
+          {raw ? (
+            <CodeBlock text={JSON.stringify({ input, output: step.output }, null, 2)} />
+          ) : (
+            <>
+              {body()}
+              {output && (
+                <Box>
+                  <Caption>{step.state === "rejected" ? "Turned down, Curri retries" : step.state === "failed" ? "The tool returned an error" : "Result"}</Caption>
+                  <OutputBlock text={output} warn={bad} />
+                </Box>
+              )}
+            </>
           )}
-        </>
-      )}
-      <Box>
-        <TextButton onClick={() => setRaw(!raw)}>{raw ? "Readable" : "Raw"}</TextButton>
-      </Box>
+          <Box>
+            <TextButton onClick={() => setRaw(!raw)}>{raw ? "Readable" : "Raw"}</TextButton>
+          </Box>
+        </Box>
+      </BoundedArea>
     </Box>
   );
 }
@@ -345,6 +347,66 @@ const shimmer = keyframes`
 
 const thinkingIcon = <LightbulbOutlinedIcon aria-hidden="true" sx={{ width: 14, height: 14, color: "text.secondary" }} />;
 
+/** Within this of the end counts as at the end. */
+const AT_END = 2;
+
+/** The text as it streams: a window of up to 4 lines that follows the newest text and fades out at the top. */
+function LiveThinkingText({ text }: { text: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const following = useRef(true);
+  const lastTop = useRef(0);
+  const [overflows, setOverflows] = useState(false);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    setOverflows(el.scrollHeight > el.clientHeight);
+    if (!following.current) return;
+    el.scrollTop = el.scrollHeight;
+    lastTop.current = el.scrollTop;
+  }, [text]);
+
+  // Moving up is the reader's; moving down to the end hands the following back.
+  const onScroll = () => {
+    const el = ref.current;
+    if (!el) return;
+    if (el.scrollTop < lastTop.current) following.current = false;
+    else if (el.scrollHeight - el.clientHeight - el.scrollTop <= AT_END) following.current = true;
+    lastTop.current = el.scrollTop;
+  };
+
+  return (
+    <Typography
+      ref={ref}
+      variant="caption"
+      component="div"
+      onScroll={onScroll}
+      tabIndex={overflows ? 0 : undefined}
+      role={overflows ? "region" : undefined}
+      aria-label={overflows ? "Thinking" : undefined}
+      data-testid="thinking-live-text"
+      sx={(theme) => {
+        const ink = theme.palette.common.black;
+        const fade = `linear-gradient(to bottom, ${alpha(ink, 0)} 0, ${ink} 1.5em)`;
+        return {
+          ...scrollerSx(theme),
+          pl: INDENT,
+          color: "text.secondary",
+          fontWeight: 400,
+          whiteSpace: "pre-wrap",
+          maxHeight: `${4 * Number(theme.typography.caption.lineHeight)}em`,
+          scrollBehavior: "smooth",
+          "@media (prefers-reduced-motion: reduce)": { scrollBehavior: "auto" },
+          ...(overflows && { maskImage: fade, WebkitMaskImage: fade }),
+        };
+      }}
+    >
+      {/* A blank line would take a quarter of the window: paragraphs follow on the next line here. */}
+      {text.replace(/\n{2,}/g, "\n")}
+    </Typography>
+  );
+}
+
 function ThinkingRow({ item }: { item: Extract<WorkItem, { type: "thinking" }> }) {
   const [open, setOpen] = useState(false);
   const id = `thinking-${item.key}`;
@@ -370,27 +432,7 @@ function ThinkingRow({ item }: { item: Extract<WorkItem, { type: "thinking" }> }
             </Box>
           }
         />
-        <Typography
-          variant="caption"
-          component="div"
-          sx={(theme) => {
-            const ink = theme.palette.common.black;
-            const fade = `linear-gradient(to bottom, ${ink} 40%, ${alpha(ink, 0)} 100%)`;
-            return {
-              pl: INDENT,
-              color: "text.secondary",
-              fontWeight: 400,
-              display: "-webkit-box",
-              WebkitLineClamp: 3,
-              WebkitBoxOrient: "vertical",
-              overflow: "hidden",
-              maskImage: fade,
-              WebkitMaskImage: fade,
-            };
-          }}
-        >
-          {item.text}
-        </Typography>
+        <LiveThinkingText text={item.text} />
       </Box>
     );
   }
@@ -398,9 +440,13 @@ function ThinkingRow({ item }: { item: Extract<WorkItem, { type: "thinking" }> }
     <Box data-testid="thinking-row">
       <Row mark={thinkingIcon} label={item.seconds ? `Thought for ${Math.max(1, Math.round(item.seconds))}s` : "Thought"} open={open} onToggle={() => setOpen(!open)} controls={id} />
       <Collapse in={open} unmountOnExit>
-        <Typography id={id} variant="body2" sx={{ pl: INDENT, pb: 0.75, color: "text.secondary", whiteSpace: "pre-wrap" }}>
-          {item.text}
-        </Typography>
+        <Box sx={{ pl: INDENT, pb: 0.75 }}>
+          <BoundedArea id={id} label="Thinking">
+            <Typography variant="body2" sx={{ color: "text.secondary", whiteSpace: "pre-wrap" }}>
+              {item.text}
+            </Typography>
+          </BoundedArea>
+        </Box>
       </Collapse>
     </Box>
   );
@@ -474,30 +520,24 @@ function PreviewRow({ item }: { item: Extract<WorkItem, { type: "preview" }> }) 
 
 function ReportBlock({ report }: { report: string }) {
   const theme = useTheme();
-  const [all, setAll] = useState(false);
-  const long = report.length > 600;
   return (
     <Box>
       <Typography variant="eyebrow" component="div" sx={{ color: "text.secondary", mb: 0.5 }}>
         Report
       </Typography>
-      <Box
-        sx={{
-          position: "relative",
-          ...(long && !all && { maxHeight: 240, overflow: "hidden" }),
-          "& .report > :first-of-type": { mt: 0 },
-          "& .report > :last-child": { mb: 0 },
-          minWidth: 0,
-          overflowWrap: "anywhere",
-          "& .report code": { wordBreak: "break-all" },
-        }}
-      >
-        <MarkdownRenderer content={report} className="report" style={{ fontSize: theme.typography.body2.fontSize }} />
-        {long && !all && (
-          <Box sx={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 48, background: `linear-gradient(to bottom, ${alpha(theme.palette.background.paper, 0)}, ${theme.palette.background.paper})` }} />
-        )}
-      </Box>
-      {long && <TextButton onClick={() => setAll(!all)}>{all ? "Show less" : "Show more"}</TextButton>}
+      <BoundedArea label="Report">
+        <Box
+          sx={{
+            "& .report > :first-of-type": { mt: 0 },
+            "& .report > :last-child": { mb: 0 },
+            minWidth: 0,
+            overflowWrap: "anywhere",
+            "& .report code": { wordBreak: "break-all" },
+          }}
+        >
+          <MarkdownRenderer content={report} className="report" style={{ fontSize: theme.typography.body2.fontSize }} />
+        </Box>
+      </BoundedArea>
     </Box>
   );
 }
@@ -541,9 +581,11 @@ function LaneView({ item }: { item: Extract<WorkItem, { type: "lane" }> }) {
               <Box>
                 <Row label="Brief" open={brief} onToggle={() => setBrief(!brief)} controls={`${id}-brief`} />
                 <Collapse in={brief} unmountOnExit>
-                  <Typography id={`${id}-brief`} variant="caption" component="div" sx={{ color: "text.secondary", fontWeight: 400, whiteSpace: "pre-wrap", maxHeight: 200, overflow: "auto", pb: 0.5 }}>
-                    {item.brief}
-                  </Typography>
+                  <BoundedArea id={`${id}-brief`} label="Brief">
+                    <Typography variant="caption" component="div" sx={{ color: "text.secondary", fontWeight: 400, whiteSpace: "pre-wrap" }}>
+                      {item.brief}
+                    </Typography>
+                  </BoundedArea>
                 </Collapse>
               </Box>
             )}

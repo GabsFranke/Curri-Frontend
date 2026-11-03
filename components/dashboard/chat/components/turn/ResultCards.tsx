@@ -14,12 +14,11 @@ import ViewQuiltOutlinedIcon from "@mui/icons-material/ViewQuiltOutlined";
 import type { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
 import { CV_LIST_KEY } from "@/hooks/useCvList";
 import { fetcherCvs } from "@/lib/swrFetchers";
+import BoundedArea from "./BoundedArea";
 import { Appear, Chevron } from "./parts";
 import type { ResultCard } from "./turnModel";
 
 const ACTIONS: Record<ResultCard["kind"], string> = { template: "Open in editor", cv: "Open CV", profile: "Review" };
-
-const SHOWN_CHANGES = 4;
 
 /** A CV's name from the CV list cache (the list loads when the cache has none). */
 function useCardTitle(card: ResultCard): string {
@@ -32,8 +31,6 @@ function ResultCardView({ card }: { card: ResultCard }) {
   const [open, setOpen] = useState(false);
   const title = useCardTitle(card);
   const id = `card-${card.key}`;
-  const shown = card.changes.slice(0, SHOWN_CHANGES);
-  const more = card.changes.length - shown.length;
   const Icon = card.kind === "cv" ? DescriptionOutlinedIcon : card.kind === "profile" ? PersonOutlineIcon : ViewQuiltOutlinedIcon;
   return (
     <Box data-testid="result-card" sx={(theme) => ({ border: 1, borderColor: "divider", borderRadius: `${theme.tokens.radius.lg}px`, bgcolor: "background.paper", p: 1.25 })}>
@@ -71,17 +68,16 @@ function ResultCardView({ card }: { card: ResultCard }) {
         )}
       </Box>
       <Collapse in={open} unmountOnExit>
-        <Box id={id} component="ul" sx={{ m: 0, mt: 1, pt: 1, pl: 2, borderTop: 1, borderColor: "divider", display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 0.25, color: "text.secondary" }}>
-          {shown.map((change, i) => (
-            <Typography key={`${change}-${i}`} component="li" variant="caption" sx={{ fontWeight: 400 }}>
-              {change}
-            </Typography>
-          ))}
-          {more > 0 && (
-            <Typography component="li" variant="caption" sx={{ fontWeight: 400, listStyle: "none", ml: -2 }}>
-              {`and ${more} more`}
-            </Typography>
-          )}
+        <Box sx={{ mt: 1, pt: 1, borderTop: 1, borderColor: "divider" }}>
+          <BoundedArea id={id} label="Changes">
+            <Box component="ul" sx={{ m: 0, pl: 2, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 0.25, color: "text.secondary" }}>
+              {card.changes.map((change, i) => (
+                <Typography key={`${change}-${i}`} component="li" variant="caption" sx={{ fontWeight: 400 }}>
+                  {change}
+                </Typography>
+              ))}
+            </Box>
+          </BoundedArea>
         </Box>
       </Collapse>
     </Box>

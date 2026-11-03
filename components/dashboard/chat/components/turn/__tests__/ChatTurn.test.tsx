@@ -32,8 +32,8 @@ const finished = (id: string, name: string, label: string, input: Record<string,
 ];
 
 const renderTurn = (messages: ChatMessage[], { running = false, liveReasoning = "" } = {}) => {
-  const view = (isRunning: boolean) => {
-    const [turn] = buildTurns(messages, { lastTurnRunning: isRunning, liveReasoning });
+  const view = (isRunning: boolean, reasoning = liveReasoning) => {
+    const [turn] = buildTurns(messages, { lastTurnRunning: isRunning, liveReasoning: reasoning });
     return (
       <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
         <ThemeProvider theme={createAppTheme()}>
@@ -43,7 +43,19 @@ const renderTurn = (messages: ChatMessage[], { running = false, liveReasoning = 
     );
   };
   const utils = render(view(running));
-  return { ...utils, rerunAs: (isRunning: boolean) => utils.rerender(view(isRunning)) };
+  return { ...utils, rerunAs: (isRunning: boolean, reasoning?: string) => utils.rerender(view(isRunning, reasoning)) };
+};
+
+const inBoundedArea = (el: HTMLElement) => el.closest('[data-testid="bounded-area"]');
+
+/** jsdom has no layout: report these sizes for every element. */
+const mockLayout = (sizes: { scrollHeight: () => number; clientHeight: () => number }) => {
+  Object.defineProperty(HTMLElement.prototype, "scrollHeight", { configurable: true, get: sizes.scrollHeight });
+  Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, get: sizes.clientHeight });
+};
+const clearLayout = () => {
+  Reflect.deleteProperty(HTMLElement.prototype, "scrollHeight");
+  Reflect.deleteProperty(HTMLElement.prototype, "clientHeight");
 };
 
 /** Two steps of different kinds, so they stay two rows. */
@@ -135,6 +147,15 @@ describe("the fold", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Raw" })[0]);
     expect(screen.getByText(/"file_path": "\/templates\/t1\/sections\/summary.hbs"/)).toBeInTheDocument();
   });
+
+  it("scrolls a step's details inside one bounded area", () => {
+    const messages = [msg("USER", "Go"), ...finished("a", "write_file", "", { file_path: "/templates/t1/sections/summary.hbs", content: "<p>{{summary}}</p>" })];
+    renderTurn(messages, { running: true });
+
+    fireEvent.click(screen.getByRole("button", { name: "Wrote the summary section" }));
+    expect(inBoundedArea(screen.getByText("<p>{{summary}}</p>"))).not.toBeNull();
+    expect(inBoundedArea(screen.getByRole("button", { name: "Raw" }))).not.toBeNull();
+  });
 });
 
 describe("thinking", () => {
@@ -148,6 +169,57 @@ describe("thinking", () => {
     expect(screen.queryByText("They want a one-page CV.")).not.toBeInTheDocument();
     fireEvent.click(row);
     expect(screen.getByText("They want a one-page CV.")).toBeInTheDocument();
+    expect(inBoundedArea(screen.getByText("They want a one-page CV."))).not.toBeNull();
+  });
+
+  it("makes an opened thought a labelled, focusable region once it scrolls", () => {
+    mockLayout({ scrollHeight: () => 500, clientHeight: () => 224 });
+    try {
+      renderTurn([msg("USER", "Go"), thought({}), ...finished("a", "get_job", "Reading the job"), msg("AGENT", "Done")]);
+      fireEvent.click(screen.getByRole("button", { name: /Worked/ }));
+      fireEvent.click(screen.getByRole("button", { name: "Thought for 6s" }));
+
+      const area = screen.getByRole("region", { name: "Thinking" });
+      expect(area).toHaveAttribute("tabindex", "0");
+    } finally {
+      clearLayout();
+    }
+  });
+
+  describe("while it streams", () => {
+    const running = [msg("USER", "Go"), ...finished("a", "get_job", "Reading the job")];
+    const liveText = () => screen.getByTestId("thinking-live-text");
+
+    afterEach(clearLayout);
+
+    it("scrolls to the end each time the text changes", () => {
+      let height = 300;
+      mockLayout({ scrollHeight: () => height, clientHeight: () => 80 });
+      const { rerunAs } = renderTurn(running, { running: true, liveReasoning: "First line of thought" });
+      expect(liveText().scrollTop).toBe(300);
+
+      height = 420;
+      rerunAs(true, "First line of thought and a good deal more");
+      expect(liveText().scrollTop).toBe(420);
+    });
+
+    it("stops following once the reader scrolls up, and resumes at the end", () => {
+      let height = 300;
+      mockLayout({ scrollHeight: () => height, clientHeight: () => 80 });
+      const { rerunAs } = renderTurn(running, { running: true, liveReasoning: "First line of thought" });
+
+      liveText().scrollTop = 40;
+      fireEvent.scroll(liveText());
+      height = 420;
+      rerunAs(true, "First line of thought and a good deal more");
+      expect(liveText().scrollTop).toBe(40);
+
+      liveText().scrollTop = 340;
+      fireEvent.scroll(liveText());
+      height = 500;
+      rerunAs(true, "First line of thought and a good deal more, then more still");
+      expect(liveText().scrollTop).toBe(500);
+    });
   });
 
   it("streams the live reasoning as Thinking while the turn runs", () => {
@@ -175,8 +247,11 @@ describe("started Curris", () => {
     fireEvent.click(within(lane).getByRole("button", { name: /Tailor the Marvik CV/ }));
     expect(within(lane).getByText("Read the job")).toBeInTheDocument();
     expect(within(lane).getByText("The Marvik CV is ready.")).toBeInTheDocument();
+    expect(within(lane).queryByRole("button", { name: /Show (more|less)/ })).not.toBeInTheDocument();
+    expect(inBoundedArea(within(lane).getByText("The Marvik CV is ready."))).not.toBeNull();
     fireEvent.click(within(lane).getByRole("button", { name: "Brief" }));
     expect(within(lane).getByText(/Keep it short\./)).toBeInTheDocument();
+    expect(inBoundedArea(within(lane).getByText(/Keep it short\./))).not.toBeNull();
   });
 });
 
@@ -199,6 +274,7 @@ describe("result cards", () => {
 
     fireEvent.click(within(profile).getByRole("button", { name: "Show changes" }));
     expect(within(profile).getByText("Added your Curri project")).toBeInTheDocument();
+    expect(inBoundedArea(within(profile).getByText("Added your Curri project"))).not.toBeNull();
   });
 
   it("shows the cards before the answer", () => {
