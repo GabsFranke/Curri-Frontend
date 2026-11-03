@@ -16,7 +16,6 @@ export const selectChatActions = (
   setModelGroup: state.setModelGroup,
   setFastModel: state.setFastModel,
   setQualityModel: state.setQualityModel,
-  setThinkingLevel: state.setThinkingLevel,
 });
 
 export const selectSessionState =

@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useChatStore } from "@/store/chatStore";
+import { useUserSettingsStore } from "@/store/userSettingsStore";
 import type { ThinkingLevel } from "@/types/modelConfig";
 
 export const useChatSessionState = (sessionId: string | null) => {
@@ -9,17 +10,24 @@ export const useChatSessionState = (sessionId: string | null) => {
   const setModelGroup = useChatStore((state) => state.setModelGroup);
   const setFastModel = useChatStore((state) => state.setFastModel);
   const setQualityModel = useChatStore((state) => state.setQualityModel);
-  const setThinkingLevel = useChatStore((state) => state.setThinkingLevel);
+  const setStoredThinkingLevel = useUserSettingsStore((state) => state.setThinkingLevel);
+
+  // The thinking level is the user's choice for the active model, kept across reloads and chats.
+  const modelGroup = session?.model_group || "fast";
+  const activeModelId = modelGroup === "fast" ? session?.fastModelId : session?.qualityModelId;
+  const thinkingLevel = useUserSettingsStore((state) =>
+    activeModelId ? state.thinkingLevels[activeModelId] : undefined
+  );
 
   return useMemo(() => {
     const state = {
-      model_group: session?.model_group || "fast",
+      model_group: modelGroup,
       fastModelId: session?.fastModelId,
       qualityModelId: session?.qualityModelId,
-      thinkingLevel: session?.thinkingLevel,
+      thinkingLevel,
       setThinkingLevel: (level: ThinkingLevel | undefined) => {
-        if (sessionId) {
-          setThinkingLevel(sessionId, level);
+        if (activeModelId) {
+          setStoredThinkingLevel(activeModelId, level);
         }
       },
       setModelGroup: (modelGroup: "fast" | "quality") => {
@@ -42,9 +50,12 @@ export const useChatSessionState = (sessionId: string | null) => {
   }, [
     sessionId,
     session,
+    modelGroup,
+    activeModelId,
+    thinkingLevel,
     setModelGroup,
     setFastModel,
     setQualityModel,
-    setThinkingLevel,
+    setStoredThinkingLevel,
   ]);
 };

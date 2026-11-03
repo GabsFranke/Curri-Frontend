@@ -8,27 +8,6 @@ beforeEach(() => {
   useChatStore.getState().createNewSession("s1", "fast");
 });
 
-describe("chatStore thinking level", () => {
-  it("starts on the model's default (undefined) and keeps what is set", () => {
-    expect(session().thinkingLevel).toBeUndefined();
-    useChatStore.getState().setThinkingLevel("s1", "max");
-    expect(session().thinkingLevel).toBe("max");
-    useChatStore.getState().setThinkingLevel("s1", undefined);
-    expect(session().thinkingLevel).toBeUndefined();
-  });
-
-  it("creates the session when it is not there yet", () => {
-    useChatStore.getState().setThinkingLevel("s2", "low");
-    expect(useChatStore.getState().sessions["s2"].thinkingLevel).toBe("low");
-  });
-
-  it("keeps the level when a new stream re-creates the session", () => {
-    useChatStore.getState().setThinkingLevel("s1", "xhigh");
-    useChatStore.getState().initiateStream("s1");
-    expect(session().thinkingLevel).toBe("xhigh");
-  });
-});
-
 describe("chatStore live reasoning", () => {
   it("is read through the selector, empty by default", () => {
     expect(selectLiveReasoning("s1")(useChatStore.getState())).toBe("");

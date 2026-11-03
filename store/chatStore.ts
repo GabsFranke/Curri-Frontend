@@ -1,11 +1,10 @@
-import { createSelector } from "reselect";
+import { createSelector, lruMemoize } from "reselect";
 import { create } from "zustand";
 import { immer } from "zustand/middleware/immer";
 import { ChatMessage } from "@/components/dashboard/chat/types/chat.types";
 import { UiAction, TodoItem } from "@/lib/apiClient";
 import logger from "@/lib/logger";
 import { fetcherChatMessages } from "@/lib/swrFetchers";
-import type { ThinkingLevel } from "@/types/modelConfig";
 
 export type StreamingAgentState =
   | "idle"
@@ -32,7 +31,6 @@ export interface SessionState {
   model_group: "fast" | "quality";
   fastModelId?: string; // Selected fast model for this session
   qualityModelId?: string; // Selected quality model for this session
-  thinkingLevel?: ThinkingLevel; // Undefined means the model's default
 }
 
 export interface ChatStoreState {
@@ -53,7 +51,8 @@ export interface ChatStoreActions {
   addMessage: (sessionId: string, message: ChatMessage) => void;
   setMessages: (sessionId: string, messages: ChatMessage[]) => void;
   setFetchedMessages: (sessionId: string, messages: ChatMessage[]) => void;
-  revalidateMessages: (sessionId: string) => Promise<void>;
+  /** Reads the saved list into the chat; false when it could not be read. */
+  revalidateMessages: (sessionId: string) => Promise<boolean>;
   finalizeStream: (sessionId: string) => void;
   /** Stops the session's run; true when there was a run to stop. */
   stopStream: (sessionId: string) => boolean;
@@ -61,7 +60,6 @@ export interface ChatStoreActions {
   setFastModel: (sessionId: string, modelId: string) => void;
   setQualityModel: (sessionId: string, modelId: string) => void;
   setModelGroup: (sessionId: string, modelGroup: "fast" | "quality") => void;
-  setThinkingLevel: (sessionId: string, level: ThinkingLevel | undefined) => void;
   selectIsAgentProcessing: (sessionId: string) => boolean;
   selectActiveStreams: () => Record<string, StreamingAgentState>;
   enqueueUiAction: (sessionId: string, action: UiAction) => void;
@@ -85,7 +83,6 @@ const createDefaultSessionState = (): SessionState => ({
   model_group: "fast",
   fastModelId: undefined,
   qualityModelId: undefined,
-  thinkingLevel: undefined,
 });
 
 const emptySessionState = createDefaultSessionState();
@@ -157,7 +154,6 @@ export const useChatStore = create(
           qualityModelId:
             existingSession?.qualityModelId ||
             createDefaultSessionState().qualityModelId,
-          thinkingLevel: existingSession?.thinkingLevel,
         };
       });
       return abortController;
@@ -258,11 +254,13 @@ export const useChatStore = create(
         logger.debug(
           `[chatStore] Successfully revalidated messages for session ${sessionId}`
         );
+        return true;
       } catch (error) {
         logger.error(
           `[chatStore] Failed to revalidate messages for session ${sessionId}:`,
           error
         );
+        return false;
       }
     },
 
@@ -316,6 +314,7 @@ export const useChatStore = create(
           delete state.sessions[sessionId];
         }
       });
+      combinedByChat.delete(sessionId);
     },
 
     setFastModel: (sessionId, modelId) => {
@@ -349,17 +348,6 @@ export const useChatStore = create(
           state.sessions[sessionId] = session;
         }
         session.model_group = modelGroup;
-      });
-    },
-
-    setThinkingLevel: (sessionId, level) => {
-      set((state) => {
-        let session = state.sessions[sessionId];
-        if (!session) {
-          session = createDefaultSessionState();
-          state.sessions[sessionId] = session;
-        }
-        session.thinkingLevel = level;
       });
     },
 
@@ -455,10 +443,14 @@ const selectSessionStreamingMessage = (
 const EMPTY_MESSAGES: ChatMessage[] = [];
 const EMPTY_TODOS: TodoItem[] = [];
 
-// Helper function to check if messages are equal
-const areMessagesEqual = (a: ChatMessage[], b: ChatMessage[]): boolean => {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) {
+// Helper function to check if the first `length` messages are equal
+const areMessagesEqual = (
+  a: ChatMessage[],
+  b: ChatMessage[],
+  length: number = a.length
+): boolean => {
+  if (a.length < length || b.length < length) return false;
+  for (let i = 0; i < length; i++) {
     if (
       a[i].id !== b[i].id ||
       a[i].content !== b[i].content ||
@@ -470,69 +462,64 @@ const areMessagesEqual = (a: ChatMessage[], b: ChatMessage[]): boolean => {
   return true;
 };
 
-// Cache for memoization
-const combinedMessagesCache = new Map<string, ChatMessage[]>();
-let lastMessages: ChatMessage[] = EMPTY_MESSAGES;
-let lastStreamingMessage: string = "";
-let lastResult: ChatMessage[] = EMPTY_MESSAGES;
+const selectSessionIdArg = (_state: ChatStoreState, sessionId: string) =>
+  sessionId;
+
+interface CombinedEntry {
+  messages: ChatMessage[];
+  streamingMessage: string;
+  result: ChatMessage[];
+}
+
+// The latest result per session, so a re-render with equal content gets the same array back. One entry
+// per session: the streamed text grows each frame, and a key per frame would keep every version of it.
+const combinedByChat = new Map<string, CombinedEntry>();
 
 export const selectCombinedMessages = createSelector(
-  [selectSessionMessages, selectSessionStreamingMessage],
-  (messages, streamingMessage) => {
-    // Early return for identical references
-    if (
-      messages === lastMessages &&
-      streamingMessage === lastStreamingMessage
-    ) {
-      return lastResult;
-    }
+  [selectSessionMessages, selectSessionStreamingMessage, selectSessionIdArg],
+  (messages, streamingMessage, sessionId) => {
+    const last = combinedByChat.get(sessionId);
 
-    // Create a cache key
-    const key = `${messages.length}-${streamingMessage}`;
-
-    // Check cache first
-    if (combinedMessagesCache.has(key)) {
-      const cached = combinedMessagesCache.get(key)!;
-      // Verify the cached result is still valid
+    if (last) {
+      // Early return for identical references
       if (
-        (!streamingMessage && areMessagesEqual(cached, messages)) ||
-        (streamingMessage && cached.length === messages.length + 1)
+        last.messages === messages &&
+        last.streamingMessage === streamingMessage
       ) {
-        lastMessages = messages;
-        lastStreamingMessage = streamingMessage;
-        lastResult = cached;
-        return cached;
+        return last.result;
+      }
+
+      // Same text and rows as the last result, only in another array: keep the array the readers hold
+      if (
+        last.streamingMessage === streamingMessage &&
+        (streamingMessage
+          ? last.result.length === messages.length + 1 &&
+            areMessagesEqual(last.result, messages, messages.length)
+          : areMessagesEqual(last.result, messages))
+      ) {
+        combinedByChat.set(sessionId, { ...last, messages });
+        return last.result;
       }
     }
 
-    // Only create new array when content actually changes
-    if (!streamingMessage) {
-      lastMessages = messages;
-      lastStreamingMessage = streamingMessage;
-      lastResult = messages;
-      combinedMessagesCache.set(key, messages);
-      return messages; // Return original array when no streaming message
-    }
+    // Without streamed text the rows are the result; with it, the text follows them as Curri's message
+    const result = streamingMessage
+      ? [
+          ...messages,
+          {
+            id: `streaming-agent-message`,
+            role: "AGENT" as const,
+            content: streamingMessage,
+            timestamp: new Date().toISOString(),
+            agent_type: null,
+            metadata: null,
+          },
+        ]
+      : messages;
 
-    // When we have a streaming message, create combined array
-    const combined = [
-      ...messages,
-      {
-        id: `streaming-agent-message`,
-        role: "AGENT" as const,
-        content: streamingMessage,
-        timestamp: new Date().toISOString(),
-        agent_type: null,
-        metadata: null,
-      },
-    ];
-
-    // Cache the result
-    combinedMessagesCache.set(key, combined);
-    lastMessages = messages;
-    lastStreamingMessage = streamingMessage;
-    lastResult = combined;
-
-    return combined;
-  }
+    combinedByChat.set(sessionId, { messages, streamingMessage, result });
+    return result;
+  },
+  // The result is kept once per call site's last inputs; the default would keep one per streamed text.
+  { memoize: lruMemoize }
 );

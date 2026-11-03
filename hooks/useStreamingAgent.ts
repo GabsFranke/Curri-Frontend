@@ -49,6 +49,9 @@ export const useStreamingAgent = (sessionId: string | null) => {
   const eventSourceRef = useRef<EventSource | null>(null);
   const currentTaskIdRef = useRef<string | null>(null);
   const reconnectAttemptsRef = useRef(0);
+  // Set once the run's stream dropped or was rejoined after a reload: the server replays only its last
+  // events then, so rows may be missing or doubled and the end of the run reads the saved list.
+  const rejoinedRef = useRef(false);
 
   // Zustand store integration
   const initiateStream = useChatStore((state) => state.initiateStream);
@@ -215,17 +218,33 @@ export const useStreamingAgent = (sessionId: string | null) => {
           case "ui_action":
             throttledEnqueueUiAction(sid, parsedData.data as UiAction);
             break;
-          case "end":
+          case "end": {
             flushTokens();
             flushReasoning();
             flushUiActions(sid);
-            finalizeStream(sid);
+            // Every row was saved before the end. A run that never dropped showed all of them live, so
+            // nothing is fetched (a fetch would only swap equal rows). After a drop the saved list is
+            // read and replaces the live rows, so no row is missing or doubled.
+            const rejoined = rejoinedRef.current;
+            rejoinedRef.current = false;
+            const run = getSessionState(sid).abortController;
+            if (!rejoined) finalizeStream(sid);
             es.close();
             updateSessionState(sid, { streamState: "closed", liveReasoning: "" });
 
             currentTaskIdRef.current = null;
             mutate("/api/v1/chat/sessions");
+
+            if (rejoined) {
+              // The streamed text stays on screen until the saved reply replaces it, so there is no gap.
+              void revalidateMessages(sid).then((fetched) => {
+                if (getSessionState(sid).abortController !== run) return; // a newer run owns the chat now
+                if (fetched) updateSessionState(sid, { streamingMessage: "" });
+                else finalizeStream(sid); // the list could not be read: keep what streamed
+              });
+            }
             break;
+          }
           case "error":
             logger.error("Stream error event received:", parsedData.data);
             dropTokens();
@@ -251,6 +270,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
       updateSessionState,
       getSessionState,
       finalizeStream,
+      revalidateMessages,
       throttledEnqueueUiAction,
       flushUiActions,
       flushTokens,
@@ -392,6 +412,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
       logger.debug(
         `[useStreamingAgent] Handling disconnection for task ${taskId}`
       );
+      rejoinedRef.current = true;
 
       // Check if we're offline
       if (!navigator.onLine) {
@@ -458,6 +479,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
       const controller = initiateStream(sessionId);
       const signal = controller.signal;
       reconnectAttemptsRef.current = 0;
+      rejoinedRef.current = false;
 
       try {
         const sessionPayload = { ...payload, session_id: sessionId };
@@ -582,6 +604,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
       const controller = initiateStream(sessionId);
       const signal = controller.signal;
       reconnectAttemptsRef.current = 0;
+      rejoinedRef.current = true;
       currentTaskIdRef.current = taskId;
       cancelOnAbort(taskId, signal);
 
