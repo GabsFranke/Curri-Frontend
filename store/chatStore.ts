@@ -495,7 +495,7 @@ export const selectCombinedMessages = createSelector(
         (streamingMessage
           ? last.result.length === messages.length + 1 &&
             areMessagesEqual(last.result, messages, messages.length)
-          : areMessagesEqual(last.result, messages))
+          : last.result.length === messages.length && areMessagesEqual(last.result, messages))
       ) {
         combinedByChat.set(sessionId, { ...last, messages });
         return last.result;
