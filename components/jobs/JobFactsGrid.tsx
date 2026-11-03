@@ -9,7 +9,7 @@ import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
 import PublicOutlinedIcon from "@mui/icons-material/PublicOutlined";
 import ScheduleOutlinedIcon from "@mui/icons-material/ScheduleOutlined";
 import WorkHistoryOutlinedIcon from "@mui/icons-material/WorkHistoryOutlined";
-import WorkOutlineIcon from "@mui/icons-material/WorkOutline";
+import WorkOutlineIcon from "@mui/icons-material/WorkOutlined";
 import { describeExperience, formatEmploymentType, formatTimeZones, getEligibility } from "@/lib/jobs/jobFilters";
 import {
   EXCHANGE_RATES_CREDIT,
@@ -87,7 +87,13 @@ function Salary({ job }: { job: JobListing }) {
     <>
       {salary}
       {estimate && (
-        <Typography variant="caption" color="text.secondary" component="span" sx={{ display: "block" }}>
+        <Typography
+          variant="caption"
+          component="span"
+          sx={{
+            color: "text.secondary",
+            display: "block"
+          }}>
           {estimate.text}
           {estimate.converted && (
             <>

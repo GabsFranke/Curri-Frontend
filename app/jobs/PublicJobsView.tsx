@@ -294,7 +294,7 @@ function JobBoard({ signedIn, stats }: { signedIn: boolean; stats: BoardStats | 
                 </Typography>
                 {/* About the whole board, whatever the search. */}
                 <BoardStatsLine stats={stats} sx={{ mb: 0.5 }} />
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" sx={{ color: "text.secondary" }}>
                   Search open jobs for free. Sign up to see how your profile matches each one.
                 </Typography>
               </Box>

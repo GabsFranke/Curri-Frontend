@@ -346,12 +346,12 @@ export default function TailorStep({ item }: TailorStepProps) {
       {offerDescription &&
         !tailored &&
         (descriptionSaved ? (
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
             Full description saved. It is written onto the CV and used for tailoring.
           </Typography>
         ) : (
           <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>
               This job only has a short description.
             </Typography>
             <CollapsedFullDescriptionField
@@ -392,7 +392,7 @@ export default function TailorStep({ item }: TailorStepProps) {
         >
           {aiStartFailed ? "Open CV" : "Tailor CV"}
         </Button>
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" sx={{ color: "text.secondary" }}>
           The AI assistant then tailors the content in the chat panel. This uses AI credits.
         </Typography>
       </Box>

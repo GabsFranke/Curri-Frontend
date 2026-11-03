@@ -6,8 +6,8 @@ import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import CircularProgress from "@mui/material/CircularProgress";
 import Button from "@mui/material/Button";
-import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
-import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
+import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlined";
+import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlined";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { validateInviteToken, activateInvite, ApiError } from "@/lib/api";
 import { PublicSection, START_FREE_HREF } from "@/components/public";
@@ -141,14 +141,15 @@ export default function InvitePage() {
   }, [token]);
 
   const handleLogin = () => {
-    window.location.href = "/api/auth/login";
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- the Auth0 /auth routes are handled by the proxy, not App Router pages, so they need a full page load
+    window.location.href = "/auth/login";
   };
 
   return (
     <PublicSection>
       {validationState === "loading" && (
         <InviteStatus title="Validating your invite...">
-          <Typography variant="body1" color="text.secondary">
+          <Typography variant="body1" sx={{ color: "text.secondary" }}>
             Please wait while we verify your invitation.
           </Typography>
         </InviteStatus>
@@ -157,7 +158,7 @@ export default function InvitePage() {
       {validationState === "activating" && (
         <InviteStatus title="Creating your account...">
           {email && (
-            <Typography variant="body1" color="text.secondary">
+            <Typography variant="body1" sx={{ color: "text.secondary" }}>
               Setting up account for {email}
             </Typography>
           )}
@@ -186,10 +187,10 @@ export default function InvitePage() {
             </>
           }
         >
-          <Typography variant="body1" color="text.secondary">
+          <Typography variant="body1" sx={{ color: "text.secondary" }}>
             Your account has been created for <strong>{email}</strong>
           </Typography>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
             Click the button below to set your password and get started, or check
             your email for the password setup link.
           </Typography>
@@ -207,7 +208,7 @@ export default function InvitePage() {
             </Button>
           }
         >
-          <Typography variant="body1" color="text.secondary">
+          <Typography variant="body1" sx={{ color: "text.secondary" }}>
             The invite link you used is not valid. This could be because it has
             expired or was entered incorrectly.
           </Typography>
@@ -225,7 +226,7 @@ export default function InvitePage() {
             </Button>
           }
         >
-          <Typography variant="body1" color="text.secondary">
+          <Typography variant="body1" sx={{ color: "text.secondary" }}>
             This invitation has already been used to create an account. If you
             already have an account, please log in.
           </Typography>
@@ -248,10 +249,10 @@ export default function InvitePage() {
             </>
           }
         >
-          <Typography variant="body1" color="text.secondary">
+          <Typography variant="body1" sx={{ color: "text.secondary" }}>
             {errorMessage || "We encountered an error while creating your account."}
           </Typography>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
             Please try again or contact support if the problem persists.
           </Typography>
         </InviteStatus>

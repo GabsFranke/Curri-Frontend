@@ -8,6 +8,7 @@ import {
   type InternalAxiosRequestConfig,
 } from "axios";
 import { getAccessToken } from "@auth0/nextjs-auth0";
+import { updateCvMetadata } from "../cv";
 import {
   ApiError,
   axiosInstance,
@@ -251,5 +252,30 @@ describe("publicAxiosInstance", () => {
     expect(adapter).toHaveBeenCalledTimes(1);
     expect(adapter.mock.calls[0][0].headers.Authorization).toBeUndefined();
     expect(mockGetAccessToken).not.toHaveBeenCalled();
+  });
+});
+
+describe("keepalive saves", () => {
+  const originalFetch = global.fetch;
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  it("send no User-Agent header, which the backend's CORS preflight does not allow", async () => {
+    // jsdom has no Response, so axios calls fetch(url, init) and reads this minimal stand-in.
+    const reply = { ok: true, status: 200, statusText: "OK", headers: {}, json: async () => ({}), text: async () => "{}" };
+    const fetchMock = jest.fn(async (_url: string, _init: RequestInit) => reply);
+    global.fetch = fetchMock as unknown as typeof fetch;
+    mockGetAccessToken.mockResolvedValue(jwt(T0 + 60 * MINUTE, "keepalive"));
+
+    await updateCvMetadata("cv-1", { cv_name: "CV" }, { keepalive: true });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const init = fetchMock.mock.calls[0][1];
+    expect(init.keepalive).toBe(true);
+    const sent = Object.keys(init.headers as Record<string, string>).map((name) => name.toLowerCase());
+    expect(sent).toContain("authorization");
+    expect(sent).not.toContain("user-agent");
   });
 });

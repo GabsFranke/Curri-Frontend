@@ -4,7 +4,7 @@ import React, { useId } from "react";
 import { Box, Typography } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import RemoveCircleOutlineIcon from "@mui/icons-material/RemoveCircleOutline";
+import RemoveCircleOutlineIcon from "@mui/icons-material/RemoveCircleOutlined";
 import { describeExperienceVerdict, describeMatchExperience, describeRoleVerdict } from "@/lib/jobs/jobUtils";
 import type { JobMatchScore, MatchRequirement, MatchRequirementKind } from "@/types/jobs.types";
 
@@ -57,7 +57,13 @@ function RequirementRow({ requirement }: { requirement: MatchRequirement }) {
           {requirement.text}
         </Typography>
         {evidence && (
-          <Typography variant="caption" color="text.secondary" component="p" sx={{ overflowWrap: "anywhere" }}>
+          <Typography
+            variant="caption"
+            component="p"
+            sx={{
+              color: "text.secondary",
+              overflowWrap: "anywhere"
+            }}>
             {evidence}
           </Typography>
         )}
@@ -95,7 +101,7 @@ function VerdictBlock({ title, verdict, facts }: { title: string; verdict: strin
       </Typography>
       <Typography variant="body2">{verdict}</Typography>
       {facts && (
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
           {facts}
         </Typography>
       )}

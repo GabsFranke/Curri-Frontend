@@ -54,9 +54,9 @@ function GroupLabel({ id, children }: { id: string; children: React.ReactNode })
       id={id}
       variant="caption"
       component="h3"
-      color="text.secondary"
-      sx={(theme) => ({ ...monoSx(theme), letterSpacing: "0.1em", textTransform: "uppercase" })}
-    >
+      sx={[{
+        color: "text.secondary"
+      }, (theme) => ({ ...monoSx(theme), letterSpacing: "0.1em", textTransform: "uppercase" })]}>
       {children}
     </Typography>
   );
@@ -167,7 +167,7 @@ export function AddCredit({ preselectedPriceId, onPurchaseSuccess, onPurchaseErr
           sx={{ display: "flex", flexDirection: "column", gap: 1 }}
         >
           <GroupLabel id="add-credit-plans">Plans</GroupLabel>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
             Get bonus credits with subscriptions. Cancel anytime.
           </Typography>
           <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 1.5 }}>
@@ -197,11 +197,11 @@ export function AddCredit({ preselectedPriceId, onPurchaseSuccess, onPurchaseErr
                   </Box>
                   <Typography variant="h5" component="p" sx={(theme) => ({ ...monoSx(theme), fontWeight: 500 })}>
                     {formatCredit(priceCents)}
-                    <Typography component="span" variant="body2" color="text.secondary">
+                    <Typography component="span" variant="body2" sx={{ color: "text.secondary" }}>
                       /{period}
                     </Typography>
                   </Typography>
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" sx={{ color: "text.secondary" }}>
                     <Box component="span" sx={(theme) => ({ ...monoSx(theme), color: "text.primary" })}>
                       {formatCredit(tier.totalCreditsCents)}
                     </Box>{" "}
@@ -209,7 +209,13 @@ export function AddCredit({ preselectedPriceId, onPurchaseSuccess, onPurchaseErr
                     {bonusCents > 0 && <>, includes {formatCredit(bonusCents)} bonus</>}
                   </Typography>
                   {isCurrent ? (
-                    <Typography variant="body2" color="text.secondary" sx={{ mt: "auto", fontWeight: 600 }}>
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        color: "text.secondary",
+                        mt: "auto",
+                        fontWeight: 600
+                      }}>
                       Active plan
                     </Typography>
                   ) : (
@@ -235,7 +241,7 @@ export function AddCredit({ preselectedPriceId, onPurchaseSuccess, onPurchaseErr
           sx={{ display: "flex", flexDirection: "column", gap: 1 }}
         >
           <GroupLabel id="add-credit-one-time">One-time</GroupLabel>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
             Credits never expire. Use at your own pace.
           </Typography>
           <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 1.5 }}>

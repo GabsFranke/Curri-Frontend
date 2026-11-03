@@ -241,7 +241,12 @@ export default function JobCard({
               >
                 {title}
               </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
+              <Typography
+                variant="body2"
+                sx={{
+                  color: "text.secondary",
+                  overflowWrap: "anywhere"
+                }}>
                 {meta.join(" · ")}
               </Typography>
             </Box>
@@ -262,21 +267,20 @@ export default function JobCard({
           {description && (
             <Typography
               variant="body2"
-              color="text.secondary"
               sx={{
+                color: "text.secondary",
                 whiteSpace: "pre-line",
                 overflowWrap: "anywhere",
                 display: "-webkit-box",
                 WebkitLineClamp: 4,
                 WebkitBoxOrient: "vertical",
-                overflow: "hidden",
-              }}
-            >
+                overflow: "hidden"
+              }}>
               {description}
             </Typography>
           )}
           {hasShortDescription(job) && !hasCustomDescription && (
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
               {shortDescriptionNote}
             </Typography>
           )}

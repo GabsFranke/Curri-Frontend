@@ -268,7 +268,7 @@ export default function EntryFacts({
     >
       {(entries.length > 0 || offered.length > 0 || adding) && (
         <>
-          <Typography id={headingId} variant="caption" color="text.secondary" component="h4">
+          <Typography id={headingId} variant="caption" component="h4" sx={{ color: "text.secondary" }}>
             Facts
           </Typography>
           <Box
@@ -294,7 +294,13 @@ export default function EntryFacts({
                 return row(
                   key,
                   label,
-                  <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere", py: 0.125 }}>
+                  <Typography
+                    variant="body2"
+                    sx={{
+                      color: "text.secondary",
+                      overflowWrap: "anywhere",
+                      py: 0.125
+                    }}>
                     {metadataText(value)}
                   </Typography>,
                   remove

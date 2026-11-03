@@ -10,7 +10,7 @@ import Fade from "@mui/material/Fade";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import AccountBalanceWalletIcon from "@mui/icons-material/AccountBalanceWallet";
-import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
+import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlined";
 import { SxProps, Theme, useTheme } from "@mui/material/styles";
 import { formatCredit } from "@/lib/formatters";
 import { useBillingStore } from "@/store/billingStore";

@@ -9,13 +9,13 @@ import type {
   CVSectionVisibility,
   Template,
 } from "@/types/style.types";
-import type { AxiosResponse } from "axios";
 import type { SectionMetadataRecord } from "@/components/dashboard/cv-view/types/cv.types";
 
 /**
- * Type for API responses from our client methods
+ * What the store reads from a save response: only its `data` (for the new `updated_at`).
+ * Any axios response fits, whatever its request config generics.
  */
-type ApiResponse = AxiosResponse<unknown, unknown>;
+type ApiResponse = { data?: unknown };
 
 // ==================== GENERIC DOCUMENT TYPES ====================
 

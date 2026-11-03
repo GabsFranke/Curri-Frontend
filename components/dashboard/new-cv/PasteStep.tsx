@@ -248,7 +248,7 @@ export default function PasteStep() {
           Score job
         </Button>
         {status && (
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" sx={{ color: "text.secondary" }}>
             {scoreCostText(status.freeScoresLeft ?? 0)}
           </Typography>
         )}

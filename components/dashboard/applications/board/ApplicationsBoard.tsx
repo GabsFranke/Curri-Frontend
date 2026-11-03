@@ -268,7 +268,7 @@ function ClosedTarget({ status, current }: { status: ApplicationStatus; current:
         {dropTargetLabel(status)}
       </Typography>
       {current && (
-        <Typography component="span" variant="caption" color="text.secondary">
+        <Typography component="span" variant="caption" sx={{ color: "text.secondary" }}>
           Where it is now
         </Typography>
       )}

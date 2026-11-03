@@ -423,11 +423,11 @@ export default function AutoScoreControl({
                   input: { startAdornment: <InputAdornment position="start">$</InputAdornment> },
                 }}
               />
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>
                 {AUTO_SCORE_HELP}
               </Typography>
               {saveError && (
-                <Typography role="alert" variant="body2" color="error.main">
+                <Typography role="alert" variant="body2" sx={{ color: "error.main" }}>
                   {saveError}
                 </Typography>
               )}

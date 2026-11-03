@@ -413,26 +413,35 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   if (isAuthLoading)
     return (
       <Box
-        display="flex"
-        justifyContent="center"
-        alignItems="center"
-        height="100%"
-        p={2}
-      >
+        sx={{
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          height: "100%",
+          p: 2
+        }}>
         <CircularProgress sx={{ mr: 2 }} />
         <Typography>Authenticating...</Typography>
       </Box>
     );
   if (authError)
     return (
-      <Box p={2} color="error.main">
+      <Box
+        sx={{
+          p: 2,
+          color: "error.main"
+        }}>
         <Typography>Authentication Error: {authError.message}</Typography>
         <Typography>Please try logging out and back in.</Typography>
       </Box>
     );
   if (!user)
     return (
-      <Box p={2} textAlign="center">
+      <Box
+        sx={{
+          p: 2,
+          textAlign: "center"
+        }}>
         <Typography>Please log in to use the chat feature.</Typography>
       </Box>
     );

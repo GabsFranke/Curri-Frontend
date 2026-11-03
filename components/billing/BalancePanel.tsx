@@ -62,7 +62,7 @@ function StatusLabel({ status }: { status: SubscriptionStatus }) {
 function Figure({ label, value }: { label: string; value: string }) {
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 0.25, minWidth: 0 }}>
-      <Typography variant="caption" color="text.secondary">
+      <Typography variant="caption" sx={{ color: "text.secondary" }}>
         {label}
       </Typography>
       <Typography variant="body1" sx={(theme) => ({ ...monoSx(theme), fontWeight: 500 })}>
@@ -184,7 +184,7 @@ export function BalancePanel({
         sx={{ display: "flex", flexDirection: "column", gap: 1.5, pt: 2, borderTop: 1, borderColor: "divider" }}
       >
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" sx={{ color: "text.secondary" }}>
             Current plan
           </Typography>
           <Typography variant="body1" component="p" sx={{ fontWeight: 600 }}>
@@ -195,7 +195,7 @@ export function BalancePanel({
 
         {!subscription ? (
           tierConfig?.description && (
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>
               {tierConfig.description}
             </Typography>
           )

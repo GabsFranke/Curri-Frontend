@@ -61,7 +61,12 @@ export function DetailPanelHeader({ titleId, title, subtitle, tile, closeLabel, 
           {title}
         </Typography>
         {subtitle && (
-          <Typography variant="body2" color="text.secondary" title={subtitle} sx={ellipsisSx}>
+          <Typography
+            variant="body2"
+            title={subtitle}
+            sx={[{
+              color: "text.secondary"
+            }, ...(Array.isArray(ellipsisSx) ? ellipsisSx : [ellipsisSx])]}>
             {subtitle}
           </Typography>
         )}

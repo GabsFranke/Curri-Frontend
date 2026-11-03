@@ -64,7 +64,7 @@ function VersionChanges({ schema, before, after, id }: { schema: SectionSchema; 
       })}
     >
       {changes.before.length === 0 && changes.after.length === 0 ? (
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" sx={{ color: "text.secondary" }}>
           No changes
         </Typography>
       ) : (
@@ -136,7 +136,14 @@ export default function EntryHistory({
       })}
     >
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.5 }}>
-        <Typography id={titleId} variant="caption" color="text.secondary" component="h4" sx={{ flex: 1 }}>
+        <Typography
+          id={titleId}
+          variant="caption"
+          component="h4"
+          sx={{
+            color: "text.secondary",
+            flex: 1
+          }}>
           History
           <Box component="span" sx={visuallyHidden}>
             {" "}
@@ -148,12 +155,23 @@ export default function EntryHistory({
         </Button>
       </Box>
       {restoreDisabledReason && (
-        <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 0.5 }}>
+        <Typography
+          variant="caption"
+          component="p"
+          sx={{
+            color: "text.secondary",
+            mb: 0.5
+          }}>
           {restoreDisabledReason}
         </Typography>
       )}
       {sorted.length === 0 ? (
-        <Typography variant="body2" color="text.secondary" sx={{ py: 0.5 }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            py: 0.5
+          }}>
           No earlier versions.
         </Typography>
       ) : (
@@ -177,12 +195,12 @@ export default function EntryHistory({
                     {CREATOR[version.created_by] ?? version.created_by} · {when(version.created_at)}
                   </Box>
                   {current && (
-                    <Typography variant="caption" color="text.secondary">
+                    <Typography variant="caption" sx={{ color: "text.secondary" }}>
                       Current
                     </Typography>
                   )}
                   {version.status === "DRAFT" && (
-                    <Typography variant="caption" color="primary.text">
+                    <Typography variant="caption" sx={{ color: "primary.text" }}>
                       Suggested
                     </Typography>
                   )}

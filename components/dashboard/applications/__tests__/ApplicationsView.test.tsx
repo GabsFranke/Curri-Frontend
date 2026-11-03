@@ -339,7 +339,7 @@ describe("ApplicationsView", () => {
     expect(boardCompanies()).toEqual(["Linear"]);
   });
 
-  it("goes back to close a drawer it opened, and puts focus back on the card", () => {
+  it("goes back to close a drawer it opened, and puts focus back on the card", async () => {
     const linear = { ...APPLICATIONS[1], id: uuid("a2") };
     const view = renderView("", { applications: [APPLICATIONS[0], linear, APPLICATIONS[2]] });
 
@@ -357,16 +357,17 @@ describe("ApplicationsView", () => {
     // Back has removed it.
     (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams(""));
     view.rerender(<ApplicationsView />);
-    expect(screen.getByRole("button", { name: "Linear" })).toHaveFocus();
+    // The page stays hidden from assistive technology until the drawer has slid out.
+    expect(await screen.findByRole("button", { name: "Linear" })).toHaveFocus();
   });
 
-  it("closes the drawer of an id from the URL that no card has, focus on the page's title", () => {
+  it("closes the drawer of an id from the URL that no card has, focus on the page's title", async () => {
     const view = renderView(`application=${uuid("dead")}`);
     expect(screen.getByRole("dialog", { name: "Application details" })).toBeInTheDocument();
 
     (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams(""));
     expect(() => view.rerender(<ApplicationsView />)).not.toThrow();
-    expect(screen.getByRole("heading", { level: 1, name: "Applications" })).toHaveFocus();
+    expect(await screen.findByRole("heading", { level: 1, name: "Applications" })).toHaveFocus();
   });
 
   it.each(["saved-jobs", "bulk", 'x"]'])("opens no drawer for ?application=%s, which names no application", (value) => {

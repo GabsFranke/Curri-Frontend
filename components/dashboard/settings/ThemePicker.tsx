@@ -63,9 +63,9 @@ export default function ThemePicker() {
             id={`theme-group-${group.category}`}
             variant="caption"
             component="h3"
-            color="text.secondary"
-            sx={(theme) => ({ fontFamily: theme.tokens.font.mono, letterSpacing: "0.1em", textTransform: "uppercase" })}
-          >
+            sx={[{
+              color: "text.secondary"
+            }, (theme) => ({ fontFamily: theme.tokens.font.mono, letterSpacing: "0.1em", textTransform: "uppercase" })]}>
             {group.label}
           </Typography>
           <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 1 }}>
@@ -108,7 +108,7 @@ export default function ThemePicker() {
                       {config.metadata.name}
                     </Typography>
                     {config.id === DEFAULT_THEME_ID && (
-                      <Typography variant="caption" color="text.secondary">
+                      <Typography variant="caption" sx={{ color: "text.secondary" }}>
                         Default
                       </Typography>
                     )}

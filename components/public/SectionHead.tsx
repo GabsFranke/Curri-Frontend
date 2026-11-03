@@ -33,7 +33,7 @@ export default function SectionHead({ eyebrow, title, titleId, text, level = 2, 
         {title}
       </DisplayTitle>
       {text && (
-        <Typography variant="body1" component="p" color="text.secondary">
+        <Typography variant="body1" component="p" sx={{ color: "text.secondary" }}>
           {text}
         </Typography>
       )}

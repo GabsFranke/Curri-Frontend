@@ -744,7 +744,7 @@ export default function JobSearchBar({
       </Box>
 
       {addError && (
-        <Typography id={errorId} variant="body2" color="error.main">
+        <Typography id={errorId} variant="body2" sx={{ color: "error.main" }}>
           {addError}
         </Typography>
       )}
@@ -794,7 +794,7 @@ export default function JobSearchBar({
           )}
           {queries.length >= QUERY_COUNT_CAPTION_FROM && (
             <Box component="li" sx={{ ml: 0.5 }}>
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="caption" sx={{ color: "text.secondary" }}>
                 {`${queries.length} of ${MAX_QUERIES}`}
               </Typography>
             </Box>
@@ -812,12 +812,12 @@ export default function JobSearchBar({
           rowGap: 0.5,
         }}
       >
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
           {summary}
         </Typography>
         <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1.5, ml: "auto" }}>
           {lastSearched && (
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>
               {`Last searched ${lastSearched}`}
             </Typography>
           )}

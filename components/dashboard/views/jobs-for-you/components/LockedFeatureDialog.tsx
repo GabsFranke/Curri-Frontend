@@ -70,7 +70,7 @@ export default function LockedFeatureDialog({
       }
     >
       {stats && (
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
           {`${openJobsText(stats)}, free to search.`}
         </Typography>
       )}

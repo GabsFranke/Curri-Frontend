@@ -74,6 +74,14 @@ describe("SalaryDisplay", () => {
     expect(screen.getByText("$120K - $150K/yr")).toBeInTheDocument();
   });
 
+  it("colours the salary as primary text and the fallback as secondary text", () => {
+    const { rerender } = render(<SalaryDisplay min={120000} max={150000} currency="USD" />);
+    expect(screen.getByText("$120K - $150K/yr")).toHaveStyle({ color: "rgba(0, 0, 0, 0.87)" });
+
+    rerender(<SalaryDisplay fallback="Salary not listed" />);
+    expect(screen.getByText("Salary not listed")).toHaveStyle({ color: "rgba(0, 0, 0, 0.6)" });
+  });
+
   it("shows the salary per its posted period from the annualized amounts", () => {
     const { rerender } = render(<SalaryDisplay min={249_600} max={374_400} currency="PLN" period="hour" />);
     expect(screen.getByText(/^PLN.120 - 180\/hour$/)).toBeInTheDocument();

@@ -277,7 +277,7 @@ export const LoadingOverlay: React.FC<{
     {children || (
       <>
         <Skeleton variant="circular" width={60} height={60} sx={{ mb: 2 }} />
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
           {message}
         </Typography>
       </>

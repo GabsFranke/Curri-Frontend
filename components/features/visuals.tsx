@@ -175,7 +175,7 @@ export function TemplatesVisual() {
         })}
       </Box>
       <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, alignItems: "center", mt: 2, pt: 2, borderTop: 1, borderColor: "divider" }}>
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" sx={{ color: "text.secondary" }}>
           Design
         </Typography>
         <Tag>Font: Bricolage</Tag>

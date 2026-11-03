@@ -216,9 +216,13 @@ export default function JobStackBar({
         <Typography
           id={labelId}
           variant="body2"
-          color="text.secondary"
-          sx={{ flex: 1, minWidth: 0, display: "flex", whiteSpace: "nowrap" }}
-        >
+          sx={{
+            color: "text.secondary",
+            flex: 1,
+            minWidth: 0,
+            display: "flex",
+            whiteSpace: "nowrap"
+          }}>
           {/* The company name truncates first, so the position always shows. */}
           <Box component="span" sx={{ flexShrink: 0, whiteSpace: "pre" }}>
             {`${index + 1} of ${total} jobs at `}

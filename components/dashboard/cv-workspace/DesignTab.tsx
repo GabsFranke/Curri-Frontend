@@ -237,7 +237,14 @@ function SectionBlock({ id, title, children }: { id: string; title: string | nul
       }}
     >
       {title && (
-        <Typography id={id} variant="eyebrow" component="h4" color="text.secondary" sx={{ m: 0 }}>
+        <Typography
+          id={id}
+          variant="eyebrow"
+          component="h4"
+          sx={{
+            color: "text.secondary",
+            m: 0
+          }}>
           {title}
         </Typography>
       )}
@@ -627,7 +634,13 @@ export default function DesignTab(props: DesignTabProps) {
 
       {cv && templates.length > 0 && (
         <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-          <Typography variant="eyebrow" component="h3" color="text.secondary" sx={{ m: 0 }}>
+          <Typography
+            variant="eyebrow"
+            component="h3"
+            sx={{
+              color: "text.secondary",
+              m: 0
+            }}>
             Template
           </Typography>
           <Box
@@ -748,7 +761,7 @@ export default function DesignTab(props: DesignTabProps) {
       ))}
 
       {search && shownGroups.length === 0 && (
-        <Typography variant="body2" color="text.secondary" role="status">
+        <Typography variant="body2" role="status" sx={{ color: "text.secondary" }}>
           No setting matches &quot;{query.trim()}&quot;.
         </Typography>
       )}
@@ -786,7 +799,7 @@ export default function DesignTab(props: DesignTabProps) {
                 </>
               }
             >
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>
                 This CV&apos;s fonts, colors and spacing go back to {templateName}&apos;s. Undo brings them back.
               </Typography>
             </InlineConfirm>

@@ -240,7 +240,7 @@ export default function NewTemplateView() {
               <Typography id={templateLabelId} variant="h6" component="h2">
                 Start from (optional)
               </Typography>
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>
                 Curri copies the template you pick, or starts blank.
               </Typography>
             </Box>
@@ -252,7 +252,7 @@ export default function NewTemplateView() {
               <Typography id={`${id}-examples`} variant="h6" component="h2">
                 Examples (optional)
               </Typography>
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>
                 Images of designs you like, for Curri to look at.
               </Typography>
             </Box>
@@ -305,7 +305,7 @@ export default function NewTemplateView() {
             >
               Create template
             </Button>
-            <Typography id={`${id}-hint`} variant="caption" color="text.secondary">
+            <Typography id={`${id}-hint`} variant="caption" sx={{ color: "text.secondary" }}>
               {hasInput
                 ? "The AI assistant then builds the template in the chat panel. This uses AI credits."
                 : "Choose a style, add an example image or write instructions to continue."}

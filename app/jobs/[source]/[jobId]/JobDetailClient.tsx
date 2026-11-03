@@ -60,12 +60,18 @@ export default function JobDetailClient({ job }: JobDetailClientProps) {
               {attribution ? `View on ${attribution.name}` : "Apply on employer site"}
             </Button>
           ) : (
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>
               This listing has no apply link. Search for the role on the employer&apos;s site.
             </Typography>
           )}
           {attribution && (
-            <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>
+            <Typography
+              variant="caption"
+              component="p"
+              sx={{
+                color: "text.secondary",
+                mt: 1
+              }}>
               {`Job data from ${attribution.name}`}
             </Typography>
           )}
@@ -91,7 +97,7 @@ export default function JobDetailClient({ job }: JobDetailClientProps) {
             <Typography variant="h6" component="h2">
               See how your profile matches
             </Typography>
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>
               Get a match score, the skills you are missing and a CV tailored to this role.
             </Typography>
           </Box>
@@ -101,18 +107,31 @@ export default function JobDetailClient({ job }: JobDetailClientProps) {
         </Box>
 
         <Box component="section" aria-labelledby={descriptionId} sx={{ mt: 5 }}>
-          <Typography id={descriptionId} variant="eyebrow" component="h2" color="text.secondary" sx={{ mb: 2 }}>
+          <Typography
+            id={descriptionId}
+            variant="eyebrow"
+            component="h2"
+            sx={{
+              color: "text.secondary",
+              mb: 2
+            }}>
             Job description
           </Typography>
           {hasShortDescription(job) && (
-            <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 1.5 }}>
+            <Typography
+              variant="caption"
+              component="p"
+              sx={{
+                color: "text.secondary",
+                mb: 1.5
+              }}>
               {SHORT_DESCRIPTION_NOTE}
             </Typography>
           )}
           {job.description ? (
             <JobDescriptionText text={job.description} headingComponent="h3" />
           ) : (
-            <Typography variant="body1" color="text.secondary">
+            <Typography variant="body1" sx={{ color: "text.secondary" }}>
               No description was provided for this listing.
             </Typography>
           )}

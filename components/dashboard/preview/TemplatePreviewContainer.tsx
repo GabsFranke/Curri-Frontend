@@ -188,10 +188,10 @@ export const TemplatePreviewContainer: React.FC<
           height: "100%",
         }}
       >
-        <Typography variant="h5" color="text.secondary" gutterBottom>
+        <Typography variant="h5" gutterBottom sx={{ color: "text.secondary" }}>
           No Template Selected
         </Typography>
-        <Typography variant="body1" color="text.secondary">
+        <Typography variant="body1" sx={{ color: "text.secondary" }}>
           Select a template to see a live preview.
         </Typography>
       </Box>

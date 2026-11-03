@@ -313,9 +313,11 @@ export const getSearchDraft = async (): Promise<SearchDraft> => {
 };
 
 /** A fetch keepalive request completes even when the page unloads (F5, tab closed). */
+// "User-Agent": false stops the fetch adapter adding axios/<version>, which is not CORS safelisted and fails the preflight.
 const KEEPALIVE_REQUEST: AxiosRequestConfig = {
   adapter: "fetch",
   fetchOptions: { keepalive: true },
+  headers: { "User-Agent": false },
 };
 
 /**

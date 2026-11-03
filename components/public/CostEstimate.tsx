@@ -124,9 +124,9 @@ export default function CostEstimate({ model: pageModel, plansHref = "/pricing",
           id={`${id}-title`}
           variant="caption"
           component="p"
-          color="text.secondary"
-          sx={(theme) => ({ gridArea: "head", m: 0, fontFamily: theme.tokens.font.mono, letterSpacing: "0.1em", textTransform: "uppercase" })}
-        >
+          sx={[{
+            color: "text.secondary"
+          }, (theme) => ({ gridArea: "head", m: 0, fontFamily: theme.tokens.font.mono, letterSpacing: "0.1em", textTransform: "uppercase" })]}>
           Estimate · first month
         </Typography>
 
@@ -162,7 +162,12 @@ export default function CostEstimate({ model: pageModel, plansHref = "/pricing",
             >
               <Changing value={formatMoney(estimate.subtotal)} />
             </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
+            <Typography
+              variant="body2"
+              sx={{
+                color: "text.secondary",
+                mt: 0.75
+              }}>
               <Changing value={summary} />
             </Typography>
           </Box>
@@ -282,7 +287,14 @@ export default function CostEstimate({ model: pageModel, plansHref = "/pricing",
           )}
         </Box>
 
-        <Typography variant="caption" component="p" color="text.secondary" sx={{ gridArea: "foot", m: 0 }}>
+        <Typography
+          variant="caption"
+          component="p"
+          sx={{
+            color: "text.secondary",
+            gridArea: "foot",
+            m: 0
+          }}>
           An estimate. What a CV really costs depends on your profile and the length of the posting.
         </Typography>
       </Box>

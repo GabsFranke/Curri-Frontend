@@ -278,7 +278,13 @@ export const ApplicationCardFace = forwardRef<HTMLDivElement, ApplicationCardFac
       <CardLine icon={<DateIcon />}>{dateText}</CardLine>
       {flag && !outcome && <CardLine color={FLAG_COLORS[flag.reason]}>{attentionText(flag)}</CardLine>}
       {outcome && (
-        <Typography variant="caption" color="text.secondary" sx={{ fontStyle: "italic", lineHeight: 1.4 }}>
+        <Typography
+          variant="caption"
+          sx={{
+            color: "text.secondary",
+            fontStyle: "italic",
+            lineHeight: 1.4
+          }}>
           {outcome}
         </Typography>
       )}

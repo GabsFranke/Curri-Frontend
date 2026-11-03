@@ -225,7 +225,7 @@ function AttentionCard({
         {items.length > 0 && <CountBadge count={items.length} />}
       </Box>
       {items.length === 0 ? (
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
           Nothing needs you right now.
         </Typography>
       ) : (

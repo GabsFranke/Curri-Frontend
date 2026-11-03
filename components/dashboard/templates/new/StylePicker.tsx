@@ -117,7 +117,13 @@ export default function StylePicker({ styles, selected, onChange, disabled = fal
 
       {suggested.length > 0 && (
         <Box>
-          <Typography variant="eyebrow" color="text.secondary" component="h3" sx={{ mb: 0.75 }}>
+          <Typography
+            variant="eyebrow"
+            component="h3"
+            sx={{
+              color: "text.secondary",
+              mb: 0.75
+            }}>
             Suggested
           </Typography>
           <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
@@ -128,11 +134,17 @@ export default function StylePicker({ styles, selected, onChange, disabled = fal
 
       {(shown.length > 0 || search) && (
         <Box>
-          <Typography variant="eyebrow" color="text.secondary" component="h3" sx={{ mb: 0.75 }}>
+          <Typography
+            variant="eyebrow"
+            component="h3"
+            sx={{
+              color: "text.secondary",
+              mb: 0.75
+            }}>
             {search ? "Results" : "More styles"}
           </Typography>
           {shown.length === 0 ? (
-            <Typography variant="body2" color="text.secondary" role="status">
+            <Typography variant="body2" role="status" sx={{ color: "text.secondary" }}>
               No styles match your search.
             </Typography>
           ) : (
@@ -150,7 +162,12 @@ export default function StylePicker({ styles, selected, onChange, disabled = fal
 
       {/* One cell holds the text and an invisible copy of the longest description, so the caption never changes height. */}
       <Box sx={{ display: "grid" }}>
-        <Typography variant="caption" color="text.secondary" sx={{ gridArea: "1 / 1" }}>
+        <Typography
+          variant="caption"
+          sx={{
+            color: "text.secondary",
+            gridArea: "1 / 1"
+          }}>
           {active ? (active.description || active.name) : "Point at or focus a style to read what it means."}
         </Typography>
         <Typography

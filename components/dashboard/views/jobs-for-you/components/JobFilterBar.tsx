@@ -195,7 +195,13 @@ export default function JobFilterBar({
         </Button>
       ) : (
         keptForAll && (
-          <Typography variant="body2" color="text.secondary" sx={{ flex: "1 1 auto", minWidth: 0 }}>
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              flex: "1 1 auto",
+              minWidth: 0
+            }}>
             Your filters apply to the All tab only.
           </Typography>
         )

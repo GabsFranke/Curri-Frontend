@@ -135,7 +135,12 @@ export default function ScoredJob({ item, onScore, requesting, error, status, fr
             {title}
           </Typography>
           {meta && (
-            <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
+            <Typography
+              variant="body2"
+              sx={{
+                color: "text.secondary",
+                overflowWrap: "anywhere"
+              }}>
               {meta}
             </Typography>
           )}
@@ -177,7 +182,7 @@ export default function ScoredJob({ item, onScore, requesting, error, status, fr
         // Read out by the page's status region (mounted before the job loaded), not here.
         <Box aria-hidden sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           {status.busy && <CircularProgress size={16} />}
-          <Typography variant="body2" color={status.color}>
+          <Typography variant="body2" sx={{ color: status.color }}>
             {status.message}
           </Typography>
         </Box>
@@ -196,14 +201,14 @@ export default function ScoredJob({ item, onScore, requesting, error, status, fr
             Score job
           </Button>
           {freeScoresLeft !== null && (
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
               {scoreCostText(freeScoresLeft)}
             </Typography>
           )}
         </Box>
       )}
       {!match && !busy && item.scorable === false && (
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
           {SHORT_DESCRIPTION_NOT_SCORED_NOTE}
         </Typography>
       )}

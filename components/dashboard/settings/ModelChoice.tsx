@@ -54,7 +54,7 @@ function ModelCard({ model, prices, checked, onChoose }: { model: ModelConfig; p
       <Typography variant="body1" sx={{ fontWeight: 600 }}>
         {model.name}
       </Typography>
-      <Typography variant="caption" color="text.secondary">
+      <Typography variant="caption" sx={{ color: "text.secondary" }}>
         {model.providerName}
       </Typography>
       {prices && (
@@ -62,7 +62,11 @@ function ModelCard({ model, prices, checked, onChoose }: { model: ModelConfig; p
           <Typography variant="body2" sx={(theme) => ({ fontFamily: theme.tokens.font.mono })}>
             about {formatMoney(prices.cv)} per CV
           </Typography>
-          <Typography variant="caption" color="text.secondary" sx={(theme) => ({ fontFamily: theme.tokens.font.mono })}>
+          <Typography
+            variant="caption"
+            sx={[{
+              color: "text.secondary"
+            }, (theme) => ({ fontFamily: theme.tokens.font.mono })]}>
             about {formatMoney(prices.profileImport)} per profile import
           </Typography>
         </>
@@ -141,7 +145,7 @@ export default function ModelChoice() {
           <Typography id="default-model-type" variant="body2" sx={{ fontWeight: 600 }}>
             Default model type
           </Typography>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
             Choose whether to prioritize speed or quality by default
           </Typography>
         </Box>

@@ -7,11 +7,11 @@ const TourStep: React.FC = () => (
       Take a Quick Tour
     </Typography>
 
-    <Typography variant="body2" color="text.secondary">
+    <Typography variant="body2" sx={{ color: "text.secondary" }}>
       Let&apos;s explore the dashboard together! We&apos;ll show you where everything is and how to make the most of Curri&apos;s features.
     </Typography>
 
-    <Typography variant="caption" color="text.secondary">
+    <Typography variant="caption" sx={{ color: "text.secondary" }}>
       This will only take a minute!
     </Typography>
   </>

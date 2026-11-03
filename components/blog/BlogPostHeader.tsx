@@ -57,14 +57,14 @@ export default function BlogPostHeader({ title, publishedAt, updatedAt, minutes 
       </DisplayTitle>
       <Typography
         variant="body2"
-        color="text.secondary"
-        sx={(theme) => ({
+        sx={[{
+          color: "text.secondary"
+        }, (theme) => ({
           fontFamily: theme.tokens.font.mono,
           display: "flex",
           flexWrap: "wrap",
           columnGap: 1,
-        })}
-      >
+        })]}>
         <time dateTime={publishedAt}>{published}</time>
         {updated !== published && (
           <span>

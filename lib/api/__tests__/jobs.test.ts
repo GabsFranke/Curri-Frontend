@@ -372,7 +372,7 @@ describe("Jobs API client", () => {
       expect(mockPut).toHaveBeenCalledWith(
         `${BASE}/search-draft`,
         { queries: ["vue"] },
-        { adapter: "fetch", fetchOptions: { keepalive: true } }
+        { adapter: "fetch", fetchOptions: { keepalive: true }, headers: { "User-Agent": false } }
       );
     });
 

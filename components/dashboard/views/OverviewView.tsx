@@ -10,11 +10,11 @@ const OverviewView = () => {
       <Typography variant="h5" component="h2" gutterBottom>
         Dashboard Overview
       </Typography>
-      <Typography paragraph>
+      <Typography sx={{ marginBottom: "16px" }}>
         Welcome to your Curri dashboard! This is a placeholder for the overview
         content.
       </Typography>
-      <Typography paragraph>
+      <Typography sx={{ marginBottom: "16px" }}>
         Here you might see quick stats, recent activity, or shortcuts to common
         actions.
       </Typography>

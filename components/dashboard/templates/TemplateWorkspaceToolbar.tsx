@@ -226,7 +226,13 @@ export default function TemplateWorkspaceToolbar({
 
       <Box sx={{ flex: 1 }} />
 
-      <Typography role="status" variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
+      <Typography
+        role="status"
+        variant="caption"
+        sx={{
+          color: "text.secondary",
+          whiteSpace: "nowrap"
+        }}>
         {saveStatus === "saving" && "Saving..."}
         {saveStatus === "saved" && "Saved"}
         {saveStatus === "failed" && "Not saved"}

@@ -166,7 +166,7 @@ const TutorialDebugPanel: React.FC = () => {
                   <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
                     Dev Mode {devMode ? '(ON)' : '(OFF)'}
                   </Typography>
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography variant="caption" sx={{ color: "text.secondary" }}>
                     {devMode 
                       ? 'Orchestrator guards disabled - full control' 
                       : 'Normal mode - orchestrator enforces rules'}
@@ -178,7 +178,7 @@ const TutorialDebugPanel: React.FC = () => {
 
           {/* Current State */}
           <Box sx={{ mb: 2 }}>
-            <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+            <Typography variant="subtitle2" gutterBottom sx={{ color: "text.secondary" }}>
               Current State
             </Typography>
             <Stack spacing={0.5} sx={{ fontSize: '0.875rem' }}>
@@ -218,7 +218,7 @@ const TutorialDebugPanel: React.FC = () => {
           </FormControl>
 
           {/* Quick Actions */}
-          <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+          <Typography variant="subtitle2" gutterBottom sx={{ color: "text.secondary" }}>
             Quick Actions
           </Typography>
           <Stack spacing={1} sx={{ mb: 2 }}>
@@ -255,7 +255,7 @@ const TutorialDebugPanel: React.FC = () => {
           <Divider sx={{ mb: 2 }} />
 
           {/* Reset Actions */}
-          <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+          <Typography variant="subtitle2" gutterBottom sx={{ color: "text.secondary" }}>
             Reset Actions
           </Typography>
           <Stack spacing={1}>
@@ -284,7 +284,7 @@ const TutorialDebugPanel: React.FC = () => {
           <Divider sx={{ my: 2 }} />
 
           {/* Test Scenarios */}
-          <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+          <Typography variant="subtitle2" gutterBottom sx={{ color: "text.secondary" }}>
             Test Scenarios {!devMode && <span style={{ color: '#d32f2f', fontSize: '0.75rem' }}>(Enable Dev Mode first!)</span>}
           </Typography>
           <Stack spacing={1} sx={{ opacity: devMode ? 1 : 0.5 }}>

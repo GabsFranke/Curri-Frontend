@@ -10,11 +10,11 @@ import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import PauseIcon from "@mui/icons-material/Pause";
-import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
+import PersonOutlineIcon from "@mui/icons-material/PersonOutlined";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import ReplayIcon from "@mui/icons-material/Replay";
 import SendOutlinedIcon from "@mui/icons-material/SendOutlined";
-import WorkOutlineIcon from "@mui/icons-material/WorkOutline";
+import WorkOutlineIcon from "@mui/icons-material/WorkOutlined";
 import { LogoMark, PublicSection, SectionHead } from "@/components/public";
 import { formatMoney } from "@/lib/pricing";
 import { SAMPLE_JOBS, toSegments, type SampleJob } from "./heroData";
@@ -669,7 +669,12 @@ export default function LiveSample() {
         paused={paused}
         reduced={reduced}
       />
-      <Typography variant="body2" color="text.secondary" sx={{ mt: 1.75 }}>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          mt: 1.75
+        }}>
         A recorded session with sample data: no AI runs here.{" "}
         <Box component="span" sx={{ color: "text.primary", fontWeight: 500, visibility: playing ? "hidden" : "visible" }}>
           Click any line of the CV to edit it.

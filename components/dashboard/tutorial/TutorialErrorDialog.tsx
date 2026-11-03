@@ -91,7 +91,7 @@ export const TutorialErrorDialog: React.FC<TutorialErrorDialogProps> = ({
       }
     >
       {!error.retryable && (
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
           Don&apos;t worry! You can continue with the tutorial, and we&apos;ll help you
           resolve this later.
         </Typography>

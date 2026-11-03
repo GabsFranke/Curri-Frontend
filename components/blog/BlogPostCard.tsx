@@ -76,21 +76,21 @@ export default function BlogPostCard({ post, featured = false }: BlogPostCardPro
           <Typography component="h2" variant={featured ? "h2" : "h5"} sx={{ textWrap: "balance" }}>
             {post.title}
           </Typography>
-          <Typography variant={featured ? "body1" : "body2"} color="text.secondary">
+          <Typography variant={featured ? "body1" : "body2"} sx={{ color: "text.secondary" }}>
             {post.excerpt}
           </Typography>
           <Typography
             variant="caption"
             component="time"
             dateTime={post.publishedAt}
-            color="text.secondary"
-            sx={(theme) => ({
+            sx={[{
+              color: "text.secondary"
+            }, (theme) => ({
               mt: featured ? 1 : "auto",
               pt: 1,
               fontFamily: theme.tokens.font.mono,
               fontWeight: 400,
-            })}
-          >
+            })]}>
             {formatBlogDate(post.publishedAt)}
           </Typography>
         </Box>

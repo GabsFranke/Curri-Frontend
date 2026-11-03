@@ -5,7 +5,7 @@ import { Alert, Box, Button, CircularProgress } from "@mui/material";
 import { keyframes } from "@mui/material/styles";
 import type { Theme } from "@mui/material/styles";
 import BookmarkBorderIcon from "@mui/icons-material/BookmarkBorder";
-import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
+import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlined";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
 import { JobCard, JobCardGrid, JobCardStack, JobListAttribution, Pagination } from "@/components/jobs";

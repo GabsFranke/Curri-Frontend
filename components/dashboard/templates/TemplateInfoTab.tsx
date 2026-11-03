@@ -26,12 +26,12 @@ export default function TemplateInfoTab({ template, curri, onSave }: TemplateInf
     const styleNames = styleIds.map((styleId) => styles.find((style) => style.id === styleId)?.name ?? styleId);
     return (
       <>
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" sx={{ color: "text.secondary" }}>
           You can edit its description and styles once it&apos;s your copy.
         </Typography>
         {template.description && (
           <Box>
-            <Typography variant="caption" color="text.secondary" component="div">
+            <Typography variant="caption" component="div" sx={{ color: "text.secondary" }}>
               Description
             </Typography>
             <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
@@ -41,7 +41,7 @@ export default function TemplateInfoTab({ template, curri, onSave }: TemplateInf
         )}
         {styleNames.length > 0 && (
           <Box>
-            <Typography variant="caption" color="text.secondary" component="div">
+            <Typography variant="caption" component="div" sx={{ color: "text.secondary" }}>
               Styles
             </Typography>
             <Typography variant="body2">{styleNames.join(", ")}</Typography>
@@ -54,7 +54,7 @@ export default function TemplateInfoTab({ template, curri, onSave }: TemplateInf
   return (
     <>
       <Box>
-        <Typography variant="caption" color="text.secondary" component="div">
+        <Typography variant="caption" component="div" sx={{ color: "text.secondary" }}>
           Description
         </Typography>
         <InlineEditable

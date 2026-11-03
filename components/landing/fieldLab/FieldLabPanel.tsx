@@ -38,8 +38,8 @@ interface SliderRowProps {
 function SliderRow({ label, value, min, max, step, onChange }: SliderRowProps) {
   return (
     <Box sx={{ mb: 0.5 }}>
-      <Stack direction="row" justifyContent="space-between" spacing={1}>
-        <Typography variant="caption" color="text.secondary">
+      <Stack direction="row" spacing={1} sx={{ justifyContent: "space-between" }}>
+        <Typography variant="caption" sx={{ color: "text.secondary" }}>
           {label}
         </Typography>
         <Typography variant="caption" sx={{ fontVariantNumeric: "tabular-nums" }}>
@@ -54,7 +54,13 @@ function SliderRow({ label, value, min, max, step, onChange }: SliderRowProps) {
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <Box sx={{ mt: 1.5 }}>
-      <Typography variant="overline" color="text.secondary" sx={{ display: "block", lineHeight: 1.6 }}>
+      <Typography
+        variant="overline"
+        sx={{
+          color: "text.secondary",
+          display: "block",
+          lineHeight: 1.6
+        }}>
         {title}
       </Typography>
       {children}
@@ -159,7 +165,13 @@ export default function FieldLabPanel({ placementReal, canvasWidth }: FieldLabPa
         borderRadius: `${theme.shape.borderRadius}px`,
       })}
     >
-      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
+      <Stack
+        direction="row"
+        sx={{
+          justifyContent: "space-between",
+          alignItems: "center",
+          mb: 1
+        }}>
         <Typography variant="subtitle2">Field lab</Typography>
         <Button size="small" onClick={() => setOpen(false)}>
           Collapse
@@ -181,19 +193,37 @@ export default function FieldLabPanel({ placementReal, canvasWidth }: FieldLabPa
           </MenuItem>
         ))}
       </Select>
-      <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+      <Typography
+        variant="caption"
+        sx={{
+          color: "text.secondary",
+          display: "block",
+          mt: 0.5
+        }}>
         {about}
       </Typography>
 
       {isGlobe && (
         <>
-          <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
+          <Typography
+            variant="caption"
+            sx={{
+              color: "text.secondary",
+              display: "block",
+              mt: 1
+            }}>
             {placementReal ? "Placement: real counts" : "Placement: placeholder, the stats have no per-country counts yet"}
           </Typography>
           {GLOBE_GROUPS.map((group) => (
             <Group key={group} title={group}>
               {group === "Phone layout" && canvasWidth !== null && (
-                <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 0.5 }}>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    color: "text.secondary",
+                    display: "block",
+                    mb: 0.5
+                  }}>
                   {canvasWidth < FIELD_NARROW_WIDTH ? `Active layout: phone, under ${FIELD_NARROW_WIDTH} px` : "Active layout: desktop"}
                 </Typography>
               )}

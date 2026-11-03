@@ -295,9 +295,10 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   useEffect(() => {
     if (writing) setMarksShown(true);
   }, [writing]);
+  const requirements = posting?.requirements;
   const keywords = useMemo(
-    () => (posting?.requirements ? postingKeywords(posting.requirements) : NO_KEYWORDS),
-    [posting?.requirements]
+    () => (requirements ? postingKeywords(requirements) : NO_KEYWORDS),
+    [requirements]
   );
   // The toolbar counts the posting's keywords the CV's text holds.
   const coverage = useMemo(() => {

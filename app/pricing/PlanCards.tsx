@@ -181,9 +181,9 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
                 <Typography
                   id="top-up-amount"
                   variant="caption"
-                  color="text.secondary"
-                  sx={(theme) => ({ fontFamily: theme.tokens.font.mono, letterSpacing: "0.1em", textTransform: "uppercase" })}
-                >
+                  sx={[{
+                    color: "text.secondary"
+                  }, (theme) => ({ fontFamily: theme.tokens.font.mono, letterSpacing: "0.1em", textTransform: "uppercase" })]}>
                   Amount
                 </Typography>
                 <Segmented
@@ -253,12 +253,17 @@ function PlanCard({ id, name, price, per, text, cvs, preselected = false, action
           {price}
         </Typography>
         {per && (
-          <Typography variant="body2" component="span" color="text.secondary" sx={(theme) => ({ fontFamily: theme.tokens.font.mono })}>
+          <Typography
+            variant="body2"
+            component="span"
+            sx={[{
+              color: "text.secondary"
+            }, (theme) => ({ fontFamily: theme.tokens.font.mono })]}>
             {per}
           </Typography>
         )}
       </Box>
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" sx={{ color: "text.secondary" }}>
         {text}
       </Typography>
       <Typography

@@ -26,9 +26,9 @@ export default function LegalPage({ title, updated, note, children }: LegalPageP
           <Typography
             variant="caption"
             component="p"
-            color="text.secondary"
-            sx={(theme) => ({ m: 0, fontFamily: theme.tokens.font.mono, fontWeight: 400 })}
-          >
+            sx={[{
+              color: "text.secondary"
+            }, (theme) => ({ m: 0, fontFamily: theme.tokens.font.mono, fontWeight: 400 })]}>
             {updated}
           </Typography>
         </Box>

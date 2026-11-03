@@ -35,7 +35,7 @@ export default function ScoreMatchesButton({
   return (
     <>
       {free && (
-        <Typography id={captionId} variant="body2" color="text.secondary">
+        <Typography id={captionId} variant="body2" sx={{ color: "text.secondary" }}>
           {freeScoresLeftLabel(freeScoresLeft)}
         </Typography>
       )}

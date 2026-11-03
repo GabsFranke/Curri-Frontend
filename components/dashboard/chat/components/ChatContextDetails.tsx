@@ -27,7 +27,13 @@ const ChatContextDetails: React.FC<ChatContextDetailsProps> = ({
     return (
       <Box>
         {typeof item.data.cvName === "string" && item.data.cvName !== "" && (
-          <Typography variant="caption" component="div" color="text.secondary" sx={{ mb: 0.5 }}>
+          <Typography
+            variant="caption"
+            component="div"
+            sx={{
+              color: "text.secondary",
+              mb: 0.5
+            }}>
             From {item.data.cvName}
           </Typography>
         )}
@@ -42,36 +48,44 @@ const ChatContextDetails: React.FC<ChatContextDetailsProps> = ({
         {item.data.cvName && (
           <Typography
             variant="caption"
-            display="block"
-            sx={{ mb: 0.25, color: theme.palette.text.secondary }}
-          >
+            sx={{
+              display: "block",
+              mb: 0.25,
+              color: theme.palette.text.secondary
+            }}>
             <strong>CV:</strong> {item.data.cvName as string}
           </Typography>
         )}
         {item.data.jobTitle && (
           <Typography
             variant="caption"
-            display="block"
-            sx={{ mb: 0.25, color: theme.palette.text.secondary }}
-          >
+            sx={{
+              display: "block",
+              mb: 0.25,
+              color: theme.palette.text.secondary
+            }}>
             <strong>Job Title:</strong> {item.data.jobTitle as string}
           </Typography>
         )}
         {item.data.companyName && (
           <Typography
             variant="caption"
-            display="block"
-            sx={{ mb: 0.25, color: theme.palette.text.secondary }}
-          >
+            sx={{
+              display: "block",
+              mb: 0.25,
+              color: theme.palette.text.secondary
+            }}>
             <strong>Company:</strong> {item.data.companyName as string}
           </Typography>
         )}
         {item.data.jobDescription && (
           <Typography
             variant="caption"
-            display="block"
-            sx={{ mb: 0.25, color: theme.palette.text.secondary }}
-          >
+            sx={{
+              display: "block",
+              mb: 0.25,
+              color: theme.palette.text.secondary
+            }}>
             <strong>Description:</strong>{" "}
             {(item.data.jobDescription as string).length > truncationLength
               ? `${(item.data.jobDescription as string).substring(
@@ -110,27 +124,33 @@ const ChatContextDetails: React.FC<ChatContextDetailsProps> = ({
         {item.data.jobTitle && (
           <Typography
             variant="caption"
-            display="block"
-            sx={{ mb: 0.25, color: theme.palette.text.secondary }}
-          >
+            sx={{
+              display: "block",
+              mb: 0.25,
+              color: theme.palette.text.secondary
+            }}>
             <strong>Job Title:</strong> {item.data.jobTitle as string}
           </Typography>
         )}
         {item.data.companyName && (
           <Typography
             variant="caption"
-            display="block"
-            sx={{ mb: 0.25, color: theme.palette.text.secondary }}
-          >
+            sx={{
+              display: "block",
+              mb: 0.25,
+              color: theme.palette.text.secondary
+            }}>
             <strong>Company:</strong> {item.data.companyName as string}
           </Typography>
         )}
         {item.data.jobDescription && (
           <Typography
             variant="caption"
-            display="block"
-            sx={{ mb: 0.25, color: theme.palette.text.secondary }}
-          >
+            sx={{
+              display: "block",
+              mb: 0.25,
+              color: theme.palette.text.secondary
+            }}>
             <strong>Description:</strong>{" "}
             {(item.data.jobDescription as string).length > truncationLength
               ? `${(item.data.jobDescription as string).substring(

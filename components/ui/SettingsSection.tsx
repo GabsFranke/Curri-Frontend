@@ -41,7 +41,12 @@ export default function SettingsSection({ id, title, description, actions, child
             {title}
           </Typography>
           {description && (
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
+            <Typography
+              variant="body2"
+              sx={{
+                color: "text.secondary",
+                mt: 0.25
+              }}>
               {description}
             </Typography>
           )}
@@ -83,7 +88,12 @@ export function SettingRow({ title, description, control, children }: SettingRow
             {title}
           </Typography>
           {description && (
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
+            <Typography
+              variant="body2"
+              sx={{
+                color: "text.secondary",
+                mt: 0.25
+              }}>
               {description}
             </Typography>
           )}

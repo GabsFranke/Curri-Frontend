@@ -40,7 +40,13 @@ function SavedFilters({ search }: { search: SavedJobSearch }) {
   if (chips.length === 0) return null;
   return (
     <Box>
-      <Typography variant="eyebrow" color="text.secondary" component="p" sx={{ mb: 0.75 }}>
+      <Typography
+        variant="eyebrow"
+        component="p"
+        sx={{
+          color: "text.secondary",
+          mb: 0.75
+        }}>
         Filters
       </Typography>
       <Box component="ul" aria-label={`Filters in ${search.name}`} sx={chipListSx}>
@@ -59,7 +65,13 @@ function SavedLocation({ search }: { search: SavedJobSearch }) {
   const locations = search.locations ?? [];
   return (
     <Box>
-      <Typography variant="eyebrow" color="text.secondary" component="p" sx={{ mb: 0.75 }}>
+      <Typography
+        variant="eyebrow"
+        component="p"
+        sx={{
+          color: "text.secondary",
+          mb: 0.75
+        }}>
         Location
       </Typography>
       {locations.length > 0 ? (
@@ -71,7 +83,7 @@ function SavedLocation({ search }: { search: SavedJobSearch }) {
           ))}
         </Box>
       ) : (
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
           Not saved: runs with your current Location
         </Typography>
       )}
@@ -83,7 +95,13 @@ function SavedQueries({ search }: { search: SavedJobSearch }) {
   const aiKeys = new Set(search.aiQueryKeys);
   return (
     <Box>
-      <Typography variant="eyebrow" color="text.secondary" component="p" sx={{ mb: 0.75 }}>
+      <Typography
+        variant="eyebrow"
+        component="p"
+        sx={{
+          color: "text.secondary",
+          mb: 0.75
+        }}>
         Searches
       </Typography>
       <Box component="ul" aria-label={`Searches in ${search.name}`} sx={chipListSx}>

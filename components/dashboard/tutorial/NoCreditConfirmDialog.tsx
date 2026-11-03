@@ -42,7 +42,7 @@ const NoCreditConfirmDialog: React.FC<NoCreditConfirmDialogProps> = ({
         </>
       }
     >
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" sx={{ color: "text.secondary" }}>
         Would you like to get credits now, or continue to explore the platform manually?
       </Typography>
     </JobsDialog>

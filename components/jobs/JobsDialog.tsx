@@ -101,7 +101,13 @@ export default function JobsDialog({
             {title}
           </Typography>
           {subtitle && (
-            <Typography id={subtitleId} variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
+            <Typography
+              id={subtitleId}
+              variant="body2"
+              sx={{
+                color: "text.secondary",
+                overflowWrap: "anywhere"
+              }}>
               {subtitle}
             </Typography>
           )}

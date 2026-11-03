@@ -50,7 +50,7 @@ function CookieKind({
         <Typography variant="body2" sx={{ fontWeight: 600 }}>
           {title}
         </Typography>
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" sx={{ color: "text.secondary" }}>
           {description}
         </Typography>
       </Box>
@@ -133,7 +133,7 @@ export default function CookiePreferences() {
           Save cookie preferences
         </Button>
         {preferences.timestamp && (
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" sx={{ color: "text.secondary" }}>
             Last updated: {new Date(preferences.timestamp).toLocaleString()}
           </Typography>
         )}

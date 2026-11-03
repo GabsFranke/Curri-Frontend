@@ -12,7 +12,7 @@ import {
   IconButton,
 } from "@mui/material";
 import {
-  ErrorOutline as ErrorIcon,
+  ErrorOutlined as ErrorIcon,
   Refresh as RefreshIcon,
   Warning as WarningIcon,
   Info as InfoIcon,
@@ -63,13 +63,18 @@ export const ErrorMessage: React.FC<ErrorComponentProps> = ({
   };
 
   const content = (
-    <Stack spacing={2} alignItems="center" textAlign="center">
+    <Stack
+      spacing={2}
+      sx={{
+        alignItems: "center",
+        textAlign: "center"
+      }}>
       {getIcon()}
       <Box>
         <Typography variant="h6" gutterBottom>
           {title}
         </Typography>
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
           {errorMessage}
         </Typography>
       </Box>
@@ -292,20 +297,27 @@ export const ErrorBoundaryFallback: React.FC<{
     >
       <Card variant="outlined" sx={(theme) => ({ maxWidth: 500, borderRadius: `${theme.tokens.radius.lg}px` })}>
         <CardContent>
-          <Stack spacing={2} alignItems="center" textAlign="center">
+          <Stack
+            spacing={2}
+            sx={{
+              alignItems: "center",
+              textAlign: "center"
+            }}>
             <ErrorIcon color="error" fontSize="large" />
             <Typography variant="h5" gutterBottom>
               Application Error
             </Typography>
-            <Typography variant="body1" color="text.secondary">
+            <Typography variant="body1" sx={{ color: "text.secondary" }}>
               Something went wrong in the application. Please try refreshing the
               page.
             </Typography>
             <Typography
               variant="body2"
-              color="text.secondary"
-              sx={{ fontFamily: "monospace", mt: 2 }}
-            >
+              sx={{
+                color: "text.secondary",
+                fontFamily: "monospace",
+                mt: 2
+              }}>
               {error.message}
             </Typography>
             <Stack direction="row" spacing={2}>

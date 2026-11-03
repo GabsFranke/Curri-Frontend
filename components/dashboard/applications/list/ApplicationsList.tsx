@@ -137,7 +137,13 @@ function ApplicationRow({
               {company}
             </Link>
             {application.job_title && (
-              <Typography variant="caption" component="div" color="text.secondary" title={application.job_title} sx={ellipsisSx}>
+              <Typography
+                variant="caption"
+                component="div"
+                title={application.job_title}
+                sx={[{
+                  color: "text.secondary"
+                }, ...(Array.isArray(ellipsisSx) ? ellipsisSx : [ellipsisSx])]}>
                 {application.job_title}
               </Typography>
             )}
@@ -184,7 +190,14 @@ function ApplicationRow({
           ))}
         </TextField>
         {outcome && (
-          <Typography variant="caption" component="div" color="text.secondary" sx={{ pl: 0.5, lineHeight: 1.3 }}>
+          <Typography
+            variant="caption"
+            component="div"
+            sx={{
+              color: "text.secondary",
+              pl: 0.5,
+              lineHeight: 1.3
+            }}>
             {outcome}
           </Typography>
         )}

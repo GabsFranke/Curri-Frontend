@@ -140,15 +140,15 @@ export default function HeroSection({ boardStats }: HeroSectionProps) {
             <Typography
               variant="caption"
               component="p"
-              color="text.secondary"
-              sx={(theme) => ({
+              sx={[{
+                color: "text.secondary"
+              }, (theme) => ({
                 m: 0,
                 fontFamily: theme.tokens.font.mono,
                 fontWeight: 400,
                 lineHeight: 1.5,
                 "& b": { color: "text.primary", fontWeight: 500 },
-              })}
-            >
+              })]}>
               CVs from about <b>{formatMoney(MODEL_PRICES.glm.cv)}</b> · Every feature on every account
             </Typography>
           </Box>

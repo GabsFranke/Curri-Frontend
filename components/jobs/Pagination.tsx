@@ -63,7 +63,7 @@ export default function Pagination({
       ]}
     >
       {showSummary && (
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" sx={{ color: "text.secondary" }}>
           {`Showing ${first} to ${last} of ${total} ${unit}`}
         </Typography>
       )}

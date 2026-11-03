@@ -54,7 +54,12 @@ export interface SaveRequestOptions {
   keepalive?: boolean;
 }
 
-const keepaliveConfig = { adapter: "fetch" as const, fetchOptions: { keepalive: true } };
+// "User-Agent": false stops the fetch adapter adding axios/<version>, which is not CORS safelisted and fails the preflight.
+const keepaliveConfig = {
+  adapter: "fetch" as const,
+  fetchOptions: { keepalive: true },
+  headers: { "User-Agent": false as const },
+};
 
 export const updateCvMetadata = (
   cvId: string,

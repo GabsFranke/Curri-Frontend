@@ -401,14 +401,14 @@ export default function DevUiGallery() {
             onUndo={() => setBullet("undone")}
           />
         ) : (
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
             {bullet === "accepted" ? "Accepted." : "Undone."}{" "}
             <Button size="small" onClick={() => setBullet("pending")}>
               Show again
             </Button>
           </Typography>
         )}
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
           Location:{" "}
           {place === "pending" ? (
             <Suggestion
@@ -541,7 +541,7 @@ export default function DevUiGallery() {
                         <Typography variant="h6" component="p" sx={{ fontFamily: theme.tokens.font.display }}>
                           Junior Frontend Engineer
                         </Typography>
-                        <Typography variant="caption" color="text.secondary">Remote (US) · Full time</Typography>
+                        <Typography variant="caption" sx={{ color: "text.secondary" }}>Remote (US) · Full time</Typography>
                       </Box>
                       <MatchRing score={86} />
                     </Box>
@@ -661,7 +661,7 @@ export default function DevUiGallery() {
             <TextField multiline minRows={5} label="Job posting" placeholder="Paste the job posting here, or a link to it" />
             <Box sx={{ display: "flex", gap: 1.25, alignItems: "center", flexWrap: "wrap" }}>
               <Button variant="contained" startIcon={<AutoAwesomeOutlinedIcon />}>Score job</Button>
-              <Typography variant="body2" color="text.secondary">Uses 1 of your 25 free scores</Typography>
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>Uses 1 of your 25 free scores</Typography>
             </Box>
           </FlowLayout>
         </Frame>

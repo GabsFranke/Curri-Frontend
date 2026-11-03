@@ -12,7 +12,7 @@ import {
   Typography,
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import AutorenewIcon from "@mui/icons-material/Autorenew";
 import FactCheckOutlinedIcon from "@mui/icons-material/FactCheckOutlined";
@@ -97,7 +97,13 @@ function SkillList({ label, skills }: { label: string; skills: string[] }) {
   if (skills.length === 0) return null;
   return (
     <Box>
-      <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 0.75 }}>
+      <Typography
+        variant="caption"
+        component="p"
+        sx={{
+          color: "text.secondary",
+          mb: 0.75
+        }}>
         {label}
       </Typography>
       {/* role="list": Safari drops the list semantics of a list without bullets. */}
@@ -274,7 +280,7 @@ function MatchSection({
                 <Box
                   sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1.5 }}
                 >
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" sx={{ color: "text.secondary" }}>
                     This job only has a short description, so it is not scored. Add the full description from the posting
                     to score it.
                   </Typography>
@@ -293,7 +299,7 @@ function MatchSection({
                   )}
                 </Box>
               ) : (
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" sx={{ color: "text.secondary" }}>
                   This job&apos;s description is too short to score.
                 </Typography>
               )
@@ -301,7 +307,7 @@ function MatchSection({
               <Box
                 sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1.5 }}
               >
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" sx={{ color: "text.secondary" }}>
                   Not scored yet. Score this job to see how well you fit it.
                 </Typography>
                 {onScore && (
@@ -522,7 +528,13 @@ function DescriptionSection({
       {custom !== null ? (
         <>
           <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
-            <Typography variant="caption" color="text.secondary" component="p" sx={{ mr: "auto" }}>
+            <Typography
+              variant="caption"
+              component="p"
+              sx={{
+                color: "text.secondary",
+                mr: "auto"
+              }}>
               Full description you added
             </Typography>
             <Button
@@ -561,7 +573,7 @@ function DescriptionSection({
           </Alert>
         ) : (
           <Box aria-busy sx={{ display: "flex", flexDirection: "column" }}>
-            <Typography variant="caption" color="text.secondary" component="p">
+            <Typography variant="caption" component="p" sx={{ color: "text.secondary" }}>
               Loading the description you added...
             </Typography>
             {[100, 95, 70].map((width) => (
@@ -584,14 +596,14 @@ function DescriptionSection({
             </Alert>
           )}
           {short && (
-            <Typography variant="caption" color="text.secondary" component="p">
+            <Typography variant="caption" component="p" sx={{ color: "text.secondary" }}>
               {SHORT_DESCRIPTION_NOTE}
             </Typography>
           )}
           {job.description ? (
             <JobDescriptionText text={job.description} />
           ) : (
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>
               No description provided.
             </Typography>
           )}

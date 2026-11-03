@@ -198,47 +198,56 @@ const getDesignTokens = (variant: ThemeVariant) => {
           disableElevation: true,
         },
         styleOverrides: {
+          // The colour variants live here because MUI 9 only resolves root, the variant key and size/flag keys for Button overrides.
           root: ({ theme }: { theme: Theme }) => ({
             borderRadius: (theme.shape.borderRadius as number) * 2,
             fontWeight: 500,
             textTransform: "none" as const,
             transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
             "&.Mui-focusVisible": keyboardFocusRing(theme),
-          }),
-          // The label only ever sits on main and the shade it reads on (getFilledShade).
-          containedPrimary: ({ theme }: { theme: Theme }) => ({
-            background: `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${getFilledShade(theme.palette.primary)} 100%)`,
-            color: theme.palette.primary.contrastText,
-            fontWeight: 600,
-            transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
-            "&:hover": {
-              background:
-                theme.palette.mode === "light"
-                  ? getFilledShade(theme.palette.primary)
-                  : `linear-gradient(135deg, ${getFilledShade(theme.palette.primary)} 0%, ${theme.palette.primary.main} 100%)`,
-              transform: "translateY(-2px)",
-              boxShadow: `0 6px 12px ${theme.palette.primary.main}40`,
-            },
-            // Without this the gradient (and its hover lift) stays on a disabled button, which then looks enabled.
-            "&.Mui-disabled, &.Mui-disabled:hover": {
-              background: theme.palette.action.disabledBackground,
-              color: theme.palette.action.disabled,
-              boxShadow: "none",
-              transform: "none",
-            },
+            variants: [
+              {
+                props: { variant: "contained", color: "primary" },
+                // The label only ever sits on main and the shade it reads on (getFilledShade).
+                style: {
+                  background: `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${getFilledShade(theme.palette.primary)} 100%)`,
+                  color: theme.palette.primary.contrastText,
+                  fontWeight: 600,
+                  transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
+                  "&:hover": {
+                    background:
+                      theme.palette.mode === "light"
+                        ? getFilledShade(theme.palette.primary)
+                        : `linear-gradient(135deg, ${getFilledShade(theme.palette.primary)} 0%, ${theme.palette.primary.main} 100%)`,
+                    transform: "translateY(-2px)",
+                    boxShadow: `0 6px 12px ${theme.palette.primary.main}40`,
+                  },
+                  // Without this the gradient (and its hover lift) stays on a disabled button, which then looks enabled.
+                  "&.Mui-disabled, &.Mui-disabled:hover": {
+                    background: theme.palette.action.disabledBackground,
+                    color: theme.palette.action.disabled,
+                    boxShadow: "none",
+                    transform: "none",
+                  },
+                },
+              },
+              {
+                props: { variant: "outlined", color: "primary" },
+                style: {
+                  borderColor: theme.palette.primary.main,
+                  color: theme.palette.primary.main,
+                  "&:hover": {
+                    backgroundColor: `${theme.palette.primary.main}15`,
+                    borderColor: theme.palette.primary.dark,
+                  },
+                },
+              },
+            ],
           }),
           text: ({ theme }: { theme: Theme }) => ({
             color: theme.palette.text.primary,
             "&:hover": {
               transform: "translateY(-1px)",
-            },
-          }),
-          outlinedPrimary: ({ theme }: { theme: Theme }) => ({
-            borderColor: theme.palette.primary.main,
-            color: theme.palette.primary.main,
-            "&:hover": {
-              backgroundColor: `${theme.palette.primary.main}15`,
-              borderColor: theme.palette.primary.dark,
             },
           }),
         },
