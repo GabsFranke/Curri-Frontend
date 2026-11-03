@@ -183,7 +183,7 @@ describe("Jobs API client", () => {
             "&salaryPer=month&salary=1" +
             "&posted=week&hideStale=1&hideViewed=1&match=strong,unscored&title=React&notTitle=Senior" +
             "&notTitle=Lead&kw=TypeScript&notKw=PHP&company=Acme,%20Inc.&notCompany=Globex&loc=Berlin" +
-            "&open=AR,br&noWorldwide=1&job=" +
+            "&open=AR,br&noWorldwide=1&unknownReach=1&job=" +
             POSTING_ID
         )
       );
@@ -218,6 +218,7 @@ describe("Jobs API client", () => {
         ["locations", "Berlin"],
         ["eligibleCountries", "AR,BR"],
         ["excludeWorldwide", "true"],
+        ["includeUnknownReach", "true"],
       ]);
     });
 

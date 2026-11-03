@@ -142,6 +142,7 @@ const BOARD_FEED_KEYS = [
   "locations",
   "eligibleCountries",
   "excludeWorldwide",
+  "includeUnknownReach",
   "stack",
   "stackKey",
   "q",

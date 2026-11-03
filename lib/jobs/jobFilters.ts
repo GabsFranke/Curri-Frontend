@@ -416,6 +416,7 @@ export function normalizeFilters(raw: unknown): JobSearchFilters {
   const eligibleCountries = normalizeCountryCodes(input.eligibleCountries, MAX_ELIGIBLE_COUNTRIES);
   if (eligibleCountries.length > 0) filters.eligibleCountries = eligibleCountries;
   if (input.excludeWorldwide === true) filters.excludeWorldwide = true;
+  if (input.includeUnknownReach === true) filters.includeUnknownReach = true;
 
   if (Array.isArray(input.sources)) {
     const sources = input.sources.filter(
@@ -479,7 +480,7 @@ export const FILTER_CATEGORIES: readonly FilterCategory[] = [
   { id: "experience", label: "Experience", group: "role", keys: ["seniorities", "maxYearsExperience"] },
   { id: "jobType", label: "Job type", group: "role", keys: ["employmentTypes"] },
   { id: "workplace", label: "Workplace", group: "location", keys: ["remote"] },
-  { id: "location", label: "Location", group: "location", keys: ["eligibleCountries", "excludeWorldwide", "locations"] },
+  { id: "location", label: "Location", group: "location", keys: ["eligibleCountries", "excludeWorldwide", "includeUnknownReach", "locations"] },
   { id: "salary", label: "Salary", group: "pay", keys: ["salaryMin", "salaryCurrency", "salaryPeriod", "salaryRequired"] },
   { id: "company", label: "Company", group: "company", keys: ["companies", "excludeCompanies"] },
 ];
@@ -515,6 +516,7 @@ const TERM_LABEL_PREFIXES: Record<TermListKey, string> = {
 
 const FLAG_LABELS = {
   excludeWorldwide: "No worldwide jobs",
+  includeUnknownReach: "Includes jobs that don't say who can apply",
   salaryRequired: "Salary listed",
   hideStale: "Hide possibly closed",
   hideViewed: "Hide viewed",
@@ -587,6 +589,7 @@ function chipsOf(filters: JobSearchFilters, key: FilterKey): ChipDraft[] {
     case "eligibleCountries":
       return listChips(filters, key, filters.eligibleCountries, (code) => `Open to: ${countryName(code)}`);
     case "excludeWorldwide":
+    case "includeUnknownReach":
     case "salaryRequired":
     case "hideStale":
     case "hideViewed":

@@ -101,6 +101,7 @@ export interface JobSearchFilters {
   locations?: string[];              // location matches ANY term
   eligibleCountries?: string[];      // ISO codes, max 10: remote jobs open to them, worldwide jobs, on-site jobs there
   excludeWorldwide?: boolean;        // true = drop jobs open worldwide
+  includeUnknownReach?: boolean;     // true = with eligibleCountries, also keep remote jobs that don't say who can apply
   sources?: string[];                // API only (no UI, no URL key); each ^[a-z][a-z0-9-]{0,31}$
 }
 
@@ -703,6 +704,7 @@ export interface FeedQuery {
   locations?: string[];
   eligibleCountries?: string; // comma-separated ISO codes, max 10
   excludeWorldwide?: 'true' | 'false';
+  includeUnknownReach?: 'true' | 'false';
   stack?: boolean;            // one page of company stacks (`FeedResponse.stacks`); honored only in the all view without `companies`
   stackKey?: string;          // all view only: the jobs of one stack (`FeedStack.key`), a flat page (never with `stack`)
   // Client only, never sent: which list the query is for (SWR keys of the inbox and the public board differ).

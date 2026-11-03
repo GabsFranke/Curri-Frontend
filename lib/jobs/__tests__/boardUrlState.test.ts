@@ -111,6 +111,9 @@ describe("boardFeedSearchParams", () => {
       matchTiers: "strong",
       sources: "himalayas",
       companies: ["Acme, Inc.", "Globex"],
+      eligibleCountries: "AR,BR",
+      excludeWorldwide: "true",
+      includeUnknownReach: "true",
       q: ["react", "node"],
       where: "AR,BR",
       stackKey: "acme",
@@ -118,7 +121,8 @@ describe("boardFeedSearchParams", () => {
     });
 
     expect(params.toString()).toBe(
-      "sort=posted&page=2&companies=Acme%2C+Inc.&companies=Globex&stackKey=acme&q=react&q=node&where=AR%2CBR"
+      "sort=posted&page=2&companies=Acme%2C+Inc.&companies=Globex&eligibleCountries=AR%2CBR&excludeWorldwide=true" +
+        "&includeUnknownReach=true&stackKey=acme&q=react&q=node&where=AR%2CBR"
     );
   });
 });

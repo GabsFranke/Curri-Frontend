@@ -92,6 +92,7 @@ const FEED_QUERY_KEYS: Record<Exclude<keyof FeedQuery, "scope">, true> = {
   locations: true,
   eligibleCountries: true,
   excludeWorldwide: true,
+  includeUnknownReach: true,
   stack: true,
   stackKey: true,
   q: true,

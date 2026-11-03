@@ -629,7 +629,7 @@ function FiltersBody({
             />
             {caption(
               `Remote jobs open to candidates in these countries, and on-site jobs located there.${
-                unknownReach > 0
+                unknownReach > 0 && draft.includeUnknownReach !== true
                   ? ` ${unknownReach.toLocaleString("en-US")} remote ${
                       unknownReach === 1 ? "job doesn't say who can apply and is" : "jobs don't say who can apply and are"
                     } left out once you choose a country.`
@@ -641,6 +641,12 @@ function FiltersBody({
               draft.excludeWorldwide !== true,
               (checked) => update({ excludeWorldwide: !checked }),
               facets?.worldwide
+            )}
+            {switchRow(
+              "Include jobs that don't say who can apply",
+              draft.includeUnknownReach === true,
+              (checked) => update({ includeUnknownReach: checked }),
+              facets?.reachUnknown
             )}
             <FilterTermInput
               label="City or area"

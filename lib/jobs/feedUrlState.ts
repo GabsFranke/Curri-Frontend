@@ -10,7 +10,7 @@
  * `match` (comma lists), `maxYears`, `salaryMin` with `salaryCur` (ISO 4217,
  * default USD) and `salaryPer` (month, default year), `salary=1`, `posted`,
  * `hideStale=1`, `hideViewed=1`, `open` (comma ISO country
- * codes), `noWorldwide=1`, and the repeated free-text keys `title`,
+ * codes), `noWorldwide=1`, `unknownReach=1`, and the repeated free-text keys `title`,
  * `notTitle`, `kw`, `notKw`, `company`, `notCompany`, `loc`.
  * `sources` is API only and has no URL key.
  */
@@ -61,6 +61,7 @@ export const FILTER_URL_KEYS = [
   "match",
   "open",
   "noWorldwide",
+  "unknownReach",
   ...TERM_LIST_KEYS.map((key) => TERM_URL_KEYS[key]),
 ] as const;
 
@@ -115,6 +116,7 @@ function parseFilters(params: FeedSearchParams): JobSearchFilters {
     matchTiers: commaList(params.get("match")),
     eligibleCountries: commaList(params.get("open")),
     excludeWorldwide: flag(params.get("noWorldwide")),
+    includeUnknownReach: flag(params.get("unknownReach")),
   };
   for (const key of TERM_LIST_KEYS) raw[key] = params.getAll(TERM_URL_KEYS[key]);
   // The URL never carries the API-only `sources`.
@@ -157,6 +159,7 @@ function filterPairs(raw: JobSearchFilters): Array<[string, string]> {
   if (filters.matchTiers) pairs.push(["match", filters.matchTiers.join(",")]);
   if (filters.eligibleCountries) pairs.push(["open", filters.eligibleCountries.join(",")]);
   if (filters.excludeWorldwide) pairs.push(["noWorldwide", "1"]);
+  if (filters.includeUnknownReach) pairs.push(["unknownReach", "1"]);
   for (const key of TERM_LIST_KEYS) {
     for (const term of filters[key] ?? []) pairs.push([TERM_URL_KEYS[key], term]);
   }
@@ -210,6 +213,7 @@ export function toFeedFilterQuery(raw: JobSearchFilters): FeedQuery {
     sources: filters.sources?.join(","),
     eligibleCountries: filters.eligibleCountries?.join(","),
     excludeWorldwide: wireFlag(filters.excludeWorldwide),
+    includeUnknownReach: wireFlag(filters.includeUnknownReach),
   };
   for (const key of TERM_LIST_KEYS) query[key] = filters[key];
   for (const key of Object.keys(query) as Array<keyof FeedQuery>) {

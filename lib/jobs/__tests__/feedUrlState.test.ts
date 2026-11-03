@@ -43,11 +43,12 @@ const EVERY_FILTER: JobSearchFilters = {
   locations: ["Berlin, Germany", "Remote"],
   eligibleCountries: ["AR", "BR"],
   excludeWorldwide: true,
+  includeUnknownReach: true,
 };
 
 const EVERY_FILTER_QUERY =
   "remote=false&type=FULLTIME,CONTRACTOR&level=entry,mid&maxYears=4&salaryMin=2000000&salaryCur=ARS&salaryPer=month&salary=1&posted=2weeks" +
-  "&hideStale=1&hideViewed=1&match=strong,unscored&open=AR,BR&noWorldwide=1" +
+  "&hideStale=1&hideViewed=1&match=strong,unscored&open=AR,BR&noWorldwide=1&unknownReach=1" +
   "&title=Frontend&notTitle=Senior&notTitle=Lead" +
   "&kw=React&notKw=c%2B%2B&notKw=.net&company=Acme,%20Inc.&notCompany=Globex" +
   "&loc=Berlin,%20Germany&loc=Remote";
@@ -190,6 +191,8 @@ describe("parseFeedUrlState", () => {
       excludeWorldwide: true,
     });
     expect(parse("open=AR&noWorldwide=true").filters).toEqual({ eligibleCountries: ["AR"] });
+    expect(parse("open=AR&unknownReach=1").filters).toEqual({ eligibleCountries: ["AR"], includeUnknownReach: true });
+    expect(parse("open=AR&unknownReach=true").filters).toEqual({ eligibleCountries: ["AR"] });
     const many = "AR,BR,CL,CO,MX,PE,UY,PY,BO,EC,VE,CR";
     expect(parse(`open=${many}`).filters.eligibleCountries).toEqual(many.split(",").slice(0, 10));
   });
@@ -274,6 +277,7 @@ describe("serializeFeedUrlState", () => {
     ["a salary per year in PLN", { ...DEFAULT_STATE, filters: { salaryMin: 150000, salaryCurrency: "PLN" } }],
     ["open countries alone", { ...DEFAULT_STATE, filters: { eligibleCountries: ["DE", "AR"] } }],
     ["no worldwide jobs alone", { ...DEFAULT_STATE, filters: { excludeWorldwide: true } }],
+    ["unknown reach jobs alone", { ...DEFAULT_STATE, filters: { includeUnknownReach: true } }],
   ])("round-trips %s", (_label, state) => {
     expect(roundTrip(state)).toEqual(state);
   });
@@ -318,6 +322,7 @@ describe("toFeedQuery", () => {
       locations: ["Berlin, Germany", "Remote"],
       eligibleCountries: "AR,BR",
       excludeWorldwide: "true",
+      includeUnknownReach: "true",
     });
   });
 
