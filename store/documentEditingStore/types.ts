@@ -95,6 +95,12 @@ export interface DocumentState<T = CVMetadata | Template> {
   /** Counts the times the document was replaced from the server (`refreshDocument`); no edit, save or undo moves it. */
   refreshRevision: number;
 
+  /**
+   * Counts the times a template was replaced from the server as the new baseline (`refreshDocument` with
+   * `rebase`: Curri changed it). Template editors measure "the template's own values" from it.
+   */
+  baselineRevision: number;
+
   // Style change tracking for reactivity in previews
   styleRevision: number;
 
@@ -125,7 +131,11 @@ export interface ManagementSlice {
     docData: DocumentData,
     docType: DocumentType
   ) => void;
-  refreshDocument: (docId: DocumentId, freshData: DocumentData) => void;
+  /**
+   * Replaces the document with the server's version. `rebase` also makes it the new baseline of the
+   * template's own values (Curri replaced the template); without it (the editor catching up) the baseline stays.
+   */
+  refreshDocument: (docId: DocumentId, freshData: DocumentData, options?: { rebase?: boolean }) => void;
   /**
    * A CV changed on the server without this editor (Favorite, Finalize): takes its new version,
    * favorite flag and status, as saved, without marking the document dirty or touching other edits.

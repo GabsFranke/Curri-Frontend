@@ -62,3 +62,17 @@ describe("syncServerFields", () => {
     expect(docState().isDirty).toBe(false);
   });
 });
+
+describe("refreshDocument", () => {
+  it("moves the baseline revision only when asked to rebase", () => {
+    expect(docState().baselineRevision).toBe(0);
+
+    store().refreshDocument(CV_ID, cv({ updated_at: SERVER_AT }));
+    expect(docState().refreshRevision).toBe(1);
+    expect(docState().baselineRevision).toBe(0);
+
+    store().refreshDocument(CV_ID, cv({ updated_at: SERVER_AT }), { rebase: true });
+    expect(docState().refreshRevision).toBe(2);
+    expect(docState().baselineRevision).toBe(1);
+  });
+});

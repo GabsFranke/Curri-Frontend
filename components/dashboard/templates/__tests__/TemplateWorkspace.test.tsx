@@ -449,6 +449,66 @@ describe("TemplateWorkspace: the user's own template", () => {
     expect(layout(previewProps?.styles)).toEqual({ allow_item_breaks: true, show_dividers: true });
   });
 
+  describe("when Curri changes the template", () => {
+    const baselineRevision = () => useDocumentEditingStore.getState().getDocumentState(MINE.id)?.baselineRevision;
+    const withLayout = (value: Record<string, boolean>) => ({ ...STYLES, layout: value }) as unknown as StyleVariables;
+    /** What useUiActionHandler does on TEMPLATE_UPDATED once the fresh template arrives. */
+    const curriUpdates = (styles: StyleVariables) =>
+      act(() => {
+        useDocumentEditingStore.getState().refreshDocument(MINE.id, { ...MINE, style_variables: styles } as never, { rebase: true });
+      });
+
+    it("moves the Design tab's baseline for Curri's update, not when the workspace catches up with the server", () => {
+      const { rerender } = renderWorkspace(MINE);
+      expect(baselineRevision()).toBe(0);
+
+      mockTemplates[MINE.id] = { ...MINE, style_variables: withLayout({ allow_item_breaks: false, show_dividers: true }) };
+      rerender(ui(MINE));
+      expect(layout(previewProps?.styles)).toEqual({ allow_item_breaks: false, show_dividers: true });
+      expect(useDocumentEditingStore.getState().getDocumentState(MINE.id)?.refreshRevision).toBe(1);
+      expect(baselineRevision()).toBe(0);
+
+      curriUpdates(withLayout({ allow_item_breaks: true, show_dividers: true }));
+      expect(baselineRevision()).toBe(1);
+    });
+
+    it("shows Curri's version and saves nothing when the user has no change on its way", () => {
+      renderWorkspace(MINE);
+
+      curriUpdates(withLayout({ allow_item_breaks: true, show_dividers: false }));
+      waitForAutosave();
+
+      expect(layout(previewProps?.styles)).toEqual({ allow_item_breaks: true, show_dividers: false });
+      expect(mockUpdateTemplate).not.toHaveBeenCalled();
+    });
+
+    it("keeps both Curri's change and the user's pending change to another variable, and saves both", async () => {
+      renderWorkspace(MINE);
+      changeAVariable();
+
+      curriUpdates(withLayout({ allow_item_breaks: false, show_dividers: true }));
+      expect(layout(previewProps?.styles)).toEqual({ allow_item_breaks: true, show_dividers: true });
+
+      waitForAutosave();
+      await waitFor(() => expect(mockUpdateTemplate).toHaveBeenCalledTimes(1));
+      expect(savedStyles(mockUpdateTemplate.mock.calls[0])).toEqual({ allow_item_breaks: true, show_dividers: true });
+    });
+
+    it("does not put a change that was already saved back over Curri's", async () => {
+      renderWorkspace(MINE);
+      changeAVariable();
+      waitForAutosave();
+      await waitFor(() => expect(mockUpdateTemplate).toHaveBeenCalledTimes(1));
+      await flush();
+
+      curriUpdates(withLayout({ allow_item_breaks: false, show_dividers: true }));
+      waitForAutosave();
+
+      expect(layout(previewProps?.styles)).toEqual({ allow_item_breaks: false, show_dividers: true });
+      expect(mockUpdateTemplate).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it("undoes, redoes and resets changes, and saves where they land", async () => {
     renderWorkspace(MINE);
     expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();

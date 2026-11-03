@@ -278,7 +278,7 @@ interface CvDesignProps {
 /** Styling a set of styles directly (a template's own): the variables only. */
 interface StylesDesignProps {
   styles: StyleVariables;
-  /** Changes when the styles are replaced from the server, not by an edit: the template's own values are then taken again. */
+  /** Changes when the template is replaced by a new version of its own (Curri changed it), not by an edit or a catch-up with the server: the template's own values are then taken again. */
   refreshKey?: number;
   /** Called with every variable after a change (`options` as for a CV's `onChange`). */
   onStylesChange: (styles: StyleVariables, options?: ChangeOptions) => void;

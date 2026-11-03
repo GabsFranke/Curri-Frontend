@@ -233,7 +233,9 @@ export const useUiActionHandler = (sessionId: string | null) => {
                 const docState = getDocumentState(templateId);
                 if (docState) {
                   logger.debug(`[UiActionHandler] Refreshing document editing store for ${templateId}`);
-                  refreshDocument(templateId, freshData);
+                  // Curri replaced the template: its new values are the editor's baseline. An open
+                  // template workspace re-applies any style edit of the user's still waiting to save.
+                  refreshDocument(templateId, freshData, { rebase: true });
                 } else {
                   // If document isn't in the store yet, initialize it
                   logger.debug(`[UiActionHandler] Initializing document in store for ${templateId}`);
