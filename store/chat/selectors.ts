@@ -16,6 +16,7 @@ export const selectChatActions = (
   setModelGroup: state.setModelGroup,
   setFastModel: state.setFastModel,
   setQualityModel: state.setQualityModel,
+  setThinkingLevel: state.setThinkingLevel,
 });
 
 export const selectSessionState =
@@ -24,6 +25,10 @@ export const selectSessionState =
 
 export const selectUiAction = (sessionId: string) => (state: ChatStoreState) =>
   state.sessions[sessionId]?.uiAction;
+
+export const selectLiveReasoning =
+  (sessionId: string) => (state: ChatStoreState) =>
+    state.sessions[sessionId]?.liveReasoning || "";
 
 export const selectStreamingMessage =
   (sessionId: string) => (state: ChatStoreState) =>

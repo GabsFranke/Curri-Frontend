@@ -1,14 +1,15 @@
+import { useMemo } from "react";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useChatStore, type SessionState, type StreamingAgentState } from "@/store/chatStore";
 import type { ChatMessage } from "@/components/dashboard/chat/types/chat.types";
-import { useChatStatus } from "./useChatStatus";
+import { runActivity } from "@/components/dashboard/chat/components/turn/turnModel";
 
 const NO_MESSAGES: ChatMessage[] = [];
 
 export interface CurriRunStatus {
   /** Curri is working on the focused chat session. */
   isRunning: boolean;
-  /** The current step, as the chat's status bar shows it (null while idle). */
+  /** What Curri does now, as the running turn's work line says it (null while idle). */
   label: string | null;
 }
 
@@ -40,10 +41,8 @@ export function useCurriRunStatus(): CurriRunStatus {
   );
   const streamState = session?.streamState ?? "idle";
   const isRunning = isRunningState(streamState);
-  const { mainStatus, subStatus } = useChatStatus(session?.messages ?? NO_MESSAGES, isRunning);
+  const messages = session?.messages ?? NO_MESSAGES;
+  const label = useMemo(() => (isRunning ? runActivity(messages) : null), [isRunning, messages]);
 
-  return {
-    isRunning,
-    label: isRunning ? subStatus || mainStatus || "Working" : null,
-  };
+  return { isRunning, label };
 }

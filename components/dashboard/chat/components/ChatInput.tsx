@@ -24,6 +24,8 @@ import { useUserSettingsStore } from "@/store/userSettingsStore";
 import { useModelConfig } from "@/hooks/useModelConfig";
 import ChatContextChips from "./ChatContextChips";
 import { ModelSelector } from "../ModelSelector";
+import { ThinkingSelector } from "../ThinkingSelector";
+import type { ThinkingLevel } from "@/types/modelConfig";
 import { getFilledShade } from "@/styles/theme";
 
 interface ChatInputProps {
@@ -43,6 +45,10 @@ interface ChatInputProps {
   selectedQualityModelId?: string;
   onFastModelChange: (modelId: string) => void;
   onQualityModelChange: (modelId: string) => void;
+
+  // Thinking level (undefined means the active model's default)
+  selectedThinkingLevel?: ThinkingLevel;
+  onThinkingLevelChange?: (level: ThinkingLevel) => void;
 }
 
 const IconButtonSize = 30;
@@ -246,6 +252,8 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
     selectedQualityModelId,
     onFastModelChange,
     onQualityModelChange,
+    selectedThinkingLevel,
+    onThinkingLevelChange,
   }) => {
     const theme = useTheme();
     const [inputText, setInputText] = useState("");
@@ -592,6 +600,13 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
               </Typography>
             </Box>
           )}
+
+          <ThinkingSelector
+            thinking={activeModel?.thinking}
+            value={selectedThinkingLevel}
+            onChange={(level) => onThinkingLevelChange?.(level)}
+            disabled={disabled || isSending}
+          />
 
           <ChatOptions
             disabled={disabled || isSending}

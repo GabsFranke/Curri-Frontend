@@ -150,7 +150,7 @@ describe("DashboardTopBar", () => {
 
     act(() => startRun());
 
-    expect(status).toHaveTextContent("Curri is working: Processing your request...");
+    expect(status).toHaveTextContent("Curri is working: Working");
 
     act(() => useUiStore.getState().setChatDrawerOpen(true));
     expect(status).toBeEmptyDOMElement();
@@ -162,7 +162,7 @@ describe("DashboardTopBar", () => {
 
     act(() => startRun());
 
-    expect(screen.getByTestId("curri-run-status")).toHaveTextContent("Processing your request...");
+    expect(screen.getByTestId("curri-run-status")).toHaveTextContent("Working");
     expect(screen.getByRole("progressbar", { hidden: true })).toBeInTheDocument();
   });
 

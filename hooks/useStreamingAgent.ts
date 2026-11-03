@@ -29,6 +29,7 @@ export type ChatMessageRole =
 
 export type StreamEvent =
   | { event: "token"; data: { text: string } }
+  | { event: "reasoning"; data: { text: string } }
   | { event: "message"; data: ChatMessage }
   | { event: "ui_action"; data: UiAction }
   | { event: "end"; data: { status: string } }
@@ -133,6 +134,27 @@ export const useStreamingAgent = (sessionId: string | null) => {
     });
   }, [dropTokens, updateSessionState, getSessionState]);
 
+  // Thinking deltas are gathered per frame the same way, for the same reason.
+  const pendingReasoningRef = useRef<{ sid: string; text: string } | null>(null);
+  const reasoningFrameRef = useRef<number | null>(null);
+
+  /** Drops the gathered thinking text (the run stopped or failed). */
+  const dropReasoning = useCallback(() => {
+    if (reasoningFrameRef.current !== null) cancelAnimationFrame(reasoningFrameRef.current);
+    reasoningFrameRef.current = null;
+    pendingReasoningRef.current = null;
+  }, []);
+
+  /** Hands the gathered thinking text to the store now. */
+  const flushReasoning = useCallback(() => {
+    const pending = pendingReasoningRef.current;
+    dropReasoning();
+    if (!pending) return;
+    updateSessionState(pending.sid, {
+      liveReasoning: (getSessionState(pending.sid).liveReasoning || "") + pending.text,
+    });
+  }, [dropReasoning, updateSessionState, getSessionState]);
+
   /**
    * Handle incoming stream messages
    */
@@ -145,7 +167,13 @@ export const useStreamingAgent = (sessionId: string | null) => {
           case "message":
             const message = parsedData.data as ChatMessage;
             flushTokens();
+            flushReasoning();
             addMessageToStore(sid, message);
+
+            // The row that carries a model call's thinking now holds that text (a started Curri's rows are not the live ones).
+            if (message.metadata?.reasoning && !message.metadata.parent_tool_call_id && getSessionState(sid).liveReasoning) {
+              updateSessionState(sid, { liveReasoning: "" });
+            }
 
             // The reply was already streamed as tokens: drop that text so the end does not add it again.
             if (message.role === "AGENT" && getSessionState(sid).streamingMessage) {
@@ -171,15 +199,29 @@ export const useStreamingAgent = (sessionId: string | null) => {
               });
             }
             break;
+          case "reasoning":
+            if (pendingReasoningRef.current && pendingReasoningRef.current.sid !== sid) flushReasoning();
+            pendingReasoningRef.current = {
+              sid,
+              text: (pendingReasoningRef.current?.text || "") + (parsedData.data.text || ""),
+            };
+            if (reasoningFrameRef.current === null) {
+              reasoningFrameRef.current = requestAnimationFrame(() => {
+                reasoningFrameRef.current = null;
+                flushReasoning();
+              });
+            }
+            break;
           case "ui_action":
             throttledEnqueueUiAction(sid, parsedData.data as UiAction);
             break;
           case "end":
             flushTokens();
+            flushReasoning();
             flushUiActions(sid);
             finalizeStream(sid);
             es.close();
-            updateSessionState(sid, { streamState: "closed" });
+            updateSessionState(sid, { streamState: "closed", liveReasoning: "" });
 
             currentTaskIdRef.current = null;
             mutate("/api/v1/chat/sessions");
@@ -187,10 +229,12 @@ export const useStreamingAgent = (sessionId: string | null) => {
           case "error":
             logger.error("Stream error event received:", parsedData.data);
             dropTokens();
+            dropReasoning();
             es.close();
             updateSessionState(sid, {
               streamState: "error",
               streamingMessage: "",
+              liveReasoning: "",
               streamNotice:
                 (parsedData.data.message as string) ||
                 "An error occurred during streaming",
@@ -211,6 +255,8 @@ export const useStreamingAgent = (sessionId: string | null) => {
       flushUiActions,
       flushTokens,
       dropTokens,
+      flushReasoning,
+      dropReasoning,
     ]
   );
 
@@ -224,6 +270,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
         "abort",
         () => {
           dropTokens();
+          dropReasoning();
           eventSourceRef.current?.close();
           if (currentTaskIdRef.current === taskId) currentTaskIdRef.current = null;
           if (signal.reason === STREAM_SUPERSEDED) return;
@@ -235,7 +282,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
         { once: true }
       );
     },
-    [cancelTask, sessionId, dropTokens]
+    [cancelTask, sessionId, dropTokens, dropReasoning]
   );
 
   // attemptReconnect and handleDisconnection call each other (a reconnected stream can drop again).
@@ -520,9 +567,10 @@ export const useStreamingAgent = (sessionId: string | null) => {
         eventSourceRef.current.close();
       }
       dropTokens();
+      dropReasoning();
       if (sessionId) flushUiActions(sessionId);
     };
-  }, [sessionId, flushUiActions, dropTokens]);
+  }, [sessionId, flushUiActions, dropTokens, dropReasoning]);
 
   /**
    * Reconnect to an existing task (e.g., after page refresh)

@@ -20,8 +20,10 @@ import { useSessionContext } from "./contexts/SessionContext";
 import { useChatSessionState } from "@/hooks/useChatSessionState";
 import { useUiActionHandler } from "@/hooks/useUiActionHandler";
 import { useActiveModel } from "@/hooks/useActiveModel";
+import { useModelConfig } from "@/hooks/useModelConfig";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useChatStore, selectTodos } from "@/store/chatStore";
+import { selectLiveReasoning } from "@/store/chat/selectors";
 import { toInvokeContext, useChatContextStore, type ChatContextItem } from "@/store/chatContextStore";
 import { useContextWarning } from "@/hooks/useContextWarning";
 import { useContextWarningState } from "@/hooks/useContextWarningState";
@@ -36,7 +38,6 @@ import ContextWarningBanner from "./components/messages/ContextWarningBanner";
 import { ChatMessage } from "./types/chat.types";
 import { isRunning } from "./sessionStatus";
 import { loadStoppedTurns, saveStoppedTurn } from "./stoppedTurns";
-import { useChatStatus } from "@/hooks/useChatStatus";
 
 interface InitialMessage {
   payload: Omit<InvokeAgentPayload, "session_id">;
@@ -80,13 +81,29 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     model_group,
     fastModelId,
     qualityModelId,
+    thinkingLevel,
     setModelGroup,
     setFastModel,
     setQualityModel,
+    setThinkingLevel,
   } = useChatSessionState(sessionId);
 
   // Consolidate model selection logic
   const activeModel = useActiveModel(model_group, fastModelId, qualityModelId);
+
+  // The level goes with a message only when the active model lists it; otherwise the model's default applies.
+  const { getModelById } = useModelConfig();
+  const activeThinking = activeModel.modelId ? getModelById(activeModel.modelId)?.thinking : undefined;
+  const thinkingLevelToSend =
+    thinkingLevel && activeThinking?.levels.includes(thinkingLevel) ? thinkingLevel : undefined;
+
+  // A model change keeps the level if the new model lists it, else it falls back to that model's default.
+  const modelLoaded = !!activeModel.modelId && !!getModelById(activeModel.modelId);
+  useEffect(() => {
+    if (thinkingLevel && modelLoaded && !activeThinking?.levels.includes(thinkingLevel)) {
+      setThinkingLevel(undefined);
+    }
+  }, [thinkingLevel, modelLoaded, activeThinking, setThinkingLevel]);
 
   const { data: apiSessions } = useSWR(
     user?.sub ? "/api/v1/chat/sessions" : null,
@@ -191,6 +208,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         session_id: sessionId,
         model_group: model_group,
         provider: activeModel.provider,
+        thinking_level: thinkingLevelToSend,
         context: contextToSend,
       };
       streamAgent(fullPayload, initialMessage.file, initialMessage.files);
@@ -215,6 +233,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     onInitialMessageConsumed,
     model_group,
     activeModel.provider,
+    thinkingLevelToSend,
     contextItems,
     markContextAsSent,
   ]);
@@ -246,6 +265,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           user_message: messageText,
           model_group: model_group,
           provider: activeModel.provider,
+          thinking_level: thinkingLevelToSend,
           context: context,
         };
         logger.debug("Streaming agent with existing session", {
@@ -277,6 +297,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       streamAgent,
       addMessage,
       activeModel.provider,
+      thinkingLevelToSend,
     ]
   );
 
@@ -319,6 +340,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         user_message: messageText || `Importing profile from ${file.name}`,
         model_group: model_group,
         provider: activeModel.provider,
+        thinking_level: thinkingLevelToSend,
         context: context,
       };
 
@@ -340,6 +362,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       streamAgent,
       addMessage,
       activeModel.provider,
+      thinkingLevelToSend,
     ]
   );
 
@@ -368,9 +391,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     [sessionId]
   );
 
-  // Track Curri's current status from its tool calls
-  const { mainStatus, subStatus } = useChatStatus(messages, isAgentProcessing);
-
   // Stop: the run is cancelled, and the turn closes with a note saying what that means (kept in this browser).
   const [stoppedTurns, setStoppedTurns] = useState(() => loadStoppedTurns(sessionId));
   const handleStop = useCallback(async () => {
@@ -382,6 +402,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
   // What went wrong with the stream, apart from Curri's text
   const streamNotice = useChatStore((state) => (sessionId ? state.sessions[sessionId]?.streamNotice : "") || "");
+
+  // Curri's thinking for the model call in progress
+  const liveReasoning = useChatStore(selectLiveReasoning(sessionId || ""));
 
   // The context window warning, over the composer
   const { showWarning, severity, percentage } = useContextWarning();
@@ -429,7 +452,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         isAgentProcessing={isAgentProcessing}
         todos={currentTodos}
         streamState={streamState}
-        status={isAgentProcessing ? subStatus || mainStatus : null}
+        liveReasoning={liveReasoning}
         notice={streamNotice}
         stoppedTurns={stoppedTurns}
         isVisible={isVisible}
@@ -453,6 +476,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           selectedQualityModelId={qualityModelId}
           onFastModelChange={setFastModel}
           onQualityModelChange={setQualityModel}
+          selectedThinkingLevel={thinkingLevel}
+          onThinkingLevelChange={setThinkingLevel}
         />
       </Box>
     </Box>

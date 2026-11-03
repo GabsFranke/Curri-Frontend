@@ -5,6 +5,7 @@ import { ChatMessage } from "@/components/dashboard/chat/types/chat.types";
 import { UiAction, TodoItem } from "@/lib/apiClient";
 import logger from "@/lib/logger";
 import { fetcherChatMessages } from "@/lib/swrFetchers";
+import type { ThinkingLevel } from "@/types/modelConfig";
 
 export type StreamingAgentState =
   | "idle"
@@ -20,6 +21,8 @@ export interface SessionState {
   messages: ChatMessage[];
   todos: TodoItem[]; // Store todos directly instead of deriving from messages
   streamingMessage: string;
+  /** Curri's thinking text for the model call in progress; its row holds it once that arrives. */
+  liveReasoning: string;
   /** What went wrong with the stream (an error, a dropped connection): shown apart from Curri's text, never saved as it. */
   streamNotice: string;
   uiAction: UiAction | null;
@@ -29,6 +32,7 @@ export interface SessionState {
   model_group: "fast" | "quality";
   fastModelId?: string; // Selected fast model for this session
   qualityModelId?: string; // Selected quality model for this session
+  thinkingLevel?: ThinkingLevel; // Undefined means the model's default
 }
 
 export interface ChatStoreState {
@@ -57,6 +61,7 @@ export interface ChatStoreActions {
   setFastModel: (sessionId: string, modelId: string) => void;
   setQualityModel: (sessionId: string, modelId: string) => void;
   setModelGroup: (sessionId: string, modelGroup: "fast" | "quality") => void;
+  setThinkingLevel: (sessionId: string, level: ThinkingLevel | undefined) => void;
   selectIsAgentProcessing: (sessionId: string) => boolean;
   selectActiveStreams: () => Record<string, StreamingAgentState>;
   enqueueUiAction: (sessionId: string, action: UiAction) => void;
@@ -71,6 +76,7 @@ const createDefaultSessionState = (): SessionState => ({
   messages: [],
   todos: [],
   streamingMessage: "",
+  liveReasoning: "",
   streamNotice: "",
   uiAction: null,
   uiActionQueue: [],
@@ -79,6 +85,7 @@ const createDefaultSessionState = (): SessionState => ({
   model_group: "fast",
   fastModelId: undefined,
   qualityModelId: undefined,
+  thinkingLevel: undefined,
 });
 
 const emptySessionState = createDefaultSessionState();
@@ -135,6 +142,7 @@ export const useChatStore = create(
           messages: existingSession?.messages || [],
           todos: existingSession?.todos || [],
           streamingMessage: "",
+          liveReasoning: "",
           streamNotice: "",
           uiAction: null,
           uiActionQueue: [],
@@ -149,6 +157,7 @@ export const useChatStore = create(
           qualityModelId:
             existingSession?.qualityModelId ||
             createDefaultSessionState().qualityModelId,
+          thinkingLevel: existingSession?.thinkingLevel,
         };
       });
       return abortController;
@@ -291,6 +300,7 @@ export const useChatStore = create(
           // The aborted controller stays: the run reads as stopped (runOutcome), not done.
           // The unfinished text is not kept: nothing of it shows after the Stopped note.
           session.streamingMessage = "";
+          session.liveReasoning = "";
           // Nothing is left to wait for: the offline notice goes with the run.
           session.streamNotice = "";
         }
@@ -339,6 +349,17 @@ export const useChatStore = create(
           state.sessions[sessionId] = session;
         }
         session.model_group = modelGroup;
+      });
+    },
+
+    setThinkingLevel: (sessionId, level) => {
+      set((state) => {
+        let session = state.sessions[sessionId];
+        if (!session) {
+          session = createDefaultSessionState();
+          state.sessions[sessionId] = session;
+        }
+        session.thinkingLevel = level;
       });
     },
 

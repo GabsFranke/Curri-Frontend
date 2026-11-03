@@ -11,7 +11,14 @@ const mockAddMessage = jest.fn();
 const mockStopStreaming = jest.fn();
 let mockStreamState = "closed";
 let mockMessages: Array<{ id: string; role: string }> = [];
-let messagesProps: { stoppedTurns?: number[]; notice?: string } | null = null;
+let mockThinkingLevel: string | undefined;
+const mockSetThinkingLevel = jest.fn();
+const mockModels: Record<string, { thinking?: { levels: string[]; default: string } }> = {
+  "claude-a": { thinking: { levels: ["off", "low", "high"], default: "high" } },
+  "plain-b": {},
+};
+let mockActiveModelId = "claude-a";
+let messagesProps: { stoppedTurns?: number[]; notice?: string; liveReasoning?: string } | null = null;
 let inputProps: { onSendMessage: (text: string) => void; onStopSending: () => void; isSending: boolean; disabled?: boolean } | null = null;
 
 jest.mock("swr", () => ({ __esModule: true, default: () => ({ data: [] }) }));
@@ -35,19 +42,21 @@ jest.mock("@/hooks/useChatSessionState", () => ({
     model_group: "fast",
     fastModelId: null,
     qualityModelId: null,
+    thinkingLevel: mockThinkingLevel,
     setModelGroup: jest.fn(),
     setFastModel: jest.fn(),
     setQualityModel: jest.fn(),
+    setThinkingLevel: mockSetThinkingLevel,
   }),
 }));
+jest.mock("@/hooks/useModelConfig", () => ({
+  useModelConfig: () => ({ getModelById: (id: string) => mockModels[id] }),
+}));
 jest.mock("@/hooks/useUiActionHandler", () => ({ useUiActionHandler: () => ({ processUiAction: jest.fn() }) }));
-jest.mock("@/hooks/useActiveModel", () => ({ useActiveModel: () => ({ provider: "openai" }) }));
+jest.mock("@/hooks/useActiveModel", () => ({ useActiveModel: () => ({ modelId: mockActiveModelId, provider: "openai" }) }));
 jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: jest.fn() }) }));
 jest.mock("@/hooks/useContextWarning", () => ({ useContextWarning: () => ({ showWarning: false, severity: "low", percentage: 0 }) }));
 jest.mock("@/hooks/useContextWarningState", () => ({ useContextWarningState: () => ({ shouldShow: false, dismiss: jest.fn() }) }));
-jest.mock("@/hooks/useChatStatus", () => ({
-  useChatStatus: () => ({ mainStatus: null, subStatus: null }),
-}));
 jest.mock("@/lib/api/agent", () => ({ getSessionTodos: jest.fn().mockResolvedValue([]) }));
 jest.mock("../components/ChatMessages", () => ({
   __esModule: true,
@@ -78,6 +87,9 @@ beforeEach(() => {
   mockMessages = [];
   inputProps = null;
   messagesProps = null;
+  mockThinkingLevel = undefined;
+  mockActiveModelId = "claude-a";
+  mockSetThinkingLevel.mockClear();
   localStorage.clear();
   useChatContextStore.getState().reset();
 });
@@ -184,6 +196,54 @@ describe("ChatInterface sending", () => {
     });
     renderChat();
     expect(messagesProps!.notice).toBe("Connection lost.");
+  });
+});
+
+describe("ChatInterface thinking", () => {
+  const send = () => {
+    mockStreamState = "closed";
+    renderChat();
+    act(() => inputProps!.onSendMessage("Go"));
+    return mockStreamAgent.mock.calls[0][0];
+  };
+
+  it("sends the chosen level when the active model lists it", () => {
+    mockThinkingLevel = "low";
+    expect(send()).toMatchObject({ thinking_level: "low" });
+  });
+
+  it("sends no level when none is chosen", () => {
+    expect(send().thinking_level).toBeUndefined();
+  });
+
+  it("sends no level the active model does not list, and resets it to the model's default", () => {
+    mockThinkingLevel = "xhigh";
+    expect(send().thinking_level).toBeUndefined();
+    expect(mockSetThinkingLevel).toHaveBeenCalledWith(undefined);
+  });
+
+  it("sends no level for a model without a thinking control", () => {
+    mockActiveModelId = "plain-b";
+    mockThinkingLevel = "low";
+    expect(send().thinking_level).toBeUndefined();
+  });
+
+  it("keeps a level the active model lists", () => {
+    mockThinkingLevel = "low";
+    send();
+    expect(mockSetThinkingLevel).not.toHaveBeenCalled();
+  });
+
+  it("passes the level and the live thinking text on", () => {
+    mockStreamState = "streaming";
+    mockThinkingLevel = "high";
+    act(() => {
+      useChatStore.getState().createNewSession("session-1", "fast");
+      useChatStore.getState().updateSessionState("session-1", { liveReasoning: "Weighing the options" });
+    });
+    renderChat();
+    expect(messagesProps!.liveReasoning).toBe("Weighing the options");
+    expect(inputProps).toMatchObject({ selectedThinkingLevel: "high" });
   });
 });
 

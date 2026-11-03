@@ -25,22 +25,19 @@ const msg = (role: ChatMessage["role"], content: ChatMessage["content"], extra: 
 const call = (id: string, name: string, extra: Record<string, unknown> = {}) =>
   msg("TOOL_CALL", name, { metadata: { type: "tool_call", tool_call_id: id, tool_name: name, ...extra } });
 const result = (id: string, name: string, output: unknown = "ok") =>
-  msg("TOOL_RESULT", "", { metadata: { type: "tool_result", tool_call_id: id, tool_name: name, tool_output: output } });
+  msg("TOOL_RESULT", "", { metadata: { type: "tool_result", tool_call_id: id, tool_name: name, tool_output: output, status: "ok" } });
 const todo = (id: string, status: TodoItem["status"], content: string): TodoItem => ({ id, content, status, owner: null, details: null });
 
-/** A finished tailoring turn: a paragraph, the plan written, two steps, a specialist's context, the answer. */
+/** A finished tailoring turn: a paragraph, the plan written, two steps, the answer. */
 const tailoringRun = (): ChatMessage[] => [
   msg("USER", "Tailor my CV for the Staff Engineer role.", { metadata: { contextItems: [{ type: "job", label: "Staff Engineer at Beta" }] } }),
   msg("AGENT", "I'll read the posting, check it against your profile, then write the CV."),
   call("w1", "write_todo", { tool_input: { merge: false } }),
   result("w1", "write_todo"),
   call("t1", "get_profile", { user_facing_msg: "Reading your profile", tool_input: { section: "experience" } }),
-  result("t1", "get_profile", { output: "4 roles" }),
+  result("t1", "get_profile", "4 roles"),
   call("t2", "save_cv", { user_facing_msg: "Saving your CV" }),
   result("t2", "save_cv", null),
-  call("s1", "send_job_analysis", {
-    context_metadata: { type: "context_gathering", agent: "analyst", category: "Job analysis", item_label: "Requirements", item_id: "job_analysis", raw_data: {} },
-  }),
   msg("AGENT", "Your CV is ready.", { credits_used: 46, elapsed_time: 42 }),
 ];
 
@@ -71,29 +68,31 @@ const setReducedMotion = (reduced: boolean) => {
 beforeEach(() => setReducedMotion(false));
 
 describe("ChatMessages turn layout", () => {
-  it("lays a turn out as the bubble, Curri's paragraph, the plan, compact steps, the answer and the closing line", () => {
+  it("lays a turn out as the bubble, the work line, the fold and the answer", () => {
     renderMessages({ messages: tailoringRun(), todos: plan });
 
     const bubble = screen.getByTestId("user-message");
     expect(bubble).toHaveTextContent("Tailor my CV for the Staff Engineer role.");
     expect(within(bubble).getByRole("button", { name: "With Job: Staff Engineer at Beta" })).toBeInTheDocument();
 
-    const rows = screen.getAllByTestId("curri-row");
-    // The mark on Curri's first row only.
-    expect(rows.map((row) => row.getAttribute("data-avatar"))).toEqual(["true", "false", "false", "false", "false"]);
-    expect(rows[0]).toHaveTextContent("I'll read the posting");
-    expect(within(rows[1]).getByRole("region", { name: "Plan" })).toBeInTheDocument();
-    expect(rows[2]).toHaveTextContent("Reading your profile");
-    expect(rows[3]).toHaveTextContent("Saving your CV");
-    expect(rows[4]).toHaveTextContent("Your CV is ready.");
-    // The plan card stands for the plan's own steps.
-    expect(screen.queryByText("Wrote todo")).not.toBeInTheDocument();
+    // One reply row, with the mark; the finished turn's work is folded away.
+    expect(screen.getAllByTestId("curri-row").map((row) => row.getAttribute("data-avatar"))).toEqual(["true"]);
+    const line = screen.getByRole("button", { name: "Worked 42s · 2 steps · $0.46" });
+    expect(line).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("Read your profile")).not.toBeInTheDocument();
+    expect(screen.getAllByTestId("markdown").at(-1)).toHaveTextContent("Your CV is ready.");
 
-    expect(screen.getByTestId("meta-line")).toHaveTextContent("4 steps · $0.46 · 42s · Context: 1 item");
+    fireEvent.click(line);
+    expect(screen.getByRole("region", { name: "Plan" })).toBeInTheDocument();
+    expect(screen.getByText("Read your profile")).toBeInTheDocument();
+    expect(screen.getByText("Saved your CV")).toBeInTheDocument();
+    expect(screen.getAllByTestId("markdown")[0]).toHaveTextContent("I'll read the posting");
+    // The plan block stands for the plan's own steps.
+    expect(screen.queryByText("Write todo")).not.toBeInTheDocument();
   });
 
   it("shows each leaf step waiting, running or done, indented under its parent", () => {
-    renderMessages({ messages: tailoringRun(), todos: plan });
+    renderMessages({ messages: tailoringRun(), todos: plan, isAgentProcessing: true });
     const card = screen.getByRole("region", { name: "Plan" });
 
     expect(within(card).getByText("2 of 4 steps done")).toBeInTheDocument();
@@ -106,35 +105,32 @@ describe("ChatMessages turn layout", () => {
   });
 
   it("opens a step with details, and only such a step", () => {
-    renderMessages({ messages: tailoringRun(), todos: plan });
+    renderMessages({ messages: tailoringRun(), todos: plan, isAgentProcessing: true });
 
-    expect(screen.queryByRole("button", { name: /Saving your CV/ })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Reading your profile: show details" }));
-    expect(screen.getByText("Input")).toBeInTheDocument();
-    expect(screen.getByText(/"section": "experience"/)).toBeInTheDocument();
-    expect(screen.getByText(/"output": "4 roles"/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Saved your CV/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Read your profile" }));
+    expect(screen.getByText("experience")).toBeInTheDocument();
+    expect(screen.getByText("4 roles")).toBeInTheDocument();
   });
 
-  it("opens the closing line to the context Curri gathered", () => {
-    renderMessages({ messages: tailoringRun(), todos: plan });
-
-    fireEvent.click(screen.getByTestId("meta-line"));
-
-    const region = screen.getByRole("region", { name: "Gathered context" });
-    expect(within(region).getByText("Job analysis")).toBeInTheDocument();
-    expect(within(region).getByText("Requirements")).toBeInTheDocument();
-  });
-
-  it("shows what Curri is doing under a running turn, and no closing line yet", () => {
+  it("shows what Curri is doing under a running turn", () => {
     renderMessages({
       messages: [msg("USER", "Go"), call("t1", "get_profile", { user_facing_msg: "Reading your profile" })],
       isAgentProcessing: true,
-      status: "Matching your profile",
     });
 
-    expect(screen.getByTestId("tool-row")).toHaveAttribute("data-state", "loading");
-    expect(screen.getByRole("status")).toHaveTextContent("Matching your profile");
-    expect(screen.queryByTestId("meta-line")).not.toBeInTheDocument();
+    expect(screen.getByTestId("step-row")).toHaveAttribute("data-state", "running");
+    expect(screen.getByRole("button", { name: /Reading your profile/ })).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("shows the live thinking of the run", () => {
+    renderMessages({
+      messages: [msg("USER", "Go"), call("t1", "get_profile", { user_facing_msg: "Reading your profile" })],
+      isAgentProcessing: true,
+      liveReasoning: "Looking at the gaps first",
+    });
+
+    expect(screen.getByText("Looking at the gaps first")).toBeInTheDocument();
   });
 
   it("shows a stream notice as an error, apart from Curri's text", () => {
@@ -167,14 +163,16 @@ describe("ChatMessages turn layout", () => {
     });
 
     const rows = screen.getAllByTestId("curri-row");
+    expect(rows[0]).toHaveTextContent("Half");
     expect(rows[1]).toHaveTextContent("Stopped. Nothing after the last finished step was kept.");
-    expect(rows[rows.length - 1]).not.toHaveTextContent("Stopped.");
+    expect(screen.getAllByText(/Stopped\./)).toHaveLength(1);
   });
 
   it("stops a step that never finished once its run is over, and keeps the plan still", () => {
     renderMessages({ messages: [msg("USER", "Go"), call("w1", "write_todo"), result("w1", "write_todo"), call("t1", "get_profile")], todos: plan });
 
-    expect(screen.getByTestId("tool-row")).toHaveAttribute("data-state", "stopped");
+    fireEvent.click(screen.getByRole("button", { name: /Worked/ }));
+    expect(screen.getByTestId("step-row")).toHaveAttribute("data-state", "stopped");
     const card = screen.getByRole("region", { name: "Plan" });
     expect(within(card).getAllByRole("listitem")[3].querySelector("[data-spinning]")).toHaveAttribute("data-spinning", "false");
   });
@@ -182,34 +180,17 @@ describe("ChatMessages turn layout", () => {
   it("spins a running step only while its turn runs", () => {
     renderMessages({ messages: [msg("USER", "Go"), call("w1", "write_todo"), result("w1", "write_todo"), call("t1", "get_profile")], todos: plan, isAgentProcessing: true });
 
-    expect(screen.getByTestId("tool-row")).toHaveAttribute("data-state", "loading");
+    expect(screen.getByTestId("step-row")).toHaveAttribute("data-state", "running");
     const card = screen.getByRole("region", { name: "Plan" });
     expect(within(card).getAllByRole("listitem")[3].querySelector("[data-spinning]")).toHaveAttribute("data-spinning", "true");
   });
 
-  it("shows the context gathered so far while Curri works", () => {
-    const specialist = call("s1", "send_job_analysis", {
-      context_metadata: { type: "context_gathering", agent: "analyst", category: "Job analysis", item_label: "Requirements", item_id: "job_analysis", raw_data: {} },
-    });
-    renderMessages({ messages: [msg("USER", "Go"), call("t1", "get_profile"), specialist], isAgentProcessing: true });
+  it("gives each turn its own work line and cost", () => {
+    const first = [msg("USER", "A"), call("t1", "get_job"), result("t1", "get_job"), msg("AGENT", "Done A", { credits_used: 10 })];
+    const second = [...first, msg("USER", "B"), call("t2", "get_job"), result("t2", "get_job"), msg("AGENT", "Done B", { credits_used: 30 })];
+    renderMessages({ messages: second });
 
-    expect(screen.getByTestId("meta-line")).toHaveTextContent("Context: 1 item");
-    expect(screen.getByTestId("meta-line")).not.toHaveTextContent("step");
-  });
-
-  it("keeps a finished turn's step count when a later turn takes the plan", () => {
-    const first = [msg("USER", "A"), call("w1", "write_todo"), result("w1", "write_todo"), msg("AGENT", "Done A")];
-    const { rerender } = renderMessages({ messages: first, todos: plan.slice(0, 3) });
-    expect(screen.getByTestId("meta-line")).toHaveTextContent("2 steps");
-
-    const second = [...first, msg("USER", "B"), call("w2", "write_todo"), result("w2", "write_todo"), msg("AGENT", "Done B")];
-    rerender(
-      <ThemeProvider theme={createAppTheme()}>
-        <ChatMessages messages={second} isAgentProcessing={false} todos={plan} />
-      </ThemeProvider>
-    );
-
-    expect(screen.getAllByTestId("meta-line").map((line) => line.textContent)).toEqual([expect.stringContaining("2 steps"), expect.stringContaining("4 steps")]);
+    expect(screen.getAllByRole("button", { name: /Worked/ }).map((line) => line.textContent)).toEqual(["Worked · 1 step · $0.10", "Worked · 1 step · $0.30"]);
   });
 
   it("keeps the plan in the earlier turn until the running turn writes it", () => {
@@ -221,6 +202,7 @@ describe("ChatMessages turn layout", () => {
     );
     const newPlan = [todo("1", "in_progress", "Write the cover letter")];
     const { rerender } = render(view([...first, msg("USER", "B")], plan));
+    fireEvent.click(screen.getByRole("button", { name: /Worked/ }));
     rerender(view([...first, msg("USER", "B")], newPlan));
 
     expect(screen.getByRole("region", { name: "Plan" })).toHaveTextContent("Read the posting");
@@ -232,6 +214,11 @@ describe("ChatMessages turn layout", () => {
   it("invites a first message in an empty chat", () => {
     renderMessages();
     expect(screen.getByText("Ask about a job, a CV or your applications.")).toBeInTheDocument();
+  });
+
+  it("shows a working row for a run with no message in view yet", () => {
+    renderMessages({ isAgentProcessing: true });
+    expect(screen.getByTestId("typing-row")).toHaveTextContent("Working");
   });
 
   it("fades in only the messages that arrive while the chat is open, and none with reduced motion", () => {
@@ -247,11 +234,12 @@ describe("ChatMessages turn layout", () => {
 
     rerender(view([...opened, msg("USER", "More"), msg("AGENT", "Sure")]));
     const rows = screen.getAllByTestId("curri-row");
+    expect(rows[0]).toHaveAttribute("data-animate", "false");
     expect(rows[1]).toHaveAttribute("data-animate", "true");
 
-    // A refetch gives the same rows new ids: they stay still.
+    // A refetch gives the same rows new ids: they stay the same elements, so nothing replays.
     rerender(view([msg("USER", "Go"), msg("AGENT", "Hi"), msg("USER", "More"), msg("AGENT", "Sure")]));
-    expect(screen.getAllByTestId("curri-row").map((row) => row.getAttribute("data-animate"))).toEqual(["false", "false"]);
+    expect(screen.getAllByTestId("curri-row")).toEqual(rows);
 
     // Hidden and shown again (a chat switch): nothing replays.
     rerender(view([...opened, msg("USER", "More"), msg("AGENT", "Sure")], { isVisible: false }));

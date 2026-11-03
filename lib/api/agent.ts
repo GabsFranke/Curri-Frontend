@@ -1,4 +1,5 @@
 import { axiosInstance } from "./client";
+import type { ThinkingLevel } from "@/types/modelConfig";
 
 export type UiActionType =
   | "REDIRECT"
@@ -92,6 +93,8 @@ export interface InvokeAgentPayload {
   user_message?: string;
   model_group?: "fast" | "quality";
   provider?: string;
+  /** How hard the model thinks; absent means the model's default. */
+  thinking_level?: ThinkingLevel;
   context?: InvokeAgentPayloadContext;
   setActiveAgent?: boolean;
 }

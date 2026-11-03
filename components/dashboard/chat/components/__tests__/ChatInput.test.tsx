@@ -15,6 +15,8 @@ jest.mock("@auth0/nextjs-auth0", () => ({
   })),
 }));
 
+let mockActiveModel: unknown;
+
 // Mock useModelConfig hook
 jest.mock("@/hooks/useModelConfig", () => ({
   useModelConfig: jest.fn(() => ({
@@ -23,7 +25,7 @@ jest.mock("@/hooks/useModelConfig", () => ({
     error: undefined,
     getFastModels: () => [],
     getQualityModels: () => [],
-    getModelById: () => undefined,
+    getModelById: () => mockActiveModel,
     getProviderForModel: () => undefined,
     getDefaultFastModel: () => undefined,
     getDefaultQualityModel: () => undefined,
@@ -58,6 +60,22 @@ const renderWithTheme = (component: React.ReactElement) => {
 describe("ChatInput", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockActiveModel = undefined;
+  });
+
+  it("shows the Thinking control only when the active model has one, and passes the choice on", () => {
+    const onThinkingLevelChange = jest.fn();
+    const { unmount } = renderWithTheme(<ChatInput {...defaultProps} />);
+    expect(screen.queryByRole("button", { name: /Thinking/ })).not.toBeInTheDocument();
+    unmount();
+
+    mockActiveModel = { thinking: { levels: ["off", "low", "high"], default: "high" } };
+    renderWithTheme(
+      <ChatInput {...defaultProps} selectedThinkingLevel="low" onThinkingLevelChange={onThinkingLevelChange} />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Thinking: Low" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Off" }));
+    expect(onThinkingLevelChange).toHaveBeenCalledWith("off");
   });
 
   it("is one row: the input, the options, attach and Send", () => {

@@ -140,3 +140,96 @@ describe("the streamed reply and its AGENT row", () => {
     expect(session().messages.filter((m) => m.role === "AGENT")).toHaveLength(1);
   });
 });
+
+describe("the live thinking text", () => {
+  const rowWithReasoning = (metadata: Record<string, unknown>) => ({
+    id: "t1",
+    role: "TOOL_CALL",
+    content: "",
+    timestamp: "2026-11-02T10:00:01Z",
+    agent_type: null,
+    metadata: { tool_name: "read_file", ...metadata },
+  });
+
+  it("gathers the thinking deltas of a frame into one store update", async () => {
+    await startRun();
+    const updates = jest.fn();
+    const unsubscribe = useChatStore.subscribe(updates);
+
+    act(() => {
+      latest().send({ event: "reasoning", data: { text: "Let me " } });
+      latest().send({ event: "reasoning", data: { text: "think" } });
+    });
+    expect(updates).not.toHaveBeenCalled();
+    await nextFrame();
+    unsubscribe();
+
+    expect(updates).toHaveBeenCalledTimes(1);
+    expect(session().liveReasoning).toBe("Let me think");
+  });
+
+  it("flushes the waiting deltas before a row is handled, then clears when the row holds the thinking", async () => {
+    await startRun();
+
+    act(() => {
+      latest().send({ event: "reasoning", data: { text: "Weighing it" } });
+      latest().send({ event: "message", data: rowWithReasoning({ reasoning: "Weighing it", reasoning_seconds: 2 }) });
+    });
+    expect(session().liveReasoning).toBe("");
+    await nextFrame();
+    expect(session().liveReasoning).toBe("");
+  });
+
+  it("keeps the thinking when a row without it arrives", async () => {
+    await startRun();
+
+    act(() => {
+      latest().send({ event: "reasoning", data: { text: "Still going" } });
+      latest().send({ event: "message", data: rowWithReasoning({}) });
+    });
+
+    expect(session().liveReasoning).toBe("Still going");
+  });
+
+  it("keeps Curri's thinking when a started Curri's row arrives", async () => {
+    await startRun();
+
+    act(() => {
+      latest().send({ event: "reasoning", data: { text: "Mine" } });
+      latest().send({ event: "message", data: rowWithReasoning({ reasoning: "Theirs", parent_tool_call_id: "c1" }) });
+    });
+
+    expect(session().liveReasoning).toBe("Mine");
+  });
+
+  it("clears on end", async () => {
+    await startRun();
+
+    act(() => {
+      latest().send({ event: "reasoning", data: { text: "Almost" } });
+    });
+    await nextFrame();
+    expect(session().liveReasoning).toBe("Almost");
+
+    act(() => {
+      latest().send({ event: "end", data: {} });
+    });
+    expect(session().liveReasoning).toBe("");
+  });
+
+  it("clears on error and drops the deltas still waiting", async () => {
+    await startRun();
+
+    act(() => {
+      latest().send({ event: "reasoning", data: { text: "Almost" } });
+    });
+    await nextFrame();
+    act(() => {
+      latest().send({ event: "reasoning", data: { text: " more" } });
+      latest().send({ event: "error", data: { message: "Boom" } });
+    });
+    await nextFrame();
+
+    expect(session().liveReasoning).toBe("");
+  });
+});
