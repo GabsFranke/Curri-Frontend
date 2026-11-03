@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import Box from "@mui/material/Box";
@@ -30,7 +30,7 @@ function useCardTitle(card: ResultCard): string {
 function ResultCardView({ card }: { card: ResultCard }) {
   const [open, setOpen] = useState(false);
   const title = useCardTitle(card);
-  const id = `card-${card.key}`;
+  const id = `card-${useId()}`;
   const Icon = card.kind === "cv" ? DescriptionOutlinedIcon : card.kind === "profile" ? PersonOutlineIcon : ViewQuiltOutlinedIcon;
   return (
     <Box data-testid="result-card" sx={(theme) => ({ border: 1, borderColor: "divider", borderRadius: `${theme.tokens.radius.lg}px`, bgcolor: "background.paper", p: 1.25 })}>

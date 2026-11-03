@@ -302,3 +302,122 @@ describe("events", () => {
     expect(screen.getByText("Stopped. Nothing after the last finished step was kept.")).toBeInTheDocument();
   });
 });
+
+describe("the reader's actions in the fold", () => {
+  const six = () => {
+    const labels = ["First", "Second", "Third", "Fourth", "Fifth", "Sixth"];
+    return [msg("USER", "Go"), ...labels.flatMap((label, i) => finished(`s${i}`, `custom_tool_${i}`, `${label} step`, { q: i }))];
+  };
+
+  it("keeps the fold open at the end of the turn once the reader clicked inside it", async () => {
+    const { rerunAs } = renderTurn(six(), { running: true });
+    fireEvent.click(screen.getByRole("button", { name: "Sixth step" }));
+
+    rerunAs(false);
+    expect(screen.getByRole("button", { name: /Worked/ })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Sixth step")).toBeInTheDocument();
+  });
+
+  it("shows every item once the reader clicked inside the fold, so an opened step does not scroll out", () => {
+    renderTurn(six(), { running: true });
+    expect(screen.queryByText("First step")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Fourth step" }));
+    expect(screen.getByText("First step")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /earlier step/ })).not.toBeInTheDocument();
+  });
+
+  it("moves focus to the first revealed item after earlier steps", () => {
+    renderTurn(six(), { running: true });
+    fireEvent.click(screen.getByRole("button", { name: "2 earlier steps" }));
+
+    expect(screen.getByText("First step").closest('[tabindex="-1"]')).toHaveFocus();
+  });
+
+  it("counts steps, not items: a group counts its steps, thinking and narration none", () => {
+    const messages = [
+      msg("USER", "Go"),
+      ...finished("a", "write_file", "", { file_path: "/templates/t1/sections/summary.hbs", content: "x" }),
+      ...finished("b", "write_file", "", { file_path: "/templates/t1/sections/skills.hbs", content: "y" }),
+      msg("AGENT", "Now the rest.", { metadata: { reasoning: "Next.", reasoning_seconds: 1 } }),
+      ...finished("c", "custom_tool_1", "Third step"),
+      ...finished("d", "custom_tool_2", "Fourth step"),
+      ...finished("e", "custom_tool_3", "Fifth step"),
+    ];
+    renderTurn(messages, { running: true });
+
+    // Hidden: the group of 2 steps, the thinking and the narration.
+    expect(screen.getByRole("button", { name: "2 earlier steps" })).toBeInTheDocument();
+  });
+});
+
+describe("screen reader text", () => {
+  it("announces what Curri does now in a hidden polite status while the turn runs, without the clock", () => {
+    const { rerunAs } = renderTurn([msg("USER", "Go"), msg("TOOL_CALL", "get_job", { metadata: { type: "tool_call", tool_call_id: "a", tool_name: "get_job", user_facing_msg: "Reading the job" } })], { running: true });
+
+    const status = screen.getByRole("status");
+    expect(status).toHaveAttribute("aria-live", "polite");
+    expect(status).toHaveTextContent(/^Reading the job$/);
+
+    rerunAs(false);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("says failed, stopped and turned down in hidden text next to the mark", () => {
+    const failed = [
+      msg("USER", "Go"),
+      msg("TOOL_CALL", "update_summary_section", { metadata: { type: "tool_call", tool_call_id: "a", tool_name: "update_summary_section" } }),
+      msg("TOOL_RESULT", "", { metadata: { type: "tool_result", tool_call_id: "a", tool_name: "update_summary_section", tool_output: "x", status: "error" } }),
+      msg("TOOL_CALL", "write_file", { metadata: { type: "tool_call", tool_call_id: "b", tool_name: "write_file", tool_input: { file_path: "/templates/t1/sections/skills.hbs", content: "x" } } }),
+      msg("TOOL_RESULT", "", { metadata: { type: "tool_result", tool_call_id: "b", tool_name: "write_file", tool_output: "x", status: "rejected" } }),
+      msg("TOOL_CALL", "get_user_profile", { metadata: { type: "tool_call", tool_call_id: "c", tool_name: "get_user_profile" } }),
+    ];
+    renderTurn(failed);
+    fireEvent.click(screen.getByRole("button", { name: /Worked/ }));
+
+    const [failedRow, rejectedRow, stoppedRow] = screen.getAllByTestId("step-row");
+    expect(failedRow).toHaveTextContent("FailedFailed to update Summary");
+    expect(rejectedRow).toHaveTextContent("Turned down");
+    expect(stoppedRow).toHaveTextContent("Stopped");
+    expect(stoppedRow).toHaveTextContent("(stopped)");
+  });
+});
+
+describe("ids", () => {
+  it("gives two turns with the same shape different aria-controls targets", async () => {
+    const turnMessages = (prefix: string) => [
+      msg("USER", "Go"),
+      msg("AGENT", "Hmm.", { metadata: { reasoning: "Thinking it through.", reasoning_seconds: 2 } }),
+      ...finished(`${prefix}a`, "write_file", "", { file_path: "/templates/t1/sections/summary.hbs", content: "x" }),
+      ...finished(`${prefix}b`, "write_file", "", { file_path: "/templates/t1/sections/skills.hbs", content: "y" }),
+      msg("AGENT", "Done."),
+    ];
+    const turns = buildTurns([...turnMessages("p"), ...turnMessages("q")], { lastTurnRunning: false });
+    render(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+        <ThemeProvider theme={createAppTheme()}>
+          {turns.map((turn, i) => (
+            <ChatTurn key={i} turn={turn} plan={null} streamState="idle" animateRow={() => false} />
+          ))}
+        </ThemeProvider>
+      </SWRConfig>
+    );
+    for (const line of screen.getAllByRole("button", { name: /Worked/ })) fireEvent.click(line);
+    for (const group of screen.getAllByRole("button", { name: "Wrote 2 template files" })) fireEvent.click(group);
+    for (const thought of screen.getAllByRole("button", { name: "Thought for 2s" })) fireEvent.click(thought);
+    for (const card of screen.getAllByRole("button", { name: "Show changes" })) fireEvent.click(card);
+
+    const targets = Array.from(document.querySelectorAll("[aria-controls]")).map((el) => el.getAttribute("aria-controls")!);
+    expect(targets.length).toBeGreaterThanOrEqual(8);
+    expect(new Set(targets).size).toBe(targets.length);
+    for (const id of targets) expect(document.querySelectorAll(`[id="${id}"]`)).toHaveLength(1);
+  });
+});
+
+describe("the answer's time", () => {
+  it("shows the time of the answer on hover", () => {
+    renderTurn([msg("USER", "Go"), ...finished("a", "get_job", "Reading the job"), msg("AGENT", "Here it is.", { timestamp: "2026-10-29T10:05:00" })]);
+
+    expect(screen.getByTestId("markdown").closest("[title]")).toHaveAttribute("title", "10:05 AM");
+  });
+});

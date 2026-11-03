@@ -219,6 +219,7 @@ describe("ChatMessages turn layout", () => {
   it("shows a working row for a run with no message in view yet", () => {
     renderMessages({ isAgentProcessing: true });
     expect(screen.getByTestId("typing-row")).toHaveTextContent("Working");
+    expect(screen.getByRole("status")).toHaveTextContent("Working");
   });
 
   it("fades in only the messages that arrive while the chat is open, and none with reduced motion", () => {

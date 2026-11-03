@@ -75,7 +75,7 @@ describe("steps", () => {
     const finishedTurn = turnOf(messages);
     expect(stepsOf(finishedTurn.items).map((s) => [s.label, s.state])).toEqual([
       ["Wrote the experience section", "done"],
-      ["Editing the global styles", "stopped"],
+      ["Editing the global styles (stopped)", "stopped"],
     ]);
     expect(stepsOf(turnOf(messages, { lastTurnRunning: true }).items)[1]).toMatchObject({ label: "Editing the global styles", state: "running" });
   });
@@ -117,6 +117,29 @@ describe("steps", () => {
     ]);
 
     expect(turn.items[0]).toMatchObject({ type: "group", issues: 1, fixed: 1 });
+  });
+});
+
+describe("step wording", () => {
+  const failedTurn = (name: string, input: Record<string, unknown>, callExtra: Record<string, unknown> = {}, output: unknown = "boom") =>
+    stepsOf(turnOf([user("Go"), call("a", name, input, callExtra), result("a", name, output, { status: "error" })]).items)[0];
+
+  it("says Failed to <verb> <object> for a failed step, from the tool name as main did", () => {
+    expect(failedTurn("update_experience_item", {}, { user_facing_msg: "Updating your experience" }).label).toBe("Failed to update Experience");
+    expect(failedTurn("write_file", section("skills")).label).toBe("Failed to write the skills section");
+    expect(failedTurn("get_job", {}).label).toBe("Failed to load Job");
+    expect(failedTurn("something_odd", {}, { user_facing_msg: "Doing it" }).label).toBe("Doing it (failed)");
+  });
+
+  it("takes a failed step's label from the result's user_facing_msg when it has one", () => {
+    expect(failedTurn("update_summary_section", {}, {}, { user_facing_msg: "Could not save the summary", error: "x" }).label).toBe("Could not save the summary");
+  });
+
+  it("marks a stopped step stopped, and leaves rejected and running wording alone", () => {
+    const messages = [user("Go"), call("a", "get_job", {}, { user_facing_msg: "Reading the job" })];
+
+    expect(stepsOf(turnOf(messages).items)[0].label).toBe("Reading the job (stopped)");
+    expect(stepsOf(turnOf(messages, { lastTurnRunning: true }).items)[0].label).toBe("Reading the job");
   });
 });
 
@@ -203,6 +226,36 @@ describe("text, narration and the answer", () => {
   });
 });
 
+describe("the answer next to the plan", () => {
+  it("shows the text before a closing write_todo as the answer, outside the work", () => {
+    const turn = turnOf([user("Go"), ...finished("a", "get_job"), agent("Here is your tailored CV."), ...finished("w", "write_todo")]);
+
+    expect(turn.answer).toBe("Here is your tailored CV.");
+    expect(turn.items.map((item) => item.type)).toEqual(["step"]);
+  });
+
+  it("does the same for a turn with only the text and the plan call, and for a closing skill read", () => {
+    expect(turnOf([user("Go"), agent("Done."), ...finished("w", "write_todo")]).answer).toBe("Done.");
+    const skill = finished("s", "read_file", { file_path: "/skills/cv/SKILL.md" }, { skill: "cv" });
+    expect(turnOf([user("Go"), ...finished("a", "get_job"), agent("Done."), ...skill]).answer).toBe("Done.");
+  });
+
+  it("keeps text that a later text follows as narration, and the time of the answer", () => {
+    const turn = turnOf([user("Go"), agent("Planning."), ...finished("w", "write_todo"), agent("All set.", { timestamp: "2026-10-29T10:05:00Z" }), ...finished("w2", "write_todo")]);
+
+    expect(turn.items).toEqual([expect.objectContaining({ type: "narration", text: "Planning." })]);
+    expect(turn.answer).toBe("All set.");
+    expect(turn.answerAt).toBe("2026-10-29T10:05:00Z");
+  });
+
+  it("keeps text before a plan call narration while the turn runs", () => {
+    const turn = turnOf([user("Go"), agent("Planning."), call("w", "write_todo")], { lastTurnRunning: true });
+
+    expect(turn.liveText).toBeNull();
+    expect(turn.items).toEqual([expect.objectContaining({ type: "narration" })]);
+  });
+});
+
 describe("thinking", () => {
   it("puts a thinking item before the text row that carries the reasoning", () => {
     const turn = turnOf([user("Go"), agent("On it.", { metadata: { reasoning: "They want a CV.", reasoning_seconds: 6 } }), ...finished("a", "get_job"), agent("Done")]);
@@ -232,6 +285,15 @@ describe("thinking", () => {
     expect(running.items[1]).toMatchObject({ live: true, text: "Comparing the job with" });
     expect(running.activity).toBe("Thinking");
     expect(turnOf(messages, { lastTurnRunning: false, liveReasoning: "Comparing" }).items.map((item) => item.type)).toEqual(["step"]);
+  });
+
+  it("stops the live thinking and says Writing once the answer streams", () => {
+    const messages = [user("Go"), ...finished("a", "get_job"), agent("Half of the answ", { id: "streaming-agent-message" })];
+    const running = turnOf(messages, { lastTurnRunning: true, liveReasoning: "Comparing the job with" });
+
+    expect(running.items[1]).toMatchObject({ type: "thinking", live: false });
+    expect(running.activity).toBe("Writing");
+    expect(runActivity(messages, "Comparing the job with")).toBe("Writing");
   });
 });
 

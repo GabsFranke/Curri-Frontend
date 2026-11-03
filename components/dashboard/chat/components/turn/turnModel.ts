@@ -99,6 +99,8 @@ export interface Turn {
   results: ResultCard[];
   /** Curri's last text (a finished turn). */
   answer: string | null;
+  /** The time of the answer's last message, for its hover. */
+  answerAt: string | null;
   /** Text still streaming in, not yet known to be narration or the answer (a running turn). */
   liveText: string | null;
   events: TurnEvent[];
@@ -399,9 +401,40 @@ function areaOf(name: string, input: Record<string, unknown>): Area {
   return "other";
 }
 
+/** The verb a tool name starts with, as "Failed to <verb>" says it. */
+const FAILED_VERBS: Record<string, string> = {
+  list: "fetch", get: "load", add: "add", create: "create", update: "update", delete: "delete", remove: "remove", upsert: "update",
+  set: "set", generate: "generate", finalize: "finalize", analyze: "analyze", search: "search",
+};
+
+const FILE_FAILED: Record<string, string> = {
+  read_file: "Failed to read", write_file: "Failed to write", edit_file: "Failed to edit", ls: "Failed to list", glob: "Failed to list", grep: "Failed to search",
+};
+
+/** "Failed to update Experience": the tool's verb and object in words, as the chat said it before. */
+function failedLabel(name: string, running: string): string {
+  const [verb, ...rest] = name.split("_");
+  while (rest.length > 1 && ["tool", "item"].includes(rest[rest.length - 1])) rest.pop();
+  const base = FAILED_VERBS[verb];
+  if (!base || rest.length === 0 || ["tool", "item"].includes(rest[0])) return `${running} (failed)`;
+  return `Failed to ${base} ${rest.map(capitalize).join(" ")}`;
+}
+
 /** The step's label in its state: its own message, else one made from the file it works on. */
-function labelOf(name: string, input: Record<string, unknown>, own: string | undefined, state: StepState): string {
-  // Past tense once done; a running, stopped or failed step keeps saying what it was doing.
+function labelOf(name: string, input: Record<string, unknown>, own: string | undefined, state: StepState, failedMsg?: string): string {
+  if (state === "failed") {
+    if (failedMsg) return failedMsg;
+    const file = FILE_FAILED[name];
+    if (file) {
+      const path = pathOf(input);
+      const target = path.startsWith("/templates/") ? templateTarget(path) : null;
+      if (target?.startsWith("Preview")) return `Failed to check ${lowerFirst(target)}`;
+      return `${file} ${target ? `the ${lowerFirst(target)}` : path.includes("/sections") ? "the section files" : "the template files"}`;
+    }
+    return failedLabel(name, labelOf(name, input, own, "running"));
+  }
+  if (state === "stopped") return `${labelOf(name, input, own, "running")} (stopped)`;
+  // Past tense once done; a running or rejected step keeps saying what it was doing.
   const running = state !== "done";
   if (own) {
     const clean = own.trim().replace(/\s*(\.\.\.|…)$/, "");
@@ -446,6 +479,30 @@ function combinedState(states: StepState[]): StepState {
 const kindOf = (step: Step): Area => (isRead(step.name) ? "reads" : step.area);
 
 // ---------------------------------------------------------------- turn building
+
+/**
+ * What a call row becomes: the plan's own call and a listing under /skills
+ * show nothing, a skill read joins the skills line, any other call is a step.
+ */
+function callKindOf(call: ChatMessage): "plan" | "listing" | "skill" | "step" {
+  const name = toolNameOf(call);
+  if (PLAN_TOOLS.includes(name)) return "plan";
+  if (str(call.metadata?.skill)) return "skill";
+  // A listing under /skills carries no skill name: it shows nothing.
+  if (FILE_READ.includes(name) && pathOf(inputOf(call)).startsWith("/skills")) return "listing";
+  return "step";
+}
+
+/** Steps in the items, started Curris' own included: what "N earlier steps" counts. */
+export function countSteps(items: WorkItem[]): number {
+  let n = 0;
+  for (const item of items) {
+    if (item.type === "step" || item.type === "preview") n += 1;
+    else if (item.type === "group") n += item.steps.length;
+    else if (item.type === "lane") n += 1 + item.steps;
+  }
+  return n;
+}
 
 interface Row {
   /** The message's place in the turn. */
@@ -545,8 +602,14 @@ function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { 
   const own = rows.filter((row) => !inLane(row));
 
   // The text after Curri's last call is the answer (or still streaming); earlier text is narration.
+  // Calls that show nothing (the plan's, skill reads) do not end the answer once the turn is over:
+  // "Here is your CV" followed by a write_todo that ticks the last todo is still the answer.
+  const textAfter = (index: number) => own.some((row) => row.kind === "text" && row.index > index);
   let lastCall = -1;
-  for (const row of own) if (row.kind === "call") lastCall = row.index;
+  for (const row of own) {
+    if (row.kind !== "call") continue;
+    if (running || callKindOf(row.message) === "step" || textAfter(row.index)) lastCall = row.index;
+  }
   const trailing = own.filter((row) => row.kind === "text" && row.index > lastCall);
   const trailingText = trailing.map((row) => row.text!).join("\n\n");
   const workRows = own.filter((row) => !trailing.includes(row));
@@ -563,12 +626,15 @@ function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { 
     const images = result?.metadata?.images;
     const target = path.startsWith("/templates/") ? templateTarget(path) : null;
     const own = str(call.metadata?.user_facing_msg);
+    // A failed step says what went wrong in the result's own words, when it has them.
+    const output = result?.metadata?.tool_output;
+    const failedMsg = output && typeof output === "object" ? str((output as Record<string, unknown>).user_facing_msg) : undefined;
     if (state === "running") open.push({ name, input, own });
     return {
       id: toolCallId(call),
       name,
       area: areaOf(name, input),
-      label: labelOf(name, input, own, state),
+      label: labelOf(name, input, own, state, failedMsg),
       state,
       target,
       input,
@@ -597,9 +663,10 @@ function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { 
 
       const call = row.message;
       const name = toolNameOf(call);
-      if (PLAN_TOOLS.includes(name)) continue;
-      const skill = str(call.metadata?.skill);
-      if (skill) {
+      const kind = callKindOf(call);
+      if (kind === "plan" || kind === "listing") continue;
+      if (kind === "skill") {
+        const skill = str(call.metadata?.skill)!;
         const label = SKILL_NAMES[skill] ?? capitalize(words(skill));
         if (last?.type === "skills") {
           if (!last.names.includes(label)) last.names.push(label);
@@ -608,8 +675,6 @@ function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { 
         }
         continue;
       }
-      // A listing under /skills carries no skill name: it shows nothing.
-      if (FILE_READ.includes(name) && pathOf(inputOf(call)).startsWith("/skills")) continue;
 
       stats.steps++;
       const result = results.get(toolCallId(call));
@@ -666,15 +731,17 @@ function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { 
   };
 
   const items = buildItems(workRows, running);
+  const lastRow = rows[rows.length - 1];
+  // Reasoning and text of one model call stream together: once the answer streams, the thinking is no longer live.
+  const writing = running && lastRow?.kind === "text" && lastRow.message.id === STREAMING_MESSAGE_ID;
   const livePending = running && liveReasoning.trim() !== "";
-  if (livePending) items.push({ type: "thinking", key: "live-thinking", text: liveReasoning, seconds: null, live: true });
+  if (livePending) items.push({ type: "thinking", key: "live-thinking", text: liveReasoning, seconds: null, live: !writing });
 
   // What Curri does now.
   let activity = "Working";
   if (running) {
-    const lastRow = rows[rows.length - 1];
     const leaves = open.filter((call) => call.name !== "task");
-    if (livePending || lastRow?.kind === "thinking") activity = "Thinking";
+    if ((livePending && !writing) || lastRow?.kind === "thinking") activity = "Thinking";
     else if (lastRow?.kind === "text") activity = "Writing";
     else if (lastRow && str(lastRow.message.metadata?.skill)) activity = "Reading the rules";
     else if (leaves.length === 1) activity = labelOf(leaves[0].name, leaves[0].input, leaves[0].own, "running");
@@ -701,6 +768,7 @@ function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { 
     items,
     results: resultsOf(items, sentContext),
     answer: !running && trailingText.trim() !== "" ? trailingText : null,
+    answerAt: trailing.length > 0 ? trailing[trailing.length - 1].message.timestamp || null : null,
     liveText: running && trailingText.trim() !== "" ? trailingText : null,
     events,
     // A failed write left the plan as it was: it does not move the plan here.

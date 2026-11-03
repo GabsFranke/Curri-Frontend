@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { useCallback, useEffect, useMemo, useRef } from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 
@@ -80,20 +80,35 @@ const ChatMessages: React.FC<ChatMessagesProps> = ({
   useEffect(() => {
     if (ready && isVisible) baselineRef.current = false;
   });
-  const animateRow = (key: string): boolean => {
-    if (!motion) return false;
-    const decisions = decisionsRef.current;
-    if (baselineRef.current) {
-      decisions.set(key, false);
-      return false;
-    }
-    let decision = decisions.get(key);
-    if (decision === undefined) {
-      decision = true;
-      decisions.set(key, decision);
-    }
-    return decision;
-  };
+  const animateRow = useCallback(
+    (key: string): boolean => {
+      if (!motion) return false;
+      const decisions = decisionsRef.current;
+      if (baselineRef.current) {
+        decisions.set(key, false);
+        return false;
+      }
+      let decision = decisions.get(key);
+      if (decision === undefined) {
+        decision = true;
+        decisions.set(key, decision);
+      }
+      return decision;
+    },
+    [motion]
+  );
+  // One stable function per turn, so a turn's props do not change while others stream.
+  const turnAnimators = useMemo(() => {
+    const byIndex = new Map<number, (key: string) => boolean>();
+    return (index: number) => {
+      let animate = byIndex.get(index);
+      if (!animate) {
+        animate = (key: string) => animateRow(`${index}:${key}`);
+        byIndex.set(index, animate);
+      }
+      return animate;
+    };
+  }, [animateRow]);
   // A run with no message in view yet (a chat started elsewhere): the typing row stands alone.
   const typingAlone = isAgentProcessing && turns.length === 0;
 
@@ -132,13 +147,13 @@ const ChatMessages: React.FC<ChatMessagesProps> = ({
             plan={index === anchor ? shownTodos : null}
             notice={isLast ? notice : undefined}
             streamState={streamState}
-            animateRow={(key) => animateRow(`${index}:${key}`)}
+            animateRow={turnAnimators(index)}
           />
         );
       })}
       {typingAlone && (
         <CurriRow avatar animate={animateRow("typing")} data-testid="typing-row">
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1, minHeight: 22 }}>
+          <Box role="status" aria-live="polite" sx={{ display: "flex", alignItems: "center", gap: 1, minHeight: 22 }}>
             <Spinner />
             <Typography variant="caption" sx={{ fontWeight: 500, color: "text.primary" }}>
               {liveReasoning.trim() ? "Thinking" : "Working"}

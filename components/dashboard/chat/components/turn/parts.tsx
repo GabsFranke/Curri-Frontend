@@ -4,7 +4,7 @@
  * The pieces of a turn's work: marks, rows, thinking, skills, narration,
  * steps with their details, groups, previews and started Curris.
  */
-import React, { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
+import React, { createContext, useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import ButtonBase from "@mui/material/ButtonBase";
@@ -13,6 +13,7 @@ import IconButton from "@mui/material/IconButton";
 import Modal from "@mui/material/Modal";
 import Typography from "@mui/material/Typography";
 import { alpha, keyframes, useTheme, type Theme } from "@mui/material/styles";
+import { visuallyHidden } from "@mui/utils";
 import CloseIcon from "@mui/icons-material/Close";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import LightbulbOutlinedIcon from "@mui/icons-material/LightbulbOutlined";
@@ -73,12 +74,28 @@ function WarnMark({ size = 13 }: { size?: number }) {
   );
 }
 
-/** Running spins, done checks, failed and rejected are amber, stopped is a dashed ring. */
+/** What a screen reader hears for the states the mark alone shows. */
+const STATE_TEXT: Partial<Record<StepState, string>> = { failed: "Failed", rejected: "Turned down", stopped: "Stopped" };
+
+/** Running spins, done checks, failed and rejected are amber, stopped is a dashed ring. Failed, rejected and stopped also say so in hidden text. */
 export function StateMark({ state, size = 13 }: { state: StepState; size?: number }) {
   if (state === "running") return <Spinner size={size} />;
   if (state === "done") return <Check size={size} />;
-  if (state === "failed" || state === "rejected") return <WarnMark size={size} />;
-  return <Box component="span" aria-hidden="true" sx={{ flex: "none", width: size, height: size, borderRadius: "50%", border: "1.5px dashed", borderColor: "text.secondary" }} />;
+  const hidden = <Box component="span" sx={visuallyHidden}>{STATE_TEXT[state]}</Box>;
+  if (state === "failed" || state === "rejected") {
+    return (
+      <>
+        <WarnMark size={size} />
+        {hidden}
+      </>
+    );
+  }
+  return (
+    <>
+      <Box component="span" aria-hidden="true" sx={{ flex: "none", width: size, height: size, borderRadius: "50%", border: "1.5px dashed", borderColor: "text.secondary" }} />
+      {hidden}
+    </>
+  );
 }
 
 export function Chevron({ open }: { open: boolean }) {
@@ -299,7 +316,7 @@ function StepDetails({ step }: { step: Step }) {
 
 function StepRow({ step }: { step: Step }) {
   const [open, setOpen] = useState(false);
-  const id = `step-${step.id}`;
+  const id = `step-${useId()}`;
   const expandable = Object.keys(step.input).length > 0 || !!step.output;
   const bad = step.state === "rejected" || step.state === "failed";
   return (
@@ -316,7 +333,7 @@ function StepRow({ step }: { step: Step }) {
 
 function GroupRow({ item }: { item: Extract<WorkItem, { type: "group" }> }) {
   const [open, setOpen] = useState(false);
-  const id = `group-${item.key}`;
+  const id = `group-${useId()}`;
   const fixed = item.fixed === item.issues;
   const note =
     item.issues > 0 ? (
@@ -409,7 +426,7 @@ function LiveThinkingText({ text }: { text: string }) {
 
 function ThinkingRow({ item }: { item: Extract<WorkItem, { type: "thinking" }> }) {
   const [open, setOpen] = useState(false);
-  const id = `thinking-${item.key}`;
+  const id = `thinking-${useId()}`;
   if (item.live) {
     return (
       <Box data-testid="thinking-row" data-live="true">
@@ -546,7 +563,7 @@ function LaneView({ item }: { item: Extract<WorkItem, { type: "lane" }> }) {
   const { ordinals } = useContext(TurnContext);
   const [open, setOpen] = useState(false);
   const [brief, setBrief] = useState(false);
-  const id = `lane-${item.key}`;
+  const id = `lane-${useId()}`;
   return (
     <Box data-testid="lane" sx={(theme) => ({ border: 1, borderColor: "divider", borderRadius: `${theme.tokens.radius.md}px`, bgcolor: "background.paper", minWidth: 0 })}>
       <ButtonBase
@@ -618,9 +635,9 @@ function ItemView({ item }: { item: WorkItem }) {
 }
 
 /** Every kind of work item in order, each fading in as it arrives. */
-export function ItemList({ items }: { items: WorkItem[] }) {
+export function ItemList({ items, listRef }: { items: WorkItem[]; listRef?: React.Ref<HTMLDivElement> }) {
   return (
-    <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 0.5, minWidth: 0 }}>
+    <Box ref={listRef} sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 0.5, minWidth: 0 }}>
       {items.map((item) => (
         <Appear key={item.key} id={`item-${item.key}`}>
           <ItemView item={item} />
