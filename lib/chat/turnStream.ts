@@ -220,7 +220,10 @@ function applyAgentRow(elements: TurnElement[], row: ChatMessage, at: number): T
     if (next.some((e) => e.key === elementKey)) next = mapElements(next, (e) => (e.key === elementKey ? { ...e, row } : e));
     else next = [...next, { ...newElement(elementKey, callId, "text", agentOfRow(row), "done", rowTime(row, at)), text: content, row }];
   }
-  return applyReasoning(next, row, callId, at);
+  const filled = applyReasoning(next, row, callId, at);
+  // A reply of reasoning only has no text element: its thinking keeps the row, which carries the call's time and cost.
+  if (hasText || content !== "") return filled;
+  return mapElements(filled, (e) => (e.callId === callId && e.kind === "thinking" ? { ...e, row } : e));
 }
 
 function applyToolCallRow(elements: TurnElement[], row: ChatMessage, at: number): TurnElement[] {
