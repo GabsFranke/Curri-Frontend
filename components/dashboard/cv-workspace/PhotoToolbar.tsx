@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -9,6 +9,9 @@ import PhotoCameraOutlinedIcon from "@mui/icons-material/PhotoCameraOutlined";
 import { alpha } from "@mui/material/styles";
 import { usePhotoPicker } from "@/hooks/usePhotoPicker";
 import { keepFocus, pillButtonSx, pillSx } from "./toolbarPill";
+
+/** Space kept between the pill and the canvas's right edge, in px. */
+const EDGE_GAP = 8;
 
 export interface PhotoToolbarProps {
   /** Where the photo starts, in px from the canvas's top left. */
@@ -43,6 +46,15 @@ export default function PhotoToolbar({ top, left, hasPhoto, onUpload, onRemove, 
       onClose();
     }
   };
+  // A photo near the right edge: the pill stays on one row and moves left to fit.
+  const [overflow, setOverflow] = useState(0);
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const canvas = root?.offsetParent;
+    if (!root || !canvas) return;
+    setOverflow(Math.max(0, left + root.offsetWidth + EDGE_GAP - canvas.clientWidth));
+  }, [left, hasPhoto, working]);
+
   const { input, open } = usePhotoPicker((file) => void finish("Uploading photo...", () => onUpload(file)));
 
   // Escape and a click outside close it; neither does while the photo is on its way.
@@ -62,7 +74,7 @@ export default function PhotoToolbar({ top, left, hasPhoto, onUpload, onRemove, 
   }, [onClose]);
 
   return (
-    <Box ref={rootRef} role="toolbar" aria-label="Photo" aria-busy={working !== null} sx={(theme) => pillSx(theme, top, left)}>
+    <Box ref={rootRef} role="toolbar" aria-label="Photo" aria-busy={working !== null} sx={(theme) => ({ ...pillSx(theme, top, left - overflow), width: "max-content", flexWrap: "nowrap" })}>
       {input}
       <Button
         size="small"
