@@ -4,10 +4,4 @@ export { IframeRenderer } from "./IframeRenderer";
 
 // Utilities
 export { StyleGenerator } from "./StyleGenerator";
-export {
-  TemplateRenderer,
-  type PreviewContent,
-  type RenderResult,
-  type TemplateData,
-  DEFAULT_PLACEHOLDER_DATA,
-} from "./TemplateRenderer";
+export type { PreviewContent } from "./LivePreview";

@@ -5,11 +5,7 @@ import { Box, Typography, Skeleton, Alert } from "@mui/material";
 import { Error as ErrorIcon } from "@mui/icons-material";
 import { StyleVariables, Template } from "@/types/style.types";
 import { IframeRenderer } from "./IframeRenderer";
-import {
-  TemplateRenderer,
-  PreviewContent,
-  DEFAULT_PLACEHOLDER_DATA,
-} from "./TemplateRenderer";
+import type { PreviewContent } from "./LivePreview";
 import { useTemplatePreviewStore, useTemplatePreviewStoreInstance } from "@/store/templatePreview/TemplatePreviewProvider";
 import { selectZoom } from "@/store/templatePreview/selectors";
 import { useComposedTemplate } from "@/hooks/useComposedTemplate";
@@ -23,7 +19,6 @@ export interface TemplatePreviewContainerProps {
   onStyleChange?: (styles: Partial<StyleVariables>) => void;
   isLoading?: boolean;
   error?: Error | null;
-  placeholderData?: Record<string, unknown>;
   additionalCSS?: string;
 }
 
@@ -37,7 +32,6 @@ export const TemplatePreviewContainer: React.FC<
   onStyleChange,
   isLoading = false,
   error = null,
-  placeholderData,
   additionalCSS = "",
 }) => {
   // Local state for rendering
@@ -62,30 +56,15 @@ export const TemplatePreviewContainer: React.FC<
     error: compositionError,
   } = useComposedTemplate(templateId);
 
-  // Extract template data from composed template
-  const templateData = useMemo(() => {
-    if (!composedTemplate) {
-      return {
-        htmlTemplate: "",
-        baseCSS: "",
-        previewData: {},
-      };
-    }
-    return TemplateRenderer.extractTemplateDataFromComposed(
-      composedTemplate,
-      placeholderData || DEFAULT_PLACEHOLDER_DATA
-    );
-  }, [composedTemplate, placeholderData]);
-
-  // The server renders. No data means its own sample CV. A template edit
-  // changes the composed HTML and renders again; a style change does not.
+  // The server renders, with its own sample CV. A template edit changes the
+  // composed HTML and renders again; a style change does not.
   const {
     html: renderedHtml,
     error: serverError,
     isRendering,
   } = useRenderedHtml(
     composedTemplate ? templateId : null,
-    placeholderData ?? null,
+    null,
     composedTemplate?.html ?? ""
   );
   const renderError = serverError ?? iframeError;
@@ -182,7 +161,7 @@ export const TemplatePreviewContainer: React.FC<
       renderedHtml={renderedHtml}
       styles={styles}
       styleRevision={styleRevision}
-      baseCSS={templateData.baseCSS}
+      baseCSS={composedTemplate?.css ?? ""}
       additionalCSS={additionalCSS}
       zoomLevel={zoomLevel}
       currentPage={1}

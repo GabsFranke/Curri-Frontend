@@ -7,7 +7,7 @@
  */
 
 import { StyleVariables } from "@/types/style.types";
-import { PreviewContent } from "@/components/dashboard/preview/TemplateRenderer";
+import { PreviewContent } from "@/components/dashboard/preview/LivePreview";
 import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 
 /** The page's scale: 1 is A4 at its real size, from MIN_ZOOM to MAX_ZOOM. */

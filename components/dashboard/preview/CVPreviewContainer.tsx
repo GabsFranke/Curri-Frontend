@@ -5,10 +5,7 @@ import { Box, Typography, Skeleton, Alert } from "@mui/material";
 import { Error as ErrorIcon } from "@mui/icons-material";
 import { StyleVariables, Template } from "@/types/style.types";
 import { IframeRenderer } from "@/components/dashboard/preview/IframeRenderer";
-import {
-  TemplateRenderer,
-  PreviewContent,
-} from "@/components/dashboard/preview/TemplateRenderer";
+import type { PreviewContent } from "@/components/dashboard/preview/LivePreview";
 import {
   useCVPreviewStore,
   useCVPreviewStoreInstance,
@@ -23,7 +20,6 @@ export interface CVPreviewContainerProps {
   content: PreviewContent | null;
   styles: StyleVariables;
   styleRevision?: number;
-  contentRevision?: number;
   onContentChange?: (content: Partial<PreviewContent>) => void;
   onStyleChange?: (styles: Partial<StyleVariables>) => void;
   isLoading?: boolean;
@@ -95,19 +91,16 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
     error: compositionError,
   } = useComposedTemplate(templateId);
 
-  // Extract template data from composed template
-  const templateData = useMemo(() => {
-    if (!composedTemplate || !content) {
-      return {
-        htmlTemplate: "",
-        baseCSS: "",
-        previewData: {},
-      };
-    }
-    return TemplateRenderer.extractTemplateDataFromCV(
-      content as CvWithTemplate,
-      composedTemplate
-    );
+  // The CV's data as the server renders it
+  const previewData = useMemo(() => {
+    if (!composedTemplate || !content) return {};
+    const cv = content as CvWithTemplate;
+    return {
+      ...(cv.preview_content || {}),
+      section_metadata: cv.section_metadata,
+      section_visibility: cv.section_visibility,
+      section_order: cv.section_order,
+    };
   }, [composedTemplate, content]);
 
   // Detect template changes to update the key for iframe remount
@@ -142,7 +135,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
     isRendering,
   } = useRenderedHtml(
     composedTemplate ? templateId : null,
-    templateData.previewData,
+    previewData,
     `${composedTemplate?.html ?? ""}|${contentSignature}`
   );
   const renderError = serverError ?? iframeError;
@@ -265,7 +258,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
       renderedHtml={renderedHtml}
       styles={styles}
       styleRevision={styleRevision}
-      baseCSS={templateData.baseCSS}
+      baseCSS={composedTemplate?.css ?? ""}
       additionalCSS={additionalCSS}
       zoomLevel={zoomLevel}
       currentPage={currentPage}

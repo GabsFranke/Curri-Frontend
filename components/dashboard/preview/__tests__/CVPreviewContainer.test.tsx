@@ -52,7 +52,7 @@ const cv = (extra: Record<string, unknown> = {}) =>
   }) as never;
 
 const tree = (props: Partial<React.ComponentProps<typeof CVPreviewContainer>> = {}) => (
-  <CVPreviewContainer content={cv()} styles={STYLES} contentRevision={0} styleRevision={0} {...props} />
+  <CVPreviewContainer content={cv()} styles={STYLES} styleRevision={0} {...props} />
 );
 
 const flush = (ms = 0) =>
@@ -74,7 +74,7 @@ describe("CVPreviewContainer", () => {
   });
 
   it("renders once on mount with the CV data, for a CV with no revision yet", async () => {
-    render(tree({ contentRevision: undefined, styleRevision: undefined }));
+    render(tree({ styleRevision: undefined }));
     await flush();
 
     expect(mockRender).toHaveBeenCalledTimes(1);
@@ -112,7 +112,6 @@ describe("CVPreviewContainer", () => {
           section_visibility: { summary: false, skills: true },
           section_order: ["skills", "summary"],
         }),
-        contentRevision: 1,
       })
     );
     await flush(100);
@@ -148,7 +147,7 @@ describe("CVPreviewContainer", () => {
     expect(frameProps.renderedHtml).toBe("<p>summary,skills</p>");
 
     mockRender.mockImplementation(() => new Promise(() => undefined));
-    rerender(tree({ contentRevision: 1 }));
+    rerender(tree({ content: cv({ section_order: ["skills", "summary"] }) }));
     await flush(100);
 
     expect(frameProps.renderedHtml).toBe("<p>summary,skills</p>");

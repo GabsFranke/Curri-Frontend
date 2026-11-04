@@ -781,7 +781,6 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
                 content={content}
                 styles={styles}
                 styleRevision={styleRevision}
-                contentRevision={contentRevision}
                 previewType="cv"
                 isLoading={isLoading}
                 error={error}

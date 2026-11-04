@@ -23,17 +23,6 @@ jest.mock("../IframeRenderer", () => ({
   },
 }));
 
-jest.mock("../TemplateRenderer", () => ({
-  DEFAULT_PLACEHOLDER_DATA: {},
-  TemplateRenderer: {
-    extractTemplateDataFromComposed: (c: { html: string }) => ({
-      htmlTemplate: c.html,
-      baseCSS: "",
-      previewData: {},
-    }),
-  },
-}));
-
 jest.mock("@/lib/api/templates", () => ({
   renderTemplate: (...args: unknown[]) => mockRender(...args),
 }));
@@ -80,21 +69,13 @@ describe("TemplatePreviewContainer", () => {
     jest.useRealTimers();
   });
 
-  it("shows the page the server renders, with its sample CV when no data is given", async () => {
+  it("shows the page the server renders, with its sample CV (no data sent)", async () => {
     render(tree());
     await flush();
 
     expect(mockRender).toHaveBeenCalledTimes(1);
     expect(mockRender).toHaveBeenCalledWith("tpl-1", undefined);
     expect(frameProps.renderedHtml).toBe("<p>first</p>");
-  });
-
-  it("sends the placeholder data when it is given", async () => {
-    const placeholderData = { name: "Maya" };
-    render(tree({ placeholderData }));
-    await flush();
-
-    expect(mockRender).toHaveBeenCalledWith("tpl-1", placeholderData);
   });
 
   it("stays ready when the template is edited, and shows the new page", async () => {

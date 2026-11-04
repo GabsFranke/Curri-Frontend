@@ -26,8 +26,6 @@ export interface LivePreviewProps {
   previewType: "cv" | "template";
   /** Style revision for reactivity tracking */
   styleRevision?: number;
-  /** Content revision for reactivity tracking */
-  contentRevision?: number;
   /** Callback when content changes through inline editing */
   onContentChange?: (content: Partial<PreviewContent>) => void;
   /** Callback when styles change */
@@ -36,8 +34,6 @@ export interface LivePreviewProps {
   isLoading?: boolean;
   /** Error state */
   error?: Error | null;
-  /** Custom placeholder data for template previews */
-  placeholderData?: Record<string, unknown>;
   /** Additional CSS to inject */
   additionalCSS?: string;
   /** CV Data for actions, passed down to containers */
@@ -70,7 +66,6 @@ export const LivePreview: React.FC<LivePreviewProps> = (props) => {
   const {
     previewType,
     styleRevision,
-    contentRevision,
     onElementHover,
     onElementLeave,
     onElementDoubleClick,
@@ -89,7 +84,6 @@ export const LivePreview: React.FC<LivePreviewProps> = (props) => {
         <CVPreviewContainer
           {...rest}
           styleRevision={styleRevision}
-          contentRevision={contentRevision}
           onElementHover={onElementHover}
           onElementLeave={onElementLeave}
           onElementDoubleClick={onElementDoubleClick}
