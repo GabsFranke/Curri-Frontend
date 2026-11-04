@@ -93,18 +93,61 @@ describe("IframeRenderer", () => {
     const frame = screen.getByTitle("CV Preview") as HTMLIFrameElement;
     const toFrame = jest.spyOn(frame.contentWindow!, "postMessage").mockImplementation(() => undefined);
 
+    // The sandboxed frame has an opaque origin ("null"): the source identifies it, not the origin.
     act(() => {
-      window.dispatchEvent(new MessageEvent("message", { data: { type: "READY", payload: { timestamp: 1 } }, origin: window.origin }));
+      window.dispatchEvent(
+        new MessageEvent("message", { data: { type: "READY", payload: { timestamp: 1 } }, origin: "null", source: frame.contentWindow })
+      );
     });
     const iframeId = toFrame.mock.calls.find(([message]) => (message as { type: string }).type === "INIT")![0].payload
       .iframeId;
     act(() => {
       window.dispatchEvent(
-        new MessageEvent("message", { data: { type: "FIT_ZOOM", payload: { zoom: 0.72 }, iframeId }, origin: window.origin })
+        new MessageEvent("message", {
+          data: { type: "FIT_ZOOM", payload: { zoom: 0.72 }, iframeId },
+          origin: "null",
+          source: frame.contentWindow,
+        })
       );
     });
 
     expect(onIframeReady).toHaveBeenCalled();
     expect(onFitZoom).toHaveBeenCalledWith(0.72);
+    // The frame's origin is opaque, so the only target that reaches it is "*".
+    expect(toFrame.mock.calls.every(([, target]) => (target as unknown) === "*")).toBe(true);
+  });
+
+  it("ignores messages from any other source, whatever their origin", () => {
+    const onFitZoom = jest.fn();
+    const onIframeReady = jest.fn();
+    renderFrame({ onFitZoom, onIframeReady, isIframeReady: false });
+    const frame = screen.getByTitle("CV Preview") as HTMLIFrameElement;
+    const toFrame = jest.spyOn(frame.contentWindow!, "postMessage").mockImplementation(() => undefined);
+    const other = document.createElement("iframe");
+    document.body.appendChild(other);
+
+    const fromOther = (data: unknown, source: MessageEventSource | null, origin: string) =>
+      act(() => {
+        window.dispatchEvent(new MessageEvent("message", { data, origin, source }));
+      });
+    const ready = { type: "READY", payload: { timestamp: 1 } };
+    fromOther(ready, other.contentWindow, window.origin);
+    fromOther(ready, window, window.origin);
+    fromOther(ready, null, window.origin);
+    expect(onIframeReady).not.toHaveBeenCalled();
+    expect(toFrame).not.toHaveBeenCalled();
+
+    // Accepted once from the frame, the same id from another source still does nothing.
+    fromOther(ready, frame.contentWindow, "null");
+    const iframeId = toFrame.mock.calls.find(([message]) => (message as { type: string }).type === "INIT")![0].payload
+      .iframeId;
+    fromOther({ type: "FIT_ZOOM", payload: { zoom: 0.5 }, iframeId }, other.contentWindow, window.origin);
+    expect(onFitZoom).not.toHaveBeenCalled();
+    other.remove();
+  });
+
+  it("sandboxes the frame to scripts only, so the page has no access to the app's origin", () => {
+    renderFrame();
+    expect(screen.getByTitle("CV Preview").getAttribute("sandbox")).toBe("allow-scripts");
   });
 });

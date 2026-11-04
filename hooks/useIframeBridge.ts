@@ -209,7 +209,8 @@ export const useIframeBridge = (
       }
 
       try {
-        iframeRef.current.contentWindow.postMessage(message, window.origin);
+        // The sandboxed frame has an opaque origin, so no other target matches.
+        iframeRef.current.contentWindow.postMessage(message, "*");
         return true;
       } catch (_error) {
         return false;
@@ -220,7 +221,13 @@ export const useIframeBridge = (
 
   const handleMessage = useCallback(
     (event: MessageEvent<IframeMessage>) => {
-      if (event.origin !== window.origin) return;
+      // The frame's origin is opaque ("null"), so the source is what identifies it.
+      if (
+        !iframeRef.current?.contentWindow ||
+        event.source !== iframeRef.current.contentWindow
+      ) {
+        return;
+      }
 
       // Allow READY messages without iframeId check (they don't have one yet)
       if (event.data.type === "READY") {
@@ -334,6 +341,7 @@ export const useIframeBridge = (
       }
     },
     [
+      iframeRef,
       onContentChange,
       onStyleChange,
       onPageCount,

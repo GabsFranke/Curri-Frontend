@@ -27,7 +27,7 @@ function sendMessage(type, payload) {
   }
   window.parent.postMessage(
     { type: type, payload: payload, iframeId: iframeId },
-    window.origin
+    "*"
   );
 }
 
@@ -573,7 +573,7 @@ function handleResize() {
 
 // Handle style updates and content updates from parent
 window.addEventListener("message", function (event) {
-  if (event.origin !== window.origin || event.source !== window.parent) return;
+  if (event.source !== window.parent) return;
 
   const { type, payload } = event.data || {};
 
@@ -1681,7 +1681,7 @@ document.addEventListener("DOMContentLoaded", function () {
   if (window.parent && window.parent !== window) {
     window.parent.postMessage(
       { type: "READY", payload: { timestamp: Date.now() } },
-      window.origin
+      "*"
     );
   }
 

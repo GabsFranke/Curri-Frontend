@@ -313,7 +313,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
           opacity: iframeVisible ? 1 : 0,
           transition: `opacity ${theme.tokens.motion.base}ms ${theme.tokens.motion.easing}`,
         }}
-        sandbox="allow-same-origin allow-scripts"
+        sandbox="allow-scripts"
         onLoad={() => {
           if (onIframeReset) {
             onIframeReset();

@@ -403,7 +403,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       const frame = canvasRef.current?.querySelector("iframe");
-      if (event.origin !== window.origin || !frame || event.source !== frame.contentWindow) return;
+      if (!frame || event.source !== frame.contentWindow) return;
       const { type, payload } = event.data ?? {};
       if (type === "READY") {
         syncIframe();
