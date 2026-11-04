@@ -661,6 +661,8 @@ describe("a reply with no text and no tool call", () => {
     ["block_end", { key: `${callId}:0` }],
   ];
   const thoughts = (turn: Turn) => itemsOf(turn).flatMap((item) => (item.type === "thinking" ? [item.text] : []));
+  /** The backend sends credits_used as a string. */
+  const credits = (value: string) => value as unknown as number;
 
   it("leaves the turn's work and its thinking in the Fold when the turn ends", () => {
     const stream = streamOf(
@@ -700,5 +702,62 @@ describe("a reply with no text and no tool call", () => {
     expect(layoutOf(turn)).toEqual(["stretch"]);
     expect(thoughts(turn)).toEqual(["Let me read the styles", "A long think that ends in no reply"]);
     expect(stepsOf(itemsOf(turn))).toHaveLength(1);
+  });
+
+  it("keeps the time and cost of a reply of reasoning only after a reload", () => {
+    const row = agent("", {
+      elapsed_time: 40.23,
+      credits_used: credits("7.0812"),
+      metadata: { reasoning: "The full thought", reasoning_seconds: 39, call_id: "c2", key: "c2:text" },
+    });
+
+    const turn = turnOf([user("Continue"), row]);
+    const stretch = turn.blocks.find((block) => block.type === "stretch");
+
+    expect(stretch).toMatchObject({ seconds: 40.23, cost: 7.0812 });
+  });
+
+  it("keeps the time and cost of a reply of reasoning only while streaming", () => {
+    const row = agent("", {
+      elapsed_time: 40.23,
+      credits_used: credits("7.0812"),
+      metadata: { reasoning: "The full thought", reasoning_seconds: 39, call_id: "c2", key: "c2:text" },
+    });
+    const stream = streamOf(...thinking("c2", "The full"), ["message", row], ["end", { status: "COMPLETE" }]);
+
+    const turn = turnOf([user("Continue"), row], { lastTurnRunning: false, stream });
+    const stretch = turn.blocks.find((block) => block.type === "stretch");
+
+    expect(stretch).toMatchObject({ seconds: 40.23, cost: 7.0812 });
+  });
+
+  it("counts the cumulative time and cost of empty replies after a tool call", () => {
+    const rows = [
+      user("Continue"),
+      msg("TOOL_CALL", "read_file", {
+        elapsed_time: 56,
+        credits_used: credits("27.41"),
+        metadata: { type: "tool_call", tool_call_id: "r1", tool_name: "read_file", tool_input: read, call_id: "c1" },
+      }),
+      result("r1", "read_file"),
+      agent("", { elapsed_time: 95.6, credits_used: credits("34.89"), metadata: { reasoning: "First thought", call_id: "c2", key: "c2:text" } }),
+      agent("", { elapsed_time: 133.22, credits_used: credits("41.97"), metadata: { reasoning: "Second thought", call_id: "c3", key: "c3:text" } }),
+    ];
+
+    const turn = turnOf(rows);
+    const stretches = turn.blocks.filter((block) => block.type === "stretch");
+
+    expect(stretches).toHaveLength(1);
+    expect(stretches[0]).toMatchObject({ seconds: 133.22, cost: 41.97 });
+  });
+
+  it("adds no thinking item for an empty row with no reasoning", () => {
+    const row = agent("", { elapsed_time: 5, credits_used: credits("1.5"), metadata: { call_id: "c2", key: "c2:text" } });
+    const stream = streamOf(["message", row], ["end", { status: "COMPLETE" }]);
+
+    expect(() => turnOf([user("Continue"), row])).not.toThrow();
+    expect(() => turnOf([user("Continue"), row], { lastTurnRunning: false, stream })).not.toThrow();
+    expect(thoughts(turnOf([user("Continue"), row]))).toEqual([]);
+    expect(thoughts(turnOf([user("Continue"), row], { lastTurnRunning: false, stream }))).toEqual([]);
   });
 });
