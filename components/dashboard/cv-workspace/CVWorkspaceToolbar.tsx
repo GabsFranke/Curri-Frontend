@@ -29,6 +29,7 @@ import { MAX_ZOOM, MIN_ZOOM } from "@/store/cvPreview/types";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
 import { selectCanRedo, selectCanUndo } from "@/store/documentEditingStore/selectors";
 import { isPhotoRequired } from "@/hooks/useCvActions";
+import { usePhotoStore } from "@/store/photoStore";
 import PhotoRequiredConfirm from "./PhotoRequiredConfirm";
 
 /**
@@ -148,14 +149,29 @@ export default function CVWorkspaceToolbar({
   // A photo template without a photo: the server refuses to finalize and the confirm asks for it.
   const [askingPhoto, setAskingPhoto] = useState(false);
   const finalizeRef = useRef<HTMLButtonElement>(null);
-  const finalizeOrAsk = () => {
+  // A photo change on its way (here or elsewhere on the page): the PDF would print the old photo.
+  const photoChanging = usePhotoStore((state) => state.photoChanging);
+  const photoRevision = usePhotoStore((state) => state.photoRevision);
+  const templateId = cvData.template_id;
+  // The confirm says this template needs a photo: it closes when the photo changes (the page's own pill) or the template does.
+  // Its own upload moves the revision too, which is fine: it finalizes from the upload's result, not from being open.
+  useEffect(() => {
+    setAskingPhoto(false);
+  }, [photoRevision, templateId]);
+  const finalizeOrAsk = () =>
     finalize().catch((error) => {
       if (isPhotoRequired(error)) setAskingPhoto(true);
     });
-  };
+  // The second finalize runs with the button off, so the focus the confirm gave back is lost: it returns when that settles.
+  const [refocusFinalize, setRefocusFinalize] = useState(false);
+  useEffect(() => {
+    if (!refocusFinalize) return;
+    setRefocusFinalize(false);
+    if (!askingPhoto) finalizeRef.current?.focus();
+  }, [refocusFinalize, askingPhoto]);
   const finalizeWithPhoto = () => {
     setAskingPhoto(false);
-    finalizeOrAsk();
+    void finalizeOrAsk().finally(() => setRefocusFinalize(true));
   };
 
   const isFinalized = cvData.status === CvStatus.FINALIZED;
@@ -356,7 +372,7 @@ export default function CVWorkspaceToolbar({
           size="small"
           variant="contained"
           onClick={() => (isFinalized ? run(download) : finalizeOrAsk())}
-          disabled={isFinalizing || isBusy || askingPhoto}
+          disabled={isFinalizing || isBusy || askingPhoto || photoChanging}
           startIcon={
             isFinalizing ? (
               <CircularProgress size={14} color="inherit" />

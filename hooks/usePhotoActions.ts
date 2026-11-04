@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { useSWRConfig } from "swr";
 import { ApiError } from "@/lib/api/client";
 import { USER_PHOTO_KEY, deleteUserPhoto, uploadUserPhoto } from "@/lib/api/users";
@@ -20,7 +20,7 @@ export interface PhotoActions {
   upload: (file: File) => Promise<string | null>;
   /** Removes the photo. Resolves with null once it is gone, else with why not. */
   remove: () => Promise<string | null>;
-  /** A request is in flight. */
+  /** The change is on its way: the request, then the CV and the photo are read again. */
   busy: boolean;
   /** Why the last action failed (the server's message when it gave one); null after a success. */
   error: string | null;
@@ -35,27 +35,31 @@ export function usePhotoActions(): PhotoActions {
   const { mutate } = useSWRConfig();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const busyRef = useRef(false);
 
   const run = useCallback(
     async (action: () => Promise<unknown>, failed: string) => {
-      if (busyRef.current) return BUSY;
-      busyRef.current = true;
+      // The flag is shared: a second change anywhere (the profile, the page's pill, the export confirm) waits.
+      const photo = usePhotoStore.getState();
+      if (photo.photoChanging) return BUSY;
+      photo.setPhotoChanging(true);
       setBusy(true);
       setError(null);
       try {
-        await action();
-      } catch (caught) {
-        const message = caught instanceof ApiError && caught.statusCode === 429 ? TOO_MANY : (serverMessage(caught) ?? failed);
-        setError(message);
-        return message;
+        try {
+          await action();
+        } catch (caught) {
+          const message = caught instanceof ApiError && caught.statusCode === 429 ? TOO_MANY : (serverMessage(caught) ?? failed);
+          setError(message);
+          return message;
+        }
+        usePhotoStore.getState().bumpPhotoRevision();
+        await Promise.all([mutate(USER_PHOTO_KEY), mutate(isCvListKey)]);
+        return null;
       } finally {
-        busyRef.current = false;
+        // Only now: until the CV and the photo are read again, the buttons stay off and Finalize waits.
+        usePhotoStore.getState().setPhotoChanging(false);
         setBusy(false);
       }
-      usePhotoStore.getState().bumpPhotoRevision();
-      await Promise.all([mutate(USER_PHOTO_KEY), mutate(isCvListKey)]);
-      return null;
     },
     [mutate]
   );

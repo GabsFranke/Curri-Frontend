@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import PhotoCameraOutlinedIcon from "@mui/icons-material/PhotoCameraOutlined";
-import { alpha } from "@mui/material/styles";
+import { alpha, type Theme } from "@mui/material/styles";
 import { usePhotoPicker } from "@/hooks/usePhotoPicker";
-import { keepFocus, pillButtonSx, pillSx } from "./toolbarPill";
+import { keepFocus, pillButtonSx, pillDangerButtonSx, pillQuestionSx, pillSx } from "./toolbarPill";
 
 /** Space kept between the pill and the canvas's right edge, in px. */
 const EDGE_GAP = 8;
@@ -23,20 +23,59 @@ export interface PhotoToolbarProps {
   onUpload: (file: File) => Promise<void>;
   onRemove: () => Promise<void>;
   onClose: () => void;
+  /** The page scrolled the photo out of view: the pill stays mounted (it keeps its state and listeners) but hidden. */
+  offscreen?: boolean;
+  /** Moves on with every click on the photo: the focus goes back to the pill's first button, so Escape works. */
+  focusRequest?: number;
 }
 
 /**
  * The ink pill over the photo spot of the CV page, like the line toolbar:
  * Add photo, or Replace photo and Remove. Add and Replace open the system
- * file picker at once. It closes on Escape, on a click outside it and when
- * the action is done; while the photo is on its way it shows the progress.
+ * file picker at once; Remove asks first, inline, like the line toolbar's
+ * Delete entry. It closes on Escape, on a click outside it and when the action
+ * is done; while the photo is on its way it shows the progress.
  */
-export default function PhotoToolbar({ top, left, hasPhoto, onUpload, onRemove, onClose }: PhotoToolbarProps) {
+export default function PhotoToolbar({
+  top,
+  left,
+  hasPhoto,
+  onUpload,
+  onRemove,
+  onClose,
+  offscreen = false,
+  focusRequest = 0,
+}: PhotoToolbarProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [working, setWorking] = useState<string | null>(null);
   const workingRef = useRef(false);
+  const [confirming, setConfirming] = useState(false);
+  const confirmingRef = useRef(false);
+  const questionId = useId();
+  // Where the focus goes on a click on the photo: the first button, or Keep while it asks.
+  const entryRef = useRef<HTMLButtonElement>(null);
+  const removeRef = useRef<HTMLButtonElement>(null);
+  const wasConfirming = useRef(false);
+
+  const ask = (asking: boolean) => {
+    confirmingRef.current = asking;
+    setConfirming(asking);
+  };
+
+  // The question opens on Keep; Keep or Escape puts the focus back on Remove.
+  useEffect(() => {
+    if (confirming) entryRef.current?.focus();
+    else if (wasConfirming.current) removeRef.current?.focus();
+    wasConfirming.current = confirming;
+  }, [confirming]);
+
+  // A click on the photo while the pill is open focuses it again (it opens focused, too).
+  useEffect(() => {
+    entryRef.current?.focus();
+  }, [focusRequest]);
 
   const finish = async (label: string, action: () => Promise<void>) => {
+    ask(false);
     workingRef.current = true;
     setWorking(label);
     try {
@@ -53,14 +92,16 @@ export default function PhotoToolbar({ top, left, hasPhoto, onUpload, onRemove, 
     const canvas = root?.offsetParent;
     if (!root || !canvas) return;
     setOverflow(Math.max(0, left + root.offsetWidth + EDGE_GAP - canvas.clientWidth));
-  }, [left, hasPhoto, working]);
+  }, [left, hasPhoto, working, confirming]);
 
   const { input, open } = usePhotoPicker((file) => void finish("Uploading photo...", () => onUpload(file)));
 
   // Escape and a click outside close it; neither does while the photo is on its way.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !workingRef.current) onClose();
+      if (event.key !== "Escape" || workingRef.current) return;
+      if (confirmingRef.current) ask(false);
+      else onClose();
     };
     const onPointerDown = (event: PointerEvent) => {
       if (!workingRef.current && !rootRef.current?.contains(event.target as Node)) onClose();
@@ -73,35 +114,80 @@ export default function PhotoToolbar({ top, left, hasPhoto, onUpload, onRemove, 
     };
   }, [onClose]);
 
+  const disabledSx = (theme: Theme) => ({ ...pillButtonSx(theme), "&.Mui-disabled": { color: alpha(theme.palette.common.white, 0.48) } });
+
   return (
-    <Box ref={rootRef} role="toolbar" aria-label="Photo" aria-busy={working !== null} sx={(theme) => ({ ...pillSx(theme, top, left - overflow), width: "max-content", flexWrap: "nowrap" })}>
+    <Box
+      ref={rootRef}
+      role="toolbar"
+      aria-label="Photo"
+      aria-busy={working !== null}
+      sx={(theme) => ({
+        ...pillSx(theme, top, left - overflow),
+        width: "max-content",
+        flexWrap: "nowrap",
+        visibility: offscreen ? "hidden" : "visible",
+      })}
+    >
       {input}
-      <Button
-        size="small"
-        variant="text"
-        color="inherit"
-        autoFocus
-        disabled={working !== null}
-        startIcon={<PhotoCameraOutlinedIcon fontSize="inherit" />}
-        onMouseDown={keepFocus}
-        onClick={open}
-        sx={(theme) => ({ ...pillButtonSx(theme), "&.Mui-disabled": { color: alpha(theme.palette.common.white, 0.48) } })}
-      >
-        {hasPhoto ? "Replace photo" : "Add photo"}
-      </Button>
-      {hasPhoto && (
-        <Button
-          size="small"
-          variant="text"
-          color="inherit"
-          disabled={working !== null}
-          startIcon={<DeleteOutlineIcon fontSize="inherit" />}
-          onMouseDown={keepFocus}
-          onClick={() => void finish("Removing photo...", onRemove)}
-          sx={(theme) => ({ ...pillButtonSx(theme), "&.Mui-disabled": { color: alpha(theme.palette.common.white, 0.48) } })}
-        >
-          Remove
-        </Button>
+      {confirming ? (
+        <Box role="group" aria-labelledby={questionId} sx={{ display: "flex", alignItems: "center", gap: 0.25 }}>
+          <Box component="span" id={questionId} sx={pillQuestionSx}>
+            Remove your photo?
+          </Box>
+          <Button
+            size="small"
+            variant="text"
+            color="inherit"
+            onMouseDown={keepFocus}
+            onClick={() => void finish("Removing photo...", onRemove)}
+            sx={pillDangerButtonSx}
+          >
+            Remove
+          </Button>
+          <Button
+            ref={entryRef}
+            size="small"
+            variant="text"
+            color="inherit"
+            onMouseDown={keepFocus}
+            onClick={() => ask(false)}
+            sx={pillButtonSx}
+          >
+            Keep
+          </Button>
+        </Box>
+      ) : (
+        <>
+          <Button
+            ref={entryRef}
+            size="small"
+            variant="text"
+            color="inherit"
+            disabled={working !== null}
+            startIcon={<PhotoCameraOutlinedIcon fontSize="inherit" />}
+            onMouseDown={keepFocus}
+            onClick={open}
+            sx={disabledSx}
+          >
+            {hasPhoto ? "Replace photo" : "Add photo"}
+          </Button>
+          {hasPhoto && (
+            <Button
+              ref={removeRef}
+              size="small"
+              variant="text"
+              color="inherit"
+              disabled={working !== null}
+              startIcon={<DeleteOutlineIcon fontSize="inherit" />}
+              onMouseDown={keepFocus}
+              onClick={() => ask(true)}
+              sx={disabledSx}
+            >
+              Remove
+            </Button>
+          )}
+        </>
       )}
       {working && (
         <Box

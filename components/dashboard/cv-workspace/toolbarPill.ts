@@ -19,6 +19,16 @@ export const pillButtonSx = (theme: Theme) => ({
   "&.Mui-focusVisible": { outline: `2px solid ${theme.palette.common.white}`, outlineOffset: -2 },
 });
 
+/** The question of a two-step confirm in the pill ("Delete this entry?"), muted white. */
+export const pillQuestionSx = (theme: Theme) => ({
+  px: 1,
+  color: alpha(theme.palette.common.white, 0.72),
+  typography: "caption",
+});
+
+/** The destructive button of that confirm: the pill button in the error tint. */
+export const pillDangerButtonSx = (theme: Theme) => ({ ...pillButtonSx(theme), color: "error.light" });
+
 /** Opens over the element when there is room for it, under it otherwise. */
 const opensAbove = (theme: Theme, top: number) => top > parseFloat(theme.spacing(6));
 

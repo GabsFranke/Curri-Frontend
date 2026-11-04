@@ -18,6 +18,7 @@ import { useCvData } from "@/hooks/useCvData";
 import { swrFetcher } from "@/lib/swrFetchers";
 import { useCvActions } from "@/hooks/useCvActions";
 import { usePhotoActions } from "@/hooks/usePhotoActions";
+import { usePhotoStore } from "@/store/photoStore";
 import { useEditingData } from "@/hooks/useEditingData";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { isRunAlive, runOutcome } from "@/hooks/useCurriRunStatus";
@@ -127,6 +128,10 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   const [line, setLine] = useState<EditedLine | null>(null);
   // The line toolbar and the photo toolbar are never open together.
   const [photo, setPhoto] = useState<PhotoSpot | null>(null);
+  // Counts the clicks on the photo: each one moves the focus back to the open pill.
+  const [photoClicks, setPhotoClicks] = useState(0);
+  // The CV is being finalized: the PDF is made from the photo as it is now, so the photo waits.
+  const finalizingRef = useRef(false);
   const pendingActionRef = useRef<{ action: LineAction; elementId: string; instruction?: string } | null>(null);
   // The CV content as the selected line last saw it (its click, new bullet or save):
   // the toolbar stays until the CV changes otherwise.
@@ -431,8 +436,9 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
         sendSuggestions(pageSuggestions, !curriWritesHere);
         sendWriting(writing, pageKeywords);
       } else if (type === "PAGE_CLICK") {
-        // A click anywhere on the page closes the photo toolbar (a click on the photo reopens it).
-        setPhoto(null);
+        // A click anywhere on the page closes the photo toolbar (a click on the photo reopens it),
+        // except while a photo change is on its way: the toolbar shows that progress.
+        if (!usePhotoStore.getState().photoChanging) setPhoto(null);
       } else if (type === "EDIT_TAB") {
         canvasRef.current?.querySelector<HTMLElement>(`${LINE_TOOLBAR} button`)?.focus();
       } else if (type === "SUGGESTION_ACTION" && typeof payload?.path === "string") {
@@ -629,7 +635,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
 
   const handleElementClick = useCallback(
     (payload: ElementHoverPayload) => {
-      setPhoto(null);
+      if (!usePhotoStore.getState().photoChanging) setPhoto(null);
       const canvas = canvasRef.current;
       const iframe = canvas?.querySelector("iframe");
       const store = useDocumentEditingStore.getState();
@@ -655,6 +661,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   );
 
   const handlePhotoClick = useCallback((payload: PhotoClickPayload) => {
+    if (finalizingRef.current) return;
     const canvas = canvasRef.current;
     const iframe = canvas?.querySelector("iframe");
     if (!canvas || !iframe) return;
@@ -667,6 +674,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
       height: payload.bounds.height,
       hasPhoto: payload.hasPhoto,
     });
+    setPhotoClicks((count) => count + 1);
   }, []);
 
   const handleEditSave = useCallback(
@@ -742,8 +750,13 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
     () => ({
       onFinalize: async () => {
         // A photo template without a photo is asked for in the toolbar's confirm, not in a snackbar.
-        await finalizeCv(cvIdRef.current, { photoPrompt: true });
-        await syncServerFields();
+        finalizingRef.current = true;
+        try {
+          await finalizeCv(cvIdRef.current, { photoPrompt: true });
+          await syncServerFields();
+        } finally {
+          finalizingRef.current = false;
+        }
       },
       onDownload: async () => downloadCv(cvIdRef.current),
       onDuplicate: async () => duplicateCv(cvIdRef.current),
@@ -849,7 +862,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
                 onEditSave={handleEditSave}
                 onEditCancel={handleEditCancel}
               />
-              {photo && !photo.offscreen && (
+              {photo && (
                 <PhotoToolbar
                   top={photo.top}
                   left={photo.left}
@@ -857,6 +870,8 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
                   onUpload={handlePhotoUpload}
                   onRemove={handlePhotoRemove}
                   onClose={closePhotoToolbar}
+                  offscreen={photo.offscreen}
+                  focusRequest={photoClicks}
                 />
               )}
               {line && !line.offscreen && (

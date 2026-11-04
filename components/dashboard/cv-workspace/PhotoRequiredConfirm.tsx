@@ -1,6 +1,6 @@
 "use client";
 
-import type { RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import InlineConfirm from "@/components/ui/InlineConfirm";
@@ -24,40 +24,54 @@ export interface PhotoRequiredConfirmProps {
  */
 export default function PhotoRequiredConfirm({ returnFocusRef, onClose, onUploaded }: PhotoRequiredConfirmProps) {
   const { upload, busy, error } = usePhotoActions();
+  const addRef = useRef<HTMLButtonElement>(null);
+  // Set by Not now or Escape only (not by unmounting): a dismissed confirm must not export when the upload ends.
+  const dismissedRef = useRef(false);
   const { input, open } = usePhotoPicker((file) => {
     void upload(file).then((failure) => {
-      if (failure === null) onUploaded();
+      if (failure === null && !dismissedRef.current) onUploaded();
     });
   });
+  const dismiss = () => {
+    dismissedRef.current = true;
+    onClose();
+  };
+
+  // Add photo is off during an upload, which drops the focus: a failure puts it back, so Escape works again.
+  useEffect(() => {
+    if (!busy && error) addRef.current?.focus();
+  }, [busy, error]);
 
   return (
-    <InlineConfirm
-      label="Photo needed"
-      onClose={onClose}
-      returnFocusRef={returnFocusRef}
-      actions={
-        <>
-          <Button size="small" variant="contained" onClick={open} disabled={busy}>
-            Add photo
-          </Button>
-          <Button size="small" variant="text" color="inherit" onClick={onClose} disabled={busy}>
-            Not now
-          </Button>
-        </>
-      }
-    >
+    <>
       {input}
-      <Typography variant="body2">This template has a photo spot, so it needs your photo before it can export.</Typography>
-      {busy && (
-        <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          Uploading photo...
-        </Typography>
-      )}
-      {error && (
-        <Typography variant="body2" sx={{ color: "error.text" }}>
-          {error}
-        </Typography>
-      )}
-    </InlineConfirm>
+      <InlineConfirm
+        label="Photo needed"
+        onClose={dismiss}
+        returnFocusRef={returnFocusRef}
+        actions={
+          <>
+            <Button ref={addRef} size="small" variant="contained" onClick={open} disabled={busy}>
+              Add photo
+            </Button>
+            <Button size="small" variant="text" color="inherit" onClick={dismiss} disabled={busy}>
+              Not now
+            </Button>
+          </>
+        }
+      >
+        <Typography variant="body2">This template has a photo spot, so it needs your photo before it can export.</Typography>
+        {busy && (
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
+            Uploading photo...
+          </Typography>
+        )}
+        {error && (
+          <Typography variant="body2" sx={{ color: "error.text" }}>
+            {error}
+          </Typography>
+        )}
+      </InlineConfirm>
+    </>
   );
 }

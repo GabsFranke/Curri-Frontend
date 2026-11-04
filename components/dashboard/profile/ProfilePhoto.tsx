@@ -1,10 +1,11 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useRef, useState } from "react";
 import useSWR from "swr";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
+import InlineConfirm from "@/components/ui/InlineConfirm";
 import { USER_PHOTO_KEY, getUserPhoto } from "@/lib/api/users";
 import { usePhotoActions } from "@/hooks/usePhotoActions";
 import { usePhotoPicker } from "@/hooks/usePhotoPicker";
@@ -13,6 +14,7 @@ import { usePhotoPicker } from "@/hooks/usePhotoPicker";
  * The user's photo, on the profile: the portrait CV templates with a photo
  * spot show, with Add photo, or Replace and Remove. Its location and camera
  * details are removed on upload by the server. A refused photo says why here.
+ * Remove asks first: it also sends the CVs that show the photo back to draft.
  */
 export default function ProfilePhoto() {
   const titleId = useId();
@@ -20,6 +22,8 @@ export default function ProfilePhoto() {
   const photo = data?.photo ?? null;
   const { upload, remove, busy, error } = usePhotoActions();
   const { input, open } = usePhotoPicker((file) => void upload(file));
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
+  const removeButtonRef = useRef<HTMLButtonElement>(null);
 
   return (
     <Box
@@ -83,7 +87,14 @@ export default function ProfilePhoto() {
               <Button size="small" variant="outlined" onClick={open} disabled={busy}>
                 Replace
               </Button>
-              <Button size="small" variant="text" color="inherit" onClick={() => void remove()} disabled={busy}>
+              <Button
+                ref={removeButtonRef}
+                size="small"
+                variant="text"
+                color="inherit"
+                onClick={() => setConfirmingRemove(true)}
+                disabled={busy}
+              >
                 Remove
               </Button>
             </>
@@ -93,6 +104,36 @@ export default function ProfilePhoto() {
             </Button>
           )}
         </Box>
+        {photo && confirmingRemove && (
+          <InlineConfirm
+            label="Remove your photo?"
+            tone="error"
+            onClose={() => setConfirmingRemove(false)}
+            returnFocusRef={removeButtonRef}
+            actions={
+              <>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  color="error"
+                  onClick={() => {
+                    setConfirmingRemove(false);
+                    void remove();
+                  }}
+                >
+                  Remove
+                </Button>
+                <Button size="small" variant="text" color="inherit" onClick={() => setConfirmingRemove(false)}>
+                  Keep
+                </Button>
+              </>
+            }
+          >
+            <Typography variant="body2">
+              Remove your photo? CVs that show it go back to draft, and their PDFs are deleted.
+            </Typography>
+          </InlineConfirm>
+        )}
       </Box>
     </Box>
   );

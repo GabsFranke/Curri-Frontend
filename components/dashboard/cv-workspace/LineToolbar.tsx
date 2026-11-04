@@ -23,7 +23,7 @@ import DeleteSweepOutlinedIcon from "@mui/icons-material/DeleteSweepOutlined";
 import CheckIcon from "@mui/icons-material/Check";
 import KeyboardReturnIcon from "@mui/icons-material/KeyboardReturn";
 import { REWRITE_INSTRUCTION_MAX_LENGTH } from "@/lib/api/cv";
-import { keepFocus, pillButtonSx, pillSx } from "./toolbarPill";
+import { keepFocus, pillButtonSx, pillDangerButtonSx, pillQuestionSx, pillSx } from "./toolbarPill";
 
 export type LineAction = "rewrite" | "chat" | "bullet" | "delete" | "deleteEntry" | "done";
 
@@ -173,7 +173,7 @@ export default function LineToolbar({
           <Box
             component="span"
             id={questionId}
-            sx={(theme) => ({ px: 1, color: alpha(theme.palette.common.white, 0.72), typography: "caption" })}
+            sx={pillQuestionSx}
           >
             Delete this entry?
           </Box>
@@ -183,7 +183,7 @@ export default function LineToolbar({
             color="inherit"
             onMouseDown={keepFocus}
             onClick={() => onAction("deleteEntry")}
-            sx={(theme) => ({ ...pillButtonSx(theme), color: "error.light" })}
+            sx={pillDangerButtonSx}
           >
             Delete
           </Button>

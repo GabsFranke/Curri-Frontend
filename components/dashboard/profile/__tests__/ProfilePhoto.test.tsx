@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { SWRConfig } from "swr";
 import { createAppTheme } from "@/styles/theme";
@@ -31,7 +31,7 @@ const fileInput = (container: HTMLElement) => container.querySelector<HTMLInputE
 
 beforeEach(() => {
   jest.clearAllMocks();
-  usePhotoStore.setState({ photoRevision: 0 });
+  usePhotoStore.setState({ photoRevision: 0, photoChanging: false });
 });
 
 describe("ProfilePhoto", () => {
@@ -113,15 +113,39 @@ describe("ProfilePhoto", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not upload the photo. Try again.");
   });
 
-  it("removes the photo", async () => {
+  it("asks before it removes the photo, then removes it", async () => {
     (getUserPhoto as jest.Mock).mockResolvedValueOnce({ photo: PHOTO }).mockResolvedValue({ photo: null });
     (deleteUserPhoto as jest.Mock).mockResolvedValue(undefined);
     renderPanel();
 
     fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
 
+    const confirm = screen.getByRole("group", { name: "Remove your photo?" });
+    expect(within(confirm).getByText("Remove your photo? CVs that show it go back to draft, and their PDFs are deleted.")).toBeInTheDocument();
+    expect(deleteUserPhoto).not.toHaveBeenCalled();
+
+    fireEvent.click(within(confirm).getByRole("button", { name: "Remove" }));
+
     expect(await screen.findByRole("button", { name: "Add photo" })).toBeInTheDocument();
     await waitFor(() => expect(deleteUserPhoto).toHaveBeenCalledTimes(1));
     expect(usePhotoStore.getState().photoRevision).toBe(1);
+  });
+
+  it("keeps the photo on Keep and on Escape, with the focus back on Remove", async () => {
+    (getUserPhoto as jest.Mock).mockResolvedValue({ photo: PHOTO });
+    renderPanel();
+    const open = await screen.findByRole("button", { name: "Remove" });
+
+    fireEvent.click(open);
+    fireEvent.click(within(screen.getByRole("group", { name: "Remove your photo?" })).getByRole("button", { name: "Keep" }));
+
+    expect(screen.queryByRole("group", { name: "Remove your photo?" })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Remove" })).toHaveFocus());
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+
+    expect(screen.queryByRole("group", { name: "Remove your photo?" })).not.toBeInTheDocument();
+    expect(deleteUserPhoto).not.toHaveBeenCalled();
   });
 });

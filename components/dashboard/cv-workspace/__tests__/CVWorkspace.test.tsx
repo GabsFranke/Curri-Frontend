@@ -1266,9 +1266,11 @@ describe("CVWorkspace photo", () => {
   const photoClick = (hasPhoto: boolean) =>
     act(() => previewProps.onPhotoClick?.({ hasPhoto, bounds: { x: 30, y: 120, width: 72, height: 90 } }));
   const photoToolbar = () => screen.queryByRole("toolbar", { name: "Photo" });
+  // Also finds the pill while it is hidden (its accessible role is gone, the element stays).
+  const mountedPhotoToolbar = () => screen.queryByLabelText("Photo", { selector: '[role="toolbar"]' });
 
   beforeEach(() => {
-    usePhotoStore.setState({ photoRevision: 0 });
+    usePhotoStore.setState({ photoRevision: 0, photoChanging: false });
     mockDeleteUserPhoto.mockResolvedValue(undefined);
   });
 
@@ -1322,14 +1324,80 @@ describe("CVWorkspace photo", () => {
 
       photoClick(true);
       scrollTo(30);
-      expect(photoToolbar()).toBeInTheDocument();
+      expect(photoToolbar()).toBeVisible();
       scrollTo(400);
+      // Hidden, not unmounted: it keeps its listeners and its progress.
       expect(photoToolbar()).not.toBeInTheDocument();
+      expect(mountedPhotoToolbar()).not.toBeVisible();
       scrollTo(0);
-      expect(photoToolbar()).toBeInTheDocument();
+      expect(photoToolbar()).toBeVisible();
     } finally {
       height.mockRestore();
     }
+  });
+
+  it("closes on a click elsewhere while the pill is hidden offscreen", () => {
+    const height = jest.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(800);
+    try {
+      renderWorkspace();
+      const view = (screen.getByTitle("CV Preview") as HTMLIFrameElement).contentWindow!;
+      photoClick(true);
+      act(() => {
+        window.dispatchEvent(new MessageEvent("message", { data: { type: "PAGE_SCROLL", payload: { dx: 0, dy: 400 } }, source: view }));
+      });
+      expect(mountedPhotoToolbar()).not.toBeVisible();
+
+      fireEvent.pointerDown(document.body);
+
+      expect(mountedPhotoToolbar()).not.toBeInTheDocument();
+    } finally {
+      height.mockRestore();
+    }
+  });
+
+  it("stays open through a click on the page or on a line while a photo change is on its way", () => {
+    renderWorkspace();
+    spyOnPage();
+    photoClick(true);
+
+    act(() => usePhotoStore.getState().setPhotoChanging(true));
+    fromPage({ type: "PAGE_CLICK", payload: {} });
+    expect(photoToolbar()).toBeInTheDocument();
+    clickLine("summary");
+    expect(photoToolbar()).toBeInTheDocument();
+
+    act(() => usePhotoStore.getState().setPhotoChanging(false));
+    fromPage({ type: "PAGE_CLICK", payload: {} });
+    expect(photoToolbar()).not.toBeInTheDocument();
+  });
+
+  it("moves the focus back to the pill's first button on a repeat click on the photo", () => {
+    renderWorkspace();
+    photoClick(true);
+    const first = within(photoToolbar()!).getByRole("button", { name: "Replace photo" });
+    expect(first).toHaveFocus();
+    first.blur();
+
+    photoClick(true);
+
+    expect(first).toHaveFocus();
+  });
+
+  it("ignores a click on the photo while the CV is finalizing", async () => {
+    let done: () => void = () => undefined;
+    mockFinalizeCv.mockImplementationOnce(() => new Promise<void>((resolve) => (done = resolve)));
+    renderWorkspace();
+    spyOnPage();
+    await act(async () => {
+      fireEvent.click(within(canvasToolbar()).getByRole("button", { name: "Finalize and PDF" }));
+    });
+
+    photoClick(true);
+    expect(photoToolbar()).not.toBeInTheDocument();
+
+    await act(async () => done());
+    photoClick(true);
+    expect(photoToolbar()).toBeInTheDocument();
   });
 
   it("removes the photo, renders the page again and reads the CV again, so Finalize and PDF is back after a draft", async () => {
@@ -1337,8 +1405,10 @@ describe("CVWorkspace photo", () => {
     photoClick(true);
     mockMutateCvData.mockClear();
 
+    fireEvent.click(within(photoToolbar()!).getByRole("button", { name: "Remove" }));
+    expect(mockDeleteUserPhoto).not.toHaveBeenCalled();
     await act(async () => {
-      fireEvent.click(within(photoToolbar()!).getByRole("button", { name: "Remove" }));
+      fireEvent.click(within(within(photoToolbar()!).getByRole("group", { name: "Remove your photo?" })).getByRole("button", { name: "Remove" }));
     });
 
     expect(mockDeleteUserPhoto).toHaveBeenCalledTimes(1);

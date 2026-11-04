@@ -11,6 +11,7 @@ import type { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.typ
 import { ApiError } from "@/lib/api/client";
 import { uploadUserPhoto } from "@/lib/api/users";
 import { useUiStore } from "@/store/uiStore";
+import { usePhotoStore } from "@/store/photoStore";
 
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock("@/lib/api/users", () => ({
@@ -32,21 +33,25 @@ const photoRequired = () =>
     message: { message: "This template needs your photo to export.", code: "PHOTO_REQUIRED" },
   });
 
-const renderToolbar = () =>
-  render(
-    <ThemeProvider theme={createAppTheme()}>
-      <CVWorkspaceToolbar
-        cvData={{ id: "cv-1", cv_name: "Frontend CV", status: "DRAFT" } as unknown as CvWithTemplate}
-        onEditModeCancel={jest.fn()}
-        saveStatus="saved"
-        onRetrySave={jest.fn()}
-        onReload={jest.fn()}
-        onReset={jest.fn()}
-        pendingChanges={0}
-        onAcceptAll={jest.fn()}
-      />
-    </ThemeProvider>
-  );
+const toolbar = (templateId = "template-a") => (
+  <ThemeProvider theme={createAppTheme()}>
+    <CVWorkspaceToolbar
+      cvData={{ id: "cv-1", cv_name: "Frontend CV", status: "DRAFT", template_id: templateId } as unknown as CvWithTemplate}
+      onEditModeCancel={jest.fn()}
+      saveStatus="saved"
+      onRetrySave={jest.fn()}
+      onReload={jest.fn()}
+      onReset={jest.fn()}
+      pendingChanges={0}
+      onAcceptAll={jest.fn()}
+    />
+  </ThemeProvider>
+);
+
+const renderToolbar = () => {
+  const view = render(toolbar());
+  return { ...view, changeTemplate: (id: string) => view.rerender(toolbar(id)) };
+};
 
 const finalizeButton = () => screen.getByRole("button", { name: "Finalize and PDF" });
 const confirm = () => screen.queryByRole("group", { name: "Photo needed" });
@@ -54,10 +59,12 @@ const pick = (container: HTMLElement, file: File) => {
   const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
   fireEvent.change(input, { target: { files: [file] } });
 };
+const addPhoto = () => screen.getByRole("button", { name: "Add photo" });
 const jpeg = (size = 1024) => new File([new Uint8Array(size)], "me.jpg", { type: "image/jpeg" });
 
 beforeEach(() => {
   jest.clearAllMocks();
+  usePhotoStore.setState({ photoRevision: 0, photoChanging: false });
   useUiStore.setState({ snackbar: { isOpen: false, message: "", severity: "info", id: 0 } });
 });
 
@@ -144,16 +151,107 @@ describe("Finalize and PDF without a photo", () => {
     await waitFor(() => expect(finalizeButton()).toHaveFocus());
   });
 
-  it("closes with Escape", async () => {
+  it("takes the focus on Add photo when it opens, and Escape from there closes it", async () => {
     mockFinalize.mockRejectedValueOnce(photoRequired());
     renderToolbar();
     fireEvent.click(finalizeButton());
+    await screen.findByRole("group", { name: "Photo needed" });
+
+    expect(addPhoto()).toHaveFocus();
+    act(() => {
+      fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    });
+
+    expect(confirm()).not.toBeInTheDocument();
+    await waitFor(() => expect(finalizeButton()).toHaveFocus());
+  });
+
+  it("puts the focus back on Add photo after a refused upload, so Escape works again", async () => {
+    mockFinalize.mockRejectedValueOnce(photoRequired());
+    (uploadUserPhoto as jest.Mock).mockRejectedValue(new ApiError("The photo must be a JPEG, PNG or WebP image", 400, { message: "The photo must be a JPEG, PNG or WebP image" }));
+    const { container } = renderToolbar();
+    fireEvent.click(finalizeButton());
+    await screen.findByRole("group", { name: "Photo needed" });
+    (document.activeElement as HTMLElement).blur();
+
+    pick(container, jpeg());
+
+    await screen.findByText("The photo must be a JPEG, PNG or WebP image");
+    await waitFor(() => expect(addPhoto()).toHaveFocus());
+    act(() => {
+      fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    });
+    expect(confirm()).not.toBeInTheDocument();
+  });
+
+  it("keeps Finalize off while a photo change is on its way", () => {
+    renderToolbar();
+    expect(finalizeButton()).toBeEnabled();
+
+    act(() => usePhotoStore.getState().setPhotoChanging(true));
+    expect(finalizeButton()).toBeDisabled();
+
+    act(() => usePhotoStore.getState().setPhotoChanging(false));
+    expect(finalizeButton()).toBeEnabled();
+  });
+
+  it("does not export when it was dismissed while the upload was running", async () => {
+    mockFinalize.mockRejectedValueOnce(photoRequired());
+    let stored: (value: unknown) => void = () => undefined;
+    (uploadUserPhoto as jest.Mock).mockReturnValue(new Promise((resolve) => (stored = resolve)));
+    const { container } = renderToolbar();
+    fireEvent.click(finalizeButton());
     const group = await screen.findByRole("group", { name: "Photo needed" });
+    pick(container, jpeg());
+    expect(addPhoto()).toBeDisabled();
 
     act(() => {
       fireEvent.keyDown(group, { key: "Escape" });
     });
+    expect(confirm()).not.toBeInTheDocument();
+    await act(async () => stored({ photo_storage_key: "k" }));
+
+    await waitFor(() => expect(usePhotoStore.getState().photoChanging).toBe(false));
+    expect(uploadUserPhoto).toHaveBeenCalledTimes(1);
+    expect(mockFinalize).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes when the photo changes elsewhere, because it no longer says what is true", async () => {
+    mockFinalize.mockRejectedValueOnce(photoRequired());
+    renderToolbar();
+    fireEvent.click(finalizeButton());
+    await screen.findByRole("group", { name: "Photo needed" });
+
+    act(() => usePhotoStore.getState().bumpPhotoRevision());
 
     expect(confirm()).not.toBeInTheDocument();
+    expect(mockFinalize).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes when the CV moves to another template", async () => {
+    mockFinalize.mockRejectedValueOnce(photoRequired());
+    const { changeTemplate } = renderToolbar();
+    fireEvent.click(finalizeButton());
+    await screen.findByRole("group", { name: "Photo needed" });
+
+    changeTemplate("template-b");
+
+    expect(confirm()).not.toBeInTheDocument();
+    expect(finalizeButton()).toBeEnabled();
+  });
+
+  it("goes on to export after its own upload moved the revision and closed it, and refocuses Finalize", async () => {
+    mockFinalize.mockRejectedValueOnce(photoRequired()).mockResolvedValueOnce(undefined);
+    (uploadUserPhoto as jest.Mock).mockResolvedValue({ photo_storage_key: "k" });
+    const { container } = renderToolbar();
+    fireEvent.click(finalizeButton());
+    await screen.findByRole("group", { name: "Photo needed" });
+
+    pick(container, jpeg());
+
+    await waitFor(() => expect(mockFinalize).toHaveBeenCalledTimes(2));
+    expect(usePhotoStore.getState().photoRevision).toBe(1);
+    expect(confirm()).not.toBeInTheDocument();
+    await waitFor(() => expect(finalizeButton()).toHaveFocus());
   });
 });
