@@ -1,4 +1,5 @@
 import React from "react";
+import { renderToString } from "react-dom/server";
 import { act, render, screen } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
@@ -149,5 +150,56 @@ describe("IframeRenderer", () => {
   it("sandboxes the frame to scripts only, so the page has no access to the app's origin", () => {
     renderFrame();
     expect(screen.getByTitle("CV Preview").getAttribute("sandbox")).toBe("allow-scripts");
+  });
+
+  describe("the frame's content security policy", () => {
+    const srcDoc = () => (screen.getByTitle("CV Preview") as HTMLIFrameElement).srcdoc;
+
+    it("comes first in the head, before the controller script, naming the controller by exact URL", () => {
+      renderFrame();
+      const html = srcDoc();
+      const controller = `${window.location.origin}/iframe-controller.js`;
+
+      const meta = html.indexOf('<meta http-equiv="Content-Security-Policy"');
+      expect(meta).toBeGreaterThan(html.indexOf("<head>"));
+      expect(meta).toBeLessThan(html.indexOf("<title>"));
+      expect(meta).toBeLessThan(html.indexOf("<script"));
+      expect(html).toContain(`<script src="${controller}" defer></script>`);
+      expect(html).toContain(`script-src ${controller};`);
+    });
+
+    it("allows no inline or eval script and no way to send data out", () => {
+      renderFrame();
+      const policy = /content="([^"]*)"/.exec(srcDoc())![1];
+      const directive = (name: string) => policy.split("; ").find((part) => part.startsWith(`${name} `));
+
+      expect(directive("script-src")).not.toContain("unsafe");
+      expect(directive("default-src")).toBe("default-src 'none'");
+      expect(directive("img-src")).toBe("img-src data:");
+      expect(directive("connect-src")).toBe("connect-src 'none'");
+      expect(directive("form-action")).toBe("form-action 'none'");
+      expect(directive("base-uri")).toBe("base-uri 'none'");
+    });
+
+    it("is not rendered on the server, where the app's origin is unknown, so a frame never lacks it", () => {
+      const html = renderToString(
+        <ThemeProvider theme={createAppTheme()}>
+          <IframeRenderer
+            renderedHtml=""
+            styles={STYLES}
+            baseCSS=""
+            additionalCSS=""
+            zoomLevel={0.8}
+            currentPage={1}
+            showPageBreaks
+            enableInlineEdit
+            isTemplate={false}
+            isIframeReady={false}
+            onIframeReady={jest.fn()}
+          />
+        </ThemeProvider>
+      );
+      expect(html).not.toContain("<iframe");
+    });
   });
 });

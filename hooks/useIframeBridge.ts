@@ -458,13 +458,29 @@ export const useIframeBridge = (
     [sendMessage]
   );
 
-  const generateIframeHTML = useCallback((): string => {
+  /**
+   * The frame's document. `origin` is the app's own: inside the sandbox's opaque
+   * origin 'self' matches nothing, so the controller is named by its full URL.
+   * Scripts: that file only. Images: data: only, so nothing can send the CV out.
+   */
+  const generateIframeHTML = useCallback((origin: string): string => {
+    const csp = [
+      "default-src 'none'",
+      `script-src ${origin}/iframe-controller.js`,
+      "style-src 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src https://fonts.gstatic.com data:",
+      "img-src data:",
+      "connect-src 'none'",
+      "base-uri 'none'",
+      "form-action 'none'",
+    ].join("; ");
     return `
       <!DOCTYPE html>
       <html>
         <head>
+          <meta http-equiv="Content-Security-Policy" content="${csp}">
           <title>CV Preview</title>
-          <script src="/iframe-controller.js" defer></script>
+          <script src="${origin}/iframe-controller.js" defer></script>
         </head>
         <body>
           <div class="a4-page">

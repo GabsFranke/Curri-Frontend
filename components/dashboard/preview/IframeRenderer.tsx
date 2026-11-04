@@ -6,6 +6,7 @@ import React, {
   useMemo,
   useCallback,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { Box, useTheme } from "@mui/material";
 import { StyleVariables } from "@/types/style.types";
@@ -82,6 +83,8 @@ interface IframeRendererProps {
   onEditSave?: (elementId: string, content: string, unchanged?: boolean) => void;
   onEditCancel?: (elementId: string) => void;
 }
+
+const subscribeToNothing = () => () => {};
 
 export const IframeRenderer: React.FC<IframeRendererProps> = ({
   renderedHtml,
@@ -283,9 +286,17 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
   }, [enableInlineEdit, isIframeReady, sendInlineEditToggle]);
 
   // Create stable iframe content WITHOUT renderedHtml or baseCSS dependency
+  // The frame's CSP names the app's origin, which only the browser knows. On the
+  // server it is null and no frame is rendered (a frame without the CSP is not an
+  // option); hydration uses the same null snapshot, so nothing mismatches.
+  const origin = useSyncExternalStore(
+    subscribeToNothing,
+    () => window.location.origin,
+    () => null
+  );
   const stableIframeContent = useMemo(() => {
-    return generateIframeHTML();
-  }, [generateIframeHTML]);
+    return origin === null ? null : generateIframeHTML(origin);
+  }, [generateIframeHTML, origin]);
 
   // Use stable iframe content (no renderedHtml dependency)
   const iframeContent = stableIframeContent;
@@ -301,7 +312,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
         overflow: "auto",
       }}
     >
-      <iframe
+      {iframeContent !== null && <iframe
         ref={iframeRef}
         srcDoc={iframeContent}
         title={`${isTemplate ? "Template" : "CV"} Preview`}
@@ -322,7 +333,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
             onIframeLoad();
           }
         }}
-      />
+      />}
     </Box>
   );
 };

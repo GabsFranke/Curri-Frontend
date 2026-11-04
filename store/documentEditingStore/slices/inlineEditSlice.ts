@@ -61,6 +61,8 @@ const VALID_METADATA_KEYS = new Set<keyof SectionMetadataRecord>([
   "languages",
 ]);
 
+const UNSAFE_PATH_KEYS = new Set(["__proto__", "prototype", "constructor"]);
+
 /**
  * Parses a string elementId into a structured, typed path object.
  * This enhances type safety when interacting with document data.
@@ -69,6 +71,11 @@ function parseAndTypePath(elementId: string): ParsedPath {
   if (!elementId) return { isValid: false };
 
   const pathParts = elementId.split(".");
+  // The id can come from the preview frame; these keys would write through to
+  // Object.prototype when the path is walked.
+  if (pathParts.some((part) => UNSAFE_PATH_KEYS.has(part))) {
+    return { isValid: false };
+  }
   const [firstPart, secondPart, ...rest] = pathParts;
 
   const getTypedPath = (path: string[]) =>

@@ -376,5 +376,38 @@ describe("InlineEditSlice - Refactored", () => {
         2
       );
     });
+    describe("prototype-polluting paths (the id can come from the preview frame)", () => {
+      const snapshot = () =>
+        JSON.stringify(store.getState().getDocumentState("test-cv-1")?.current);
+
+      afterEach(() => {
+        delete (Object.prototype as Record<string, unknown>).polluted;
+      });
+
+      it.each([
+        "about_me.__proto__.polluted",
+        "about_me.constructor.prototype.polluted",
+        "experience.0.__proto__.polluted",
+        "about_me.links.0.__proto__.polluted",
+        "about_me.prototype.polluted",
+        "section_metadata.summary.__proto__.polluted",
+      ])("saveEdit changes nothing for %s", (path) => {
+        const before = snapshot();
+        // The frame starts the edit and then saves it, both with its own id.
+        store.getState().startEdit("test-cv-1", path);
+        store.getState().saveEdit("test-cv-1", path, "yes");
+
+        expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+        expect(snapshot()).toBe(before);
+      });
+
+      it("deleteElement changes nothing for a __proto__ path", () => {
+        const before = snapshot();
+        store.getState().deleteElement("test-cv-1", "about_me.__proto__.polluted");
+
+        expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+        expect(snapshot()).toBe(before);
+      });
+    });
   });
 });
