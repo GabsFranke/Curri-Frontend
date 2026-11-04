@@ -17,6 +17,7 @@ export { useComposedTemplate } from "./useComposedTemplate";
 export { useEditingData } from "./useEditingData";
 export { useModelConfig } from "./useModelConfig";
 export { useRecentlyUpdated } from "./useRecentlyUpdated";
+export { useRenderedHtml } from "./useRenderedHtml";
 export { useStreamingAgent } from "./useStreamingAgent";
 export { useTemplateActions } from "./useTemplateActions";
 export { useTodoState } from "./useTodoState";

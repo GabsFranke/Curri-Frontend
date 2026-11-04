@@ -13,6 +13,7 @@ import {
 import { useTemplatePreviewStore, useTemplatePreviewStoreInstance } from "@/store/templatePreview/TemplatePreviewProvider";
 import { selectZoom } from "@/store/templatePreview/selectors";
 import { useComposedTemplate } from "@/hooks/useComposedTemplate";
+import { useRenderedHtml } from "@/hooks/useRenderedHtml";
 
 export interface TemplatePreviewContainerProps {
   content: PreviewContent | null;
@@ -40,9 +41,8 @@ export const TemplatePreviewContainer: React.FC<
   additionalCSS = "",
 }) => {
   // Local state for rendering
-  const [renderedHtml, setRenderedHtml] = useState<string>("");
-  const [isHandlebarsReady, setIsHandlebarsReady] = useState(false);
-  const [renderError, setRenderError] = useState<string | null>(null);
+  // Errors the iframe reports; the server's render error comes from the hook
+  const [iframeError, setIframeError] = useState<string | null>(null);
   const [isIframeReady, setIsIframeReady] = useState(false);
 
   // Get UI state from the TemplatePreviewStore
@@ -62,27 +62,6 @@ export const TemplatePreviewContainer: React.FC<
     error: compositionError,
   } = useComposedTemplate(templateId);
 
-  // Initialize Handlebars once globally (not per component instance)
-  useEffect(() => {
-    // Check if already initialized globally
-    if ((window as unknown as { __handlebarsInitialized?: boolean }).__handlebarsInitialized) {
-      setIsHandlebarsReady(true);
-      return;
-    }
-
-    const initializeRenderer = async () => {
-      try {
-        await TemplateRenderer.initialize();
-        (window as unknown as { __handlebarsInitialized?: boolean }).__handlebarsInitialized = true;
-        setIsHandlebarsReady(true);
-      } catch (err) {
-        console.error("Failed to initialize template renderer:", err);
-        setRenderError("Failed to load template engine");
-      }
-    };
-    initializeRenderer();
-  }, []);
-
   // Extract template data from composed template
   const templateData = useMemo(() => {
     if (!composedTemplate) {
@@ -98,22 +77,23 @@ export const TemplatePreviewContainer: React.FC<
     );
   }, [composedTemplate, placeholderData]);
 
+  // The server renders. No data means its own sample CV. A template edit
+  // changes the composed HTML and renders again; a style change does not.
+  const {
+    html: renderedHtml,
+    error: serverError,
+    isRendering,
+  } = useRenderedHtml(
+    composedTemplate ? templateId : null,
+    placeholderData ?? null,
+    composedTemplate?.html ?? ""
+  );
+  const renderError = serverError ?? iframeError;
+
+  // Every render starts clean: an iframe error belongs to the page it reported on
   useEffect(() => {
-    if (!isHandlebarsReady || !templateData.htmlTemplate) {
-      return;
-    }
-    const renderResult = TemplateRenderer.renderTemplate(
-      templateData.htmlTemplate,
-      templateData.previewData
-    );
-    if (renderResult.error) {
-      setRenderError(renderResult.error);
-      setRenderedHtml("");
-    } else {
-      setRenderedHtml(renderResult.html);
-      setRenderError(null);
-    }
-  }, [isHandlebarsReady, templateData]);
+    setIframeError(null);
+  }, [renderedHtml, serverError]);
 
   const handleIframeReady = useCallback(() => setIsIframeReady(true), []);
   // Only a real iframe reload resets readiness. The srcDoc is stable, so an
@@ -124,7 +104,7 @@ export const TemplatePreviewContainer: React.FC<
     setTimeout(() => setIsIframeReady(true), 100);
   }, []);
   const handleError = useCallback(
-    (errorMessage: string) => setRenderError(errorMessage),
+    (errorMessage: string) => setIframeError(errorMessage),
     []
   );
   const handleContentChange = useCallback(
@@ -140,9 +120,8 @@ export const TemplatePreviewContainer: React.FC<
     [onStyleChange]
   );
 
-  // Show loading state while composing or initializing
-  // Only show skeleton if we're actually loading and don't have data yet
-  if ((isLoading || isComposing || !isHandlebarsReady) && !renderedHtml) {
+  // Skeleton only until the first page: a re-render keeps the page on screen
+  if ((isLoading || isComposing || isRendering) && !renderedHtml) {
     return <Skeleton variant="rectangular" height="100%" />;
   }
 

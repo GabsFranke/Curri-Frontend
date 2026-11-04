@@ -16,6 +16,7 @@ import {
 import * as selectors from "@/store/cvPreview/selectors";
 import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import { useComposedTemplate } from "@/hooks/useComposedTemplate";
+import { useRenderedHtml } from "@/hooks/useRenderedHtml";
 import type { ElementClickCallback } from "@/hooks/useIframeBridge";
 
 export interface CVPreviewContainerProps {
@@ -65,9 +66,8 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   onEditCancel,
 }) => {
   // Local state for rendering
-  const [renderedHtml, setRenderedHtml] = useState<string>("");
-  const [isHandlebarsReady, setIsHandlebarsReady] = useState(false);
-  const [renderError, setRenderError] = useState<string | null>(null);
+  // Errors the iframe reports; the server's render error comes from the hook
+  const [iframeError, setIframeError] = useState<string | null>(null);
   const [isIframeReady, setIsIframeReady] = useState(false);
   const [currentTemplateId, setCurrentTemplateId] = useState<string | null>(
     null
@@ -94,19 +94,6 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
     isLoading: isComposing,
     error: compositionError,
   } = useComposedTemplate(templateId);
-
-  useEffect(() => {
-    const initializeRenderer = async () => {
-      try {
-        await TemplateRenderer.initialize();
-        setIsHandlebarsReady(true);
-      } catch (err) {
-        console.error("Failed to initialize template renderer:", err);
-        setRenderError("Failed to load template engine");
-      }
-    };
-    initializeRenderer();
-  }, []);
 
   // Extract template data from composed template
   const templateData = useMemo(() => {
@@ -138,23 +125,32 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
     }
   }, [content, currentTemplateId]);
 
-  useEffect(() => {
-    if (!isHandlebarsReady || !templateData.htmlTemplate) {
-      return;
-    }
+  // The server renders. The key is what the page shows, so every way of changing
+  // it (an edit, a reorder, hiding a section, undo) renders once, and a style
+  // change, which only needs CSS, never reaches the server.
+  const previewContent = (content as CvWithTemplate | null)?.preview_content;
+  const sectionMetadata = (content as CvWithTemplate | null)?.section_metadata;
+  const sectionVisibility = (content as CvWithTemplate | null)?.section_visibility;
+  const sectionOrder = (content as CvWithTemplate | null)?.section_order;
+  const contentSignature = useMemo(
+    () => JSON.stringify([previewContent, sectionMetadata, sectionVisibility, sectionOrder]),
+    [previewContent, sectionMetadata, sectionVisibility, sectionOrder]
+  );
+  const {
+    html: renderedHtml,
+    error: serverError,
+    isRendering,
+  } = useRenderedHtml(
+    composedTemplate ? templateId : null,
+    templateData.previewData,
+    `${composedTemplate?.html ?? ""}|${contentSignature}`
+  );
+  const renderError = serverError ?? iframeError;
 
-    const renderResult = TemplateRenderer.renderTemplate(
-      templateData.htmlTemplate,
-      templateData.previewData
-    );
-    if (renderResult.error) {
-      setRenderError(renderResult.error);
-      setRenderedHtml("");
-    } else {
-      setRenderedHtml(renderResult.html);
-      setRenderError(null);
-    }
-  }, [isHandlebarsReady, templateData]);
+  // Every render starts clean: an iframe error belongs to the page it reported on
+  useEffect(() => {
+    setIframeError(null);
+  }, [renderedHtml, serverError]);
 
   useEffect(() => {
     setError(renderError);
@@ -165,8 +161,8 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   }, []);
 
   const handleError = useCallback(
-    (errorMessage: string) => setRenderError(errorMessage),
-    [setRenderError]
+    (errorMessage: string) => setIframeError(errorMessage),
+    []
   );
 
   const handlePageCountChange = useCallback(
@@ -205,8 +201,9 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
     }, 100);
   }, []);
 
-  // Show loading state while composing or initializing
-  if (isLoading || isComposing || !isHandlebarsReady) {
+  // Skeleton only until the first page: after that a re-render keeps the page
+  // on screen, so it never flashes and the caret stays while editing
+  if ((isLoading || isComposing || isRendering) && !renderedHtml) {
     return <Skeleton variant="rectangular" height="100%" />;
   }
 
