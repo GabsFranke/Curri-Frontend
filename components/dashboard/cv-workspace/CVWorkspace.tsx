@@ -476,14 +476,14 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
 
   // The toolbar follows its line when the page scrolls, and hides while the line is out of view.
   const lineId = line?.elementId;
+  // The frame has its own origin, so its window cannot be read from here: the page reports each scroll.
   useEffect(() => {
-    const view = canvasRef.current?.querySelector("iframe")?.contentWindow;
-    if (!lineId || !view) return;
-    let last = { x: view.scrollX, y: view.scrollY };
-    const onScroll = () => {
-      const dx = view.scrollX - last.x;
-      const dy = view.scrollY - last.y;
-      last = { x: view.scrollX, y: view.scrollY };
+    if (!lineId) return;
+    const onMessage = (event: MessageEvent) => {
+      const frame = canvasRef.current?.querySelector("iframe");
+      if (!frame || event.source !== frame.contentWindow || event.data?.type !== "PAGE_SCROLL") return;
+      const { dx, dy } = event.data.payload ?? {};
+      if (typeof dx !== "number" || typeof dy !== "number") return;
       const canvasHeight = canvasRef.current?.clientHeight ?? 0;
       setLine((current) => {
         if (!current) return current;
@@ -491,8 +491,8 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
         return { ...current, top, left: current.left - dx, offscreen: top + current.height < 0 || top > canvasHeight };
       });
     };
-    view.addEventListener("scroll", onScroll, { passive: true });
-    return () => view.removeEventListener("scroll", onScroll);
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
   }, [lineId]);
 
   // ---- Line actions ----

@@ -119,6 +119,7 @@ export type IframeMessage =
   | { type: "REWRITE_ACTION"; payload: { path: string; action: "retry" } }
   | { type: "EDIT_BLOCKED"; payload: { elementId: string } }
   | { type: "FIT_ZOOM"; payload: { zoom: number } }
+  | { type: "PAGE_SCROLL"; payload: { dx: number; dy: number } }
   | { type: "EDIT_MODE_TOGGLE"; payload: EditModeTogglePayload }
   | { type: "EDIT_SAVE"; payload: EditSavePayload }
   | { type: "EDIT_CANCEL"; payload: EditCancelPayload }

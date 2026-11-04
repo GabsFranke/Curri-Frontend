@@ -81,6 +81,18 @@ afterEach(() => {
 });
 
 describe("iframe controller", () => {
+  it("tells the parent how far the page scrolled, since the parent cannot read the frame's window", () => {
+    const scrollTo = (y: number) => {
+      Object.defineProperty(window, "scrollY", { value: y, configurable: true });
+      window.dispatchEvent(new Event("scroll"));
+    };
+    scrollTo(120);
+    expect(messages("PAGE_SCROLL").at(-1)?.payload).toEqual({ dx: 0, dy: 120 });
+    scrollTo(40);
+    expect(messages("PAGE_SCROLL").at(-1)?.payload).toEqual({ dx: 0, dy: -80 });
+    Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
+  });
+
   it("keeps the typed text and puts the caret at the end when an update leaves the line at its path", () => {
     page(`<ul>${LIST(["Built dashboards", "Led the migration"])}</ul>`);
     send("EDIT_MODE_TOGGLE", { elementId: "list.1", enabled: true });

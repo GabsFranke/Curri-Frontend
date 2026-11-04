@@ -591,6 +591,8 @@ window.addEventListener("message", function (event) {
     lastFitZoom = 0;
     sendFitZoom();
     window.addEventListener("resize", sendFitZoom);
+    lastScroll = { x: window.scrollX, y: window.scrollY };
+    window.addEventListener("scroll", sendPageScroll, { passive: true });
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(schedulePaginate);
       document.fonts.addEventListener("loadingdone", schedulePaginate);
@@ -1655,6 +1657,17 @@ function drawSheets(pageElement, pages, geometry) {
 }
 
 // The zoom that fits the sheet and its side padding to the frame's width.
+// The parent cannot read this frame's scroll position or listen to its scroll
+// events (the frame has an opaque origin), so the page says how far it moved,
+// and the parent's line toolbar follows its line.
+let lastScroll = { x: 0, y: 0 };
+function sendPageScroll() {
+  const dx = window.scrollX - lastScroll.x;
+  const dy = window.scrollY - lastScroll.y;
+  lastScroll = { x: window.scrollX, y: window.scrollY };
+  sendMessage("PAGE_SCROLL", { dx: dx, dy: dy });
+}
+
 function sendFitZoom() {
   const width = document.documentElement.clientWidth;
   if (!width) return;

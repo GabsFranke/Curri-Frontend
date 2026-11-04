@@ -869,10 +869,23 @@ describe("CVWorkspace", () => {
       renderWorkspace();
       spyOnPage();
       const view = (screen.getByTitle("CV Preview") as HTMLIFrameElement).contentWindow!;
+      // As in a browser: the frame has its own origin, so reading its scroll position throws.
+      for (const name of ["scrollX", "scrollY"]) {
+        Object.defineProperty(view, name, {
+          configurable: true,
+          get() {
+            throw new DOMException("Blocked a frame from accessing a cross-origin frame.", "SecurityError");
+          },
+        });
+      }
+      let scrolled = 0;
       const scrollTo = (y: number) =>
         act(() => {
-          Object.defineProperty(view, "scrollY", { value: y, configurable: true });
-          view.dispatchEvent(new Event("scroll"));
+          const dy = y - scrolled;
+          scrolled = y;
+          window.dispatchEvent(
+            new MessageEvent("message", { data: { type: "PAGE_SCROLL", payload: { dx: 0, dy } }, source: view })
+          );
         });
 
       clickLine("summary");
