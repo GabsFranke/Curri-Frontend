@@ -21,6 +21,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import DocumentLayout, { type DocumentOutlineItem } from "@/components/ui/patterns/DocumentLayout";
 import { useAddToChat } from "@/components/ui/AddToChatButton";
 import ProfilePdfImportButton from "@/components/dashboard/profile/ProfilePdfImportButton";
+import ProfilePhoto from "@/components/dashboard/profile/ProfilePhoto";
 import ProfileSection from "@/components/dashboard/profile/document/ProfileSection";
 import GapsPanel from "@/components/dashboard/profile/document/GapsPanel";
 import { useSavedGaps } from "@/components/dashboard/profile/document/useSavedGaps";
@@ -153,6 +154,7 @@ const ProfileView: React.FC = () => {
         }
         outline={outline}
       >
+        <ProfilePhoto />
         <ProfileSection sectionType={ABOUT.sectionType} schema={ABOUT.schema} id={ABOUT.id} hideHeading onCount={countSetters[ABOUT.id]} />
         {showGaps && <GapsPanel gaps={gaps} id={GAPS_ID} error={gapsError} onRetry={retryGaps} />}
         {SECTIONS.map((section) => (

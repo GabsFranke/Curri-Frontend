@@ -2,6 +2,7 @@ import React from "react";
 import { act, render } from "@testing-library/react";
 import { CVPreviewContainer } from "../CVPreviewContainer";
 import type { StyleVariables } from "@/types/style.types";
+import { usePhotoStore } from "@/store/photoStore";
 
 type FrameProps = { renderedHtml: string };
 
@@ -86,6 +87,23 @@ describe("CVPreviewContainer", () => {
       section_order: ["summary", "skills"],
     });
     expect(frameProps.renderedHtml).toBe("<p>summary,skills</p>");
+  });
+
+  it("renders again, with the same data, when the user's photo changes: the server puts the photo in the page", async () => {
+    usePhotoStore.setState({ photoRevision: 0 });
+    render(tree());
+    await flush();
+    expect(mockRender).toHaveBeenCalledTimes(1);
+
+    act(() => usePhotoStore.getState().bumpPhotoRevision());
+    await flush(100);
+
+    expect(mockRender).toHaveBeenCalledTimes(2);
+    expect(mockRender.mock.calls[1]).toEqual(mockRender.mock.calls[0]);
+
+    // Nothing else changed: no more requests.
+    await flush(1000);
+    expect(mockRender).toHaveBeenCalledTimes(2);
   });
 
   it("sends nothing for a style-only change", async () => {

@@ -12,7 +12,12 @@ import { Box, useTheme } from "@mui/material";
 import { StyleVariables } from "@/types/style.types";
 import type { ZoomLevel } from "@/store/cvPreviewStore";
 import { StyleGenerator, type PageTheme } from "./StyleGenerator";
-import { useIframeBridge, type ElementClickCallback, type FitZoomCallback } from "@/hooks/useIframeBridge";
+import {
+  useIframeBridge,
+  type ElementClickCallback,
+  type FitZoomCallback,
+  type PhotoClickCallback,
+} from "@/hooks/useIframeBridge";
 
 interface IframeRendererProps {
   /** Rendered HTML content to display */
@@ -80,6 +85,8 @@ interface IframeRendererProps {
   onContainerLeave?: () => void;
   onElementDoubleClick?: (elementId: string) => void;
   onElementClick?: ElementClickCallback;
+  /** A click on the photo spot (add, replace or remove the photo). */
+  onPhotoClick?: PhotoClickCallback;
   onEditSave?: (elementId: string, content: string, unchanged?: boolean) => void;
   onEditCancel?: (elementId: string) => void;
 }
@@ -110,6 +117,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
   onElementLeave,
   onElementDoubleClick,
   onElementClick,
+  onPhotoClick,
   onEditSave,
   onEditCancel,
   onContainerHover,
@@ -146,6 +154,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     onElementLeave,
     onElementDoubleClick,
     onElementClick,
+    onPhotoClick,
     onEditSave,
     onEditCancel,
     onContainerHover,

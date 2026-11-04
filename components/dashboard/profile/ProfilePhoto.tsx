@@ -1,0 +1,99 @@
+"use client";
+
+import { useId } from "react";
+import useSWR from "swr";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Typography from "@mui/material/Typography";
+import { USER_PHOTO_KEY, getUserPhoto } from "@/lib/api/users";
+import { usePhotoActions } from "@/hooks/usePhotoActions";
+import { usePhotoPicker } from "@/hooks/usePhotoPicker";
+
+/**
+ * The user's photo, on the profile: the portrait CV templates with a photo
+ * spot show, with Add photo, or Replace and Remove. Its location and camera
+ * details are removed on upload by the server. A refused photo says why here.
+ */
+export default function ProfilePhoto() {
+  const titleId = useId();
+  const { data } = useSWR(USER_PHOTO_KEY, getUserPhoto);
+  const photo = data?.photo ?? null;
+  const { upload, remove, busy, error } = usePhotoActions();
+  const { input, open } = usePhotoPicker((file) => void upload(file));
+
+  return (
+    <Box
+      component="section"
+      aria-labelledby={titleId}
+      sx={(theme) => ({
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "center",
+        gap: 2,
+        px: 2,
+        py: 1.75,
+        border: 1,
+        borderColor: "divider",
+        borderRadius: `${theme.tokens.radius.lg}px`,
+        bgcolor: "background.paper",
+      })}
+    >
+      <Box
+        sx={(theme) => ({
+          width: 72,
+          height: 90,
+          flexShrink: 0,
+          overflow: "hidden",
+          borderRadius: `${theme.tokens.radius.sm}px`,
+          "& img, & svg": { display: "block", width: "100%", height: "100%" },
+          "& img": { objectFit: "cover" },
+        })}
+      >
+        {photo ? (
+          // eslint-disable-next-line @next/next/no-img-element -- a data URI from the API
+          <img src={photo} alt="Your photo" />
+        ) : (
+          <Box component="svg" viewBox="0 0 400 500" role="img" aria-label="No photo yet">
+            <Box component="rect" width="400" height="500" sx={(theme) => ({ fill: theme.tokens.paper.line })} />
+            <Box component="circle" cx="200" cy="190" r="85" sx={(theme) => ({ fill: theme.tokens.paper.muted })} />
+            <Box
+              component="path"
+              d="M40 500 C40 380 110 320 200 320 C290 320 360 380 360 500 Z"
+              sx={(theme) => ({ fill: theme.tokens.paper.muted })}
+            />
+          </Box>
+        )}
+      </Box>
+      <Box sx={{ display: "flex", flexDirection: "column", gap: 1, flex: "1 1 240px", minWidth: 0 }}>
+        <Typography id={titleId} variant="subtitle2" component="h2">
+          Photo
+        </Typography>
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          Shows on CV templates with a photo spot. Location and camera details are removed when you upload.
+        </Typography>
+        {error && (
+          <Typography role="alert" variant="body2" sx={{ color: "error.text" }}>
+            {error}
+          </Typography>
+        )}
+        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
+          {input}
+          {photo ? (
+            <>
+              <Button size="small" variant="outlined" onClick={open} disabled={busy}>
+                Replace
+              </Button>
+              <Button size="small" variant="text" color="inherit" onClick={() => void remove()} disabled={busy}>
+                Remove
+              </Button>
+            </>
+          ) : (
+            <Button size="small" variant="outlined" onClick={open} disabled={busy}>
+              Add photo
+            </Button>
+          )}
+        </Box>
+      </Box>
+    </Box>
+  );
+}

@@ -656,4 +656,31 @@ describe("TemplateWorkspace: the user's own template", () => {
     expect(screen.queryByText(/Your first change makes your own copy/)).not.toBeInTheDocument();
     expect(screen.queryByRole("switch", { name: /allow item breaks/i })).not.toBeInTheDocument();
   });
+  describe("the template check", () => {
+    const CHECKED = {
+      ...MINE,
+      check: { missing_fields: ["certifications.*.credential_url"], not_editable_fields: [], photo: "covered", render_failed: false },
+    } as Template;
+
+    it("tells what the server found as the first thing in the Design tab, not on the page", () => {
+      mockTemplates = { [CHECKED.id]: CHECKED };
+      renderWorkspace(CHECKED);
+
+      const note = screen.getByRole("note", { name: "Template check" });
+      expect(note).toHaveTextContent("1 CV field does not show on this template");
+      expect(note).toHaveTextContent("Certifications: credential URL");
+      expect(note).toHaveTextContent("Something sits on top of the photo spot, so it cannot be clicked to change the photo.");
+      // First in the tab, above the line saying what the changes apply to.
+      expect(note.parentElement!.firstElementChild).toBe(note);
+      expect(note.nextElementSibling).toHaveTextContent(/save/i);
+      // Nothing is drawn over the pages: the note is not in the canvas.
+      expect(screen.getByTitle("Template Preview").parentElement!.contains(note)).toBe(false);
+    });
+
+    it("says nothing for a template without findings", () => {
+      renderWorkspace(MINE);
+
+      expect(screen.queryByRole("note", { name: "Template check" })).not.toBeInTheDocument();
+    });
+  });
 });

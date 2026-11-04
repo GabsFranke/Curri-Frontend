@@ -10,6 +10,8 @@ type FrameProps = {
   onIframeReady: () => void;
   onIframeReset?: () => void;
   onIframeLoad?: () => void;
+  enableInlineEdit?: boolean;
+  onPhotoClick?: unknown;
 };
 
 let frameProps: FrameProps;
@@ -76,6 +78,14 @@ describe("TemplatePreviewContainer", () => {
     expect(mockRender).toHaveBeenCalledTimes(1);
     expect(mockRender).toHaveBeenCalledWith("tpl-1", undefined);
     expect(frameProps.renderedHtml).toBe("<p>first</p>");
+  });
+
+  it("keeps inline editing off and has no photo click, so the sample photo shows no ring and no action", async () => {
+    render(tree());
+    await flush();
+
+    expect(frameProps.enableInlineEdit).toBe(false);
+    expect(frameProps.onPhotoClick).toBeUndefined();
   });
 
   it("stays ready when the template is edited, and shows the new page", async () => {

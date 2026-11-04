@@ -2,7 +2,8 @@ import React from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import useSWR, { SWRConfig } from "swr";
 import { usePathname, useRouter } from "next/navigation";
-import { useCvActions } from "../useCvActions";
+import { useCvActions, isPhotoRequired } from "../useCvActions";
+import { ApiError } from "@/lib/api/client";
 import {
   APPLICATIONS_PATH,
   MY_CVS_PATH,
@@ -17,11 +18,13 @@ jest.mock("next/navigation", () => ({
   usePathname: jest.fn(),
 }));
 
-jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: jest.fn() }) }));
+const mockShowSnackbar = jest.fn();
+jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: mockShowSnackbar }) }));
 
 const mockApi = {
   deleteCv: jest.fn(() => Promise.resolve()),
   archiveCv: jest.fn(() => Promise.resolve()),
+  finalizeCvPdf: jest.fn(() => Promise.resolve({ data: {} })),
 };
 jest.mock("@/hooks/useApiClient", () => ({ useApiClient: () => mockApi }));
 
@@ -178,5 +181,66 @@ describe("useCvActions and applications", () => {
     await act(() => result.current.archiveCv("a"));
 
     expect(loadApplications).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("useCvActions finalizeCv", () => {
+  const PHOTO_MESSAGE = "This template needs your photo to export.";
+  const photoRequired = () => new ApiError(PHOTO_MESSAGE, 409, { message: { message: PHOTO_MESSAGE, code: "PHOTO_REQUIRED" } });
+
+  /** Runs a finalize that is refused with `error`: it throws it, inside act. */
+  const refused = (finalize: () => Promise<unknown>, error: unknown) =>
+    act(async () => {
+      await expect(finalize()).rejects.toBe(error);
+    });
+
+  it("recognizes PHOTO_REQUIRED by its code, not by the status", () => {
+    expect(isPhotoRequired(photoRequired())).toBe(true);
+    expect(isPhotoRequired(new ApiError("Conflict", 409, { message: "Conflict" }))).toBe(false);
+    expect(isPhotoRequired(new ApiError("Nope", 409, { message: { message: "Nope", code: "OTHER" } }))).toBe(false);
+    expect(isPhotoRequired(new Error("x"))).toBe(false);
+    expect(isPhotoRequired(null)).toBe(false);
+  });
+
+  it("warns with the server's message when the caller has no handler for PHOTO_REQUIRED, and still throws", async () => {
+    const error = photoRequired();
+    mockApi.finalizeCvPdf.mockRejectedValueOnce(error);
+    const result = setup(MY_CVS_PATH);
+
+    await refused(() => result.current.finalizeCv("a"), error);
+
+    expect(mockShowSnackbar).toHaveBeenCalledTimes(1);
+    expect(mockShowSnackbar).toHaveBeenCalledWith(PHOTO_MESSAGE, "warning");
+  });
+
+  it("stays silent when the caller asks for the photo itself, and still throws", async () => {
+    const error = photoRequired();
+    mockApi.finalizeCvPdf.mockRejectedValueOnce(error);
+    const result = setup(MY_CVS_PATH);
+
+    await refused(() => result.current.finalizeCv("a", { photoPrompt: true }), error);
+
+    expect(mockShowSnackbar).not.toHaveBeenCalled();
+  });
+
+  it("keeps the error snackbar for any other failure, with or without a photo prompt", async () => {
+    const error = new ApiError("Boom", 500, { message: "Boom" });
+    mockApi.finalizeCvPdf.mockRejectedValueOnce(error).mockRejectedValueOnce(error);
+    const result = setup(MY_CVS_PATH);
+
+    await refused(() => result.current.finalizeCv("a"), error);
+    await refused(() => result.current.finalizeCv("a", { photoPrompt: true }), error);
+
+    expect(mockShowSnackbar).toHaveBeenCalledTimes(2);
+    expect(mockShowSnackbar).toHaveBeenNthCalledWith(1, "Failed to finalize CV", "error");
+    expect(mockShowSnackbar).toHaveBeenNthCalledWith(2, "Failed to finalize CV", "error");
+  });
+
+  it("says the PDF is generated on success", async () => {
+    const result = setup(MY_CVS_PATH);
+
+    await act(() => result.current.finalizeCv("a"));
+
+    expect(mockShowSnackbar).toHaveBeenCalledWith("PDF generated successfully", "success");
   });
 });

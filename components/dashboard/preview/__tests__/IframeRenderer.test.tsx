@@ -147,6 +147,31 @@ describe("IframeRenderer", () => {
     other.remove();
   });
 
+  it("passes a click on the photo spot from its own frame on, and only from it", () => {
+    const onPhotoClick = jest.fn();
+    renderFrame({ onPhotoClick, isIframeReady: false });
+    const frame = screen.getByTitle("CV Preview") as HTMLIFrameElement;
+    const toFrame = jest.spyOn(frame.contentWindow!, "postMessage").mockImplementation(() => undefined);
+    const other = document.createElement("iframe");
+    document.body.appendChild(other);
+    const from = (data: unknown, source: MessageEventSource | null) =>
+      act(() => {
+        window.dispatchEvent(new MessageEvent("message", { data, origin: "null", source }));
+      });
+    from({ type: "READY", payload: { timestamp: 1 } }, frame.contentWindow);
+    const iframeId = toFrame.mock.calls.find(([message]) => (message as { type: string }).type === "INIT")![0].payload
+      .iframeId;
+    const payload = { bounds: { x: 1, y: 2, width: 72, height: 90 }, hasPhoto: true };
+
+    from({ type: "PHOTO_CLICK", payload, iframeId }, other.contentWindow);
+    from({ type: "PHOTO_CLICK", payload, iframeId: "someone-else" }, frame.contentWindow);
+    expect(onPhotoClick).not.toHaveBeenCalled();
+
+    from({ type: "PHOTO_CLICK", payload, iframeId }, frame.contentWindow);
+    expect(onPhotoClick).toHaveBeenCalledWith(payload);
+    other.remove();
+  });
+
   it("sandboxes the frame to scripts only, so the page has no access to the app's origin", () => {
     renderFrame();
     expect(screen.getByTitle("CV Preview").getAttribute("sandbox")).toBe("allow-scripts");

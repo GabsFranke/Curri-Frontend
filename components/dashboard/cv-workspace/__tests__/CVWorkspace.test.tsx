@@ -14,6 +14,7 @@ import type { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.typ
 import { ApiError } from "@/lib/api/client";
 import { getAtPath, setAtPath } from "@/lib/cvDiff";
 import { isRunAlive } from "@/hooks/useCurriRunStatus";
+import { usePhotoStore } from "@/store/photoStore";
 
 const CV_ID = "cv-1";
 const CV = {
@@ -81,6 +82,13 @@ jest.mock("@/lib/api/cv", () => ({
   rewriteCvLine: (...args: unknown[]) => mockRewriteCvLine(...args),
 }));
 const mockGetActiveTask = jest.fn();
+const mockUploadUserPhoto = jest.fn();
+const mockDeleteUserPhoto = jest.fn();
+jest.mock("@/lib/api/users", () => ({
+  ...jest.requireActual("@/lib/api/users"),
+  uploadUserPhoto: (...args: unknown[]) => mockUploadUserPhoto(...args),
+  deleteUserPhoto: (...args: unknown[]) => mockDeleteUserPhoto(...args),
+}));
 jest.mock("@/lib/api/agent", () => ({
   ...jest.requireActual("@/lib/api/agent"),
   getActiveTaskForSession: (sessionId: string) => mockGetActiveTask(sessionId),
@@ -1156,7 +1164,8 @@ describe("CVWorkspace", () => {
       fireEvent.click(within(canvasToolbar()).getByRole("button", { name: "Finalize and PDF" }));
     });
     const state = useDocumentEditingStore.getState().getDocumentState(CV_ID)!;
-    expect(mockFinalizeCv).toHaveBeenCalledWith(CV_ID);
+    // The workspace asks for a missing photo in its own confirm, so finalizeCv keeps quiet about it.
+    expect(mockFinalizeCv).toHaveBeenCalledWith(CV_ID, { photoPrompt: true });
     expect(state.serverUpdatedAt).toBe(savedAt);
     expect(doc().status).toBe("FINALIZED");
     expect(doc().preview_content?.summary).toBe("Typed");
@@ -1251,4 +1260,122 @@ describe("CVWorkspace", () => {
     ]);
   });
 
+});
+
+describe("CVWorkspace photo", () => {
+  const photoClick = (hasPhoto: boolean) =>
+    act(() => previewProps.onPhotoClick?.({ hasPhoto, bounds: { x: 30, y: 120, width: 72, height: 90 } }));
+  const photoToolbar = () => screen.queryByRole("toolbar", { name: "Photo" });
+
+  beforeEach(() => {
+    usePhotoStore.setState({ photoRevision: 0 });
+    mockDeleteUserPhoto.mockResolvedValue(undefined);
+  });
+
+  it("opens the photo toolbar over the photo: Add photo for the placeholder, Replace photo and Remove for a photo", () => {
+    renderWorkspace();
+
+    photoClick(false);
+    expect(within(photoToolbar()!).getByRole("button", { name: "Add photo" })).toBeInTheDocument();
+    expect(within(photoToolbar()!).queryByRole("button", { name: "Remove" })).not.toBeInTheDocument();
+
+    photoClick(true);
+    expect(within(photoToolbar()!).getByRole("button", { name: "Replace photo" })).toBeInTheDocument();
+    expect(within(photoToolbar()!).getByRole("button", { name: "Remove" })).toBeInTheDocument();
+  });
+
+  it("is never open together with the line toolbar", () => {
+    renderWorkspace();
+    spyOnPage();
+
+    clickLine("summary");
+    photoClick(false);
+    expect(lineToolbar()).not.toBeInTheDocument();
+    expect(photoToolbar()).toBeInTheDocument();
+
+    clickLine("summary");
+    expect(photoToolbar()).not.toBeInTheDocument();
+    expect(lineToolbar()).toBeInTheDocument();
+  });
+
+  it("closes when the page reports a click elsewhere", () => {
+    renderWorkspace();
+    photoClick(true);
+
+    fromPage({ type: "PAGE_CLICK", payload: {} });
+
+    expect(photoToolbar()).not.toBeInTheDocument();
+  });
+
+  it("follows the page's scroll and hides while the photo is out of view", () => {
+    const height = jest.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(800);
+    try {
+      renderWorkspace();
+      const view = (screen.getByTitle("CV Preview") as HTMLIFrameElement).contentWindow!;
+      let scrolled = 0;
+      const scrollTo = (y: number) =>
+        act(() => {
+          const dy = y - scrolled;
+          scrolled = y;
+          window.dispatchEvent(new MessageEvent("message", { data: { type: "PAGE_SCROLL", payload: { dx: 0, dy } }, source: view }));
+        });
+
+      photoClick(true);
+      scrollTo(30);
+      expect(photoToolbar()).toBeInTheDocument();
+      scrollTo(400);
+      expect(photoToolbar()).not.toBeInTheDocument();
+      scrollTo(0);
+      expect(photoToolbar()).toBeInTheDocument();
+    } finally {
+      height.mockRestore();
+    }
+  });
+
+  it("removes the photo, renders the page again and reads the CV again, so Finalize and PDF is back after a draft", async () => {
+    renderWorkspace();
+    photoClick(true);
+    mockMutateCvData.mockClear();
+
+    await act(async () => {
+      fireEvent.click(within(photoToolbar()!).getByRole("button", { name: "Remove" }));
+    });
+
+    expect(mockDeleteUserPhoto).toHaveBeenCalledTimes(1);
+    expect(usePhotoStore.getState().photoRevision).toBe(1);
+    expect(mockMutateCvData).toHaveBeenCalled();
+    expect(photoToolbar()).not.toBeInTheDocument();
+  });
+
+  it("uploads the chosen file and closes", async () => {
+    mockUploadUserPhoto.mockResolvedValue({ photo_storage_key: "k" });
+    const { container } = renderWorkspace();
+    photoClick(false);
+    const file = new File(["x"], "me.png", { type: "image/png" });
+
+    await act(async () => {
+      fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } });
+    });
+
+    expect(mockUploadUserPhoto).toHaveBeenCalledWith(file);
+    expect(usePhotoStore.getState().photoRevision).toBe(1);
+    expect(photoToolbar()).not.toBeInTheDocument();
+  });
+
+  it("shows the server's message in the snackbar when the photo is refused", async () => {
+    mockUploadUserPhoto.mockRejectedValue(
+      new ApiError("The photo must be a JPEG, PNG or WebP image", 400, { message: "The photo must be a JPEG, PNG or WebP image" })
+    );
+    const { container } = renderWorkspace();
+    photoClick(false);
+
+    await act(async () => {
+      fireEvent.change(container.querySelector('input[type="file"]')!, {
+        target: { files: [new File(["x"], "me.gif", { type: "image/gif" })] },
+      });
+    });
+
+    expect(mockShowSnackbar).toHaveBeenCalledWith("The photo must be a JPEG, PNG or WebP image", "error");
+    expect(usePhotoStore.getState().photoRevision).toBe(0);
+  });
 });

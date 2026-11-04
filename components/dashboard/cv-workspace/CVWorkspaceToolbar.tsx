@@ -28,6 +28,8 @@ import * as selectors from "@/store/cvPreview/selectors";
 import { MAX_ZOOM, MIN_ZOOM } from "@/store/cvPreview/types";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
 import { selectCanRedo, selectCanUndo } from "@/store/documentEditingStore/selectors";
+import { isPhotoRequired } from "@/hooks/useCvActions";
+import PhotoRequiredConfirm from "./PhotoRequiredConfirm";
 
 /**
  * Where the CV's changes are: on their way, saved, not saved (with Retry), or
@@ -141,6 +143,19 @@ export default function CVWorkspaceToolbar({
 
   const run = (action: () => Promise<void>) => {
     action().catch(() => undefined);
+  };
+
+  // A photo template without a photo: the server refuses to finalize and the confirm asks for it.
+  const [askingPhoto, setAskingPhoto] = useState(false);
+  const finalizeRef = useRef<HTMLButtonElement>(null);
+  const finalizeOrAsk = () => {
+    finalize().catch((error) => {
+      if (isPhotoRequired(error)) setAskingPhoto(true);
+    });
+  };
+  const finalizeWithPhoto = () => {
+    setAskingPhoto(false);
+    finalizeOrAsk();
   };
 
   const isFinalized = cvData.status === CvStatus.FINALIZED;
@@ -335,23 +350,47 @@ export default function CVWorkspaceToolbar({
             </span>
           </Tooltip>
         ))}
-      <Button
-        size="small"
-        variant="contained"
-        onClick={() => run(isFinalized ? download : finalize)}
-        disabled={isFinalizing || isBusy}
-        startIcon={
-          isFinalizing ? (
-            <CircularProgress size={14} color="inherit" />
-          ) : isFinalized ? (
-            <DownloadIcon fontSize="small" />
-          ) : (
-            <CheckIcon fontSize="small" />
-          )
-        }
-      >
-        {isFinalized ? "Download PDF" : "Finalize and PDF"}
-      </Button>
+      <Box sx={{ position: "relative", display: "flex" }}>
+        <Button
+          ref={finalizeRef}
+          size="small"
+          variant="contained"
+          onClick={() => (isFinalized ? run(download) : finalizeOrAsk())}
+          disabled={isFinalizing || isBusy || askingPhoto}
+          startIcon={
+            isFinalizing ? (
+              <CircularProgress size={14} color="inherit" />
+            ) : isFinalized ? (
+              <DownloadIcon fontSize="small" />
+            ) : (
+              <CheckIcon fontSize="small" />
+            )
+          }
+        >
+          {isFinalized ? "Download PDF" : "Finalize and PDF"}
+        </Button>
+        {askingPhoto && (
+          <Box
+            sx={(theme) => ({
+              position: "absolute",
+              top: "100%",
+              right: 0,
+              mt: 1,
+              width: theme.spacing(40),
+              maxWidth: "calc(100vw - 32px)",
+              zIndex: theme.zIndex.appBar,
+              borderRadius: `${theme.tokens.radius.md}px`,
+              boxShadow: theme.tokens.shadow.md,
+            })}
+          >
+            <PhotoRequiredConfirm
+              returnFocusRef={finalizeRef}
+              onClose={() => setAskingPhoto(false)}
+              onUploaded={finalizeWithPhoto}
+            />
+          </Box>
+        )}
+      </Box>
       <Box ref={menuRef} sx={{ position: "relative", display: "flex" }}>
         <EntityMenu
           entityName="CV"

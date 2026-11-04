@@ -99,6 +99,24 @@ export interface Template {
 
   // Relations (populated when needed)
   styles?: TemplateStyle[];
+
+  /** The template has a spot for the user's photo. */
+  has_photo_spot?: boolean;
+  /** What the server found when it rendered the template with a full CV; null when it has not been checked. */
+  check?: TemplateCheck | null;
+}
+
+/** How the photo spot of a template stands. */
+export type TemplatePhotoStatus = 'none' | 'ok' | 'hidden' | 'covered' | 'not_editable' | 'as_text';
+
+/** The server's check of a template. Fields are CV paths such as `certifications.*.credential_url`. */
+export interface TemplateCheck {
+  /** CV fields the template does not show. */
+  missing_fields: string[];
+  /** CV fields the template shows but the page cannot edit. */
+  not_editable_fields: string[];
+  photo: TemplatePhotoStatus;
+  render_failed: boolean;
 }
 
 /**

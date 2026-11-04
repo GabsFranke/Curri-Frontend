@@ -12,6 +12,23 @@ import {
   cvPath,
 } from "@/components/dashboard/cv-management/cvRoutes";
 
+const PHOTO_REQUIRED = "PHOTO_REQUIRED";
+
+/**
+ * The server refused to finalize because the template has a photo spot and the
+ * user has no photo. The backend's exception filter wraps the body, and the
+ * axios interceptor keeps it in `errorData`: `{ message: { message, code } }`.
+ */
+export const isPhotoRequired = (error: unknown): boolean => {
+  const body = (error as { errorData?: { message?: unknown } } | null)?.errorData?.message;
+  return typeof body === "object" && body !== null && (body as { code?: unknown }).code === PHOTO_REQUIRED;
+};
+
+export interface FinalizeOptions {
+  /** The caller asks for the photo itself (the workspace's confirm), so no snackbar says it. */
+  photoPrompt?: boolean;
+}
+
 export const useCvActions = () => {
   const { mutate } = useSWRConfig();
   const router = useRouter();
@@ -104,7 +121,7 @@ export const useCvActions = () => {
     }
   };
 
-  const finalizeCv = async (cvId: string) => {
+  const finalizeCv = async (cvId: string, { photoPrompt = false }: FinalizeOptions = {}) => {
     try {
       const response = await apiClient.finalizeCvPdf(cvId);
       showSnackbar("PDF generated successfully", "success");
@@ -112,7 +129,8 @@ export const useCvActions = () => {
       mutate(`/api/v1/cvs/${cvId}/view`); // Revalidate the specific CV's data
       return response;
     } catch (error) {
-      showSnackbar("Failed to finalize CV", "error");
+      if (!isPhotoRequired(error)) showSnackbar("Failed to finalize CV", "error");
+      else if (!photoPrompt) showSnackbar(error instanceof Error ? error.message : "Add your photo to export this CV.", "warning");
       throw error;
     }
   };

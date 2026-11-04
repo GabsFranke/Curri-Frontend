@@ -52,6 +52,12 @@ function initInlineEdit() {
     element.addEventListener("blur", handleEditBlur);
   });
 
+  // The photo spot: a click asks the parent to add, replace or remove the photo.
+  document.querySelectorAll("[data-editable-image]").forEach((image) => {
+    image.classList.add("editable-photo");
+    image.addEventListener("click", handlePhotoClick);
+  });
+
   const deletableContainers = document.querySelectorAll(
     "[data-deletable-item]"
   );
@@ -93,6 +99,11 @@ function cleanupInlineEdit() {
     if (element.contentEditable === "true") {
       element.contentEditable = "false";
     }
+  });
+
+  document.querySelectorAll("[data-editable-image]").forEach((image) => {
+    image.classList.remove("editable-photo");
+    image.removeEventListener("click", handlePhotoClick);
   });
 
   // Clear any pending timeouts
@@ -211,6 +222,22 @@ function handleElementClick(e) {
     isDeletable: !!deletableParent || /\.\d+$/.test(elementId),
     deletableElementId: deletableParent ? getElementId(deletableParent) : elementId,
     bounds: rect.toJSON(),
+  });
+}
+
+// Handle a click on the photo spot - ask the parent to add, replace or remove the photo
+function handlePhotoClick(e) {
+  if (!inlineEditEnabled) return;
+
+  const image = e.currentTarget;
+  const rect = image.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) return;
+
+  sendMessage("PHOTO_CLICK", {
+    bounds: rect.toJSON(),
+    // The server renders the user's photo as a JPEG and its grey placeholder as an SVG,
+    // so the image's own source says whether there is a photo to replace or remove.
+    hasPhoto: (image.getAttribute("src") || "").startsWith("data:image/jpeg"),
   });
 }
 
@@ -502,6 +529,9 @@ function handleDocumentClick(e) {
   if (!inlineEditEnabled) return;
 
   const clickedElement = e.target;
+
+  // A click anywhere but on the photo spot closes the parent's photo toolbar
+  if (!clickedElement.closest("[data-editable-image]")) sendMessage("PAGE_CLICK", {});
 
   // If clicked element is not editable, clear all persistent flags and hide toolbar
   if (

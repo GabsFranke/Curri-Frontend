@@ -1158,3 +1158,92 @@ describe("a line Curri is rewriting", () => {
     expect(reduced).toMatch(/\[data-curri-rewriting\] \{\s*animation: none !important;/);
   });
 });
+
+describe("the photo spot", () => {
+  const JPEG = "data:image/jpeg;base64,/9j/4AAQ";
+  const PLACEHOLDER = "data:image/svg+xml;base64,PHN2Zy8+";
+  const photoPage = (src: string) =>
+    page(`<p data-editable data-path="summary">Frontend developer</p><img data-editable-image data-path="about_me.photo" src="${src}">`);
+  const photo = () => document.querySelector<HTMLImageElement>("[data-editable-image]")!;
+  const BOUNDS = { x: 10, y: 20, width: 72, height: 90 };
+
+  beforeEach(() => {
+    jest.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const rect = this.hasAttribute("data-editable-image") ? BOUNDS : { x: 0, y: 0, width: 400, height: 20 };
+      return { ...rect, top: rect.y, left: rect.x, right: rect.x + rect.width, bottom: rect.y + rect.height, toJSON: () => rect } as DOMRect;
+    });
+  });
+
+  it("tells the parent about a click on the user's photo, where it is and that it is a photo", () => {
+    photoPage(JPEG);
+
+    click(photo());
+
+    expect(messages("PHOTO_CLICK")).toEqual([expect.objectContaining({ payload: { bounds: BOUNDS, hasPhoto: true } })]);
+  });
+
+  it("tells the parent the page holds the placeholder, by its SVG source (a user photo is always a JPEG)", () => {
+    photoPage(PLACEHOLDER);
+
+    click(photo());
+
+    expect(messages("PHOTO_CLICK")).toEqual([expect.objectContaining({ payload: { bounds: BOUNDS, hasPhoto: false } })]);
+  });
+
+  it("draws the photo as clickable, with the ring of a hovered line", () => {
+    photoPage(JPEG);
+    const css = StyleGenerator.generateInlineEditCSS(true);
+
+    expect(photo().classList.contains("editable-photo")).toBe(true);
+    expect(css).toMatch(/\.editable-photo \{[^}]*cursor: pointer/);
+    expect(css).toMatch(/\.editable-photo:hover \{\s*box-shadow: 0 0 0 calc\(2px \/ var\(--curri-zoom, 1\)\) var\(--curri-hover\);/);
+    // Not drawn that way when the page is not editable.
+    expect(StyleGenerator.generateInlineEditCSS(false)).not.toMatch(/\.editable-photo( \{|:hover)/);
+  });
+
+  it("is wired again by every new render, once", () => {
+    photoPage(JPEG);
+    photoPage(PLACEHOLDER);
+    photoPage(JPEG);
+
+    click(photo());
+
+    expect(messages("PHOTO_CLICK")).toHaveLength(1);
+    expect(photo().classList.contains("editable-photo")).toBe(true);
+  });
+
+  it("does nothing while inline editing is off, as on a template's sample page", () => {
+    photoPage(JPEG);
+    send("INLINE_EDIT_TOGGLE", { enabled: false });
+
+    click(photo());
+
+    expect(messages("PHOTO_CLICK")).toHaveLength(0);
+    expect(photo().classList.contains("editable-photo")).toBe(false);
+
+    send("INLINE_EDIT_TOGGLE", { enabled: true });
+    click(photo());
+    expect(messages("PHOTO_CLICK")).toHaveLength(1);
+  });
+
+  it("never wires the photo of a page that opened with inline editing off", () => {
+    send("INIT", { iframeId: "frame-2", enableInlineEdit: false });
+    photoPage(JPEG);
+
+    click(photo());
+
+    expect(messages("PHOTO_CLICK")).toHaveLength(0);
+    expect(photo().classList.contains("editable-photo")).toBe(false);
+  });
+
+  it("reports a click anywhere else on the page so the parent can close its photo toolbar, but not a click on the photo", () => {
+    photoPage(JPEG);
+
+    // (Earlier tests' pages keep their document listeners, so count what a click adds, not the total.)
+    click(photo());
+    expect(messages("PAGE_CLICK")).toHaveLength(0);
+
+    click(line("summary"));
+    expect(messages("PAGE_CLICK").length).toBeGreaterThan(0);
+  });
+});

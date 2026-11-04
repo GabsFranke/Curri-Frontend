@@ -120,6 +120,7 @@ On phones the dashboard has a bottom nav (Jobs, CVs, Templates, Applications, Pr
 - **Curri's suggestions are tracked changes.** Old text struck out, new text inserted, Accept and Undo: inside the line itself on the CV paper, and with `Suggestion` in the profile. A line with a pending change can't be edited until it is accepted or undone. A profile section holding suggestions says so on its heading, with a chip that jumps to the first one.
 - **Every entity has Add to chat and the standard menu.** Jobs, CVs, templates, profile entries and application cards each show `AddToChatButton` and `EntityMenu`.
 - **The chat is open in workspaces and closed on collections.** Its progress shows in the top bar while it is closed.
+- **Nothing sits on or above the page in a workspace.** Notices about a CV or a template go first in the side panel (the template check note tops the template workspace's Design tab). The exception is a control that acts on one element of the page: the line toolbar and the photo toolbar.
 - **Money is dollars and cents.** Show amounts like `$4.82`, in the mono font.
 - **One primary button per screen.** Everything else is outlined, text or an icon button.
 - **Empty states have one action.** The single next step, never a list of options.

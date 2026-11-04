@@ -82,6 +82,12 @@ interface EditCancelPayload {
   elementId: string;
 }
 
+/** A click on the photo spot: where it is, and whether the page holds the user's photo (not the placeholder). */
+export interface PhotoClickPayload {
+  bounds: { x: number; y: number; width: number; height: number };
+  hasPhoto: boolean;
+}
+
 /** A line Curri rewrote, drawn on the page with its old text (the CV holds the new one). */
 export interface PageSuggestion {
   path: string;
@@ -112,6 +118,7 @@ export type IframeMessage =
   | { type: "CONTAINER_LEAVE"; payload: Record<string, never> }
   | { type: "ELEMENT_DOUBLE_CLICK"; payload: ElementDoubleClickPayload }
   | { type: "ELEMENT_CLICK"; payload: ElementHoverPayload }
+  | { type: "PHOTO_CLICK"; payload: PhotoClickPayload }
   | { type: "SUGGESTIONS"; payload: { items: PageSuggestion[]; canUndo: boolean } }
   | { type: "SUGGESTION_ACTION"; payload: { path: string; action: "accept" | "undo" } }
   | { type: "WRITING"; payload: { active: boolean; keywords: string[] } }
@@ -154,6 +161,8 @@ export type ElementLeaveCallback = () => void;
 export type ElementDoubleClickCallback = (elementId: string) => void;
 /** A click on an editable element: edit it in place. */
 export type ElementClickCallback = (payload: ElementHoverPayload) => void;
+/** A click on the photo spot: add, replace or remove the photo. */
+export type PhotoClickCallback = (payload: PhotoClickPayload) => void;
 export type EditSaveCallback = (elementId: string, content: string, unchanged?: boolean) => void;
 export type EditCancelCallback = (elementId: string) => void;
 export type FitZoomCallback = (zoom: number) => void;
@@ -171,6 +180,7 @@ export interface UseIframeBridgeOptions {
   onContainerLeave?: ElementLeaveCallback;
   onElementDoubleClick?: ElementDoubleClickCallback;
   onElementClick?: ElementClickCallback;
+  onPhotoClick?: PhotoClickCallback;
   onEditSave?: EditSaveCallback;
   onEditCancel?: EditCancelCallback;
   /** The page measured the zoom that fits its width. */
@@ -193,6 +203,7 @@ export const useIframeBridge = (
     onContainerLeave,
     onElementDoubleClick,
     onElementClick,
+    onPhotoClick,
     onEditSave,
     onEditCancel,
     onFitZoom,
@@ -321,6 +332,11 @@ export const useIframeBridge = (
             onElementClick(event.data.payload);
           }
           break;
+        case "PHOTO_CLICK":
+          if (onPhotoClick) {
+            onPhotoClick(event.data.payload);
+          }
+          break;
         case "EDIT_SAVE":
           if (onEditSave) {
             const { elementId, content, unchanged } = event.data.payload;
@@ -354,6 +370,7 @@ export const useIframeBridge = (
       onContainerLeave,
       onElementDoubleClick,
       onElementClick,
+      onPhotoClick,
       onEditSave,
       onEditCancel,
       onFitZoom,

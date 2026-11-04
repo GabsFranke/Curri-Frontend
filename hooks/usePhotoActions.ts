@@ -1,0 +1,78 @@
+import { useCallback, useRef, useState } from "react";
+import { useSWRConfig } from "swr";
+import { ApiError } from "@/lib/api/client";
+import { USER_PHOTO_KEY, deleteUserPhoto, uploadUserPhoto } from "@/lib/api/users";
+import { isCvListKey } from "@/hooks/useCvList";
+import { usePhotoStore } from "@/store/photoStore";
+import { serverMessage } from "@/components/dashboard/templates/templateUtils";
+
+/** The server's limit on a photo. */
+export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+
+const TOO_BIG = "The photo must be at most 5 MB";
+const UPLOAD_FAILED = "Could not upload the photo. Try again.";
+const REMOVE_FAILED = "Could not remove the photo. Try again.";
+const BUSY = "Another photo change is still on its way.";
+const TOO_MANY = "Too many uploads. Try again in a minute.";
+
+export interface PhotoActions {
+  /** Uploads the photo. Resolves with null once it is stored, else with why it was not (also set as `error`). */
+  upload: (file: File) => Promise<string | null>;
+  /** Removes the photo. Resolves with null once it is gone, else with why not. */
+  remove: () => Promise<string | null>;
+  /** A request is in flight. */
+  busy: boolean;
+  /** Why the last action failed (the server's message when it gave one); null after a success. */
+  error: string | null;
+}
+
+/**
+ * Changing the user's photo. After a change the CV page renders again (the
+ * revision), the photo and the CVs reload: the server moves a finalized CV on a
+ * photo template back to draft and drops its PDF.
+ */
+export function usePhotoActions(): PhotoActions {
+  const { mutate } = useSWRConfig();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const busyRef = useRef(false);
+
+  const run = useCallback(
+    async (action: () => Promise<unknown>, failed: string) => {
+      if (busyRef.current) return BUSY;
+      busyRef.current = true;
+      setBusy(true);
+      setError(null);
+      try {
+        await action();
+      } catch (caught) {
+        const message = caught instanceof ApiError && caught.statusCode === 429 ? TOO_MANY : (serverMessage(caught) ?? failed);
+        setError(message);
+        return message;
+      } finally {
+        busyRef.current = false;
+        setBusy(false);
+      }
+      usePhotoStore.getState().bumpPhotoRevision();
+      await Promise.all([mutate(USER_PHOTO_KEY), mutate(isCvListKey)]);
+      return null;
+    },
+    [mutate]
+  );
+
+  const upload = useCallback(
+    async (file: File) => {
+      // Refused here, in the server's words, before sending a file it would turn down.
+      if (file.size > PHOTO_MAX_BYTES) {
+        setError(TOO_BIG);
+        return TOO_BIG;
+      }
+      return run(() => uploadUserPhoto(file), UPLOAD_FAILED);
+    },
+    [run]
+  );
+
+  const remove = useCallback(() => run(() => deleteUserPhoto(), REMOVE_FAILED), [run]);
+
+  return { upload, remove, busy, error };
+}

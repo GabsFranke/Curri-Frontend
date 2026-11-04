@@ -14,7 +14,8 @@ import * as selectors from "@/store/cvPreview/selectors";
 import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import { useComposedTemplate } from "@/hooks/useComposedTemplate";
 import { useRenderedHtml } from "@/hooks/useRenderedHtml";
-import type { ElementClickCallback } from "@/hooks/useIframeBridge";
+import type { ElementClickCallback, PhotoClickCallback } from "@/hooks/useIframeBridge";
+import { usePhotoStore } from "@/store/photoStore";
 
 export interface CVPreviewContainerProps {
   content: PreviewContent | null;
@@ -41,6 +42,7 @@ export interface CVPreviewContainerProps {
   onElementLeave?: () => void;
   onElementDoubleClick?: (elementId: string) => void;
   onElementClick?: ElementClickCallback;
+  onPhotoClick?: PhotoClickCallback;
   onEditSave?: (elementId: string, content: string, unchanged?: boolean) => void;
   onEditCancel?: (elementId: string) => void;
 }
@@ -58,6 +60,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   onElementLeave,
   onElementDoubleClick,
   onElementClick,
+  onPhotoClick,
   onEditSave,
   onEditCancel,
 }) => {
@@ -129,6 +132,8 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
     () => JSON.stringify([previewContent, sectionMetadata, sectionVisibility, sectionOrder]),
     [previewContent, sectionMetadata, sectionVisibility, sectionOrder]
   );
+  // The server puts the user's photo in the page, so a new photo renders it again.
+  const photoRevision = usePhotoStore((state) => state.photoRevision);
   const {
     html: renderedHtml,
     error: serverError,
@@ -136,7 +141,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   } = useRenderedHtml(
     composedTemplate ? templateId : null,
     previewData,
-    `${composedTemplate?.html ?? ""}|${contentSignature}`
+    `${composedTemplate?.html ?? ""}|${contentSignature}|${photoRevision}`
   );
   const renderError = serverError ?? iframeError;
 
@@ -278,6 +283,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
       onElementLeave={onElementLeave}
       onElementDoubleClick={onElementDoubleClick}
       onElementClick={onElementClick}
+      onPhotoClick={onPhotoClick}
       onEditSave={onEditSave}
       onEditCancel={onEditCancel}
     />

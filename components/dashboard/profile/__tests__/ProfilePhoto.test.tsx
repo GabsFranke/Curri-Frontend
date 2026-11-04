@@ -1,0 +1,127 @@
+import React from "react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { SWRConfig } from "swr";
+import { createAppTheme } from "@/styles/theme";
+import ProfilePhoto from "../ProfilePhoto";
+import { ApiError } from "@/lib/api/client";
+import { deleteUserPhoto, getUserPhoto, uploadUserPhoto } from "@/lib/api/users";
+import { usePhotoStore } from "@/store/photoStore";
+
+jest.mock("@/lib/api/users", () => ({
+  USER_PHOTO_KEY: "/api/v1/users/me/photo",
+  getUserPhoto: jest.fn(),
+  uploadUserPhoto: jest.fn(),
+  deleteUserPhoto: jest.fn(),
+}));
+
+const PHOTO = "data:image/jpeg;base64,/9j/4AAQ";
+
+const renderPanel = () =>
+  render(
+    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+      <ThemeProvider theme={createAppTheme()}>
+        <ProfilePhoto />
+      </ThemeProvider>
+    </SWRConfig>
+  );
+
+const png = () => new File(["x"], "me.png", { type: "image/png" });
+const fileInput = (container: HTMLElement) => container.querySelector<HTMLInputElement>('input[type="file"]')!;
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  usePhotoStore.setState({ photoRevision: 0 });
+});
+
+describe("ProfilePhoto", () => {
+  it("shows a silhouette and one outlined Add photo button without a photo", async () => {
+    (getUserPhoto as jest.Mock).mockResolvedValue({ photo: null });
+    renderPanel();
+
+    expect(await screen.findByRole("button", { name: "Add photo" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Photo" })).toBeInTheDocument();
+    expect(
+      screen.getByText("Shows on CV templates with a photo spot. Location and camera details are removed when you upload.")
+    ).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "No photo yet" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Replace" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove" })).not.toBeInTheDocument();
+  });
+
+  it("draws the placeholder's portrait: a head and shoulders on a 400 by 500 sheet", async () => {
+    (getUserPhoto as jest.Mock).mockResolvedValue({ photo: null });
+    const { container } = renderPanel();
+
+    await screen.findByRole("button", { name: "Add photo" });
+
+    const svg = container.querySelector("svg[role='img']")!;
+    expect(svg).toHaveAttribute("viewBox", "0 0 400 500");
+    expect(svg.querySelector("circle")).toHaveAttribute("cx", "200");
+    expect(svg.querySelector("circle")).toHaveAttribute("cy", "190");
+    expect(svg.querySelector("circle")).toHaveAttribute("r", "85");
+    expect(svg.querySelector("path")).toHaveAttribute("d", "M40 500 C40 380 110 320 200 320 C290 320 360 380 360 500 Z");
+  });
+
+  it("shows the photo with Replace and Remove", async () => {
+    (getUserPhoto as jest.Mock).mockResolvedValue({ photo: PHOTO });
+    renderPanel();
+
+    expect(await screen.findByRole("img", { name: "Your photo" })).toHaveAttribute("src", PHOTO);
+    expect(screen.getByRole("button", { name: "Replace" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add photo" })).not.toBeInTheDocument();
+  });
+
+  it("uploads the chosen file, then reads the photo again and moves the page's revision", async () => {
+    (getUserPhoto as jest.Mock).mockResolvedValueOnce({ photo: null }).mockResolvedValue({ photo: PHOTO });
+    (uploadUserPhoto as jest.Mock).mockResolvedValue({ photo_storage_key: "k" });
+    const { container } = renderPanel();
+    await screen.findByRole("button", { name: "Add photo" });
+    const file = png();
+
+    fireEvent.change(fileInput(container), { target: { files: [file] } });
+
+    expect(await screen.findByRole("img", { name: "Your photo" })).toHaveAttribute("src", PHOTO);
+    expect(uploadUserPhoto).toHaveBeenCalledWith(file);
+    expect(usePhotoStore.getState().photoRevision).toBe(1);
+  });
+
+  it("says why in the panel when the upload is refused, and keeps Add photo", async () => {
+    (getUserPhoto as jest.Mock).mockResolvedValue({ photo: null });
+    (uploadUserPhoto as jest.Mock).mockRejectedValue(
+      new ApiError("The photo must be a JPEG, PNG or WebP image", 400, { message: "The photo must be a JPEG, PNG or WebP image" })
+    );
+    const { container } = renderPanel();
+    await screen.findByRole("button", { name: "Add photo" });
+
+    fireEvent.change(fileInput(container), { target: { files: [png()] } });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The photo must be a JPEG, PNG or WebP image");
+    expect(screen.getByRole("button", { name: "Add photo" })).toBeEnabled();
+    expect(usePhotoStore.getState().photoRevision).toBe(0);
+  });
+
+  it("gives a plain message when the failure carries none", async () => {
+    (getUserPhoto as jest.Mock).mockResolvedValue({ photo: null });
+    (uploadUserPhoto as jest.Mock).mockRejectedValue(new ApiError("Network Error: No response received", 503));
+    const { container } = renderPanel();
+    await screen.findByRole("button", { name: "Add photo" });
+
+    fireEvent.change(fileInput(container), { target: { files: [png()] } });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not upload the photo. Try again.");
+  });
+
+  it("removes the photo", async () => {
+    (getUserPhoto as jest.Mock).mockResolvedValueOnce({ photo: PHOTO }).mockResolvedValue({ photo: null });
+    (deleteUserPhoto as jest.Mock).mockResolvedValue(undefined);
+    renderPanel();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+
+    expect(await screen.findByRole("button", { name: "Add photo" })).toBeInTheDocument();
+    await waitFor(() => expect(deleteUserPhoto).toHaveBeenCalledTimes(1));
+    expect(usePhotoStore.getState().photoRevision).toBe(1);
+  });
+});

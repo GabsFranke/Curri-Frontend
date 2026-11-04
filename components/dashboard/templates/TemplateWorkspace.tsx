@@ -18,6 +18,7 @@ import Inspector from "@/components/ui/Inspector";
 import WorkspaceLayout from "@/components/ui/patterns/WorkspaceLayout";
 import LivePreview from "@/components/dashboard/preview/LivePreview";
 import DesignTab from "@/components/dashboard/cv-workspace/DesignTab";
+import TemplateCheckNote from "./TemplateCheckNote";
 import { SHELL_PATHS } from "@/components/dashboard/shell/shellRoutes";
 import { templateKey, useTemplateData } from "@/hooks/useTemplateData";
 import { revalidateTemplateLists } from "@/hooks/useTemplates";
@@ -415,7 +416,13 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
             {/* Both tabs stay mounted, so open groups and the variable search survive a switch. */}
             <Box sx={{ display: tab === "design" ? "contents" : "none" }}>
               {doc?.style_variables && (
-                <DesignTab styles={doc.style_variables} refreshKey={baselineRevision} onStylesChange={handleStylesChange} note={note} />
+                <DesignTab
+                  styles={doc.style_variables}
+                  refreshKey={baselineRevision}
+                  onStylesChange={handleStylesChange}
+                  note={note}
+                  notice={<TemplateCheckNote check={template?.check} />}
+                />
               )}
             </Box>
             <Box sx={{ display: tab === "info" ? "contents" : "none" }}>

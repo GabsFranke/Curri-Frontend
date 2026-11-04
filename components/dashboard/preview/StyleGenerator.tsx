@@ -436,6 +436,21 @@ export class StyleGenerator {
         color: var(--curri-muted);
       }
 
+      /*
+       * The photo spot: clicking it asks for a photo, with the same ring as a line.
+       * Its shape is the template's, so no radius here. A clip-path shape cuts the
+       * ring off, so the photo also dims a little.
+       */
+      .editable-photo {
+        cursor: pointer;
+        transition: box-shadow var(--curri-fast) var(--curri-ease), filter var(--curri-fast) var(--curri-ease);
+      }
+
+      .editable-photo:hover {
+        box-shadow: 0 0 0 calc(2px / var(--curri-zoom, 1)) var(--curri-hover);
+        filter: brightness(0.92);
+      }
+
       /* A line with a pending change or being rewritten, and every line while Curri writes, waits */
       .editable-content[data-curri-pending],
       .editable-content[data-curri-rewriting],
@@ -691,7 +706,7 @@ export class StyleGenerator {
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .editable-content, del.curri-del, ins.curri-ins, .curri-review, .curri-review button {
+        .editable-content, .editable-photo, del.curri-del, ins.curri-ins, .curri-review, .curri-review button {
           transition: none !important;
         }
         .curri-skeleton, .curri-reveal, .curri-reveal-line, mark.curri-kw.curri-sweep {
