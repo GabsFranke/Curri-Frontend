@@ -149,7 +149,7 @@ function Globe({
       const disc = globeDisc(rect.width, rect.height, latestSettings.current);
       return Math.hypot(event.clientX - rect.left - disc.x, event.clientY - rect.top - disc.y) <= disc.radius;
     };
-    // Where a press would start a drag: over the disc, and not on a link, a button or the hero's text.
+    // Where a press would start a drag: over the disc, and not on a link or a button.
     const canGrab = (event: PointerEvent) => isGlobeDragStart(event.target) && overDisc(event);
     const handleDown = (event: PointerEvent) => {
       if (event.button !== 0 || state.active || !canGrab(event)) return;

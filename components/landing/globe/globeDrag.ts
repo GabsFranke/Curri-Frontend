@@ -4,13 +4,10 @@
  */
 import type { Quaternion } from "three";
 
-/**
- * What a press must not land on to start a drag: the hero's links, buttons and fields keep their clicks, and
- * anything marked `data-globe-nodrag` (the hero's text) keeps its text selectable.
- */
-const INTERACTIVE = 'a, button, input, textarea, select, label, [role="button"], [data-globe-nodrag]';
+/** What a press must not land on to start a drag: the hero's links, buttons and fields keep their clicks. */
+const INTERACTIVE = 'a, button, input, textarea, select, label, [role="button"]';
 
-/** True when a press on `target` may start a drag: it is not on, or inside, an interactive or marked element. */
+/** True when a press on `target` may start a drag: it is not on, or inside, an interactive element. */
 export function isGlobeDragStart(target: EventTarget | null): boolean {
   return target instanceof Element && !target.closest(INTERACTIVE);
 }
