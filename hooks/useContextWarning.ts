@@ -58,7 +58,6 @@ export const useContextWarning = () => {
     ((latestMetadata?.promptTokens as number) || 0) +
     ((latestMetadata?.cacheReadTokens as number) || 0) +
     ((latestMetadata?.cacheWriteTokens as number) || 0);
-  const maxOutputTokens = (latestMetadata?.maxOutputTokens as number) || 16384; // Default fallback
 
   if (!maxContextLength || promptTokens === 0) {
     return {
@@ -68,14 +67,7 @@ export const useContextWarning = () => {
     };
   }
 
-  const contextPressure = promptTokens + maxOutputTokens;
-  const percentage = (contextPressure / maxContextLength) * 100;
-
-  // console.debug(
-  //   `[Context Warning] Prompt: ${promptTokens}, Max Output: ${maxOutputTokens}, Total Pressure: ${contextPressure}, Max Context: ${maxContextLength}, Percentage: ${percentage.toFixed(
-  //     2
-  //   )}%`
-  // );
+  const percentage = (promptTokens / maxContextLength) * 100;
 
   const showWarning = shouldShowWarningFn(percentage);
   const severity = getContextSeverity(percentage);
