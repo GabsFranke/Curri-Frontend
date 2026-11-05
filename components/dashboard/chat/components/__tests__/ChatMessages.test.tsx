@@ -148,6 +148,18 @@ describe("ChatMessages turn layout", () => {
     expect(screen.getByTestId("markdown")).toHaveTextContent("Half an answer");
   });
 
+  it("shows the restart notice under the last turn of an interrupted run", () => {
+    renderMessages({
+      messages: [msg("USER", "Go"), msg("AGENT", "Reading the posting")],
+      streamState: "interrupted",
+      notice: "Curri stopped because the server restarted. Your conversation is saved, so send a message to continue.",
+    });
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Curri stopped because the server restarted.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Server restarted");
+    expect(screen.getByRole("alert")).not.toHaveTextContent("Connection lost");
+  });
+
   it("shows a dropped connection as a warning while it reconnects, and the streamed text as Curri's", () => {
     renderMessages({
       messages: [msg("USER", "Go"), msg("AGENT", "Reading the posting", { id: "streaming-agent-message" })],

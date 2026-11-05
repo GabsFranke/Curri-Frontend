@@ -263,7 +263,7 @@ export default function ChatTurn({ turn, plan, notice, streamState, animateRow }
         <ErrorMessage
           message={{ id: "stream-notice", role: "ERROR", content: notice, timestamp: "", agent_type: null, metadata: null }}
           tone={failed ? "error" : "warning"}
-          title={failed ? "Error" : "Connection lost"}
+          title={failed ? "Error" : streamState === "interrupted" ? "Server restarted" : "Connection lost"}
         />
       ),
     });

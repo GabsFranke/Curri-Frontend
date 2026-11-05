@@ -3,7 +3,7 @@ import { mutate } from "swr";
 import { useChatStore, selectStreamState, STREAM_SUPERSEDED } from "@/store/chatStore";
 import { selectUiAction, selectStreamingMessage } from "@/store/chat/selectors";
 import type { InvokeAgentPayload, UiAction } from "@/lib/api";
-import { getAuthToken, getTaskStatus } from "@/lib/api";
+import { createStreamTicket, getTaskStatus } from "@/lib/api";
 import logger from "@/lib/logger";
 import { useApiClient } from "./useApiClient";
 import { ChatMessage } from "@/components/dashboard/chat/types/chat.types";
@@ -55,6 +55,9 @@ type ReconnectResult = "connected" | "finished" | "failed";
 
 const RECONNECT_FAILED_NOTICE =
   "Connection lost. The response may have been saved. Please check your messages or try again.";
+
+const INTERRUPTED_NOTICE =
+  "Curri stopped because the server restarted. Your conversation is saved, so send a message to continue.";
 
 export const useStreamingAgent = (sessionId: string | null) => {
   const { createTask, cancelTask } = useApiClient();
@@ -393,14 +396,16 @@ export const useStreamingAgent = (sessionId: string | null) => {
           );
           // Revalidate messages to get final state
           await revalidateMessages(sessionId);
+          if (taskStatus.status === "interrupted") {
+            // A restart ended the run: the user is told, not left with a silent chat.
+            updateSessionState(sessionId, { streamState: "interrupted", streamNotice: INTERRUPTED_NOTICE });
+            return "finished";
+          }
           updateSessionState(sessionId, { streamState: "idle", streamNotice: "" });
           return "finished";
         }
 
-        const token = await getAuthToken();
-        if (!token) {
-          throw new Error("Could not retrieve auth token for reconnection");
-        }
+        const ticket = await createStreamTicket(taskId);
         if (signal.aborted) return "failed";
 
         // Close existing EventSource
@@ -411,13 +416,13 @@ export const useStreamingAgent = (sessionId: string | null) => {
         const after = getSessionState(sessionId).turnStream.lastSeq;
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || "";
         const url =
-          `${apiUrl}/api/v1/agent/tasks/${taskId}/stream/${encodeURIComponent(token)}` +
+          `${apiUrl}/api/v1/agent/tasks/${taskId}/stream/${encodeURIComponent(ticket)}` +
           (after > 0 ? `?after=${after}` : "");
 
         logger.debug(`[useStreamingAgent] Reconnecting to task ${taskId}`);
         updateSessionState(sessionId, { streamState: "reconnecting" });
 
-        const es = new EventSource(url);
+        const es = new EventSource(url, { withCredentials: true });
         eventSourceRef.current = es;
 
         return await new Promise<ReconnectResult>((resolve) => {
@@ -574,22 +579,19 @@ export const useStreamingAgent = (sessionId: string | null) => {
           uiAction: null,
         });
 
-        const token = await getAuthToken();
-        if (!token) {
-          throw new Error("Could not retrieve auth token for streaming.");
-        }
+        const ticket = await createStreamTicket(taskId);
         if (signal.aborted) return;
 
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || "";
         const url = `${apiUrl}/api/v1/agent/tasks/${taskId}/stream/${encodeURIComponent(
-          token
+          ticket
         )}`;
 
-        const es = new EventSource(url);
+        const es = new EventSource(url, { withCredentials: true });
         eventSourceRef.current = es;
         updateSessionState(sessionId, { streamState: "streaming" });
 
-        logger.debug(`EventSource created for URL: ${url}`);
+        logger.debug(`EventSource created for task ${taskId}`);
 
         es.onopen = () => {
           logger.debug(
