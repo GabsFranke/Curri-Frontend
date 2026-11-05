@@ -38,6 +38,30 @@ const ThemeWrapper = ({ children }: { children: React.ReactNode }) => (
 // Every test renders the whole page (board, list, drawers), which is slow under a full parallel run:
 // this file took about 2 minutes there, and single tests passed 5 s.
 jest.setTimeout(20_000);
+
+// What needs attention depends on how old an application is, and the fixtures have fixed dates, so
+// the file started failing the day they turned 21 days old. Only the date is frozen: the page's
+// timers and promises run as in the app.
+jest.useFakeTimers({
+  now: new Date("2026-11-01T12:00:00.000Z"),
+  doNotFake: [
+    "hrtime",
+    "nextTick",
+    "performance",
+    "queueMicrotask",
+    "requestAnimationFrame",
+    "cancelAnimationFrame",
+    "requestIdleCallback",
+    "cancelIdleCallback",
+    "setImmediate",
+    "clearImmediate",
+    "setInterval",
+    "clearInterval",
+    "setTimeout",
+    "clearTimeout",
+  ],
+});
+
 const render = (ui: React.ReactElement, options?: Parameters<typeof rtlRender>[1]) =>
   rtlRender(ui, { wrapper: ThemeWrapper, ...options });
 
