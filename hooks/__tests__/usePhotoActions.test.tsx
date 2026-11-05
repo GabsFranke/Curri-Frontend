@@ -3,7 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import useSWR, { SWRConfig } from "swr";
 import { usePhotoActions } from "../usePhotoActions";
 import { ApiError } from "@/lib/api/client";
-import { deleteUserPhoto, uploadUserPhoto } from "@/lib/api/users";
+import { deleteUserPhoto, setPhotoFocus, uploadUserPhoto } from "@/lib/api/users";
 import { usePhotoStore } from "@/store/photoStore";
 
 jest.mock("@/lib/api/users", () => ({
@@ -11,6 +11,7 @@ jest.mock("@/lib/api/users", () => ({
   uploadUserPhoto: jest.fn(),
   deleteUserPhoto: jest.fn(),
   getUserPhoto: jest.fn(),
+  setPhotoFocus: jest.fn(),
 }));
 
 const wrapper = ({ children }: { children: React.ReactNode }) => (
@@ -119,5 +120,75 @@ describe("usePhotoActions", () => {
     expect(result.current.busy).toBe(false);
     expect(result.current.error).toBe("The photo must be a JPEG, PNG or WebP image");
     expect(usePhotoStore.getState().photoRevision).toBe(0);
+  });
+  describe("frame", () => {
+    const focus = { x: 0.4, y: 0.3, zoom: 2 };
+
+    it("sends the framing and moves the revision on", async () => {
+      (setPhotoFocus as jest.Mock).mockResolvedValue({ focus });
+      const { result } = renderHook(() => usePhotoActions(), { wrapper });
+
+      let outcome: string | null = "pending";
+      await act(async () => {
+        outcome = await result.current.frame(focus);
+      });
+
+      expect(outcome).toBeNull();
+      expect(setPhotoFocus).toHaveBeenCalledWith(focus);
+      expect(usePhotoStore.getState().photoRevision).toBe(1);
+      expect(usePhotoStore.getState().photoChanging).toBe(false);
+    });
+
+    it("says why when the server refuses, and keeps the revision", async () => {
+      (setPhotoFocus as jest.Mock).mockRejectedValue(new ApiError("Add a photo first", 400, { message: "Add a photo first" }));
+      const { result } = renderHook(() => usePhotoActions(), { wrapper });
+
+      let outcome: string | null = null;
+      await act(async () => {
+        outcome = await result.current.frame(focus);
+      });
+
+      expect(outcome).toBe("Add a photo first");
+      expect(result.current.error).toBe("Add a photo first");
+      expect(usePhotoStore.getState().photoRevision).toBe(0);
+    });
+
+    it("keeps the too many text for a 429", async () => {
+      (setPhotoFocus as jest.Mock).mockRejectedValue(new ApiError("Too Many Requests", 429, {}));
+      const { result } = renderHook(() => usePhotoActions(), { wrapper });
+
+      let outcome: string | null = null;
+      await act(async () => {
+        outcome = await result.current.frame(focus);
+      });
+
+      expect(outcome).toBe("Too many uploads. Try again in a minute.");
+    });
+
+    it("sends a framing made meanwhile once the first is done, and drops the ones between", async () => {
+      let finish: (value: unknown) => void = () => undefined;
+      (setPhotoFocus as jest.Mock)
+        .mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
+        .mockResolvedValue({ focus });
+      const { result } = renderHook(() => usePhotoActions(), { wrapper });
+
+      let outcome: Promise<string | null> = Promise.resolve(null);
+      act(() => {
+        outcome = result.current.frame({ x: 0.5, y: 0.5, zoom: 1 });
+      });
+      await act(async () => {
+        await result.current.frame({ x: 0.6, y: 0.5, zoom: 1 });
+        await result.current.frame(focus);
+      });
+      expect(setPhotoFocus).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        finish({});
+        await outcome;
+      });
+
+      expect(setPhotoFocus).toHaveBeenCalledTimes(2);
+      expect(setPhotoFocus).toHaveBeenLastCalledWith(focus);
+    });
   });
 });

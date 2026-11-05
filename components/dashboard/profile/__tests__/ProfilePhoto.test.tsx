@@ -9,6 +9,8 @@ import { deleteUserPhoto, getUserPhoto, uploadUserPhoto } from "@/lib/api/users"
 import { usePhotoStore } from "@/store/photoStore";
 
 jest.mock("@/lib/api/users", () => ({
+  DEFAULT_PHOTO_FOCUS: { x: 0.5, y: 0.38, zoom: 1 },
+  setPhotoFocus: jest.fn(),
   USER_PHOTO_KEY: "/api/v1/users/me/photo",
   getUserPhoto: jest.fn(),
   uploadUserPhoto: jest.fn(),
@@ -147,5 +149,31 @@ describe("ProfilePhoto", () => {
 
     expect(screen.queryByRole("group", { name: "Remove your photo?" })).not.toBeInTheDocument();
     expect(deleteUserPhoto).not.toHaveBeenCalled();
+  });
+  it("shows and hides the framer with Adjust, which reports whether it is open", async () => {
+    (getUserPhoto as jest.Mock).mockResolvedValue({ photo: PHOTO, original: PHOTO, focus: { x: 0.5, y: 0.38, zoom: 1 } });
+    renderPanel();
+
+    const adjust = await screen.findByRole("button", { name: "Adjust" });
+    expect(adjust).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("group", { name: /Your photo/ })).not.toBeInTheDocument();
+
+    fireEvent.click(adjust);
+    expect(adjust).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("group", { name: /Your photo/ })).toBeInTheDocument();
+    // The portrait in the panel keeps showing the cropped photo.
+    expect(screen.getByRole("img", { name: "Your photo" })).toHaveAttribute("src", PHOTO);
+
+    fireEvent.click(adjust);
+    expect(adjust).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("group", { name: /Your photo/ })).not.toBeInTheDocument();
+  });
+
+  it("has no Adjust without a photo", async () => {
+    (getUserPhoto as jest.Mock).mockResolvedValue({ photo: null, original: null, focus: null });
+    renderPanel();
+
+    await screen.findByRole("button", { name: "Add photo" });
+    expect(screen.queryByRole("button", { name: "Adjust" })).not.toBeInTheDocument();
   });
 });

@@ -20,6 +20,7 @@ import SliderRow from "@/components/ui/SliderRow";
 import SwitchRow from "@/components/ui/SwitchRow";
 import type { ColorPreset } from "@/components/ui/ColorPicker";
 import type { Swatch } from "@/components/ui/SwatchPicker";
+import CvPhotoGroup from "./CvPhotoGroup";
 import TemplateThumbnail from "@/components/dashboard/templates/TemplateThumbnail";
 import { warningNoteSx } from "@/components/dashboard/templates/TemplateCheckNote";
 import { fieldLabel } from "@/components/dashboard/templates/fieldLabel";
@@ -342,6 +343,10 @@ interface CvDesignProps {
   onChange: (updates: Partial<CvWithTemplate>, options?: ChangeOptions) => void;
   /** Saves the CV (after Save as my template switches it to the new template). */
   onSave: () => Promise<void>;
+  /** Moves on each time something outside asks for the Photo group (the photo pill's Adjust): it opens and scrolls into view. */
+  photoRequest?: number;
+  /** Called after the photo or its framing changed: the CV may have moved back to draft on the server. */
+  onPhotoChanged?: () => Promise<unknown> | void;
   styles?: never;
   refreshKey?: never;
   onStylesChange?: never;
@@ -363,6 +368,8 @@ interface StylesDesignProps {
   cv?: never;
   onChange?: never;
   onSave?: never;
+  photoRequest?: never;
+  onPhotoChanged?: never;
 }
 
 export type DesignTabProps = CvDesignProps | StylesDesignProps;
@@ -382,6 +389,15 @@ export default function DesignTab(props: DesignTabProps) {
   const [open, setOpen] = useState<Record<string, boolean>>(DEFAULT_OPEN);
   // The groups open before a search opened the ones it matches: where clearing the search goes back to.
   const openBeforeSearch = useRef<Record<string, boolean> | null>(null);
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const photoRef = useRef<HTMLDivElement>(null);
+  const [seenPhotoRequest, setSeenPhotoRequest] = useState(0);
+  const photoRequest = cvProps?.photoRequest ?? 0;
+  // Adjusted while rendering, like the styles below: the request opens the group once.
+  if (photoRequest !== seenPhotoRequest) {
+    setSeenPhotoRequest(photoRequest);
+    if (photoRequest > 0) setPhotoOpen(true);
+  }
   const [saving, setSaving] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const resetRef = useRef<HTMLButtonElement>(null);
@@ -564,6 +580,22 @@ export default function DesignTab(props: DesignTabProps) {
     cvProps?.onChange({ template_id: template.id, template, style_overrides: {} });
   };
   const checkedTemplate = templates.findIndex((item) => item.id === cv?.template_id);
+  const hasPhotoSpot = !!(templates[checkedTemplate] ?? cv?.template)?.has_photo_spot;
+  useEffect(() => {
+    const group = photoRef.current;
+    if (photoRequest === 0 || !group) return;
+    // The group grows as it opens and its photo loads, so it comes into view each time it does.
+    const bringIntoView = () => group.scrollIntoView?.({ block: "start" });
+    bringIntoView();
+    if (typeof ResizeObserver !== "function") return;
+    const observer = new ResizeObserver(bringIntoView);
+    observer.observe(group);
+    const stop = setTimeout(() => observer.disconnect(), 1500);
+    return () => {
+      clearTimeout(stop);
+      observer.disconnect();
+    };
+  }, [photoRequest, hasPhotoSpot]);
   // The CV fields the checked template does not show.
   const leftOut = templates[checkedTemplate]?.check?.missing_fields ?? [];
   /** The tile's accessible name: the template's, then what its marks say. */
@@ -816,6 +848,12 @@ export default function DesignTab(props: DesignTabProps) {
               </Typography>
             </Box>
           )}
+        </Box>
+      )}
+
+      {cvProps && hasPhotoSpot && (
+        <Box ref={photoRef}>
+          <CvPhotoGroup open={photoOpen} onToggle={setPhotoOpen} onChanged={cvProps.onPhotoChanged} />
         </Box>
       )}
 

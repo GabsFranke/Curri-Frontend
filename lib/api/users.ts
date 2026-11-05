@@ -39,9 +39,32 @@ export const deleteUserAccount = async (): Promise<void> => {
 /** The SWR key of the user's photo. */
 export const USER_PHOTO_KEY = '/api/v1/users/me/photo';
 
-/** The photo as a `data:image/jpeg` URI, or null when there is none. */
-export const getUserPhoto = async (): Promise<{ photo: string | null }> => {
+/** Where a photo is centred and how close: x and y from 0.05 to 0.95 of the whole photo, zoom from 1 to 3. */
+export interface PhotoFocus {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
+/** The framing of a photo that was never framed; Reset goes back to it. */
+export const DEFAULT_PHOTO_FOCUS: PhotoFocus = { x: 0.5, y: 0.38, zoom: 1 };
+
+export interface UserPhoto {
+  /** The cropped photo as a `data:image/jpeg` URI, or null when there is none. */
+  photo: string | null;
+  /** The whole stored photo as a data URI: what the framer shows. */
+  original: string | null;
+  focus: PhotoFocus | null;
+}
+
+export const getUserPhoto = async (): Promise<UserPhoto> => {
   const response = await axiosInstance.get(USER_PHOTO_KEY);
+  return response.data;
+};
+
+/** Frames the stored photo. The server clears the thumbnails and PDFs of CVs that show it. */
+export const setPhotoFocus = async (focus: PhotoFocus): Promise<{ focus: PhotoFocus }> => {
+  const response = await axiosInstance.patch(`${USER_PHOTO_KEY}/focus`, focus);
   return response.data;
 };
 

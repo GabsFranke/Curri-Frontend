@@ -1,7 +1,7 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useSWRConfig } from "swr";
 import { ApiError } from "@/lib/api/client";
-import { USER_PHOTO_KEY, deleteUserPhoto, uploadUserPhoto } from "@/lib/api/users";
+import { USER_PHOTO_KEY, deleteUserPhoto, setPhotoFocus, uploadUserPhoto, type PhotoFocus } from "@/lib/api/users";
 import { isCvListKey } from "@/hooks/useCvList";
 import { usePhotoStore } from "@/store/photoStore";
 import { serverMessage } from "@/components/dashboard/templates/templateUtils";
@@ -12,6 +12,7 @@ export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 const TOO_BIG = "The photo must be at most 5 MB";
 const UPLOAD_FAILED = "Could not upload the photo. Try again.";
 const REMOVE_FAILED = "Could not remove the photo. Try again.";
+const FRAME_FAILED = "Could not save the framing. Try again.";
 const BUSY = "Another photo change is still on its way.";
 const TOO_MANY = "Too many uploads. Try again in a minute.";
 
@@ -20,6 +21,12 @@ export interface PhotoActions {
   upload: (file: File) => Promise<string | null>;
   /** Removes the photo. Resolves with null once it is gone, else with why not. */
   remove: () => Promise<string | null>;
+  /**
+   * Frames the photo. A framing sent while another is still on its way waits
+   * and goes out after it, so the last one wins. Resolves with null once it is
+   * stored, else with why not.
+   */
+  frame: (focus: PhotoFocus) => Promise<string | null>;
   /** The change is on its way: the request, then the CV and the photo are read again. */
   busy: boolean;
   /** Why the last action failed (the server's message when it gave one); null after a success. */
@@ -78,5 +85,27 @@ export function usePhotoActions(): PhotoActions {
 
   const remove = useCallback(() => run(() => deleteUserPhoto(), REMOVE_FAILED), [run]);
 
-  return { upload, remove, busy, error };
+  const framing = useRef(false);
+  const queuedFocus = useRef<PhotoFocus | null>(null);
+  const frame = useCallback(
+    async (focus: PhotoFocus): Promise<string | null> => {
+      if (framing.current) {
+        queuedFocus.current = focus;
+        return null;
+      }
+      framing.current = true;
+      let failure: string | null;
+      try {
+        failure = await run(() => setPhotoFocus(focus), FRAME_FAILED);
+      } finally {
+        framing.current = false;
+      }
+      const next = queuedFocus.current;
+      queuedFocus.current = null;
+      return failure ?? (next ? frame(next) : null);
+    },
+    [run]
+  );
+
+  return { upload, remove, frame, busy, error };
 }

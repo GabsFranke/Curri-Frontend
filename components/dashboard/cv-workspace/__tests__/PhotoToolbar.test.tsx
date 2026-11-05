@@ -11,6 +11,7 @@ const renderToolbar = (overrides: Partial<PhotoToolbarProps> = {}) => {
     hasPhoto: false,
     onUpload: jest.fn().mockResolvedValue(undefined),
     onRemove: jest.fn().mockResolvedValue(undefined),
+    onAdjust: jest.fn(),
     onClose: jest.fn(),
     ...overrides,
   };
@@ -45,6 +46,20 @@ describe("PhotoToolbar", () => {
     expect(screen.getByRole("button", { name: "Replace photo" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add photo" })).not.toBeInTheDocument();
+  });
+
+  it("offers Adjust only with a photo, and it asks to open the framing", () => {
+    const { props, rerender } = renderToolbar({ hasPhoto: true });
+
+    fireEvent.click(screen.getByRole("button", { name: "Adjust" }));
+    expect(props.onAdjust).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <ThemeProvider theme={createAppTheme()}>
+        <PhotoToolbar {...props} hasPhoto={false} />
+      </ThemeProvider>
+    );
+    expect(screen.queryByRole("button", { name: "Adjust" })).not.toBeInTheDocument();
   });
 
   it("opens the system file picker straight from the click, for JPEG, PNG and WebP", () => {

@@ -21,6 +21,9 @@ export interface WorkspaceLayoutProps {
   toolbar?: ReactNode;
   /** The canvas: the A4 page, a template preview. */
   children: ReactNode;
+  /** Opens or closes the inspector from outside (a canvas control that sends the user to a group in it); pass `onInspectorOpenChange` with it, and keep the choice remembered with `useRememberedOpen(INSPECTOR_OPEN_KEY)`. */
+  inspectorOpen?: boolean;
+  onInspectorOpenChange?: (open: boolean) => void;
 }
 
 /**
@@ -35,11 +38,13 @@ export interface WorkspaceLayoutProps {
  * inspector moves under the canvas, with no Panel button, and the whole page
  * scrolls.
  */
-export default function WorkspaceLayout({ inspector, toolbar, children }: WorkspaceLayoutProps) {
+export default function WorkspaceLayout({ inspector, toolbar, children, inspectorOpen, onInspectorOpenChange }: WorkspaceLayoutProps) {
   const theme = useTheme();
   const phone = useMediaQuery(theme.breakpoints.down("sm"));
   const panelId = useId();
-  const [open, setOpen] = useRememberedOpen(INSPECTOR_OPEN_KEY);
+  const [remembered, remember] = useRememberedOpen(INSPECTOR_OPEN_KEY);
+  const open = inspectorOpen ?? remembered;
+  const setOpen = onInspectorOpenChange ?? remember;
   const toolbarRef = useRef<HTMLDivElement>(null);
   /** The toolbar's height, which wraps onto more rows when narrow: the floating inspector starts below it. */
   const [toolbarHeight, setToolbarHeight] = useState(0);

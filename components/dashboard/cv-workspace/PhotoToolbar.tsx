@@ -6,6 +6,7 @@ import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import PhotoCameraOutlinedIcon from "@mui/icons-material/PhotoCameraOutlined";
+import CropOutlinedIcon from "@mui/icons-material/CropOutlined";
 import { alpha, type Theme } from "@mui/material/styles";
 import { usePhotoPicker } from "@/hooks/usePhotoPicker";
 import { keepFocus, pillButtonSx, pillDangerButtonSx, pillQuestionSx, pillSx } from "./toolbarPill";
@@ -22,6 +23,8 @@ export interface PhotoToolbarProps {
   /** Stores the chosen file. The toolbar shows progress until it settles; a failure is the caller's to show. */
   onUpload: (file: File) => Promise<void>;
   onRemove: () => Promise<void>;
+  /** Opens the framing in the Design tab; the pill closes. Adjust shows only with a photo. */
+  onAdjust: () => void;
   onClose: () => void;
   /** The page scrolled the photo out of view: the pill stays mounted (it keeps its state and listeners) but hidden. */
   offscreen?: boolean;
@@ -31,7 +34,7 @@ export interface PhotoToolbarProps {
 
 /**
  * The ink pill over the photo spot of the CV page, like the line toolbar:
- * Add photo, or Replace photo and Remove. Add and Replace open the system
+ * Add photo, or Replace photo, Adjust and Remove. Add and Replace open the system
  * file picker at once; Remove asks first, inline, like the line toolbar's
  * Delete entry. It closes on Escape, on a click outside it and when the action
  * is done; while the photo is on its way it shows the progress.
@@ -42,6 +45,7 @@ export default function PhotoToolbar({
   hasPhoto,
   onUpload,
   onRemove,
+  onAdjust,
   onClose,
   offscreen = false,
   focusRequest = 0,
@@ -172,6 +176,20 @@ export default function PhotoToolbar({
           >
             {hasPhoto ? "Replace photo" : "Add photo"}
           </Button>
+          {hasPhoto && (
+            <Button
+              size="small"
+              variant="text"
+              color="inherit"
+              disabled={working !== null}
+              startIcon={<CropOutlinedIcon fontSize="inherit" />}
+              onMouseDown={keepFocus}
+              onClick={onAdjust}
+              sx={disabledSx}
+            >
+              Adjust
+            </Button>
+          )}
           {hasPhoto && (
             <Button
               ref={removeRef}

@@ -6,7 +6,8 @@ import { mutate } from "swr";
 import { format } from "date-fns";
 import Box from "@mui/material/Box";
 import Inspector from "@/components/ui/Inspector";
-import WorkspaceLayout from "@/components/ui/patterns/WorkspaceLayout";
+import WorkspaceLayout, { INSPECTOR_OPEN_KEY } from "@/components/ui/patterns/WorkspaceLayout";
+import { useRememberedOpen } from "@/components/ui/patterns/SidePanel";
 import { CvSwrWrapper } from "@/components/ui/SwrWrapper";
 import LivePreview from "@/components/dashboard/preview/LivePreview";
 import type { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
@@ -125,6 +126,9 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   const router = useRouter();
   const { showSnackbar } = useSnackbar();
   const [tab, setTab] = useState("job");
+  const [inspectorOpen, setInspectorOpen] = useRememberedOpen(INSPECTOR_OPEN_KEY);
+  // Counts the pill's Adjust clicks: the Design tab opens its Photo group on each.
+  const [photoRequest, setPhotoRequest] = useState(0);
   const [line, setLine] = useState<EditedLine | null>(null);
   // The line toolbar and the photo toolbar are never open together.
   const [photo, setPhoto] = useState<PhotoSpot | null>(null);
@@ -745,6 +749,12 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   const handlePhotoUpload = useCallback((file: File) => changePhoto(() => uploadPhoto(file)), [changePhoto, uploadPhoto]);
   const handlePhotoRemove = useCallback(() => changePhoto(removePhoto), [changePhoto, removePhoto]);
   const closePhotoToolbar = useCallback(() => setPhoto(null), []);
+  const handlePhotoAdjust = useCallback(() => {
+    setPhoto(null);
+    setTab("design");
+    setInspectorOpen(true);
+    setPhotoRequest((count) => count + 1);
+  }, [setInspectorOpen]);
 
   const domainActions: CVPreviewDomainActions = useMemo(
     () => ({
@@ -806,10 +816,29 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
     <CvSwrWrapper isLoading={isLoading} error={error} cvData={cvData || null} onRetry={() => mutateCvData()}>
       <CVPreviewProvider config={storeConfig}>
         <WorkspaceLayout
+          inspectorOpen={inspectorOpen}
+          onInspectorOpenChange={setInspectorOpen}
           inspector={
-            <Inspector tabs={TABS} value={tab} onChange={setTab} label="CV inspector">
+            <Inspector
+              tabs={TABS}
+              value={tab}
+              onChange={(next) => {
+                // Coming back to Design later does not open the Photo group again.
+                setPhotoRequest(0);
+                setTab(next);
+              }}
+              label="CV inspector"
+            >
               {cv && tab === "job" && <JobTab cv={cv} />}
-              {cv && tab === "design" && <DesignTab cv={cv} onChange={updateCv} onSave={() => saveDocument(false)} />}
+              {cv && tab === "design" && (
+                <DesignTab
+                  cv={cv}
+                  onChange={updateCv}
+                  onSave={() => saveDocument(false)}
+                  photoRequest={photoRequest}
+                  onPhotoChanged={syncServerFields}
+                />
+              )}
               {cv && tab === "outline" && <OutlineTab cv={cv} onChange={updateCv} />}
             </Inspector>
           }
@@ -869,6 +898,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
                   hasPhoto={photo.hasPhoto}
                   onUpload={handlePhotoUpload}
                   onRemove={handlePhotoRemove}
+                  onAdjust={handlePhotoAdjust}
                   onClose={closePhotoToolbar}
                   offscreen={photo.offscreen}
                   focusRequest={photoClicks}

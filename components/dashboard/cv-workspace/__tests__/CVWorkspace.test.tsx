@@ -84,8 +84,10 @@ jest.mock("@/lib/api/cv", () => ({
 const mockGetActiveTask = jest.fn();
 const mockUploadUserPhoto = jest.fn();
 const mockDeleteUserPhoto = jest.fn();
+const mockGetUserPhoto = jest.fn();
 jest.mock("@/lib/api/users", () => ({
   ...jest.requireActual("@/lib/api/users"),
+  getUserPhoto: (...args: unknown[]) => mockGetUserPhoto(...args),
   uploadUserPhoto: (...args: unknown[]) => mockUploadUserPhoto(...args),
   deleteUserPhoto: (...args: unknown[]) => mockDeleteUserPhoto(...args),
 }));
@@ -1284,6 +1286,27 @@ describe("CVWorkspace photo", () => {
     photoClick(true);
     expect(within(photoToolbar()!).getByRole("button", { name: "Replace photo" })).toBeInTheDocument();
     expect(within(photoToolbar()!).getByRole("button", { name: "Remove" })).toBeInTheDocument();
+  });
+
+  it("closes the pill on Adjust and opens the Design tab's Photo group, even from a closed panel", async () => {
+    localStorage.setItem("curri_workspace_inspector_open", "0");
+    mockGetUserPhoto.mockResolvedValue({ photo: "data:image/jpeg;base64,AA", original: "data:image/jpeg;base64,AA", focus: null });
+    mockCvData = { ...mockCvData, template: { ...mockCvData.template, has_photo_spot: true } } as unknown as CvWithTemplate;
+    try {
+      renderWorkspace();
+      expect(screen.queryByRole("tablist", { name: "CV inspector" })).not.toBeInTheDocument();
+
+      photoClick(true);
+      fireEvent.click(within(photoToolbar()!).getByRole("button", { name: "Adjust" }));
+
+      expect(photoToolbar()).not.toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: "Design" })).toHaveAttribute("aria-selected", "true");
+      const group = screen.getByText("Photo", { selector: "summary > span" }).closest("details")!;
+      expect(group).toHaveAttribute("open");
+      expect(await screen.findByRole("group", { name: /Your photo/ })).toBeInTheDocument();
+    } finally {
+      localStorage.removeItem("curri_workspace_inspector_open");
+    }
   });
 
   it("is never open together with the line toolbar", () => {
