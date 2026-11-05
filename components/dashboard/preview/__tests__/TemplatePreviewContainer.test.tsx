@@ -1,5 +1,5 @@
 import React from "react";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { TemplatePreviewContainer } from "../TemplatePreviewContainer";
 import { ApiError } from "@/lib/api/client";
 import type { StyleVariables } from "@/types/style.types";
@@ -16,6 +16,7 @@ type FrameProps = {
 
 let frameProps: FrameProps;
 let composed: { html: string; css: string } | null = null;
+let composing = false;
 const mockRender = jest.fn();
 
 jest.mock("../IframeRenderer", () => ({
@@ -32,7 +33,7 @@ jest.mock("@/lib/api/templates", () => ({
 jest.mock("@/hooks/useComposedTemplate", () => ({
   useComposedTemplate: () => ({
     composedTemplate: composed,
-    isLoading: false,
+    isLoading: composing,
     error: null,
   }),
 }));
@@ -64,6 +65,7 @@ describe("TemplatePreviewContainer", () => {
     jest.useFakeTimers();
     jest.clearAllMocks();
     composed = { html: "<p>first</p>", css: "" };
+    composing = false;
     echoServer();
   });
 
@@ -137,5 +139,74 @@ describe("TemplatePreviewContainer", () => {
     expect(frameProps.isIframeReady).toBe(false);
     await flush(100);
     expect(frameProps.isIframeReady).toBe(true);
+  });
+
+  it("shows the error with a Try again button that renders again", async () => {
+    mockRender.mockRejectedValueOnce(new ApiError("Server error", 500));
+    render(tree());
+    await flush();
+    expect(screen.getByText("The preview could not load. Try again.")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await flush();
+
+    expect(mockRender).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(frameProps.renderedHtml).toBe("<p>first</p>");
+  });
+
+  it("keeps the Try again button on a template that cannot render, which focus does not retry", async () => {
+    const message = { message: "Missing helper", code: "TEMPLATE_RENDER_FAILED" };
+    mockRender.mockRejectedValue(new ApiError(message as unknown as string, 422, { statusCode: 422, message } as never));
+    render(tree());
+    await flush();
+
+    await act(async () => void window.dispatchEvent(new Event("focus")));
+    await flush();
+    expect(mockRender).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await flush();
+    expect(mockRender).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows the Skeleton, not the old page, while another template composes", async () => {
+    const { rerender } = render(tree());
+    await flush();
+    expect(frameProps.renderedHtml).toBe("<p>first</p>");
+
+    composed = null;
+    composing = true;
+    frameProps = { renderedHtml: "not rendered" } as FrameProps;
+    mockRender.mockClear();
+    rerender(tree({ content: { id: "tpl-2" } as never }));
+    await flush(1000);
+
+    expect(document.querySelector(".MuiSkeleton-root")).not.toBeNull();
+    expect(frameProps.renderedHtml).toBe("not rendered");
+    expect(mockRender).not.toHaveBeenCalled();
+
+    composed = { html: "<p>second</p>", css: "" };
+    composing = false;
+    rerender(tree({ content: { id: "tpl-2" } as never }));
+    await flush();
+
+    expect(document.querySelector(".MuiSkeleton-root")).toBeNull();
+    expect(mockRender).toHaveBeenCalledTimes(1);
+    expect(frameProps.renderedHtml).toBe("<p>second</p>");
+  });
+
+  it("shows no Skeleton when the same template revalidates or renders again with a page on screen", async () => {
+    const { rerender } = render(tree());
+    await flush();
+
+    composing = true;
+    mockRender.mockImplementation(() => new Promise(() => undefined));
+    composed = { html: "<p>edited</p>", css: "" };
+    rerender(tree());
+    await flush(100);
+
+    expect(document.querySelector(".MuiSkeleton-root")).toBeNull();
+    expect(frameProps.renderedHtml).toBe("<p>first</p>");
   });
 });

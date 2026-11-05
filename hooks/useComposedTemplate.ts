@@ -13,7 +13,8 @@
 
 "use client";
 
-import useSWR from "swr";
+import { useRef } from "react";
+import useSWR, { useSWRConfig } from "swr";
 import { swrFetcher } from "@/lib/swrFetchers";
 import type { ComposedTemplate } from "@/types/style.types";
 
@@ -55,7 +56,8 @@ export const useComposedTemplate = (
 ): UseComposedTemplateReturn => {
   const swrKey = templateId ? `/api/v1/templates/${templateId}/compose` : null;
 
-  const { data, error, isLoading, mutate } = useSWR(swrKey, swrFetcher, {
+  const { cache } = useSWRConfig();
+  const { data, error, mutate } = useSWR(swrKey, swrFetcher, {
     // Short deduplication window for real-time template editing
     dedupingInterval: 2000, // 2 seconds
     
@@ -69,12 +71,20 @@ export const useComposedTemplate = (
     keepPreviousData: true,
   });
 
-  // Parse the response data
-  const composedTemplate = data as ComposedTemplate | undefined;
+  // keepPreviousData also keeps the PREVIOUS TEMPLATE's data while a new one loads,
+  // and SWR gives no flag for that. Data belongs to this id once the cache holds a
+  // value for its key. Curri writing the template empties that value, then
+  // revalidates, so the id that last held a value keeps its data meanwhile.
+  const ownerRef = useRef<string | null>(null);
+  if (swrKey && cache.get(swrKey)?.data !== undefined) ownerRef.current = templateId;
+  const composedTemplate =
+    data && ownerRef.current === templateId ? (data as ComposedTemplate) : null;
 
   return {
-    composedTemplate: composedTemplate || null,
-    isLoading,
+    composedTemplate,
+    // Loading means no data for this id yet. SWR's own flag misses the first render
+    // of a new key, and says loading while Curri's write revalidates data that is on screen.
+    isLoading: Boolean(swrKey) && !composedTemplate && !error,
     error,
     mutate,
   };

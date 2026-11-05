@@ -23,13 +23,42 @@ const templateFailure = (failure: unknown): string | null => {
   return code === TEMPLATE_RENDER_FAILED && typeof message === "string" ? message : null;
 };
 
+/** The length of every list in the data, by path: what decides whether a path in the page still points at the same item. */
+export const listLengths = (data: unknown): string => {
+  const out: string[] = [];
+  const walk = (value: unknown, path: string) => {
+    if (Array.isArray(value)) {
+      out.push(`${path}:${value.length}`);
+      value.forEach((item, index) => walk(item, `${path}.${index}`));
+    } else if (value && typeof value === "object") {
+      for (const [key, item] of Object.entries(value)) walk(item, path ? `${path}.${key}` : key);
+    }
+  };
+  walk(data, "");
+  return out.join("|");
+};
+
 interface UseRenderedHtmlReturn {
-  /** The last good page. It stays while the next one loads; "" until the first one arrives. */
+  /** The last good page of this template. It stays while the next one loads; "" until the first one arrives. */
   html: string;
   /** The server's message when the template itself cannot render, or that the preview could not load when there is no page yet. */
   error: string | null;
   isRendering: boolean;
+  /** `listLengths` of the data the page on screen was rendered from. */
+  renderedLists: string;
+  /** Ask again after a failure. */
+  retry: () => void;
 }
+
+/** What is on screen, and the template it belongs to. */
+interface Shown {
+  id: string | null;
+  html: string;
+  error: string | null;
+  lists: string;
+}
+
+const NOTHING: Shown = { id: null, html: "", error: null, lists: "" };
 
 /**
  * The server renders the template; the browser sends data and gets HTML.
@@ -40,6 +69,10 @@ interface UseRenderedHtmlReturn {
  * it, with the latest data, and the response it leaves behind is dropped.
  * The first request of a template goes out at once, later ones after a short
  * debounce. A `cvId` has the server print that CV's photo.
+ *
+ * What it returns belongs to `templateId`: another template starts with no
+ * page and no error. After a failure that is not the template's fault, it asks
+ * once more each time the window gains focus or the network returns.
  */
 export const useRenderedHtml = (
   templateId: string | null,
@@ -48,8 +81,7 @@ export const useRenderedHtml = (
   cvId?: string
 ): UseRenderedHtmlReturn => {
   const { showSnackbar } = useSnackbar();
-  const [html, setHtml] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [shown, setShown] = useState<Shown>(NOTHING);
   const [isRendering, setIsRendering] = useState(false);
 
   const dataRef = useRef(data);
@@ -65,6 +97,8 @@ export const useRenderedHtml = (
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlightRef = useRef(false);
   const pendingRef = useRef(false);
+  // The last attempt failed for a reason that asking again could fix.
+  const failedRef = useRef(false);
   const firstRef = useRef(true);
   // Moves on when the template changes or the hook unmounts: older responses are ignored.
   const generationRef = useRef(0);
@@ -73,6 +107,7 @@ export const useRenderedHtml = (
     const id = templateIdRef.current;
     if (!id) return;
     const generation = generationRef.current;
+    const sent = dataRef.current;
     inFlightRef.current = true;
     pendingRef.current = false;
     setIsRendering(true);
@@ -93,19 +128,22 @@ export const useRenderedHtml = (
       void send();
       return;
     }
+    // The debounce timer sends the next request, so this answer, or this failure, is already old.
+    if (timerRef.current) return;
     setIsRendering(false);
 
     const templateReason = templateFailure(failure);
+    // A template that cannot render fails the same way again, so only the other failures are retried.
+    failedRef.current = page === null && !templateReason;
     if (page !== null) {
       htmlRef.current = page;
-      setHtml(page);
-      setError(null);
+      setShown({ id, html: page, error: null, lists: listLengths(sent) });
     } else if (templateReason) {
-      setError(templateReason);
+      setShown((current) => ({ ...current, id, error: templateReason }));
     } else if (htmlRef.current) {
       showSnackbarRef.current("Could not update the preview. Try again.", "error");
     } else {
-      setError("The preview could not load. Try again.");
+      setShown((current) => ({ ...current, id, error: "The preview could not load. Try again." }));
     }
   }, []);
 
@@ -117,9 +155,30 @@ export const useRenderedHtml = (
     void send();
   }, [send]);
 
-  // A new template starts over; unmount ends everything.
+  const retry = useCallback(() => {
+    // The timer is about to send the latest data
+    if (!timerRef.current) request();
+  }, [request]);
+
+  // Once per event, and only while the last attempt failed: a failure that keeps failing never loops.
+  useEffect(() => {
+    const onReturn = () => {
+      if (failedRef.current && !inFlightRef.current) retry();
+    };
+    window.addEventListener("online", onReturn);
+    window.addEventListener("focus", onReturn);
+    return () => {
+      window.removeEventListener("online", onReturn);
+      window.removeEventListener("focus", onReturn);
+    };
+  }, [retry]);
+
+  // A new template starts over, with no page of the old one; unmount ends everything.
   useEffect(() => {
     firstRef.current = true;
+    htmlRef.current = "";
+    failedRef.current = false;
+    setShown(NOTHING);
     return () => {
       generationRef.current += 1;
       inFlightRef.current = false;
@@ -149,7 +208,15 @@ export const useRenderedHtml = (
     }, DEBOUNCE_MS);
   }, [templateId, renderKey, request]);
 
-  return { html, error, isRendering };
+  // Until the effect above has run, the old template's page must not show under the new id.
+  const current = shown.id === templateId ? shown : NOTHING;
+  return {
+    html: current.html,
+    error: current.error,
+    isRendering,
+    renderedLists: current.lists,
+    retry,
+  };
 };
 
 export default useRenderedHtml;

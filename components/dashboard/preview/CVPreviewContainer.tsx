@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { Box, Typography, Skeleton, Alert } from "@mui/material";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { Box, Typography, Skeleton, Alert, Button } from "@mui/material";
 import { Error as ErrorIcon } from "@mui/icons-material";
 import { StyleVariables, Template } from "@/types/style.types";
 import { IframeRenderer } from "@/components/dashboard/preview/IframeRenderer";
@@ -13,7 +13,7 @@ import {
 import * as selectors from "@/store/cvPreview/selectors";
 import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import { useComposedTemplate } from "@/hooks/useComposedTemplate";
-import { useRenderedHtml } from "@/hooks/useRenderedHtml";
+import { listLengths, useRenderedHtml } from "@/hooks/useRenderedHtml";
 import type { ElementClickCallback, PhotoClickCallback } from "@/hooks/useIframeBridge";
 import { usePhotoStore } from "@/store/photoStore";
 
@@ -92,6 +92,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
     composedTemplate,
     isLoading: isComposing,
     error: compositionError,
+    mutate: reloadComposed,
   } = useComposedTemplate(templateId);
 
   // The CV's data as the server renders it
@@ -138,6 +139,8 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
     html: renderedHtml,
     error: serverError,
     isRendering,
+    renderedLists,
+    retry,
   } = useRenderedHtml(
     composedTemplate ? templateId : null,
     previewData,
@@ -145,6 +148,22 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
     (content as CvWithTemplate | null)?.id
   );
   const renderError = serverError ?? iframeError;
+
+  // The paths in the page on screen count from the lists it was rendered from. While
+  // the store's lists differ (a line deleted, a render not landed or failed), a click
+  // would edit the line at that path in the store, which is another line.
+  const pageIsBehind = useMemo(
+    () => renderedLists !== listLengths(previewData),
+    [renderedLists, previewData]
+  );
+  const pageIsBehindRef = useRef(pageIsBehind);
+  pageIsBehindRef.current = pageIsBehind;
+  const handleElementClick = useCallback<ElementClickCallback>(
+    (payload) => {
+      if (!pageIsBehindRef.current) onElementClick?.(payload);
+    },
+    [onElementClick]
+  );
 
   // Every render starts clean: an iframe error belongs to the page it reported on
   useEffect(() => {
@@ -220,7 +239,15 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
         }}
       >
         <ErrorIcon fontSize="large" sx={{ color: "error.main", mb: 2 }} />
-        <Alert severity="error" sx={{ maxWidth: 600 }}>
+        <Alert
+          severity="error"
+          sx={{ maxWidth: 600 }}
+          action={
+            <Button color="inherit" size="small" onClick={compositionError ? reloadComposed : retry}>
+              Try again
+            </Button>
+          }
+        >
           <Typography variant="h6" gutterBottom>
             Preview error
           </Typography>
@@ -283,7 +310,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
       onElementHover={onElementHover}
       onElementLeave={onElementLeave}
       onElementDoubleClick={onElementDoubleClick}
-      onElementClick={onElementClick}
+      onElementClick={handleElementClick}
       onPhotoClick={onPhotoClick}
       onEditSave={onEditSave}
       onEditCancel={onEditCancel}

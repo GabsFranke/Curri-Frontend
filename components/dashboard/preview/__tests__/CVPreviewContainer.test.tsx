@@ -1,10 +1,11 @@
 import React from "react";
-import { act, render } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { CVPreviewContainer } from "../CVPreviewContainer";
 import type { StyleVariables } from "@/types/style.types";
 import { usePhotoStore } from "@/store/photoStore";
+import { ApiError } from "@/lib/api/client";
 
-type FrameProps = { renderedHtml: string };
+type FrameProps = { renderedHtml: string; onElementClick?: (payload: never) => void };
 
 let frameProps: FrameProps;
 const mockRender = jest.fn();
@@ -20,10 +21,14 @@ jest.mock("@/lib/api/templates", () => ({
   renderTemplate: (...args: unknown[]) => mockRender(...args),
 }));
 
+// What the real hook gives: no data for a template that is still loading, never another template's
+let mockComposed: { html: string; css: string } | null = { html: "<p>{{name}}</p>", css: "" };
+let mockComposing = false;
+
 jest.mock("@/hooks/useComposedTemplate", () => ({
   useComposedTemplate: () => ({
-    composedTemplate: { html: "<p>{{name}}</p>", css: "" },
-    isLoading: false,
+    composedTemplate: mockComposed,
+    isLoading: mockComposing,
     error: null,
   }),
 }));
@@ -65,6 +70,8 @@ describe("CVPreviewContainer", () => {
   beforeEach(() => {
     jest.useFakeTimers();
     jest.clearAllMocks();
+    mockComposed = { html: "<p>{{name}}</p>", css: "" };
+    mockComposing = false;
     mockRender.mockImplementation(async (_id: string, data: { section_order?: string[] }) => ({
       data: { html: `<p>${(data.section_order ?? []).join(",")}</p>` },
     }));
@@ -171,5 +178,180 @@ describe("CVPreviewContainer", () => {
     await flush(100);
 
     expect(frameProps.renderedHtml).toBe("<p>summary,skills</p>");
+  });
+
+  describe("a failed render", () => {
+    it("shows the error with a Try again button that renders again", async () => {
+      mockRender.mockRejectedValueOnce(new ApiError("Server error", 500));
+      render(tree());
+      await flush();
+
+      expect(screen.getByText("The preview could not load. Try again.")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      await flush();
+
+      expect(mockRender).toHaveBeenCalledTimes(2);
+      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+      expect(frameProps.renderedHtml).toBe("<p>summary,skills</p>");
+    });
+  });
+
+  describe("a template switch", () => {
+    const withTemplate = (id: string) => cv({ template: { id } });
+    const skeleton = () => document.querySelector(".MuiSkeleton-root");
+
+    it("shows the Skeleton, not the old page under the new template, until the new one renders", async () => {
+      const { rerender } = render(tree());
+      await flush();
+      expect(frameProps.renderedHtml).toBe("<p>summary,skills</p>");
+      expect(skeleton()).toBeNull();
+
+      // The new template is composing: the hook has no data for it
+      mockComposed = null;
+      mockComposing = true;
+      mockRender.mockClear();
+      frameProps = { renderedHtml: "not rendered" };
+      rerender(tree({ content: withTemplate("tpl-2") }));
+      await flush(1000);
+
+      expect(skeleton()).not.toBeNull();
+      expect(frameProps.renderedHtml).toBe("not rendered");
+      expect(mockRender).not.toHaveBeenCalled();
+
+      mockComposed = { html: "<p>{{other}}</p>", css: "" };
+      mockComposing = false;
+      rerender(tree({ content: withTemplate("tpl-2") }));
+      await flush();
+
+      expect(mockRender).toHaveBeenCalledTimes(1);
+      expect(mockRender).toHaveBeenCalledWith("tpl-2", expect.anything(), "cv-1");
+      expect(skeleton()).toBeNull();
+      expect(frameProps.renderedHtml).toBe("<p>summary,skills</p>");
+    });
+
+    it("shows the error and its button, not the old page, when the new template fails to render", async () => {
+      const { rerender } = render(tree());
+      await flush();
+
+      mockRender.mockRejectedValue(new ApiError("Server error", 500));
+      rerender(tree({ content: withTemplate("tpl-2") }));
+      await flush();
+
+      expect(screen.getByText("The preview could not load. Try again.")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    });
+
+    it("shows no Skeleton when the same template revalidates with a page on screen", async () => {
+      const { rerender } = render(tree());
+      await flush();
+
+      // SWR revalidating (focus, Curri writing the template): data stays, a render may be on its way
+      mockComposing = true;
+      mockRender.mockImplementation(() => new Promise(() => undefined));
+      rerender(tree({ content: cv({ section_order: ["skills", "summary"] }) }));
+      await flush(100);
+
+      expect(skeleton()).toBeNull();
+      expect(frameProps.renderedHtml).toBe("<p>summary,skills</p>");
+
+      mockComposed = { html: "<p>{{name}} written by Curri</p>", css: "" };
+      rerender(tree({ content: cv({ section_order: ["skills", "summary"] }) }));
+      await flush(100);
+
+      expect(skeleton()).toBeNull();
+      expect(frameProps.renderedHtml).toBe("<p>summary,skills</p>");
+    });
+  });
+
+  describe("a click on a line", () => {
+    const BULLETS = ["a", "b", "c", "d"];
+    const withBullets = (bullets: string[], extra: Record<string, unknown> = {}) =>
+      cv({ preview_content: { name: "Maya", experience: [{ bullets }] }, ...extra });
+    const click = { elementId: "experience.0.bullets.2" } as never;
+    const onElementClick = jest.fn();
+
+    beforeEach(() => {
+      onElementClick.mockClear();
+      mockRender.mockImplementation(async (_id: string, data: { experience: { bullets: string[] }[] }) => ({
+        data: { html: `<p>${data.experience[0].bullets.join("")}</p>` },
+      }));
+    });
+
+    it("goes through while the page and the store have the same lists", async () => {
+      render(tree({ content: withBullets(BULLETS), onElementClick }));
+      await flush();
+
+      frameProps.onElementClick?.(click);
+      expect(onElementClick).toHaveBeenCalledWith(click);
+    });
+
+    it("is ignored after a line is deleted and the render fails: the page still has the old paths", async () => {
+      const { rerender } = render(tree({ content: withBullets(BULLETS), onElementClick }));
+      await flush();
+
+      mockRender.mockRejectedValue(new ApiError("Network Error", 503));
+      rerender(tree({ content: withBullets(["a", "c", "d"]), onElementClick }));
+      await flush(100);
+      expect(frameProps.renderedHtml).toBe("<p>abcd</p>");
+
+      frameProps.onElementClick?.(click);
+      expect(onElementClick).not.toHaveBeenCalled();
+    });
+
+    it("is ignored while the render after the deletion is on its way", async () => {
+      const { rerender } = render(tree({ content: withBullets(BULLETS), onElementClick }));
+      await flush();
+
+      mockRender.mockImplementation(() => new Promise(() => undefined));
+      rerender(tree({ content: withBullets(["a", "c", "d"]), onElementClick }));
+      await flush(10);
+
+      frameProps.onElementClick?.(click);
+      expect(onElementClick).not.toHaveBeenCalled();
+    });
+
+    it("is allowed again once the new page lands", async () => {
+      const { rerender } = render(tree({ content: withBullets(BULLETS), onElementClick }));
+      await flush();
+
+      mockRender.mockRejectedValueOnce(new ApiError("Network Error", 503));
+      rerender(tree({ content: withBullets(["a", "c", "d"]), onElementClick }));
+      await flush(100);
+      frameProps.onElementClick?.(click);
+      expect(onElementClick).not.toHaveBeenCalled();
+
+      // The window gaining focus asks again
+      await act(async () => void window.dispatchEvent(new Event("focus")));
+      await flush();
+
+      expect(frameProps.renderedHtml).toBe("<p>acd</p>");
+      frameProps.onElementClick?.(click);
+      expect(onElementClick).toHaveBeenCalledTimes(1);
+    });
+
+    it("is allowed for a text edit that is still to render: the lists have the same lengths", async () => {
+      const { rerender } = render(tree({ content: withBullets(BULLETS), onElementClick }));
+      await flush();
+
+      mockRender.mockImplementation(() => new Promise(() => undefined));
+      rerender(tree({ content: withBullets(["a", "b", "C", "d"]), onElementClick }));
+      await flush(100);
+
+      frameProps.onElementClick?.(click);
+      expect(onElementClick).toHaveBeenCalledTimes(1);
+    });
+
+    it("is ignored when a bullet was added and the page has not caught up, and the add bullet path never goes through it", async () => {
+      const { rerender } = render(tree({ content: withBullets(BULLETS), onElementClick }));
+      await flush();
+
+      // The toolbar's add bullet writes the store and starts the edit itself: no click involved
+      mockRender.mockImplementation(() => new Promise(() => undefined));
+      rerender(tree({ content: withBullets(["a", "b", "", "c", "d"]), onElementClick }));
+      await flush(100);
+
+      frameProps.onElementClick?.(click);
+      expect(onElementClick).not.toHaveBeenCalled();
+    });
   });
 });

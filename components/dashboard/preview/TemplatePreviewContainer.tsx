@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { Box, Typography, Skeleton, Alert } from "@mui/material";
+import { Box, Typography, Skeleton, Alert, Button } from "@mui/material";
 import { Error as ErrorIcon } from "@mui/icons-material";
 import { StyleVariables, Template } from "@/types/style.types";
 import { IframeRenderer } from "./IframeRenderer";
@@ -54,6 +54,7 @@ export const TemplatePreviewContainer: React.FC<
     composedTemplate,
     isLoading: isComposing,
     error: compositionError,
+    mutate: reloadComposed,
   } = useComposedTemplate(templateId);
 
   // The server renders, with its own sample CV. A template edit changes the
@@ -62,6 +63,7 @@ export const TemplatePreviewContainer: React.FC<
     html: renderedHtml,
     error: serverError,
     isRendering,
+    retry,
   } = useRenderedHtml(
     composedTemplate ? templateId : null,
     null,
@@ -118,7 +120,15 @@ export const TemplatePreviewContainer: React.FC<
         }}
       >
         <ErrorIcon fontSize="large" sx={{ color: "error.main", mb: 2 }} />
-        <Alert severity="error" sx={{ maxWidth: 600 }}>
+        <Alert
+          severity="error"
+          sx={{ maxWidth: 600 }}
+          action={
+            <Button color="inherit" size="small" onClick={compositionError ? reloadComposed : retry}>
+              Try again
+            </Button>
+          }
+        >
           <Typography variant="h6" gutterBottom>
             Preview error
           </Typography>

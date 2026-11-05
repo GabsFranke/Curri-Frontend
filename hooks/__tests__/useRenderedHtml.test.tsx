@@ -1,5 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
-import { useRenderedHtml } from "../useRenderedHtml";
+import { listLengths, useRenderedHtml } from "../useRenderedHtml";
 import { ApiError } from "@/lib/api/client";
 
 const mockRender = jest.fn();
@@ -76,7 +76,7 @@ describe("useRenderedHtml", () => {
 
     expect(mockRender).toHaveBeenCalledTimes(1);
     expect(mockRender).toHaveBeenCalledWith("tpl-1", { n: 1 }, undefined);
-    expect(result.current).toEqual({ html: "", error: null, isRendering: true });
+    expect(result.current).toMatchObject({ html: "", error: null, isRendering: true });
   });
 
   it("sends the CV's id as the third argument so the server prints that CV's photo", () => {
@@ -269,5 +269,229 @@ describe("useRenderedHtml", () => {
 
     await answer(1, "<p>new template</p>");
     expect(result.current.html).toBe("<p>new template</p>");
+  });
+
+  describe("retry after a failure", () => {
+    const focus = () => act(async () => void window.dispatchEvent(new Event("focus")));
+    const online = () => act(async () => void window.dispatchEvent(new Event("online")));
+
+    it("asks again once on focus and once on online, and stops when one succeeds", async () => {
+      const { result } = setup();
+      await fail(0, new ApiError("Server error", 500));
+      expect(result.current.error).toBe("The preview could not load. Try again.");
+
+      await focus();
+      expect(mockRender).toHaveBeenCalledTimes(2);
+      // One attempt per event: it fails again, nothing loops
+      await fail(1, new ApiError("Network Error", 503));
+      await tick(5000);
+      expect(mockRender).toHaveBeenCalledTimes(2);
+
+      await online();
+      expect(mockRender).toHaveBeenCalledTimes(3);
+      await answer(2, "<p>back</p>");
+      expect(result.current.html).toBe("<p>back</p>");
+      expect(result.current.error).toBeNull();
+
+      await focus();
+      await online();
+      expect(mockRender).toHaveBeenCalledTimes(3);
+    });
+
+    it("does not ask twice while an attempt is in flight", async () => {
+      setup();
+      await fail(0, new ApiError("Server error", 500));
+      await focus();
+      await focus();
+      await online();
+      expect(mockRender).toHaveBeenCalledTimes(2);
+    });
+
+    it("retries a failed update that left a page on screen", async () => {
+      const { result, rerender } = setup();
+      await answer(0, "<p>one</p>");
+      rerender({ id: "tpl-1", data: { n: 2 }, key: 2 });
+      await tick(100);
+      await fail(1, new ApiError("Network Error", 503));
+
+      await focus();
+      expect(mockRender).toHaveBeenCalledTimes(3);
+      await answer(2, "<p>two</p>");
+      expect(result.current.html).toBe("<p>two</p>");
+    });
+
+    it("never retries on focus after a success", async () => {
+      const { rerender } = setup();
+      await answer(0, "<p>one</p>");
+      await focus();
+      await online();
+      expect(mockRender).toHaveBeenCalledTimes(1);
+
+      rerender({ id: "tpl-1", data: { n: 2 }, key: 2 });
+      await tick(100);
+      await answer(1, "<p>two</p>");
+      await focus();
+      expect(mockRender).toHaveBeenCalledTimes(2);
+    });
+
+    it("never retries on focus when the template cannot render, but the button asks again", async () => {
+      const { result } = setup();
+      await fail(0, templateError("Missing helper"));
+      expect(result.current.error).toBe("Missing helper");
+
+      await focus();
+      await online();
+      expect(mockRender).toHaveBeenCalledTimes(1);
+
+      act(() => result.current.retry());
+      expect(mockRender).toHaveBeenCalledTimes(2);
+    });
+
+    it("forgets the failure when the template changes", async () => {
+      const { rerender } = setup();
+      await fail(0, new ApiError("Server error", 500));
+      rerender({ id: "tpl-2", data: { n: 1 }, key: 1 });
+      await answer(1, "<p>two</p>");
+      await focus();
+      expect(mockRender).toHaveBeenCalledTimes(2);
+    });
+
+    it("stops listening on unmount", async () => {
+      const { unmount } = setup();
+      await fail(0, new ApiError("Server error", 500));
+      unmount();
+      await focus();
+      expect(mockRender).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("template change", () => {
+    it("shows no page of the old template under the new id, and asks for the new one", async () => {
+      const { result, rerender } = setup();
+      await answer(0, "<p>A</p>");
+      expect(result.current.html).toBe("<p>A</p>");
+
+      rerender({ id: "tpl-2", data: { n: 1 }, key: 1 });
+      // Already in the first pass after the change
+      expect(result.current.html).toBe("");
+      expect(mockRender).toHaveBeenLastCalledWith("tpl-2", { n: 1 }, undefined);
+
+      await answer(1, "<p>B</p>");
+      expect(result.current.html).toBe("<p>B</p>");
+    });
+
+    it("keeps no page when the new template fails to load", async () => {
+      const { result, rerender } = setup();
+      await answer(0, "<p>A</p>");
+
+      rerender({ id: "tpl-2", data: { n: 1 }, key: 1 });
+      await fail(1, new ApiError("Server error", 500));
+
+      expect(result.current.html).toBe("");
+      expect(result.current.error).toBe("The preview could not load. Try again.");
+      expect(mockShowSnackbar).not.toHaveBeenCalled();
+    });
+
+    it("drops the old template's error", async () => {
+      const { result, rerender } = setup();
+      await fail(0, templateError("Missing helper"));
+      expect(result.current.error).toBe("Missing helper");
+
+      rerender({ id: "tpl-2", data: { n: 1 }, key: 1 });
+      expect(result.current.error).toBeNull();
+    });
+
+    it("sends nothing while the template id is null, then renders the new one once", async () => {
+      const { result, rerender } = setup();
+      await answer(0, "<p>A</p>");
+
+      // The container passes null until the composed template is for the new id
+      rerender({ id: null, data: { n: 1 }, key: 1 });
+      expect(result.current.html).toBe("");
+      await tick(1000);
+      expect(mockRender).toHaveBeenCalledTimes(1);
+
+      rerender({ id: "tpl-2", data: { n: 1 }, key: 2 });
+      expect(mockRender).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe("an answer during the debounce", () => {
+    it("is not applied: the timer sends the next request, which is the one that counts", async () => {
+      const { result, rerender } = setup();
+      await answer(0, "<p>one</p>");
+      rerender({ id: "tpl-1", data: { n: 2 }, key: 2 });
+      await tick(100);
+      expect(mockRender).toHaveBeenCalledTimes(2);
+
+      // The user adds a bullet while that request is out: the debounce is running
+      rerender({ id: "tpl-1", data: { n: 3 }, key: 3 });
+      await tick(50);
+      await answer(1, "<p>two, without the new bullet</p>");
+      expect(result.current.html).toBe("<p>one</p>");
+      expect(result.current.isRendering).toBe(true);
+
+      await tick(50);
+      expect(mockRender).toHaveBeenCalledTimes(3);
+      expect(mockRender).toHaveBeenLastCalledWith("tpl-1", { n: 3 }, undefined);
+      await answer(2, "<p>three</p>");
+      expect(result.current.html).toBe("<p>three</p>");
+      expect(result.current.isRendering).toBe(false);
+    });
+
+    it("drops a failure in that window too: the next request reports its own result", async () => {
+      const { result, rerender } = setup();
+      await answer(0, "<p>one</p>");
+      rerender({ id: "tpl-1", data: { n: 2 }, key: 2 });
+      await tick(100);
+      rerender({ id: "tpl-1", data: { n: 3 }, key: 3 });
+      await tick(50);
+      await fail(1, new ApiError("Network Error", 503));
+
+      expect(mockShowSnackbar).not.toHaveBeenCalled();
+      expect(result.current.isRendering).toBe(true);
+
+      await tick(50);
+      await answer(2, "<p>three</p>");
+      expect(result.current.html).toBe("<p>three</p>");
+      expect(mockShowSnackbar).not.toHaveBeenCalled();
+    });
+
+    it("still reports when the request after the window fails", async () => {
+      const { result, rerender } = setup();
+      await answer(0, "<p>one</p>");
+      rerender({ id: "tpl-1", data: { n: 2 }, key: 2 });
+      await tick(100);
+      rerender({ id: "tpl-1", data: { n: 3 }, key: 3 });
+      await tick(50);
+      await answer(1, "<p>two</p>");
+      await tick(50);
+      await fail(2, new ApiError("Network Error", 503));
+
+      expect(result.current.html).toBe("<p>one</p>");
+      expect(result.current.isRendering).toBe(false);
+      expect(mockShowSnackbar).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("renderedLists", () => {
+    it("is the list lengths of the data the page on screen was rendered from", async () => {
+      const first = { experience: [{ bullets: ["a", "b", "c", "d"] }], name: "Maya" };
+      const { result, rerender } = setup({ id: "tpl-1", data: first, key: 1 });
+      expect(result.current.renderedLists).toBe("");
+      await answer(0, "<p>one</p>");
+      expect(result.current.renderedLists).toBe("experience:1|experience.0.bullets:4");
+
+      // A failed render leaves the page, and so its lengths, where they were
+      rerender({ id: "tpl-1", data: { ...first, experience: [{ bullets: ["a", "c", "d"] }] }, key: 2 });
+      await tick(100);
+      await fail(1, new ApiError("Network Error", 503));
+      expect(result.current.renderedLists).toBe("experience:1|experience.0.bullets:4");
+    });
+
+    it("counts only arrays, by path", () => {
+      expect(listLengths({ a: [1, [2, 3]], b: { c: [] }, d: "x", e: null })).toBe("a:2|a.1:2|b.c:0");
+      expect(listLengths(null)).toBe("");
+    });
   });
 });
