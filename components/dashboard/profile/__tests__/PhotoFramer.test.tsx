@@ -257,6 +257,83 @@ describe("PhotoFramer", () => {
     expect(parseFloat(image.style.width)).toBeCloseTo(40, 3);
   });
 
+  describe("centring guides", () => {
+    const GUIDE_HIDE_DELAY = 800;
+    const guides = () => screen.getByTestId("photo-guides");
+    const advance = (ms: number) =>
+      act(() => {
+        jest.advanceTimersByTime(ms);
+      });
+
+    it("are hidden at rest, not exposed to assistive tech and do not take the pointer", () => {
+      setup(PORTRAIT);
+
+      expect(guides()).toHaveStyle({ opacity: "0", pointerEvents: "none" });
+      expect(guides()).toHaveAttribute("aria-hidden", "true");
+    });
+
+    it("show during a drag and stay right after pointer up, then fade out 800 ms after the last change", () => {
+      const { frame } = setup(PORTRAIT);
+
+      pointerDown(frame, [100, 100]);
+      expect(guides()).toHaveStyle({ opacity: "1" });
+      advance(5000);
+      pointerMove(frame, [100, 105]);
+      expect(guides()).toHaveStyle({ opacity: "1" });
+      pointerUp(frame, [100, 105]);
+      expect(guides()).toHaveStyle({ opacity: "1" });
+      advance(GUIDE_HIDE_DELAY - 1);
+      expect(guides()).toHaveStyle({ opacity: "1" });
+      advance(1);
+      expect(guides()).toHaveStyle({ opacity: "0" });
+    });
+
+    it("show after a slider change and hide 800 ms later", () => {
+      setup(PORTRAIT);
+      const field = screen.getByRole("spinbutton", { name: "Zoom" });
+
+      fireEvent.change(field, { target: { value: "50" } });
+      fireEvent.keyDown(field, { key: "Enter" });
+      expect(guides()).toHaveStyle({ opacity: "1" });
+      advance(GUIDE_HIDE_DELAY);
+      expect(guides()).toHaveStyle({ opacity: "0" });
+    });
+
+    it("show after a key and restart the 800 ms with each key", () => {
+      const { frame } = setup(PORTRAIT);
+
+      fireEvent.keyDown(frame, { key: "ArrowUp" });
+      expect(guides()).toHaveStyle({ opacity: "1" });
+      advance(500);
+      fireEvent.keyDown(frame, { key: "+" });
+      advance(500);
+      expect(guides()).toHaveStyle({ opacity: "1" });
+      advance(300);
+      expect(guides()).toHaveStyle({ opacity: "0" });
+    });
+
+    it("clear their timer when it goes away", () => {
+      const { frame, unmount } = setup(PORTRAIT);
+
+      fireEvent.keyDown(frame, { key: "ArrowUp" });
+      unmount();
+
+      expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it("do not change the one save for a drag", () => {
+      const { frame, onChange } = setup(PORTRAIT);
+
+      pointerDown(frame, [100, 100]);
+      pointerMove(frame, [100, 105]);
+      pointerMove(frame, [100, 110]);
+      pointerUp(frame, [100, 110]);
+      advance(5000);
+
+      expect(onChange).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it("goes back to the default framing with Reset", () => {
     const { onChange } = setup(PORTRAIT, { x: 0.7, y: 0.6, zoom: 2 });
 

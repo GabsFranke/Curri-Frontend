@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type Poin
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
+import { alpha } from "@mui/material/styles";
 import SliderRow from "@/components/ui/SliderRow";
 import { DEFAULT_PHOTO_FOCUS, type PhotoFocus } from "@/lib/api/users";
 
@@ -16,6 +17,8 @@ export const CANVAS_HEIGHT = 800;
 const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 3;
 const FRAME_MAX_WIDTH = 280;
+/** The centring guides fade out this long after the last change. */
+const GUIDE_HIDE_DELAY = 800;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const round = (value: number) => Number(value.toFixed(4));
@@ -65,6 +68,8 @@ export default function PhotoFramer({ original, focus, onChange }: PhotoFramerPr
   const localRef = useRef(local);
   const frameRef = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [guides, setGuides] = useState(false);
+  const guideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef(false);
   const drag = useRef<{ px: number; py: number; moved: boolean } | null>(null);
   const onChangeRef = useRef(onChange);
@@ -83,6 +88,17 @@ export default function PhotoFramer({ original, focus, onChange }: PhotoFramerPr
     localRef.current = clamped;
     setLocal(clamped);
     return clamped;
+  };
+
+  const holdGuides = () => {
+    if (guideTimer.current) clearTimeout(guideTimer.current);
+    guideTimer.current = null;
+    setGuides(true);
+  };
+
+  const fadeGuides = () => {
+    holdGuides();
+    guideTimer.current = setTimeout(() => setGuides(false), GUIDE_HIDE_DELAY);
   };
 
   const save = () => {
@@ -112,6 +128,13 @@ export default function PhotoFramer({ original, focus, onChange }: PhotoFramerPr
   // A pending change goes out when the framer goes away.
   useEffect(() => flush, [flush]);
 
+  useEffect(
+    () => () => {
+      if (guideTimer.current) clearTimeout(guideTimer.current);
+    },
+    [],
+  );
+
   // A framing that arrives from outside (the other place that shows the framer, another tab) is followed while nothing here is moving.
   useEffect(() => {
     if (drag.current || pending.current) return;
@@ -124,6 +147,7 @@ export default function PhotoFramer({ original, focus, onChange }: PhotoFramerPr
     if (event.button !== 0) return;
     event.currentTarget.setPointerCapture?.(event.pointerId);
     drag.current = { px: event.clientX, py: event.clientY, moved: false };
+    holdGuides();
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
@@ -147,6 +171,7 @@ export default function PhotoFramer({ original, focus, onChange }: PhotoFramerPr
     const start = drag.current;
     drag.current = null;
     if (start?.moved) save();
+    if (start) fadeGuides();
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -165,6 +190,7 @@ export default function PhotoFramer({ original, focus, onChange }: PhotoFramerPr
     const next = moves[event.key];
     if (!next) return;
     event.preventDefault();
+    fadeGuides();
     change(event.key.startsWith("Arrow") ? settle(next) : next);
   };
 
@@ -236,6 +262,41 @@ export default function PhotoFramer({ original, focus, onChange }: PhotoFramerPr
             height: `${round(((placed?.height ?? CANVAS_HEIGHT) / CANVAS_HEIGHT) * 100)}%`,
           }}
         />
+        {/* Centring guides: only while adjusting, never part of the CV. */}
+        <Box
+          aria-hidden
+          data-testid="photo-guides"
+          sx={(theme) => {
+            const line = alpha(theme.palette.common.white, 0.85);
+            const outline = `0 0 2px ${alpha(theme.palette.common.black, 0.6)}`;
+            return {
+              position: "absolute",
+              inset: 0,
+              zIndex: 1,
+              pointerEvents: "none",
+              opacity: guides ? 1 : 0,
+              transition: `opacity ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
+              "@media (prefers-reduced-motion: reduce)": { transition: "none" },
+              "& > *": { position: "absolute", boxSizing: "border-box" },
+              "& .guide-vertical": { left: "50%", top: 0, bottom: 0, width: "1px", transform: "translateX(-50%)", backgroundColor: line, boxShadow: outline },
+              "& .guide-horizontal": { top: "50%", left: 0, right: 0, height: "1px", transform: "translateY(-50%)", backgroundColor: line, boxShadow: outline },
+              "& .guide-oval": {
+                left: "50%",
+                top: "50%",
+                width: "56%",
+                aspectRatio: "3 / 4",
+                transform: "translate(-50%, -50%)",
+                borderRadius: "50%",
+                border: `1.5px solid ${line}`,
+                boxShadow: `${outline}, inset ${outline}`,
+              },
+            };
+          }}
+        >
+          <Box className="guide-vertical" />
+          <Box className="guide-horizontal" />
+          <Box className="guide-oval" />
+        </Box>
       </Box>
       <SliderRow
         label="Zoom"
@@ -244,7 +305,10 @@ export default function PhotoFramer({ original, focus, onChange }: PhotoFramerPr
         max={MAX_ZOOM * 100}
         step={1}
         unit="%"
-        onChange={(percent) => change({ ...localRef.current, zoom: percent / 100 })}
+        onChange={(percent) => {
+          fadeGuides();
+          change({ ...localRef.current, zoom: percent / 100 });
+        }}
       />
       <Typography variant="caption" sx={{ color: "text.secondary" }}>
         Drag to position it. Zoom out to show more.
