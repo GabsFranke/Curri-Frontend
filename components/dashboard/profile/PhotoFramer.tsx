@@ -15,6 +15,8 @@ const MIN_POINT = 0.05;
 const MAX_POINT = 0.95;
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 3;
+/** The tall shape's width over its height; the oval is what a square and this shape both keep. */
+const TALL_RATIO = 0.8;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const round = (value: number) => Number(value.toFixed(4));
@@ -25,6 +27,65 @@ const clampFocus = (focus: PhotoFocus): PhotoFocus => ({
 });
 const sameFocus = (a: PhotoFocus, b: PhotoFocus) => a.x === b.x && a.y === b.y && a.zoom === b.zoom;
 
+/** A box in percent of the square frame. */
+export interface FramerBox {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+const roundBox = (box: FramerBox): FramerBox => ({
+  left: round(box.left),
+  top: round(box.top),
+  width: round(box.width),
+  height: round(box.height),
+});
+
+/**
+ * Where everything sits in the frame, in percent of the square frame. The photo
+ * is fitted inside it and never moves. `kept` is the rectangle the server keeps
+ * (min(x, 1 - x) / zoom of the image either side of the focus, per axis), and
+ * `oval` is what every template shape keeps of it: the overlap of the square
+ * shape and the tall one, centred on the focus.
+ */
+export function framerGeometry(naturalWidth: number, naturalHeight: number, focus: PhotoFocus) {
+  const widthPercent = naturalWidth >= naturalHeight ? 100 : (naturalWidth / naturalHeight) * 100;
+  const heightPercent = naturalHeight >= naturalWidth ? 100 : (naturalHeight / naturalWidth) * 100;
+  const image: FramerBox = {
+    left: (100 - widthPercent) / 2,
+    top: (100 - heightPercent) / 2,
+    width: widthPercent,
+    height: heightPercent,
+  };
+
+  const halfX = Math.min(focus.x, 1 - focus.x) / focus.zoom;
+  const halfY = Math.min(focus.y, 1 - focus.y) / focus.zoom;
+  const kept: FramerBox = {
+    left: image.left + (focus.x - halfX) * widthPercent,
+    top: image.top + (focus.y - halfY) * heightPercent,
+    width: 2 * halfX * widthPercent,
+    height: 2 * halfY * heightPercent,
+  };
+
+  // The kept rectangle in image pixels decides the oval; a pixel is the same share of the frame on both axes.
+  const keptWidth = 2 * halfX * naturalWidth;
+  const keptHeight = 2 * halfY * naturalHeight;
+  const square = Math.min(keptWidth, keptHeight);
+  const tallWidth = Math.min(keptWidth, keptHeight * TALL_RATIO);
+  const percentPerPixel = widthPercent / naturalWidth;
+  const ovalWidth = Math.min(square, tallWidth) * percentPerPixel;
+  const ovalHeight = Math.min(square, tallWidth / TALL_RATIO) * percentPerPixel;
+  const oval: FramerBox = {
+    left: image.left + focus.x * widthPercent - ovalWidth / 2,
+    top: image.top + focus.y * heightPercent - ovalHeight / 2,
+    width: ovalWidth,
+    height: ovalHeight,
+  };
+
+  return { image: roundBox(image), kept: roundBox(kept), oval: roundBox(oval) };
+}
+
 export interface PhotoFramerProps {
   /** The whole stored photo as a data URI. */
   original: string;
@@ -34,12 +95,12 @@ export interface PhotoFramerProps {
 }
 
 /**
- * Chooses which part of the user's photo CV templates show. The frame shows
- * the whole photo with the chosen point in the middle, under an oval the face
- * should stay inside; drag the photo, or use the arrow keys (Shift for bigger
- * steps), and set the size with the slider or the plus and minus keys. Changes
- * show at once and reach `onChange` once they stop; a pending one is sent when
- * this unmounts.
+ * Chooses which part of the user's photo CV templates show. The frame shows the
+ * whole photo, fitted and still. The part the server keeps is bright, the rest
+ * dimmed, and an oval inside it marks what every template shape shows. Drag the
+ * oval onto the face, or use the arrow keys (Shift for bigger steps), and set
+ * the zoom with the slider or the plus and minus keys. Changes show at once and
+ * reach `onChange` once they stop; a pending one is sent when this unmounts.
  */
 export default function PhotoFramer({ original, focus, onChange }: PhotoFramerProps) {
   const [local, setLocal] = useState<PhotoFocus>(focus);
@@ -88,11 +149,7 @@ export default function PhotoFramer({ original, focus, onChange }: PhotoFramerPr
     show(focus);
   }, [focus.x, focus.y, focus.zoom]); // eslint-disable-line react-hooks/exhaustive-deps -- show only sets state
 
-  const { width: imageWidth, height: imageHeight } = size;
-  const shortSide = Math.min(imageWidth, imageHeight);
-  // Everything is in percent of the square frame, so the maths needs no measuring: scale = (frame / short side) * zoom.
-  const widthPercent = (imageWidth / shortSide) * local.zoom * 100;
-  const heightPercent = (imageHeight / shortSide) * local.zoom * 100;
+  const { image, kept, oval } = framerGeometry(size.width, size.height, local);
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
@@ -104,12 +161,12 @@ export default function PhotoFramer({ original, focus, onChange }: PhotoFramerPr
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const start = drag.current;
     if (!start) return;
-    const scale = (start.frame / shortSide) * localRef.current.zoom;
+    // The oval follows the pointer: a pixel of drag is a share of the fitted photo's width or height.
     start.moved = true;
     show({
       ...localRef.current,
-      x: start.x - (event.clientX - start.px) / (imageWidth * scale),
-      y: start.y - (event.clientY - start.py) / (imageHeight * scale),
+      x: start.x + (event.clientX - start.px) / ((start.frame * image.width) / 100),
+      y: start.y + (event.clientY - start.py) / ((start.frame * image.height) / 100),
     });
   };
 
@@ -122,12 +179,12 @@ export default function PhotoFramer({ original, focus, onChange }: PhotoFramerPr
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = event.shiftKey ? 0.05 : 0.01;
     const { x, y, zoom } = localRef.current;
-    // The arrow moves the photo the way it points, so the chosen point moves the other way.
+    // The arrow moves the oval the way it points.
     const moves: Record<string, PhotoFocus> = {
-      ArrowLeft: { x: x + step, y, zoom },
-      ArrowRight: { x: x - step, y, zoom },
-      ArrowUp: { x, y: y + step, zoom },
-      ArrowDown: { x, y: y - step, zoom },
+      ArrowLeft: { x: x - step, y, zoom },
+      ArrowRight: { x: x + step, y, zoom },
+      ArrowUp: { x, y: y - step, zoom },
+      ArrowDown: { x, y: y + step, zoom },
       "+": { x, y, zoom: zoom + 0.05 },
       "=": { x, y, zoom: zoom + 0.05 },
       "-": { x, y, zoom: zoom - 0.05 },
@@ -144,7 +201,7 @@ export default function PhotoFramer({ original, focus, onChange }: PhotoFramerPr
         ref={frameRef}
         tabIndex={0}
         role="group"
-        aria-label="Your photo. Drag, or use the arrow keys, to move it. Plus and minus change the size."
+        aria-label="Your photo. Drag the oval, or use the arrow keys, to move it. Plus and minus change the zoom."
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={endDrag}
@@ -178,31 +235,45 @@ export default function PhotoFramer({ original, focus, onChange }: PhotoFramerPr
             display: "block",
             maxWidth: "none",
             pointerEvents: "none",
-            width: `${widthPercent}%`,
-            height: `${heightPercent}%`,
-            left: `${50 - local.x * widthPercent}%`,
-            top: `${50 - local.y * heightPercent}%`,
+            left: `${image.left}%`,
+            top: `${image.top}%`,
+            width: `${image.width}%`,
+            height: `${image.height}%`,
           }}
         />
+        {/* What the server keeps: the shadow dims everything outside it. */}
         <Box
           aria-hidden
+          data-testid="photo-kept"
           sx={(theme) => ({
             position: "absolute",
-            left: "50%",
-            top: "50%",
-            width: "42%",
-            aspectRatio: "4 / 5",
-            transform: "translate(-50%, -50%)",
-            border: 2,
-            borderColor: "text.primary",
-            borderRadius: "50% / 45%",
+            left: `${kept.left}%`,
+            top: `${kept.top}%`,
+            width: `${kept.width}%`,
+            height: `${kept.height}%`,
             boxShadow: `0 0 0 999px ${alpha(theme.palette.background.default, 0.6)}`,
             pointerEvents: "none",
           })}
         />
+        {/* What every template shape keeps of it. */}
+        <Box
+          aria-hidden
+          data-testid="photo-oval"
+          sx={{
+            position: "absolute",
+            left: `${oval.left}%`,
+            top: `${oval.top}%`,
+            width: `${oval.width}%`,
+            height: `${oval.height}%`,
+            border: 2,
+            borderColor: "text.primary",
+            borderRadius: "50%",
+            pointerEvents: "none",
+          }}
+        />
       </Box>
       <SliderRow
-        label="Size"
+        label="Zoom"
         value={Math.round(local.zoom * 100)}
         min={MIN_ZOOM * 100}
         max={MAX_ZOOM * 100}
@@ -211,7 +282,7 @@ export default function PhotoFramer({ original, focus, onChange }: PhotoFramerPr
         onChange={(percent) => change({ ...localRef.current, zoom: percent / 100 })}
       />
       <Typography variant="caption" sx={{ color: "text.secondary" }}>
-        Keep your face inside the oval, so every shape shows it.
+        Drag the oval onto your face. What&apos;s inside it shows on every template.
       </Typography>
       <Box>
         <Button size="small" variant="text" color="inherit" onClick={() => change(DEFAULT_PHOTO_FOCUS)}>
