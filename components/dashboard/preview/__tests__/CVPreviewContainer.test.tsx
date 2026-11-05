@@ -85,7 +85,7 @@ describe("CVPreviewContainer", () => {
       section_metadata: METADATA,
       section_visibility: { summary: true, skills: true },
       section_order: ["summary", "skills"],
-    });
+    }, "cv-1");
     expect(frameProps.renderedHtml).toBe("<p>summary,skills</p>");
   });
 
@@ -140,7 +140,8 @@ describe("CVPreviewContainer", () => {
       expect.objectContaining({
         section_visibility: { summary: false, skills: true },
         section_order: ["skills", "summary"],
-      })
+      }),
+      "cv-1"
     );
     expect(frameProps.renderedHtml).toBe("<p>skills,summary</p>");
   });
@@ -155,7 +156,8 @@ describe("CVPreviewContainer", () => {
     expect(mockRender).toHaveBeenCalledTimes(2);
     expect(mockRender).toHaveBeenLastCalledWith(
       "tpl-1",
-      expect.objectContaining({ section_order: ["skills", "summary"] })
+      expect.objectContaining({ section_order: ["skills", "summary"] }),
+      "cv-1"
     );
   });
 

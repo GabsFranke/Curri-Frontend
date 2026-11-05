@@ -12,11 +12,11 @@ import { usePhotoActions } from "@/hooks/usePhotoActions";
 import { usePhotoPicker } from "@/hooks/usePhotoPicker";
 
 /**
- * The user's photo, on the profile: the portrait CV templates with a photo
- * spot show, with Add photo, or Replace and Remove. Its location and camera
+ * The user's photo, on the profile: the one new CVs start with, with Add photo,
+ * or Replace and Remove. Its location and camera
  * details are removed on upload by the server. A refused photo says why here.
  * Adjust opens the framer under the row: which part of the photo shows.
- * Remove asks first: it also sends the CVs that show the photo back to draft.
+ * Remove asks first: it keeps the CVs' own copies, or also clears them.
  */
 export default function ProfilePhoto() {
   const titleId = useId();
@@ -77,7 +77,7 @@ export default function ProfilePhoto() {
           Photo
         </Typography>
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          Shows on CV templates with a photo spot. Location and camera details are removed when you upload.
+          New CVs start with this photo. Your existing CVs keep theirs. Location and camera details are removed when you upload.
         </Typography>
         {error && (
           <Typography role="alert" variant="body2" sx={{ color: "error.text" }}>
@@ -146,6 +146,17 @@ export default function ProfilePhoto() {
                 >
                   Remove
                 </Button>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  color="error"
+                  onClick={() => {
+                    setConfirmingRemove(false);
+                    void remove(true);
+                  }}
+                >
+                  Also remove from all CVs
+                </Button>
                 <Button size="small" variant="text" color="inherit" onClick={() => setConfirmingRemove(false)}>
                   Keep
                 </Button>
@@ -153,7 +164,7 @@ export default function ProfilePhoto() {
             }
           >
             <Typography variant="body2">
-              Remove your photo? CVs that show it go back to draft, and their PDFs are deleted.
+              Remove your photo? Your CVs keep their own copies.
             </Typography>
           </InlineConfirm>
         )}

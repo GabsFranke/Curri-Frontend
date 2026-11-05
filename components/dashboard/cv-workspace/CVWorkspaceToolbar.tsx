@@ -400,6 +400,7 @@ export default function CVWorkspaceToolbar({
             })}
           >
             <PhotoRequiredConfirm
+              cvId={cvId}
               returnFocusRef={finalizeRef}
               onClose={() => setAskingPhoto(false)}
               onUploaded={finalizeWithPhoto}

@@ -82,14 +82,14 @@ jest.mock("@/lib/api/cv", () => ({
   rewriteCvLine: (...args: unknown[]) => mockRewriteCvLine(...args),
 }));
 const mockGetActiveTask = jest.fn();
-const mockUploadUserPhoto = jest.fn();
-const mockDeleteUserPhoto = jest.fn();
-const mockGetUserPhoto = jest.fn();
+const mockUploadCvPhoto = jest.fn();
+const mockDeleteCvPhoto = jest.fn();
+const mockGetCvPhoto = jest.fn();
 jest.mock("@/lib/api/users", () => ({
   ...jest.requireActual("@/lib/api/users"),
-  getUserPhoto: (...args: unknown[]) => mockGetUserPhoto(...args),
-  uploadUserPhoto: (...args: unknown[]) => mockUploadUserPhoto(...args),
-  deleteUserPhoto: (...args: unknown[]) => mockDeleteUserPhoto(...args),
+  getCvPhoto: (...args: unknown[]) => mockGetCvPhoto(...args),
+  uploadCvPhoto: (...args: unknown[]) => mockUploadCvPhoto(...args),
+  deleteCvPhoto: (...args: unknown[]) => mockDeleteCvPhoto(...args),
 }));
 jest.mock("@/lib/api/agent", () => ({
   ...jest.requireActual("@/lib/api/agent"),
@@ -1273,10 +1273,11 @@ describe("CVWorkspace photo", () => {
 
   beforeEach(() => {
     usePhotoStore.setState({ photoRevision: 0, photoChanging: false });
-    mockDeleteUserPhoto.mockResolvedValue(undefined);
+    mockDeleteCvPhoto.mockResolvedValue(undefined);
+    mockGetCvPhoto.mockResolvedValue({ photo: "data:image/jpeg;base64,AA", original: "data:image/jpeg;base64,AA", focus: null, own: true });
   });
 
-  it("opens the photo toolbar over the photo: Add photo for the placeholder, Replace photo and Remove for a photo", () => {
+  it("opens the photo toolbar over the photo: Add photo for the placeholder, Replace photo and Remove for a CV's own photo", async () => {
     renderWorkspace();
 
     photoClick(false);
@@ -1285,12 +1286,13 @@ describe("CVWorkspace photo", () => {
 
     photoClick(true);
     expect(within(photoToolbar()!).getByRole("button", { name: "Replace photo" })).toBeInTheDocument();
-    expect(within(photoToolbar()!).getByRole("button", { name: "Remove" })).toBeInTheDocument();
+    expect(await within(photoToolbar()!).findByRole("button", { name: "Remove" })).toBeInTheDocument();
+    expect(mockGetCvPhoto).toHaveBeenCalledWith(CV_ID);
   });
 
   it("closes the pill on Adjust and opens the Design tab's Photo group, even from a closed panel", async () => {
     localStorage.setItem("curri_workspace_inspector_open", "0");
-    mockGetUserPhoto.mockResolvedValue({ photo: "data:image/jpeg;base64,AA", original: "data:image/jpeg;base64,AA", focus: null });
+    mockGetCvPhoto.mockResolvedValue({ photo: "data:image/jpeg;base64,AA", original: "data:image/jpeg;base64,AA", focus: null, own: true });
     mockCvData = { ...mockCvData, template: { ...mockCvData.template, has_photo_spot: true } } as unknown as CvWithTemplate;
     try {
       renderWorkspace();
@@ -1428,20 +1430,20 @@ describe("CVWorkspace photo", () => {
     photoClick(true);
     mockMutateCvData.mockClear();
 
-    fireEvent.click(within(photoToolbar()!).getByRole("button", { name: "Remove" }));
-    expect(mockDeleteUserPhoto).not.toHaveBeenCalled();
+    fireEvent.click(await within(photoToolbar()!).findByRole("button", { name: "Remove" }));
+    expect(mockDeleteCvPhoto).not.toHaveBeenCalled();
     await act(async () => {
-      fireEvent.click(within(within(photoToolbar()!).getByRole("group", { name: "Remove your photo?" })).getByRole("button", { name: "Remove" }));
+      fireEvent.click(within(within(photoToolbar()!).getByRole("group", { name: "Remove this photo from this CV?" })).getByRole("button", { name: "Remove" }));
     });
 
-    expect(mockDeleteUserPhoto).toHaveBeenCalledTimes(1);
+    expect(mockDeleteCvPhoto).toHaveBeenCalledWith(CV_ID);
     expect(usePhotoStore.getState().photoRevision).toBe(1);
     expect(mockMutateCvData).toHaveBeenCalled();
     expect(photoToolbar()).not.toBeInTheDocument();
   });
 
   it("uploads the chosen file and closes", async () => {
-    mockUploadUserPhoto.mockResolvedValue({ photo_storage_key: "k" });
+    mockUploadCvPhoto.mockResolvedValue({ photo_storage_key: "k" });
     const { container } = renderWorkspace();
     photoClick(false);
     const file = new File(["x"], "me.png", { type: "image/png" });
@@ -1450,13 +1452,13 @@ describe("CVWorkspace photo", () => {
       fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } });
     });
 
-    expect(mockUploadUserPhoto).toHaveBeenCalledWith(file);
+    expect(mockUploadCvPhoto).toHaveBeenCalledWith(CV_ID, file);
     expect(usePhotoStore.getState().photoRevision).toBe(1);
     expect(photoToolbar()).not.toBeInTheDocument();
   });
 
   it("shows the server's message in the snackbar when the photo is refused", async () => {
-    mockUploadUserPhoto.mockRejectedValue(
+    mockUploadCvPhoto.mockRejectedValue(
       new ApiError("The photo must be a JPEG, PNG or WebP image", 400, { message: "The photo must be a JPEG, PNG or WebP image" })
     );
     const { container } = renderWorkspace();

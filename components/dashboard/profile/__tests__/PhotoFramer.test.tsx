@@ -2,8 +2,8 @@ import React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
-import PhotoFramer, { FRAME_SAVE_DELAY, photoPlacement } from "../PhotoFramer";
-import { DEFAULT_PHOTO_FOCUS, type PhotoFocus } from "@/lib/api/users";
+import PhotoFramer, { FRAME_SAVE_DELAY, defaultFocusFor, photoPlacement } from "../PhotoFramer";
+import type { PhotoFocus } from "@/lib/api/users";
 
 const FRAME = 200;
 
@@ -85,45 +85,60 @@ describe("photoPlacement", () => {
     expect(r.top).toBeCloseTo(-26.67, 2);
   });
 
-  it("clamps the top edge to the canvas", () => {
-    expect(place(600, 800, 0.5, 0, 1).top).toBeCloseTo(0, 2);
-    expect(place(600, 800, 0.5, 1, 1).top).toBeCloseTo(-53.33, 2);
+  it("places the point at the canvas centre with no clamp: x 0.2 and y 0 are the numbers of the backend's spec", () => {
+    expect(place(600, 800, 0.2, 0.5, 1).left).toBeCloseTo(192, 2);
+    expect(place(600, 800, 0.5, 0, 1).top).toBeCloseTo(400, 2);
+    expect(place(600, 800, 0.5, 1, 1).top).toBeCloseTo(-453.33, 2);
   });
 
-  it("keeps the whole photo inside, centred, at zoom 0.5", () => {
+  it("keeps the photo where the focus puts it at zoom 0.5, even against an edge", () => {
     const r = place(600, 800, 0.5, 0.5, 0.5);
 
     expect(r.width).toBeCloseTo(320, 2);
     expect(r.height).toBeCloseTo(426.67, 2);
     expect(r.left).toBeCloseTo(160, 2);
     expect(r.top).toBeCloseTo(186.67, 2);
-  });
-
-  it("cannot drag a zoomed-out photo outside the canvas", () => {
     expect(place(600, 800, 0, 0.5, 0.5).left).toBeCloseTo(320, 2);
     expect(place(600, 800, 1, 0.5, 0.5).left).toBeCloseTo(0, 2);
-    expect(place(600, 800, 0.5, 0, 0.5).top).toBeCloseTo(373.33, 2);
-    expect(place(600, 800, 0.5, 1, 0.5).top).toBeCloseTo(0, 2);
+    expect(place(600, 800, 0.5, 0, 0.5).top).toBeCloseTo(400, 2);
+    expect(place(600, 800, 0.5, 1, 0.5).top).toBeCloseTo(-26.67, 2);
   });
 
-  it("places a landscape photo and clamps it to the canvas", () => {
+  it("places a landscape photo with no clamp", () => {
     const centre = place(1600, 1000, 0.5, 0.5, 1);
     expect(centre.width).toBeCloseTo(1280, 2);
     expect(centre.height).toBeCloseTo(800, 2);
     expect(centre.left).toBeCloseTo(-320, 2);
     expect(centre.top).toBeCloseTo(0, 2);
     expect(place(1600, 1000, 0.25, 0.5, 1).left).toBeCloseTo(0, 2);
-    expect(place(1600, 1000, 0, 0.5, 1).left).toBeCloseTo(0, 2);
-    expect(place(1600, 1000, 1, 0.5, 1).left).toBeCloseTo(-640, 2);
+    expect(place(1600, 1000, 0, 0.5, 1).left).toBeCloseTo(320, 2);
+    expect(place(1600, 1000, 1, 0.5, 1).left).toBeCloseTo(-960, 2);
   });
 
-  it("covers one axis and keeps the other whole when only one is underfilled", () => {
+  it("scales a landscape photo at zoom 0.5 about the focus", () => {
     const r = place(1600, 1000, 0.5, 0.5, 0.5);
 
     expect(r.width).toBeCloseTo(640, 2);
     expect(r.height).toBeCloseTo(400, 2);
     expect(r.left).toBeCloseTo(0, 2);
     expect(r.top).toBeCloseTo(200, 2);
+  });
+});
+
+describe("defaultFocusFor", () => {
+  it("keeps y at 38% of a tall photo inside the range that leaves no gap", () => {
+    expect(defaultFocusFor(600, 800)).toEqual({ x: 0.5, y: 0.46875, zoom: 1 });
+    expect(defaultFocusFor(400, 1200).y).toBe(0.38);
+  });
+
+  it("centres a photo that does not overfill the canvas in height", () => {
+    expect(defaultFocusFor(1600, 1000)).toEqual({ x: 0.5, y: 0.5, zoom: 1 });
+  });
+
+  it("starts with the canvas covered", () => {
+    const placement = photoPlacement(600, 800, defaultFocusFor(600, 800));
+
+    expect(placement.top).toBeCloseTo(0, 6);
   });
 });
 
@@ -153,25 +168,54 @@ describe("PhotoFramer", () => {
     expect(onChange).not.toHaveBeenCalled();
     wait();
 
-    // 10px down on a photo 266.67px tall: y would fall by 0.0375, but the top edge stops it at 0.46875
+    // 10px down on a photo 266.67px tall: y falls by 0.0375, with no edge to stop it
     expect(onChange).toHaveBeenCalledTimes(1);
-    expectFocus(lastFocus(onChange), { x: 0.5, y: 0.46875, zoom: 1 });
-    // y is stored to four places, so the top edge is within 0.01% of the frame
+    expectFocus(lastFocus(onChange), { x: 0.5, y: 0.4625, zoom: 1 });
+    // y is stored to four places, so the top is within 0.01% of the frame
     const [left, top, width, height] = placed(image);
     expect([left, width, height]).toEqual([0, 100, 106.6667]);
-    expect(top).toBeCloseTo(0, 1);
+    expect(top).toBeCloseTo(0.66, 1);
   });
 
-  it("has no dead zone when dragging back from the clamp", () => {
+  it("moves sideways at 100% on a photo that fits the width: x is free even with no spare width", () => {
+    const { frame, image, onChange } = setup(PORTRAIT);
+
+    // The photo is 200px wide in the 200px frame: 20px right moves x down by 0.1
+    pointerDown(frame, [100, 100]);
+    pointerMove(frame, [120, 100]);
+    pointerUp(frame, [120, 100]);
+    wait();
+
+    expectFocus(lastFocus(onChange), { x: 0.4, y: 0.5, zoom: 1 });
+    expectBox(placed(image), [10, -3.3333, 100, 106.6667]);
+  });
+
+  it("has no dead zone when dragging back, however far it went", () => {
     const { frame, onChange } = setup(PORTRAIT);
 
     pointerDown(frame, [100, 100]);
-    pointerMove(frame, [100, 90]); // up 10px: y would be 0.5375, the bottom edge stops it at 0.53125
-    pointerMove(frame, [100, 100]); // back down 10px
-    pointerUp(frame, [100, 100]);
+    pointerMove(frame, [100, 900]); // far down: y stops at 0
+    pointerMove(frame, [100, 890]); // back up 10px: y is 0.0375, at once
+    pointerUp(frame, [100, 890]);
     wait();
 
-    expectFocus(lastFocus(onChange), { x: 0.5, y: 0.49375, zoom: 1 });
+    expectFocus(lastFocus(onChange), { x: 0.5, y: 0.0375, zoom: 1 });
+  });
+
+  it("stops x and y at 0 and 1", () => {
+    const { frame, onChange } = setup(PORTRAIT);
+
+    pointerDown(frame, [100, 100]);
+    pointerMove(frame, [-3000, -3000]);
+    pointerUp(frame, [-3000, -3000]);
+    wait();
+    expectFocus(lastFocus(onChange), { x: 1, y: 1, zoom: 1 });
+
+    pointerDown(frame, [100, 100]);
+    pointerMove(frame, [6000, 6000]);
+    pointerUp(frame, [6000, 6000]);
+    wait();
+    expectFocus(lastFocus(onChange), { x: 0, y: 0, zoom: 1 });
   });
 
   it("moves a landscape photo with the pointer on the x axis", () => {
@@ -205,8 +249,7 @@ describe("PhotoFramer", () => {
     expectFocus(lastFocus(onChange), { x: 0.5, y: 0.51, zoom: 1 });
     fireEvent.keyDown(frame, { key: "ArrowDown", shiftKey: true });
     wait();
-    // 0.46 would put the top edge inside the canvas: it settles at 0.46875
-    expectFocus(lastFocus(onChange), { x: 0.5, y: 0.46875, zoom: 1 });
+    expectFocus(lastFocus(onChange), { x: 0.5, y: 0.46, zoom: 1 });
   });
 
   it("moves a landscape photo left and right with the arrow keys", () => {
@@ -334,13 +377,21 @@ describe("PhotoFramer", () => {
     });
   });
 
-  it("goes back to the default framing with Reset", () => {
-    const { onChange } = setup(PORTRAIT, { x: 0.7, y: 0.6, zoom: 2 });
+  it("goes back to defaultFocusFor the photo's natural size with Reset", () => {
+    const portrait = setup(PORTRAIT, { x: 0.7, y: 0.6, zoom: 2 });
 
     fireEvent.click(screen.getByRole("button", { name: "Reset" }));
     wait();
 
-    expect(onChange).toHaveBeenCalledWith(DEFAULT_PHOTO_FOCUS);
+    expectFocus(lastFocus(portrait.onChange), defaultFocusFor(PORTRAIT.width, PORTRAIT.height));
+    expect(lastFocus(portrait.onChange).y).toBeCloseTo(0.46875, 3);
+    portrait.unmount();
+
+    const tall = setup({ width: 400, height: 1200 }, { x: 0.7, y: 0.6, zoom: 2 });
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    wait();
+
+    expectFocus(lastFocus(tall.onChange), { x: 0.5, y: 0.38, zoom: 1 });
   });
 
   it("shows the hint and names the keys on the frame", () => {

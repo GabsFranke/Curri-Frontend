@@ -1,7 +1,17 @@
 import { useCallback, useRef, useState } from "react";
 import { useSWRConfig } from "swr";
 import { ApiError } from "@/lib/api/client";
-import { USER_PHOTO_KEY, deleteUserPhoto, setPhotoFocus, uploadUserPhoto, type PhotoFocus } from "@/lib/api/users";
+import {
+  USER_PHOTO_KEY,
+  cvPhotoKey,
+  deleteCvPhoto,
+  deleteUserPhoto,
+  setCvPhotoFocus,
+  setPhotoFocus,
+  uploadCvPhoto,
+  uploadUserPhoto,
+  type PhotoFocus,
+} from "@/lib/api/users";
 import { isCvListKey } from "@/hooks/useCvList";
 import { usePhotoStore } from "@/store/photoStore";
 import { serverMessage } from "@/components/dashboard/templates/templateUtils";
@@ -19,8 +29,12 @@ const TOO_MANY = "Too many uploads. Try again in a minute.";
 export interface PhotoActions {
   /** Uploads the photo. Resolves with null once it is stored, else with why it was not (also set as `error`). */
   upload: (file: File) => Promise<string | null>;
-  /** Removes the photo. Resolves with null once it is gone, else with why not. */
-  remove: () => Promise<string | null>;
+  /**
+   * Removes the photo (a CV's own, or the profile's). Resolves with null once it
+   * is gone, else with why not. `everywhere` is for the profile photo: it also
+   * clears every CV's own photo.
+   */
+  remove: (everywhere?: boolean) => Promise<string | null>;
   /**
    * Frames the photo. A framing sent while another is still on its way waits
    * and goes out after it, so the last one wins. Resolves with null once it is
@@ -34,11 +48,12 @@ export interface PhotoActions {
 }
 
 /**
- * Changing the user's photo. After a change the CV page renders again (the
+ * Changing a photo: one CV's own (with a `cvId`) or the profile's (without).
+ * After a change the CV page renders again (the
  * revision), the photo and the CVs reload: the server moves a finalized CV on a
  * photo template back to draft and drops its PDF.
  */
-export function usePhotoActions(): PhotoActions {
+export function usePhotoActions(cvId?: string): PhotoActions {
   const { mutate } = useSWRConfig();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,7 +75,7 @@ export function usePhotoActions(): PhotoActions {
           return message;
         }
         usePhotoStore.getState().bumpPhotoRevision();
-        await Promise.all([mutate(USER_PHOTO_KEY), mutate(isCvListKey)]);
+        await Promise.all([mutate(USER_PHOTO_KEY), mutate(isCvListKey), ...(cvId ? [mutate(cvPhotoKey(cvId))] : [])]);
         return null;
       } finally {
         // Only now: until the CV and the photo are read again, the buttons stay off and Finalize waits.
@@ -68,7 +83,7 @@ export function usePhotoActions(): PhotoActions {
         setBusy(false);
       }
     },
-    [mutate]
+    [mutate, cvId]
   );
 
   const upload = useCallback(
@@ -78,12 +93,15 @@ export function usePhotoActions(): PhotoActions {
         setError(TOO_BIG);
         return TOO_BIG;
       }
-      return run(() => uploadUserPhoto(file), UPLOAD_FAILED);
+      return run(() => (cvId ? uploadCvPhoto(cvId, file) : uploadUserPhoto(file)), UPLOAD_FAILED);
     },
-    [run]
+    [run, cvId]
   );
 
-  const remove = useCallback(() => run(() => deleteUserPhoto(), REMOVE_FAILED), [run]);
+  const remove = useCallback(
+    (everywhere = false) => run(() => (cvId ? deleteCvPhoto(cvId) : deleteUserPhoto(everywhere)), REMOVE_FAILED),
+    [run, cvId]
+  );
 
   const framing = useRef(false);
   const queuedFocus = useRef<PhotoFocus | null>(null);
@@ -96,7 +114,7 @@ export function usePhotoActions(): PhotoActions {
       framing.current = true;
       let failure: string | null;
       try {
-        failure = await run(() => setPhotoFocus(focus), FRAME_FAILED);
+        failure = await run(() => (cvId ? setCvPhotoFocus(cvId, focus) : setPhotoFocus(focus)), FRAME_FAILED);
       } finally {
         framing.current = false;
       }
@@ -104,7 +122,7 @@ export function usePhotoActions(): PhotoActions {
       queuedFocus.current = null;
       return failure ?? (next ? frame(next) : null);
     },
-    [run]
+    [run, cvId]
   );
 
   return { upload, remove, frame, busy, error };

@@ -737,7 +737,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
 
   // A photo change moves a finalized CV on a photo template back to draft: the CV is read again
   // (so the toolbar offers Finalize and PDF), and the page renders again with the new photo.
-  const { upload: uploadPhoto, remove: removePhoto } = usePhotoActions();
+  const { upload: uploadPhoto, remove: removePhoto } = usePhotoActions(cvId);
   const changePhoto = useCallback(
     async (change: () => Promise<string | null>) => {
       const failure = await change();
@@ -747,7 +747,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
     [showSnackbar, syncServerFields]
   );
   const handlePhotoUpload = useCallback((file: File) => changePhoto(() => uploadPhoto(file)), [changePhoto, uploadPhoto]);
-  const handlePhotoRemove = useCallback(() => changePhoto(removePhoto), [changePhoto, removePhoto]);
+  const handlePhotoRemove = useCallback(() => changePhoto(() => removePhoto()), [changePhoto, removePhoto]);
   const closePhotoToolbar = useCallback(() => setPhoto(null), []);
   const handlePhotoAdjust = useCallback(() => {
     setPhoto(null);
@@ -895,6 +895,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
                 <PhotoToolbar
                   top={photo.top}
                   left={photo.left}
+                  cvId={cvId}
                   hasPhoto={photo.hasPhoto}
                   onUpload={handlePhotoUpload}
                   onRemove={handlePhotoRemove}

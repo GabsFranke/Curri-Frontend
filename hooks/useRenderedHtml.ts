@@ -39,12 +39,13 @@ interface UseRenderedHtmlReturn {
  * request is in flight; a change that arrives meanwhile sends one more after
  * it, with the latest data, and the response it leaves behind is dropped.
  * The first request of a template goes out at once, later ones after a short
- * debounce.
+ * debounce. A `cvId` has the server print that CV's photo.
  */
 export const useRenderedHtml = (
   templateId: string | null,
   data: Record<string, unknown> | null | undefined,
-  renderKey: string | number
+  renderKey: string | number,
+  cvId?: string
 ): UseRenderedHtmlReturn => {
   const { showSnackbar } = useSnackbar();
   const [html, setHtml] = useState("");
@@ -53,6 +54,8 @@ export const useRenderedHtml = (
 
   const dataRef = useRef(data);
   dataRef.current = data;
+  const cvIdRef = useRef(cvId);
+  cvIdRef.current = cvId;
   const templateIdRef = useRef(templateId);
   templateIdRef.current = templateId;
   const showSnackbarRef = useRef(showSnackbar);
@@ -77,7 +80,7 @@ export const useRenderedHtml = (
     let page: string | null = null;
     let failure: unknown = null;
     try {
-      const response = await renderTemplate(id, dataRef.current ?? undefined);
+      const response = await renderTemplate(id, dataRef.current ?? undefined, cvIdRef.current);
       page = response.data.html;
     } catch (err) {
       failure = err;

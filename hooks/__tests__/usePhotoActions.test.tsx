@@ -3,15 +3,26 @@ import { act, renderHook } from "@testing-library/react";
 import useSWR, { SWRConfig } from "swr";
 import { usePhotoActions } from "../usePhotoActions";
 import { ApiError } from "@/lib/api/client";
-import { deleteUserPhoto, setPhotoFocus, uploadUserPhoto } from "@/lib/api/users";
+import {
+  deleteCvPhoto,
+  deleteUserPhoto,
+  setCvPhotoFocus,
+  setPhotoFocus,
+  uploadCvPhoto,
+  uploadUserPhoto,
+} from "@/lib/api/users";
 import { usePhotoStore } from "@/store/photoStore";
 
 jest.mock("@/lib/api/users", () => ({
   USER_PHOTO_KEY: "/api/v1/users/me/photo",
+  cvPhotoKey: (cvId: string) => `/api/v1/cvs/${cvId}/photo`,
   uploadUserPhoto: jest.fn(),
   deleteUserPhoto: jest.fn(),
   getUserPhoto: jest.fn(),
   setPhotoFocus: jest.fn(),
+  uploadCvPhoto: jest.fn(),
+  deleteCvPhoto: jest.fn(),
+  setCvPhotoFocus: jest.fn(),
 }));
 
 const wrapper = ({ children }: { children: React.ReactNode }) => (
@@ -22,6 +33,72 @@ const jpeg = () => new File(["x"], "me.jpg", { type: "image/jpeg" });
 beforeEach(() => {
   jest.clearAllMocks();
   usePhotoStore.setState({ photoRevision: 0, photoChanging: false });
+});
+
+describe("usePhotoActions routes", () => {
+  const focus = { x: 0.4, y: 0.3, zoom: 2 };
+
+  it("uses the profile routes without a cvId", async () => {
+    const { result } = renderHook(() => usePhotoActions(), { wrapper });
+    const file = jpeg();
+
+    await act(async () => {
+      await result.current.upload(file);
+      await result.current.frame(focus);
+      await result.current.remove();
+      await result.current.remove(true);
+    });
+
+    expect(uploadUserPhoto).toHaveBeenCalledWith(file);
+    expect(setPhotoFocus).toHaveBeenCalledWith(focus);
+    expect(deleteUserPhoto).toHaveBeenNthCalledWith(1, false);
+    expect(deleteUserPhoto).toHaveBeenNthCalledWith(2, true);
+    expect(uploadCvPhoto).not.toHaveBeenCalled();
+    expect(setCvPhotoFocus).not.toHaveBeenCalled();
+    expect(deleteCvPhoto).not.toHaveBeenCalled();
+  });
+
+  it("uses the CV's routes with a cvId", async () => {
+    const { result } = renderHook(() => usePhotoActions("cv-1"), { wrapper });
+    const file = jpeg();
+
+    await act(async () => {
+      await result.current.upload(file);
+      await result.current.frame(focus);
+      await result.current.remove();
+    });
+
+    expect(uploadCvPhoto).toHaveBeenCalledWith("cv-1", file);
+    expect(setCvPhotoFocus).toHaveBeenCalledWith("cv-1", focus);
+    expect(deleteCvPhoto).toHaveBeenCalledWith("cv-1");
+    expect(uploadUserPhoto).not.toHaveBeenCalled();
+    expect(setPhotoFocus).not.toHaveBeenCalled();
+    expect(deleteUserPhoto).not.toHaveBeenCalled();
+  });
+
+  it("reads the CV's photo and the profile photo again after a CV change, and moves the revision on", async () => {
+    const cvFetcher = jest.fn().mockResolvedValue(null);
+    const userFetcher = jest.fn().mockResolvedValue(null);
+    const { result } = renderHook(
+      () => {
+        useSWR("/api/v1/cvs/cv-1/photo", cvFetcher);
+        useSWR("/api/v1/users/me/photo", userFetcher);
+        return usePhotoActions("cv-1");
+      },
+      { wrapper }
+    );
+    await act(async () => undefined);
+    cvFetcher.mockClear();
+    userFetcher.mockClear();
+
+    await act(async () => {
+      await result.current.upload(jpeg());
+    });
+
+    expect(cvFetcher).toHaveBeenCalled();
+    expect(userFetcher).toHaveBeenCalled();
+    expect(usePhotoStore.getState().photoRevision).toBe(1);
+  });
 });
 
 describe("usePhotoActions", () => {

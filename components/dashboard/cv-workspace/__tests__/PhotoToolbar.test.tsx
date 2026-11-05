@@ -1,11 +1,33 @@
 import React from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
+import { SWRConfig } from "swr";
 import { createAppTheme } from "@/styles/theme";
 import PhotoToolbar, { type PhotoToolbarProps } from "../PhotoToolbar";
+import { cvPhotoKey, getCvPhoto } from "@/lib/api/users";
 
-const renderToolbar = (overrides: Partial<PhotoToolbarProps> = {}) => {
+jest.mock("@/lib/api/users", () => ({ ...jest.requireActual("@/lib/api/users"), getCvPhoto: jest.fn() }));
+
+const PHOTO = "data:image/jpeg;base64,AAAA";
+const cvPhoto = (own: boolean) => ({ photo: PHOTO, original: PHOTO, focus: null, own });
+
+// `own` is what the server says about the CV; null means the answer has not come yet.
+const wrap = (node: React.ReactNode, own: boolean | null) => (
+  <SWRConfig
+    value={{
+      provider: () => new Map(),
+      dedupingInterval: 0,
+      fallback: own === null ? {} : { [cvPhotoKey("cv-1")]: cvPhoto(own) },
+    }}
+  >
+    <ThemeProvider theme={createAppTheme()}>{node}</ThemeProvider>
+  </SWRConfig>
+);
+
+const renderToolbar = (overrides: Partial<PhotoToolbarProps> = {}, own: boolean | null = true) => {
+  (getCvPhoto as jest.Mock).mockImplementation(() => (own === null ? new Promise(() => undefined) : Promise.resolve(cvPhoto(own))));
   const props: PhotoToolbarProps = {
+    cvId: "cv-1",
     top: 200,
     left: 40,
     hasPhoto: false,
@@ -15,11 +37,7 @@ const renderToolbar = (overrides: Partial<PhotoToolbarProps> = {}) => {
     onClose: jest.fn(),
     ...overrides,
   };
-  const view = render(
-    <ThemeProvider theme={createAppTheme()}>
-      <PhotoToolbar {...props} />
-    </ThemeProvider>
-  );
+  const view = render(wrap(<PhotoToolbar {...props} />, own));
   return { ...view, props };
 };
 
@@ -40,6 +58,27 @@ describe("PhotoToolbar", () => {
     expect(screen.queryByRole("button", { name: "Remove" })).not.toBeInTheDocument();
   });
 
+  it("reads this CV's photo from the server", async () => {
+    renderToolbar({ hasPhoto: true });
+
+    await waitFor(() => expect(getCvPhoto).toHaveBeenCalledWith("cv-1"));
+  });
+
+  it("leaves Remove out while the CV follows the profile photo", () => {
+    renderToolbar({ hasPhoto: true }, false);
+
+    expect(screen.getByRole("button", { name: "Replace photo" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Adjust" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove" })).not.toBeInTheDocument();
+  });
+
+  it("leaves Remove out until the server has said whether the CV has its own photo", () => {
+    renderToolbar({ hasPhoto: true }, null);
+
+    expect(screen.getByRole("button", { name: "Replace photo" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove" })).not.toBeInTheDocument();
+  });
+
   it("offers Replace photo and Remove once there is a photo", () => {
     renderToolbar({ hasPhoto: true });
 
@@ -55,9 +94,7 @@ describe("PhotoToolbar", () => {
     expect(props.onAdjust).toHaveBeenCalledTimes(1);
 
     rerender(
-      <ThemeProvider theme={createAppTheme()}>
-        <PhotoToolbar {...props} hasPhoto={false} />
-      </ThemeProvider>
+      wrap(<PhotoToolbar {...props} hasPhoto={false} />, true)
     );
     expect(screen.queryByRole("button", { name: "Adjust" })).not.toBeInTheDocument();
   });
@@ -110,8 +147,8 @@ describe("PhotoToolbar", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
 
     expect(onRemove).not.toHaveBeenCalled();
-    const question = screen.getByRole("group", { name: "Remove your photo?" });
-    expect(screen.getByText("Remove your photo?")).toBeInTheDocument();
+    const question = screen.getByRole("group", { name: "Remove this photo from this CV?" });
+    expect(screen.getByText("Remove this photo from this CV?")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Replace photo" })).not.toBeInTheDocument();
     expect(within(question).getByRole("button", { name: "Keep" })).toHaveFocus();
 
@@ -130,7 +167,7 @@ describe("PhotoToolbar", () => {
     fireEvent.click(screen.getByRole("button", { name: "Keep" }));
 
     expect(props.onRemove).not.toHaveBeenCalled();
-    expect(screen.queryByRole("group", { name: "Remove your photo?" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Remove this photo from this CV?" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove" })).toHaveFocus();
   });
 
@@ -140,7 +177,7 @@ describe("PhotoToolbar", () => {
 
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
 
-    expect(screen.queryByRole("group", { name: "Remove your photo?" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Remove this photo from this CV?" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove" })).toHaveFocus();
     expect(props.onClose).not.toHaveBeenCalled();
 
@@ -159,11 +196,7 @@ describe("PhotoToolbar", () => {
     (document.activeElement as HTMLElement).blur();
     expect(document.body).toHaveFocus();
 
-    rerender(
-      <ThemeProvider theme={createAppTheme()}>
-        <PhotoToolbar {...props} focusRequest={2} />
-      </ThemeProvider>
-    );
+    rerender(wrap(<PhotoToolbar {...props} focusRequest={2} />, true));
 
     expect(screen.getByRole("button", { name: "Replace photo" })).toHaveFocus();
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
@@ -185,16 +218,8 @@ describe("PhotoToolbar", () => {
     const { container, rerender, props } = renderToolbar({ onUpload });
     fireEvent.change(fileInput(container), { target: { files: [new File(["x"], "me.png", { type: "image/png" })] } });
 
-    rerender(
-      <ThemeProvider theme={createAppTheme()}>
-        <PhotoToolbar {...props} offscreen />
-      </ThemeProvider>
-    );
-    rerender(
-      <ThemeProvider theme={createAppTheme()}>
-        <PhotoToolbar {...props} offscreen={false} />
-      </ThemeProvider>
-    );
+    rerender(wrap(<PhotoToolbar {...props} offscreen />, true));
+    rerender(wrap(<PhotoToolbar {...props} offscreen={false} />, true));
 
     expect(screen.getByRole("status")).toHaveTextContent("Uploading photo...");
     expect(onUpload).toHaveBeenCalledTimes(1);

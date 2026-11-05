@@ -44,7 +44,7 @@ describe("ProfilePhoto", () => {
     expect(await screen.findByRole("button", { name: "Add photo" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Photo" })).toBeInTheDocument();
     expect(
-      screen.getByText("Shows on CV templates with a photo spot. Location and camera details are removed when you upload.")
+      screen.getByText("New CVs start with this photo. Your existing CVs keep theirs. Location and camera details are removed when you upload.")
     ).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "No photo yet" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Replace" })).not.toBeInTheDocument();
@@ -123,13 +123,30 @@ describe("ProfilePhoto", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
 
     const confirm = screen.getByRole("group", { name: "Remove your photo?" });
-    expect(within(confirm).getByText("Remove your photo? CVs that show it go back to draft, and their PDFs are deleted.")).toBeInTheDocument();
+    expect(within(confirm).getByText("Remove your photo? Your CVs keep their own copies.")).toBeInTheDocument();
     expect(deleteUserPhoto).not.toHaveBeenCalled();
 
     fireEvent.click(within(confirm).getByRole("button", { name: "Remove" }));
 
     expect(await screen.findByRole("button", { name: "Add photo" })).toBeInTheDocument();
     await waitFor(() => expect(deleteUserPhoto).toHaveBeenCalledTimes(1));
+    expect(deleteUserPhoto).toHaveBeenCalledWith(false);
+    expect(usePhotoStore.getState().photoRevision).toBe(1);
+  });
+
+  it("also removes the photo from all CVs with the second action", async () => {
+    (getUserPhoto as jest.Mock).mockResolvedValueOnce({ photo: PHOTO }).mockResolvedValue({ photo: null });
+    (deleteUserPhoto as jest.Mock).mockResolvedValue(undefined);
+    renderPanel();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+    const confirm = screen.getByRole("group", { name: "Remove your photo?" });
+    expect(within(confirm).getByRole("button", { name: "Keep" })).toBeInTheDocument();
+    fireEvent.click(within(confirm).getByRole("button", { name: "Also remove from all CVs" }));
+
+    await waitFor(() => expect(deleteUserPhoto).toHaveBeenCalledTimes(1));
+    expect(deleteUserPhoto).toHaveBeenCalledWith(true);
+    expect(await screen.findByRole("button", { name: "Add photo" })).toBeInTheDocument();
     expect(usePhotoStore.getState().photoRevision).toBe(1);
   });
 

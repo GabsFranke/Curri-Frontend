@@ -6,7 +6,7 @@ import { createAppTheme } from "@/styles/theme";
 import DesignTab from "../DesignTab";
 import type { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import type { StyleVariables } from "@/types/style.types";
-import { getUserPhoto } from "@/lib/api/users";
+import { getCvPhoto, getUserPhoto } from "@/lib/api/users";
 
 jest.mock("@/hooks/useTemplates", () => ({ useTemplates: () => ({ templates: [], error: null, mutate: jest.fn() }) }));
 jest.mock("@/hooks/useApiClient", () => ({ useApiClient: () => ({ duplicateTemplate: jest.fn(), updateTemplate: jest.fn() }) }));
@@ -15,9 +15,7 @@ jest.mock("@/components/dashboard/templates/TemplateThumbnail", () => ({ __esMod
 jest.mock("@/lib/api/users", () => ({
   ...jest.requireActual("@/lib/api/users"),
   getUserPhoto: jest.fn(),
-  uploadUserPhoto: jest.fn(),
-  deleteUserPhoto: jest.fn(),
-  setPhotoFocus: jest.fn(),
+  getCvPhoto: jest.fn(),
 }));
 
 const STYLES = { colors: {}, layout: {}, typography: {} } as unknown as StyleVariables;
@@ -49,6 +47,7 @@ describe("DesignTab Photo group", () => {
     renderTab(cvWith(false));
 
     expect(screen.queryByText("Photo", { selector: "summary > span" })).not.toBeInTheDocument();
+    expect(getCvPhoto).not.toHaveBeenCalled();
     expect(getUserPhoto).not.toHaveBeenCalled();
   });
 
@@ -60,31 +59,50 @@ describe("DesignTab Photo group", () => {
     );
 
     expect(screen.queryByText("Photo", { selector: "summary > span" })).not.toBeInTheDocument();
+    expect(getCvPhoto).not.toHaveBeenCalled();
     expect(getUserPhoto).not.toHaveBeenCalled();
   });
 
   it("shows the framer with Replace photo and Remove when there is a photo", async () => {
-    (getUserPhoto as jest.Mock).mockResolvedValue({ photo: PHOTO, original: PHOTO, focus: { x: 0.5, y: 0.38, zoom: 1 } });
+    (getCvPhoto as jest.Mock).mockResolvedValue({ photo: PHOTO, original: PHOTO, focus: { x: 0.5, y: 0.38, zoom: 1 }, own: true });
     renderTab(cvWith(true));
     fireEvent.click(within(photoGroup()).getByText("Photo"));
 
     expect(await within(photoGroup()).findByRole("group", { name: /Your photo/ })).toBeInTheDocument();
     expect(within(photoGroup()).getByRole("button", { name: "Replace photo" })).toBeInTheDocument();
     expect(within(photoGroup()).getByRole("button", { name: "Remove" })).toBeInTheDocument();
-    expect(getUserPhoto).toHaveBeenCalledTimes(1);
+    expect(getCvPhoto).toHaveBeenCalledWith("cv-1");
+    expect(getUserPhoto).not.toHaveBeenCalled();
   });
 
   it("asks before removing", async () => {
-    (getUserPhoto as jest.Mock).mockResolvedValue({ photo: PHOTO, original: PHOTO, focus: null });
+    (getCvPhoto as jest.Mock).mockResolvedValue({ photo: PHOTO, original: PHOTO, focus: null, own: true });
     renderTab(cvWith(true));
 
     fireEvent.click(await within(photoGroup()).findByRole("button", { name: "Remove" }));
 
-    expect(await screen.findByText("Remove your photo? CVs that show it go back to draft, and their PDFs are deleted.")).toBeInTheDocument();
+    expect(await screen.findByText(/^Remove this photo from this CV\?/, { selector: "p" })).toBeInTheDocument();
+  });
+
+  it("says the photo is only for this CV, under the framer", async () => {
+    (getCvPhoto as jest.Mock).mockResolvedValue({ photo: PHOTO, original: PHOTO, focus: null, own: true });
+    renderTab(cvWith(true));
+
+    expect(await within(photoGroup()).findByText("This photo is only for this CV.")).toBeInTheDocument();
+    expect(within(photoGroup()).queryByText("Using the photo from your profile.")).not.toBeInTheDocument();
+  });
+
+  it("offers Replace photo, no Remove and a quiet line while the CV follows the profile", async () => {
+    (getCvPhoto as jest.Mock).mockResolvedValue({ photo: PHOTO, original: PHOTO, focus: null, own: false });
+    renderTab(cvWith(true));
+
+    expect(await within(photoGroup()).findByRole("button", { name: "Replace photo" })).toBeInTheDocument();
+    expect(within(photoGroup()).queryByRole("button", { name: "Remove" })).not.toBeInTheDocument();
+    expect(within(photoGroup()).getByText("Using the photo from your profile.")).toBeInTheDocument();
   });
 
   it("shows one Add photo button and what the photo is for when there is none", async () => {
-    (getUserPhoto as jest.Mock).mockResolvedValue({ photo: null, original: null, focus: null });
+    (getCvPhoto as jest.Mock).mockResolvedValue({ photo: null, original: null, focus: null });
     renderTab(cvWith(true));
 
     expect(await within(photoGroup()).findByRole("button", { name: "Add photo" })).toBeInTheDocument();
@@ -97,14 +115,14 @@ describe("DesignTab Photo group", () => {
   });
 
   it("opens when asked from outside", () => {
-    (getUserPhoto as jest.Mock).mockResolvedValue({ photo: null, original: null, focus: null });
+    (getCvPhoto as jest.Mock).mockResolvedValue({ photo: null, original: null, focus: null });
     renderTab(cvWith(true), { photoRequest: 1 });
 
     expect(photoGroup()).toHaveAttribute("open");
   });
 
   it("stays closed without a request", () => {
-    (getUserPhoto as jest.Mock).mockResolvedValue({ photo: null, original: null, focus: null });
+    (getCvPhoto as jest.Mock).mockResolvedValue({ photo: null, original: null, focus: null });
     renderTab(cvWith(true));
 
     expect(photoGroup()).not.toHaveAttribute("open");

@@ -46,7 +46,7 @@ export interface PhotoFocus {
   zoom: number;
 }
 
-/** The framing of a photo that was never framed; Reset goes back to it. */
+/** The framing used before the photo's size is known; `defaultFocusFor` gives the real default. */
 export const DEFAULT_PHOTO_FOCUS: PhotoFocus = { x: 0.5, y: 0.38, zoom: 1 };
 
 export interface UserPhoto {
@@ -76,6 +76,40 @@ export const uploadUserPhoto = async (file: File): Promise<{ photo_storage_key: 
   return response.data;
 };
 
-export const deleteUserPhoto = async (): Promise<void> => {
-  await axiosInstance.delete(USER_PHOTO_KEY);
+/** Removes the profile photo; `everywhere` also clears every CV's own photo. */
+export const deleteUserPhoto = async (everywhere = false): Promise<void> => {
+  await axiosInstance.delete(USER_PHOTO_KEY, everywhere ? { params: { everywhere: true } } : undefined);
 };
+
+/** The SWR key of one CV's photo. */
+export const cvPhotoKey = (cvId: string) => `/api/v1/cvs/${cvId}/photo`;
+
+export interface CvPhoto extends UserPhoto {
+  /** This CV has its own photo; false means it shows the profile photo (or the placeholder). */
+  own: boolean;
+}
+
+export const getCvPhoto = async (cvId: string): Promise<CvPhoto> => {
+  const response = await axiosInstance.get(cvPhotoKey(cvId));
+  return response.data;
+};
+
+/** Frames the photo this CV shows; a CV that follows the profile gets its own copy. */
+export const setCvPhotoFocus = async (cvId: string, focus: PhotoFocus): Promise<{ focus: PhotoFocus }> => {
+  const response = await axiosInstance.patch(`${cvPhotoKey(cvId)}/focus`, focus);
+  return response.data;
+};
+
+/** Uploads a photo for this CV only (a JPEG, PNG or WebP of at most 5 MB). */
+export const uploadCvPhoto = async (cvId: string, file: File): Promise<{ photo_storage_key: string }> => {
+  const body = new FormData();
+  body.append('photo', file);
+  const response = await axiosInstance.post(cvPhotoKey(cvId), body);
+  return response.data;
+};
+
+/** Removes this CV's own photo: it shows the profile photo or the placeholder again. */
+export const deleteCvPhoto = async (cvId: string): Promise<void> => {
+  await axiosInstance.delete(cvPhotoKey(cvId));
+};
+

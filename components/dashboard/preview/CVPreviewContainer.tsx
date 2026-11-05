@@ -141,7 +141,8 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   } = useRenderedHtml(
     composedTemplate ? templateId : null,
     previewData,
-    `${composedTemplate?.html ?? ""}|${contentSignature}|${photoRevision}`
+    `${composedTemplate?.html ?? ""}|${contentSignature}|${photoRevision}`,
+    (content as CvWithTemplate | null)?.id
   );
   const renderError = serverError ?? iframeError;
 

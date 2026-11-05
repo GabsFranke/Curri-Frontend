@@ -8,11 +8,12 @@ import Typography from "@mui/material/Typography";
 import InlineConfirm from "@/components/ui/InlineConfirm";
 import { InspectorGroup } from "@/components/ui/Inspector";
 import PhotoFramer from "@/components/dashboard/profile/PhotoFramer";
-import { DEFAULT_PHOTO_FOCUS, USER_PHOTO_KEY, getUserPhoto } from "@/lib/api/users";
+import { DEFAULT_PHOTO_FOCUS, cvPhotoKey, getCvPhoto } from "@/lib/api/users";
 import { usePhotoActions } from "@/hooks/usePhotoActions";
 import { usePhotoPicker } from "@/hooks/usePhotoPicker";
 
 export interface CvPhotoGroupProps {
+  cvId: string;
   open: boolean;
   onToggle: (open: boolean) => void;
   /** Called after a change of the photo or its framing is stored: the CV may have moved back to draft on the server. */
@@ -21,12 +22,13 @@ export interface CvPhotoGroupProps {
 
 /**
  * The Photo group of a CV's Design tab, for a template with a photo spot: the
- * framer with Replace photo and Remove, or Add photo while there is none. It
+ * framer with Replace photo, and Remove when the CV has its own photo (else it
+ * follows the profile), or Add photo while there is none. It
  * reads the photo only while it is mounted, so a CV without a spot never does.
  */
-export default function CvPhotoGroup({ open, onToggle, onChanged }: CvPhotoGroupProps) {
-  const { data } = useSWR(USER_PHOTO_KEY, getUserPhoto);
-  const { upload, remove, frame, busy, error } = usePhotoActions();
+export default function CvPhotoGroup({ cvId, open, onToggle, onChanged }: CvPhotoGroupProps) {
+  const { data } = useSWR(cvPhotoKey(cvId), () => getCvPhoto(cvId));
+  const { upload, remove, frame, busy, error } = usePhotoActions(cvId);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
   const removeButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -41,11 +43,21 @@ export default function CvPhotoGroup({ open, onToggle, onChanged }: CvPhotoGroup
       {data && (
         <>
           {data.original && (
-            <PhotoFramer
-              original={data.original}
-              focus={data.focus ?? DEFAULT_PHOTO_FOCUS}
-              onChange={(focus) => void changed(frame(focus))}
-            />
+            <>
+              <PhotoFramer
+                original={data.original}
+                focus={data.focus ?? DEFAULT_PHOTO_FOCUS}
+                onChange={(focus) => void changed(frame(focus))}
+              />
+              <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                This photo is only for this CV.
+              </Typography>
+              {!data.own && (
+                <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                  Using the photo from your profile.
+                </Typography>
+              )}
+            </>
           )}
           {!data.original && (
             <>
@@ -69,21 +81,23 @@ export default function CvPhotoGroup({ open, onToggle, onChanged }: CvPhotoGroup
               <Button size="small" variant="outlined" onClick={pickFile} disabled={busy}>
                 Replace photo
               </Button>
-              <Button
-                ref={removeButtonRef}
-                size="small"
-                variant="text"
-                color="inherit"
-                onClick={() => setConfirmingRemove(true)}
-                disabled={busy}
-              >
-                Remove
-              </Button>
+              {data.own && (
+                <Button
+                  ref={removeButtonRef}
+                  size="small"
+                  variant="text"
+                  color="inherit"
+                  onClick={() => setConfirmingRemove(true)}
+                  disabled={busy}
+                >
+                  Remove
+                </Button>
+              )}
             </Box>
           )}
-          {data.original && confirmingRemove && (
+          {data.original && data.own && confirmingRemove && (
             <InlineConfirm
-              label="Remove your photo?"
+              label="Remove this photo from this CV?"
               tone="error"
               onClose={() => setConfirmingRemove(false)}
               returnFocusRef={removeButtonRef}
@@ -107,7 +121,7 @@ export default function CvPhotoGroup({ open, onToggle, onChanged }: CvPhotoGroup
               }
             >
               <Typography variant="body2">
-                Remove your photo? CVs that show it go back to draft, and their PDFs are deleted.
+                Remove this photo from this CV? It shows your profile photo again, or the placeholder. If it was finalized, it goes back to draft and its PDF is deleted.
               </Typography>
             </InlineConfirm>
           )}

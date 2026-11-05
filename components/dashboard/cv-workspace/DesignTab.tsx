@@ -853,7 +853,7 @@ export default function DesignTab(props: DesignTabProps) {
 
       {cvProps && hasPhotoSpot && (
         <Box ref={photoRef}>
-          <CvPhotoGroup open={photoOpen} onToggle={setPhotoOpen} onChanged={cvProps.onPhotoChanged} />
+          <CvPhotoGroup cvId={cvProps.cv.id} open={photoOpen} onToggle={setPhotoOpen} onChanged={cvProps.onPhotoChanged} />
         </Box>
       )}
 

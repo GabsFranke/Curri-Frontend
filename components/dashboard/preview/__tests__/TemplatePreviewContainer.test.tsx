@@ -76,7 +76,7 @@ describe("TemplatePreviewContainer", () => {
     await flush();
 
     expect(mockRender).toHaveBeenCalledTimes(1);
-    expect(mockRender).toHaveBeenCalledWith("tpl-1", undefined);
+    expect(mockRender).toHaveBeenCalledWith("tpl-1", undefined, undefined);
     expect(frameProps.renderedHtml).toBe("<p>first</p>");
   });
 

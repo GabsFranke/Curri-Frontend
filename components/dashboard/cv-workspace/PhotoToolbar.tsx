@@ -8,6 +8,8 @@ import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import PhotoCameraOutlinedIcon from "@mui/icons-material/PhotoCameraOutlined";
 import CropOutlinedIcon from "@mui/icons-material/CropOutlined";
 import { alpha, type Theme } from "@mui/material/styles";
+import useSWR from "swr";
+import { cvPhotoKey, getCvPhoto } from "@/lib/api/users";
 import { usePhotoPicker } from "@/hooks/usePhotoPicker";
 import { keepFocus, pillButtonSx, pillDangerButtonSx, pillQuestionSx, pillSx } from "./toolbarPill";
 
@@ -15,10 +17,12 @@ import { keepFocus, pillButtonSx, pillDangerButtonSx, pillQuestionSx, pillSx } f
 const EDGE_GAP = 8;
 
 export interface PhotoToolbarProps {
+  /** The CV the page shows: Remove takes its own photo away, so the pill asks the server whether it has one. */
+  cvId: string;
   /** Where the photo starts, in px from the canvas's top left. */
   top: number;
   left: number;
-  /** The page holds the user's photo: Replace and Remove instead of Add. */
+  /** The page holds a photo: Replace and Adjust instead of Add. Remove shows only when the CV has its own. */
   hasPhoto: boolean;
   /** Stores the chosen file. The toolbar shows progress until it settles; a failure is the caller's to show. */
   onUpload: (file: File) => Promise<void>;
@@ -40,6 +44,7 @@ export interface PhotoToolbarProps {
  * is done; while the photo is on its way it shows the progress.
  */
 export default function PhotoToolbar({
+  cvId,
   top,
   left,
   hasPhoto,
@@ -51,6 +56,9 @@ export default function PhotoToolbar({
   focusRequest = 0,
 }: PhotoToolbarProps) {
   const rootRef = useRef<HTMLDivElement>(null);
+  // Read once the pill is open; Remove stays out until it is known.
+  const { data: cvPhoto } = useSWR(cvPhotoKey(cvId), () => getCvPhoto(cvId));
+  const canRemove = hasPhoto && cvPhoto?.own === true;
   const [working, setWorking] = useState<string | null>(null);
   const workingRef = useRef(false);
   const [confirming, setConfirming] = useState(false);
@@ -96,7 +104,7 @@ export default function PhotoToolbar({
     const canvas = root?.offsetParent;
     if (!root || !canvas) return;
     setOverflow(Math.max(0, left + root.offsetWidth + EDGE_GAP - canvas.clientWidth));
-  }, [left, hasPhoto, working, confirming]);
+  }, [left, hasPhoto, canRemove, working, confirming]);
 
   const { input, open } = usePhotoPicker((file) => void finish("Uploading photo...", () => onUpload(file)));
 
@@ -137,7 +145,7 @@ export default function PhotoToolbar({
       {confirming ? (
         <Box role="group" aria-labelledby={questionId} sx={{ display: "flex", alignItems: "center", gap: 0.25 }}>
           <Box component="span" id={questionId} sx={pillQuestionSx}>
-            Remove your photo?
+            Remove this photo from this CV?
           </Box>
           <Button
             size="small"
@@ -190,7 +198,7 @@ export default function PhotoToolbar({
               Adjust
             </Button>
           )}
-          {hasPhoto && (
+          {canRemove && (
             <Button
               ref={removeRef}
               size="small"

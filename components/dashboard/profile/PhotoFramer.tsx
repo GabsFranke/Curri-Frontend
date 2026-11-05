@@ -6,7 +6,7 @@ import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import { alpha } from "@mui/material/styles";
 import SliderRow from "@/components/ui/SliderRow";
-import { DEFAULT_PHOTO_FOCUS, type PhotoFocus } from "@/lib/api/users";
+import type { PhotoFocus } from "@/lib/api/users";
 
 /** A drag or a key press sends one request this long after the last change. */
 export const FRAME_SAVE_DELAY = 400;
@@ -32,18 +32,26 @@ const sameFocus = (a: PhotoFocus, b: PhotoFocus) => a.x === b.x && a.y === b.y &
 /**
  * Where the photo sits on the 640 by 800 canvas, in canvas px. `focus` is the
  * point of the photo at the canvas centre; zoom 1 means the photo just covers
- * the canvas. An axis the photo overfills stays covered, one it underfills
- * stays whole inside. The server uses the same formula.
+ * the canvas. The placement is free on both axes, with no clamp: any gap shows
+ * the blurred fill. The server uses the same formula.
  */
 export function photoPlacement(width: number, height: number, focus: PhotoFocus) {
   const scale = Math.max(CANVAS_WIDTH / width, CANVAS_HEIGHT / height) * focus.zoom;
   const pw = width * scale;
   const ph = height * scale;
-  const place = (at: number, size: number, canvas: number) => {
-    const start = canvas / 2 - at * size;
-    return size >= canvas ? clamp(start, canvas - size, 0) : clamp(start, 0, canvas - size);
-  };
-  return { left: place(focus.x, pw, CANVAS_WIDTH), top: place(focus.y, ph, CANVAS_HEIGHT), width: pw, height: ph };
+  return { left: CANVAS_WIDTH / 2 - focus.x * pw, top: CANVAS_HEIGHT / 2 - focus.y * ph, width: pw, height: ph };
+}
+
+/**
+ * The framing of a photo that was never framed, which starts with no gap: zoom
+ * 1, centred across, and the point at 38% of the height (a head sits above the
+ * middle) kept where the photo still covers the canvas. The server uses the
+ * same formula.
+ */
+export function defaultFocusFor(width: number, height: number): PhotoFocus {
+  const ph = height * Math.max(CANVAS_WIDTH / width, CANVAS_HEIGHT / height);
+  const y = ph > CANVAS_HEIGHT ? clamp(0.38, CANVAS_HEIGHT / 2 / ph, 1 - CANVAS_HEIGHT / 2 / ph) : 0.5;
+  return { x: 0.5, y, zoom: 1 };
 }
 
 export interface PhotoFramerProps {
@@ -55,9 +63,10 @@ export interface PhotoFramerProps {
 }
 
 /**
- * Places the user's photo in the 4:5 frame CV templates print. The frame is
- * fixed and shows exactly the result; the photo drags inside it and the zoom
- * goes below 100% to show more of it, the gaps filled by a blurred copy. Move
+ * Places a photo in the 4:5 frame CV templates print. The frame is fixed and
+ * shows exactly the result; the photo drags freely inside it, even when it is
+ * smaller than the frame, and the zoom goes below 100% to show more of it, the
+ * gaps filled by a blurred copy. Move
  * it with the arrow keys too (Shift for bigger steps) and zoom with the slider
  * or the plus and minus keys. Changes show at once and reach `onChange` once
  * they stop; a pending one is sent when this unmounts.
@@ -113,18 +122,6 @@ export default function PhotoFramer({ original, focus, onChange }: PhotoFramerPr
     save();
   };
 
-  /** The x and y the clamped position really gives, so a move back from an edge has no dead zone. */
-  const settle = (next: PhotoFocus): PhotoFocus => {
-    const clamped = clampFocus(next);
-    if (!size) return clamped;
-    const placed = photoPlacement(size.width, size.height, clamped);
-    return {
-      ...clamped,
-      x: round(clamp((CANVAS_WIDTH / 2 - placed.left) / placed.width, 0, 1)),
-      y: round(clamp((CANVAS_HEIGHT / 2 - placed.top) / placed.height, 0, 1)),
-    };
-  };
-
   // A pending change goes out when the framer goes away.
   useEffect(() => flush, [flush]);
 
@@ -155,7 +152,7 @@ export default function PhotoFramer({ original, focus, onChange }: PhotoFramerPr
     if (!start || !size) return;
     // The photo follows the pointer: a pixel of drag is a share of the displayed photo's width or height.
     const frameWidth = frameRef.current?.getBoundingClientRect().width || 1;
-    const current = settle(localRef.current);
+    const current = localRef.current;
     const at = photoPlacement(size.width, size.height, current);
     const shownWidth = (frameWidth * at.width) / CANVAS_WIDTH;
     const shownHeight = (frameWidth * at.height) / CANVAS_WIDTH;
@@ -164,7 +161,7 @@ export default function PhotoFramer({ original, focus, onChange }: PhotoFramerPr
     start.px = event.clientX;
     start.py = event.clientY;
     start.moved = true;
-    show(settle({ ...current, x: current.x - dx / shownWidth, y: current.y - dy / shownHeight }));
+    show({ ...current, x: current.x - dx / shownWidth, y: current.y - dy / shownHeight });
   };
 
   const endDrag = () => {
@@ -176,7 +173,7 @@ export default function PhotoFramer({ original, focus, onChange }: PhotoFramerPr
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = event.shiftKey ? 0.05 : 0.01;
-    const { x, y, zoom } = settle(localRef.current);
+    const { x, y, zoom } = localRef.current;
     // The arrow moves the photo the way it points, so the point at the centre moves the other way.
     const moves: Record<string, PhotoFocus> = {
       ArrowLeft: { x: x + step, y, zoom },
@@ -191,7 +188,7 @@ export default function PhotoFramer({ original, focus, onChange }: PhotoFramerPr
     if (!next) return;
     event.preventDefault();
     fadeGuides();
-    change(event.key.startsWith("Arrow") ? settle(next) : next);
+    change(next);
   };
 
   return (
@@ -314,7 +311,8 @@ export default function PhotoFramer({ original, focus, onChange }: PhotoFramerPr
         Drag to position it. Zoom out to show more.
       </Typography>
       <Box>
-        <Button size="small" variant="text" color="inherit" onClick={() => change(DEFAULT_PHOTO_FOCUS)}>
+        <Button size="small" variant="text" color="inherit" disabled={!size}
+          onClick={() => size && change(defaultFocusFor(size.width, size.height))}>
           Reset
         </Button>
       </Box>

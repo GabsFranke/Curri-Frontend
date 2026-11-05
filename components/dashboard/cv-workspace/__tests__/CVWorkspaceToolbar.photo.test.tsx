@@ -9,16 +9,17 @@ import { createAppTheme } from "@/styles/theme";
 import CVWorkspaceToolbar from "../CVWorkspaceToolbar";
 import type { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import { ApiError } from "@/lib/api/client";
-import { uploadUserPhoto } from "@/lib/api/users";
+import { uploadCvPhoto } from "@/lib/api/users";
 import { useUiStore } from "@/store/uiStore";
 import { usePhotoStore } from "@/store/photoStore";
 
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock("@/lib/api/users", () => ({
   USER_PHOTO_KEY: "/api/v1/users/me/photo",
-  uploadUserPhoto: jest.fn(),
-  deleteUserPhoto: jest.fn(),
-  getUserPhoto: jest.fn(),
+  cvPhotoKey: (cvId: string) => `/api/v1/cvs/${cvId}/photo`,
+  uploadCvPhoto: jest.fn(),
+  deleteCvPhoto: jest.fn(),
+  getCvPhoto: jest.fn(),
 }));
 
 const mockFinalize = jest.fn();
@@ -96,7 +97,7 @@ describe("Finalize and PDF without a photo", () => {
 
   it("finalizes again by itself once the photo is stored", async () => {
     mockFinalize.mockRejectedValueOnce(photoRequired()).mockResolvedValueOnce(undefined);
-    (uploadUserPhoto as jest.Mock).mockResolvedValue({ photo_storage_key: "k" });
+    (uploadCvPhoto as jest.Mock).mockResolvedValue({ photo_storage_key: "k" });
     const { container } = renderToolbar();
     fireEvent.click(finalizeButton());
     await screen.findByRole("group", { name: "Photo needed" });
@@ -104,13 +105,14 @@ describe("Finalize and PDF without a photo", () => {
     pick(container, jpeg());
 
     await waitFor(() => expect(mockFinalize).toHaveBeenCalledTimes(2));
-    expect(uploadUserPhoto).toHaveBeenCalledTimes(1);
+    expect(uploadCvPhoto).toHaveBeenCalledTimes(1);
+    expect(uploadCvPhoto).toHaveBeenCalledWith("cv-1", expect.any(File));
     expect(confirm()).not.toBeInTheDocument();
   });
 
   it("stays open with the server's message when the photo is refused", async () => {
     mockFinalize.mockRejectedValueOnce(photoRequired());
-    (uploadUserPhoto as jest.Mock).mockRejectedValue(
+    (uploadCvPhoto as jest.Mock).mockRejectedValue(
       new ApiError("The photo must be a JPEG, PNG or WebP image", 400, {
         message: "The photo must be a JPEG, PNG or WebP image",
       })
@@ -135,7 +137,7 @@ describe("Finalize and PDF without a photo", () => {
     pick(container, jpeg(5 * 1024 * 1024 + 1));
 
     expect(await screen.findByText("The photo must be at most 5 MB")).toBeInTheDocument();
-    expect(uploadUserPhoto).not.toHaveBeenCalled();
+    expect(uploadCvPhoto).not.toHaveBeenCalled();
   });
 
   it("closes with Not now and gives the focus back to the button", async () => {
@@ -168,7 +170,7 @@ describe("Finalize and PDF without a photo", () => {
 
   it("puts the focus back on Add photo after a refused upload, so Escape works again", async () => {
     mockFinalize.mockRejectedValueOnce(photoRequired());
-    (uploadUserPhoto as jest.Mock).mockRejectedValue(new ApiError("The photo must be a JPEG, PNG or WebP image", 400, { message: "The photo must be a JPEG, PNG or WebP image" }));
+    (uploadCvPhoto as jest.Mock).mockRejectedValue(new ApiError("The photo must be a JPEG, PNG or WebP image", 400, { message: "The photo must be a JPEG, PNG or WebP image" }));
     const { container } = renderToolbar();
     fireEvent.click(finalizeButton());
     await screen.findByRole("group", { name: "Photo needed" });
@@ -198,7 +200,7 @@ describe("Finalize and PDF without a photo", () => {
   it("does not export when it was dismissed while the upload was running", async () => {
     mockFinalize.mockRejectedValueOnce(photoRequired());
     let stored: (value: unknown) => void = () => undefined;
-    (uploadUserPhoto as jest.Mock).mockReturnValue(new Promise((resolve) => (stored = resolve)));
+    (uploadCvPhoto as jest.Mock).mockReturnValue(new Promise((resolve) => (stored = resolve)));
     const { container } = renderToolbar();
     fireEvent.click(finalizeButton());
     const group = await screen.findByRole("group", { name: "Photo needed" });
@@ -212,7 +214,7 @@ describe("Finalize and PDF without a photo", () => {
     await act(async () => stored({ photo_storage_key: "k" }));
 
     await waitFor(() => expect(usePhotoStore.getState().photoChanging).toBe(false));
-    expect(uploadUserPhoto).toHaveBeenCalledTimes(1);
+    expect(uploadCvPhoto).toHaveBeenCalledTimes(1);
     expect(mockFinalize).toHaveBeenCalledTimes(1);
   });
 
@@ -242,7 +244,7 @@ describe("Finalize and PDF without a photo", () => {
 
   it("goes on to export after its own upload moved the revision and closed it, and refocuses Finalize", async () => {
     mockFinalize.mockRejectedValueOnce(photoRequired()).mockResolvedValueOnce(undefined);
-    (uploadUserPhoto as jest.Mock).mockResolvedValue({ photo_storage_key: "k" });
+    (uploadCvPhoto as jest.Mock).mockResolvedValue({ photo_storage_key: "k" });
     const { container } = renderToolbar();
     fireEvent.click(finalizeButton());
     await screen.findByRole("group", { name: "Photo needed" });
