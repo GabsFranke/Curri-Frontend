@@ -39,7 +39,7 @@ export const deleteUserAccount = async (): Promise<void> => {
 /** The SWR key of the user's photo. */
 export const USER_PHOTO_KEY = '/api/v1/users/me/photo';
 
-/** Where a photo is centred and how close: x and y from 0.05 to 0.95 of the whole photo, zoom from 1 to 3. */
+/** The point of the photo at the CV photo centre (x and y from 0 to 1 of the whole photo) and the zoom, from 0.4 to 3 (1 just covers the frame). */
 export interface PhotoFocus {
   x: number;
   y: number;

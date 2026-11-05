@@ -2,7 +2,7 @@ import React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
-import PhotoFramer, { FRAME_SAVE_DELAY, framerGeometry } from "../PhotoFramer";
+import PhotoFramer, { FRAME_SAVE_DELAY, photoPlacement } from "../PhotoFramer";
 import { DEFAULT_PHOTO_FOCUS, type PhotoFocus } from "@/lib/api/users";
 
 const FRAME = 200;
@@ -22,7 +22,7 @@ beforeAll(() => {
 beforeEach(() => {
   jest.useFakeTimers();
   // jsdom has no layout: the frame is 200px wide.
-  jest.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: FRAME, height: FRAME } as DOMRect);
+  jest.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: FRAME, height: FRAME * 1.25 } as DOMRect);
 });
 afterEach(() => {
   jest.useRealTimers();
@@ -36,11 +36,14 @@ const ui = (focus: PhotoFocus, onChange: (focus: PhotoFocus) => void) => (
   </ThemeProvider>
 );
 
+const PORTRAIT = { width: 600, height: 800 };
+const LANDSCAPE = { width: 1600, height: 1000 };
+
 /** Renders and loads the photo at the given natural size. */
 function setup(size: { width: number; height: number }, focus: PhotoFocus = { x: 0.5, y: 0.5, zoom: 1 }) {
   const onChange = jest.fn();
   const view = render(ui(focus, onChange));
-  const image = view.container.querySelector("img")!;
+  const image = screen.getByTestId("photo-sharp");
   Object.defineProperty(image, "naturalWidth", { value: size.width });
   Object.defineProperty(image, "naturalHeight", { value: size.height });
   fireEvent.load(image);
@@ -48,170 +51,214 @@ function setup(size: { width: number; height: number }, focus: PhotoFocus = { x:
   return { onChange, frame, image, rerender: (next: PhotoFocus) => view.rerender(ui(next, onChange)), unmount: view.unmount };
 }
 
-/** left, top, width and height of an element positioned in percent, as numbers. */
-const box = (element: HTMLElement) => {
-  const style = element.style.left ? element.style : getComputedStyle(element);
-  return [style.left, style.top, style.width, style.height].map((value) => parseFloat(value));
-};
+/** left, top, width and height of the photo in percent of the frame. */
+const placed = (image: HTMLElement) => [image.style.left, image.style.top, image.style.width, image.style.height].map((value) => parseFloat(value));
 const expectBox = (actual: number[], expected: number[]) => {
   expect(actual).toHaveLength(4);
   actual.forEach((value, index) => expect(value).toBeCloseTo(expected[index], 3));
 };
-const kept = () => box(screen.getByTestId("photo-kept"));
-const oval = () => box(screen.getByTestId("photo-oval"));
-
-const drag = (frame: HTMLElement, from: [number, number], to: [number, number]) => {
-  fireEvent.pointerDown(frame, { clientX: from[0], clientY: from[1], button: 0, pointerId: 1 });
-  fireEvent.pointerMove(frame, { clientX: to[0], clientY: to[1], pointerId: 1 });
-  fireEvent.pointerUp(frame, { clientX: to[0], clientY: to[1], pointerId: 1 });
+const lastFocus = (onChange: jest.Mock) => onChange.mock.calls[onChange.mock.calls.length - 1][0] as PhotoFocus;
+const expectFocus = (actual: PhotoFocus, expected: PhotoFocus) => {
+  expect(actual.x).toBeCloseTo(expected.x, 3);
+  expect(actual.y).toBeCloseTo(expected.y, 3);
+  expect(actual.zoom).toBeCloseTo(expected.zoom, 3);
 };
+
+const pointerDown = (frame: HTMLElement, at: [number, number]) =>
+  fireEvent.pointerDown(frame, { clientX: at[0], clientY: at[1], button: 0, pointerId: 1 });
+const pointerMove = (frame: HTMLElement, at: [number, number]) => fireEvent.pointerMove(frame, { clientX: at[0], clientY: at[1], pointerId: 1 });
+const pointerUp = (frame: HTMLElement, at: [number, number]) => fireEvent.pointerUp(frame, { clientX: at[0], clientY: at[1], pointerId: 1 });
 const wait = () =>
   act(() => {
     jest.advanceTimersByTime(FRAME_SAVE_DELAY);
   });
 
-describe("framerGeometry", () => {
-  const geometry = (width: number, height: number, x: number, y: number, zoom: number) => framerGeometry(width, height, { x, y, zoom });
+describe("photoPlacement", () => {
+  const place = (width: number, height: number, x: number, y: number, zoom: number) => photoPlacement(width, height, { x, y, zoom });
 
-  it("fits a portrait photo, keeps the top 76% of it and draws the oval centred on the focus", () => {
-    const { image, kept: keptBox, oval: ovalBox } = geometry(600, 800, 0.5, 0.38, 1);
+  it("covers the canvas at zoom 1 and centres a 600 by 800 photo", () => {
+    const r = place(600, 800, 0.5, 0.5, 1);
 
-    expectBox(Object.values(image), [12.5, 0, 75, 100]);
-    // Half widths 0.5 and 0.38 of the image: the full width and 0.76 of the height.
-    expectBox(Object.values(keptBox), [12.5, 0, 75, 76]);
-    // 600 x 608 px: s = 600, t = min(600, 486.4) = 486.4. The oval is 486.4 x 600 px, at 0.125% of the frame per pixel.
-    expectBox(Object.values(ovalBox), [19.6, 0.5, 60.8, 75]);
+    expect(r.width).toBeCloseTo(640, 2);
+    expect(r.height).toBeCloseTo(853.33, 2);
+    expect(r.left).toBeCloseTo(0, 2);
+    expect(r.top).toBeCloseTo(-26.67, 2);
   });
 
-  it("fits a landscape photo inside the square", () => {
-    const { image, kept: keptBox, oval: ovalBox } = geometry(800, 600, 0.5, 0.5, 1);
-
-    expectBox(Object.values(image), [0, 12.5, 100, 75]);
-    expectBox(Object.values(keptBox), [0, 12.5, 100, 75]);
-    // 800 x 600 px: s = 600, t = min(800, 480) = 480. The oval is 480 x 600 px at 0.125% per pixel.
-    expectBox(Object.values(ovalBox), [20, 12.5, 60, 75]);
+  it("clamps the top edge to the canvas", () => {
+    expect(place(600, 800, 0.5, 0, 1).top).toBeCloseTo(0, 2);
+    expect(place(600, 800, 0.5, 1, 1).top).toBeCloseTo(-53.33, 2);
   });
 
-  it("halves the kept rectangle and the oval at zoom 2", () => {
-    const { image, kept: keptBox, oval: ovalBox } = geometry(600, 800, 0.5, 0.38, 2);
+  it("keeps the whole photo inside, centred, at zoom 0.5", () => {
+    const r = place(600, 800, 0.5, 0.5, 0.5);
 
-    expectBox(Object.values(image), [12.5, 0, 75, 100]);
-    // Half widths 0.25 and 0.19 of the image.
-    expectBox(Object.values(keptBox), [31.25, 19, 37.5, 38]);
-    // 300 x 304 px: s = 300, t = min(300, 243.2) = 243.2. The oval is 243.2 x 300 px, centred on (50%, 38%).
-    expectBox(Object.values(ovalBox), [34.8, 19.25, 30.4, 37.5]);
+    expect(r.width).toBeCloseTo(320, 2);
+    expect(r.height).toBeCloseTo(426.67, 2);
+    expect(r.left).toBeCloseTo(160, 2);
+    expect(r.top).toBeCloseTo(186.67, 2);
   });
 
-  it("shrinks the kept rectangle toward an edge", () => {
-    const { kept: keptBox, oval: ovalBox } = geometry(600, 800, 0.2, 0.9, 1);
+  it("cannot drag a zoomed-out photo outside the canvas", () => {
+    expect(place(600, 800, 0, 0.5, 0.5).left).toBeCloseTo(320, 2);
+    expect(place(600, 800, 1, 0.5, 0.5).left).toBeCloseTo(0, 2);
+    expect(place(600, 800, 0.5, 0, 0.5).top).toBeCloseTo(373.33, 2);
+    expect(place(600, 800, 0.5, 1, 0.5).top).toBeCloseTo(0, 2);
+  });
 
-    // Half widths min(0.2, 0.8) = 0.2 and min(0.9, 0.1) = 0.1: 240 x 160 px.
-    expectBox(Object.values(keptBox), [12.5, 80, 30, 20]);
-    // s = 160, t = min(240, 128) = 128: the oval is 128 x 160 px, centred on (27.5%, 90%).
-    expectBox(Object.values(ovalBox), [19.5, 80, 16, 20]);
+  it("places a landscape photo and clamps it to the canvas", () => {
+    const centre = place(1600, 1000, 0.5, 0.5, 1);
+    expect(centre.width).toBeCloseTo(1280, 2);
+    expect(centre.height).toBeCloseTo(800, 2);
+    expect(centre.left).toBeCloseTo(-320, 2);
+    expect(centre.top).toBeCloseTo(0, 2);
+    expect(place(1600, 1000, 0.25, 0.5, 1).left).toBeCloseTo(0, 2);
+    expect(place(1600, 1000, 0, 0.5, 1).left).toBeCloseTo(0, 2);
+    expect(place(1600, 1000, 1, 0.5, 1).left).toBeCloseTo(-640, 2);
+  });
+
+  it("covers one axis and keeps the other whole when only one is underfilled", () => {
+    const r = place(1600, 1000, 0.5, 0.5, 0.5);
+
+    expect(r.width).toBeCloseTo(640, 2);
+    expect(r.height).toBeCloseTo(400, 2);
+    expect(r.left).toBeCloseTo(0, 2);
+    expect(r.top).toBeCloseTo(200, 2);
   });
 });
 
 describe("PhotoFramer", () => {
-  it("shows the whole photo fitted in the frame, the kept area and the oval", () => {
-    const { image } = setup({ width: 600, height: 800 }, { x: 0.5, y: 0.38, zoom: 1 });
+  it("places the sharp photo on the 4:5 frame by the formula, over a blurred fill", () => {
+    const { image } = setup(PORTRAIT, { x: 0.5, y: 0.5, zoom: 1 });
 
-    expectBox(box(image), [12.5, 0, 75, 100]);
-    expectBox(kept(), [12.5, 0, 75, 76]);
-    expectBox(oval(), [19.6, 0.5, 60.8, 75]);
+    expectBox(placed(image), [0, -3.3333, 100, 106.6667]);
+    expect(screen.getByTestId("photo-fill").style.objectFit).toBe("cover");
   });
 
-  it("moves the oval and the kept area with the drag, and sends one change for the whole drag", () => {
-    const { frame, image, onChange } = setup({ width: 200, height: 200 });
-    const before = box(image);
+  it("shows the whole photo smaller in the middle when zoomed out", () => {
+    const { image } = setup(PORTRAIT, { x: 0.5, y: 0.5, zoom: 0.5 });
 
-    fireEvent.pointerDown(frame, { clientX: 100, clientY: 100, button: 0, pointerId: 1 });
-    fireEvent.pointerMove(frame, { clientX: 120, clientY: 110, pointerId: 1 });
-    fireEvent.pointerMove(frame, { clientX: 140, clientY: 120, pointerId: 1 });
+    expectBox(placed(image), [25, 23.3333, 50, 53.3333]);
+  });
+
+  it("moves the photo down with a drag down, so y falls, and sends one change for the whole drag", () => {
+    const { frame, image, onChange } = setup(PORTRAIT);
+
+    pointerDown(frame, [100, 100]);
+    pointerMove(frame, [100, 105]);
+    pointerMove(frame, [100, 110]);
     wait();
     expect(onChange).not.toHaveBeenCalled();
-    fireEvent.pointerUp(frame, { clientX: 140, clientY: 120, pointerId: 1 });
+    pointerUp(frame, [100, 110]);
     expect(onChange).not.toHaveBeenCalled();
     wait();
 
-    // 40px right and 20px down on a 200px wide photo: x rises by 0.2 and y by 0.1.
+    // 10px down on a photo 266.67px tall: y would fall by 0.0375, but the top edge stops it at 0.46875
     expect(onChange).toHaveBeenCalledTimes(1);
-    expect(onChange).toHaveBeenCalledWith({ x: 0.7, y: 0.6, zoom: 1 });
-    expect(box(image)).toEqual(before);
-    expectBox(kept(), [40, 20, 60, 80]); // half widths 0.3 and 0.4
+    expectFocus(lastFocus(onChange), { x: 0.5, y: 0.46875, zoom: 1 });
+    // y is stored to four places, so the top edge is within 0.01% of the frame
+    const [left, top, width, height] = placed(image);
+    expect([left, width, height]).toEqual([0, 100, 106.6667]);
+    expect(top).toBeCloseTo(0, 1);
   });
 
-  it("divides a drag by the fitted size of the photo on each axis", () => {
-    const { frame, onChange } = setup({ width: 200, height: 400 });
+  it("has no dead zone when dragging back from the clamp", () => {
+    const { frame, onChange } = setup(PORTRAIT);
 
-    // The photo is 100px wide and 200px tall in the 200px frame.
-    drag(frame, [50, 50], [70, 70]);
+    pointerDown(frame, [100, 100]);
+    pointerMove(frame, [100, 90]); // up 10px: y would be 0.5375, the bottom edge stops it at 0.53125
+    pointerMove(frame, [100, 100]); // back down 10px
+    pointerUp(frame, [100, 100]);
     wait();
 
-    expect(onChange).toHaveBeenCalledWith({ x: 0.7, y: 0.6, zoom: 1 });
+    expectFocus(lastFocus(onChange), { x: 0.5, y: 0.49375, zoom: 1 });
   });
 
-  it("clamps the focus to 0.05 and 0.95", () => {
-    const { frame, onChange } = setup({ width: 200, height: 200 });
+  it("moves a landscape photo with the pointer on the x axis", () => {
+    const { frame, image, onChange } = setup(LANDSCAPE);
 
-    drag(frame, [0, 0], [1000, -1000]);
+    // The photo is 400px wide in the 200px frame: 40px right moves x down by 0.1
+    pointerDown(frame, [100, 100]);
+    pointerMove(frame, [140, 100]);
+    pointerUp(frame, [140, 100]);
     wait();
 
-    expect(onChange).toHaveBeenCalledWith({ x: 0.95, y: 0.05, zoom: 1 });
+    expectFocus(lastFocus(onChange), { x: 0.4, y: 0.5, zoom: 1 });
+    expectBox(placed(image), [-30, 0, 200, 100]);
   });
 
   it("sends nothing for a click that does not move", () => {
-    const { frame, onChange } = setup({ width: 200, height: 200 });
+    const { frame, onChange } = setup(PORTRAIT);
 
-    fireEvent.pointerDown(frame, { clientX: 10, clientY: 10, button: 0, pointerId: 1 });
-    fireEvent.pointerUp(frame, { clientX: 10, clientY: 10, pointerId: 1 });
+    pointerDown(frame, [10, 10]);
+    pointerUp(frame, [10, 10]);
     wait();
 
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("moves with the arrow keys, Shift for bigger steps", () => {
-    const { frame, onChange } = setup({ width: 200, height: 200 });
+  it("moves the photo with the arrow keys the way it points, Shift for bigger steps", () => {
+    const { frame, onChange } = setup(PORTRAIT);
 
     fireEvent.keyDown(frame, { key: "ArrowUp" });
     wait();
-    expect(onChange).toHaveBeenLastCalledWith({ x: 0.5, y: 0.49, zoom: 1 });
-    fireEvent.keyDown(frame, { key: "ArrowRight", shiftKey: true });
+    expectFocus(lastFocus(onChange), { x: 0.5, y: 0.51, zoom: 1 });
+    fireEvent.keyDown(frame, { key: "ArrowDown", shiftKey: true });
     wait();
-    expect(onChange).toHaveBeenLastCalledWith({ x: 0.55, y: 0.49, zoom: 1 });
-    fireEvent.keyDown(frame, { key: "ArrowDown" });
-    fireEvent.keyDown(frame, { key: "ArrowLeft" });
-    wait();
-    expect(onChange).toHaveBeenLastCalledWith({ x: 0.54, y: 0.5, zoom: 1 });
+    // 0.46 would put the top edge inside the canvas: it settles at 0.46875
+    expectFocus(lastFocus(onChange), { x: 0.5, y: 0.46875, zoom: 1 });
   });
 
-  it("changes the zoom with plus and minus, from 1 to 3", () => {
-    const { frame, onChange } = setup({ width: 200, height: 200 }, { x: 0.5, y: 0.5, zoom: 2.98 });
+  it("moves a landscape photo left and right with the arrow keys", () => {
+    const { frame, onChange } = setup(LANDSCAPE);
+
+    fireEvent.keyDown(frame, { key: "ArrowLeft" });
+    wait();
+    expectFocus(lastFocus(onChange), { x: 0.51, y: 0.5, zoom: 1 });
+    fireEvent.keyDown(frame, { key: "ArrowRight", shiftKey: true });
+    wait();
+    expectFocus(lastFocus(onChange), { x: 0.46, y: 0.5, zoom: 1 });
+  });
+
+  it("changes the zoom with plus and minus, from 0.4 to 3", () => {
+    const { frame, onChange } = setup(PORTRAIT, { x: 0.5, y: 0.5, zoom: 2.98 });
 
     fireEvent.keyDown(frame, { key: "+" });
     wait();
-    expect(onChange).toHaveBeenLastCalledWith({ x: 0.5, y: 0.5, zoom: 3 });
+    expect(lastFocus(onChange).zoom).toBe(3);
     fireEvent.keyDown(frame, { key: "-" });
     wait();
-    expect(onChange).toHaveBeenLastCalledWith({ x: 0.5, y: 0.5, zoom: 2.95 });
+    expect(lastFocus(onChange).zoom).toBe(2.95);
   });
 
-  it("sets the zoom from the slider, read as a percentage, and the kept area shrinks", () => {
-    const { onChange } = setup({ width: 200, height: 200 });
+  it("stops zooming out at 0.4", () => {
+    const { frame, onChange } = setup(PORTRAIT, { x: 0.5, y: 0.5, zoom: 0.42 });
+
+    fireEvent.keyDown(frame, { key: "-" });
+    wait();
+    expect(lastFocus(onChange).zoom).toBe(0.4);
+    onChange.mockClear();
+    fireEvent.keyDown(frame, { key: "-" });
+    wait();
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("sets the zoom from the slider, read as a percentage, down to 40", () => {
+    const { onChange, image } = setup(PORTRAIT);
     const field = screen.getByRole("spinbutton", { name: "Zoom" });
     expect(field).toHaveValue("100");
-    expectBox(kept(), [0, 0, 100, 100]);
 
-    fireEvent.change(field, { target: { value: "250" } });
+    fireEvent.change(field, { target: { value: "40" } });
     fireEvent.keyDown(field, { key: "Enter" });
     wait();
 
-    expect(onChange).toHaveBeenCalledWith({ x: 0.5, y: 0.5, zoom: 2.5 });
-    expectBox(kept(), [30, 30, 40, 40]); // half width 0.5 / 2.5 = 0.2
+    expect(lastFocus(onChange)).toEqual({ x: 0.5, y: 0.5, zoom: 0.4 });
+    expect(parseFloat(image.style.width)).toBeCloseTo(40, 3);
   });
 
   it("goes back to the default framing with Reset", () => {
-    const { onChange } = setup({ width: 200, height: 200 }, { x: 0.7, y: 0.6, zoom: 2 });
+    const { onChange } = setup(PORTRAIT, { x: 0.7, y: 0.6, zoom: 2 });
 
     fireEvent.click(screen.getByRole("button", { name: "Reset" }));
     wait();
@@ -220,27 +267,27 @@ describe("PhotoFramer", () => {
   });
 
   it("shows the hint and names the keys on the frame", () => {
-    const { frame } = setup({ width: 200, height: 200 });
+    const { frame } = setup(PORTRAIT);
 
-    expect(screen.getByText("Drag the oval onto your face. What's inside it shows on every template.")).toBeInTheDocument();
+    expect(screen.getByText("Drag to position it. Zoom out to show more.")).toBeInTheDocument();
     expect(frame).toHaveAttribute("tabindex", "0");
-    expect(frame).toHaveAttribute("aria-label", expect.stringContaining("Drag the oval"));
+    expect(frame).toHaveAttribute("aria-label", expect.stringContaining("Drag it"));
     expect(frame).toHaveAttribute("aria-label", expect.stringContaining("arrow keys"));
   });
 
   it("sends a pending change when it goes away", () => {
-    const { frame, onChange, unmount } = setup({ width: 200, height: 200 });
+    const { frame, onChange, unmount } = setup(PORTRAIT);
 
-    fireEvent.keyDown(frame, { key: "ArrowRight" });
+    fireEvent.keyDown(frame, { key: "ArrowUp" });
     expect(onChange).not.toHaveBeenCalled();
     unmount();
 
     expect(onChange).toHaveBeenCalledTimes(1);
-    expect(onChange).toHaveBeenCalledWith({ x: 0.51, y: 0.5, zoom: 1 });
+    expectFocus(lastFocus(onChange), { x: 0.5, y: 0.51, zoom: 1 });
   });
 
   it("sends nothing when it goes away with nothing pending", () => {
-    const { onChange, unmount } = setup({ width: 200, height: 200 });
+    const { onChange, unmount } = setup(PORTRAIT);
 
     unmount();
 
@@ -248,22 +295,22 @@ describe("PhotoFramer", () => {
   });
 
   it("follows a new framing from outside while idle", () => {
-    const { rerender } = setup({ width: 200, height: 200 });
+    const { rerender, image } = setup(PORTRAIT);
 
-    rerender({ x: 0.25, y: 0.5, zoom: 1 });
+    rerender({ x: 0.5, y: 0.5, zoom: 0.5 });
 
-    expectBox(kept(), [0, 0, 50, 100]); // half width 0.25
+    expectBox(placed(image), [25, 23.3333, 50, 53.3333]);
   });
 
   it("ignores a new framing from outside during a drag and while a change is pending", () => {
-    const { frame, rerender } = setup({ width: 200, height: 200 });
+    const { frame, rerender, image } = setup(LANDSCAPE);
 
-    fireEvent.pointerDown(frame, { clientX: 100, clientY: 100, button: 0, pointerId: 1 });
-    fireEvent.pointerMove(frame, { clientX: 120, clientY: 100, pointerId: 1 });
+    pointerDown(frame, [100, 100]);
+    pointerMove(frame, [140, 100]);
     rerender({ x: 0.9, y: 0.5, zoom: 1 });
-    expectBox(kept(), [20, 0, 80, 100]); // x is 0.6 from the drag: half width 0.4
-    fireEvent.pointerUp(frame, { clientX: 120, clientY: 100, pointerId: 1 });
+    expectBox(placed(image), [-30, 0, 200, 100]);
+    pointerUp(frame, [140, 100]);
     rerender({ x: 0.8, y: 0.5, zoom: 1 });
-    expectBox(kept(), [20, 0, 80, 100]);
+    expectBox(placed(image), [-30, 0, 200, 100]);
   });
 });
