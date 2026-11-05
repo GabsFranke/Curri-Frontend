@@ -1596,8 +1596,30 @@ function keepsWithNext(element, depth) {
   return (depth || 0) < 3 && children.length > 0 && keepsWithNext(children[children.length - 1], (depth || 0) + 1);
 }
 
+// A column with `box-decoration-break: clone` repeats its padding on every sheet the
+// PDF prints it on, so inside it the sheet starts and ends that much further in.
+function insideClones(element, page) {
+  let top = 0;
+  let bottom = 0;
+  for (let at = element; at && at.id !== "cv-content"; at = at.parentElement) {
+    const style = getComputedStyle(at);
+    if (style.boxDecorationBreak === "clone" || style.webkitBoxDecorationBreak === "clone") {
+      top += (parseFloat(style.paddingTop) || 0) * pageScale;
+      bottom += (parseFloat(style.paddingBottom) || 0) * pageScale;
+    }
+  }
+  if (top === 0 && bottom === 0) return page;
+  return {
+    top: page.top + top,
+    limit: page.limit - bottom,
+    next: page.next + top,
+    content: page.content - top - bottom,
+  };
+}
+
 // Moves the first unit that crosses the page's bottom margin to the next sheet; false when none does.
-function pushOne(container, page) {
+function pushOne(container, sheet) {
+  const page = insideClones(container, sheet);
   for (const child of flowChildren(container)) {
     const childBox = box(child);
     if (childBox.bottom <= page.limit + EPSILON || childBox.top >= page.next - EPSILON) continue;
@@ -1607,7 +1629,7 @@ function pushOne(container, page) {
       pushDown(keptWithPrevious(child, page), page);
       return true;
     }
-    if (pushOne(child, page)) return true;
+    if (pushOne(child, sheet)) return true;
   }
   return false;
 }
@@ -1635,8 +1657,10 @@ function pushDown(element, page) {
   const distance = page.next - box(element).top;
   if (distance <= 0) return;
   if (isRow(getComputedStyle(element.parentElement))) {
-    // A spacer would sit beside it: its margin moves it instead.
-    element.setAttribute("data-curri-push", element.style.marginTop);
+    // A spacer would sit beside it: its margin moves it instead. Pushed a second time in
+    // one pass it keeps the margin saved the first time, or clearing would leave a push
+    // behind and every later pass would add to it, dropping the content page by page.
+    if (!element.hasAttribute("data-curri-push")) element.setAttribute("data-curri-push", element.style.marginTop);
     element.style.marginTop = "calc(" + getComputedStyle(element).marginTop + " + " + distance / pageScale + "px)";
     return;
   }

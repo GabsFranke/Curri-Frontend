@@ -919,6 +919,47 @@ describe("pages", () => {
     `<section id="education"><h2 data-h="30">Education</h2>${item}</section>` +
     "</div>";
 
+  it("remembers a row item's own margin when it is pushed more than once, so later passes do not add up", async () => {
+    // This layout does not move an item its margin pushed, so the same item is pushed again and again.
+    page(
+      `<div class="cv-container" data-pt="${MARGIN}" data-pb="${MARGIN}">` +
+        '<div data-h="1000"></div>' +
+        '<div style="display: flex"><div id="cell" style="margin-top: 5px" data-h="600"></div><div data-h="1"></div></div>' +
+        "</div>"
+    );
+    await nextFrame();
+    await nextFrame();
+
+    expect(document.getElementById("cell")!.getAttribute("data-curri-push")).toBe("5px");
+  });
+
+  it("keeps a cloned column's padding on every sheet, as the PDF does", async () => {
+    const real = window.getComputedStyle.bind(window);
+    jest.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+      const style = real(element, pseudo);
+      if (element.id !== "column") return style;
+      const clone: Record<string, string> = { boxDecorationBreak: "clone", paddingTop: "40px", paddingBottom: "60px" };
+      return new Proxy(style, {
+        get: (target, key) => (typeof key === "string" && key in clone ? clone[key] : Reflect.get(target, key)),
+      });
+    });
+    // The second entry ends at 1040: inside the page margin (1072.5), past the column's padding (1012.5).
+    page(
+      `<div class="cv-container" data-pt="${MARGIN}" data-pb="${MARGIN}">` +
+        '<div id="column" data-pt="40" data-pb="60">' +
+        '<div class="item" data-h="900"></div><div class="item" id="second" data-h="50"></div>' +
+        "</div></div>"
+    );
+    await nextFrame();
+    await nextFrame();
+
+    const spacer = document.getElementById("second")!.previousElementSibling as HTMLElement;
+    expect(spacer.classList.contains("curri-page-gap")).toBe(true);
+    // It lands below the next sheet's margin and the column's top padding.
+    expect(parseFloat(spacer.style.height)).toBeCloseTo(SHEET + gap + MARGIN + 40 - 990, 1);
+    expect(messages("PAGE_COUNT").at(-1)!.payload).toEqual({ totalPages: 2 });
+  });
+
   it("moves an entry that does not fit to the next sheet, with its heading, and draws the sheets", async () => {
     page(CV('<div class="item"><p data-h="60">A</p><p data-h="60">B</p></div>'));
     await nextFrame();
