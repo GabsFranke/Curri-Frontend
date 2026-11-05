@@ -109,12 +109,16 @@ export default function CVWorkspaceToolbar({
   const handleRedo = useCallback(() => {
     if (canRedo) withEditEnded(useDocumentEditingStore.getState().redo);
   }, [canRedo, withEditEnded]);
+  // A photo template without a photo: the server refuses to finalize and the confirm asks for it.
+  const [askingPhoto, setAskingPhoto] = useState(false);
   // Reset, from the More menu, asks first; it puts the CV back as it opened (Undo takes that back).
+  // Its confirm and the photo confirm sit in the same spot, so only one is open.
   const [confirmingReset, setConfirmingReset] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const moreButtonRef = useRef<HTMLElement | null>(null);
   const askReset = useCallback(() => {
     moreButtonRef.current = menuRef.current?.querySelector("button") ?? null;
+    setAskingPhoto(false);
     setConfirmingReset(true);
   }, []);
   const handleReset = useCallback(() => {
@@ -146,11 +150,11 @@ export default function CVWorkspaceToolbar({
     action().catch(() => undefined);
   };
 
-  // A photo template without a photo: the server refuses to finalize and the confirm asks for it.
-  const [askingPhoto, setAskingPhoto] = useState(false);
   const finalizeRef = useRef<HTMLButtonElement>(null);
   // A photo change on its way (here or elsewhere on the page): the PDF would print the old photo.
   const photoChanging = usePhotoStore((state) => state.photoChanging);
+  // The framer holds a framing it has not sent yet: it would be missing from the PDF.
+  const framePending = usePhotoStore((state) => state.framePending);
   const photoRevision = usePhotoStore((state) => state.photoRevision);
   const templateId = cvData.template_id;
   // The confirm says this template needs a photo: it closes when the photo changes (the page's own pill) or the template does.
@@ -160,14 +164,19 @@ export default function CVWorkspaceToolbar({
   }, [photoRevision, templateId]);
   const finalizeOrAsk = () =>
     finalize().catch((error) => {
-      if (isPhotoRequired(error)) setAskingPhoto(true);
+      if (isPhotoRequired(error)) {
+        setConfirmingReset(false);
+        setAskingPhoto(true);
+      }
     });
-  // The second finalize runs with the button off, so the focus the confirm gave back is lost: it returns when that settles.
+  // The second finalize runs with the button off, so the focus the confirm gave back is lost: it returns when that settles,
+  // unless the user moved the focus somewhere meanwhile (a render takes seconds).
   const [refocusFinalize, setRefocusFinalize] = useState(false);
   useEffect(() => {
     if (!refocusFinalize) return;
     setRefocusFinalize(false);
-    if (!askingPhoto) finalizeRef.current?.focus();
+    const active = document.activeElement;
+    if (!askingPhoto && (!active || active === document.body)) finalizeRef.current?.focus();
   }, [refocusFinalize, askingPhoto]);
   const finalizeWithPhoto = () => {
     setAskingPhoto(false);
@@ -372,7 +381,7 @@ export default function CVWorkspaceToolbar({
           size="small"
           variant="contained"
           onClick={() => (isFinalized ? run(download) : finalizeOrAsk())}
-          disabled={isFinalizing || isBusy || askingPhoto || photoChanging}
+          disabled={isFinalizing || isBusy || askingPhoto || photoChanging || framePending}
           startIcon={
             isFinalizing ? (
               <CircularProgress size={14} color="inherit" />

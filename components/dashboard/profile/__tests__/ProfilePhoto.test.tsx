@@ -44,7 +44,7 @@ describe("ProfilePhoto", () => {
     expect(await screen.findByRole("button", { name: "Add photo" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Photo" })).toBeInTheDocument();
     expect(
-      screen.getByText("New CVs start with this photo. Your existing CVs keep theirs. Location and camera details are removed when you upload.")
+      screen.getByText("CVs without a photo of their own use this one, new CVs included. A CV with its own photo keeps it. Location and camera details are removed when you upload.")
     ).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "No photo yet" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Replace" })).not.toBeInTheDocument();
@@ -123,7 +123,11 @@ describe("ProfilePhoto", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
 
     const confirm = screen.getByRole("group", { name: "Remove your photo?" });
-    expect(within(confirm).getByText("Remove your photo? Your CVs keep their own copies.")).toBeInTheDocument();
+    const text = within(confirm).getByText(/^Remove your photo\?/).textContent ?? "";
+    // The plain Remove keeps the PDFs; only "Also remove from all CVs" deletes them.
+    expect(text).toContain("their finalized PDFs stay as they are");
+    expect(text).toContain("CVs with their own photo keep it");
+    expect(text).toContain("Also remove from all CVs removes those photos too, deletes the PDFs that show a photo and moves those CVs back to draft");
     expect(deleteUserPhoto).not.toHaveBeenCalled();
 
     fireEvent.click(within(confirm).getByRole("button", { name: "Remove" }));

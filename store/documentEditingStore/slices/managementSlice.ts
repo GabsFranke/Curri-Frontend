@@ -95,9 +95,9 @@ export const createManagementSlice: SliceCreator<ManagementSlice> = (
     set((state) => {
       const docState = state.documents.get(docId);
       if (!docState) return;
-      // A copy that is not newer is the cached one (the refetch failed): it must not move the version back.
+      // An older copy is the cached one (the refetch failed): it must not move the version back. An equal one still carries a status change, since photo writes keep updated_at.
       const at = toServerUpdatedAt(fresh.updated_at);
-      if (!at || (docState.serverUpdatedAt && Date.parse(at) <= Date.parse(docState.serverUpdatedAt))) return;
+      if (!at || (docState.serverUpdatedAt && Date.parse(at) < Date.parse(docState.serverUpdatedAt))) return;
       docState.serverUpdatedAt = at;
       const server = fresh as Record<string, unknown>;
       const { past, present, future } = docState.history;

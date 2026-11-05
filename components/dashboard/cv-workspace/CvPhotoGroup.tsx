@@ -11,6 +11,7 @@ import PhotoFramer from "@/components/dashboard/profile/PhotoFramer";
 import { DEFAULT_PHOTO_FOCUS, cvPhotoKey, getCvPhoto } from "@/lib/api/users";
 import { usePhotoActions } from "@/hooks/usePhotoActions";
 import { usePhotoPicker } from "@/hooks/usePhotoPicker";
+import { usePhotoStore } from "@/store/photoStore";
 
 export interface CvPhotoGroupProps {
   cvId: string;
@@ -25,21 +26,39 @@ export interface CvPhotoGroupProps {
  * framer with Replace photo, and Remove when the CV has its own photo (else it
  * follows the profile), or Add photo while there is none. It
  * reads the photo only while it is mounted, so a CV without a spot never does.
+ * While the CV is exported its controls are off: the PDF is made from the photo
+ * as it was.
  */
 export default function CvPhotoGroup({ cvId, open, onToggle, onChanged }: CvPhotoGroupProps) {
-  const { data } = useSWR(cvPhotoKey(cvId), () => getCvPhoto(cvId));
-  const { upload, remove, frame, busy, error } = usePhotoActions(cvId);
+  const { data, error: loadError, mutate: reload } = useSWR(cvPhotoKey(cvId), () => getCvPhoto(cvId));
+  const { upload, remove, frame, busy: changing, error } = usePhotoActions(cvId);
+  const exporting = usePhotoStore((state) => state.photoExporting);
+  const busy = changing || exporting;
   const [confirmingRemove, setConfirmingRemove] = useState(false);
   const removeButtonRef = useRef<HTMLButtonElement>(null);
 
   const changed = async (change: Promise<string | null>) => {
-    if ((await change) === null) await onChanged?.();
+    const failure = await change;
+    if (failure === null) await onChanged?.();
+    return failure;
   };
   const { input, open: pickFile } = usePhotoPicker((file) => void changed(upload(file)));
 
   return (
     <InspectorGroup title="Photo" open={open} onToggle={onToggle}>
       {input}
+      {!data && loadError && (
+        <>
+          <Typography role="alert" variant="body2" sx={{ color: "error.text" }}>
+            Could not load the photo.
+          </Typography>
+          <Box>
+            <Button size="small" variant="outlined" onClick={() => void reload()}>
+              Try again
+            </Button>
+          </Box>
+        </>
+      )}
       {data && (
         <>
           {data.original && (
@@ -47,16 +66,12 @@ export default function CvPhotoGroup({ cvId, open, onToggle, onChanged }: CvPhot
               <PhotoFramer
                 original={data.original}
                 focus={data.focus ?? DEFAULT_PHOTO_FOCUS}
-                onChange={(focus) => void changed(frame(focus))}
+                onChange={(focus) => changed(frame(focus))}
+                disabled={exporting}
               />
               <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                This photo is only for this CV.
+                {data.own ? "This photo is only for this CV." : "Using the photo from your profile."}
               </Typography>
-              {!data.own && (
-                <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                  Using the photo from your profile.
-                </Typography>
-              )}
             </>
           )}
           {!data.original && (
@@ -107,6 +122,7 @@ export default function CvPhotoGroup({ cvId, open, onToggle, onChanged }: CvPhot
                     size="small"
                     variant="outlined"
                     color="error"
+                    disabled={busy}
                     onClick={() => {
                       setConfirmingRemove(false);
                       void changed(remove());

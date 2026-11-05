@@ -4,6 +4,7 @@ import useSWR, { SWRConfig } from "swr";
 import { usePathname, useRouter } from "next/navigation";
 import { useCvActions, isPhotoRequired } from "../useCvActions";
 import { ApiError } from "@/lib/api/client";
+import { cvPhotoKey } from "@/lib/api/users";
 import {
   APPLICATIONS_PATH,
   MY_CVS_PATH,
@@ -234,6 +235,35 @@ describe("useCvActions finalizeCv", () => {
     expect(mockShowSnackbar).toHaveBeenCalledTimes(2);
     expect(mockShowSnackbar).toHaveBeenNthCalledWith(1, "Failed to finalize CV", "error");
     expect(mockShowSnackbar).toHaveBeenNthCalledWith(2, "Failed to finalize CV", "error");
+  });
+
+  it("says the server's words when the CV changed during the export, as a warning to try again", async () => {
+    const message = "This CV changed while it was being exported. Try again.";
+    const error = new ApiError(message, 409, { message: { message, code: "CV_CHANGED_DURING_EXPORT" } });
+    mockApi.finalizeCvPdf.mockRejectedValueOnce(error);
+    const result = setup(MY_CVS_PATH);
+
+    await refused(() => result.current.finalizeCv("a", { photoPrompt: true }), error);
+
+    expect(mockShowSnackbar).toHaveBeenCalledTimes(1);
+    expect(mockShowSnackbar).toHaveBeenCalledWith(message, "warning");
+  });
+
+  it("reads the CV's photo again after an export, which pinned the profile photo to it", async () => {
+    const reads = jest.fn(() => Promise.resolve({ own: false }));
+    const result = renderHook(
+      () => {
+        useSWR(cvPhotoKey("a"), reads);
+        return useCvActions();
+      },
+      { wrapper }
+    ).result;
+    (usePathname as jest.Mock).mockReturnValue(MY_CVS_PATH);
+    await waitFor(() => expect(reads).toHaveBeenCalledTimes(1));
+
+    await act(() => result.current.finalizeCv("a"));
+
+    await waitFor(() => expect(reads).toHaveBeenCalledTimes(2));
   });
 
   it("says the PDF is generated on success", async () => {

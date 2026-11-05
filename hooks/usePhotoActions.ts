@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSWRConfig } from "swr";
 import { ApiError } from "@/lib/api/client";
 import {
@@ -58,11 +58,20 @@ export function usePhotoActions(cvId?: string): PhotoActions {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // The busy message is true only while the other change is: it goes with it.
+  const photoChanging = usePhotoStore((state) => state.photoChanging);
+  useEffect(() => {
+    if (!photoChanging) setError((current) => (current === BUSY ? null : current));
+  }, [photoChanging]);
+
   const run = useCallback(
     async (action: () => Promise<unknown>, failed: string) => {
       // The flag is shared: a second change anywhere (the profile, the page's pill, the export confirm) waits.
       const photo = usePhotoStore.getState();
-      if (photo.photoChanging) return BUSY;
+      if (photo.photoChanging) {
+        setError(BUSY);
+        return BUSY;
+      }
       photo.setPhotoChanging(true);
       setBusy(true);
       setError(null);

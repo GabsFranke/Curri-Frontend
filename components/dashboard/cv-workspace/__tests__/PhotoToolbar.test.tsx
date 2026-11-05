@@ -5,6 +5,7 @@ import { SWRConfig } from "swr";
 import { createAppTheme } from "@/styles/theme";
 import PhotoToolbar, { type PhotoToolbarProps } from "../PhotoToolbar";
 import { cvPhotoKey, getCvPhoto } from "@/lib/api/users";
+import { usePhotoStore } from "@/store/photoStore";
 
 jest.mock("@/lib/api/users", () => ({ ...jest.requireActual("@/lib/api/users"), getCvPhoto: jest.fn() }));
 
@@ -137,6 +138,53 @@ describe("PhotoToolbar", () => {
     fireEvent.change(input, { target: { files: [new File(["x"], "me.png", { type: "image/png" })] } });
 
     expect(input.value).toBe("");
+  });
+
+  describe("while the CV is exported", () => {
+    afterEach(() => act(() => usePhotoStore.getState().setPhotoExporting(false)));
+
+    it("turns Replace photo, Adjust and Remove off, and on again after", () => {
+      renderToolbar({ hasPhoto: true });
+
+      act(() => usePhotoStore.getState().setPhotoExporting(true));
+      expect(screen.getByRole("button", { name: "Replace photo" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Adjust" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Remove" })).toBeDisabled();
+
+      act(() => usePhotoStore.getState().setPhotoExporting(false));
+      expect(screen.getByRole("button", { name: "Replace photo" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Adjust" })).toBeEnabled();
+    });
+
+    it("turns Add photo off", () => {
+      renderToolbar({ hasPhoto: false });
+
+      act(() => usePhotoStore.getState().setPhotoExporting(true));
+
+      expect(screen.getByRole("button", { name: "Add photo" })).toBeDisabled();
+    });
+
+    it("does not upload a file picked in a dialog that was open when the export started", () => {
+      const { container, props } = renderToolbar({ hasPhoto: true });
+      act(() => usePhotoStore.getState().setPhotoExporting(true));
+
+      fireEvent.change(fileInput(container), { target: { files: [new File(["x"], "me.png", { type: "image/png" })] } });
+
+      expect(props.onUpload).not.toHaveBeenCalled();
+      expect(props.onClose).not.toHaveBeenCalled();
+    });
+
+    it("turns the open question's Remove off, so a pill already open cannot remove the photo", () => {
+      const { props } = renderToolbar({ hasPhoto: true });
+      fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+      const question = screen.getByRole("group", { name: "Remove this photo from this CV?" });
+
+      act(() => usePhotoStore.getState().setPhotoExporting(true));
+      fireEvent.click(within(question).getByRole("button", { name: "Remove" }));
+
+      expect(within(question).getByRole("button", { name: "Remove" })).toBeDisabled();
+      expect(props.onRemove).not.toHaveBeenCalled();
+    });
   });
 
   it("asks before it removes the photo: Remove opens the question, Remove again removes, Keep does not", async () => {

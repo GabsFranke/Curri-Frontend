@@ -1,5 +1,6 @@
 import React from "react";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { mutate as globalMutate } from "swr";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import CVWorkspace from "../CVWorkspace";
@@ -58,6 +59,7 @@ jest.mock("@/hooks/useCvData", () => ({
   useCvData: () => ({ data: mockCvData, isLoading: false, error: null, mutate: mockMutateCvData }),
 }));
 jest.mock("@/hooks/useCvActions", () => ({
+  isPhotoRequired: () => false,
   useCvActions: () => ({
     finalizeCv: (...args: unknown[]) => mockFinalizeCv(...args),
     downloadCv: jest.fn(),
@@ -1309,6 +1311,75 @@ describe("CVWorkspace photo", () => {
     } finally {
       localStorage.removeItem("curri_workspace_inspector_open");
     }
+  });
+
+  it("moves the focus to the framer when Adjust closes the pill that held it", async () => {
+    mockGetCvPhoto.mockResolvedValue({ photo: "data:image/jpeg;base64,AA", original: "data:image/jpeg;base64,AA", focus: null, own: true });
+    mockCvData = { ...mockCvData, template: { ...mockCvData.template, has_photo_spot: true } } as unknown as CvWithTemplate;
+    renderWorkspace();
+    photoClick(true);
+
+    fireEvent.click(within(photoToolbar()!).getByRole("button", { name: "Adjust" }));
+
+    const framer = await screen.findByRole("group", { name: /Your photo/ });
+    await waitFor(() => expect(framer).toHaveFocus());
+  });
+
+  it("leaves the focus where the user moved it while the framer loads", async () => {
+    // Nothing cached or still deduped from an earlier test (SWR's 2 s): the photo loads after Adjust, not before.
+    await globalMutate(() => true, undefined, { revalidate: false });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 2100));
+    });
+    mockCvData = { ...mockCvData, template: { ...mockCvData.template, has_photo_spot: true } } as unknown as CvWithTemplate;
+    renderWorkspace();
+    photoClick(true);
+    fireEvent.click(within(photoToolbar()!).getByRole("button", { name: "Adjust" }));
+    const elsewhere = screen.getByRole("tab", { name: "Outline" });
+    elsewhere.focus();
+
+    const framer = await screen.findByRole("group", { name: /Your photo/ });
+
+    expect(framer).not.toHaveFocus();
+    expect(elsewhere).toHaveFocus();
+  });
+
+  it("gives the focus back to the page when the pill closes with Escape", () => {
+    const { container } = renderWorkspace();
+    photoClick(true);
+    expect(within(photoToolbar()!).getByRole("button", { name: "Replace photo" })).toHaveFocus();
+
+    act(() => {
+      fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    });
+
+    expect(photoToolbar()).not.toBeInTheDocument();
+    expect(container.querySelector("iframe")).toHaveFocus();
+  });
+
+  it("keeps the photo controls off from the start of an export until it ends", async () => {
+    let done: () => void = () => undefined;
+    mockFinalizeCv.mockImplementationOnce(() => new Promise<void>((resolve) => (done = resolve)));
+    renderWorkspace();
+    await act(async () => {
+      fireEvent.click(within(canvasToolbar()).getByRole("button", { name: "Finalize and PDF" }));
+    });
+    expect(usePhotoStore.getState().photoExporting).toBe(true);
+
+    await act(async () => done());
+
+    expect(usePhotoStore.getState().photoExporting).toBe(false);
+  });
+
+  it("turns the exporting flag off when the export is refused", async () => {
+    mockFinalizeCv.mockRejectedValueOnce(new Error("refused"));
+    renderWorkspace();
+
+    await act(async () => {
+      fireEvent.click(within(canvasToolbar()).getByRole("button", { name: "Finalize and PDF" }));
+    });
+
+    expect(usePhotoStore.getState().photoExporting).toBe(false);
   });
 
   it("is never open together with the line toolbar", () => {

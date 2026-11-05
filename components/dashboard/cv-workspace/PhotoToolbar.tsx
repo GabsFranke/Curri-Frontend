@@ -11,6 +11,7 @@ import { alpha, type Theme } from "@mui/material/styles";
 import useSWR from "swr";
 import { cvPhotoKey, getCvPhoto } from "@/lib/api/users";
 import { usePhotoPicker } from "@/hooks/usePhotoPicker";
+import { usePhotoStore } from "@/store/photoStore";
 import { keepFocus, pillButtonSx, pillDangerButtonSx, pillQuestionSx, pillSx } from "./toolbarPill";
 
 /** Space kept between the pill and the canvas's right edge, in px. */
@@ -60,6 +61,9 @@ export default function PhotoToolbar({
   const { data: cvPhoto } = useSWR(cvPhotoKey(cvId), () => getCvPhoto(cvId));
   const canRemove = hasPhoto && cvPhoto?.own === true;
   const [working, setWorking] = useState<string | null>(null);
+  // The PDF is being made from the photo as it is: nothing here changes it until the export ends.
+  const exporting = usePhotoStore((state) => state.photoExporting);
+  const locked = working !== null || exporting;
   const workingRef = useRef(false);
   const [confirming, setConfirming] = useState(false);
   const confirmingRef = useRef(false);
@@ -106,7 +110,10 @@ export default function PhotoToolbar({
     setOverflow(Math.max(0, left + root.offsetWidth + EDGE_GAP - canvas.clientWidth));
   }, [left, hasPhoto, canRemove, working, confirming]);
 
-  const { input, open } = usePhotoPicker((file) => void finish("Uploading photo...", () => onUpload(file)));
+  const { input, open } = usePhotoPicker((file) => {
+    // A file picked in a dialog that was open when the export started.
+    if (!usePhotoStore.getState().photoExporting) void finish("Uploading photo...", () => onUpload(file));
+  });
 
   // Escape and a click outside close it; neither does while the photo is on its way.
   useEffect(() => {
@@ -152,6 +159,7 @@ export default function PhotoToolbar({
             variant="text"
             color="inherit"
             onMouseDown={keepFocus}
+            disabled={exporting}
             onClick={() => void finish("Removing photo...", onRemove)}
             sx={pillDangerButtonSx}
           >
@@ -176,7 +184,7 @@ export default function PhotoToolbar({
             size="small"
             variant="text"
             color="inherit"
-            disabled={working !== null}
+            disabled={locked}
             startIcon={<PhotoCameraOutlinedIcon fontSize="inherit" />}
             onMouseDown={keepFocus}
             onClick={open}
@@ -189,7 +197,7 @@ export default function PhotoToolbar({
               size="small"
               variant="text"
               color="inherit"
-              disabled={working !== null}
+              disabled={locked}
               startIcon={<CropOutlinedIcon fontSize="inherit" />}
               onMouseDown={keepFocus}
               onClick={onAdjust}
@@ -204,7 +212,7 @@ export default function PhotoToolbar({
               size="small"
               variant="text"
               color="inherit"
-              disabled={working !== null}
+              disabled={locked}
               startIcon={<DeleteOutlineIcon fontSize="inherit" />}
               onMouseDown={keepFocus}
               onClick={() => ask(true)}

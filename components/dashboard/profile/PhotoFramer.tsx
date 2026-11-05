@@ -7,6 +7,7 @@ import Typography from "@mui/material/Typography";
 import { alpha } from "@mui/material/styles";
 import SliderRow from "@/components/ui/SliderRow";
 import type { PhotoFocus } from "@/lib/api/users";
+import { usePhotoStore } from "@/store/photoStore";
 
 /** A drag or a key press sends one request this long after the last change. */
 export const FRAME_SAVE_DELAY = 400;
@@ -19,6 +20,8 @@ const MAX_ZOOM = 3;
 const FRAME_MAX_WIDTH = 280;
 /** The centring guides fade out this long after the last change. */
 const GUIDE_HIDE_DELAY = 800;
+/** A pointer must travel this far (in px) before it drags: a click with a shaky hand moves nothing. */
+const DRAG_THRESHOLD = 3;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const round = (value: number) => Number(value.toFixed(4));
@@ -58,8 +61,14 @@ export interface PhotoFramerProps {
   /** The whole stored photo as a data URI. */
   original: string;
   focus: PhotoFocus;
-  /** The framing to store, 400 ms after the last change (a whole drag is one call). */
-  onChange: (focus: PhotoFocus) => void;
+  /**
+   * The framing to store, 400 ms after the last change (a whole drag is one
+   * call). When it returns a promise, the framer keeps what the user set until
+   * it settles, then shows `focus` again: the stored one, also after a failure.
+   */
+  onChange: (focus: PhotoFocus) => unknown;
+  /** Nothing can be moved (the CV is being exported). */
+  disabled?: boolean;
 }
 
 /**
@@ -71,7 +80,7 @@ export interface PhotoFramerProps {
  * or the plus and minus keys. Changes show at once and reach `onChange` once
  * they stop; a pending one is sent when this unmounts.
  */
-export default function PhotoFramer({ original, focus, onChange }: PhotoFramerProps) {
+export default function PhotoFramer({ original, focus, onChange, disabled = false }: PhotoFramerProps) {
   const [local, setLocal] = useState<PhotoFocus>(focus);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const localRef = useRef(local);
@@ -80,16 +89,31 @@ export default function PhotoFramer({ original, focus, onChange }: PhotoFramerPr
   const [guides, setGuides] = useState(false);
   const guideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef(false);
-  const drag = useRef<{ px: number; py: number; moved: boolean } | null>(null);
+  // `from` is the framing when the pointer went down; the drag starts once the pointer has travelled DRAG_THRESHOLD.
+  const drag = useRef<{ id: number; startX: number; startY: number; px: number; py: number; from: PhotoFocus; active: boolean } | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  // Saves that have not settled: while there are any, a framing from outside is the one before them.
+  const inFlight = useRef(0);
+  const [settled, setSettled] = useState(0);
 
   const flush = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     if (!pending.current) return;
     pending.current = false;
-    onChangeRef.current(localRef.current);
+    const result = onChangeRef.current(localRef.current);
+    // After onChange has started the save: Finalize never sees a gap between waiting and saving.
+    usePhotoStore.getState().setFramePending(false);
+    if (result instanceof Promise) {
+      inFlight.current += 1;
+      void result
+        .catch(() => undefined)
+        .finally(() => {
+          inFlight.current -= 1;
+          setSettled((count) => count + 1);
+        });
+    }
   }, []);
 
   const show = (next: PhotoFocus) => {
@@ -112,12 +136,13 @@ export default function PhotoFramer({ original, focus, onChange }: PhotoFramerPr
 
   const save = () => {
     pending.current = true;
+    usePhotoStore.getState().setFramePending(true);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(flush, FRAME_SAVE_DELAY);
   };
 
   const change = (next: PhotoFocus) => {
-    if (sameFocus(clampFocus(next), localRef.current)) return;
+    if (disabled || sameFocus(clampFocus(next), localRef.current)) return;
     show(next);
     save();
   };
@@ -132,24 +157,39 @@ export default function PhotoFramer({ original, focus, onChange }: PhotoFramerPr
     [],
   );
 
-  // A framing that arrives from outside (the other place that shows the framer, another tab) is followed while nothing here is moving.
+  // A framing that arrives from outside (the other place that shows the framer, another tab) is followed while nothing here is moving or being saved.
+  // When the saves settle it is the stored one: the same as set here, or the old one after a failure.
   useEffect(() => {
-    if (drag.current || pending.current) return;
+    if (drag.current || pending.current || inFlight.current > 0) return;
     show(focus);
-  }, [focus.x, focus.y, focus.zoom]); // eslint-disable-line react-hooks/exhaustive-deps -- show only sets state
+  }, [focus.x, focus.y, focus.zoom, settled]); // eslint-disable-line react-hooks/exhaustive-deps -- show only sets state
 
   const placed = size ? photoPlacement(size.width, size.height, local) : null;
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return;
+    // A second finger (a pinch) is not a second drag.
+    if (event.button !== 0 || disabled || drag.current) return;
     event.currentTarget.setPointerCapture?.(event.pointerId);
-    drag.current = { px: event.clientX, py: event.clientY, moved: false };
+    drag.current = {
+      id: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      px: event.clientX,
+      py: event.clientY,
+      from: localRef.current,
+      active: false,
+    };
     holdGuides();
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const start = drag.current;
-    if (!start || !size) return;
+    if (!start || start.id !== event.pointerId || !size) return;
+    if (!start.active) {
+      if (Math.hypot(event.clientX - start.startX, event.clientY - start.startY) < DRAG_THRESHOLD) return;
+      start.active = true;
+      usePhotoStore.getState().setFramePending(true);
+    }
     // The photo follows the pointer: a pixel of drag is a share of the displayed photo's width or height.
     const frameWidth = frameRef.current?.getBoundingClientRect().width || 1;
     const current = localRef.current;
@@ -160,18 +200,21 @@ export default function PhotoFramer({ original, focus, onChange }: PhotoFramerPr
     const dy = event.clientY - start.py;
     start.px = event.clientX;
     start.py = event.clientY;
-    start.moved = true;
     show({ ...current, x: current.x - dx / shownWidth, y: current.y - dy / shownHeight });
   };
 
-  const endDrag = () => {
+  const endDrag = (event: PointerEvent<HTMLDivElement>) => {
     const start = drag.current;
+    if (!start || start.id !== event.pointerId) return;
     drag.current = null;
-    if (start?.moved) save();
-    if (start) fadeGuides();
+    if (start.active && !sameFocus(localRef.current, start.from)) save();
+    else usePhotoStore.getState().setFramePending(pending.current);
+    fadeGuides();
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    // Ctrl or Cmd with minus is the browser zoom, not the photo zoom.
+    if (disabled || event.ctrlKey || event.metaKey || event.altKey) return;
     const step = event.shiftKey ? 0.05 : 0.01;
     const { x, y, zoom } = localRef.current;
     // The arrow moves the photo the way it points, so the point at the centre moves the other way.
@@ -197,11 +240,13 @@ export default function PhotoFramer({ original, focus, onChange }: PhotoFramerPr
         ref={frameRef}
         tabIndex={0}
         role="group"
+        aria-disabled={disabled || undefined}
         aria-label="Your photo. Drag it to position it, or use the arrow keys to move it. Plus and minus change the zoom."
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
+        onLostPointerCapture={endDrag}
         onKeyDown={handleKeyDown}
         sx={(theme) => ({
           position: "relative",
@@ -210,8 +255,9 @@ export default function PhotoFramer({ original, focus, onChange }: PhotoFramerPr
           overflow: "hidden",
           bgcolor: "background.default",
           borderRadius: `${theme.tokens.radius.md}px`,
-          cursor: "grab",
-          "&:active": { cursor: "grabbing" },
+          cursor: disabled ? "default" : "grab",
+          "&:active": { cursor: disabled ? "default" : "grabbing" },
+          opacity: disabled ? 0.6 : 1,
           touchAction: "none",
           userSelect: "none",
           "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
@@ -295,23 +341,25 @@ export default function PhotoFramer({ original, focus, onChange }: PhotoFramerPr
           <Box className="guide-oval" />
         </Box>
       </Box>
-      <SliderRow
-        label="Zoom"
-        value={Math.round(local.zoom * 100)}
-        min={MIN_ZOOM * 100}
-        max={MAX_ZOOM * 100}
-        step={1}
-        unit="%"
-        onChange={(percent) => {
-          fadeGuides();
-          change({ ...localRef.current, zoom: percent / 100 });
-        }}
-      />
+      <Box inert={disabled} sx={{ opacity: disabled ? 0.6 : 1 }}>
+        <SliderRow
+          label="Zoom"
+          value={Math.round(local.zoom * 100)}
+          min={MIN_ZOOM * 100}
+          max={MAX_ZOOM * 100}
+          step={1}
+          unit="%"
+          onChange={(percent) => {
+            fadeGuides();
+            change({ ...localRef.current, zoom: percent / 100 });
+          }}
+        />
+      </Box>
       <Typography variant="caption" sx={{ color: "text.secondary" }}>
         Drag to position it. Zoom out to show more.
       </Typography>
       <Box>
-        <Button size="small" variant="text" color="inherit" disabled={!size}
+        <Button size="small" variant="text" color="inherit" disabled={!size || disabled}
           onClick={() => size && change(defaultFocusFor(size.width, size.height))}>
           Reset
         </Button>

@@ -18,6 +18,18 @@ interface PhotoState {
    */
   photoChanging: boolean;
   setPhotoChanging: (photoChanging: boolean) => void;
+  /**
+   * The CV's PDF is being made. The photo controls wait, so the PDF never
+   * ends up with another photo than the one it was made from.
+   */
+  photoExporting: boolean;
+  setPhotoExporting: (photoExporting: boolean) => void;
+  /**
+   * The framer holds a change it has not sent yet (a drag, or the wait after
+   * the last key). Finalize waits for it, as it does for `photoChanging`.
+   */
+  framePending: boolean;
+  setFramePending: (framePending: boolean) => void;
 }
 
 /** One store per tab. A function so a test can have two tabs. */
@@ -36,6 +48,10 @@ export const createPhotoStore = () =>
       },
       photoChanging: false,
       setPhotoChanging: (photoChanging) => set({ photoChanging }),
+      photoExporting: false,
+      setPhotoExporting: (photoExporting) => set({ photoExporting }),
+      framePending: false,
+      setFramePending: (framePending) => set({ framePending }),
     };
   });
 

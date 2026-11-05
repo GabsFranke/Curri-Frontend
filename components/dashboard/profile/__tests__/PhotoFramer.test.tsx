@@ -4,6 +4,7 @@ import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import PhotoFramer, { FRAME_SAVE_DELAY, defaultFocusFor, photoPlacement } from "../PhotoFramer";
 import type { PhotoFocus } from "@/lib/api/users";
+import { usePhotoStore } from "@/store/photoStore";
 
 const FRAME = 200;
 
@@ -20,6 +21,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  usePhotoStore.setState({ framePending: false });
   jest.useFakeTimers();
   // jsdom has no layout: the frame is 200px wide.
   jest.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: FRAME, height: FRAME * 1.25 } as DOMRect);
@@ -30,9 +32,9 @@ afterEach(() => {
 });
 
 const theme = createAppTheme();
-const ui = (focus: PhotoFocus, onChange: (focus: PhotoFocus) => void) => (
+const ui = (focus: PhotoFocus, onChange: (focus: PhotoFocus) => unknown, disabled = false) => (
   <ThemeProvider theme={theme}>
-    <PhotoFramer original="data:image/jpeg;base64,AAAA" focus={focus} onChange={onChange} />
+    <PhotoFramer original="data:image/jpeg;base64,AAAA" focus={focus} onChange={onChange} disabled={disabled} />
   </ThemeProvider>
 );
 
@@ -40,15 +42,15 @@ const PORTRAIT = { width: 600, height: 800 };
 const LANDSCAPE = { width: 1600, height: 1000 };
 
 /** Renders and loads the photo at the given natural size. */
-function setup(size: { width: number; height: number }, focus: PhotoFocus = { x: 0.5, y: 0.5, zoom: 1 }) {
+function setup(size: { width: number; height: number }, focus: PhotoFocus = { x: 0.5, y: 0.5, zoom: 1 }, disabled = false) {
   const onChange = jest.fn();
-  const view = render(ui(focus, onChange));
+  const view = render(ui(focus, onChange, disabled));
   const image = screen.getByTestId("photo-sharp");
   Object.defineProperty(image, "naturalWidth", { value: size.width });
   Object.defineProperty(image, "naturalHeight", { value: size.height });
   fireEvent.load(image);
   const frame = screen.getByRole("group", { name: /Your photo/ });
-  return { onChange, frame, image, rerender: (next: PhotoFocus) => view.rerender(ui(next, onChange)), unmount: view.unmount };
+  return { onChange, frame, image, rerender: (next: PhotoFocus) => view.rerender(ui(next, onChange, disabled)), unmount: view.unmount };
 }
 
 /** left, top, width and height of the photo in percent of the frame. */
@@ -420,6 +422,236 @@ describe("PhotoFramer", () => {
     unmount();
 
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  describe("a click is not a drag", () => {
+    it("sends nothing for a movement under 3 px, and the photo stays", () => {
+      const { frame, image, onChange } = setup(PORTRAIT);
+      const before = [image.style.left, image.style.top];
+
+      pointerDown(frame, [10, 10]);
+      pointerMove(frame, [12, 11]);
+      pointerUp(frame, [12, 11]);
+      wait();
+
+      expect(onChange).not.toHaveBeenCalled();
+      expect([image.style.left, image.style.top]).toEqual(before);
+      expect(usePhotoStore.getState().framePending).toBe(false);
+    });
+
+    it("drags from 3 px on, counted from where the pointer went down", () => {
+      const { frame, onChange } = setup(PORTRAIT);
+
+      pointerDown(frame, [10, 10]);
+      pointerMove(frame, [12, 10]);
+      pointerMove(frame, [13, 10]);
+      pointerUp(frame, [13, 10]);
+      wait();
+
+      // 3px right on a photo 200px wide: x falls by 0.015
+      expectFocus(lastFocus(onChange), { x: 0.485, y: 0.5, zoom: 1 });
+    });
+
+    it("sends nothing when a drag ends at the framing it began with: against an edge", () => {
+      const { frame, onChange } = setup(PORTRAIT, { x: 0, y: 0, zoom: 1 });
+
+      pointerDown(frame, [100, 100]);
+      pointerMove(frame, [140, 140]); // x and y stop at 0
+      expect(usePhotoStore.getState().framePending).toBe(true);
+      pointerUp(frame, [140, 140]);
+      wait();
+
+      expect(onChange).not.toHaveBeenCalled();
+      expect(usePhotoStore.getState().framePending).toBe(false);
+    });
+
+    it("sends nothing when a drag comes back to where it began", () => {
+      const { frame, onChange } = setup(PORTRAIT);
+
+      pointerDown(frame, [100, 100]);
+      pointerMove(frame, [120, 100]);
+      pointerMove(frame, [100, 100]);
+      pointerUp(frame, [100, 100]);
+      wait();
+
+      expect(onChange).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("two fingers", () => {
+    const down = (frame: HTMLElement, id: number, at: [number, number]) =>
+      fireEvent.pointerDown(frame, { clientX: at[0], clientY: at[1], button: 0, pointerId: id });
+    const move = (frame: HTMLElement, id: number, at: [number, number]) =>
+      fireEvent.pointerMove(frame, { clientX: at[0], clientY: at[1], pointerId: id });
+    const up = (frame: HTMLElement, id: number, at: [number, number]) =>
+      fireEvent.pointerUp(frame, { clientX: at[0], clientY: at[1], pointerId: id });
+
+    it("keeps the first finger's drag when a second one comes and goes, and ignores the second", () => {
+      const { frame, onChange } = setup(PORTRAIT);
+
+      down(frame, 7, [100, 100]);
+      down(frame, 8, [150, 150]);
+      move(frame, 8, [150, 400]); // the second finger moves a lot: not the drag
+      move(frame, 7, [100, 120]);
+      up(frame, 8, [150, 400]); // and its lift does not end the drag
+      move(frame, 7, [100, 130]);
+      up(frame, 7, [100, 130]);
+      wait();
+
+      // 30px down on a photo 266.67px tall: y falls by 0.1125
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expectFocus(lastFocus(onChange), { x: 0.5, y: 0.3875, zoom: 1 });
+    });
+
+    it("starts a new drag after the finger lifts", () => {
+      const { frame, onChange } = setup(PORTRAIT);
+
+      down(frame, 7, [100, 100]);
+      up(frame, 7, [100, 100]);
+      down(frame, 9, [100, 100]);
+      move(frame, 9, [120, 100]);
+      up(frame, 9, [120, 100]);
+      wait();
+
+      expectFocus(lastFocus(onChange), { x: 0.4, y: 0.5, zoom: 1 });
+    });
+  });
+
+  it.each([
+    ["Ctrl", { ctrlKey: true }],
+    ["Cmd", { metaKey: true }],
+    ["Alt", { altKey: true }],
+  ])("leaves a key with %s to the browser: Ctrl and minus does not change the photo zoom", (_name, modifier) => {
+    const { frame, onChange } = setup(PORTRAIT);
+
+    const notPrevented = fireEvent.keyDown(frame, { key: "-", ...modifier });
+    fireEvent.keyDown(frame, { key: "ArrowUp", ...modifier });
+    wait();
+
+    expect(notPrevented).toBe(true);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  describe("while it is disabled (the CV is being exported)", () => {
+    it("moves nothing by pointer or key, and the zoom and Reset are off", () => {
+      const { frame, image, onChange } = setup(PORTRAIT, { x: 0.5, y: 0.5, zoom: 1 }, true);
+      const before = [image.style.left, image.style.top];
+
+      pointerDown(frame, [100, 100]);
+      pointerMove(frame, [100, 150]);
+      pointerUp(frame, [100, 150]);
+      fireEvent.keyDown(frame, { key: "ArrowUp" });
+      wait();
+
+      expect(onChange).not.toHaveBeenCalled();
+      expect([image.style.left, image.style.top]).toEqual(before);
+      expect(frame).toHaveAttribute("aria-disabled", "true");
+      expect(screen.getByRole("button", { name: "Reset" })).toBeDisabled();
+      expect(screen.getByRole("spinbutton", { name: "Zoom" }).closest("[inert]")).not.toBeNull();
+    });
+  });
+
+  describe("Finalize waits for a framing that has not been sent", () => {
+    it("from the first key until the framing goes out", () => {
+      const { frame, onChange } = setup(PORTRAIT);
+
+      fireEvent.keyDown(frame, { key: "ArrowUp" });
+      expect(usePhotoStore.getState().framePending).toBe(true);
+      wait();
+
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(usePhotoStore.getState().framePending).toBe(false);
+    });
+
+    it("during a drag, and until the debounce after it", () => {
+      const { frame } = setup(PORTRAIT);
+
+      pointerDown(frame, [100, 100]);
+      expect(usePhotoStore.getState().framePending).toBe(false);
+      pointerMove(frame, [100, 120]);
+      expect(usePhotoStore.getState().framePending).toBe(true);
+      pointerUp(frame, [100, 120]);
+      expect(usePhotoStore.getState().framePending).toBe(true);
+      wait();
+
+      expect(usePhotoStore.getState().framePending).toBe(false);
+    });
+
+    it("also when the framer goes away with a change pending", () => {
+      const { frame, unmount } = setup(PORTRAIT);
+
+      fireEvent.keyDown(frame, { key: "ArrowUp" });
+      unmount();
+
+      expect(usePhotoStore.getState().framePending).toBe(false);
+    });
+  });
+
+  describe("a save on its way", () => {
+    const deferred = () => {
+      let resolve!: (failure: string | null) => void;
+      const promise = new Promise<string | null>((done) => {
+        resolve = done;
+      });
+      return { promise, resolve };
+    };
+    const settle = async (resolve: () => void) => {
+      await act(async () => {
+        resolve();
+        await Promise.resolve();
+      });
+    };
+
+    it("does not snap back to the first stored framing while the second is still being saved", async () => {
+      const { frame, image, onChange, rerender } = setup(PORTRAIT);
+      const first = deferred();
+      onChange.mockReturnValueOnce(first.promise).mockReturnValueOnce(Promise.resolve(null));
+
+      fireEvent.keyDown(frame, { key: "ArrowUp" });
+      wait();
+      fireEvent.keyDown(frame, { key: "ArrowUp" });
+      wait();
+      const second = [image.style.left, image.style.top];
+      expect(onChange).toHaveBeenCalledTimes(2);
+
+      // The first framing is stored and read back while the second is on its way.
+      rerender({ x: 0.5, y: 0.51, zoom: 1 });
+      expect([image.style.left, image.style.top]).toEqual(second);
+
+      rerender({ x: 0.5, y: 0.52, zoom: 1 });
+      await settle(() => first.resolve(null));
+      expect([image.style.left, image.style.top]).toEqual(second);
+    });
+
+    it("goes back to the stored framing when the save fails", async () => {
+      const { frame, image, onChange } = setup(PORTRAIT);
+      const save = deferred();
+      onChange.mockReturnValueOnce(save.promise);
+      const stored = [image.style.left, image.style.top];
+
+      fireEvent.keyDown(frame, { key: "ArrowUp" });
+      wait();
+      expect([image.style.left, image.style.top]).not.toEqual(stored);
+
+      await settle(() => save.resolve("Could not save the framing. Try again."));
+
+      expect([image.style.left, image.style.top]).toEqual(stored);
+    });
+
+    it("keeps a change made after the save while it settles", async () => {
+      const { frame, image, onChange } = setup(PORTRAIT);
+      const save = deferred();
+      onChange.mockReturnValueOnce(save.promise);
+
+      fireEvent.keyDown(frame, { key: "ArrowUp" });
+      wait();
+      fireEvent.keyDown(frame, { key: "ArrowUp" });
+      const typed = [image.style.left, image.style.top];
+
+      await settle(() => save.resolve("Could not save the framing. Try again."));
+
+      expect([image.style.left, image.style.top]).toEqual(typed);
+    });
   });
 
   it("follows a new framing from outside while idle", () => {

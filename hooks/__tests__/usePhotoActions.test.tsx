@@ -185,6 +185,36 @@ describe("usePhotoActions", () => {
     expect(usePhotoStore.getState().photoChanging).toBe(true);
   });
 
+  it("shows the busy message as the error, and takes it away when the other change is done", async () => {
+    (uploadUserPhoto as jest.Mock).mockReturnValue(new Promise(() => undefined));
+    const first = renderHook(() => usePhotoActions(), { wrapper });
+    const second = renderHook(() => usePhotoActions(), { wrapper });
+    act(() => {
+      void first.result.current.upload(jpeg());
+    });
+
+    await act(async () => {
+      await second.result.current.upload(jpeg());
+    });
+    expect(second.result.current.error).toBe("Another photo change is still on its way.");
+
+    act(() => usePhotoStore.getState().setPhotoChanging(false));
+    expect(second.result.current.error).toBeNull();
+  });
+
+  it("keeps another error when the other change is done", async () => {
+    (uploadUserPhoto as jest.Mock).mockRejectedValue(new ApiError("The photo must be a JPEG, PNG or WebP image", 400, { message: "The photo must be a JPEG, PNG or WebP image" }));
+    const { result } = renderHook(() => usePhotoActions(), { wrapper });
+
+    await act(async () => {
+      await result.current.upload(jpeg());
+    });
+    act(() => usePhotoStore.getState().setPhotoChanging(true));
+    act(() => usePhotoStore.getState().setPhotoChanging(false));
+
+    expect(result.current.error).toBe("The photo must be a JPEG, PNG or WebP image");
+  });
+
   it("clears the flag when the server refuses the photo", async () => {
     (uploadUserPhoto as jest.Mock).mockRejectedValue(new ApiError("The photo must be a JPEG, PNG or WebP image", 400, { message: "The photo must be a JPEG, PNG or WebP image" }));
     const { result } = renderHook(() => usePhotoActions(), { wrapper });

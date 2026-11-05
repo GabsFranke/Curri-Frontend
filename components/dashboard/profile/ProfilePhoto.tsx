@@ -77,7 +77,7 @@ export default function ProfilePhoto() {
           Photo
         </Typography>
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          New CVs start with this photo. Your existing CVs keep theirs. Location and camera details are removed when you upload.
+          CVs without a photo of their own use this one, new CVs included. A CV with its own photo keeps it. Location and camera details are removed when you upload.
         </Typography>
         {error && (
           <Typography role="alert" variant="body2" sx={{ color: "error.text" }}>
@@ -123,7 +123,7 @@ export default function ProfilePhoto() {
             <PhotoFramer
               original={data.original}
               focus={data.focus ?? DEFAULT_PHOTO_FOCUS}
-              onChange={(focus) => void frame(focus)}
+              onChange={frame}
             />
           </Box>
         )}
@@ -164,7 +164,7 @@ export default function ProfilePhoto() {
             }
           >
             <Typography variant="body2">
-              Remove your photo? Your CVs keep their own copies.
+              Remove your photo? CVs that use it show the placeholder instead, and their finalized PDFs stay as they are. CVs with their own photo keep it. Also remove from all CVs removes those photos too, deletes the PDFs that show a photo and moves those CVs back to draft.
             </Typography>
           </InlineConfirm>
         )}

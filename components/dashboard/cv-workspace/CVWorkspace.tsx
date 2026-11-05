@@ -87,6 +87,9 @@ const RESET_FIELDS = [
 const noop = () => undefined;
 
 const LINE_TOOLBAR = '[role="toolbar"][aria-label="Line"]';
+const PHOTO_TOOLBAR = '[role="toolbar"][aria-label="Photo"]';
+/** The photo framer of the Design tab. */
+const PHOTO_FRAMER = '[role="group"][aria-label^="Your photo"]';
 
 interface EditedLine {
   elementId: string;
@@ -748,24 +751,53 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   );
   const handlePhotoUpload = useCallback((file: File) => changePhoto(() => uploadPhoto(file)), [changePhoto, uploadPhoto]);
   const handlePhotoRemove = useCallback(() => changePhoto(() => removePhoto()), [changePhoto, removePhoto]);
-  const closePhotoToolbar = useCallback(() => setPhoto(null), []);
+  const closePhotoToolbar = useCallback(() => {
+    // The pill held the focus: it goes back to the page it came from, not to the body.
+    const held = canvasRef.current?.querySelector(PHOTO_TOOLBAR)?.contains(document.activeElement);
+    setPhoto(null);
+    if (held) canvasRef.current?.querySelector<HTMLElement>("iframe")?.focus();
+  }, []);
   const handlePhotoAdjust = useCallback(() => {
     setPhoto(null);
     setTab("design");
     setInspectorOpen(true);
     setPhotoRequest((count) => count + 1);
   }, [setInspectorOpen]);
+  // Adjust closes the pill that held the focus: it goes to the framer once the Design tab has it (the photo loads first).
+  // The page's own frame does not count as the user's choice; any other focus stays.
+  useEffect(() => {
+    if (photoRequest === 0) return;
+    const focusFramer = () => {
+      const active = document.activeElement;
+      if (active && active !== document.body && active.tagName !== "IFRAME") return true;
+      const framer = document.querySelector<HTMLElement>(PHOTO_FRAMER);
+      framer?.focus({ preventScroll: true });
+      return !!framer;
+    };
+    if (focusFramer()) return;
+    const observer = new MutationObserver(() => {
+      if (focusFramer()) observer.disconnect();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    const stop = setTimeout(() => observer.disconnect(), 3000);
+    return () => {
+      clearTimeout(stop);
+      observer.disconnect();
+    };
+  }, [photoRequest]);
 
   const domainActions: CVPreviewDomainActions = useMemo(
     () => ({
       onFinalize: async () => {
         // A photo template without a photo is asked for in the toolbar's confirm, not in a snackbar.
         finalizingRef.current = true;
+        usePhotoStore.getState().setPhotoExporting(true);
         try {
           await finalizeCv(cvIdRef.current, { photoPrompt: true });
           await syncServerFields();
         } finally {
           finalizingRef.current = false;
+          usePhotoStore.getState().setPhotoExporting(false);
         }
       },
       onDownload: async () => downloadCv(cvIdRef.current),

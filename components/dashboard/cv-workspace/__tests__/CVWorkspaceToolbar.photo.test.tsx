@@ -12,6 +12,7 @@ import { ApiError } from "@/lib/api/client";
 import { uploadCvPhoto } from "@/lib/api/users";
 import { useUiStore } from "@/store/uiStore";
 import { usePhotoStore } from "@/store/photoStore";
+import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
 
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock("@/lib/api/users", () => ({
@@ -65,7 +66,7 @@ const jpeg = (size = 1024) => new File([new Uint8Array(size)], "me.jpg", { type:
 
 beforeEach(() => {
   jest.clearAllMocks();
-  usePhotoStore.setState({ photoRevision: 0, photoChanging: false });
+  usePhotoStore.setState({ photoRevision: 0, photoChanging: false, framePending: false });
   useUiStore.setState({ snackbar: { isOpen: false, message: "", severity: "info", id: 0 } });
 });
 
@@ -255,5 +256,77 @@ describe("Finalize and PDF without a photo", () => {
     expect(usePhotoStore.getState().photoRevision).toBe(1);
     expect(confirm()).not.toBeInTheDocument();
     await waitFor(() => expect(finalizeButton()).toHaveFocus());
+  });
+});
+
+describe("Finalize and the framer", () => {
+  it("keeps Finalize off while the framer holds a framing it has not sent", () => {
+    renderToolbar();
+    expect(finalizeButton()).toBeEnabled();
+
+    act(() => usePhotoStore.getState().setFramePending(true));
+    expect(finalizeButton()).toBeDisabled();
+
+    act(() => usePhotoStore.getState().setFramePending(false));
+    expect(finalizeButton()).toBeEnabled();
+  });
+});
+
+describe("the photo confirm and the Reset confirm", () => {
+  const openReset = async () => {
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Reset all changes" }));
+  };
+  const resetConfirm = () => screen.queryByRole("group", { name: "Reset all changes" });
+
+  beforeEach(() => {
+    const store = useDocumentEditingStore.getState();
+    store.cleanupDocument("cv-1");
+    store.initializeDocument("cv-1", { id: "cv-1", cv_name: "Frontend CV", preview_content: { summary: "A" } } as never, "cv");
+    store.updateDocument("cv-1", { preview_content: { summary: "B" } } as never);
+  });
+
+  it("closes the photo confirm when Reset opens its own", async () => {
+    mockFinalize.mockRejectedValueOnce(photoRequired());
+    renderToolbar();
+    fireEvent.click(finalizeButton());
+    await screen.findByRole("group", { name: "Photo needed" });
+
+    await openReset();
+
+    expect(resetConfirm()).toBeInTheDocument();
+    expect(confirm()).not.toBeInTheDocument();
+  });
+
+  it("closes the Reset confirm when Finalize asks for the photo", async () => {
+    mockFinalize.mockRejectedValueOnce(photoRequired());
+    renderToolbar();
+    await openReset();
+    expect(resetConfirm()).toBeInTheDocument();
+
+    fireEvent.click(finalizeButton());
+
+    expect(await screen.findByRole("group", { name: "Photo needed" })).toBeInTheDocument();
+    expect(resetConfirm()).not.toBeInTheDocument();
+  });
+});
+
+describe("the focus after the export that follows the photo", () => {
+  it("does not take the focus from where the user moved it during a slow render", async () => {
+    let rendered: () => void = () => undefined;
+    mockFinalize.mockRejectedValueOnce(photoRequired()).mockReturnValueOnce(new Promise<void>((resolve) => (rendered = resolve)));
+    (uploadCvPhoto as jest.Mock).mockResolvedValue({ photo_storage_key: "k" });
+    const { container } = renderToolbar();
+    fireEvent.click(finalizeButton());
+    await screen.findByRole("group", { name: "Photo needed" });
+    pick(container, jpeg());
+    await waitFor(() => expect(mockFinalize).toHaveBeenCalledTimes(2));
+
+    const favorite = screen.getByRole("button", { name: "Favorite" });
+    favorite.focus();
+    await act(async () => rendered());
+
+    await waitFor(() => expect(finalizeButton()).toBeEnabled());
+    expect(favorite).toHaveFocus();
   });
 });
