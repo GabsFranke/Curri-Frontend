@@ -53,12 +53,16 @@ const fail = (index: number, error: unknown) =>
 
 /** An error as the axios interceptor builds it from the backend's wrapped body. */
 const wireError = (status: number, message: unknown) =>
-  new ApiError(message as string, status, {
+  new ApiError(typeof message === "object" && message !== null && !Array.isArray(message) ? (message as { message: string }).message : (message as string), status, {
     statusCode: status,
     timestamp: "2026-11-04T10:00:00.000Z",
     path: "/api/v1/templates/tpl-1/render",
     message,
   } as never);
+
+/** What Nest's HttpException puts on the wire: the exception's own response, `{ statusCode, message, error }`, under `message`. */
+const httpError = (status: number, message: string | string[], error: string) =>
+  wireError(status, { statusCode: status, message, error });
 
 const templateError = (message: string) =>
   wireError(422, { message, code: "TEMPLATE_RENDER_FAILED" });
@@ -190,10 +194,10 @@ describe("useRenderedHtml", () => {
   });
 
   it.each([
-    ["a 400 with a list of messages", wireError(400, ["data must be an object", "data is required"])],
-    ["a 400 with a message", wireError(400, "Bad request")],
-    ["a 403", wireError(403, "Forbidden")],
-    ["a 404", wireError(404, "Template not found")],
+    ["a 400 with a list of messages", httpError(400, ["data must be an object", "data is required"], "Bad Request")],
+    ["a 400 with a message", httpError(400, "Bad request", "Bad Request")],
+    ["a 403", httpError(403, "Forbidden", "Forbidden")],
+    ["a 404", httpError(404, "Template not found", "Not Found")],
     ["a 422 that is not a template failure", wireError(422, { message: "Unprocessable", code: "SOMETHING_ELSE" })],
     ["a 500", wireError(500, "Internal server error")],
   ])("does not blame the template for %s", async (_name, failure) => {

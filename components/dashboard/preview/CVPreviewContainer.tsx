@@ -17,6 +17,9 @@ import { listLengths, useRenderedHtml } from "@/hooks/useRenderedHtml";
 import type { ElementClickCallback, PhotoClickCallback } from "@/hooks/useIframeBridge";
 import { usePhotoStore } from "@/store/photoStore";
 
+/** How long a frame may take to start its controller (its READY message) before the preview is called failed. */
+const CONTROLLER_WAIT_MS = 15000;
+
 export interface CVPreviewContainerProps {
   content: PreviewContent | null;
   styles: StyleVariables;
@@ -71,6 +74,12 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   const [currentTemplateId, setCurrentTemplateId] = useState<string | null>(
     null
   );
+  // The frame's controller said READY, and how often the frame was mounted again for a
+  // navigation or a retry. A frame whose controller never starts shows nothing.
+  const [controllerSeen, setControllerSeen] = useState(false);
+  const [controllerMissing, setControllerMissing] = useState(false);
+  const [frameAttempt, setFrameAttempt] = useState(0);
+  const frameLoads = useRef(0);
 
   // Get UI state from the CVPreviewStore using individual selectors
   const zoomLevel = useCVPreviewStore(selectors.selectZoom);
@@ -119,6 +128,9 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
       // Reset iframe ready state when template changes
       // The iframe will be remounted due to key change
       setIsIframeReady(false);
+      setControllerSeen(false);
+      setControllerMissing(false);
+      frameLoads.current = 0;
     }
   }, [content, currentTemplateId]);
 
@@ -147,7 +159,8 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
     `${composedTemplate?.html ?? ""}|${contentSignature}|${photoRevision}`,
     (content as CvWithTemplate | null)?.id
   );
-  const renderError = serverError ?? iframeError;
+  const renderError =
+    serverError ?? iframeError ?? (controllerMissing ? "The preview did not load." : null);
 
   // The paths in the page on screen count from the lists it was rendered from. While
   // the store's lists differ (a line deleted, a render not landed or failed), a click
@@ -175,6 +188,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   }, [renderError, setError]);
 
   const handleIframeReady = useCallback(() => {
+    setControllerSeen(true);
     setIsIframeReady(true);
   }, []);
 
@@ -213,20 +227,54 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   }, []);
 
   const handleIframeLoad = useCallback(() => {
+    // A srcdoc frame loads once. A second load means it navigated away (and the
+    // controller with it), so it is mounted again from the document.
+    frameLoads.current += 1;
+    if (frameLoads.current > 1) {
+      frameLoads.current = 0;
+      setIsIframeReady(false);
+      setControllerSeen(false);
+      setFrameAttempt((attempt) => attempt + 1);
+      return;
+    }
     // Small delay to ensure iframe is fully ready before sending content
     setTimeout(() => {
       setIsIframeReady(true);
     }, 100);
   }, []);
 
+  const reloadFrame = useCallback(() => {
+    frameLoads.current = 0;
+    setControllerMissing(false);
+    setFrameAttempt((attempt) => attempt + 1);
+  }, []);
+
   // Skeleton only until the first page: after that a re-render keeps the page
   // on screen, so it never flashes and the caret stays while editing
-  if ((isLoading || isComposing || isRendering) && !renderedHtml) {
+  const showsSkeleton = (isLoading || isComposing || isRendering) && !renderedHtml;
+  const showsError = Boolean(error || compositionError || renderError);
+  const showsFrame = !showsSkeleton && !showsError && Boolean(content);
+
+  // A new frame starts counting its loads again
+  useEffect(() => {
+    if (!showsFrame) {
+      frameLoads.current = 0;
+      setControllerSeen(false);
+    }
+  }, [showsFrame]);
+
+  useEffect(() => {
+    if (!showsFrame || controllerSeen) return;
+    const timer = setTimeout(() => setControllerMissing(true), CONTROLLER_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [showsFrame, controllerSeen, currentTemplateId, frameAttempt]);
+
+  if (showsSkeleton) {
     return <Skeleton variant="rectangular" height="100%" />;
   }
 
   // Show error state for any errors
-  if (error || compositionError || renderError) {
+  if (showsError) {
     return (
       <Box
         sx={{
@@ -243,7 +291,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
           severity="error"
           sx={{ maxWidth: 600 }}
           action={
-            <Button color="inherit" size="small" onClick={compositionError ? reloadComposed : retry}>
+            <Button color="inherit" size="small" onClick={compositionError ? reloadComposed : controllerMissing && !serverError && !iframeError && !error ? reloadFrame : retry}>
               Try again
             </Button>
           }
@@ -287,7 +335,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
 
   return (
     <IframeRenderer
-      key={currentTemplateId || "default"} // Force remount when template changes
+      key={`${currentTemplateId || "default"}:${frameAttempt}`} // Force remount when template changes or the frame navigated
       renderedHtml={renderedHtml}
       styles={styles}
       styleRevision={styleRevision}

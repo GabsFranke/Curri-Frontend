@@ -5,14 +5,24 @@ import type { StyleVariables } from "@/types/style.types";
 import { usePhotoStore } from "@/store/photoStore";
 import { ApiError } from "@/lib/api/client";
 
-type FrameProps = { renderedHtml: string; onElementClick?: (payload: never) => void };
+type FrameProps = {
+  renderedHtml: string;
+  onElementClick?: (payload: never) => void;
+  onIframeLoad: () => void;
+  onIframeReady: () => void;
+};
 
 let frameProps: FrameProps;
+let mockFrameMounts = 0;
 const mockRender = jest.fn();
 
 jest.mock("../IframeRenderer", () => ({
   IframeRenderer: (props: FrameProps) => {
+    const { useEffect } = jest.requireActual("react");
     frameProps = props;
+    useEffect(() => {
+      mockFrameMounts += 1;
+    }, []);
     return null;
   },
 }));
@@ -196,6 +206,94 @@ describe("CVPreviewContainer", () => {
     });
   });
 
+  describe("the frame itself", () => {
+    // A frame loads once; every `load` is reported through onIframeLoad.
+    const load = () => act(() => frameProps.onIframeLoad());
+    const ready = () => act(() => frameProps.onIframeReady());
+
+    it("mounts the frame again when it loads a second time (it navigated), once per navigation", async () => {
+      render(tree());
+      await flush();
+      const mounted = mockFrameMounts;
+
+      load();
+      await flush(200);
+      expect(mockFrameMounts).toBe(mounted);
+
+      load();
+      await flush();
+      expect(mockFrameMounts).toBe(mounted + 1);
+
+      // The new frame's own first load is not a navigation: no loop.
+      load();
+      await flush(200);
+      expect(mockFrameMounts).toBe(mounted + 1);
+
+      load();
+      await flush();
+      expect(mockFrameMounts).toBe(mounted + 2);
+    });
+
+    it("counts loads afresh for a frame that comes back after the error panel", async () => {
+      const { rerender } = render(tree());
+      await flush();
+      load();
+      await flush(200);
+      mockRender.mockRejectedValueOnce(new ApiError("Server error", 500));
+      rerender(tree({ content: cv({ template: { id: "tpl-2" } }) }));
+      await flush(100);
+      expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      await flush();
+      const mounted = mockFrameMounts;
+
+      load();
+      await flush(200);
+
+      expect(mockFrameMounts).toBe(mounted);
+    });
+
+    it("shows the failure panel with Try again when the controller never says READY, and Try again mounts the frame again", async () => {
+      render(tree());
+      await flush();
+      load();
+      await flush(14000);
+      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+
+      await flush(1500);
+      expect(screen.getByText("Preview error")).toBeInTheDocument();
+      expect(screen.getByText("The preview did not load.")).toBeInTheDocument();
+      const renders = mockRender.mock.calls.length;
+      const mounted = mockFrameMounts;
+
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      await flush();
+
+      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+      expect(mockFrameMounts).toBe(mounted + 1);
+      // The frame was the problem, not the render.
+      expect(mockRender).toHaveBeenCalledTimes(renders);
+
+      ready();
+      await flush(60000);
+      expect(screen.queryByText("Preview error")).toBeNull();
+    });
+
+    it("never shows the failure panel for a slow but healthy load", async () => {
+      render(tree());
+      await flush();
+
+      await flush(12000);
+      load();
+      await flush(2500);
+      ready();
+      await flush(120000);
+
+      expect(screen.queryByText("Preview error")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    });
+  });
+
   describe("a template switch", () => {
     const withTemplate = (id: string) => cv({ template: { id } });
     const skeleton = () => document.querySelector(".MuiSkeleton-root");
@@ -210,7 +308,7 @@ describe("CVPreviewContainer", () => {
       mockComposed = null;
       mockComposing = true;
       mockRender.mockClear();
-      frameProps = { renderedHtml: "not rendered" };
+      frameProps = { renderedHtml: "not rendered" } as FrameProps;
       rerender(tree({ content: withTemplate("tpl-2") }));
       await flush(1000);
 

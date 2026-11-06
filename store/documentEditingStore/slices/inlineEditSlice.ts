@@ -426,11 +426,26 @@ export const createInlineEditSlice: SliceCreator<InlineEditSlice> = (
                 console.warn(`Path does not exist at key: ${key}`);
                 return;
               }
+              // Only the document's own fields: `hasOwnProperty.call` would lead to a built-in.
+              if (!Object.hasOwn(target, key)) {
+                console.warn(`Path does not exist at key: ${key}`);
+                return;
+              }
               target = target[key] as Indexable | null;
             }
 
             if (target === undefined || target === null) {
               console.warn(`Parent path does not exist for key: ${finalKey}`);
+              return;
+            }
+
+            if (
+              finalKey !== undefined &&
+              typeof target === "object" &&
+              finalKey in target &&
+              !Object.hasOwn(target, finalKey)
+            ) {
+              console.warn(`Cannot save edit: ${finalKey} is not a field of the document`);
               return;
             }
 

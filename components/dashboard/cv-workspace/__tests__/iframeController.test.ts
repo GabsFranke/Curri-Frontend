@@ -49,9 +49,24 @@ const page = (html: string) => send("CONTENT_UPDATE", { content: html });
 const line = (dataPath: string) => document.querySelector<HTMLElement>(`[data-path="${dataPath}"]`)!;
 const keyDown = (element: HTMLElement, key: string) =>
   element.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
-const caretAtEnd = (element: HTMLElement) => {
+/** The user's selection in the element's text, as the offsets of its start and end. */
+const selectionOffsets = (element: HTMLElement) => {
   const range = window.getSelection()!.getRangeAt(0);
-  return range.collapsed && range.endContainer === element && range.endOffset === element.childNodes.length;
+  const before = (container: Node, offset: number) => {
+    const measure = document.createRange();
+    measure.selectNodeContents(element);
+    measure.setEnd(container, offset);
+    return measure.toString().length;
+  };
+  return { start: before(range.startContainer, range.startOffset), end: before(range.endContainer, range.endOffset) };
+};
+/** The user selects from `start` to `end` in the element's single text node. */
+const select = (element: HTMLElement, start: number, end = start) => {
+  const range = document.createRange();
+  range.setStart(element.firstChild!, start);
+  range.setEnd(element.firstChild!, end);
+  window.getSelection()!.removeAllRanges();
+  window.getSelection()!.addRange(range);
 };
 
 const LIST = (items: string[]) =>
@@ -93,17 +108,46 @@ describe("iframe controller", () => {
     Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
   });
 
-  it("keeps the typed text and puts the caret at the end when an update leaves the line at its path", () => {
+  it("keeps the typed text and the caret where the user had it when an update leaves the line at its path", () => {
     page(`<ul>${LIST(["Built dashboards", "Led the migration"])}</ul>`);
     send("EDIT_MODE_TOGGLE", { elementId: "list.1", enabled: true });
     line("list.1").textContent = "Led the migration to React";
+    // The user moved back to just after "Led".
+    select(line("list.1"), 3);
 
     page(`<p data-editable data-path="summary">New summary</p><ul>${LIST(["Built dashboards", "Led the migration"])}</ul>`);
 
     expect(line("list.1").contentEditable).toBe("true");
     expect(line("list.1").textContent).toBe("Led the migration to React");
-    expect(caretAtEnd(line("list.1"))).toBe(true);
+    expect(selectionOffsets(line("list.1"))).toEqual({ start: 3, end: 3 });
     expect(sent.some((message) => message.type === "EDIT_CANCEL")).toBe(false);
+  });
+
+  it("keeps a selected range through an update, across the markup of the line", () => {
+    page('<p data-editable data-path="summary">Built <b>fast</b> dashboards</p><ul>' + LIST(["One"]) + "</ul>");
+    send("EDIT_MODE_TOGGLE", { elementId: "summary", enabled: true });
+    const text = line("summary");
+    // "fast dashb": from inside the <b> into the text after it.
+    const range = document.createRange();
+    range.setStart(text.querySelector("b")!.firstChild!, 0);
+    range.setEnd(text.lastChild!, 6);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+
+    page('<p data-editable data-path="summary">Built <b>fast</b> dashboards</p><ul>' + LIST(["One", "Two"]) + "</ul>");
+
+    expect(selectionOffsets(line("summary"))).toEqual({ start: 6, end: 16 });
+  });
+
+  it("puts the caret at the end when the user's selection was not in the line", () => {
+    page(`<ul>${LIST(["Built dashboards", "Led the migration"])}</ul>`);
+    send("EDIT_MODE_TOGGLE", { elementId: "list.1", enabled: true });
+    window.getSelection()!.removeAllRanges();
+
+    page(`<ul>${LIST(["Built dashboards", "Led the migration"])}<li>New</li></ul>`);
+
+    expect(line("list.1").contentEditable).toBe("true");
+    expect(selectionOffsets(line("list.1"))).toEqual({ start: 17, end: 17 });
   });
 
   it("ends the edit when an update puts another line at the edited path", () => {
@@ -228,6 +272,21 @@ describe("Curri's changes on the page", () => {
       "Accept",
       "Undo",
     ]);
+  });
+
+  it("does not show the old text as added while the page still has it, and draws the change once the new page lands", () => {
+    page('<p data-editable data-path="summary">Old  summary</p>');
+    send("SUGGESTIONS", { items: [{ path: "summary", before: "<p>Old summary</p>" }], canUndo: true });
+
+    // The CV holds Curri's text, but the page on screen is the one rendered before it.
+    expect(line("summary").hasAttribute("data-curri-pending")).toBe(false);
+    expect(line("summary").querySelector("ins")).toBeNull();
+    expect(line("summary").textContent).toBe("Old  summary");
+
+    page(SUMMARY);
+    expect(line("summary").hasAttribute("data-curri-pending")).toBe(true);
+    expect(line("summary").querySelector("del.curri-del")!.textContent).toBe("Removed: Old summary");
+    expect(line("summary").querySelector("ins.curri-ins")!.textContent).toBe("Added: New summary");
   });
 
   it("a pending line can't be edited until it is settled", () => {
@@ -956,6 +1015,32 @@ describe("pages", () => {
     const spacer = document.getElementById("second")!.previousElementSibling as HTMLElement;
     expect(spacer.classList.contains("curri-page-gap")).toBe(true);
     // It lands below the next sheet's margin and the column's top padding.
+    expect(parseFloat(spacer.style.height)).toBeCloseTo(SHEET + gap + MARGIN + 40 - 990, 1);
+    expect(messages("PAGE_COUNT").at(-1)!.payload).toEqual({ totalPages: 2 });
+  });
+
+  it("keeps a cloned column's borders on every sheet too, as the PDF does", async () => {
+    const real = window.getComputedStyle.bind(window);
+    jest.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+      const style = real(element, pseudo);
+      if (element.id !== "column") return style;
+      const clone: Record<string, string> = { boxDecorationBreak: "clone", borderTopWidth: "40px", borderBottomWidth: "60px" };
+      return new Proxy(style, {
+        get: (target, key) => (typeof key === "string" && key in clone ? clone[key] : Reflect.get(target, key)),
+      });
+    });
+    // As with padding: the second entry ends at 1040, inside the margin (1072.5) but past the border (1012.5).
+    page(
+      `<div class="cv-container" data-pt="${MARGIN}" data-pb="${MARGIN}">` +
+        '<div id="column" data-pt="40" data-pb="60">' +
+        '<div class="item" data-h="900"></div><div class="item" id="second" data-h="50"></div>' +
+        "</div></div>"
+    );
+    await nextFrame();
+    await nextFrame();
+
+    const spacer = document.getElementById("second")!.previousElementSibling as HTMLElement;
+    expect(spacer.classList.contains("curri-page-gap")).toBe(true);
     expect(parseFloat(spacer.style.height)).toBeCloseTo(SHEET + gap + MARGIN + 40 - 990, 1);
     expect(messages("PAGE_COUNT").at(-1)!.payload).toEqual({ totalPages: 2 });
   });

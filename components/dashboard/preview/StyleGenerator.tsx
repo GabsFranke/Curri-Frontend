@@ -28,6 +28,13 @@ export interface PageTheme {
   shadow: string;
 }
 
+/** A page setting that may be stored as a boolean or as text ("false" is off, not on). */
+function pageFlag(value: unknown, fallback: boolean): boolean {
+  if (value === undefined || value === null) return fallback;
+  if (typeof value === "string") return value.trim().toLowerCase() === "true";
+  return Boolean(value);
+}
+
 /**
  * Utility class for generating CSS from style variables and preview modes
  */
@@ -200,8 +207,8 @@ export class StyleGenerator {
     };
 
     // Extract page break behavior settings with defaults
-    const allowSectionBreaks = Boolean(page.allow_section_breaks ?? page.allowSectionBreaks ?? true);
-    const allowItemBreaks = Boolean(page.allow_item_breaks ?? page.allowItemBreaks ?? false);
+    const allowSectionBreaks = pageFlag(page.allow_section_breaks ?? page.allowSectionBreaks, true);
+    const allowItemBreaks = pageFlag(page.allow_item_breaks ?? page.allowItemBreaks, false);
 
     // Build page break rules based on settings
     const sectionBreakRule = allowSectionBreaks ? 'auto' : 'avoid';

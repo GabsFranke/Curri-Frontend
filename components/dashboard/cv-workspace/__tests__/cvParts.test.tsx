@@ -105,6 +105,25 @@ describe("rewrittenLines", () => {
     expect(getAtPath(restored, "experience.0.highlights")).toEqual(["A"]);
     expect(BEFORE.experience[0].highlights).toEqual(["Built dashboards", "Led the migration"]);
   });
+
+  it("changes nothing for a path through a prototype or an inherited name, and still writes a new field", () => {
+    const builtIn = Object.prototype.hasOwnProperty.call;
+    for (const path of [
+      "experience.0.hasOwnProperty.call",
+      "about_me.__proto__.polluted",
+      "about_me.constructor.prototype.polluted",
+      "summary.prototype.polluted",
+      "experience.0.toString",
+    ]) {
+      expect(setAtPath(BEFORE, path, "yes")).toBe(BEFORE);
+    }
+    expect(Object.prototype.hasOwnProperty.call).toBe(builtIn);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+
+    const written = setAtPath(BEFORE, "about_me.phone", "123");
+    expect(getAtPath(written, "about_me.phone")).toBe("123");
+    expect(getAtPath(setAtPath(BEFORE, "extra.0.note", "n"), "extra.0.note")).toBe("n");
+  });
 });
 
 describe("cvSuggestionStore", () => {

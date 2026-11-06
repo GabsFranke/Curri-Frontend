@@ -436,6 +436,45 @@ function placeCaretAtEnd(element) {
   selection.addRange(range);
 }
 
+// Where the user's selection sits inside the element, as offsets into its text; null when it is elsewhere.
+function selectionIn(element) {
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0) return null;
+  const range = selection.getRangeAt(0);
+  if (!element.contains(range.startContainer) || !element.contains(range.endContainer)) return null;
+  const toStart = document.createRange();
+  toStart.selectNodeContents(element);
+  toStart.setEnd(range.startContainer, range.startOffset);
+  const toEnd = document.createRange();
+  toEnd.selectNodeContents(element);
+  toEnd.setEnd(range.endContainer, range.endOffset);
+  return { start: toStart.toString().length, end: toEnd.toString().length };
+}
+
+// Selects the text between two offsets, as selectionIn measured them.
+function selectInText(element, offsets) {
+  const range = document.createRange();
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  let seen = 0;
+  let startSet = false;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const length = node.nodeValue.length;
+    if (!startSet && offsets.start <= seen + length) {
+      range.setStart(node, offsets.start - seen);
+      startSet = true;
+    }
+    if (startSet && offsets.end <= seen + length) {
+      range.setEnd(node, offsets.end - seen);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      return;
+    }
+    seen += length;
+  }
+  placeCaretAtEnd(element);
+}
+
 // Handle keyboard events during editing
 function handleEditKeydown(e) {
   const element = e.target;
@@ -684,6 +723,7 @@ function updateContent(newContent) {
       ? {
           path: editPath,
           typed: editingElement.innerHTML,
+          selection: selectionIn(editingElement),
           original: editOriginal && editOriginal.path === editPath ? editOriginal : null,
         }
       : null;
@@ -718,7 +758,8 @@ function updateContent(newContent) {
       if (element && editing.original && element.textContent.trim() === editing.original.text) {
         handleEditModeToggle(editing.path, true);
         element.innerHTML = editing.typed;
-        placeCaretAtEnd(element);
+        if (editing.selection) selectInText(element, editing.selection);
+        else placeCaretAtEnd(element);
       } else {
         // Another line is at that path now: the edit ends, as with Escape. The reason tells the
         // workspace the text typed here was dropped by a change from outside.
@@ -818,7 +859,11 @@ function applySuggestions() {
       return;
     }
     const element = findElementById(path);
-    if (element && element.contentEditable !== "true") decorateLine(element, item);
+    // The page still says what it said before the rewrite: drawing it now would show the
+    // old text as added. The change is drawn once the page with the new text lands.
+    if (element && element.contentEditable !== "true" && !sameText(element.textContent, lineText(item.before))) {
+      decorateLine(element, item);
+    }
   });
   restoreFocus();
   schedulePaginate();
@@ -955,6 +1000,11 @@ function restoreLine(entry) {
 // Descriptions are stored as HTML (Curri's summary is one or more <p>); every other
 // line is plain text, which may hold a "<" ("<5 years", "C<->D") that is not markup.
 const MARKUP = /<\/?(?:p|br|ul|ol|li|b|i|u|em|strong|a|span|div|h[1-6])(?:\s[^<>]*)?\/?>/i;
+
+function sameText(a, b) {
+  const plain = (text) => String(text).replace(/\s+/g, " ").trim();
+  return plain(a) === plain(b);
+}
 
 function lineText(value) {
   const text = String(value);
@@ -1598,14 +1648,15 @@ function keepsWithNext(element, depth) {
 
 // A column with `box-decoration-break: clone` repeats its padding on every sheet the
 // PDF prints it on, so inside it the sheet starts and ends that much further in.
+// Its top and bottom borders repeat the same way.
 function insideClones(element, page) {
   let top = 0;
   let bottom = 0;
   for (let at = element; at && at.id !== "cv-content"; at = at.parentElement) {
     const style = getComputedStyle(at);
     if (style.boxDecorationBreak === "clone" || style.webkitBoxDecorationBreak === "clone") {
-      top += (parseFloat(style.paddingTop) || 0) * pageScale;
-      bottom += (parseFloat(style.paddingBottom) || 0) * pageScale;
+      top += ((parseFloat(style.paddingTop) || 0) + (parseFloat(style.borderTopWidth) || 0)) * pageScale;
+      bottom += ((parseFloat(style.paddingBottom) || 0) + (parseFloat(style.borderBottomWidth) || 0)) * pageScale;
     }
   }
   if (top === 0 && bottom === 0) return page;
