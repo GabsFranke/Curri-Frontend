@@ -203,7 +203,7 @@ describe("usePhotoActions", () => {
   });
 
   it("keeps another error when the other change is done", async () => {
-    (uploadUserPhoto as jest.Mock).mockRejectedValue(new ApiError("The photo must be a JPEG, PNG or WebP image", 400, { message: { statusCode: 400, message: "The photo must be a JPEG, PNG or WebP image", error: "Bad Request" } }));
+    (uploadUserPhoto as jest.Mock).mockRejectedValue(new ApiError("The photo must be a JPEG, PNG or WebP image", 400, { message: { message: "The photo must be a JPEG, PNG or WebP image" } }));
     const { result } = renderHook(() => usePhotoActions(), { wrapper });
 
     await act(async () => {
@@ -216,7 +216,7 @@ describe("usePhotoActions", () => {
   });
 
   it("clears the flag when the server refuses the photo", async () => {
-    (uploadUserPhoto as jest.Mock).mockRejectedValue(new ApiError("The photo must be a JPEG, PNG or WebP image", 400, { message: { statusCode: 400, message: "The photo must be a JPEG, PNG or WebP image", error: "Bad Request" } }));
+    (uploadUserPhoto as jest.Mock).mockRejectedValue(new ApiError("The photo must be a JPEG, PNG or WebP image", 400, { message: { message: "The photo must be a JPEG, PNG or WebP image" } }));
     const { result } = renderHook(() => usePhotoActions(), { wrapper });
 
     await act(async () => {
@@ -247,7 +247,7 @@ describe("usePhotoActions", () => {
     });
 
     it("says why when the server refuses, and keeps the revision", async () => {
-      (setPhotoFocus as jest.Mock).mockRejectedValue(new ApiError("Add a photo first", 400, { message: { statusCode: 400, message: "Add a photo first", error: "Bad Request" } }));
+      (setPhotoFocus as jest.Mock).mockRejectedValue(new ApiError("Add a photo first", 400, { message: { message: "Add a photo first" } }));
       const { result } = renderHook(() => usePhotoActions(), { wrapper });
 
       let outcome: string | null = null;

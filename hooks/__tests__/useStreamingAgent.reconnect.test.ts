@@ -17,6 +17,7 @@ jest.mock("../useApiClient", () => ({
 jest.mock("@/lib/api", () => ({
   createStreamTicket: jest.fn(),
   getTaskStatus: jest.fn(),
+  chatRunActiveMessage: () => null,
 }));
 jest.mock("swr", () => ({ mutate: jest.fn() }));
 jest.mock("../useNetworkStatus", () => ({ waitForOnline: jest.fn().mockResolvedValue(undefined) }));
@@ -67,7 +68,7 @@ describe("Stop while connecting", () => {
     mockCreateTask.mockReturnValue(new Promise((resolve) => (resolveTask = resolve)));
     const { result } = renderHook(() => useStreamingAgent("s1"));
 
-    let run: Promise<void> = Promise.resolve();
+    let run: Promise<boolean> = Promise.resolve(false);
     act(() => {
       run = result.current.streamAgent({ user_message: "Go" } as never);
     });

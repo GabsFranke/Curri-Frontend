@@ -33,7 +33,7 @@ import { fetcherChatSessions } from "@/lib/swrFetchers";
 import logger from "@/lib/logger";
 
 import ChatMessages from "./components/ChatMessages";
-import ChatInput from "./components/ChatInput";
+import ChatInput, { type ReturnedInput } from "./components/ChatInput";
 import ContextWarningBanner from "./components/messages/ContextWarningBanner";
 import { ChatMessage } from "./types/chat.types";
 import { isRunning } from "./sessionStatus";
@@ -238,6 +238,20 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     markContextAsSent,
   ]);
 
+  // A message the server refused (the chat already has a run) goes back to the input, with the chips it carried, and its row leaves the chat.
+  const [returned, setReturned] = useState<ReturnedInput | null>(null);
+  const takeReturned = useCallback(() => setReturned(null), []);
+  const giveBack = useCallback(
+    (messageId: string, input: ReturnedInput, sentItems: ChatContextItem[]) => {
+      if (!sessionId) return;
+      sentItems.forEach((item) => useChatContextStore.getState().addToContext(item));
+      const { messages: shown } = useChatStore.getState().getSessionState(sessionId);
+      useChatStore.getState().updateSessionState(sessionId, { messages: shown.filter((message) => message.id !== messageId) });
+      setReturned(input);
+    },
+    [sessionId]
+  );
+
   const handleSendMessage = useCallback(
     (messageText: string) => {
       if (!user?.sub) {
@@ -272,7 +286,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           payload,
           contextItemCount: contextItems.length,
         });
-        streamAgent(payload);
+        void streamAgent(payload).then((refused) => {
+          if (refused) giveBack(userMessage.id, { text: messageText }, contextItems);
+        });
 
         // Mark context as sent and clear it
         if (contextItems.length > 0) {
@@ -295,6 +311,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       contextItems,
       markContextAsSent,
       streamAgent,
+      giveBack,
       addMessage,
       activeModel.provider,
       thinkingLevelToSend,
@@ -345,7 +362,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       };
 
       logger.debug("Streaming agent with file", { payload });
-      streamAgent(payload, file);
+      void streamAgent(payload, file).then((refused) => {
+        if (refused) giveBack(userMessage.id, { text: messageText, file }, contextItems);
+      });
 
       // Mark context as sent and clear it
       if (contextItems.length > 0) {
@@ -360,6 +379,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       contextItems,
       markContextAsSent,
       streamAgent,
+      giveBack,
       addMessage,
       activeModel.provider,
       thinkingLevelToSend,
@@ -478,6 +498,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           disabled={chatInputDisabled}
           placeholder={chatInputPlaceholder}
           onSendFile={handleSendFile}
+          returned={returned}
+          onReturnedTaken={takeReturned}
           onError={(message) => showSnackbar(message, "error")}
           selectedModelGroup={model_group}
           onModelGroupChange={setModelGroup}

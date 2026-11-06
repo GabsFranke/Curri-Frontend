@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { SWRConfig } from "swr";
 import { createAppTheme } from "@/styles/theme";
+import { useChatContextStore } from "@/store/chatContextStore";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useChatStore } from "@/store/chatStore";
 import ChatPanelHeader from "../ChatPanelHeader";
@@ -42,6 +43,7 @@ beforeEach(() => {
   mockPathname = "/dashboard/jobs-for-you";
   useChatSessionStore.setState({ activeSessionIds: [], focusedSessionId: null });
   useChatStore.setState({ sessions: {} });
+  useChatContextStore.getState().reset();
 });
 
 describe("ChatPanelHeader", () => {
@@ -58,7 +60,10 @@ describe("ChatPanelHeader", () => {
     expect(handlers.onClose).toHaveBeenCalledTimes(1);
   });
 
+  // The title names the page's CV or template only when the chat has it in its context (a chip here).
   it("titles the chat after the CV or template the page edits", async () => {
+    useChatContextStore.getState().addCvToContext({ id: "cv-1", cv_name: "Backend CV" } as never);
+    useChatContextStore.getState().addTemplateToContext({ id: "tpl-1", name: "Modern" });
     mockPathname = "/dashboard/my-cvs/cv-1";
     const { unmount } = renderHeader();
     expect(await screen.findByRole("heading", { name: /^Backend CV\s· CV$/ })).toBeInTheDocument();
@@ -70,6 +75,7 @@ describe("ChatPanelHeader", () => {
   });
 
   it("titles a CV with its name before \" - \", and always shows what it is", async () => {
+    useChatContextStore.getState().addCvToContext({ id: "cv-2", cv_name: "Stripe - Frontend Engineer" } as never);
     mockPathname = "/dashboard/my-cvs/cv-2";
     renderHeader();
 
@@ -78,6 +84,14 @@ describe("ChatPanelHeader", () => {
     expect(name).toHaveTextContent("Stripe");
     expect(name).toHaveStyle({ overflow: "hidden" });
     expect(kind).toHaveStyle({ flex: "none" });
+  });
+
+  it("says Curri when the page's CV is not in the chat's context", async () => {
+    mockPathname = "/dashboard/my-cvs/cv-1";
+    renderHeader();
+    await act(async () => {});
+
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Curri$/);
   });
 
   it("points History at the history list only while it is open", () => {

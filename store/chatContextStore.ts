@@ -32,6 +32,25 @@ export const CONTEXT_TYPE_LABELS: Record<ChatContextItem["type"], string> = {
   line: "CV line",
 };
 
+/** A CV as chat context (its Add to chat buttons, `addCvToContext`). */
+export function cvChatItem(cv: CvMetadata): ChatContextInput {
+  return {
+    id: `cv-${cv.id}`,
+    type: "cv",
+    data: {
+      cvId: cv.id,
+      cvName: cv.cv_name,
+      jobTitle: cv.job_title,
+      companyName: cv.company_name,
+      jobDescription: cv.job_description,
+      jobPostUrl: cv.job_post_url,
+      templateId: cv.template_id,
+      status: cv.status,
+    },
+    label: cv.cv_name || "Untitled CV",
+  };
+}
+
 /** A template as chat context (its Add to chat buttons, `addTemplateToContext`). */
 export function templateChatItem(template: { id: string; name: string; description?: string }): ChatContextInput {
   return {
@@ -71,6 +90,9 @@ export interface ChatContextState {
   /** The items the last message carried. */
   lastSentItems: ChatContextItem[];
 
+  /** Page items (`chatId:itemId`) the user took out of a new chat, which the chat does not add again. */
+  dismissedPageItems: string[];
+
   /**
    * A message another part of the app asked the chat to send (Rewrite with
    * Curri on a CV line). The focused chat sends it with the active context.
@@ -102,6 +124,10 @@ export interface ChatContextState {
   removeFromContext: (id: string) => void;
   /** Puts `item` where the item `id` is, when that item is in the list (a template replaced by its copy). */
   replaceInContext: (id: string, item: ChatContextInput) => void;
+  /** Remembers that the user took a page's item out of a chat. */
+  dismissPageItem: (key: string) => void;
+  /** Forgets those (New chat). */
+  clearDismissedPageItems: () => void;
   /** Takes every item out. */
   clearActiveContext: () => void;
   /** Asks the focused chat to send `text` as the user's next message. */
@@ -138,27 +164,12 @@ export const useChatContextStore = create<ChatContextState>((set, get) => {
     items: [],
     activeContext: null,
     lastSentItems: [],
+    dismissedPageItems: [],
     pendingMessage: null,
 
     addToContext: add,
 
-    addCvToContext: (cv: CvMetadata) => {
-      return add({
-        id: `cv-${cv.id}`,
-        type: "cv",
-        data: {
-          cvId: cv.id,
-          cvName: cv.cv_name,
-          jobTitle: cv.job_title,
-          companyName: cv.company_name,
-          jobDescription: cv.job_description,
-          jobPostUrl: cv.job_post_url,
-          templateId: cv.template_id,
-          status: cv.status,
-        },
-        label: cv.cv_name || "Untitled CV",
-      });
-    },
+    addCvToContext: (cv: CvMetadata) => add(cvChatItem(cv)),
 
     addTemplateToContext: (template) => {
       return add(templateChatItem(template));
@@ -201,6 +212,10 @@ export const useChatContextStore = create<ChatContextState>((set, get) => {
       );
     },
 
+    dismissPageItem: (key) => set({ dismissedPageItems: [...get().dismissedPageItems, key] }),
+
+    clearDismissedPageItems: () => set({ dismissedPageItems: [] }),
+
     clearActiveContext: () => {
       set(withItems([]));
     },
@@ -220,7 +235,7 @@ export const useChatContextStore = create<ChatContextState>((set, get) => {
     },
 
     reset: () => {
-      set({ ...withItems([]), lastSentItems: [], pendingMessage: null });
+      set({ ...withItems([]), lastSentItems: [], dismissedPageItems: [], pendingMessage: null });
     },
   };
 });
