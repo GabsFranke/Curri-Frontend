@@ -141,4 +141,30 @@ describe("TemplatePreview", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(mockRequests.every((request) => !request.enabled)).toBe(true);
   });
+
+  it("walks a plain list it was given, without asking the templates API", () => {
+    mockLoadedPages = [];
+    const items = [item(0), item(1), item(2)];
+    const onIndexChange = jest.fn();
+    render(
+      <ThemeProvider theme={createAppTheme()}>
+        <TemplatePreview
+          list={{ total: 3 }}
+          items={items}
+          index={1}
+          opened={null}
+          onIndexChange={onIndexChange}
+          onClose={jest.fn()}
+          actions={(template) => <button type="button">Use {template.name}</button>}
+        />
+      </ThemeProvider>
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Template 1" });
+    expect(within(dialog).getByText("2 of 3")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Use Template 1" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Next template" }));
+    expect(onIndexChange).toHaveBeenCalledWith(2);
+    expect(mockRequests.every((request) => !request.enabled)).toBe(true);
+  });
 });

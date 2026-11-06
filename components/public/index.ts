@@ -16,6 +16,8 @@ export { default as FaqList } from "./FaqList";
 export type { FaqItem, FaqListProps } from "./FaqList";
 export { default as CtaBand } from "./CtaBand";
 export type { CtaBandProps } from "./CtaBand";
+export { default as Marquee } from "./Marquee";
+export type { MarqueeProps } from "./Marquee";
 export { default as Segmented } from "./Segmented";
 export type { SegmentedOption, SegmentedProps } from "./Segmented";
 export { default as CostEstimate } from "./CostEstimate";

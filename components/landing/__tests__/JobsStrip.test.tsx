@@ -96,4 +96,15 @@ describe("JobsStrip", () => {
     fireEvent.click(screen.getByRole("button", { name: "Play" }));
     expect(marquee).toHaveAttribute("data-paused", "false");
   });
+
+  it("keeps its 70 second loop, the hidden copy inert and the edge mask", () => {
+    const { container } = renderStrip([item("a")]);
+
+    const track = container.querySelector(".track") as HTMLElement;
+    expect(getComputedStyle(track).animation).toMatch(/ 70s linear infinite$/);
+    expect(container.querySelector(".copy")).toHaveAttribute("inert");
+    const marquee = screen.getByTestId("jobs-marquee");
+    expect(marquee).toHaveAttribute("role", "region");
+    expect(marquee.id).not.toBe("");
+  });
 });

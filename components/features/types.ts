@@ -72,3 +72,47 @@ export interface FeatureContent {
   faqs: FaqItem[];
   ctaTitle: string;
 }
+
+/** A template on the public page (`GET /public/templates`): its images are site-relative paths the Next server rewrites. */
+export interface PublicTemplate {
+  id: string;
+  /** The seed key. */
+  key: string;
+  name: string;
+  description: string | null;
+  /** The style names. */
+  styles: string[];
+  has_photo_spot: boolean;
+  /** The card image. */
+  card: string;
+  /** The first page images; fewer than two until they are generated. */
+  pages: string[];
+}
+
+/** The public templates, newest first, and how many qualify in all. */
+export interface PublicTemplates {
+  data: PublicTemplate[];
+  total: number;
+}
+
+/** A template on the public page (`GET /public/templates`): its images are site-relative paths the Next server rewrites. */
+export interface PublicTemplate {
+  id: string;
+  /** The seed key. */
+  key: string;
+  name: string;
+  description: string | null;
+  /** The style names. */
+  styles: string[];
+  has_photo_spot: boolean;
+  /** The card image. */
+  card: string;
+  /** The first page images; fewer than two until they are generated. */
+  pages: string[];
+}
+
+/** The public templates, newest first, and how many qualify in all. */
+export interface PublicTemplates {
+  data: PublicTemplate[];
+  total: number;
+}

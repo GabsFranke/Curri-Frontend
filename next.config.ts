@@ -79,7 +79,7 @@ const nextConfig: NextConfig = {
       { source: '/roadmap', destination: '/', permanent: true },
     ];
   },
-  // Blog images live on the site's own URLs; the backend answers each with a redirect to the stored file
+  // Blog and template gallery images live on the site's own URLs; the backend answers each with a redirect to the stored file
   // (Cloud Storage or the backend itself), which the CSP's img-src allows.
   async rewrites() {
     const url = backendUrl();
@@ -89,6 +89,11 @@ const nextConfig: NextConfig = {
       {
         source: '/blog/images/:path*',
         destination: `${apiBase}/api/v1/blog/images/:path*`,
+      },
+      // The same for the templates gallery on /features/professional-templates.
+      {
+        source: '/features/professional-templates/images/:path*',
+        destination: `${apiBase}/api/v1/public/templates/images/:path*`,
       },
     ];
   },

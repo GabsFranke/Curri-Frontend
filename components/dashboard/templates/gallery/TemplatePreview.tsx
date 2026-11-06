@@ -35,6 +35,8 @@ export interface PreviewList {
 export interface TemplatePreviewProps {
   /** The list to walk; null closes the dialog. */
   list: PreviewList | null;
+  /** A plain list, whole, to walk instead of fetching `list` from the templates API (the public page); `list.total` should be its length. */
+  items?: TemplateListItem[];
   /** Position of the shown template in the list, from 0. */
   index: number;
   /** The template that was clicked, for the index it was clicked at: shown until its page is loaded; null once the preview steps. */
@@ -46,12 +48,13 @@ export interface TemplatePreviewProps {
 }
 
 /** The template at `index` of the list, from the page that holds it (fetched on demand); null while it loads. */
-function useListedTemplate(list: PreviewList | null, index: number): TemplateListItem | null {
+function useListedTemplate(list: PreviewList | null, index: number, items?: TemplateListItem[]): TemplateListItem | null {
   const inList = list !== null && index >= 0 && index < list.total;
   const { templates } = useTemplates(
     { group: list?.group, q: list?.q, page: Math.floor(Math.max(index, 0) / PREVIEW_PAGE_SIZE) + 1, limit: PREVIEW_PAGE_SIZE },
-    inList
+    inList && !items
   );
+  if (items) return inList ? (items[index] ?? null) : null;
   return inList ? (templates[index % PREVIEW_PAGE_SIZE] ?? null) : null;
 }
 
@@ -85,15 +88,15 @@ function StepButton({ label, disabled, onClick, icon }: { label: string; disable
  * opaque and opens the description; without hover (a phone) it stays open.
  * The left and right arrow keys step too.
  */
-export default function TemplatePreview({ list, index, opened, onIndexChange, actions, onClose }: TemplatePreviewProps) {
+export default function TemplatePreview({ list, items, index, opened, onIndexChange, actions, onClose }: TemplatePreviewProps) {
   const theme = useTheme();
   const phone = useMediaQuery(theme.breakpoints.down("sm"));
   const id = useId();
   const titleId = `${id}-title`;
   const descriptionId = `${id}-description`;
-  const loaded = useListedTemplate(list, index);
-  const previousItem = useListedTemplate(list, index - 1);
-  const nextItem = useListedTemplate(list, index + 1);
+  const loaded = useListedTemplate(list, index, items);
+  const previousItem = useListedTemplate(list, index - 1, items);
+  const nextItem = useListedTemplate(list, index + 1, items);
   // Stays while the dialog fades out, and while a page not loaded yet is on its way.
   const shown = useRef<{ template: TemplateListItem; total: number } | null>(null);
   const template = loaded ?? opened;

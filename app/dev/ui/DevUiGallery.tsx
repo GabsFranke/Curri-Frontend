@@ -40,7 +40,7 @@ import DetailPanel, { DetailPanelHeader, DetailSection } from "@/components/ui/p
 import FlowLayout from "@/components/ui/patterns/FlowLayout";
 import CompanyTile from "@/components/jobs/CompanyTile";
 import WorkspaceLayout from "@/components/ui/patterns/WorkspaceLayout";
-import { CostEstimate, CtaBand, DisplayTitle, Eyebrow, FaqList, Lede, Logo, LogoMark, PublicContainer, PublicSection, SectionHead } from "@/components/public";
+import { CostEstimate, CtaBand, DisplayTitle, Eyebrow, FaqList, Lede, Logo, LogoMark, Marquee, PublicContainer, PublicSection, SectionHead } from "@/components/public";
 
 /* Sample data: Maya Patel, the demo user. */
 interface SampleCv {
@@ -474,7 +474,7 @@ export default function DevUiGallery() {
         <ControlRowsSample />
       </Section>
 
-      <Section title="Public site: PublicSection, SectionHead, DisplayTitle, Eyebrow, Lede, FaqList, CtaBand, Logo, Segmented, CostEstimate">
+      <Section title="Public site: PublicSection, SectionHead, DisplayTitle, Eyebrow, Lede, FaqList, CtaBand, Logo, Marquee, Segmented, CostEstimate">
         <Frame>
           <PublicContainer sx={{ display: "flex", alignItems: "center", gap: 2, py: 2 }}>
             <Logo />
@@ -501,6 +501,30 @@ export default function DevUiGallery() {
               ]}
               defaultOpen={0}
             />
+          </PublicSection>
+          <PublicSection bleed labelledBy="dev-ui-public-marquee" sx={{ py: 4 }}>
+            <PublicContainer>
+              <SectionHead eyebrow="Marquee" title="An endless row of cards." titleId="dev-ui-public-marquee" sx={{ mb: 0 }} />
+            </PublicContainer>
+            <Marquee id="dev-ui-marquee" label="Sample cards" paused={false} duration={40}>
+              {() =>
+                ["Classic", "Modern", "Creative", "Compact", "Photo", "Plain"].map((name) => (
+                  <Box
+                    key={name}
+                    sx={(theme) => ({
+                      width: 160,
+                      flex: "none",
+                      p: 2,
+                      bgcolor: "background.paper",
+                      border: `1px solid ${theme.palette.divider}`,
+                      borderRadius: `${theme.tokens.radius.lg}px`,
+                    })}
+                  >
+                    <Typography variant="body2">{name}</Typography>
+                  </Box>
+                ))
+              }
+            </Marquee>
           </PublicSection>
           <CtaBand title="Your next application, tailored." titleId="dev-ui-public-cta" buttonLabel="Start free" href="#" micro="No subscription needed" />
         </Frame>
