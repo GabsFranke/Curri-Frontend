@@ -22,6 +22,8 @@ import type { ColorPreset } from "@/components/ui/ColorPicker";
 import type { Swatch } from "@/components/ui/SwatchPicker";
 import CvPhotoGroup from "./CvPhotoGroup";
 import TemplateThumbnail from "@/components/dashboard/templates/TemplateThumbnail";
+import BrowseTemplatesDialog from "@/components/dashboard/templates/gallery/BrowseTemplatesDialog";
+import { useTemplateChoices, type TemplateChoice } from "@/components/dashboard/templates/gallery/useTemplateChoices";
 import { warningNoteSx } from "@/components/dashboard/templates/TemplateCheckNote";
 import { fieldLabel } from "@/components/dashboard/templates/fieldLabel";
 import { DynamicStyleControl } from "@/components/dashboard/editor/controls";
@@ -30,7 +32,8 @@ import { getControlType, humanizeKey, parseUnitValue, type StyleControlConfig } 
 import { parseColor, toHex } from "@/utils/color";
 import { getEffectiveStyles } from "@/utils/styleUtils";
 import { AVAILABLE_FONTS } from "@/config/fonts";
-import { useTemplates } from "@/hooks/useTemplates";
+import { templateKey } from "@/hooks/useTemplateData";
+import { swrFetcher } from "@/lib/swrFetchers";
 import { useApiClient } from "@/hooks/useApiClient";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
@@ -229,6 +232,9 @@ function MiniPage() {
   );
 }
 
+/** Tiles in the Template picker: the chosen template and five more. */
+const TEMPLATE_TILES = 6;
+
 /** "1 field", "3 fields". */
 const fieldCount = (count: number) => `${count} field${count === 1 ? "" : "s"}`;
 
@@ -408,7 +414,14 @@ export default function DesignTab(props: DesignTabProps) {
   const openedStyles = opened.styles;
   // The copy Save as my template made before a later step failed, and the template it copies.
   const madeCopy = useRef<{ sourceId: string; copy: Template } | null>(null);
-  const { templates = [], error: templatesError, mutate: reloadTemplates } = useTemplates({}, cv !== null);
+  // The chosen template and the first five; Browse all has the rest.
+  const { choices: templates, error: templatesError, mutate: reloadTemplates } = useTemplateChoices(
+    cv?.template_id ?? null,
+    TEMPLATE_TILES,
+    cv !== null
+  );
+  const [browsing, setBrowsing] = useState(false);
+  const latestSwitch = useRef<string | null>(null);
   const { duplicateTemplate, updateTemplate } = useApiClient();
   const { showSnackbar } = useSnackbar();
 
@@ -574,13 +587,31 @@ export default function DesignTab(props: DesignTabProps) {
 
   // ---- The CV's template ----
 
-  const switchTemplate = (templateId: string) => {
-    const template = templates.find((item) => item.id === templateId);
-    if (!template || templateId === cv?.template_id) return;
-    cvProps?.onChange({ template_id: template.id, template, style_overrides: {} });
+  // The list carries no styles, so the CV gets the whole template, fetched by its id.
+  // `latestSwitch` is the choice still loading, or null: clicking the checked tile cancels a choice on its way.
+  const switchTemplate = async (templateId: string) => {
+    if (templateId === cv?.template_id) {
+      latestSwitch.current = null;
+      return;
+    }
+    latestSwitch.current = templateId;
+    try {
+      const template = (await swrFetcher(templateKey(templateId))) as Template;
+      void mutate(templateKey(templateId), template, { revalidate: false });
+      // A later choice made while this one loaded wins.
+      if (latestSwitch.current !== templateId) return;
+      latestSwitch.current = null;
+      cvProps?.onChange({ template_id: template.id, template, style_overrides: {} });
+    } catch {
+      if (latestSwitch.current !== templateId) return;
+      latestSwitch.current = null;
+      showSnackbar("Could not load that template. Try again.", "error");
+    }
   };
   const checkedTemplate = templates.findIndex((item) => item.id === cv?.template_id);
-  const hasPhotoSpot = !!(templates[checkedTemplate] ?? cv?.template)?.has_photo_spot;
+  // The chosen template may be on no loaded page: it is fetched by its id, and the CV holds it once switched.
+  const checked: Partial<TemplateChoice> | undefined = templates[checkedTemplate] ?? (cv?.template as Partial<Template> | undefined);
+  const hasPhotoSpot = !!checked?.has_photo_spot;
   useEffect(() => {
     const group = photoRef.current;
     if (photoRequest === 0 || !group) return;
@@ -597,9 +628,9 @@ export default function DesignTab(props: DesignTabProps) {
     };
   }, [photoRequest, hasPhotoSpot]);
   // The CV fields the checked template does not show.
-  const leftOut = templates[checkedTemplate]?.check?.missing_fields ?? [];
+  const leftOut = checked?.check?.missing_fields ?? [];
   /** The tile's accessible name: the template's, then what its marks say. */
-  const tileName = (template: Template) => {
+  const tileName = (template: TemplateChoice) => {
     const missing = template.check?.missing_fields.length ?? 0;
     const notes = [template.has_photo_spot && "Has a photo spot", missing > 0 && `Leaves out ${fieldCount(missing)}`].filter(Boolean);
     return notes.length > 0 ? [template.name, ...notes].join(", ") : undefined;
@@ -610,8 +641,10 @@ export default function DesignTab(props: DesignTabProps) {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
     if (!step) return;
     event.preventDefault();
-    const next = (Math.max(checkedTemplate, 0) + step + templates.length) % templates.length;
-    switchTemplate(templates[next].id);
+    // From the tile chosen last, even while its template is still loading.
+    const from = templates.findIndex((item) => item.id === (latestSwitch.current ?? cv?.template_id));
+    const next = (Math.max(from, 0) + step + templates.length) % templates.length;
+    void switchTemplate(templates[next].id);
     event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
   };
 
@@ -777,7 +810,7 @@ export default function DesignTab(props: DesignTabProps) {
                   aria-checked={checked}
                   aria-label={tileName(template)}
                   tabIndex={checked || (checkedTemplate === -1 && index === 0) ? 0 : -1}
-                  onClick={() => switchTemplate(template.id)}
+                  onClick={() => void switchTemplate(template.id)}
                   sx={(theme) => ({
                     display: "flex",
                     flexDirection: "column",
@@ -837,6 +870,10 @@ export default function DesignTab(props: DesignTabProps) {
               );
             })}
           </Box>
+          <Button size="small" variant="outlined" color="inherit" sx={{ borderColor: "divider" }} onClick={() => setBrowsing(true)}>
+            Browse all templates
+          </Button>
+          <BrowseTemplatesDialog open={browsing} onClose={() => setBrowsing(false)} onChoose={(template) => void switchTemplate(template.id)} />
           {leftOut.length > 0 && (
             <Box role="note" sx={warningNoteSx}>
               <Typography variant="subtitle2" sx={{ color: "warning.text" }}>

@@ -104,6 +104,38 @@ export interface Template {
   has_photo_spot?: boolean;
   /** What the server found when it rendered the template with a full CV; null when it has not been checked. */
   check?: TemplateCheck | null;
+  /** The ids of the groups it is in (`GET /templates/:id`), `photo` included. */
+  groups?: string[];
+  /** The preview's page images (`GET /templates/:id`); empty until they are generated. */
+  previewPageUrls?: string[];
+}
+
+/**
+ * One template of `GET /templates`: only what a card, a picker tile and the
+ * preview show. It carries no styles, HTML or CSS (`style_variables`), so a
+ * template to edit or apply is fetched by id (`GET /templates/:id`).
+ */
+export interface TemplateListItem {
+  id: string;
+  name: string;
+  description?: string;
+  /** The style keys. */
+  styleIds: string[];
+  styles: { id: string; name: string }[];
+  /** The ids of the groups it is in, `photo` included. */
+  groups: string[];
+  has_photo_spot: boolean;
+  is_public: boolean;
+  auth0_user_id: string | null;
+  /** The stored key of the card image. */
+  preview_image_url: string | null;
+  /** The card image. */
+  thumbnailUrl?: string;
+  /** The page images of the large preview; empty until they are generated. */
+  previewPageUrls: string[];
+  check: TemplateCheck | null;
+  created_at: string;
+  updated_at: string;
 }
 
 /** How the photo spot of a template stands. */

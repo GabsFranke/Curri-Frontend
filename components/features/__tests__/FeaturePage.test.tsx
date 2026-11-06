@@ -9,10 +9,11 @@ import { render, screen, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import type { BlogPostSummary } from "@/types/blog.types";
+import { PublicSection } from "@/components/public";
 import FeaturePage, { START_FREE_LABEL } from "../FeaturePage";
-import { TemplatesVisual } from "../visuals";
+import { RealTemplatesVisual, TemplatesVisual } from "../visuals";
 import { MAX_RELATED_POSTS, pickRelatedPosts } from "../pickRelatedPosts";
-import type { FeatureContent, RelatedPost } from "../types";
+import type { FeatureContent, PublicTemplate, RelatedPost } from "../types";
 
 const theme = createAppTheme("dark");
 const renderUi = (ui: React.ReactElement) => render(<ThemeProvider theme={theme}>{ui}</ThemeProvider>);
@@ -128,6 +129,64 @@ describe("FeaturePage", () => {
 
     const grid = screen.getByRole("region", { name: "Four parts." });
     expect(within(grid).getByRole("link", { name: /Resume builder/ })).toHaveAttribute("href", "/features/resume-builder");
+  });
+});
+
+/** Whether each band after the hero, up to the FAQ, is on the alternate ground (`PublicSection alt` fills it and rules it above and below). */
+const bandGrounds = () =>
+  Array.from(document.querySelectorAll("section"))
+    .slice(1, -1)
+    .map((section) => getComputedStyle(section).borderBlock !== "");
+
+describe("FeaturePage afterHero", () => {
+  it("puts the band right after the hero on the alternate ground and keeps the bands after it alternating", () => {
+    renderUi(
+      <FeaturePage
+        content={CONTENT}
+        visual={null}
+        relatedPosts={POSTS}
+        afterHero={
+          <PublicSection alt labelledBy="Gallery">
+            Gallery band
+          </PublicSection>
+        }
+      />
+    );
+
+    const sections = Array.from(document.querySelectorAll("section")).map((section) => section.getAttribute("aria-labelledby"));
+    expect(sections.slice(0, 3)).toEqual(["feature-title", "Gallery", "feature-steps-title"]);
+    // Gallery (alt, its own), then steps, example, related, FAQ: plain, alt, plain, alt.
+    expect(bandGrounds()).toEqual([true, false, true, false, true]);
+  });
+
+  it("leaves the alternation as it was without the band", () => {
+    renderUi(<FeaturePage content={CONTENT} visual={null} relatedPosts={POSTS} />);
+
+    // Steps, example, related, FAQ: alt, plain, alt, plain.
+    expect(bandGrounds()).toEqual([true, false, true, false]);
+  });
+});
+
+const PUBLIC_TEMPLATES: PublicTemplate[] = ["Classic Columnar", "Facet", "Sunrise Hills", "Fourth"].map((name, n) => ({
+  id: `tpl-${n}`,
+  key: `key-${n}`,
+  name,
+  description: null,
+  styles: [],
+  has_photo_spot: false,
+  card: `/features/professional-templates/images/key-${n}/card.webp`,
+  pages: [],
+}));
+
+describe("RealTemplatesVisual", () => {
+  it("shows the first three templates as one labelled image, the middle one chosen", () => {
+    renderUi(<RealTemplatesVisual templates={PUBLIC_TEMPLATES} />);
+
+    const visual = screen.getByRole("img", { name: "The same CV in three templates: Classic Columnar, Facet and Sunrise Hills" });
+    expect(within(visual).queryByText("Fourth")).not.toBeInTheDocument();
+    expect(Array.from(visual.querySelectorAll("img")).map((image) => image.getAttribute("src"))).toEqual(
+      PUBLIC_TEMPLATES.slice(0, 3).map((template) => template.card)
+    );
   });
 });
 

@@ -3,7 +3,7 @@ import { renderToString } from "react-dom/server";
 import { act, render, screen } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
-import { IframeRenderer } from "../IframeRenderer";
+import { IframeRenderer, REVEAL_CAP_MS } from "../IframeRenderer";
 import type { StyleVariables } from "@/types/style.types";
 
 const STYLES = { typography: {}, colors: {}, layout: { page: { margin_top: "20mm" } } } as unknown as StyleVariables;
@@ -225,6 +225,120 @@ describe("IframeRenderer", () => {
         </ThemeProvider>
       );
       expect(html).not.toContain("<iframe");
+    });
+  });
+
+  describe("the reveal over the placeholder", () => {
+    const SHEET = <div data-testid="sheet" />;
+    const frameUi = (props: Partial<React.ComponentProps<typeof IframeRenderer>> = {}) => (
+      <ThemeProvider theme={createAppTheme()}>
+        <IframeRenderer
+          renderedHtml="<p>page</p>"
+          styles={STYLES}
+          baseCSS=""
+          additionalCSS=""
+          zoomLevel={1}
+          currentPage={1}
+          showPageBreaks
+          enableInlineEdit={false}
+          isTemplate
+          placeholder={SHEET}
+          isIframeReady
+          onIframeReady={jest.fn()}
+          {...props}
+        />
+      </ThemeProvider>
+    );
+    const opacity = () => (screen.getByTitle("Template Preview") as HTMLIFrameElement).style.opacity;
+    const pageCount = (settled: boolean, onFrame: Window, iframeId: string) =>
+      act(() => {
+        window.dispatchEvent(
+          new MessageEvent("message", {
+            data: { type: "PAGE_COUNT", payload: { totalPages: 1, settled }, iframeId },
+            origin: "null",
+            source: onFrame,
+          })
+        );
+      });
+
+    /** Mounts the frame, lets its controller say READY (which gives the frame its id), then makes it ready. */
+    const mountReady = (props: Partial<React.ComponentProps<typeof IframeRenderer>> = {}) => {
+      const view = render(frameUi({ isIframeReady: false, ...props }));
+      const frame = screen.getByTitle("Template Preview") as HTMLIFrameElement;
+      const toFrame = jest.spyOn(frame.contentWindow!, "postMessage").mockImplementation(() => undefined);
+      act(() => {
+        window.dispatchEvent(
+          new MessageEvent("message", { data: { type: "READY", payload: { timestamp: 1 } }, origin: "null", source: frame.contentWindow })
+        );
+      });
+      const iframeId = toFrame.mock.calls.find(([message]) => (message as { type: string }).type === "INIT")![0].payload
+        .iframeId as string;
+      view.rerender(frameUi(props));
+      return { frame: frame.contentWindow!, iframeId, view };
+    };
+
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    it("shows the sheet and a hidden frame, then fades the frame in on the settled PAGE_COUNT and removes the sheet", () => {
+      const { frame, iframeId } = mountReady();
+      expect(screen.getByTestId("sheet")).toBeInTheDocument();
+      expect(opacity()).toBe("0");
+
+      // The content is sent after a moment; a count before it is the empty frame's, and one that is
+      // not settled (fonts still loading) says the page may still move
+      pageCount(true, frame, iframeId);
+      expect(opacity()).toBe("0");
+      act(() => void jest.advanceTimersByTime(10));
+      pageCount(false, frame, iframeId);
+      expect(opacity()).toBe("0");
+
+      pageCount(true, frame, iframeId);
+      expect(opacity()).toBe("1");
+      // The sheet stays under the fade, then goes
+      expect(screen.getByTestId("sheet")).toBeInTheDocument();
+      act(() => void jest.advanceTimersByTime(createAppTheme().tokens.motion.base + 50));
+      expect(screen.queryByTestId("sheet")).toBeNull();
+    });
+
+    it("fades the frame in after the cap when no PAGE_COUNT ever comes", () => {
+      mountReady();
+      act(() => void jest.advanceTimersByTime(10 + REVEAL_CAP_MS - 1));
+      expect(opacity()).toBe("0");
+      act(() => void jest.advanceTimersByTime(1));
+      expect(opacity()).toBe("1");
+    });
+
+    it("keeps the page on screen when it renders again", () => {
+      const { frame, iframeId, view } = mountReady();
+      act(() => void jest.advanceTimersByTime(10));
+      pageCount(true, frame, iframeId);
+      act(() => void jest.advanceTimersByTime(1000));
+      expect(screen.queryByTestId("sheet")).toBeNull();
+
+      view.rerender(frameUi({ renderedHtml: "<p>again</p>" }));
+      act(() => void jest.advanceTimersByTime(1000));
+      expect(opacity()).toBe("1");
+    });
+
+    it("removes the sheet at once, with no fade, for a visitor who asks for less motion", () => {
+      const matchMedia = window.matchMedia;
+      window.matchMedia = jest.fn().mockImplementation((query: string) => ({
+        matches: query.includes("prefers-reduced-motion"),
+        media: query,
+        addEventListener: jest.fn(),
+        removeEventListener: jest.fn(),
+      })) as never;
+      try {
+        const { frame, iframeId } = mountReady();
+        act(() => void jest.advanceTimersByTime(10));
+        pageCount(true, frame, iframeId);
+        expect((screen.getByTitle("Template Preview") as HTMLIFrameElement).style.transition).toBe("none");
+        act(() => void jest.advanceTimersByTime(0));
+        expect(screen.queryByTestId("sheet")).toBeNull();
+      } finally {
+        window.matchMedia = matchMedia;
+      }
     });
   });
 });

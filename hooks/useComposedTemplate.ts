@@ -18,6 +18,9 @@ import useSWR, { useSWRConfig } from "swr";
 import { swrFetcher } from "@/lib/swrFetchers";
 import type { ComposedTemplate } from "@/types/style.types";
 
+/** SWR key of a template's composed HTML and CSS (`GET /api/v1/templates/:id/compose`). */
+export const composedKey = (templateId: string) => `/api/v1/templates/${templateId}/compose`;
+
 /**
  * Return type for useComposedTemplate hook
  */
@@ -54,7 +57,7 @@ interface UseComposedTemplateReturn {
 export const useComposedTemplate = (
   templateId: string | null
 ): UseComposedTemplateReturn => {
-  const swrKey = templateId ? `/api/v1/templates/${templateId}/compose` : null;
+  const swrKey = templateId ? composedKey(templateId) : null;
 
   const { cache } = useSWRConfig();
   const { data, error, mutate } = useSWR(swrKey, swrFetcher, {

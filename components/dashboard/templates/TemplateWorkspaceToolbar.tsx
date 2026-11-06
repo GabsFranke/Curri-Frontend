@@ -20,13 +20,15 @@ import { selectCanRedo, selectCanReset, selectCanUndo } from "@/store/documentEd
 import { useTemplatePreviewStore, useTemplatePreviewStoreInstance } from "@/store/templatePreview/TemplatePreviewProvider";
 import { selectZoom } from "@/store/templatePreview/selectors";
 import { MAX_ZOOM, MIN_ZOOM } from "@/store/cvPreview/types";
+import { fadeIn } from "@/lib/motion";
 import type { Template } from "@/types/style.types";
 
 /** Where the template's changes are: on their way, saved, or not saved (with Retry). */
 export type SaveStatus = "idle" | "saving" | "saved" | "failed";
 
 export interface TemplateWorkspaceToolbarProps {
-  template: Template;
+  /** Null while the template loads: the toolbar is quiet (history and zoom only) and the rest fades in. */
+  template: Template | null;
   /** One of Curri's templates: the name is plain text and there is no Delete. */
   curri: boolean;
   /** The editing store document the history buttons follow. */
@@ -126,8 +128,8 @@ export default function TemplateWorkspaceToolbar({
 
   return (
     <>
-      <Box ref={nameRef} sx={{ minWidth: 0, maxWidth: "18rem" }}>
-        {curri ? (
+      <Box ref={nameRef} sx={template ? [{ minWidth: 0, maxWidth: "18rem" }, fadeIn] : { minWidth: 0, maxWidth: "18rem" }}>
+        {!template ? null : curri ? (
           <Tooltip title="You can rename it once it's your copy." describeChild>
             <Typography variant="body2" noWrap>
               {template.name}
@@ -243,13 +245,17 @@ export default function TemplateWorkspaceToolbar({
         </Button>
       )}
 
-      <AddToChatButton item={templateChatItem(template)} label={template.name} />
-      <EntityMenu
-        entityName="template"
-        label={`More for ${template.name}`}
-        actions={[{ label: "Duplicate", onClick: onDuplicate, disabled: copying }]}
-        onDelete={curri ? undefined : onDelete}
-      />
+      {template && (
+        <Box sx={[{ display: "flex", alignItems: "center", gap: 0.75 }, fadeIn]}>
+          <AddToChatButton item={templateChatItem(template)} label={template.name} />
+          <EntityMenu
+            entityName="template"
+            label={`More for ${template.name}`}
+            actions={[{ label: "Duplicate", onClick: onDuplicate, disabled: copying }]}
+            onDelete={curri ? undefined : onDelete}
+          />
+        </Box>
+      )}
     </>
   );
 }

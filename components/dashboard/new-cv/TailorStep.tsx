@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useId, useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSWRConfig } from "swr";
 import {
@@ -36,12 +36,13 @@ import { hasInstructions, tailorCvMessage, withInstructions } from "@/lib/chat/c
 import { getJobsErrorCode, getJobsErrorMessage, needsFullDescription } from "@/lib/jobs/jobUtils";
 import { isCvListKey, useCvList } from "@/hooks/useCvList";
 import { SAVED_JOBS_KEY } from "@/hooks/useSavedJobs";
-import { useTemplates } from "@/hooks/useTemplates";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useActiveModel } from "@/hooks/useActiveModel";
 import { useUiStore } from "@/store/uiStore";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
+import BrowseTemplatesDialog from "@/components/dashboard/templates/gallery/BrowseTemplatesDialog";
+import { useTemplateChoices } from "@/components/dashboard/templates/gallery/useTemplateChoices";
 import TemplatePicker, { hasPreview } from "./TemplatePicker";
 import { useCvSuggestionStore } from "@/store/cvSuggestionStore";
 
@@ -51,7 +52,12 @@ type TailorMode = "new" | "existing";
 
 export interface TailorStepProps {
   item: FeedItem;
+  /** The template to start with (`?templateId=`); the first template otherwise. */
+  initialTemplateId?: string | null;
 }
+
+/** Templates in the picker's row, the chosen one first; Browse all has the rest. */
+const PICKER_TEMPLATES = 4;
 
 /**
  * The Tailor step of the New CV page: the job is written onto a new CV (from
@@ -66,7 +72,7 @@ export interface TailorStepProps {
  * under the button; the step stays so the user can retry. Once the CV's
  * workspace is on its way, every action stays off until the page changes.
  */
-export default function TailorStep({ item }: TailorStepProps) {
+export default function TailorStep({ item, initialTemplateId = null }: TailorStepProps) {
   const { job } = item;
   const forceNew = item.state.tailoredCvId !== null;
   const router = useRouter();
@@ -81,16 +87,22 @@ export default function TailorStep({ item }: TailorStepProps) {
   const { modelGroup, fastModelId, qualityModelId } = useUserSettingsStore();
   const activeModel = useActiveModel(modelGroup, fastModelId, qualityModelId);
 
-  const {
-    templates,
-    isLoading: templatesLoading,
-    error: templatesError,
-    mutate: refreshTemplates,
-  } = useTemplates({ limit: 100 });
   const { data: cvs, error: cvsError, isLoading: cvsLoading } = useCvList();
 
   const [mode, setMode] = useState<TailorMode>("new");
-  const [templateChoice, setTemplateChoice] = useState<string | null>(null);
+  const [templateChoice, setTemplateChoice] = useState<string | null>(initialTemplateId);
+  const [browsing, setBrowsing] = useState(false);
+  const {
+    choices: templates,
+    isLoading: templatesLoading,
+    error: templatesError,
+    mutate: refreshTemplates,
+    chosenFailed,
+  } = useTemplateChoices(templateChoice, PICKER_TEMPLATES);
+  // A `?templateId=` that cannot be read leaves the default template chosen.
+  useEffect(() => {
+    if (chosenFailed) setTemplateChoice(null);
+  }, [chosenFailed]);
   const [cvChoice, setCvChoice] = useState<string | null>(null);
   const [cvName, setCvName] = useState("");
   const [instructions, setInstructions] = useState("");
@@ -240,15 +252,25 @@ export default function TailorStep({ item }: TailorStepProps) {
     if (templates.some(hasPreview)) {
       return (
         <Box>
-          <Typography id={templateLabelId} variant="subtitle2" component="h3" sx={{ mb: 1 }}>
-            Template
-          </Typography>
+          <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, mb: 1 }}>
+            <Typography id={templateLabelId} variant="subtitle2" component="h3">
+              Template
+            </Typography>
+            <Button size="small" variant="outlined" color="inherit" sx={{ borderColor: "divider" }} disabled={locked} onClick={() => setBrowsing(true)}>
+              Browse all templates
+            </Button>
+          </Box>
           <TemplatePicker
             templates={templates}
             value={templateId}
             onChange={setTemplateChoice}
             disabled={locked}
             labelId={templateLabelId}
+          />
+          <BrowseTemplatesDialog
+            open={browsing}
+            onClose={() => setBrowsing(false)}
+            onChoose={(template) => setTemplateChoice(template.id)}
           />
         </Box>
       );

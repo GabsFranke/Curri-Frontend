@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { Box, Typography, Skeleton, Alert, Button } from "@mui/material";
+import { Box, Typography, Alert, Button } from "@mui/material";
 import { Error as ErrorIcon } from "@mui/icons-material";
 import { StyleVariables, Template } from "@/types/style.types";
 import { IframeRenderer } from "@/components/dashboard/preview/IframeRenderer";
+import PagePlaceholder from "@/components/dashboard/preview/PagePlaceholder";
 import type { PreviewContent } from "@/components/dashboard/preview/LivePreview";
 import {
   useCVPreviewStore,
@@ -74,6 +75,9 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   const [currentTemplateId, setCurrentTemplateId] = useState<string | null>(
     null
   );
+  // Moves when a frame is replaced by another template's. The first template does not count: the frame
+  // mounted before the CV arrived keeps booting.
+  const [frameEpoch, setFrameEpoch] = useState(0);
   // The frame's controller said READY, and how often the frame was mounted again for a
   // navigation or a retry. A frame whose controller never starts shows nothing.
   const [controllerSeen, setControllerSeen] = useState(false);
@@ -83,6 +87,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
 
   // Get UI state from the CVPreviewStore using individual selectors
   const zoomLevel = useCVPreviewStore(selectors.selectZoom);
+  const zoomFit = useCVPreviewStore(selectors.selectZoomFit);
   const currentPage = useCVPreviewStore(selectors.selectCurrentPage);
   const showPageBreaks = useCVPreviewStore(selectors.selectShowPageBreaks);
   const inlineEditMode = useCVPreviewStore(selectors.selectEnableInlineEdit);
@@ -99,7 +104,6 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   // Fetch composed template using the new hook
   const {
     composedTemplate,
-    isLoading: isComposing,
     error: compositionError,
     mutate: reloadComposed,
   } = useComposedTemplate(templateId);
@@ -123,14 +127,16 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
       (content as Template)?.id ??
       "";
 
-    if (templateId !== currentTemplateId) {
+    if (templateId && templateId !== currentTemplateId) {
       setCurrentTemplateId(templateId);
-      // Reset iframe ready state when template changes
-      // The iframe will be remounted due to key change
-      setIsIframeReady(false);
-      setControllerSeen(false);
-      setControllerMissing(false);
-      frameLoads.current = 0;
+      if (currentTemplateId) {
+        // Another template replaces the one shown: the iframe is remounted (the key moves) and starts over
+        setFrameEpoch((epoch) => epoch + 1);
+        setIsIframeReady(false);
+        setControllerSeen(false);
+        setControllerMissing(false);
+        frameLoads.current = 0;
+      }
     }
   }, [content, currentTemplateId]);
 
@@ -150,7 +156,6 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   const {
     html: renderedHtml,
     error: serverError,
-    isRendering,
     renderedLists,
     retry,
   } = useRenderedHtml(
@@ -237,7 +242,8 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
       setFrameAttempt((attempt) => attempt + 1);
       return;
     }
-    // Small delay to ensure iframe is fully ready before sending content
+    // Kept: the frame's READY can arrive before its load event, and the load resets readiness
+    // (`onIframeReset`), so nothing would set it again.
     setTimeout(() => {
       setIsIframeReady(true);
     }, 100);
@@ -249,11 +255,10 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
     setFrameAttempt((attempt) => attempt + 1);
   }, []);
 
-  // Skeleton only until the first page: after that a re-render keeps the page
-  // on screen, so it never flashes and the caret stays while editing
-  const showsSkeleton = (isLoading || isComposing || isRendering) && !renderedHtml;
+  // The frame mounts at once behind the sheet and the page fades in over it; after that a
+  // re-render keeps the page on screen, so it never flashes and the caret stays while editing
   const showsError = Boolean(error || compositionError || renderError);
-  const showsFrame = !showsSkeleton && !showsError && Boolean(content);
+  const showsFrame = !showsError && (Boolean(content) || isLoading);
 
   // A new frame starts counting its loads again
   useEffect(() => {
@@ -268,10 +273,6 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
     const timer = setTimeout(() => setControllerMissing(true), CONTROLLER_WAIT_MS);
     return () => clearTimeout(timer);
   }, [showsFrame, controllerSeen, currentTemplateId, frameAttempt]);
-
-  if (showsSkeleton) {
-    return <Skeleton variant="rectangular" height="100%" />;
-  }
 
   // Show error state for any errors
   if (showsError) {
@@ -310,7 +311,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
     );
   }
 
-  if (!content) {
+  if (!content && !isLoading) {
     return (
       <Box
         sx={{
@@ -335,7 +336,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
 
   return (
     <IframeRenderer
-      key={`${currentTemplateId || "default"}:${frameAttempt}`} // Force remount when template changes or the frame navigated
+      key={`${frameEpoch}:${frameAttempt}`} // Force remount when template changes or the frame navigated
       renderedHtml={renderedHtml}
       styles={styles}
       styleRevision={styleRevision}
@@ -346,6 +347,8 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
       showPageBreaks={showPageBreaks}
       enableInlineEdit={inlineEditMode}
       isTemplate={false}
+      // The blank sheet only: the CV's thumbnail is too small to stretch to a page
+      placeholder={<PagePlaceholder zoom={zoomFit ? null : zoomLevel} />}
       isIframeReady={isIframeReady}
       onIframeReady={handleIframeReady}
       onContentChange={handleContentChange}

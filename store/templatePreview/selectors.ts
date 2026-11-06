@@ -23,6 +23,9 @@ export const selectUIState = (state: TemplatePreviewStore) => ({
  */
 export const selectZoom = (state: TemplatePreviewStore) => state.zoom;
 
+/** Selects whether the page follows the canvas width (the zoom is the fit zoom) */
+export const selectZoomFit = (state: TemplatePreviewStore) => state.zoomFit;
+
 /**
  * Selects only the toolbar visibility
  */

@@ -93,7 +93,7 @@ type PasteAction = "tailor" | "score";
  * takes focus. While one request runs, both buttons stay focusable but do
  * nothing.
  */
-export default function PasteStep() {
+export default function PasteStep({ templateId = null }: { templateId?: string | null }) {
   const router = useRouter();
   const { status } = useSearchStatus();
   const [title, setTitle] = useState("");
@@ -149,7 +149,7 @@ export default function PasteStep() {
       // Left while the request was on its way: stay where the user went.
       if (!mountedRef.current) return;
       // The page continues with the stored job and follows its run, if any; this step goes away.
-      router.replace(newCvPath(response.postingId, response.run?.id));
+      router.replace(newCvPath(response.postingId, response.run?.id, templateId));
     } catch (err) {
       setError(toPasteScoreError(err));
       setRequesting(null);

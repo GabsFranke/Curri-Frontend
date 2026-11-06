@@ -1,5 +1,6 @@
 /**
- * The blog's images live on the site's own URLs: `/blog/images/...` is
+ * The blog's and the public templates' images live on the site's own URLs:
+ * `/blog/images/...` and `/features/professional-templates/images/...` are
  * rewritten to the backend, which answers with a redirect to the stored file
  * (Cloud Storage, or the backend itself for local storage).
  */
@@ -23,13 +24,14 @@ describe("next.config rewrites", () => {
     ["a local backend", "http://localhost:4000", "http://localhost:4000"],
     ["a URL with a path prefix", "https://example.com/backend/", "https://example.com/backend"],
     ["no URL (the local default)", undefined, "http://localhost:4000"],
-  ])("sends /blog/images/* to the backend's blog images for %s", async (_label, apiUrl, base) => {
+  ])("sends the blog's and the templates' images to the backend for %s", async (_label, apiUrl, base) => {
     withApiUrl(apiUrl);
 
     const rewrites = (await nextConfig.rewrites!()) as Rewrite[];
 
     expect(rewrites).toEqual([
       { source: "/blog/images/:path*", destination: `${base}/api/v1/blog/images/:path*` },
+      { source: "/features/professional-templates/images/:path*", destination: `${base}/api/v1/public/templates/images/:path*` },
     ]);
   });
 });

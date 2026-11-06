@@ -4,29 +4,27 @@ import React, { useEffect, useId, useState } from "react";
 import {
   Box,
   Button,
-  Chip,
   Divider,
   FormControlLabel,
   ListItemIcon,
   ListItemText,
   Menu,
   MenuItem,
-  Popover,
   Switch,
   Typography,
 } from "@mui/material";
 import {
   Check as CheckIcon,
   KeyboardArrowDown as KeyboardArrowDownIcon,
-  Tune as TuneIcon,
 } from "@mui/icons-material";
 import Toolbar from "@/components/ui/Toolbar";
+import ViewMenu, { ToggleChip, ViewSection } from "@/components/ui/ViewMenu";
 import type { SxProps, Theme } from "@mui/material/styles";
 import { CvStatus } from "../cv-view/types/cv.types";
 import { GalleryGroupBy, SortField, SortFields, SortOrder } from "../cv-management/types";
 import { CVGalleryState, useCVManagementStore } from "@/store/cvManagementStore";
 import { toolbarButtonSx } from "../views/jobs-for-you/components/SortMenuButton";
-import FilterPill, { CountBadge } from "../views/jobs-for-you/components/FilterPill";
+import FilterPill from "../views/jobs-for-you/components/FilterPill";
 import { jobsPaperSx } from "@/components/jobs/JobsDialog";
 import { GROUP_BY_LABELS } from "./groupCvs";
 
@@ -131,50 +129,6 @@ export function ChoiceItem({ checked, label, onClick }: { checked: boolean; labe
   );
 }
 
-/** A choice that toggles: the accent's soft tint while chosen (as the status chips), outlined otherwise. */
-function ToggleChip({ label, selected, onClick }: { label: string; selected: boolean; onClick: () => void }) {
-  return (
-    <Chip
-      size="small"
-      label={label}
-      clickable
-      variant="outlined"
-      aria-pressed={selected}
-      onClick={onClick}
-      sx={(theme) => ({
-        maxWidth: "100%",
-        color: selected ? "text.primary" : "text.secondary",
-        ...(selected && {
-          bgcolor: theme.palette.primary.soft,
-          borderColor: theme.palette.primary.line,
-          "&&:hover": { bgcolor: theme.palette.primary.soft },
-        }),
-      })}
-    />
-  );
-}
-
-/** One section of the View menu: a small heading over its chips. */
-function ViewSection({ title, children }: { title: string; children: React.ReactNode }) {
-  const headingId = useId();
-  return (
-    <Box role="group" aria-labelledby={headingId}>
-      <Typography
-        id={headingId}
-        variant="caption"
-        component="div"
-        sx={{
-          color: "text.secondary",
-          fontWeight: 600,
-          mb: 0.75
-        }}>
-        {title}
-      </Typography>
-      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>{children}</Box>
-    </Box>
-  );
-}
-
 interface CVGalleryToolbarProps {
   gallery: CVGalleryState;
   availableTags: string[];
@@ -199,8 +153,6 @@ const CVGalleryToolbar: React.FC<CVGalleryToolbarProps> = ({ gallery, availableT
   const { filters, sortBy, sortOrder, groupBy } = gallery;
 
   const [searchInput, setSearchInput] = useState(filters.searchQuery);
-  const [viewAnchor, setViewAnchor] = useState<HTMLElement | null>(null);
-  const viewId = useId();
 
   useEffect(() => {
     const timer = setTimeout(() => setSearchQuery(searchInput), 300);
@@ -237,66 +189,7 @@ const CVGalleryToolbar: React.FC<CVGalleryToolbarProps> = ({ gallery, availableT
           onChange: (value) => setStatusFilter(STATUS_CHIPS.find((chip) => chip.value === value)?.statuses ?? []),
         }}
       >
-        <Button
-          variant="outlined"
-          color="inherit"
-          startIcon={<TuneIcon />}
-          aria-haspopup="dialog"
-          aria-expanded={Boolean(viewAnchor)}
-          aria-controls={viewAnchor ? viewId : undefined}
-          aria-label={activeCount > 0 ? `View, ${activeCount} ${activeCount === 1 ? "filter" : "filters"} on` : "View"}
-          onClick={(event) => setViewAnchor(event.currentTarget)}
-          sx={[toolbarButtonSx, { ml: "auto" }]}
-        >
-          View
-          {activeCount > 0 && (
-            <Box component="span" sx={{ display: "inline-flex", ml: 1 }}>
-              <CountBadge count={activeCount} />
-            </Box>
-          )}
-        </Button>
-      </Toolbar>
-
-      {activeCount > 0 && (
-        <Box
-          component="ul"
-          aria-label="Active filters"
-          sx={{ listStyle: "none", m: 0, p: 0, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.75 }}
-        >
-          {filters.favorites && (
-            <li>
-              <FilterPill label="Favorites" onRemove={() => setFavoriteFilter(false)} />
-            </li>
-          )}
-          {filters.tags.map((tag) => (
-            <li key={`tag:${tag}`}>
-              <FilterPill label={`Tag: ${tag}`} removeLabel={`Remove tag ${tag}`} onRemove={() => toggleTag(tag)} />
-            </li>
-          ))}
-          <li>
-            <Button size="small" onClick={clearFilters}>
-              Clear all
-            </Button>
-          </li>
-        </Box>
-      )}
-
-      <Popover
-        id={viewId}
-        open={Boolean(viewAnchor)}
-        anchorEl={viewAnchor}
-        onClose={() => setViewAnchor(null)}
-        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-        transformOrigin={{ vertical: "top", horizontal: "right" }}
-        slotProps={{
-          paper: {
-            role: "dialog",
-            "aria-label": "View",
-            sx: { ...jobsPaperSx, mt: 1, p: 2, width: 340, maxWidth: "calc(100% - 32px)" },
-          },
-        }}
-      >
-        <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        <ViewMenu activeCount={activeCount} onClear={clearFilters}>
           <ViewSection title="Sort by">
             {(Object.keys(SORT_LABELS) as SortField[]).map((field) => (
               <ToggleChip
@@ -346,13 +239,32 @@ const CVGalleryToolbar: React.FC<CVGalleryToolbarProps> = ({ gallery, availableT
               </Typography>
             )}
           </ViewSection>
-          {activeCount > 0 && (
-            <Button size="small" onClick={clearFilters} sx={{ alignSelf: "flex-start", ml: -0.5 }}>
-              Clear filters
-            </Button>
+        </ViewMenu>
+      </Toolbar>
+
+      {activeCount > 0 && (
+        <Box
+          component="ul"
+          aria-label="Active filters"
+          sx={{ listStyle: "none", m: 0, p: 0, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.75 }}
+        >
+          {filters.favorites && (
+            <li>
+              <FilterPill label="Favorites" onRemove={() => setFavoriteFilter(false)} />
+            </li>
           )}
+          {filters.tags.map((tag) => (
+            <li key={`tag:${tag}`}>
+              <FilterPill label={`Tag: ${tag}`} removeLabel={`Remove tag ${tag}`} onRemove={() => toggleTag(tag)} />
+            </li>
+          ))}
+          <li>
+            <Button size="small" onClick={clearFilters}>
+              Clear all
+            </Button>
+          </li>
         </Box>
-      </Popover>
+      )}
     </Box>
   );
 };

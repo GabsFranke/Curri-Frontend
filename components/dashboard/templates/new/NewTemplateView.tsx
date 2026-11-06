@@ -15,6 +15,8 @@ import { useActiveModel } from "@/hooks/useActiveModel";
 import { useApiClient } from "@/hooks/useApiClient";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { revalidateTemplateLists, useTemplates, useTemplateStyles } from "@/hooks/useTemplates";
+import BrowseTemplatesDialog from "@/components/dashboard/templates/gallery/BrowseTemplatesDialog";
+import { useTemplateChoices } from "@/components/dashboard/templates/gallery/useTemplateChoices";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useUiStore } from "@/store/uiStore";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
@@ -23,6 +25,8 @@ import ExampleImages from "./ExampleImages";
 import StylePicker from "./StylePicker";
 
 const TEMPLATE_NAME_MAX_LENGTH = 120;
+/** Templates in the picker's row beside Blank, the chosen one first; Browse all has the rest. */
+const PICKER_TEMPLATES = 3;
 /** The name a template gets when the user leaves the field empty. */
 export const DEFAULT_TEMPLATE_NAME = "New template";
 
@@ -83,11 +87,14 @@ export default function NewTemplateView() {
   const activeModel = useActiveModel(modelGroup, fastModelId, qualityModelId);
 
   const { styles, isLoading: stylesLoading, error: stylesError, mutate: refreshStyles } = useTemplateStyles();
-  const { templates, isLoading: templatesLoading, error: templatesError } = useTemplates({ limit: 100 });
+  // The user's own names, so the default name is a free one; the picker shows a short row and Browse all has the rest.
+  const { templates: ownTemplates } = useTemplates({ group: "yours", limit: 100 });
 
   const [styleIds, setStyleIds] = useState<string[]>([]);
   // "" is Blank: no template to copy.
   const [templateId, setTemplateId] = useState("");
+  const [browsing, setBrowsing] = useState(false);
+  const { choices: templates, isLoading: templatesLoading, error: templatesError } = useTemplateChoices(templateId || null, PICKER_TEMPLATES);
   const [images, setImages] = useState<File[]>([]);
   const [instructions, setInstructions] = useState("");
   const [name, setName] = useState("");
@@ -105,7 +112,7 @@ export default function NewTemplateView() {
     setSubmitting(true);
     setError(null);
 
-    const templateName = name.trim() || nextDefaultTemplateName(templates.map((template) => template.name));
+    const templateName = name.trim() || nextDefaultTemplateName(ownTemplates.map((template) => template.name));
     const styleFields = styleIds.length > 0 ? { styleIds } : {};
 
     let created: Template;
@@ -236,15 +243,21 @@ export default function NewTemplateView() {
           </Box>
 
           <Box component="section" aria-labelledby={templateLabelId} sx={sectionSx}>
-            <Box>
-              <Typography id={templateLabelId} variant="h6" component="h2">
-                Start from (optional)
-              </Typography>
-              <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                Curri copies the template you pick, or starts blank.
-              </Typography>
+            <Box sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 2, flexWrap: "wrap" }}>
+              <Box sx={{ minWidth: 0 }}>
+                <Typography id={templateLabelId} variant="h6" component="h2">
+                  Start from (optional)
+                </Typography>
+                <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                  Curri copies the template you pick, or starts blank.
+                </Typography>
+              </Box>
+              <Button size="small" variant="outlined" color="inherit" sx={{ borderColor: "divider", flexShrink: 0 }} disabled={busy} onClick={() => setBrowsing(true)}>
+                Browse all templates
+              </Button>
             </Box>
             {renderTemplates()}
+            <BrowseTemplatesDialog open={browsing} onClose={() => setBrowsing(false)} onChoose={(template) => setTemplateId(template.id)} />
           </Box>
 
           <Box component="section" aria-labelledby={`${id}-examples`} sx={sectionSx}>

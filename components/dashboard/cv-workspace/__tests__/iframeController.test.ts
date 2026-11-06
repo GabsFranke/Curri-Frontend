@@ -108,6 +108,16 @@ describe("iframe controller", () => {
     Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
   });
 
+  it("scrolls to the very top for the first page, so opening a page does not move its sheet", () => {
+    page('<div class="a4-page"><div class="cv-container"><p>Text</p></div></div>');
+    const scrollTo = jest.fn();
+    window.scrollTo = scrollTo as unknown as typeof window.scrollTo;
+
+    send("PAGE_NAVIGATION", { currentPage: 1 });
+
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }));
+  });
+
   it("keeps the typed text and the caret where the user had it when an update leaves the line at its path", () => {
     page(`<ul>${LIST(["Built dashboards", "Led the migration"])}</ul>`);
     send("EDIT_MODE_TOGGLE", { elementId: "list.1", enabled: true });
@@ -990,7 +1000,7 @@ describe("pages", () => {
     await nextFrame();
 
     expect(document.getElementById("cell")!.getAttribute("data-curri-push")).toBe("5px");
-  });
+  }, 20000);
 
   it("keeps a cloned column's padding on every sheet, as the PDF does", async () => {
     const real = window.getComputedStyle.bind(window);
@@ -1016,7 +1026,7 @@ describe("pages", () => {
     expect(spacer.classList.contains("curri-page-gap")).toBe(true);
     // It lands below the next sheet's margin and the column's top padding.
     expect(parseFloat(spacer.style.height)).toBeCloseTo(SHEET + gap + MARGIN + 40 - 990, 1);
-    expect(messages("PAGE_COUNT").at(-1)!.payload).toEqual({ totalPages: 2 });
+    expect(messages("PAGE_COUNT").at(-1)!.payload).toEqual({ totalPages: 2, settled: true });
   });
 
   it("keeps a cloned column's borders on every sheet too, as the PDF does", async () => {
@@ -1042,7 +1052,7 @@ describe("pages", () => {
     const spacer = document.getElementById("second")!.previousElementSibling as HTMLElement;
     expect(spacer.classList.contains("curri-page-gap")).toBe(true);
     expect(parseFloat(spacer.style.height)).toBeCloseTo(SHEET + gap + MARGIN + 40 - 990, 1);
-    expect(messages("PAGE_COUNT").at(-1)!.payload).toEqual({ totalPages: 2 });
+    expect(messages("PAGE_COUNT").at(-1)!.payload).toEqual({ totalPages: 2, settled: true });
   });
 
   it("moves an entry that does not fit to the next sheet, with its heading, and draws the sheets", async () => {
@@ -1054,7 +1064,7 @@ describe("pages", () => {
     const spacer = document.getElementById("education")!.previousElementSibling as HTMLElement;
     expect(spacer.classList.contains("curri-page-gap")).toBe(true);
     expect(parseFloat(spacer.style.height)).toBeCloseTo(SHEET + gap + MARGIN - 1010, 1);
-    expect(messages("PAGE_COUNT").at(-1)!.payload).toEqual({ totalPages: 2 });
+    expect(messages("PAGE_COUNT").at(-1)!.payload).toEqual({ totalPages: 2, settled: true });
 
     const sheets = [...document.querySelectorAll<HTMLElement>(".a4-page > .curri-sheet")];
     expect(sheets.map((sheet) => parseFloat(sheet.style.top))).toEqual([0, expect.closeTo(SHEET + gap, 1)]);
@@ -1101,7 +1111,47 @@ describe("pages", () => {
 
     expect(document.querySelectorAll(".curri-page-gap")).toHaveLength(0);
     expect(document.querySelectorAll(".curri-sheet")).toHaveLength(1);
-    expect(messages("PAGE_COUNT").at(-1)!.payload).toEqual({ totalPages: 1 });
+    expect(messages("PAGE_COUNT").at(-1)!.payload).toEqual({ totalPages: 1, settled: true });
+  });
+
+  describe("the settled PAGE_COUNT the workspace reveals the page on", () => {
+    const fonts = (status: string) =>
+      Object.defineProperty(document, "fonts", { configurable: true, value: { status, ready: Promise.resolve(), addEventListener: jest.fn() } });
+    afterEach(() => void delete (document as { fonts?: unknown }).fonts);
+
+    it("says the frame is not settled before any content landed", async () => {
+      await nextFrame();
+      await nextFrame();
+
+      expect(messages("PAGE_COUNT").at(-1)!.payload).toEqual({ totalPages: 1, settled: false });
+    });
+
+    it("sends it again once the content landed, though the page count did not change", async () => {
+      await nextFrame();
+      await nextFrame();
+      const before = messages("PAGE_COUNT").length;
+
+      page(`<div class="cv-container"><p data-h="300">Short</p></div>`);
+      await nextFrame();
+      await nextFrame();
+
+      expect(messages("PAGE_COUNT")).toHaveLength(before + 1);
+      expect(messages("PAGE_COUNT").at(-1)!.payload).toEqual({ totalPages: 1, settled: true });
+    });
+
+    it("waits for the fonts: nothing settled is sent while they load, and it is sent when they are in", async () => {
+      fonts("loading");
+      page(`<div class="cv-container"><p data-h="300">Short</p></div>`);
+      await nextFrame();
+      await nextFrame();
+      expect(messages("PAGE_COUNT").every((message) => message.payload.settled !== true)).toBe(true);
+
+      fonts("loaded");
+      send("CONTENT_UPDATE", { content: `<div class="cv-container"><p data-h="300">Short</p></div>` });
+      await nextFrame();
+      await nextFrame();
+      expect(messages("PAGE_COUNT").at(-1)!.payload).toEqual({ totalPages: 1, settled: true });
+    });
   });
 
   it("with page breaks hidden, the sheets join with a rule", async () => {

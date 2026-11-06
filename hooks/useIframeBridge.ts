@@ -28,6 +28,8 @@ interface ErrorPayload {
 
 interface PageCountPayload {
   totalPages: number;
+  /** The content is laid out on the sheets and its fonts have loaded. */
+  settled?: boolean;
 }
 
 interface PageNavigationPayload {
@@ -142,7 +144,7 @@ export type ContentChangeCallback = (content: ContentChangePayload) => void;
 export type StyleChangeCallback = (
   styles: Partial<Record<string, string>>
 ) => void;
-export type PageCountCallback = (totalPages: number) => void;
+export type PageCountCallback = (totalPages: number, settled?: boolean) => void;
 export type ErrorCallback = (error: string) => void;
 export type ReadyCallback = () => void;
 export type ElementHoverCallback = (
@@ -280,7 +282,7 @@ export const useIframeBridge = (
           break;
         case "PAGE_COUNT":
           if (onPageCount) {
-            onPageCount(event.data.payload.totalPages);
+            onPageCount(event.data.payload.totalPages, event.data.payload.settled);
           }
           break;
         case "ERROR":

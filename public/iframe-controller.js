@@ -658,6 +658,7 @@ window.addEventListener("message", function (event) {
     // The pages, and the zoom that fits the frame's width (again whenever the frame resizes)
     lastPageCount = 0;
     lastFitZoom = 0;
+    announcePages = contentLanded;
     sendFitZoom();
     window.addEventListener("resize", sendFitZoom);
     lastScroll = { x: window.scrollX, y: window.scrollY };
@@ -740,6 +741,7 @@ function updateContent(newContent) {
     }
 
     contentContainer.innerHTML = newContent;
+    contentLanded = announcePages = true;
 
     // Reinitialize inline editing after content update (only if enabled and initialized)
     if (inlineEditEnabled && iframeId) {
@@ -1490,6 +1492,10 @@ const EPSILON = 0.5;
 let paginateFrame = null;
 let lastPageCount = 0;
 let lastFitZoom = 0;
+// Content landed that the parent has not heard a settled PAGE_COUNT for. The parent shows the page
+// on it, so it is sent once the content is laid out and its fonts have loaded, even if the count did not change.
+let contentLanded = false;
+let announcePages = false;
 // Rect units per CSS px of the page (the zoom), and the page's top, while paginating.
 let pageScale = 1;
 let pageTop = 0;
@@ -1554,9 +1560,13 @@ function paginate() {
   const settled = content.getBoundingClientRect();
   settledSize.width = settled.width;
   settledSize.height = settled.height;
-  if (pages !== lastPageCount) {
+  const fontsSettled = !document.fonts || document.fonts.status !== "loading";
+  if (announcePages ? fontsSettled : pages !== lastPageCount) {
+    // `settled`: the content is on the sheets and its fonts are in, so the page will not move again.
+    const settled = contentLanded && fontsSettled;
+    if (settled) announcePages = false;
     lastPageCount = pages;
-    sendMessage("PAGE_COUNT", { totalPages: pages });
+    sendMessage("PAGE_COUNT", { totalPages: pages, settled: settled });
   }
 }
 
@@ -1789,7 +1799,8 @@ function scrollToPage(pageNumber) {
   if (!pageNumber || pageNumber < 1 || !pageElement) return;
   const geometry = pageGeometry(pageElement);
   const sheetTop = pageElement.getBoundingClientRect().top + window.scrollY + (pageNumber - 1) * (geometry.sheet + geometry.gap);
-  window.scrollTo({ top: Math.max(0, sheetTop - geometry.gap), behavior: "smooth" });
+  // The first page goes to the very top, where the sheet already is on opening: the label above it stays in view and the opening does not scroll.
+  window.scrollTo({ top: pageNumber === 1 ? 0 : Math.max(0, sheetTop - geometry.gap), behavior: "smooth" });
 }
 
 // Initialize when DOM is ready

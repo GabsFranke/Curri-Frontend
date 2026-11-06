@@ -36,6 +36,8 @@ export interface LivePreviewProps {
   error?: Error | null;
   /** Additional CSS to inject */
   additionalCSS?: string;
+  /** Template preview only: the image the browser already has of the page, shown on the sheet while it loads */
+  placeholderSrc?: string | null;
   /** CV Data for actions, passed down to containers */
   cvData?: CvWithTemplate;
   /** Iframe event handlers for inline editing */
@@ -67,6 +69,7 @@ export interface LivePreviewProps {
 export const LivePreview: React.FC<LivePreviewProps> = (props) => {
   const {
     previewType,
+    placeholderSrc,
     styleRevision,
     onElementHover,
     onElementLeave,
@@ -96,7 +99,7 @@ export const LivePreview: React.FC<LivePreviewProps> = (props) => {
           onEditCancel={onEditCancel}
         />
       ) : (
-        <TemplatePreviewContainer {...rest} styleRevision={styleRevision} />
+        <TemplatePreviewContainer {...rest} styleRevision={styleRevision} placeholderSrc={placeholderSrc} />
       )}
     </Box>
   );

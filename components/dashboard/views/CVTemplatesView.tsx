@@ -1,172 +1,83 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useRef } from "react";
 import NextLink from "next/link";
-import { useRouter } from "next/navigation";
-import { useUser } from "@auth0/nextjs-auth0";
-import { Alert, Box, Button, Skeleton } from "@mui/material";
-import { Add as AddIcon, DashboardOutlined as TemplatesIcon } from "@mui/icons-material";
-import { visuallyHidden } from "@mui/utils";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Box, Button } from "@mui/material";
+import { Add as AddIcon } from "@mui/icons-material";
 import PageHeader from "@/components/ui/PageHeader";
-import Toolbar from "@/components/ui/Toolbar";
-import EmptyState from "@/components/ui/EmptyState";
 import CollectionLayout from "@/components/ui/patterns/CollectionLayout";
-import {
-  GALLERY_CARD_MIN_WIDTH,
-  GALLERY_GRID_SX,
-  GALLERY_SKELETON_HEIGHT,
-} from "@/components/dashboard/cv-gallery/CVGalleryGroup";
+import { withParams } from "@/components/dashboard/cv-management/cvRoutes";
 import { NEW_TEMPLATE_PATH } from "@/components/dashboard/shell/shellRoutes";
-import TemplateCard from "@/components/dashboard/templates/TemplateCard";
-import { isCurriTemplate, templatePath } from "@/components/dashboard/templates/templateUtils";
-import { useTemplates } from "@/hooks/useTemplates";
-import { useTemplateActions } from "@/hooks/useTemplateActions";
-import type { Template } from "@/types/style.types";
+import { TEMPLATE_CARD_MIN_WIDTH, useTemplateGallery } from "@/components/dashboard/templates/gallery/TemplateGallery";
+import { pluralTemplates } from "@/components/dashboard/templates/gallery/templateGalleryUtils";
 
-type OwnerFilter = "all" | "yours" | "curri";
-
-const OWNER_OPTIONS: { value: OwnerFilter; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "yours", label: "Yours" },
-  { value: "curri", label: "Curri" },
-];
-
-/** Spans every column of the collection's grid (a message, the skeletons). */
-const fullRowSx = { gridColumn: "1 / -1", minWidth: 0 } as const;
-
-const plural = (count: number) => `${count} ${count === 1 ? "template" : "templates"}`;
+/** The page's group chip and search, in the address: `?group=ats&q=serif`. */
+const GROUP_PARAM = "group";
+const SEARCH_PARAM = "q";
 
 /**
  * CVTemplatesView Component
  *
- * The Templates page (`CollectionLayout`): every template the user can use,
- * Curri's and their own, as cards (`TemplateCard`), with a search and an
- * owner filter. A card opens the template workspace.
+ * The Templates page (`CollectionLayout`): a row per group (the user's
+ * templates first, then each of Curri's groups, then all of them), or a
+ * paged grid for a group chip, See all or a search. The group and the search
+ * live in the URL: a new group is a history entry, so the browser's Back and
+ * Forward walk through the groups, and Back from a template returns to them;
+ * typing in the search replaces the entry. A card opens the large preview; a
+ * ctrl or middle click opens the template workspace.
  */
 const CVTemplatesView: React.FC = () => {
   const router = useRouter();
-  // Curri's or the user's is decided by owner, so the cards wait for the user.
-  const { user, isLoading: userLoading } = useUser();
-  const userId = user?.sub ?? null;
-  const { templates, total, isLoading: templatesLoading, error, mutate } = useTemplates();
-  const isLoading = templatesLoading || userLoading;
-  const { duplicateTemplate, deleteTemplate } = useTemplateActions();
-  const [query, setQuery] = useState("");
-  const [owner, setOwner] = useState<OwnerFilter>("all");
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const search = searchParams.toString();
+  const group = searchParams.get(GROUP_PARAM) ?? "all";
+  const q = searchParams.get(SEARCH_PARAM) ?? "";
+  // What the gallery wrote to the address and the address has not shown yet. An
+  // address that shows something else changed from outside (Back, Forward, the
+  // nav's Templates link on `?group=ats`), and the gallery follows it.
+  const written = useRef<string[]>([]);
+  const shown = useRef(`${group}|${q}`);
 
-  const shown = useMemo(() => {
-    const search = query.trim().toLowerCase();
-    return templates.filter(
-      (template) =>
-        (owner === "all" || (owner === "curri") === isCurriTemplate(template, userId)) &&
-        (!search ||
-          template.name.toLowerCase().includes(search) ||
-          Boolean(template.description?.toLowerCase().includes(search)))
-    );
-  }, [templates, query, owner, userId]);
+  const { goTo, count, toolbar, content } = useTemplateGallery({
+    initial: { group: group === "all" ? undefined : group, q: q || undefined },
+    onStateChange: (state, history) => {
+      written.current.push(`${state.group}|${state.q}`);
+      const href = withParams(pathname, search, {
+        [GROUP_PARAM]: state.group === "all" ? null : state.group,
+        [SEARCH_PARAM]: state.q === "" ? null : state.q,
+      });
+      if (history === "push") router.push(href, { scroll: false });
+      else router.replace(href, { scroll: false });
+    },
+  });
 
-  const filtered = query.trim() !== "" || owner !== "all";
-  // A failed refresh keeps the templates already loaded.
-  const failed = Boolean(error) && templates.length === 0;
-  // The API's total counts templates past the first page too.
-  const count = Math.max(total ?? 0, templates.length);
-
-  // The actions report their own failures in a snackbar.
-  const handleDuplicate = (templateId: string) => void duplicateTemplate(templateId).catch(() => undefined);
-  const handleDelete = (template: Template) => void deleteTemplate(template.id).catch(() => undefined);
-
-  const renderContent = () => {
-    if (isLoading) {
-      return (
-        <Box role="status" aria-busy sx={{ ...fullRowSx, ...GALLERY_GRID_SX }}>
-          <Box component="span" sx={visuallyHidden}>
-            Loading templates
-          </Box>
-          {Array.from({ length: 8 }, (_, i) => (
-            <Box
-              key={i}
-              aria-hidden
-              sx={(theme) => ({
-                border: 1,
-                borderColor: "divider",
-                borderRadius: `${theme.tokens.radius.lg}px`,
-                overflow: "hidden",
-              })}
-            >
-              <Skeleton variant="rectangular" height={GALLERY_SKELETON_HEIGHT} />
-              <Box sx={{ p: 1.5 }}>
-                <Skeleton variant="text" width="70%" />
-                <Skeleton variant="text" width="30%" />
-              </Box>
-            </Box>
-          ))}
-        </Box>
-      );
+  useEffect(() => {
+    const now = `${group}|${q}`;
+    if (now === shown.current) return;
+    shown.current = now;
+    const at = written.current.indexOf(now);
+    if (at >= 0) {
+      written.current = written.current.slice(at + 1);
+    } else {
+      written.current = [];
+      goTo({ group, q });
     }
-    if (failed) {
-      return (
-        <Alert
-          severity="error"
-          sx={fullRowSx}
-          action={
-            <Button color="inherit" size="small" onClick={() => mutate()} sx={{ fontWeight: 600 }}>
-              Retry
-            </Button>
-          }
-        >
-          Failed to load templates. Please try again.
-        </Alert>
-      );
-    }
-    if (shown.length === 0) {
-      return (
-        <Box sx={fullRowSx}>
-          <EmptyState
-            icon={<TemplatesIcon />}
-            title="No templates found"
-            description={filtered ? "Try adjusting your search or filters." : "No templates available."}
-            action={
-              filtered
-                ? {
-                    label: "Clear filters",
-                    onClick: () => {
-                      setQuery("");
-                      setOwner("all");
-                    },
-                  }
-                : undefined
-            }
-          />
-        </Box>
-      );
-    }
-    return shown.map((template) => (
-      <TemplateCard
-        key={template.id}
-        template={template}
-        curri={isCurriTemplate(template, userId)}
-        onOpen={(templateId) => router.push(templatePath(templateId))}
-        onDuplicate={handleDuplicate}
-        onDelete={handleDelete}
-      />
-    ));
-  };
+  }, [group, q, goTo]);
 
   return (
     <Box sx={{ height: "100%", overflow: "auto", bgcolor: "background.default" }}>
       <CollectionLayout
-        minCardWidth={GALLERY_CARD_MIN_WIDTH}
+        minCardWidth={TEMPLATE_CARD_MIN_WIDTH}
         header={
           <PageHeader
             title="Templates"
             description={
-              !isLoading &&
-              !failed && (
-                // Announces the count as the search and the filter change it.
-                <Box component="span" role="status">
-                  {shown.length === count ? plural(count) : `Showing ${shown.length} of ${plural(count)}`}
-                </Box>
-              )
+              // Announces the count as the search and the filters change it; the line is there before the first count, so nothing moves when it arrives.
+              <Box component="span" role="status">
+                {count === null ? " " : pluralTemplates(count)}
+              </Box>
             }
             actions={
               <Button component={NextLink} href={NEW_TEMPLATE_PATH} variant="contained" startIcon={<AddIcon />}>
@@ -175,19 +86,9 @@ const CVTemplatesView: React.FC = () => {
             }
           />
         }
-        toolbar={
-          <Toolbar
-            search={{ value: query, onChange: setQuery, placeholder: "Search templates", label: "Search templates" }}
-            filters={{
-              label: "Owner",
-              options: OWNER_OPTIONS,
-              value: owner,
-              onChange: (value) => setOwner(value as OwnerFilter),
-            }}
-          />
-        }
+        toolbar={toolbar}
       >
-        {renderContent()}
+        {content}
       </CollectionLayout>
     </Box>
   );

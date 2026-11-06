@@ -14,6 +14,8 @@ import { themeRegistry } from "@/styles/theme";
 import { useUiStore } from "@/store/uiStore";
 import AddToChatButton from "@/components/ui/AddToChatButton";
 import EmptyState from "@/components/ui/EmptyState";
+import TemplateSheet from "@/components/dashboard/templates/gallery/TemplateSheet";
+import { TemplateSkeletons } from "@/components/dashboard/templates/gallery/TemplateGallery";
 import EntityCard from "@/components/ui/EntityCard";
 import EntityMenu from "@/components/ui/EntityMenu";
 import InlineConfirm from "@/components/ui/InlineConfirm";
@@ -32,13 +34,14 @@ import Suggestion from "@/components/ui/Suggestion";
 import SwatchPicker from "@/components/ui/SwatchPicker";
 import SwitchRow from "@/components/ui/SwitchRow";
 import Toolbar from "@/components/ui/Toolbar";
+import ViewMenu, { ToggleChip, ViewSection } from "@/components/ui/ViewMenu";
 import CollectionLayout from "@/components/ui/patterns/CollectionLayout";
 import DocumentLayout from "@/components/ui/patterns/DocumentLayout";
 import DetailPanel, { DetailPanelHeader, DetailSection } from "@/components/ui/patterns/DetailPanel";
 import FlowLayout from "@/components/ui/patterns/FlowLayout";
 import CompanyTile from "@/components/jobs/CompanyTile";
 import WorkspaceLayout from "@/components/ui/patterns/WorkspaceLayout";
-import { CostEstimate, CtaBand, DisplayTitle, Eyebrow, FaqList, Lede, Logo, LogoMark, PublicContainer, PublicSection, SectionHead } from "@/components/public";
+import { CostEstimate, CtaBand, DisplayTitle, Eyebrow, FaqList, Lede, Logo, LogoMark, Marquee, PublicContainer, PublicSection, SectionHead } from "@/components/public";
 
 /* Sample data: Maya Patel, the demo user. */
 interface SampleCv {
@@ -261,6 +264,10 @@ export default function DevUiGallery() {
   const setTheme = useUiStore((state) => state.setTheme);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All");
+  const [viewQuery, setViewQuery] = useState("");
+  const [viewGroup, setViewGroup] = useState("All");
+  const [viewSort, setViewSort] = useState("Newest first");
+  const [viewPhoto, setViewPhoto] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [tab, setTab] = useState("job");
   const [cvName, setCvName] = useState("Frontend Developer");
@@ -363,6 +370,29 @@ export default function DevUiGallery() {
         />
       </Section>
 
+      <Section title="ViewMenu, ViewSection, ToggleChip">
+        <Toolbar
+          search={{ value: viewQuery, onChange: setViewQuery, onClear: () => setViewQuery(""), label: "Search templates", placeholder: "Search templates" }}
+          filters={{
+            label: "Group",
+            value: viewGroup,
+            onChange: setViewGroup,
+            options: ["All", "Yours", "ATS-friendly", "Modern"].map((value) => ({ value, label: value })),
+          }}
+        >
+          <ViewMenu activeCount={viewPhoto ? 1 : 0} onClear={() => setViewPhoto(false)}>
+            <ViewSection title="Sort by">
+              {["Newest first", "Oldest first", "A to Z"].map((label) => (
+                <ToggleChip key={label} label={label} selected={label === viewSort} onClick={() => setViewSort(label)} />
+              ))}
+            </ViewSection>
+            <ViewSection title="Filters">
+              <ToggleChip label="Has a photo spot" selected={viewPhoto} onClick={() => setViewPhoto((value) => !value)} />
+            </ViewSection>
+          </ViewMenu>
+        </Toolbar>
+      </Section>
+
       <Section title="EntityCard, EntityMenu, AddToChatButton, StatusDot">
         <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(230px, 100%), 1fr))", gap: 2 }}>
           {CVS.slice(0, 3).map((cv) => (
@@ -374,6 +404,29 @@ export default function DevUiGallery() {
             <StatusDot key={status} status={status} />
           ))}
         </Box>
+      </Section>
+
+      <Section title="EntityCard thumbnailSize medium, TemplateSheet, TemplateSkeletons">
+        <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(270px, 100%), 1fr))", gap: 2 }}>
+          <EntityCard
+            title="Classic Professional"
+            thumbnailSize="medium"
+            thumbnail={
+              <Box sx={(theme) => ({ width: 232, flex: "none", boxShadow: theme.tokens.shadow.md })}>
+                <TemplateSheet src={undefined} />
+              </Box>
+            }
+            onOpen={() => undefined}
+            meta={<span>A traditional single-column CV with refined serif type.</span>}
+            tags={["Photo", "Classic", "Simple", "Professional"]}
+            maxTags={3}
+          />
+          <TemplateSkeletons count={1} />
+        </Box>
+        <Typography variant="caption" sx={{ color: "text.secondary" }}>
+          The medium card (322px preview area) is the Templates page. TemplateSheet is one page on paper, blank without an image, with no spinner. The
+          gallery, its large preview and Browse all read the templates API, so they show on the Templates page.
+        </Typography>
       </Section>
 
       <Section title="MatchRing and RequirementChip">
@@ -449,7 +502,7 @@ export default function DevUiGallery() {
         <ControlRowsSample />
       </Section>
 
-      <Section title="Public site: PublicSection, SectionHead, DisplayTitle, Eyebrow, Lede, FaqList, CtaBand, Logo, Segmented, CostEstimate">
+      <Section title="Public site: PublicSection, SectionHead, DisplayTitle, Eyebrow, Lede, FaqList, CtaBand, Logo, Marquee, Segmented, CostEstimate">
         <Frame>
           <PublicContainer sx={{ display: "flex", alignItems: "center", gap: 2, py: 2 }}>
             <Logo />
@@ -476,6 +529,30 @@ export default function DevUiGallery() {
               ]}
               defaultOpen={0}
             />
+          </PublicSection>
+          <PublicSection bleed labelledBy="dev-ui-public-marquee" sx={{ py: 4 }}>
+            <PublicContainer>
+              <SectionHead eyebrow="Marquee" title="An endless row of cards." titleId="dev-ui-public-marquee" sx={{ mb: 0 }} />
+            </PublicContainer>
+            <Marquee id="dev-ui-marquee" label="Sample cards" paused={false} duration={40}>
+              {() =>
+                ["Classic", "Modern", "Creative", "Compact", "Photo", "Plain"].map((name) => (
+                  <Box
+                    key={name}
+                    sx={(theme) => ({
+                      width: 160,
+                      flex: "none",
+                      p: 2,
+                      bgcolor: "background.paper",
+                      border: `1px solid ${theme.palette.divider}`,
+                      borderRadius: `${theme.tokens.radius.lg}px`,
+                    })}
+                  >
+                    <Typography variant="body2">{name}</Typography>
+                  </Box>
+                ))
+              }
+            </Marquee>
           </PublicSection>
           <CtaBand title="Your next application, tailored." titleId="dev-ui-public-cta" buttonLabel="Start free" href="#" micro="No subscription needed" />
         </Frame>

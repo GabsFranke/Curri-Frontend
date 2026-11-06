@@ -1,5 +1,6 @@
 import { renderHook } from "@testing-library/react";
-import { REDUCED_MOTION, REDUCED_MOTION_QUERY, animate, usePrefersReducedMotion } from "../motion";
+import { createAppTheme } from "@/styles/theme";
+import { REDUCED_MOTION, REDUCED_MOTION_QUERY, animate, fadeRise, usePrefersReducedMotion } from "../motion";
 
 afterEach(() => {
   delete (Element.prototype as Partial<Element>).animate;
@@ -37,5 +38,18 @@ describe("usePrefersReducedMotion", () => {
 
     expect(renderHook(() => usePrefersReducedMotion()).result.current).toBe(true);
     expect(REDUCED_MOTION).toBe(`@media ${REDUCED_MOTION_QUERY}`);
+  });
+});
+
+describe("fadeRise", () => {
+  it("animates on the theme motion, after the delay, and not at all under reduced motion", () => {
+    const theme = createAppTheme();
+    const style = fadeRise(theme, 75) as { animation: string; [key: string]: unknown };
+
+    expect(style.animation).toContain(`${theme.tokens.motion.base}ms`);
+    expect(style.animation).toContain(theme.tokens.motion.easing);
+    expect(style.animation).toContain(" 75ms backwards");
+    expect(style[REDUCED_MOTION]).toEqual({ animation: "none" });
+    expect((fadeRise(theme) as { animation: string }).animation).toContain(" 0ms backwards");
   });
 });

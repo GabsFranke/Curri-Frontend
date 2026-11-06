@@ -4,12 +4,11 @@ import { useId, useState } from "react";
 import NextLink from "next/link";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import { keyframes } from "@mui/material/styles";
 import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import PauseIcon from "@mui/icons-material/Pause";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
-import { PublicContainer, PublicSection, SectionHead } from "@/components/public";
+import { Marquee, PublicContainer, PublicSection, SectionHead } from "@/components/public";
 import JobCard from "@/components/jobs/JobCard";
 import { formatCount } from "@/components/jobs/BoardStatsLine";
 import { getPublicJobPath, isHttpUrl } from "@/lib/jobs/jobUtils";
@@ -17,12 +16,8 @@ import type { FeedItem } from "@/types/jobs.types";
 import ArrowLink from "./ArrowLink";
 import { REDUCED_MOTION } from "./motion";
 
-/** The gap between cards, in px (the loop moves by half the track plus half a gap). */
-const GAP = 16;
-
-const scroll = keyframes`
-  to { transform: translateX(calc(-50% - ${GAP / 2}px)); }
-`;
+/** Seconds one trip of the job marquee takes. */
+const LOOP_SECONDS = 70;
 
 /** One job; `copy` is the loop's second, hidden copy, whose titles are not headings. */
 function StripCard({ item, copy }: { item: FeedItem; copy: boolean }) {
@@ -118,44 +113,9 @@ export default function JobsStrip({ jobs, items }: JobsStripProps) {
         </Box>
       </PublicContainer>
       {items.length > 0 && (
-        <Box
-          id={marqueeId}
-          role="region"
-          aria-label="Newest jobs"
-          data-testid="jobs-marquee"
-          data-paused={paused}
-          sx={(theme) => {
-            const opaque = theme.palette.common.black;
-            const mask = `linear-gradient(to right, transparent, ${opaque} 6%, ${opaque} 94%, transparent)`;
-            return {
-              mt: 4.5,
-              overflow: "hidden",
-              maskImage: mask,
-              WebkitMaskImage: mask,
-              "&:hover .track, &:focus-within .track, &[data-paused=true] .track": { animationPlayState: "paused" },
-              [REDUCED_MOTION]: { overflowX: "auto", "& .track": { animation: "none" }, "& .copy": { display: "none" } },
-            };
-          }}
-        >
-          <Box
-            className="track"
-            sx={{ display: "flex", gap: `${GAP}px`, width: "max-content", py: "6px", animation: `${scroll} 70s linear infinite` }}
-          >
-            {[false, true].map((copy) => (
-              <Box
-                key={String(copy)}
-                className={copy ? "copy" : undefined}
-                aria-hidden={copy || undefined}
-                inert={copy || undefined}
-                sx={{ display: "flex", gap: `${GAP}px` }}
-              >
-                {items.map((item) => (
-                  <StripCard key={item.postingId} item={item} copy={copy} />
-                ))}
-              </Box>
-            ))}
-          </Box>
-        </Box>
+        <Marquee id={marqueeId} label="Newest jobs" testId="jobs-marquee" paused={paused} duration={LOOP_SECONDS}>
+          {(copy) => items.map((item) => <StripCard key={item.postingId} item={item} copy={copy} />)}
+        </Marquee>
       )}
     </PublicSection>
   );

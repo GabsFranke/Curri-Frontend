@@ -28,6 +28,8 @@ export interface FeaturePageProps {
   visual: ReactNode;
   /** Blog posts on the page's subject; the section is left out when there are none. */
   relatedPosts: RelatedPost[];
+  /** A band right after the hero (the templates gallery), drawn on the alternate ground: it takes the first alternation, and the bands after it keep alternating. */
+  afterHero?: ReactNode;
 }
 
 export const START_FREE_LABEL = `Start free with $${SIGNUP_CREDIT} credit`;
@@ -204,10 +206,12 @@ function ExampleVisual({ example }: { example: FeatureExample }) {
  * concrete example, related blog posts, the FAQ (with its structured data)
  * and the closing call to action.
  */
-export default function FeaturePage({ content, visual, relatedPosts }: FeaturePageProps) {
+export default function FeaturePage({ content, visual, relatedPosts, afterHero }: FeaturePageProps) {
   // Bands after the hero alternate grounds, whichever optional ones are shown.
   let band = 0;
   const nextAlt = () => band++ % 2 === 0;
+  // The slot's band draws itself on the alternate ground, so it takes the first turn.
+  if (afterHero) nextAlt();
 
   return (
     <>
@@ -267,6 +271,8 @@ export default function FeaturePage({ content, visual, relatedPosts }: FeaturePa
           <Box sx={(theme) => ({ minWidth: 0, "& > *": { minHeight: 300, boxShadow: theme.tokens.shadow.lg } })}>{visual}</Box>
         </Box>
       </PublicSection>
+
+      {afterHero}
 
       {content.cards && (
         <PublicSection labelledBy={ids.cards} alt={nextAlt()}>

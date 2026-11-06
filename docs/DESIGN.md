@@ -56,7 +56,8 @@ Use Typography variants (`h3` for a page title, `h6` for a panel title, `body2` 
 |-----------|-----------|
 | `PageHeader` | The title row of every page: title, one sentence, the page's actions |
 | `Toolbar` | Search plus one group of filter chips (single choice, `aria-pressed`) above a collection; the search's `onClear` adds a Clear search button while it has text |
-| `EntityCard` | A CV, template or other entity in a grid: thumbnail, title, meta, tags, actions, menu, optional selection, and an optional `href` that makes the thumbnail and title links (a new tab works) |
+| `ViewMenu`, `ViewSection`, `ToggleChip` | The View button at the end of a collection's `Toolbar` and its popover: `ViewSection`s of `ToggleChip`s (sort, its order, group by, filters) and switches. The button carries a count badge while `activeCount` filters are on, and the popover ends in Clear filters (`onClear`). The CVs page and the Templates page both use it; active filters show below the toolbar as `FilterPill`s |
+| `EntityCard` | A CV, template or other entity in a grid: thumbnail, title, meta, tags, actions, menu, optional selection, and an optional `href` that makes the thumbnail and title links (a new tab works). `thumbnailSize` is `small` (210px preview area, the default) or `medium` (322px, for the Templates page, where the page is the point) |
 | `EntityMenu` | The menu on every entity: its actions, then Delete with an inline confirm |
 | `AddToChatButton` | The Add to chat icon button; takes a `ChatContextInput` (cv, job, template, profile) |
 | `Inspector`, `InspectorGroup` | The side panel of a workspace: tabs, a scrolling body, collapsible groups with a count; pass `open` and `onToggle` to open groups from outside (a search opening the groups it matches) |
@@ -77,6 +78,18 @@ Use Typography variants (`h3` for a page title, `h6` for a panel title, `body2` 
 | `EdgeToggle` | The slim tab (18px by 44px) on the right edge of an open side panel, flush against its border with only its outer corners rounded, and a chevron pointing left: it closes the panel and exists only while the panel is open. `SidePanel` renders it, so a new side panel gets it from there |
 | `CompanyTile` | A company's first letter on a small square tile (22px, `size` for others), the only company mark; decorative, the name is always written beside it |
 
+### Template gallery
+
+The Templates page, the template pickers and Browse all share the pieces in `components/dashboard/templates/gallery/`. `/dev/ui` shows the medium card, `TemplateSheet` and `TemplateSkeletons`; the rest read the templates API and show on the Templates page.
+
+| Component | Use it for |
+|-----------|-----------|
+| `TemplateSheet` | One template page on paper (`theme.tokens.paper.bg`, A4 ratio): blank without an image, never a spinner, a short fade only when the image was not already loaded. `TemplateThumbnail` follows the same rule |
+| `TemplateSkeletons` | Cards sized like the medium `EntityCard` while a page of templates loads |
+| `TemplateGallery` (`useTemplateGallery`) | The toolbar and content of the Templates page and Browse all: a row per group (Your templates, each group, All templates), or a paged grid (24, Show more) for a group chip, See all, a search or Group by None. A grid has a heading row: a back button (All groups), the label and the count. The View menu holds Sort by (Date added, Name, each both ways), Group by (Groups, None) and the filters (Has a photo spot, Styles in use with counts); sort, grouping and collapsed groups are kept in the browser (`templateGalleryStore`). A group chip and See all push the address (Back works), typing a search replaces it. A changed view mounts out of sight and loads while the previous one stays on screen (`ViewSwitch`; a skeleton shows only on the first load), then fades in and rises; another group starts at the top, and coming back to the rows returns to the place they were left at; cards lift 2px on hover. A plain click on a card previews it; a ctrl or middle click opens the workspace |
+| `TemplatePreview` | A template large on a sample CV: its first two pages (the card image before they exist) in a dialog with a floating bar (Previous, `n of N`, Next, title, actions, Close). It walks the whole list it was opened from and fetches the page holding the index on demand. Arrow keys step |
+| `BrowseTemplatesDialog` | Browse all from a picker (the Design tab, New CV, New template): the gallery in the app's dialog; the preview's action is Choose this template |
+
 ### Public site
 
 The public pages (home, features, pricing, blog) are built from `components/public/`, also shown in `/dev/ui`.
@@ -92,6 +105,7 @@ The public pages (home, features, pricing, blog) are built from `components/publ
 | `FaqList` | Questions that open to their answers; pages pass the same items to `FAQStructuredData` |
 | `CtaBand` | A page's closing band: a title and one primary button |
 | `Logo`, `LogoMark` | The mark and the name linking home; the mark alone |
+| `Marquee` | An endless row of cards under an edge mask (the job band, the templates band): `children(copy)` draws the items, called twice, the second copy hidden and `inert`; `duration` in seconds per loop, `paused` for the page's Pause button. It also pauses on hover and focus, and with reduced motion it scrolls by hand and shows each item once |
 | `Segmented` | A single choice as a row of segments (a radiogroup; arrow keys move the choice): the pricing model, top-up amounts |
 | `CostEstimate` | What a first month costs, on home and /pricing: model, CVs and import controls, a mono total, a credit meter and the lines. Pass `model` when the page has its own model control |
 

@@ -9,6 +9,7 @@ import { ApiError } from "@/lib/api/client";
 import { useChatContextStore, templateChatItem } from "@/store/chatContextStore";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
 import { useUiStore } from "@/store/uiStore";
+import { rememberTemplateImages } from "@/lib/templateImageMemo";
 import type { StyleVariables, Template } from "@/types/style.types";
 
 const USER_ID = "auth0|me";
@@ -647,6 +648,31 @@ describe("TemplateWorkspace: the user's own template", () => {
     expect(screen.getByRole("heading", { name: "Template not found" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Back to templates" }));
     expect(mockPush).toHaveBeenCalledWith("/dashboard/cv-templates");
+  });
+
+  it("mounts the workspace at once while the template loads: the tabs, a quiet toolbar, the page behind its sheet, no grey block", () => {
+    mockTemplates = {};
+    rememberTemplateImages([{ id: MINE.id, thumbnailUrl: "https://img/card.webp", previewPageUrls: ["https://img/page-1.webp"] }]);
+    const { container } = renderWorkspace(MINE);
+
+    expect(screen.getByRole("tab", { name: "Design" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Info" })).toBeInTheDocument();
+    expect(container.querySelector(".MuiSkeleton-root")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Template not found" })).toBeNull();
+    // The controls that need the template wait; history and zoom are there
+    expect(screen.queryByRole("button", { name: /^More for/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
+    expect(screen.queryByRole("switch")).toBeNull();
+    // The page mounts now, with the best image the browser has for the sheet
+    expect(previewProps).toMatchObject({ content: null, isLoading: true, placeholderSrc: "https://img/page-1.webp" });
+  });
+
+  it("falls back to the card image when the page image is not known", () => {
+    mockTemplates = {};
+    rememberTemplateImages([{ id: MINE.id, thumbnailUrl: "https://img/card.webp", previewPageUrls: [] }]);
+    renderWorkspace(MINE);
+
+    expect(previewProps?.placeholderSrc).toBe("https://img/card.webp");
   });
 
   it("waits for the user before deciding whose template it is", () => {

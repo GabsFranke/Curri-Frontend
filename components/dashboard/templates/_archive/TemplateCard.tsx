@@ -13,8 +13,8 @@ import EntityMenu, { type EntityMenuAction } from "@/components/ui/EntityMenu";
 import { GALLERY_THUMBNAIL_WIDTH } from "@/components/dashboard/cv-gallery/CVGalleryGroup";
 import { templateChatItem } from "@/store/chatContextStore";
 import type { Template } from "@/types/style.types";
-import TemplateThumbnail from "./TemplateThumbnail";
-import { templatePath } from "./templateUtils";
+import TemplateThumbnail from "@/components/dashboard/templates/TemplateThumbnail";
+import { templatePath } from "@/components/dashboard/templates/templateUtils";
 
 interface TemplateCardProps {
   template: Template;

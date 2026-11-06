@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import type { Theme } from "@mui/material/styles";
+import TemplateSheet from "@/components/dashboard/templates/gallery/TemplateSheet";
+import type { PublicTemplate } from "./types";
 
 /*
  * The professional templates page's hero visual: one CV in three templates.
@@ -183,5 +185,62 @@ export function TemplatesVisual() {
         <Tag>Margins: 18mm</Tag>
       </Box>
     </Frame>
+  );
+}
+
+/**
+ * The templates hero with real templates in place of the drawn ones: the same
+ * frame, three card images, the middle one chosen. Shows the first three of
+ * `templates`; `TemplatesVisual` is for when there are fewer.
+ */
+export function RealTemplatesVisual({ templates }: { templates: PublicTemplate[] }) {
+  const shown = templates.slice(0, 3);
+  const names = shown.map((template) => template.name);
+  return (
+    <Box
+      role="img"
+      aria-label={`The same CV in three templates: ${names.slice(0, -1).join(", ")} and ${names.at(-1)}`}
+      sx={(theme) => ({
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "center",
+        p: 3,
+        bgcolor: "background.paper",
+        border: `1px solid ${theme.palette.divider}`,
+        borderRadius: `${theme.tokens.radius.lg}px`,
+        overflow: "hidden",
+      })}
+    >
+      <Box sx={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 1.5, alignItems: "end" }}>
+        {shown.map((template, index) => {
+          const chosen = index === 1;
+          return (
+            <Box key={template.id} sx={{ display: "flex", flexDirection: "column", gap: 1, minWidth: 0 }}>
+              <Box
+                sx={(theme) => ({
+                  borderRadius: `${theme.tokens.radius.sm}px`,
+                  outline: chosen ? `2px solid ${theme.palette.primary.main}` : "none",
+                  outlineOffset: 3,
+                  transform: chosen ? "translateY(-8px)" : "none",
+                })}
+              >
+                <TemplateSheet src={template.card} sx={(theme) => ({ borderRadius: `${theme.tokens.radius.sm}px` })} />
+              </Box>
+              <Typography
+                variant="caption"
+                align="center"
+                sx={(theme) => ({
+                  fontFamily: theme.tokens.font.mono,
+                  lineHeight: 1.3,
+                  color: chosen ? "primary.text" : "text.secondary",
+                })}
+              >
+                {template.name}
+              </Typography>
+            </Box>
+          );
+        })}
+      </Box>
+    </Box>
   );
 }

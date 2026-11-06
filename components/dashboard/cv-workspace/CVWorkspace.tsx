@@ -844,8 +844,17 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   // After a run that wrote the CV: Apply and track in the toolbar, until it is used or the CV is left.
   const readyForApplying = readyToSend && !writing && !!(postingId || cv?.company_name);
 
+  // The workspace mounts at once, so the page's sheet is in its place while the CV loads; only a CV that
+  // failed to load or does not exist replaces it.
+  if (!isLoading && (error || !cvData)) {
+    return (
+      <CvSwrWrapper isLoading={false} error={error} cvData={cvData || null} onRetry={() => mutateCvData()}>
+        {null}
+      </CvSwrWrapper>
+    );
+  }
+
   return (
-    <CvSwrWrapper isLoading={isLoading} error={error} cvData={cvData || null} onRetry={() => mutateCvData()}>
       <CVPreviewProvider config={storeConfig}>
         <WorkspaceLayout
           inspectorOpen={inspectorOpen}
@@ -915,7 +924,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
                 styles={styles}
                 styleRevision={styleRevision}
                 previewType="cv"
-                isLoading={isLoading}
+                isLoading={isLoading || !content}
                 error={error}
                 cvData={cvData ?? undefined}
                 onElementClick={handleElementClick}
@@ -952,7 +961,6 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
           </Box>
         </WorkspaceLayout>
       </CVPreviewProvider>
-    </CvSwrWrapper>
   );
 };
 

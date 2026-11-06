@@ -10,6 +10,7 @@ type FrameProps = {
   onElementClick?: (payload: never) => void;
   onIframeLoad: () => void;
   onIframeReady: () => void;
+  placeholder?: React.ReactElement<{ src?: string | null; zoom?: number | null }>;
 };
 
 let frameProps: FrameProps;
@@ -294,11 +295,41 @@ describe("CVPreviewContainer", () => {
     });
   });
 
+  describe("before the CV is there", () => {
+    it("mounts the frame at once behind a blank sheet, with no Skeleton, and keeps it when the CV arrives", async () => {
+      mockComposed = null;
+      mockComposing = true;
+      const { rerender } = render(tree({ content: null, isLoading: true }));
+      await flush();
+
+      expect(document.querySelector(".MuiSkeleton-root")).toBeNull();
+      expect(screen.queryByText("No CV Selected")).toBeNull();
+      expect(frameProps.renderedHtml).toBe("");
+      // Blank paper: a CV's thumbnail is too small to stretch to a page
+      expect(frameProps.placeholder?.props.src).toBeUndefined();
+      const mounts = mockFrameMounts;
+
+      mockComposed = { html: "<p>{{name}}</p>", css: "" };
+      mockComposing = false;
+      rerender(tree());
+      await flush();
+
+      // The frame that booted behind the sheet is the one that shows the page
+      expect(mockFrameMounts).toBe(mounts);
+      expect(frameProps.renderedHtml).not.toBe("");
+    });
+
+    it("still says no CV is selected once loading is over and there is none", () => {
+      render(tree({ content: null }));
+      expect(screen.getByText("No CV Selected")).toBeInTheDocument();
+    });
+  });
+
   describe("a template switch", () => {
     const withTemplate = (id: string) => cv({ template: { id } });
     const skeleton = () => document.querySelector(".MuiSkeleton-root");
 
-    it("shows the Skeleton, not the old page under the new template, until the new one renders", async () => {
+    it("gives the frame no page, not the old one under the new template, and no Skeleton, until the new one renders", async () => {
       const { rerender } = render(tree());
       await flush();
       expect(frameProps.renderedHtml).toBe("<p>summary,skills</p>");
@@ -308,12 +339,11 @@ describe("CVPreviewContainer", () => {
       mockComposed = null;
       mockComposing = true;
       mockRender.mockClear();
-      frameProps = { renderedHtml: "not rendered" } as FrameProps;
       rerender(tree({ content: withTemplate("tpl-2") }));
       await flush(1000);
 
-      expect(skeleton()).not.toBeNull();
-      expect(frameProps.renderedHtml).toBe("not rendered");
+      expect(skeleton()).toBeNull();
+      expect(frameProps.renderedHtml).toBe("");
       expect(mockRender).not.toHaveBeenCalled();
 
       mockComposed = { html: "<p>{{other}}</p>", css: "" };

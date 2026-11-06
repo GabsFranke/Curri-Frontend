@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import FeaturePage from "@/components/features/FeaturePage";
-import { TemplatesVisual } from "@/components/features/visuals";
+import TemplatesStrip from "@/components/features/TemplatesStrip";
+import { RealTemplatesVisual, TemplatesVisual } from "@/components/features/visuals";
 import { professionalTemplatesContent } from "../featureContent";
 import { loadRelatedPosts } from "../loadRelatedPosts";
+import { loadTemplateGallery } from "../loadTemplateGallery";
 import { FeatureStructuredData } from "@/components/common/FeatureStructuredData";
 
 export const metadata: Metadata = {
@@ -39,11 +41,14 @@ export const metadata: Metadata = {
   },
 };
 
-/** Related posts are read from the blog, kept by the Next server as long as its answers. */
+/** Related posts and the template gallery are read from the backend, kept by the Next server as long as its answers. */
 export const revalidate = 300;
 
 export default async function ProfessionalTemplatesPage() {
-  const relatedPosts = await loadRelatedPosts(professionalTemplatesContent.blogKeywords);
+  const [relatedPosts, gallery] = await Promise.all([
+    loadRelatedPosts(professionalTemplatesContent.blogKeywords),
+    loadTemplateGallery(),
+  ]);
   return (
     <>
       <FeatureStructuredData
@@ -59,7 +64,12 @@ export default async function ProfessionalTemplatesPage() {
           "20+ professional fonts",
         ]}
       />
-      <FeaturePage content={professionalTemplatesContent} visual={<TemplatesVisual />} relatedPosts={relatedPosts} />
+      <FeaturePage
+        content={professionalTemplatesContent}
+        visual={gallery && gallery.data.length >= 3 ? <RealTemplatesVisual templates={gallery.data} /> : <TemplatesVisual />}
+        relatedPosts={relatedPosts}
+        afterHero={gallery && <TemplatesStrip templates={gallery} />}
+      />
     </>
   );
 }
