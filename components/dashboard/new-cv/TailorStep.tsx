@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useId, useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSWRConfig } from "swr";
 import {
@@ -97,7 +97,12 @@ export default function TailorStep({ item, initialTemplateId = null }: TailorSte
     isLoading: templatesLoading,
     error: templatesError,
     mutate: refreshTemplates,
+    chosenFailed,
   } = useTemplateChoices(templateChoice, PICKER_TEMPLATES);
+  // A `?templateId=` that cannot be read leaves the default template chosen.
+  useEffect(() => {
+    if (chosenFailed) setTemplateChoice(null);
+  }, [chosenFailed]);
   const [cvChoice, setCvChoice] = useState<string | null>(null);
   const [cvName, setCvName] = useState("");
   const [instructions, setInstructions] = useState("");

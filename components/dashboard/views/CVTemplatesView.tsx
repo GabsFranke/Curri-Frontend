@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import NextLink from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Box, Button } from "@mui/material";
@@ -30,14 +30,50 @@ const CVTemplatesView: React.FC = () => {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const search = searchParams.toString();
-  const gallery = useTemplateGallery({
-    initial: { group: searchParams.get(GROUP_PARAM) ?? undefined, q: searchParams.get(SEARCH_PARAM) ?? undefined },
-    onStateChange: ({ group, q }) =>
-      router.replace(
-        withParams(pathname, search, { [GROUP_PARAM]: group === "all" ? null : group, [SEARCH_PARAM]: q === "" ? null : q }),
-        { scroll: false }
-      ),
-  });
+  const group = searchParams.get(GROUP_PARAM) ?? "all";
+  const q = searchParams.get(SEARCH_PARAM) ?? "";
+  // What the gallery wrote to the address and the address has not shown yet. An
+  // address that shows something else changed from outside (the nav's Templates
+  // link on `?group=ats`), and the gallery starts over from it.
+  const written = useRef<string[]>([]);
+  const shown = useRef(`${group}|${q}`);
+  const [restarts, setRestarts] = useState(0);
+  useEffect(() => {
+    const now = `${group}|${q}`;
+    if (now === shown.current) return;
+    shown.current = now;
+    const at = written.current.indexOf(now);
+    if (at >= 0) {
+      written.current = written.current.slice(at + 1);
+    } else {
+      written.current = [];
+      setRestarts((count) => count + 1);
+    }
+  }, [group, q]);
+
+  return (
+    <TemplatesPage
+      key={restarts}
+      initial={{ group: group === "all" ? undefined : group, q: q || undefined }}
+      onStateChange={(state) => {
+        written.current.push(`${state.group}|${state.q}`);
+        router.replace(
+          withParams(pathname, search, { [GROUP_PARAM]: state.group === "all" ? null : state.group, [SEARCH_PARAM]: state.q === "" ? null : state.q }),
+          { scroll: false }
+        );
+      }}
+    />
+  );
+};
+
+function TemplatesPage({
+  initial,
+  onStateChange,
+}: {
+  initial: { group?: string; q?: string };
+  onStateChange: (state: { group: string; q: string }) => void;
+}) {
+  const gallery = useTemplateGallery({ initial, onStateChange });
 
   return (
     <Box sx={{ height: "100%", overflow: "auto", bgcolor: "background.default" }}>
@@ -67,6 +103,6 @@ const CVTemplatesView: React.FC = () => {
       </CollectionLayout>
     </Box>
   );
-};
+}
 
 export default CVTemplatesView;

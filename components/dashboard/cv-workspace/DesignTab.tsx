@@ -588,16 +588,23 @@ export default function DesignTab(props: DesignTabProps) {
   // ---- The CV's template ----
 
   // The list carries no styles, so the CV gets the whole template, fetched by its id.
+  // `latestSwitch` is the choice still loading, or null: clicking the checked tile cancels a choice on its way.
   const switchTemplate = async (templateId: string) => {
-    if (templateId === cv?.template_id) return;
+    if (templateId === cv?.template_id) {
+      latestSwitch.current = null;
+      return;
+    }
     latestSwitch.current = templateId;
     try {
       const template = (await swrFetcher(templateKey(templateId))) as Template;
       void mutate(templateKey(templateId), template, { revalidate: false });
       // A later choice made while this one loaded wins.
       if (latestSwitch.current !== templateId) return;
+      latestSwitch.current = null;
       cvProps?.onChange({ template_id: template.id, template, style_overrides: {} });
     } catch {
+      if (latestSwitch.current !== templateId) return;
+      latestSwitch.current = null;
       showSnackbar("Could not load that template. Try again.", "error");
     }
   };
@@ -634,7 +641,9 @@ export default function DesignTab(props: DesignTabProps) {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
     if (!step) return;
     event.preventDefault();
-    const next = (Math.max(checkedTemplate, 0) + step + templates.length) % templates.length;
+    // From the tile chosen last, even while its template is still loading.
+    const from = templates.findIndex((item) => item.id === (latestSwitch.current ?? cv?.template_id));
+    const next = (Math.max(from, 0) + step + templates.length) % templates.length;
     void switchTemplate(templates[next].id);
     event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
   };

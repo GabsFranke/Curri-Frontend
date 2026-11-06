@@ -1799,7 +1799,8 @@ function scrollToPage(pageNumber) {
   if (!pageNumber || pageNumber < 1 || !pageElement) return;
   const geometry = pageGeometry(pageElement);
   const sheetTop = pageElement.getBoundingClientRect().top + window.scrollY + (pageNumber - 1) * (geometry.sheet + geometry.gap);
-  window.scrollTo({ top: Math.max(0, sheetTop - geometry.gap), behavior: "smooth" });
+  // The first page goes to the very top, where the sheet already is on opening: the label above it stays in view and the opening does not scroll.
+  window.scrollTo({ top: pageNumber === 1 ? 0 : Math.max(0, sheetTop - geometry.gap), behavior: "smooth" });
 }
 
 // Initialize when DOM is ready

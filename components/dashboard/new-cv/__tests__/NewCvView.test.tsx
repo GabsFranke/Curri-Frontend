@@ -54,6 +54,10 @@ const mockRefreshTemplates = jest.fn();
 jest.mock("@/hooks/useTemplates", () => ({
   useTemplates: () => ({ templates: mockTemplates, isLoading: false, error: undefined, mutate: mockRefreshTemplates }),
 }));
+/** A template read by its id: "tpl-gone" cannot be read (an old link, or another user's private one). */
+jest.mock("@/hooks/useTemplateData", () => ({
+  useTemplateData: (id: string | null) => ({ template: null, error: id === "tpl-gone" ? new Error("not found") : undefined, isLoading: false, mutate: jest.fn() }),
+}));
 jest.mock("@/hooks/useActiveModel", () => ({
   useActiveModel: () => ({ modelId: "model-q", provider: "anthropic" }),
 }));
@@ -743,6 +747,17 @@ describe("NewCvView: tailor", () => {
     fireEvent.click(tailorButton());
 
     await waitFor(() => expect(mockTailorPosting).toHaveBeenCalledWith(POSTING, { templateId: "tpl-2" }));
+  });
+
+  it("falls back to the first template when ?templateId= names one that cannot be read", async () => {
+    mockTailorPosting.mockResolvedValue(tailored);
+    mockGetPosting.mockResolvedValue(makeItem({ match: MATCH }));
+    renderPage(POSTING, { templateId: "tpl-gone" });
+    await screen.findByRole("button", { name: "Tailor CV" });
+
+    fireEvent.click(tailorButton());
+
+    await waitFor(() => expect(mockTailorPosting).toHaveBeenCalledWith(POSTING, { templateId: "tpl-1" }));
   });
 
   it("runs the existing generation for the job and opens the new CV's workspace with the chat", async () => {

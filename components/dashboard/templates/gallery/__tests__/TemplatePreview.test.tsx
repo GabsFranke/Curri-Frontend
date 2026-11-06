@@ -135,6 +135,21 @@ describe("TemplatePreview", () => {
     expect(screen.getByText("7 of 30")).toBeInTheDocument();
   });
 
+  it("keeps the clicked template while the list under it has changed, and acts on nothing while a stepped-to template is not loaded", () => {
+    mockOverrides = { 5: { name: "Another" } };
+    const { rerender } = renderPreview({ index: 5, opened: item(5) });
+    // The page at the index now holds another template (a delete shifted the list): the clicked one stays.
+    expect(screen.getByRole("heading", { name: "Template 5" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Use Template 5" })).toBeInTheDocument();
+
+    mockLoadedPages = [1];
+    rerender(30 - 1);
+    // Index 29 is on page 2, not loaded: the count moved, the actions are gone and the bar says so.
+    expect(screen.getByText("30 of 30")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Use / })).not.toBeInTheDocument();
+    expect(screen.getByText("Loading the template...")).toBeInTheDocument();
+  });
+
   it("asks for nothing while it is closed", () => {
     renderPreview({ index: 0, list: null });
 

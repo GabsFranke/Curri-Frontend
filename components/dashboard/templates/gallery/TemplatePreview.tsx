@@ -47,15 +47,20 @@ export interface TemplatePreviewProps {
   onClose: () => void;
 }
 
-/** The template at `index` of the list, from the page that holds it (fetched on demand); null while it loads. */
-function useListedTemplate(list: PreviewList | null, index: number, items?: TemplateListItem[]): TemplateListItem | null {
+/** The template at `index` of the list, from the page that holds it (fetched on demand); null while it loads or when its page failed. */
+function useListedTemplate(
+  list: PreviewList | null,
+  index: number,
+  items?: TemplateListItem[]
+): { template: TemplateListItem | null; failed: boolean } {
   const inList = list !== null && index >= 0 && index < list.total;
-  const { templates } = useTemplates(
+  const { templates, error } = useTemplates(
     { group: list?.group, q: list?.q, page: Math.floor(Math.max(index, 0) / PREVIEW_PAGE_SIZE) + 1, limit: PREVIEW_PAGE_SIZE },
     inList && !items
   );
-  if (items) return inList ? (items[index] ?? null) : null;
-  return inList ? (templates[index % PREVIEW_PAGE_SIZE] ?? null) : null;
+  if (items) return { template: inList ? (items[index] ?? null) : null, failed: false };
+  const template = inList ? (templates[index % PREVIEW_PAGE_SIZE] ?? null) : null;
+  return { template, failed: Boolean(error) && !template };
 }
 
 /** The images of a template's sheets: its first pages, or its card image before the pages exist. */
@@ -94,14 +99,18 @@ export default function TemplatePreview({ list, items, index, opened, onIndexCha
   const id = useId();
   const titleId = `${id}-title`;
   const descriptionId = `${id}-description`;
-  const loaded = useListedTemplate(list, index, items);
-  const previousItem = useListedTemplate(list, index - 1, items);
-  const nextItem = useListedTemplate(list, index + 1, items);
+  const { template: loaded, failed } = useListedTemplate(list, index, items);
+  const previousItem = useListedTemplate(list, index - 1, items).template;
+  const nextItem = useListedTemplate(list, index + 1, items).template;
   // Stays while the dialog fades out, and while a page not loaded yet is on its way.
   const shown = useRef<{ template: TemplateListItem; total: number } | null>(null);
-  const template = loaded ?? opened;
+  // The clicked template is what the first view shows, even when the list has since changed under it
+  // (a duplicate, a delete); once the preview steps, the template at the index is.
+  const template = opened ?? loaded;
   if (template && list) shown.current = { template, total: list.total };
   const current = shown.current?.template ?? null;
+  // The index moved to a template that is not loaded: the pages and name are the last one's, and nothing acts on it.
+  const pending = list !== null && !template;
   const total = list?.total ?? shown.current?.total ?? 0;
 
   const previous = index > 0 ? index - 1 : null;
@@ -189,6 +198,7 @@ export default function TemplatePreview({ list, items, index, opened, onIndexCha
                   alt={`${current.name}, page ${pageIndex + 1}, on a sample CV`}
                   sx={{
                     flex: "none",
+                    opacity: pending ? 0.4 : 1,
                     width: { xs: "100%", sm: `min((100cqw - ${gap}) / 2, 100cqh * 210 / 297)` },
                     boxShadow: theme.tokens.shadow.md,
                   }}
@@ -287,11 +297,11 @@ export default function TemplatePreview({ list, items, index, opened, onIndexCha
                   component="span"
                   sx={{ color: "text.secondary", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
                 >
-                  {templateTags(current).join(" · ")}
+                  {pending ? (failed ? "Could not load this template. Try another." : "Loading the template...") : templateTags(current).join(" · ")}
                 </Typography>
               </Box>
               <Box sx={{ display: "flex", alignItems: "center", gap: 1, order: { xs: 3, sm: 0 }, ml: { xs: "auto", sm: 0 }, flexShrink: 0 }}>
-                {actions(current)}
+                {pending ? null : actions(current)}
               </Box>
               <Divider orientation="vertical" flexItem sx={{ my: 0.5, display: { xs: "none", sm: "block" } }} />
               <IconButton size="small" onClick={onClose} aria-label="Close" sx={{ color: "text.secondary", order: { xs: 1, sm: 0 } }}>
@@ -301,7 +311,7 @@ export default function TemplatePreview({ list, items, index, opened, onIndexCha
             <Box className="preview-details">
               <Box sx={{ minHeight: 0, overflow: "hidden" }}>
                 <Typography id={descriptionId} variant="body2" sx={{ color: "text.secondary", pt: 0.75, pl: 1, pr: 0.75, pb: 0.25 }}>
-                  {current.description}
+                  {pending ? null : current.description}
                 </Typography>
               </Box>
             </Box>

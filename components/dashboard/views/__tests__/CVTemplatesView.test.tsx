@@ -35,6 +35,7 @@ type Page = { templates: TemplateListItem[]; total: number };
 let mockLists: Record<string, Page>;
 let mockListsError = false;
 const mockCalls: { group?: string; q?: string; page?: number; limit?: number }[] = [];
+let mockSearch = "";
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
 const mockRevalidate = jest.fn();
@@ -45,7 +46,7 @@ const mockDelete = jest.fn();
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush, replace: mockReplace }),
   usePathname: () => "/dashboard/cv-templates",
-  useSearchParams: () => new URLSearchParams(""),
+  useSearchParams: () => new URLSearchParams(mockSearch),
 }));
 jest.mock("@/hooks/useTemplates", () => ({
   useTemplates: (options: { group?: string; q?: string; page?: number; limit?: number }, enabled = true) => {
@@ -87,6 +88,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockCalls.length = 0;
   mockListsError = false;
+  mockSearch = "";
   mockLists = {
     "yours||1": { templates: [MINE], total: 1 },
     "everything||1": { templates: [CLASSIC, ATS], total: 7 },
@@ -102,6 +104,24 @@ beforeEach(() => {
 });
 
 describe("CVTemplatesView", () => {
+  it("goes back to the rows when the address loses its group (the nav's Templates link on ?group=ats)", () => {
+    mockSearch = "group=ats";
+    const view = () => (
+      <ThemeProvider theme={createAppTheme()}>
+        <CVTemplatesView />
+      </ThemeProvider>
+    );
+    const { rerender } = render(view());
+    expect(screen.getByRole("button", { name: "ATS-friendly" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("region", { name: "All templates" })).not.toBeInTheDocument();
+
+    mockSearch = "";
+    rerender(view());
+
+    expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("region", { name: "All templates" })).toBeInTheDocument();
+  });
+
   it("links to the New template page from the header", () => {
     renderGallery();
 

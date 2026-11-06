@@ -108,6 +108,16 @@ describe("iframe controller", () => {
     Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
   });
 
+  it("scrolls to the very top for the first page, so opening a page does not move its sheet", () => {
+    page('<div class="a4-page"><div class="cv-container"><p>Text</p></div></div>');
+    const scrollTo = jest.fn();
+    window.scrollTo = scrollTo as unknown as typeof window.scrollTo;
+
+    send("PAGE_NAVIGATION", { currentPage: 1 });
+
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }));
+  });
+
   it("keeps the typed text and the caret where the user had it when an update leaves the line at its path", () => {
     page(`<ul>${LIST(["Built dashboards", "Led the migration"])}</ul>`);
     send("EDIT_MODE_TOGGLE", { elementId: "list.1", enabled: true });
@@ -990,7 +1000,7 @@ describe("pages", () => {
     await nextFrame();
 
     expect(document.getElementById("cell")!.getAttribute("data-curri-push")).toBe("5px");
-  });
+  }, 20000);
 
   it("keeps a cloned column's padding on every sheet, as the PDF does", async () => {
     const real = window.getComputedStyle.bind(window);

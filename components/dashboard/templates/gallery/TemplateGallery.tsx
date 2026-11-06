@@ -165,7 +165,7 @@ function TemplateGroup({
           </ButtonBase>
         </Typography>
         <Box aria-hidden sx={{ flex: 1, height: "1px", bgcolor: "divider" }} />
-        {!collapsed && count > columns && (
+        {!collapsed && count > Math.min(columns, ROW_CARDS) && (
           <Button size="small" color="inherit" onClick={onSeeAll} sx={{ flexShrink: 0 }}>
             See all {count}
           </Button>

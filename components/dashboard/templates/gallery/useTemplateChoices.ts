@@ -19,10 +19,12 @@ export function useTemplateChoices(chosenId: string | null | undefined, count: n
   if (enabled && chosenId && chosenId !== pinnedId && !isLoading && !templates.some((template) => template.id === chosenId)) {
     setPinnedId(chosenId);
   }
-  const { template: fetched } = useTemplateData(pinnedId);
+  const { template: fetched, error: pinnedError } = useTemplateData(pinnedId);
   const pinned: TemplateChoice | undefined = fetched && fetched.id === pinnedId ? fetched : undefined;
   const choices: TemplateChoice[] = pinned
     ? [pinned, ...templates.filter((template) => template.id !== pinned.id)].slice(0, count)
     : templates;
-  return { choices, isLoading, error, mutate };
+  // The chosen template cannot be read (an old link, or another user's private one): the caller drops the choice.
+  const chosenFailed = Boolean(pinnedError) && !fetched && pinnedId !== null && pinnedId === chosenId;
+  return { choices, isLoading, error, mutate, chosenFailed };
 }
