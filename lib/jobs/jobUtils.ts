@@ -715,10 +715,10 @@ export function formatEstimatedCost(cents: number): string {
 }
 
 // ==================== API ERRORS ====================
-// `AllExceptionsFilter` nests object errors under `message`, so the axios
-// interceptor's `ApiError.message` reads "[object Object]" for 402 and jobs
-// domain errors. These helpers read `ApiError.errorData` instead (duck typed,
-// so this module does not import the axios client).
+// `AllExceptionsFilter` nests object errors under `message` (`{ message: { message, code } }`).
+// The axios interceptor reads the text out of that, so `ApiError.message` is the
+// readable text, but the `code` and the other fields live only in `ApiError.errorData`.
+// These helpers read `errorData` (duck typed, so this module does not import the axios client).
 
 type UnknownRecord = Record<string, unknown>;
 

@@ -166,7 +166,7 @@ const ChatMessages: React.FC<ChatMessagesProps> = ({
         <ErrorMessage
           message={{ id: "stream-notice", role: "ERROR", content: notice, timestamp: "", agent_type: null, metadata: null }}
           tone={streamState === "error" ? "error" : "warning"}
-          title={streamState === "error" ? "Error" : "Connection lost"}
+          title={streamState === "error" ? "Error" : streamState === "interrupted" ? "Server restarted" : "Connection lost"}
         />
       )}
     </Box>

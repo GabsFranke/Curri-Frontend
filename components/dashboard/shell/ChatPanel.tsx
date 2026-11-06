@@ -11,6 +11,7 @@ import ChatPanelHeader from "@/components/dashboard/chat/components/ChatPanelHea
 import { startNewChat } from "@/components/dashboard/chat/newChat";
 import { usePrefersReducedMotion } from "@/components/landing/motion";
 import { useSWRConfig } from "swr";
+import { useChatContextStore } from "@/store/chatContextStore";
 import type { SessionData } from "@/hooks/useSession";
 import { CHAT_TOGGLE_ID } from "./DashboardTopBar";
 
@@ -73,6 +74,8 @@ export default function ChatPanel({ open, onClose, variant }: ChatPanelProps) {
     // The saved chats, as the chat's session list last read them.
     const saved = (cache.get("/api/v1/chat/sessions")?.data as SessionData[] | undefined) ?? [];
     startNewChat((id) => saved.some((session) => session.id === id));
+    // A chip the user took out of the chat may come back in a new one.
+    useChatContextStore.getState().clearDismissedPageItems();
     setHistoryOpen(false);
   };
 

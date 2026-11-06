@@ -137,6 +137,25 @@ describe("ChatMessages turn layout", () => {
     expect(screen.getByText("Looking at the gaps first")).toBeInTheDocument();
   });
 
+  // Why the token event stays: with no row in view (a run joined from another tab, or before the chat's
+  // messages load) the turn exists only because the token text makes a synthetic row. The block events
+  // alone give the turn no place, so their text does not show.
+  it("shows a streamed block with no row in view only through the token text's row", () => {
+    const stream = applyTurnEvents(EMPTY_TURN_STREAM, [
+      { id: 1, event: "block_start", data: { key: "c1:0", callId: "c1", blockIndex: 0, kind: "text", agent: { name: "Curri", parentToolCallId: null } } },
+      { id: 2, event: "block_delta", data: { key: "c1:0", text: "Hi there" } },
+    ]);
+
+    const { unmount } = renderMessages({ messages: [], isAgentProcessing: true, turnStream: stream });
+    expect(screen.queryByText("Hi there")).not.toBeInTheDocument();
+    expect(screen.getByTestId("typing-row")).toBeInTheDocument();
+    unmount();
+
+    renderMessages({ messages: [msg("AGENT", "Hi there", { id: "streaming-agent-message" })], isAgentProcessing: true, turnStream: stream });
+    expect(screen.getByText("Hi there")).toBeInTheDocument();
+    expect(screen.queryByTestId("typing-row")).not.toBeInTheDocument();
+  });
+
   it("shows a stream notice as an error, apart from Curri's text", () => {
     renderMessages({
       messages: [msg("USER", "Go"), msg("AGENT", "Half an answer", { id: "streaming-agent-message" })],
@@ -146,6 +165,18 @@ describe("ChatMessages turn layout", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent("Connection lost. Please try again.");
     expect(screen.getByTestId("markdown")).toHaveTextContent("Half an answer");
+  });
+
+  it("shows the restart notice under the last turn of an interrupted run", () => {
+    renderMessages({
+      messages: [msg("USER", "Go"), msg("AGENT", "Reading the posting")],
+      streamState: "interrupted",
+      notice: "Curri stopped because the server restarted. Your conversation is saved, so send a message to continue.",
+    });
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Curri stopped because the server restarted.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Server restarted");
+    expect(screen.getByRole("alert")).not.toHaveTextContent("Connection lost");
   });
 
   it("shows a dropped connection as a warning while it reconnects, and the streamed text as Curri's", () => {

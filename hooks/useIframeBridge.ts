@@ -82,6 +82,12 @@ interface EditCancelPayload {
   elementId: string;
 }
 
+/** A click on the photo spot: where it is, and whether the page holds the user's photo (not the placeholder). */
+export interface PhotoClickPayload {
+  bounds: { x: number; y: number; width: number; height: number };
+  hasPhoto: boolean;
+}
+
 /** A line Curri rewrote, drawn on the page with its old text (the CV holds the new one). */
 export interface PageSuggestion {
   path: string;
@@ -112,6 +118,7 @@ export type IframeMessage =
   | { type: "CONTAINER_LEAVE"; payload: Record<string, never> }
   | { type: "ELEMENT_DOUBLE_CLICK"; payload: ElementDoubleClickPayload }
   | { type: "ELEMENT_CLICK"; payload: ElementHoverPayload }
+  | { type: "PHOTO_CLICK"; payload: PhotoClickPayload }
   | { type: "SUGGESTIONS"; payload: { items: PageSuggestion[]; canUndo: boolean } }
   | { type: "SUGGESTION_ACTION"; payload: { path: string; action: "accept" | "undo" } }
   | { type: "WRITING"; payload: { active: boolean; keywords: string[] } }
@@ -119,6 +126,7 @@ export type IframeMessage =
   | { type: "REWRITE_ACTION"; payload: { path: string; action: "retry" } }
   | { type: "EDIT_BLOCKED"; payload: { elementId: string } }
   | { type: "FIT_ZOOM"; payload: { zoom: number } }
+  | { type: "PAGE_SCROLL"; payload: { dx: number; dy: number } }
   | { type: "EDIT_MODE_TOGGLE"; payload: EditModeTogglePayload }
   | { type: "EDIT_SAVE"; payload: EditSavePayload }
   | { type: "EDIT_CANCEL"; payload: EditCancelPayload }
@@ -153,6 +161,8 @@ export type ElementLeaveCallback = () => void;
 export type ElementDoubleClickCallback = (elementId: string) => void;
 /** A click on an editable element: edit it in place. */
 export type ElementClickCallback = (payload: ElementHoverPayload) => void;
+/** A click on the photo spot: add, replace or remove the photo. */
+export type PhotoClickCallback = (payload: PhotoClickPayload) => void;
 export type EditSaveCallback = (elementId: string, content: string, unchanged?: boolean) => void;
 export type EditCancelCallback = (elementId: string) => void;
 export type FitZoomCallback = (zoom: number) => void;
@@ -170,6 +180,7 @@ export interface UseIframeBridgeOptions {
   onContainerLeave?: ElementLeaveCallback;
   onElementDoubleClick?: ElementDoubleClickCallback;
   onElementClick?: ElementClickCallback;
+  onPhotoClick?: PhotoClickCallback;
   onEditSave?: EditSaveCallback;
   onEditCancel?: EditCancelCallback;
   /** The page measured the zoom that fits its width. */
@@ -192,6 +203,7 @@ export const useIframeBridge = (
     onContainerLeave,
     onElementDoubleClick,
     onElementClick,
+    onPhotoClick,
     onEditSave,
     onEditCancel,
     onFitZoom,
@@ -209,7 +221,8 @@ export const useIframeBridge = (
       }
 
       try {
-        iframeRef.current.contentWindow.postMessage(message, window.origin);
+        // The sandboxed frame has an opaque origin, so no other target matches.
+        iframeRef.current.contentWindow.postMessage(message, "*");
         return true;
       } catch (_error) {
         return false;
@@ -220,7 +233,13 @@ export const useIframeBridge = (
 
   const handleMessage = useCallback(
     (event: MessageEvent<IframeMessage>) => {
-      if (event.origin !== window.origin) return;
+      // The frame's origin is opaque ("null"), so the source is what identifies it.
+      if (
+        !iframeRef.current?.contentWindow ||
+        event.source !== iframeRef.current.contentWindow
+      ) {
+        return;
+      }
 
       // Allow READY messages without iframeId check (they don't have one yet)
       if (event.data.type === "READY") {
@@ -313,6 +332,11 @@ export const useIframeBridge = (
             onElementClick(event.data.payload);
           }
           break;
+        case "PHOTO_CLICK":
+          if (onPhotoClick) {
+            onPhotoClick(event.data.payload);
+          }
+          break;
         case "EDIT_SAVE":
           if (onEditSave) {
             const { elementId, content, unchanged } = event.data.payload;
@@ -334,6 +358,7 @@ export const useIframeBridge = (
       }
     },
     [
+      iframeRef,
       onContentChange,
       onStyleChange,
       onPageCount,
@@ -345,6 +370,7 @@ export const useIframeBridge = (
       onContainerLeave,
       onElementDoubleClick,
       onElementClick,
+      onPhotoClick,
       onEditSave,
       onEditCancel,
       onFitZoom,
@@ -450,13 +476,29 @@ export const useIframeBridge = (
     [sendMessage]
   );
 
-  const generateIframeHTML = useCallback((): string => {
+  /**
+   * The frame's document. `origin` is the app's own: inside the sandbox's opaque
+   * origin 'self' matches nothing, so the controller is named by its full URL.
+   * Scripts: that file only. Images: data: only, so nothing can send the CV out.
+   */
+  const generateIframeHTML = useCallback((origin: string): string => {
+    const csp = [
+      "default-src 'none'",
+      `script-src ${origin}/iframe-controller.js`,
+      "style-src 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src https://fonts.gstatic.com data:",
+      "img-src data:",
+      "connect-src 'none'",
+      "base-uri 'none'",
+      "form-action 'none'",
+    ].join("; ");
     return `
       <!DOCTYPE html>
       <html>
         <head>
+          <meta http-equiv="Content-Security-Policy" content="${csp}">
           <title>CV Preview</title>
-          <script src="/iframe-controller.js" defer></script>
+          <script src="${origin}/iframe-controller.js" defer></script>
         </head>
         <body>
           <div class="a4-page">

@@ -71,10 +71,13 @@ export const config = {
      * - _next/static (static files)
      * - _next/image (image optimization files)
      * - favicon.ico, robots.txt, og-image.png, logo.png (metadata files)
+     * - iframe-controller.js (the CV preview script; the sandboxed frame has an
+     *   opaque origin and sends no session cookie, so it must not need one.
+     *   Anchored with $ so only that exact file is open)
      * - *.xml (sitemap files)
      * - api (API routes)
      * - videos, images (public assets)
      */
-    "/((?!_next/static|_next/image|favicon.ico|robots.txt|og-image.png|logo.png|.*\\.xml|api|videos|images).*)",
+    "/((?!_next/static|_next/image|favicon.ico|robots.txt|og-image.png|logo.png|iframe-controller[.]js$|.*\\.xml|api|videos|images).*)",
   ],
 };

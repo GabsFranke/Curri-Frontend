@@ -12,6 +12,10 @@ jest.mock("@/components/dashboard/profile/ProfilePdfImportButton", () => ({
   __esModule: true,
   default: () => <button type="button">Import from a PDF</button>,
 }));
+jest.mock("@/components/dashboard/profile/ProfilePhoto", () => ({
+  __esModule: true,
+  default: () => <section aria-label="Photo" />,
+}));
 jest.mock("@/components/dashboard/profile/document/useSavedGaps", () => ({
   useSavedGaps: () => ({ gaps: mockGaps, error: mockGapsError, retry: jest.fn() }),
 }));
@@ -74,6 +78,14 @@ describe("ProfileView", () => {
     ]);
     // About's facts table holds the details: there is no Details section any more.
     expect(screen.queryByRole("region", { name: "Details" })).not.toBeInTheDocument();
+  });
+
+  it("puts the photo panel above the About section", () => {
+    renderView();
+
+    const photo = screen.getByRole("region", { name: "Photo" });
+    const about = screen.getByRole("region", { name: "profile-about" });
+    expect(photo.compareDocumentPosition(about) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("gives the outline each section's pending suggestion count", () => {

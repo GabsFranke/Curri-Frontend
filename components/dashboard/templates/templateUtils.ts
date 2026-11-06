@@ -16,6 +16,8 @@ export const isCurriTemplate = (template: Pick<Template, "auth0_user_id">, userI
 /** The server's reason for a refused request (a 4xx with a message), when it gave one. */
 export function serverMessage(error: unknown): string | null {
   if (!(error instanceof ApiError) || error.statusCode < 400 || error.statusCode >= 500) return null;
-  const message = error.errorData.message;
+  // The backend's exception filter wraps a body: `{ message: { message, ... } }`.
+  const body = error.errorData.message;
+  const message = typeof body === "object" && body !== null ? body.message : body;
   return typeof message === "string" && message !== "" ? message : null;
 }

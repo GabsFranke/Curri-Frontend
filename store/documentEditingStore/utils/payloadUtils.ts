@@ -32,7 +32,6 @@ const TEMPLATE_FIELDS: (keyof UpdateTemplatePayload)[] = [
   "description",
   "styleIds",
   "style_variables",
-  "is_public",
 ];
 
 /**

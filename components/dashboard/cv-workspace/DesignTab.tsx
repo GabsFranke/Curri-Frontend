@@ -8,7 +8,10 @@ import Button from "@mui/material/Button";
 import InputAdornment from "@mui/material/InputAdornment";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
+import type { Theme } from "@mui/material/styles";
 import SearchIcon from "@mui/icons-material/Search";
+import PhotoCameraOutlinedIcon from "@mui/icons-material/PhotoCameraOutlined";
+import Tooltip from "@mui/material/Tooltip";
 import { ErrorAlert } from "@/components/ui/ErrorComponents";
 import { InspectorGroup } from "@/components/ui/Inspector";
 import InlineConfirm from "@/components/ui/InlineConfirm";
@@ -17,7 +20,10 @@ import SliderRow from "@/components/ui/SliderRow";
 import SwitchRow from "@/components/ui/SwitchRow";
 import type { ColorPreset } from "@/components/ui/ColorPicker";
 import type { Swatch } from "@/components/ui/SwatchPicker";
+import CvPhotoGroup from "./CvPhotoGroup";
 import TemplateThumbnail from "@/components/dashboard/templates/TemplateThumbnail";
+import { warningNoteSx } from "@/components/dashboard/templates/TemplateCheckNote";
+import { fieldLabel } from "@/components/dashboard/templates/fieldLabel";
 import { DynamicStyleControl } from "@/components/dashboard/editor/controls";
 import { useDebouncedStyleChange } from "@/components/dashboard/editor/styleUtils";
 import { getControlType, humanizeKey, parseUnitValue, type StyleControlConfig } from "@/utils/styleControlUtils";
@@ -223,6 +229,74 @@ function MiniPage() {
   );
 }
 
+/** "1 field", "3 fields". */
+const fieldCount = (count: number) => `${count} field${count === 1 ? "" : "s"}`;
+
+/**
+ * The small marks in the top left corner of a template's tile: a warning when the
+ * template leaves out CV fields (first), a camera when it has a photo spot. They
+ * sit beside the thumbnail, not inside it, whose icons are hidden; the tile's
+ * accessible name says the same.
+ */
+function TemplateMarks({ hasPhotoSpot, missing }: { hasPhotoSpot: boolean; missing: number }) {
+  if (!hasPhotoSpot && missing === 0) return null;
+  const mark = (theme: Theme) => ({
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    width: 18,
+    height: 18,
+    borderRadius: `${theme.tokens.radius.sm}px`,
+  });
+  return (
+    <Box
+      aria-hidden
+      sx={(theme) => ({
+        position: "absolute",
+        top: theme.spacing(1),
+        left: theme.spacing(1),
+        display: "flex",
+        gap: 0.5,
+      })}
+    >
+      {missing > 0 && (
+        <Tooltip title={`Leaves out ${fieldCount(missing)}`}>
+          <Box
+            component="span"
+            sx={(theme) => ({
+              ...mark(theme),
+              bgcolor: theme.palette.warning.soft,
+              border: 1,
+              borderColor: theme.palette.warning.line,
+              color: theme.palette.warning.text,
+              typography: "caption",
+              fontWeight: 700,
+              lineHeight: 1,
+            })}
+          >
+            !
+          </Box>
+        </Tooltip>
+      )}
+      {hasPhotoSpot && (
+        <Tooltip title="Has a photo spot">
+          <Box
+            component="span"
+            sx={(theme) => ({
+              ...mark(theme),
+              bgcolor: "background.alternate",
+              color: "text.secondary",
+              "& svg": { fontSize: theme.typography.pxToRem(12) },
+            })}
+          >
+            <PhotoCameraOutlinedIcon fontSize="inherit" />
+          </Box>
+        </Tooltip>
+      )}
+    </Box>
+  );
+}
+
 /** One section of a group: its title over its controls, with a hairline above when another section precedes it. */
 function SectionBlock({ id, title, children }: { id: string; title: string | null; children: ReactNode }) {
   return (
@@ -269,10 +343,15 @@ interface CvDesignProps {
   onChange: (updates: Partial<CvWithTemplate>, options?: ChangeOptions) => void;
   /** Saves the CV (after Save as my template switches it to the new template). */
   onSave: () => Promise<void>;
+  /** Moves on each time something outside asks for the Photo group (the photo pill's Adjust): it opens and scrolls into view. */
+  photoRequest?: number;
+  /** Called after the photo or its framing changed: the CV may have moved back to draft on the server. */
+  onPhotoChanged?: () => Promise<unknown> | void;
   styles?: never;
   refreshKey?: never;
   onStylesChange?: never;
   note?: never;
+  notice?: never;
 }
 
 /** Styling a set of styles directly (a template's own): the variables only. */
@@ -284,9 +363,13 @@ interface StylesDesignProps {
   onStylesChange: (styles: StyleVariables, options?: ChangeOptions) => void;
   /** The line on top: what the changes apply to. */
   note: string;
+  /** Goes above everything else in the tab: what the server found in the template (`TemplateCheckNote`). */
+  notice?: ReactNode;
   cv?: never;
   onChange?: never;
   onSave?: never;
+  photoRequest?: never;
+  onPhotoChanged?: never;
 }
 
 export type DesignTabProps = CvDesignProps | StylesDesignProps;
@@ -306,6 +389,15 @@ export default function DesignTab(props: DesignTabProps) {
   const [open, setOpen] = useState<Record<string, boolean>>(DEFAULT_OPEN);
   // The groups open before a search opened the ones it matches: where clearing the search goes back to.
   const openBeforeSearch = useRef<Record<string, boolean> | null>(null);
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const photoRef = useRef<HTMLDivElement>(null);
+  const [seenPhotoRequest, setSeenPhotoRequest] = useState(0);
+  const photoRequest = cvProps?.photoRequest ?? 0;
+  // Adjusted while rendering, like the styles below: the request opens the group once.
+  if (photoRequest !== seenPhotoRequest) {
+    setSeenPhotoRequest(photoRequest);
+    if (photoRequest > 0) setPhotoOpen(true);
+  }
   const [saving, setSaving] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const resetRef = useRef<HTMLButtonElement>(null);
@@ -488,6 +580,30 @@ export default function DesignTab(props: DesignTabProps) {
     cvProps?.onChange({ template_id: template.id, template, style_overrides: {} });
   };
   const checkedTemplate = templates.findIndex((item) => item.id === cv?.template_id);
+  const hasPhotoSpot = !!(templates[checkedTemplate] ?? cv?.template)?.has_photo_spot;
+  useEffect(() => {
+    const group = photoRef.current;
+    if (photoRequest === 0 || !group) return;
+    // The group grows as it opens and its photo loads, so it comes into view each time it does.
+    const bringIntoView = () => group.scrollIntoView?.({ block: "start" });
+    bringIntoView();
+    if (typeof ResizeObserver !== "function") return;
+    const observer = new ResizeObserver(bringIntoView);
+    observer.observe(group);
+    const stop = setTimeout(() => observer.disconnect(), 1500);
+    return () => {
+      clearTimeout(stop);
+      observer.disconnect();
+    };
+  }, [photoRequest, hasPhotoSpot]);
+  // The CV fields the checked template does not show.
+  const leftOut = templates[checkedTemplate]?.check?.missing_fields ?? [];
+  /** The tile's accessible name: the template's, then what its marks say. */
+  const tileName = (template: Template) => {
+    const missing = template.check?.missing_fields.length ?? 0;
+    const notes = [template.has_photo_spot && "Has a photo spot", missing > 0 && `Leaves out ${fieldCount(missing)}`].filter(Boolean);
+    return notes.length > 0 ? [template.name, ...notes].join(", ") : undefined;
+  };
 
   /** Arrow keys move the choice to the next or previous template, and the focus with it. */
   const handleTemplateKeys = (event: KeyboardEvent<HTMLElement>) => {
@@ -605,6 +721,7 @@ export default function DesignTab(props: DesignTabProps) {
 
   return (
     <>
+      {props.notice}
       <Box
         sx={(theme) => ({
           px: 1.5,
@@ -658,6 +775,7 @@ export default function DesignTab(props: DesignTabProps) {
                   role="radio"
                   key={template.id}
                   aria-checked={checked}
+                  aria-label={tileName(template)}
                   tabIndex={checked || (checkedTemplate === -1 && index === 0) ? 0 : -1}
                   onClick={() => switchTemplate(template.id)}
                   sx={(theme) => ({
@@ -666,6 +784,7 @@ export default function DesignTab(props: DesignTabProps) {
                     alignItems: "stretch",
                     gap: 0.625,
                     minWidth: 0,
+                    position: "relative",
                     p: 0.75,
                     borderRadius: `${theme.tokens.radius.md}px`,
                     border: 1,
@@ -701,6 +820,7 @@ export default function DesignTab(props: DesignTabProps) {
                       <MiniPage />
                     )}
                   </Box>
+                  <TemplateMarks hasPhotoSpot={!!template.has_photo_spot} missing={template.check?.missing_fields.length ?? 0} />
                   <Box
                     component="span"
                     sx={{
@@ -717,6 +837,23 @@ export default function DesignTab(props: DesignTabProps) {
               );
             })}
           </Box>
+          {leftOut.length > 0 && (
+            <Box role="note" sx={warningNoteSx}>
+              <Typography variant="subtitle2" sx={{ color: "warning.text" }}>
+                This template leaves out {fieldCount(leftOut.length)}
+              </Typography>
+              <Typography variant="body2">{leftOut.map(fieldLabel).join(", ")}</Typography>
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                What you wrote stays saved and comes back on a template that shows it.
+              </Typography>
+            </Box>
+          )}
+        </Box>
+      )}
+
+      {cvProps && hasPhotoSpot && (
+        <Box ref={photoRef}>
+          <CvPhotoGroup cvId={cvProps.cv.id} open={photoOpen} onToggle={setPhotoOpen} onChanged={cvProps.onPhotoChanged} />
         </Box>
       )}
 

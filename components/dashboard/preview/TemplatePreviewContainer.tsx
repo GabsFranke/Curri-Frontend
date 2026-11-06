@@ -1,18 +1,15 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { Box, Typography, Skeleton, Alert } from "@mui/material";
+import { Box, Typography, Skeleton, Alert, Button } from "@mui/material";
 import { Error as ErrorIcon } from "@mui/icons-material";
 import { StyleVariables, Template } from "@/types/style.types";
 import { IframeRenderer } from "./IframeRenderer";
-import {
-  TemplateRenderer,
-  PreviewContent,
-  DEFAULT_PLACEHOLDER_DATA,
-} from "./TemplateRenderer";
+import type { PreviewContent } from "./LivePreview";
 import { useTemplatePreviewStore, useTemplatePreviewStoreInstance } from "@/store/templatePreview/TemplatePreviewProvider";
 import { selectZoom } from "@/store/templatePreview/selectors";
 import { useComposedTemplate } from "@/hooks/useComposedTemplate";
+import { useRenderedHtml } from "@/hooks/useRenderedHtml";
 
 export interface TemplatePreviewContainerProps {
   content: PreviewContent | null;
@@ -22,7 +19,6 @@ export interface TemplatePreviewContainerProps {
   onStyleChange?: (styles: Partial<StyleVariables>) => void;
   isLoading?: boolean;
   error?: Error | null;
-  placeholderData?: Record<string, unknown>;
   additionalCSS?: string;
 }
 
@@ -36,13 +32,11 @@ export const TemplatePreviewContainer: React.FC<
   onStyleChange,
   isLoading = false,
   error = null,
-  placeholderData,
   additionalCSS = "",
 }) => {
   // Local state for rendering
-  const [renderedHtml, setRenderedHtml] = useState<string>("");
-  const [isHandlebarsReady, setIsHandlebarsReady] = useState(false);
-  const [renderError, setRenderError] = useState<string | null>(null);
+  // Errors the iframe reports; the server's render error comes from the hook
+  const [iframeError, setIframeError] = useState<string | null>(null);
   const [isIframeReady, setIsIframeReady] = useState(false);
 
   // Get UI state from the TemplatePreviewStore
@@ -60,60 +54,27 @@ export const TemplatePreviewContainer: React.FC<
     composedTemplate,
     isLoading: isComposing,
     error: compositionError,
+    mutate: reloadComposed,
   } = useComposedTemplate(templateId);
 
-  // Initialize Handlebars once globally (not per component instance)
+  // The server renders, with its own sample CV. A template edit changes the
+  // composed HTML and renders again; a style change does not.
+  const {
+    html: renderedHtml,
+    error: serverError,
+    isRendering,
+    retry,
+  } = useRenderedHtml(
+    composedTemplate ? templateId : null,
+    null,
+    composedTemplate?.html ?? ""
+  );
+  const renderError = serverError ?? iframeError;
+
+  // Every render starts clean: an iframe error belongs to the page it reported on
   useEffect(() => {
-    // Check if already initialized globally
-    if ((window as unknown as { __handlebarsInitialized?: boolean }).__handlebarsInitialized) {
-      setIsHandlebarsReady(true);
-      return;
-    }
-
-    const initializeRenderer = async () => {
-      try {
-        await TemplateRenderer.initialize();
-        (window as unknown as { __handlebarsInitialized?: boolean }).__handlebarsInitialized = true;
-        setIsHandlebarsReady(true);
-      } catch (err) {
-        console.error("Failed to initialize template renderer:", err);
-        setRenderError("Failed to load template engine");
-      }
-    };
-    initializeRenderer();
-  }, []);
-
-  // Extract template data from composed template
-  const templateData = useMemo(() => {
-    if (!composedTemplate) {
-      return {
-        htmlTemplate: "",
-        baseCSS: "",
-        previewData: {},
-      };
-    }
-    return TemplateRenderer.extractTemplateDataFromComposed(
-      composedTemplate,
-      placeholderData || DEFAULT_PLACEHOLDER_DATA
-    );
-  }, [composedTemplate, placeholderData]);
-
-  useEffect(() => {
-    if (!isHandlebarsReady || !templateData.htmlTemplate) {
-      return;
-    }
-    const renderResult = TemplateRenderer.renderTemplate(
-      templateData.htmlTemplate,
-      templateData.previewData
-    );
-    if (renderResult.error) {
-      setRenderError(renderResult.error);
-      setRenderedHtml("");
-    } else {
-      setRenderedHtml(renderResult.html);
-      setRenderError(null);
-    }
-  }, [isHandlebarsReady, templateData]);
+    setIframeError(null);
+  }, [renderedHtml, serverError]);
 
   const handleIframeReady = useCallback(() => setIsIframeReady(true), []);
   // Only a real iframe reload resets readiness. The srcDoc is stable, so an
@@ -124,7 +85,7 @@ export const TemplatePreviewContainer: React.FC<
     setTimeout(() => setIsIframeReady(true), 100);
   }, []);
   const handleError = useCallback(
-    (errorMessage: string) => setRenderError(errorMessage),
+    (errorMessage: string) => setIframeError(errorMessage),
     []
   );
   const handleContentChange = useCallback(
@@ -140,9 +101,8 @@ export const TemplatePreviewContainer: React.FC<
     [onStyleChange]
   );
 
-  // Show loading state while composing or initializing
-  // Only show skeleton if we're actually loading and don't have data yet
-  if ((isLoading || isComposing || !isHandlebarsReady) && !renderedHtml) {
+  // Skeleton only until the first page: a re-render keeps the page on screen
+  if ((isLoading || isComposing || isRendering) && !renderedHtml) {
     return <Skeleton variant="rectangular" height="100%" />;
   }
 
@@ -160,7 +120,15 @@ export const TemplatePreviewContainer: React.FC<
         }}
       >
         <ErrorIcon fontSize="large" sx={{ color: "error.main", mb: 2 }} />
-        <Alert severity="error" sx={{ maxWidth: 600 }}>
+        <Alert
+          severity="error"
+          sx={{ maxWidth: 600 }}
+          action={
+            <Button color="inherit" size="small" onClick={compositionError ? reloadComposed : retry}>
+              Try again
+            </Button>
+          }
+        >
           <Typography variant="h6" gutterBottom>
             Preview error
           </Typography>
@@ -203,7 +171,7 @@ export const TemplatePreviewContainer: React.FC<
       renderedHtml={renderedHtml}
       styles={styles}
       styleRevision={styleRevision}
-      baseCSS={templateData.baseCSS}
+      baseCSS={composedTemplate?.css ?? ""}
       additionalCSS={additionalCSS}
       zoomLevel={zoomLevel}
       currentPage={1}

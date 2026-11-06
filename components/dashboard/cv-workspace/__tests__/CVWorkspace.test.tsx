@@ -1,5 +1,6 @@
 import React from "react";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { mutate as globalMutate } from "swr";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import CVWorkspace from "../CVWorkspace";
@@ -14,6 +15,7 @@ import type { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.typ
 import { ApiError } from "@/lib/api/client";
 import { getAtPath, setAtPath } from "@/lib/cvDiff";
 import { isRunAlive } from "@/hooks/useCurriRunStatus";
+import { usePhotoStore } from "@/store/photoStore";
 
 const CV_ID = "cv-1";
 const CV = {
@@ -57,6 +59,7 @@ jest.mock("@/hooks/useCvData", () => ({
   useCvData: () => ({ data: mockCvData, isLoading: false, error: null, mutate: mockMutateCvData }),
 }));
 jest.mock("@/hooks/useCvActions", () => ({
+  isPhotoRequired: () => false,
   useCvActions: () => ({
     finalizeCv: (...args: unknown[]) => mockFinalizeCv(...args),
     downloadCv: jest.fn(),
@@ -81,6 +84,15 @@ jest.mock("@/lib/api/cv", () => ({
   rewriteCvLine: (...args: unknown[]) => mockRewriteCvLine(...args),
 }));
 const mockGetActiveTask = jest.fn();
+const mockUploadCvPhoto = jest.fn();
+const mockDeleteCvPhoto = jest.fn();
+const mockGetCvPhoto = jest.fn();
+jest.mock("@/lib/api/users", () => ({
+  ...jest.requireActual("@/lib/api/users"),
+  getCvPhoto: (...args: unknown[]) => mockGetCvPhoto(...args),
+  uploadCvPhoto: (...args: unknown[]) => mockUploadCvPhoto(...args),
+  deleteCvPhoto: (...args: unknown[]) => mockDeleteCvPhoto(...args),
+}));
 jest.mock("@/lib/api/agent", () => ({
   ...jest.requireActual("@/lib/api/agent"),
   getActiveTaskForSession: (sessionId: string) => mockGetActiveTask(sessionId),
@@ -869,10 +881,23 @@ describe("CVWorkspace", () => {
       renderWorkspace();
       spyOnPage();
       const view = (screen.getByTitle("CV Preview") as HTMLIFrameElement).contentWindow!;
+      // As in a browser: the frame has its own origin, so reading its scroll position throws.
+      for (const name of ["scrollX", "scrollY"]) {
+        Object.defineProperty(view, name, {
+          configurable: true,
+          get() {
+            throw new DOMException("Blocked a frame from accessing a cross-origin frame.", "SecurityError");
+          },
+        });
+      }
+      let scrolled = 0;
       const scrollTo = (y: number) =>
         act(() => {
-          Object.defineProperty(view, "scrollY", { value: y, configurable: true });
-          view.dispatchEvent(new Event("scroll"));
+          const dy = y - scrolled;
+          scrolled = y;
+          window.dispatchEvent(
+            new MessageEvent("message", { data: { type: "PAGE_SCROLL", payload: { dx: 0, dy } }, source: view })
+          );
         });
 
       clickLine("summary");
@@ -1143,7 +1168,8 @@ describe("CVWorkspace", () => {
       fireEvent.click(within(canvasToolbar()).getByRole("button", { name: "Finalize and PDF" }));
     });
     const state = useDocumentEditingStore.getState().getDocumentState(CV_ID)!;
-    expect(mockFinalizeCv).toHaveBeenCalledWith(CV_ID);
+    // The workspace asks for a missing photo in its own confirm, so finalizeCv keeps quiet about it.
+    expect(mockFinalizeCv).toHaveBeenCalledWith(CV_ID, { photoPrompt: true });
     expect(state.serverUpdatedAt).toBe(savedAt);
     expect(doc().status).toBe("FINALIZED");
     expect(doc().preview_content?.summary).toBe("Typed");
@@ -1238,4 +1264,284 @@ describe("CVWorkspace", () => {
     ]);
   });
 
+});
+
+describe("CVWorkspace photo", () => {
+  const photoClick = (hasPhoto: boolean) =>
+    act(() => previewProps.onPhotoClick?.({ hasPhoto, bounds: { x: 30, y: 120, width: 72, height: 90 } }));
+  const photoToolbar = () => screen.queryByRole("toolbar", { name: "Photo" });
+  // Also finds the pill while it is hidden (its accessible role is gone, the element stays).
+  const mountedPhotoToolbar = () => screen.queryByLabelText("Photo", { selector: '[role="toolbar"]' });
+
+  beforeEach(() => {
+    usePhotoStore.setState({ photoRevision: 0, photoChanging: false });
+    mockDeleteCvPhoto.mockResolvedValue(undefined);
+    mockGetCvPhoto.mockResolvedValue({ photo: "data:image/jpeg;base64,AA", original: "data:image/jpeg;base64,AA", focus: null, own: true });
+  });
+
+  it("opens the photo toolbar over the photo: Add photo for the placeholder, Replace photo and Remove for a CV's own photo", async () => {
+    renderWorkspace();
+
+    photoClick(false);
+    expect(within(photoToolbar()!).getByRole("button", { name: "Add photo" })).toBeInTheDocument();
+    expect(within(photoToolbar()!).queryByRole("button", { name: "Remove" })).not.toBeInTheDocument();
+
+    photoClick(true);
+    expect(within(photoToolbar()!).getByRole("button", { name: "Replace photo" })).toBeInTheDocument();
+    expect(await within(photoToolbar()!).findByRole("button", { name: "Remove" })).toBeInTheDocument();
+    expect(mockGetCvPhoto).toHaveBeenCalledWith(CV_ID);
+  });
+
+  it("closes the pill on Adjust and opens the Design tab's Photo group, even from a closed panel", async () => {
+    localStorage.setItem("curri_workspace_inspector_open", "0");
+    mockGetCvPhoto.mockResolvedValue({ photo: "data:image/jpeg;base64,AA", original: "data:image/jpeg;base64,AA", focus: null, own: true });
+    mockCvData = { ...mockCvData, template: { ...mockCvData.template, has_photo_spot: true } } as unknown as CvWithTemplate;
+    try {
+      renderWorkspace();
+      expect(screen.queryByRole("tablist", { name: "CV inspector" })).not.toBeInTheDocument();
+
+      photoClick(true);
+      fireEvent.click(within(photoToolbar()!).getByRole("button", { name: "Adjust" }));
+
+      expect(photoToolbar()).not.toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: "Design" })).toHaveAttribute("aria-selected", "true");
+      const group = screen.getByText("Photo", { selector: "summary > span" }).closest("details")!;
+      expect(group).toHaveAttribute("open");
+      expect(await screen.findByRole("group", { name: /Your photo/ })).toBeInTheDocument();
+    } finally {
+      localStorage.removeItem("curri_workspace_inspector_open");
+    }
+  });
+
+  it("moves the focus to the framer when Adjust closes the pill that held it", async () => {
+    mockGetCvPhoto.mockResolvedValue({ photo: "data:image/jpeg;base64,AA", original: "data:image/jpeg;base64,AA", focus: null, own: true });
+    mockCvData = { ...mockCvData, template: { ...mockCvData.template, has_photo_spot: true } } as unknown as CvWithTemplate;
+    renderWorkspace();
+    photoClick(true);
+
+    fireEvent.click(within(photoToolbar()!).getByRole("button", { name: "Adjust" }));
+
+    const framer = await screen.findByRole("group", { name: /Your photo/ });
+    await waitFor(() => expect(framer).toHaveFocus());
+  });
+
+  it("leaves the focus where the user moved it while the framer loads", async () => {
+    // Nothing cached or still deduped from an earlier test (SWR's 2 s): the photo loads after Adjust, not before.
+    await globalMutate(() => true, undefined, { revalidate: false });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 2100));
+    });
+    mockCvData = { ...mockCvData, template: { ...mockCvData.template, has_photo_spot: true } } as unknown as CvWithTemplate;
+    renderWorkspace();
+    photoClick(true);
+    fireEvent.click(within(photoToolbar()!).getByRole("button", { name: "Adjust" }));
+    const elsewhere = screen.getByRole("tab", { name: "Outline" });
+    elsewhere.focus();
+
+    const framer = await screen.findByRole("group", { name: /Your photo/ });
+
+    expect(framer).not.toHaveFocus();
+    expect(elsewhere).toHaveFocus();
+  });
+
+  it("gives the focus back to the page when the pill closes with Escape", () => {
+    const { container } = renderWorkspace();
+    photoClick(true);
+    expect(within(photoToolbar()!).getByRole("button", { name: "Replace photo" })).toHaveFocus();
+
+    act(() => {
+      fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    });
+
+    expect(photoToolbar()).not.toBeInTheDocument();
+    expect(container.querySelector("iframe")).toHaveFocus();
+  });
+
+  it("keeps the photo controls off from the start of an export until it ends", async () => {
+    let done: () => void = () => undefined;
+    mockFinalizeCv.mockImplementationOnce(() => new Promise<void>((resolve) => (done = resolve)));
+    renderWorkspace();
+    await act(async () => {
+      fireEvent.click(within(canvasToolbar()).getByRole("button", { name: "Finalize and PDF" }));
+    });
+    expect(usePhotoStore.getState().photoExporting).toBe(true);
+
+    await act(async () => done());
+
+    expect(usePhotoStore.getState().photoExporting).toBe(false);
+  });
+
+  it("turns the exporting flag off when the export is refused", async () => {
+    mockFinalizeCv.mockRejectedValueOnce(new Error("refused"));
+    renderWorkspace();
+
+    await act(async () => {
+      fireEvent.click(within(canvasToolbar()).getByRole("button", { name: "Finalize and PDF" }));
+    });
+
+    expect(usePhotoStore.getState().photoExporting).toBe(false);
+  });
+
+  it("is never open together with the line toolbar", () => {
+    renderWorkspace();
+    spyOnPage();
+
+    clickLine("summary");
+    photoClick(false);
+    expect(lineToolbar()).not.toBeInTheDocument();
+    expect(photoToolbar()).toBeInTheDocument();
+
+    clickLine("summary");
+    expect(photoToolbar()).not.toBeInTheDocument();
+    expect(lineToolbar()).toBeInTheDocument();
+  });
+
+  it("closes when the page reports a click elsewhere", () => {
+    renderWorkspace();
+    photoClick(true);
+
+    fromPage({ type: "PAGE_CLICK", payload: {} });
+
+    expect(photoToolbar()).not.toBeInTheDocument();
+  });
+
+  it("follows the page's scroll and hides while the photo is out of view", () => {
+    const height = jest.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(800);
+    try {
+      renderWorkspace();
+      const view = (screen.getByTitle("CV Preview") as HTMLIFrameElement).contentWindow!;
+      let scrolled = 0;
+      const scrollTo = (y: number) =>
+        act(() => {
+          const dy = y - scrolled;
+          scrolled = y;
+          window.dispatchEvent(new MessageEvent("message", { data: { type: "PAGE_SCROLL", payload: { dx: 0, dy } }, source: view }));
+        });
+
+      photoClick(true);
+      scrollTo(30);
+      expect(photoToolbar()).toBeVisible();
+      scrollTo(400);
+      // Hidden, not unmounted: it keeps its listeners and its progress.
+      expect(photoToolbar()).not.toBeInTheDocument();
+      expect(mountedPhotoToolbar()).not.toBeVisible();
+      scrollTo(0);
+      expect(photoToolbar()).toBeVisible();
+    } finally {
+      height.mockRestore();
+    }
+  });
+
+  it("closes on a click elsewhere while the pill is hidden offscreen", () => {
+    const height = jest.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(800);
+    try {
+      renderWorkspace();
+      const view = (screen.getByTitle("CV Preview") as HTMLIFrameElement).contentWindow!;
+      photoClick(true);
+      act(() => {
+        window.dispatchEvent(new MessageEvent("message", { data: { type: "PAGE_SCROLL", payload: { dx: 0, dy: 400 } }, source: view }));
+      });
+      expect(mountedPhotoToolbar()).not.toBeVisible();
+
+      fireEvent.pointerDown(document.body);
+
+      expect(mountedPhotoToolbar()).not.toBeInTheDocument();
+    } finally {
+      height.mockRestore();
+    }
+  });
+
+  it("stays open through a click on the page or on a line while a photo change is on its way", () => {
+    renderWorkspace();
+    spyOnPage();
+    photoClick(true);
+
+    act(() => usePhotoStore.getState().setPhotoChanging(true));
+    fromPage({ type: "PAGE_CLICK", payload: {} });
+    expect(photoToolbar()).toBeInTheDocument();
+    clickLine("summary");
+    expect(photoToolbar()).toBeInTheDocument();
+
+    act(() => usePhotoStore.getState().setPhotoChanging(false));
+    fromPage({ type: "PAGE_CLICK", payload: {} });
+    expect(photoToolbar()).not.toBeInTheDocument();
+  });
+
+  it("moves the focus back to the pill's first button on a repeat click on the photo", () => {
+    renderWorkspace();
+    photoClick(true);
+    const first = within(photoToolbar()!).getByRole("button", { name: "Replace photo" });
+    expect(first).toHaveFocus();
+    first.blur();
+
+    photoClick(true);
+
+    expect(first).toHaveFocus();
+  });
+
+  it("ignores a click on the photo while the CV is finalizing", async () => {
+    let done: () => void = () => undefined;
+    mockFinalizeCv.mockImplementationOnce(() => new Promise<void>((resolve) => (done = resolve)));
+    renderWorkspace();
+    spyOnPage();
+    await act(async () => {
+      fireEvent.click(within(canvasToolbar()).getByRole("button", { name: "Finalize and PDF" }));
+    });
+
+    photoClick(true);
+    expect(photoToolbar()).not.toBeInTheDocument();
+
+    await act(async () => done());
+    photoClick(true);
+    expect(photoToolbar()).toBeInTheDocument();
+  });
+
+  it("removes the photo, renders the page again and reads the CV again, so Finalize and PDF is back after a draft", async () => {
+    renderWorkspace();
+    photoClick(true);
+    mockMutateCvData.mockClear();
+
+    fireEvent.click(await within(photoToolbar()!).findByRole("button", { name: "Remove" }));
+    expect(mockDeleteCvPhoto).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(within(within(photoToolbar()!).getByRole("group", { name: "Remove this photo from this CV?" })).getByRole("button", { name: "Remove" }));
+    });
+
+    expect(mockDeleteCvPhoto).toHaveBeenCalledWith(CV_ID);
+    expect(usePhotoStore.getState().photoRevision).toBe(1);
+    expect(mockMutateCvData).toHaveBeenCalled();
+    expect(photoToolbar()).not.toBeInTheDocument();
+  });
+
+  it("uploads the chosen file and closes", async () => {
+    mockUploadCvPhoto.mockResolvedValue({ photo_storage_key: "k" });
+    const { container } = renderWorkspace();
+    photoClick(false);
+    const file = new File(["x"], "me.png", { type: "image/png" });
+
+    await act(async () => {
+      fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } });
+    });
+
+    expect(mockUploadCvPhoto).toHaveBeenCalledWith(CV_ID, file);
+    expect(usePhotoStore.getState().photoRevision).toBe(1);
+    expect(photoToolbar()).not.toBeInTheDocument();
+  });
+
+  it("shows the server's message in the snackbar when the photo is refused", async () => {
+    mockUploadCvPhoto.mockRejectedValue(
+      new ApiError("The photo must be a JPEG, PNG or WebP image", 400, { message: "The photo must be a JPEG, PNG or WebP image" })
+    );
+    const { container } = renderWorkspace();
+    photoClick(false);
+
+    await act(async () => {
+      fireEvent.change(container.querySelector('input[type="file"]')!, {
+        target: { files: [new File(["x"], "me.gif", { type: "image/gif" })] },
+      });
+    });
+
+    expect(mockShowSnackbar).toHaveBeenCalledWith("The photo must be a JPEG, PNG or WebP image", "error");
+    expect(usePhotoStore.getState().photoRevision).toBe(0);
+  });
 });

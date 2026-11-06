@@ -27,7 +27,7 @@ function sendMessage(type, payload) {
   }
   window.parent.postMessage(
     { type: type, payload: payload, iframeId: iframeId },
-    window.origin
+    "*"
   );
 }
 
@@ -50,6 +50,12 @@ function initInlineEdit() {
     // Add keyboard support for editing mode
     element.addEventListener("keydown", handleEditKeydown);
     element.addEventListener("blur", handleEditBlur);
+  });
+
+  // The photo spot: a click asks the parent to add, replace or remove the photo.
+  document.querySelectorAll("[data-editable-image]").forEach((image) => {
+    image.classList.add("editable-photo");
+    image.addEventListener("click", handlePhotoClick);
   });
 
   const deletableContainers = document.querySelectorAll(
@@ -93,6 +99,11 @@ function cleanupInlineEdit() {
     if (element.contentEditable === "true") {
       element.contentEditable = "false";
     }
+  });
+
+  document.querySelectorAll("[data-editable-image]").forEach((image) => {
+    image.classList.remove("editable-photo");
+    image.removeEventListener("click", handlePhotoClick);
   });
 
   // Clear any pending timeouts
@@ -211,6 +222,22 @@ function handleElementClick(e) {
     isDeletable: !!deletableParent || /\.\d+$/.test(elementId),
     deletableElementId: deletableParent ? getElementId(deletableParent) : elementId,
     bounds: rect.toJSON(),
+  });
+}
+
+// Handle a click on the photo spot - ask the parent to add, replace or remove the photo
+function handlePhotoClick(e) {
+  if (!inlineEditEnabled) return;
+
+  const image = e.currentTarget;
+  const rect = image.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) return;
+
+  sendMessage("PHOTO_CLICK", {
+    bounds: rect.toJSON(),
+    // The server renders the user's photo as a JPEG and its grey placeholder as an SVG,
+    // so the image's own source says whether there is a photo to replace or remove.
+    hasPhoto: (image.getAttribute("src") || "").startsWith("data:image/jpeg"),
   });
 }
 
@@ -409,6 +436,45 @@ function placeCaretAtEnd(element) {
   selection.addRange(range);
 }
 
+// Where the user's selection sits inside the element, as offsets into its text; null when it is elsewhere.
+function selectionIn(element) {
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0) return null;
+  const range = selection.getRangeAt(0);
+  if (!element.contains(range.startContainer) || !element.contains(range.endContainer)) return null;
+  const toStart = document.createRange();
+  toStart.selectNodeContents(element);
+  toStart.setEnd(range.startContainer, range.startOffset);
+  const toEnd = document.createRange();
+  toEnd.selectNodeContents(element);
+  toEnd.setEnd(range.endContainer, range.endOffset);
+  return { start: toStart.toString().length, end: toEnd.toString().length };
+}
+
+// Selects the text between two offsets, as selectionIn measured them.
+function selectInText(element, offsets) {
+  const range = document.createRange();
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  let seen = 0;
+  let startSet = false;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const length = node.nodeValue.length;
+    if (!startSet && offsets.start <= seen + length) {
+      range.setStart(node, offsets.start - seen);
+      startSet = true;
+    }
+    if (startSet && offsets.end <= seen + length) {
+      range.setEnd(node, offsets.end - seen);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      return;
+    }
+    seen += length;
+  }
+  placeCaretAtEnd(element);
+}
+
 // Handle keyboard events during editing
 function handleEditKeydown(e) {
   const element = e.target;
@@ -503,6 +569,9 @@ function handleDocumentClick(e) {
 
   const clickedElement = e.target;
 
+  // A click anywhere but on the photo spot closes the parent's photo toolbar
+  if (!clickedElement.closest("[data-editable-image]")) sendMessage("PAGE_CLICK", {});
+
   // If clicked element is not editable, clear all persistent flags and hide toolbar
   if (
     !clickedElement.hasAttribute("data-editable") &&
@@ -573,7 +642,7 @@ function handleResize() {
 
 // Handle style updates and content updates from parent
 window.addEventListener("message", function (event) {
-  if (event.origin !== window.origin || event.source !== window.parent) return;
+  if (event.source !== window.parent) return;
 
   const { type, payload } = event.data || {};
 
@@ -591,6 +660,8 @@ window.addEventListener("message", function (event) {
     lastFitZoom = 0;
     sendFitZoom();
     window.addEventListener("resize", sendFitZoom);
+    lastScroll = { x: window.scrollX, y: window.scrollY };
+    window.addEventListener("scroll", sendPageScroll, { passive: true });
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(schedulePaginate);
       document.fonts.addEventListener("loadingdone", schedulePaginate);
@@ -652,6 +723,7 @@ function updateContent(newContent) {
       ? {
           path: editPath,
           typed: editingElement.innerHTML,
+          selection: selectionIn(editingElement),
           original: editOriginal && editOriginal.path === editPath ? editOriginal : null,
         }
       : null;
@@ -686,7 +758,8 @@ function updateContent(newContent) {
       if (element && editing.original && element.textContent.trim() === editing.original.text) {
         handleEditModeToggle(editing.path, true);
         element.innerHTML = editing.typed;
-        placeCaretAtEnd(element);
+        if (editing.selection) selectInText(element, editing.selection);
+        else placeCaretAtEnd(element);
       } else {
         // Another line is at that path now: the edit ends, as with Escape. The reason tells the
         // workspace the text typed here was dropped by a change from outside.
@@ -786,7 +859,11 @@ function applySuggestions() {
       return;
     }
     const element = findElementById(path);
-    if (element && element.contentEditable !== "true") decorateLine(element, item);
+    // The page still says what it said before the rewrite: drawing it now would show the
+    // old text as added. The change is drawn once the page with the new text lands.
+    if (element && element.contentEditable !== "true" && !sameText(element.textContent, lineText(item.before))) {
+      decorateLine(element, item);
+    }
   });
   restoreFocus();
   schedulePaginate();
@@ -923,6 +1000,11 @@ function restoreLine(entry) {
 // Descriptions are stored as HTML (Curri's summary is one or more <p>); every other
 // line is plain text, which may hold a "<" ("<5 years", "C<->D") that is not markup.
 const MARKUP = /<\/?(?:p|br|ul|ol|li|b|i|u|em|strong|a|span|div|h[1-6])(?:\s[^<>]*)?\/?>/i;
+
+function sameText(a, b) {
+  const plain = (text) => String(text).replace(/\s+/g, " ").trim();
+  return plain(a) === plain(b);
+}
 
 function lineText(value) {
   const text = String(value);
@@ -1564,8 +1646,31 @@ function keepsWithNext(element, depth) {
   return (depth || 0) < 3 && children.length > 0 && keepsWithNext(children[children.length - 1], (depth || 0) + 1);
 }
 
+// A column with `box-decoration-break: clone` repeats its padding on every sheet the
+// PDF prints it on, so inside it the sheet starts and ends that much further in.
+// Its top and bottom borders repeat the same way.
+function insideClones(element, page) {
+  let top = 0;
+  let bottom = 0;
+  for (let at = element; at && at.id !== "cv-content"; at = at.parentElement) {
+    const style = getComputedStyle(at);
+    if (style.boxDecorationBreak === "clone" || style.webkitBoxDecorationBreak === "clone") {
+      top += ((parseFloat(style.paddingTop) || 0) + (parseFloat(style.borderTopWidth) || 0)) * pageScale;
+      bottom += ((parseFloat(style.paddingBottom) || 0) + (parseFloat(style.borderBottomWidth) || 0)) * pageScale;
+    }
+  }
+  if (top === 0 && bottom === 0) return page;
+  return {
+    top: page.top + top,
+    limit: page.limit - bottom,
+    next: page.next + top,
+    content: page.content - top - bottom,
+  };
+}
+
 // Moves the first unit that crosses the page's bottom margin to the next sheet; false when none does.
-function pushOne(container, page) {
+function pushOne(container, sheet) {
+  const page = insideClones(container, sheet);
   for (const child of flowChildren(container)) {
     const childBox = box(child);
     if (childBox.bottom <= page.limit + EPSILON || childBox.top >= page.next - EPSILON) continue;
@@ -1575,7 +1680,7 @@ function pushOne(container, page) {
       pushDown(keptWithPrevious(child, page), page);
       return true;
     }
-    if (pushOne(child, page)) return true;
+    if (pushOne(child, sheet)) return true;
   }
   return false;
 }
@@ -1603,8 +1708,10 @@ function pushDown(element, page) {
   const distance = page.next - box(element).top;
   if (distance <= 0) return;
   if (isRow(getComputedStyle(element.parentElement))) {
-    // A spacer would sit beside it: its margin moves it instead.
-    element.setAttribute("data-curri-push", element.style.marginTop);
+    // A spacer would sit beside it: its margin moves it instead. Pushed a second time in
+    // one pass it keeps the margin saved the first time, or clearing would leave a push
+    // behind and every later pass would add to it, dropping the content page by page.
+    if (!element.hasAttribute("data-curri-push")) element.setAttribute("data-curri-push", element.style.marginTop);
     element.style.marginTop = "calc(" + getComputedStyle(element).marginTop + " + " + distance / pageScale + "px)";
     return;
   }
@@ -1655,6 +1762,17 @@ function drawSheets(pageElement, pages, geometry) {
 }
 
 // The zoom that fits the sheet and its side padding to the frame's width.
+// The parent cannot read this frame's scroll position or listen to its scroll
+// events (the frame has an opaque origin), so the page says how far it moved,
+// and the parent's line toolbar follows its line.
+let lastScroll = { x: 0, y: 0 };
+function sendPageScroll() {
+  const dx = window.scrollX - lastScroll.x;
+  const dy = window.scrollY - lastScroll.y;
+  lastScroll = { x: window.scrollX, y: window.scrollY };
+  sendMessage("PAGE_SCROLL", { dx: dx, dy: dy });
+}
+
 function sendFitZoom() {
   const width = document.documentElement.clientWidth;
   if (!width) return;
@@ -1681,7 +1799,7 @@ document.addEventListener("DOMContentLoaded", function () {
   if (window.parent && window.parent !== window) {
     window.parent.postMessage(
       { type: "READY", payload: { timestamp: Date.now() } },
-      window.origin
+      "*"
     );
   }
 

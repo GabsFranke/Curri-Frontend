@@ -49,9 +49,24 @@ const page = (html: string) => send("CONTENT_UPDATE", { content: html });
 const line = (dataPath: string) => document.querySelector<HTMLElement>(`[data-path="${dataPath}"]`)!;
 const keyDown = (element: HTMLElement, key: string) =>
   element.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
-const caretAtEnd = (element: HTMLElement) => {
+/** The user's selection in the element's text, as the offsets of its start and end. */
+const selectionOffsets = (element: HTMLElement) => {
   const range = window.getSelection()!.getRangeAt(0);
-  return range.collapsed && range.endContainer === element && range.endOffset === element.childNodes.length;
+  const before = (container: Node, offset: number) => {
+    const measure = document.createRange();
+    measure.selectNodeContents(element);
+    measure.setEnd(container, offset);
+    return measure.toString().length;
+  };
+  return { start: before(range.startContainer, range.startOffset), end: before(range.endContainer, range.endOffset) };
+};
+/** The user selects from `start` to `end` in the element's single text node. */
+const select = (element: HTMLElement, start: number, end = start) => {
+  const range = document.createRange();
+  range.setStart(element.firstChild!, start);
+  range.setEnd(element.firstChild!, end);
+  window.getSelection()!.removeAllRanges();
+  window.getSelection()!.addRange(range);
 };
 
 const LIST = (items: string[]) =>
@@ -81,17 +96,58 @@ afterEach(() => {
 });
 
 describe("iframe controller", () => {
-  it("keeps the typed text and puts the caret at the end when an update leaves the line at its path", () => {
+  it("tells the parent how far the page scrolled, since the parent cannot read the frame's window", () => {
+    const scrollTo = (y: number) => {
+      Object.defineProperty(window, "scrollY", { value: y, configurable: true });
+      window.dispatchEvent(new Event("scroll"));
+    };
+    scrollTo(120);
+    expect(messages("PAGE_SCROLL").at(-1)?.payload).toEqual({ dx: 0, dy: 120 });
+    scrollTo(40);
+    expect(messages("PAGE_SCROLL").at(-1)?.payload).toEqual({ dx: 0, dy: -80 });
+    Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
+  });
+
+  it("keeps the typed text and the caret where the user had it when an update leaves the line at its path", () => {
     page(`<ul>${LIST(["Built dashboards", "Led the migration"])}</ul>`);
     send("EDIT_MODE_TOGGLE", { elementId: "list.1", enabled: true });
     line("list.1").textContent = "Led the migration to React";
+    // The user moved back to just after "Led".
+    select(line("list.1"), 3);
 
     page(`<p data-editable data-path="summary">New summary</p><ul>${LIST(["Built dashboards", "Led the migration"])}</ul>`);
 
     expect(line("list.1").contentEditable).toBe("true");
     expect(line("list.1").textContent).toBe("Led the migration to React");
-    expect(caretAtEnd(line("list.1"))).toBe(true);
+    expect(selectionOffsets(line("list.1"))).toEqual({ start: 3, end: 3 });
     expect(sent.some((message) => message.type === "EDIT_CANCEL")).toBe(false);
+  });
+
+  it("keeps a selected range through an update, across the markup of the line", () => {
+    page('<p data-editable data-path="summary">Built <b>fast</b> dashboards</p><ul>' + LIST(["One"]) + "</ul>");
+    send("EDIT_MODE_TOGGLE", { elementId: "summary", enabled: true });
+    const text = line("summary");
+    // "fast dashb": from inside the <b> into the text after it.
+    const range = document.createRange();
+    range.setStart(text.querySelector("b")!.firstChild!, 0);
+    range.setEnd(text.lastChild!, 6);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+
+    page('<p data-editable data-path="summary">Built <b>fast</b> dashboards</p><ul>' + LIST(["One", "Two"]) + "</ul>");
+
+    expect(selectionOffsets(line("summary"))).toEqual({ start: 6, end: 16 });
+  });
+
+  it("puts the caret at the end when the user's selection was not in the line", () => {
+    page(`<ul>${LIST(["Built dashboards", "Led the migration"])}</ul>`);
+    send("EDIT_MODE_TOGGLE", { elementId: "list.1", enabled: true });
+    window.getSelection()!.removeAllRanges();
+
+    page(`<ul>${LIST(["Built dashboards", "Led the migration"])}<li>New</li></ul>`);
+
+    expect(line("list.1").contentEditable).toBe("true");
+    expect(selectionOffsets(line("list.1"))).toEqual({ start: 17, end: 17 });
   });
 
   it("ends the edit when an update puts another line at the edited path", () => {
@@ -216,6 +272,21 @@ describe("Curri's changes on the page", () => {
       "Accept",
       "Undo",
     ]);
+  });
+
+  it("does not show the old text as added while the page still has it, and draws the change once the new page lands", () => {
+    page('<p data-editable data-path="summary">Old  summary</p>');
+    send("SUGGESTIONS", { items: [{ path: "summary", before: "<p>Old summary</p>" }], canUndo: true });
+
+    // The CV holds Curri's text, but the page on screen is the one rendered before it.
+    expect(line("summary").hasAttribute("data-curri-pending")).toBe(false);
+    expect(line("summary").querySelector("ins")).toBeNull();
+    expect(line("summary").textContent).toBe("Old  summary");
+
+    page(SUMMARY);
+    expect(line("summary").hasAttribute("data-curri-pending")).toBe(true);
+    expect(line("summary").querySelector("del.curri-del")!.textContent).toBe("Removed: Old summary");
+    expect(line("summary").querySelector("ins.curri-ins")!.textContent).toBe("Added: New summary");
   });
 
   it("a pending line can't be edited until it is settled", () => {
@@ -907,6 +978,73 @@ describe("pages", () => {
     `<section id="education"><h2 data-h="30">Education</h2>${item}</section>` +
     "</div>";
 
+  it("remembers a row item's own margin when it is pushed more than once, so later passes do not add up", async () => {
+    // This layout does not move an item its margin pushed, so the same item is pushed again and again.
+    page(
+      `<div class="cv-container" data-pt="${MARGIN}" data-pb="${MARGIN}">` +
+        '<div data-h="1000"></div>' +
+        '<div style="display: flex"><div id="cell" style="margin-top: 5px" data-h="600"></div><div data-h="1"></div></div>' +
+        "</div>"
+    );
+    await nextFrame();
+    await nextFrame();
+
+    expect(document.getElementById("cell")!.getAttribute("data-curri-push")).toBe("5px");
+  });
+
+  it("keeps a cloned column's padding on every sheet, as the PDF does", async () => {
+    const real = window.getComputedStyle.bind(window);
+    jest.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+      const style = real(element, pseudo);
+      if (element.id !== "column") return style;
+      const clone: Record<string, string> = { boxDecorationBreak: "clone", paddingTop: "40px", paddingBottom: "60px" };
+      return new Proxy(style, {
+        get: (target, key) => (typeof key === "string" && key in clone ? clone[key] : Reflect.get(target, key)),
+      });
+    });
+    // The second entry ends at 1040: inside the page margin (1072.5), past the column's padding (1012.5).
+    page(
+      `<div class="cv-container" data-pt="${MARGIN}" data-pb="${MARGIN}">` +
+        '<div id="column" data-pt="40" data-pb="60">' +
+        '<div class="item" data-h="900"></div><div class="item" id="second" data-h="50"></div>' +
+        "</div></div>"
+    );
+    await nextFrame();
+    await nextFrame();
+
+    const spacer = document.getElementById("second")!.previousElementSibling as HTMLElement;
+    expect(spacer.classList.contains("curri-page-gap")).toBe(true);
+    // It lands below the next sheet's margin and the column's top padding.
+    expect(parseFloat(spacer.style.height)).toBeCloseTo(SHEET + gap + MARGIN + 40 - 990, 1);
+    expect(messages("PAGE_COUNT").at(-1)!.payload).toEqual({ totalPages: 2 });
+  });
+
+  it("keeps a cloned column's borders on every sheet too, as the PDF does", async () => {
+    const real = window.getComputedStyle.bind(window);
+    jest.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+      const style = real(element, pseudo);
+      if (element.id !== "column") return style;
+      const clone: Record<string, string> = { boxDecorationBreak: "clone", borderTopWidth: "40px", borderBottomWidth: "60px" };
+      return new Proxy(style, {
+        get: (target, key) => (typeof key === "string" && key in clone ? clone[key] : Reflect.get(target, key)),
+      });
+    });
+    // As with padding: the second entry ends at 1040, inside the margin (1072.5) but past the border (1012.5).
+    page(
+      `<div class="cv-container" data-pt="${MARGIN}" data-pb="${MARGIN}">` +
+        '<div id="column" data-pt="40" data-pb="60">' +
+        '<div class="item" data-h="900"></div><div class="item" id="second" data-h="50"></div>' +
+        "</div></div>"
+    );
+    await nextFrame();
+    await nextFrame();
+
+    const spacer = document.getElementById("second")!.previousElementSibling as HTMLElement;
+    expect(spacer.classList.contains("curri-page-gap")).toBe(true);
+    expect(parseFloat(spacer.style.height)).toBeCloseTo(SHEET + gap + MARGIN + 40 - 990, 1);
+    expect(messages("PAGE_COUNT").at(-1)!.payload).toEqual({ totalPages: 2 });
+  });
+
   it("moves an entry that does not fit to the next sheet, with its heading, and draws the sheets", async () => {
     page(CV('<div class="item"><p data-h="60">A</p><p data-h="60">B</p></div>'));
     await nextFrame();
@@ -1144,5 +1282,94 @@ describe("a line Curri is rewriting", () => {
     expect(rule).toMatch(/animation: curri-rewriting/);
     const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
     expect(reduced).toMatch(/\[data-curri-rewriting\] \{\s*animation: none !important;/);
+  });
+});
+
+describe("the photo spot", () => {
+  const JPEG = "data:image/jpeg;base64,/9j/4AAQ";
+  const PLACEHOLDER = "data:image/svg+xml;base64,PHN2Zy8+";
+  const photoPage = (src: string) =>
+    page(`<p data-editable data-path="summary">Frontend developer</p><img data-editable-image data-path="about_me.photo" src="${src}">`);
+  const photo = () => document.querySelector<HTMLImageElement>("[data-editable-image]")!;
+  const BOUNDS = { x: 10, y: 20, width: 72, height: 90 };
+
+  beforeEach(() => {
+    jest.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const rect = this.hasAttribute("data-editable-image") ? BOUNDS : { x: 0, y: 0, width: 400, height: 20 };
+      return { ...rect, top: rect.y, left: rect.x, right: rect.x + rect.width, bottom: rect.y + rect.height, toJSON: () => rect } as DOMRect;
+    });
+  });
+
+  it("tells the parent about a click on the user's photo, where it is and that it is a photo", () => {
+    photoPage(JPEG);
+
+    click(photo());
+
+    expect(messages("PHOTO_CLICK")).toEqual([expect.objectContaining({ payload: { bounds: BOUNDS, hasPhoto: true } })]);
+  });
+
+  it("tells the parent the page holds the placeholder, by its SVG source (a user photo is always a JPEG)", () => {
+    photoPage(PLACEHOLDER);
+
+    click(photo());
+
+    expect(messages("PHOTO_CLICK")).toEqual([expect.objectContaining({ payload: { bounds: BOUNDS, hasPhoto: false } })]);
+  });
+
+  it("draws the photo as clickable, with the ring of a hovered line", () => {
+    photoPage(JPEG);
+    const css = StyleGenerator.generateInlineEditCSS(true);
+
+    expect(photo().classList.contains("editable-photo")).toBe(true);
+    expect(css).toMatch(/\.editable-photo \{[^}]*cursor: pointer/);
+    expect(css).toMatch(/\.editable-photo:hover \{\s*box-shadow: 0 0 0 calc\(2px \/ var\(--curri-zoom, 1\)\) var\(--curri-hover\);/);
+    // Not drawn that way when the page is not editable.
+    expect(StyleGenerator.generateInlineEditCSS(false)).not.toMatch(/\.editable-photo( \{|:hover)/);
+  });
+
+  it("is wired again by every new render, once", () => {
+    photoPage(JPEG);
+    photoPage(PLACEHOLDER);
+    photoPage(JPEG);
+
+    click(photo());
+
+    expect(messages("PHOTO_CLICK")).toHaveLength(1);
+    expect(photo().classList.contains("editable-photo")).toBe(true);
+  });
+
+  it("does nothing while inline editing is off, as on a template's sample page", () => {
+    photoPage(JPEG);
+    send("INLINE_EDIT_TOGGLE", { enabled: false });
+
+    click(photo());
+
+    expect(messages("PHOTO_CLICK")).toHaveLength(0);
+    expect(photo().classList.contains("editable-photo")).toBe(false);
+
+    send("INLINE_EDIT_TOGGLE", { enabled: true });
+    click(photo());
+    expect(messages("PHOTO_CLICK")).toHaveLength(1);
+  });
+
+  it("never wires the photo of a page that opened with inline editing off", () => {
+    send("INIT", { iframeId: "frame-2", enableInlineEdit: false });
+    photoPage(JPEG);
+
+    click(photo());
+
+    expect(messages("PHOTO_CLICK")).toHaveLength(0);
+    expect(photo().classList.contains("editable-photo")).toBe(false);
+  });
+
+  it("reports a click anywhere else on the page so the parent can close its photo toolbar, but not a click on the photo", () => {
+    photoPage(JPEG);
+
+    // (Earlier tests' pages keep their document listeners, so count what a click adds, not the total.)
+    click(photo());
+    expect(messages("PAGE_CLICK")).toHaveLength(0);
+
+    click(line("summary"));
+    expect(messages("PAGE_CLICK").length).toBeGreaterThan(0);
   });
 });

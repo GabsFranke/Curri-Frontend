@@ -6,7 +6,7 @@
 
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { useChatStore } from "@/store/chatStore";
-import { getTaskStatus } from "@/lib/api";
+import { createStreamTicket, getTaskStatus } from "@/lib/api";
 import { useStreamingAgent } from "../useStreamingAgent";
 
 const mockCreateTask = jest.fn();
@@ -15,13 +15,15 @@ jest.mock("../useApiClient", () => ({
   useApiClient: () => ({ createTask: mockCreateTask, cancelTask: mockCancelTask }),
 }));
 jest.mock("@/lib/api", () => ({
-  getAuthToken: jest.fn().mockResolvedValue("token"),
+  createStreamTicket: jest.fn(),
   getTaskStatus: jest.fn(),
+  chatRunActiveMessage: () => null,
 }));
 jest.mock("swr", () => ({ mutate: jest.fn() }));
 jest.mock("../useNetworkStatus", () => ({ waitForOnline: jest.fn().mockResolvedValue(undefined) }));
 
 const mockGetTaskStatus = getTaskStatus as jest.Mock;
+const mockCreateStreamTicket = createStreamTicket as jest.Mock;
 
 class FakeEventSource {
   static OPEN = 1;
@@ -31,7 +33,10 @@ class FakeEventSource {
   onmessage: ((event: MessageEvent) => void) | null = null;
   onerror: ((event: Event) => void) | null = null;
   close = jest.fn();
-  constructor(public url: string) {
+  constructor(
+    public url: string,
+    public options?: { withCredentials?: boolean }
+  ) {
     FakeEventSource.instances.push(this);
   }
   send(event: unknown) {
@@ -52,6 +57,7 @@ beforeEach(() => {
   mockCreateTask.mockReset();
   mockCancelTask.mockReset().mockResolvedValue(undefined);
   mockGetTaskStatus.mockReset();
+  mockCreateStreamTicket.mockReset().mockResolvedValue("ticket-1");
   useChatStore.setState({ sessions: {} });
   useChatStore.getState().createNewSession("s1", "fast");
 });
@@ -62,7 +68,7 @@ describe("Stop while connecting", () => {
     mockCreateTask.mockReturnValue(new Promise((resolve) => (resolveTask = resolve)));
     const { result } = renderHook(() => useStreamingAgent("s1"));
 
-    let run: Promise<void> = Promise.resolve();
+    let run: Promise<boolean> = Promise.resolve(false);
     act(() => {
       run = result.current.streamAgent({ user_message: "Go" } as never);
     });
@@ -154,9 +160,31 @@ describe("reconnecting", () => {
     expect(session().streamingMessage).toBe("");
   });
 
-  it("stops retrying once the task has ended, without an error", async () => {
-    mockGetTaskStatus.mockResolvedValue({ canReconnect: false, status: "completed" });
-    useChatStore.setState((state) => ({ ...state, revalidateMessages: jest.fn().mockResolvedValue(undefined) }));
+  it.each(["completed", "failed", "cancelled"])(
+    "stops retrying once the task has ended (%s), without an error or a notice",
+    async (status) => {
+      mockGetTaskStatus.mockResolvedValue({ canReconnect: false, status });
+      const revalidate = jest.fn().mockResolvedValue(undefined);
+      useChatStore.setState((state) => ({ ...state, revalidateMessages: revalidate }));
+      const { result } = renderHook(() => useStreamingAgent("s1"));
+
+      let ok = true;
+      await act(async () => {
+        ok = await result.current.reconnectToTask("task-4");
+      });
+
+      expect(ok).toBe(false);
+      expect(revalidate).toHaveBeenCalledWith("s1");
+      expect(session().streamState).toBe("idle");
+      expect(session().streamNotice).toBe("");
+      expect(mockCreateStreamTicket).not.toHaveBeenCalled();
+    }
+  );
+
+  it("tells the user a restart stopped the run, reads the saved list, and lets them send again", async () => {
+    mockGetTaskStatus.mockResolvedValue({ canReconnect: false, status: "interrupted" });
+    const revalidate = jest.fn().mockResolvedValue(undefined);
+    useChatStore.setState((state) => ({ ...state, revalidateMessages: revalidate }));
     const { result } = renderHook(() => useStreamingAgent("s1"));
 
     let ok = true;
@@ -165,8 +193,180 @@ describe("reconnecting", () => {
     });
 
     expect(ok).toBe(false);
-    expect(session().streamState).toBe("idle");
+    expect(revalidate).toHaveBeenCalledWith("s1");
+    expect(session().streamState).toBe("interrupted");
+    expect(session().streamNotice).toBe(
+      "Curri stopped because the server restarted. Your conversation is saved, so send a message to continue."
+    );
+    expect(FakeEventSource.instances).toHaveLength(0);
+
+    // The next message starts a run and clears the notice.
+    mockCreateTask.mockResolvedValue({ taskId: "task-4b" });
+    await act(async () => {
+      await result.current.streamAgent({ user_message: "Continue" } as never);
+    });
+    expect(session().streamState).toBe("streaming");
     expect(session().streamNotice).toBe("");
+  });
+
+  it("tells the user the same when the restart is found after a dropped stream", async () => {
+    jest.useFakeTimers();
+    mockCreateTask.mockResolvedValue({ taskId: "task-4c" });
+    const revalidate = jest.fn().mockResolvedValue(undefined);
+    useChatStore.setState((state) => ({ ...state, revalidateMessages: revalidate }));
+    const { result } = renderHook(() => useStreamingAgent("s1"));
+    await act(async () => {
+      await result.current.streamAgent({ user_message: "Go" } as never);
+    });
+
+    mockGetTaskStatus.mockResolvedValue({ canReconnect: false, status: "interrupted" });
+    await act(async () => latest().onerror?.(new Event("error")));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(1000);
+    });
+
+    expect(FakeEventSource.instances).toHaveLength(1);
+    expect(revalidate).toHaveBeenCalledWith("s1");
+    expect(session().streamState).toBe("interrupted");
+    expect(session().streamNotice).toMatch(/server restarted/);
+  });
+});
+
+describe("the stream ticket", () => {
+  it("is asked for before the first connect, and the stream opens with it (not the login token) and with credentials", async () => {
+    mockCreateTask.mockResolvedValue({ taskId: "task-t1" });
+    mockCreateStreamTicket.mockResolvedValue("tick/et+1");
+    const { result } = renderHook(() => useStreamingAgent("s1"));
+
+    await act(async () => {
+      await result.current.streamAgent({ user_message: "Go" } as never);
+    });
+
+    expect(mockCreateStreamTicket).toHaveBeenCalledTimes(1);
+    expect(mockCreateStreamTicket).toHaveBeenCalledWith("task-t1");
+    expect(FakeEventSource.instances).toHaveLength(1);
+    expect(latest().url.endsWith(`/api/v1/agent/tasks/task-t1/stream/${encodeURIComponent("tick/et+1")}`)).toBe(true);
+    expect(latest().options).toEqual({ withCredentials: true });
+  });
+
+  it("is asked for again on each reconnect, and each stream opens with its own", async () => {
+    jest.useFakeTimers();
+    mockCreateTask.mockResolvedValue({ taskId: "task-t2" });
+    mockGetTaskStatus.mockResolvedValue({ canReconnect: true, status: "running" });
+    mockCreateStreamTicket.mockResolvedValueOnce("ticket-first").mockResolvedValueOnce("ticket-second");
+    const { result } = renderHook(() => useStreamingAgent("s1"));
+    await act(async () => {
+      await result.current.streamAgent({ user_message: "Go" } as never);
+    });
+    expect(latest().url).toContain("/stream/ticket-first");
+
+    await act(async () => latest().onerror?.(new Event("error")));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(1000);
+    });
+
+    expect(mockCreateStreamTicket).toHaveBeenCalledTimes(2);
+    expect(FakeEventSource.instances).toHaveLength(2);
+    expect(latest().url).toContain("/api/v1/agent/tasks/task-t2/stream/ticket-second");
+    expect(latest().url).not.toContain("ticket-first");
+    expect(latest().options).toEqual({ withCredentials: true });
+  });
+
+  it("keeps the replay position in the URL of a reconnect, after the ticket", async () => {
+    jest.useFakeTimers();
+    mockCreateTask.mockResolvedValue({ taskId: "task-t3" });
+    mockGetTaskStatus.mockResolvedValue({ canReconnect: true, status: "running" });
+    const { result } = renderHook(() => useStreamingAgent("s1"));
+    await act(async () => {
+      await result.current.streamAgent({ user_message: "Go" } as never);
+    });
+    act(() => useChatStore.getState().updateSessionState("s1", { turnStream: { ...session().turnStream, lastSeq: 4 } }));
+
+    await act(async () => latest().onerror?.(new Event("error")));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(1000);
+    });
+
+    expect(latest().url).toMatch(/\/stream\/ticket-1\?after=4$/);
+  });
+
+  it("is asked for when a run is joined again after a reload, and that stream opens with credentials", async () => {
+    mockGetTaskStatus.mockResolvedValue({ canReconnect: true, status: "running" });
+    const { result } = renderHook(() => useStreamingAgent("s1"));
+    await act(async () => {
+      void result.current.reconnectToTask("task-t4");
+    });
+    await waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
+
+    expect(mockCreateStreamTicket).toHaveBeenCalledWith("task-t4");
+    expect(latest().url).toContain("/api/v1/agent/tasks/task-t4/stream/ticket-1");
+    expect(latest().options).toEqual({ withCredentials: true });
+  });
+
+  it("fails the first connect like a token failure did: an error with a notice, and no stream", async () => {
+    mockCreateTask.mockResolvedValue({ taskId: "task-t5" });
+    mockCreateStreamTicket.mockRejectedValue(new Error("ticket refused"));
+    const { result } = renderHook(() => useStreamingAgent("s1"));
+
+    await act(async () => {
+      await result.current.streamAgent({ user_message: "Go" } as never);
+    });
+
+    expect(FakeEventSource.instances).toHaveLength(0);
+    expect(session().streamState).toBe("error");
+    expect(session().streamNotice).toMatch(/Failed to connect to the server/);
+  });
+
+  it("counts a failed ticket on a reconnect as a failed attempt, and the next attempt can still succeed", async () => {
+    jest.useFakeTimers();
+    mockCreateTask.mockResolvedValue({ taskId: "task-t6" });
+    mockGetTaskStatus.mockResolvedValue({ canReconnect: true, status: "running" });
+    mockCreateStreamTicket
+      .mockResolvedValueOnce("ticket-first")
+      .mockRejectedValueOnce(new Error("ticket refused"))
+      .mockResolvedValueOnce("ticket-third");
+    const { result } = renderHook(() => useStreamingAgent("s1"));
+    await act(async () => {
+      await result.current.streamAgent({ user_message: "Go" } as never);
+    });
+
+    await act(async () => latest().onerror?.(new Event("error")));
+    // Attempt 1 (after 1 s): the ticket fails, no stream opens.
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(1000);
+    });
+    expect(mockCreateStreamTicket).toHaveBeenCalledTimes(2);
+    expect(FakeEventSource.instances).toHaveLength(1);
+    expect(session().streamState).toBe("reconnecting");
+
+    // Attempt 2 (after 2 s more): a new ticket, and the stream is back.
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(2000);
+    });
+    expect(FakeEventSource.instances).toHaveLength(2);
+    expect(latest().url).toContain("/stream/ticket-third");
+  });
+
+  it("ends in the reconnect error when every ticket fails", async () => {
+    jest.useFakeTimers();
+    mockCreateTask.mockResolvedValue({ taskId: "task-t7" });
+    mockGetTaskStatus.mockResolvedValue({ canReconnect: true, status: "running" });
+    mockCreateStreamTicket.mockResolvedValueOnce("ticket-first").mockRejectedValue(new Error("ticket refused"));
+    useChatStore.setState((state) => ({ ...state, revalidateMessages: jest.fn().mockResolvedValue(undefined) }));
+    const { result } = renderHook(() => useStreamingAgent("s1"));
+    await act(async () => {
+      await result.current.streamAgent({ user_message: "Go" } as never);
+    });
+
+    await act(async () => latest().onerror?.(new Event("error")));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(1000 + 2000 + 4000);
+    });
+
+    expect(mockCreateStreamTicket).toHaveBeenCalledTimes(4);
+    expect(FakeEventSource.instances).toHaveLength(1);
+    expect(session().streamState).toBe("error");
+    expect(session().streamNotice).toMatch(/Connection lost/);
   });
 });
 

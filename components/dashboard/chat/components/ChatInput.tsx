@@ -22,6 +22,12 @@ import ChatOptions from "./ChatOptions";
 import type { ThinkingLevel } from "@/types/modelConfig";
 import { getFilledShade } from "@/styles/theme";
 
+/** What the user sent that the server refused: it goes back to the input, file included. */
+export interface ReturnedInput {
+  text: string;
+  file?: File;
+}
+
 interface ChatInputProps {
   onSendMessage: (messageText: string) => void;
   onStopSending: () => void;
@@ -30,6 +36,9 @@ interface ChatInputProps {
   placeholder?: string;
   onSendFile: (file: File, messageText: string) => void;
   onError?: (message: string) => void; // Callback for validation errors
+  /** A refused message to put back; `onReturnedTaken` runs once it is in the input. */
+  returned?: ReturnedInput | null;
+  onReturnedTaken?: () => void;
 
   selectedModelGroup: "fast" | "quality";
   onModelGroupChange: (group: "fast" | "quality") => void;
@@ -78,6 +87,8 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
     placeholder = "Type your message...",
     onSendFile,
     onError,
+    returned,
+    onReturnedTaken,
     selectedModelGroup,
     onModelGroupChange,
     selectedFastModelId,
@@ -92,6 +103,15 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [isDragging, setIsDragging] = useState(false);
+
+    // A refused message comes back; anything typed meanwhile stays after it.
+    useEffect(() => {
+      if (!returned) return;
+      setInputText((current) => (current.trim() ? `${returned.text}
+${current}` : returned.text));
+      if (returned.file) setSelectedFile(returned.file);
+      onReturnedTaken?.();
+    }, [returned, onReturnedTaken]);
 
     // Get model configuration
     const { getModelById } = useModelConfig();

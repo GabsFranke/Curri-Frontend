@@ -4,7 +4,7 @@ import React from "react";
 import { Box } from "@mui/material";
 import { StyleVariables, Template } from "@/types/style.types";
 import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
-import type { ElementClickCallback } from "@/hooks/useIframeBridge";
+import type { ElementClickCallback, PhotoClickCallback } from "@/hooks/useIframeBridge";
 
 /**
  * Content types that can be rendered in the preview
@@ -26,8 +26,6 @@ export interface LivePreviewProps {
   previewType: "cv" | "template";
   /** Style revision for reactivity tracking */
   styleRevision?: number;
-  /** Content revision for reactivity tracking */
-  contentRevision?: number;
   /** Callback when content changes through inline editing */
   onContentChange?: (content: Partial<PreviewContent>) => void;
   /** Callback when styles change */
@@ -36,8 +34,6 @@ export interface LivePreviewProps {
   isLoading?: boolean;
   /** Error state */
   error?: Error | null;
-  /** Custom placeholder data for template previews */
-  placeholderData?: Record<string, unknown>;
   /** Additional CSS to inject */
   additionalCSS?: string;
   /** CV Data for actions, passed down to containers */
@@ -59,6 +55,8 @@ export interface LivePreviewProps {
   onElementDoubleClick?: (elementId: string) => void;
   /** A click on an editable element (click-to-edit on the CV page). */
   onElementClick?: ElementClickCallback;
+  /** A click on the photo spot of the CV page. */
+  onPhotoClick?: PhotoClickCallback;
   onEditSave?: (elementId: string, content: string, unchanged?: boolean) => void;
   onEditCancel?: (elementId: string) => void;
 }
@@ -70,11 +68,11 @@ export const LivePreview: React.FC<LivePreviewProps> = (props) => {
   const {
     previewType,
     styleRevision,
-    contentRevision,
     onElementHover,
     onElementLeave,
     onElementDoubleClick,
     onElementClick,
+    onPhotoClick,
     onEditSave,
     onEditCancel,
     ...rest
@@ -89,11 +87,11 @@ export const LivePreview: React.FC<LivePreviewProps> = (props) => {
         <CVPreviewContainer
           {...rest}
           styleRevision={styleRevision}
-          contentRevision={contentRevision}
           onElementHover={onElementHover}
           onElementLeave={onElementLeave}
           onElementDoubleClick={onElementDoubleClick}
           onElementClick={onElementClick}
+          onPhotoClick={onPhotoClick}
           onEditSave={onEditSave}
           onEditCancel={onEditCancel}
         />

@@ -83,7 +83,8 @@ describe("CVWorkspaceToolbar Apply and track", () => {
     expect(button).toHaveClass("MuiButton-outlined");
     // Wrapped in a span, so its tooltip still works while it is disabled.
     expect(button.parentElement!.tagName).toBe("SPAN");
-    expect(button.parentElement!.nextElementSibling).toBe(screen.getByRole("button", { name: "Finalize and PDF" }));
+    // Finalize sits in a wrapper that anchors its photo confirm.
+    expect(button.parentElement!.nextElementSibling).toBe(screen.getByRole("button", { name: "Finalize and PDF" }).parentElement);
     fireEvent.click(button);
     expect(onApply).toHaveBeenCalledTimes(1);
   });

@@ -202,6 +202,24 @@ export const setStyleVariables = (
     variables,
   });
 
+// ==================== RENDERING ====================
+
+/**
+ * Render a template with CV data on the server. With no data the server uses
+ * its own sample CV. A template that cannot render answers 422 with
+ * `{ message, code: "TEMPLATE_RENDER_FAILED" }`. With a `cvId` the page shows
+ * that CV's photo, without one the profile photo.
+ */
+export const renderTemplate = (
+  templateId: string,
+  data?: Record<string, unknown>,
+  cvId?: string
+) =>
+  axiosInstance.post<{ html: string }>(`/api/v1/templates/${templateId}/render`, {
+    ...(data ? { data } : {}),
+    ...(cvId ? { cvId } : {}),
+  });
+
 // ==================== COMPOSITION ====================
 
 /**

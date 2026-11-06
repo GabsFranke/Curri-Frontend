@@ -1,14 +1,11 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { Box, Typography, Skeleton, Alert } from "@mui/material";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { Box, Typography, Skeleton, Alert, Button } from "@mui/material";
 import { Error as ErrorIcon } from "@mui/icons-material";
 import { StyleVariables, Template } from "@/types/style.types";
 import { IframeRenderer } from "@/components/dashboard/preview/IframeRenderer";
-import {
-  TemplateRenderer,
-  PreviewContent,
-} from "@/components/dashboard/preview/TemplateRenderer";
+import type { PreviewContent } from "@/components/dashboard/preview/LivePreview";
 import {
   useCVPreviewStore,
   useCVPreviewStoreInstance,
@@ -16,13 +13,17 @@ import {
 import * as selectors from "@/store/cvPreview/selectors";
 import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import { useComposedTemplate } from "@/hooks/useComposedTemplate";
-import type { ElementClickCallback } from "@/hooks/useIframeBridge";
+import { listLengths, useRenderedHtml } from "@/hooks/useRenderedHtml";
+import type { ElementClickCallback, PhotoClickCallback } from "@/hooks/useIframeBridge";
+import { usePhotoStore } from "@/store/photoStore";
+
+/** How long a frame may take to start its controller (its READY message) before the preview is called failed. */
+const CONTROLLER_WAIT_MS = 15000;
 
 export interface CVPreviewContainerProps {
   content: PreviewContent | null;
   styles: StyleVariables;
   styleRevision?: number;
-  contentRevision?: number;
   onContentChange?: (content: Partial<PreviewContent>) => void;
   onStyleChange?: (styles: Partial<StyleVariables>) => void;
   isLoading?: boolean;
@@ -44,6 +45,7 @@ export interface CVPreviewContainerProps {
   onElementLeave?: () => void;
   onElementDoubleClick?: (elementId: string) => void;
   onElementClick?: ElementClickCallback;
+  onPhotoClick?: PhotoClickCallback;
   onEditSave?: (elementId: string, content: string, unchanged?: boolean) => void;
   onEditCancel?: (elementId: string) => void;
 }
@@ -61,17 +63,23 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   onElementLeave,
   onElementDoubleClick,
   onElementClick,
+  onPhotoClick,
   onEditSave,
   onEditCancel,
 }) => {
   // Local state for rendering
-  const [renderedHtml, setRenderedHtml] = useState<string>("");
-  const [isHandlebarsReady, setIsHandlebarsReady] = useState(false);
-  const [renderError, setRenderError] = useState<string | null>(null);
+  // Errors the iframe reports; the server's render error comes from the hook
+  const [iframeError, setIframeError] = useState<string | null>(null);
   const [isIframeReady, setIsIframeReady] = useState(false);
   const [currentTemplateId, setCurrentTemplateId] = useState<string | null>(
     null
   );
+  // The frame's controller said READY, and how often the frame was mounted again for a
+  // navigation or a retry. A frame whose controller never starts shows nothing.
+  const [controllerSeen, setControllerSeen] = useState(false);
+  const [controllerMissing, setControllerMissing] = useState(false);
+  const [frameAttempt, setFrameAttempt] = useState(0);
+  const frameLoads = useRef(0);
 
   // Get UI state from the CVPreviewStore using individual selectors
   const zoomLevel = useCVPreviewStore(selectors.selectZoom);
@@ -93,34 +101,19 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
     composedTemplate,
     isLoading: isComposing,
     error: compositionError,
+    mutate: reloadComposed,
   } = useComposedTemplate(templateId);
 
-  useEffect(() => {
-    const initializeRenderer = async () => {
-      try {
-        await TemplateRenderer.initialize();
-        setIsHandlebarsReady(true);
-      } catch (err) {
-        console.error("Failed to initialize template renderer:", err);
-        setRenderError("Failed to load template engine");
-      }
+  // The CV's data as the server renders it
+  const previewData = useMemo(() => {
+    if (!composedTemplate || !content) return {};
+    const cv = content as CvWithTemplate;
+    return {
+      ...(cv.preview_content || {}),
+      section_metadata: cv.section_metadata,
+      section_visibility: cv.section_visibility,
+      section_order: cv.section_order,
     };
-    initializeRenderer();
-  }, []);
-
-  // Extract template data from composed template
-  const templateData = useMemo(() => {
-    if (!composedTemplate || !content) {
-      return {
-        htmlTemplate: "",
-        baseCSS: "",
-        previewData: {},
-      };
-    }
-    return TemplateRenderer.extractTemplateDataFromCV(
-      content as CvWithTemplate,
-      composedTemplate
-    );
   }, [composedTemplate, content]);
 
   // Detect template changes to update the key for iframe remount
@@ -135,38 +128,73 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
       // Reset iframe ready state when template changes
       // The iframe will be remounted due to key change
       setIsIframeReady(false);
+      setControllerSeen(false);
+      setControllerMissing(false);
+      frameLoads.current = 0;
     }
   }, [content, currentTemplateId]);
 
-  useEffect(() => {
-    if (!isHandlebarsReady || !templateData.htmlTemplate) {
-      return;
-    }
+  // The server renders. The key is what the page shows, so every way of changing
+  // it (an edit, a reorder, hiding a section, undo) renders once, and a style
+  // change, which only needs CSS, never reaches the server.
+  const previewContent = (content as CvWithTemplate | null)?.preview_content;
+  const sectionMetadata = (content as CvWithTemplate | null)?.section_metadata;
+  const sectionVisibility = (content as CvWithTemplate | null)?.section_visibility;
+  const sectionOrder = (content as CvWithTemplate | null)?.section_order;
+  const contentSignature = useMemo(
+    () => JSON.stringify([previewContent, sectionMetadata, sectionVisibility, sectionOrder]),
+    [previewContent, sectionMetadata, sectionVisibility, sectionOrder]
+  );
+  // The server puts the user's photo in the page, so a new photo renders it again.
+  const photoRevision = usePhotoStore((state) => state.photoRevision);
+  const {
+    html: renderedHtml,
+    error: serverError,
+    isRendering,
+    renderedLists,
+    retry,
+  } = useRenderedHtml(
+    composedTemplate ? templateId : null,
+    previewData,
+    `${composedTemplate?.html ?? ""}|${contentSignature}|${photoRevision}`,
+    (content as CvWithTemplate | null)?.id
+  );
+  const renderError =
+    serverError ?? iframeError ?? (controllerMissing ? "The preview did not load." : null);
 
-    const renderResult = TemplateRenderer.renderTemplate(
-      templateData.htmlTemplate,
-      templateData.previewData
-    );
-    if (renderResult.error) {
-      setRenderError(renderResult.error);
-      setRenderedHtml("");
-    } else {
-      setRenderedHtml(renderResult.html);
-      setRenderError(null);
-    }
-  }, [isHandlebarsReady, templateData]);
+  // The paths in the page on screen count from the lists it was rendered from. While
+  // the store's lists differ (a line deleted, a render not landed or failed), a click
+  // would edit the line at that path in the store, which is another line.
+  const pageIsBehind = useMemo(
+    () => renderedLists !== listLengths(previewData),
+    [renderedLists, previewData]
+  );
+  const pageIsBehindRef = useRef(pageIsBehind);
+  pageIsBehindRef.current = pageIsBehind;
+  const handleElementClick = useCallback<ElementClickCallback>(
+    (payload) => {
+      if (!pageIsBehindRef.current) onElementClick?.(payload);
+    },
+    [onElementClick]
+  );
+
+  // Every render starts clean: an iframe error belongs to the page it reported on
+  useEffect(() => {
+    setIframeError(null);
+  }, [renderedHtml, serverError]);
 
   useEffect(() => {
     setError(renderError);
   }, [renderError, setError]);
 
   const handleIframeReady = useCallback(() => {
+    setControllerSeen(true);
     setIsIframeReady(true);
   }, []);
 
   const handleError = useCallback(
-    (errorMessage: string) => setRenderError(errorMessage),
-    [setRenderError]
+    (errorMessage: string) => setIframeError(errorMessage),
+    []
   );
 
   const handlePageCountChange = useCallback(
@@ -199,19 +227,54 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   }, []);
 
   const handleIframeLoad = useCallback(() => {
+    // A srcdoc frame loads once. A second load means it navigated away (and the
+    // controller with it), so it is mounted again from the document.
+    frameLoads.current += 1;
+    if (frameLoads.current > 1) {
+      frameLoads.current = 0;
+      setIsIframeReady(false);
+      setControllerSeen(false);
+      setFrameAttempt((attempt) => attempt + 1);
+      return;
+    }
     // Small delay to ensure iframe is fully ready before sending content
     setTimeout(() => {
       setIsIframeReady(true);
     }, 100);
   }, []);
 
-  // Show loading state while composing or initializing
-  if (isLoading || isComposing || !isHandlebarsReady) {
+  const reloadFrame = useCallback(() => {
+    frameLoads.current = 0;
+    setControllerMissing(false);
+    setFrameAttempt((attempt) => attempt + 1);
+  }, []);
+
+  // Skeleton only until the first page: after that a re-render keeps the page
+  // on screen, so it never flashes and the caret stays while editing
+  const showsSkeleton = (isLoading || isComposing || isRendering) && !renderedHtml;
+  const showsError = Boolean(error || compositionError || renderError);
+  const showsFrame = !showsSkeleton && !showsError && Boolean(content);
+
+  // A new frame starts counting its loads again
+  useEffect(() => {
+    if (!showsFrame) {
+      frameLoads.current = 0;
+      setControllerSeen(false);
+    }
+  }, [showsFrame]);
+
+  useEffect(() => {
+    if (!showsFrame || controllerSeen) return;
+    const timer = setTimeout(() => setControllerMissing(true), CONTROLLER_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [showsFrame, controllerSeen, currentTemplateId, frameAttempt]);
+
+  if (showsSkeleton) {
     return <Skeleton variant="rectangular" height="100%" />;
   }
 
   // Show error state for any errors
-  if (error || compositionError || renderError) {
+  if (showsError) {
     return (
       <Box
         sx={{
@@ -224,7 +287,15 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
         }}
       >
         <ErrorIcon fontSize="large" sx={{ color: "error.main", mb: 2 }} />
-        <Alert severity="error" sx={{ maxWidth: 600 }}>
+        <Alert
+          severity="error"
+          sx={{ maxWidth: 600 }}
+          action={
+            <Button color="inherit" size="small" onClick={compositionError ? reloadComposed : controllerMissing && !serverError && !iframeError && !error ? reloadFrame : retry}>
+              Try again
+            </Button>
+          }
+        >
           <Typography variant="h6" gutterBottom>
             Preview error
           </Typography>
@@ -264,11 +335,11 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
 
   return (
     <IframeRenderer
-      key={currentTemplateId || "default"} // Force remount when template changes
+      key={`${currentTemplateId || "default"}:${frameAttempt}`} // Force remount when template changes or the frame navigated
       renderedHtml={renderedHtml}
       styles={styles}
       styleRevision={styleRevision}
-      baseCSS={templateData.baseCSS}
+      baseCSS={composedTemplate?.css ?? ""}
       additionalCSS={additionalCSS}
       zoomLevel={zoomLevel}
       currentPage={currentPage}
@@ -287,7 +358,8 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
       onElementHover={onElementHover}
       onElementLeave={onElementLeave}
       onElementDoubleClick={onElementDoubleClick}
-      onElementClick={onElementClick}
+      onElementClick={handleElementClick}
+      onPhotoClick={onPhotoClick}
       onEditSave={onEditSave}
       onEditCancel={onEditCancel}
     />

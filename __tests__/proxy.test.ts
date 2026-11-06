@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { auth0 } from "../lib/auth0";
-import { isPublicPath, proxy } from "../proxy";
+import { config, isPublicPath, proxy } from "../proxy";
 
 // jsdom has no Fetch API globals, so the request and NextResponse are stubbed.
 jest.mock("next/server", () => ({
@@ -49,6 +49,31 @@ describe("isPublicPath", () => {
 
   it.each(["/changelog", "/roadmap"])("no longer serves the archived %s page publicly", (path) => {
     expect(isPublicPath(path)).toBe(false);
+  });
+});
+
+describe("matcher", () => {
+  // Next compiles the matcher into an anchored regex; the source is one too.
+  const matcher = new RegExp(`^${config.matcher[0]}$`);
+
+  it("leaves the CV preview script out, so the cookieless sandboxed frame can load it", () => {
+    expect(matcher.test("/iframe-controller.js")).toBe(false);
+  });
+
+  it.each([
+    "/iframe-controller.js.evil",
+    "/iframe-controller.jsx",
+    "/iframe-controllerxjs",
+    "/iframe-controller.js/x",
+    "/x/iframe-controller.js",
+    "/dashboard",
+  ])("still runs the proxy for %s", (pathname) => {
+    expect(matcher.test(pathname)).toBe(true);
+  });
+
+  it("keeps the other exclusions", () => {
+    expect(matcher.test("/logo.png")).toBe(false);
+    expect(matcher.test("/_next/static/chunk.js")).toBe(false);
   });
 });
 

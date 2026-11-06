@@ -3,7 +3,8 @@ import { getAccessToken } from "@auth0/nextjs-auth0";
 import logger from "../logger";
 
 interface ApiErrorData {
-  message?: string;
+  /** A text, or `{ message, code }` when the server names the error with a code (PHOTO_REQUIRED, TEMPLATE_RENDER_FAILED). */
+  message?: string | { message?: string; code?: string };
   error_description?: string;
   error?: string;
   statusCode?: number;
@@ -24,6 +25,13 @@ export class ApiError extends Error {
     this.errorData = { ...errorData, statusCode };
     Object.setPrototypeOf(this, ApiError.prototype);
   }
+}
+
+/** The text of a failed response: the server's message (also inside `{ message, code }`), else its error text, else `fallback`. */
+function errorTextOf(errorData: ApiErrorData | undefined, fallback: string): string {
+  const message = errorData?.message;
+  const text = typeof message === "object" && message !== null ? message.message : message;
+  return text || errorData?.error_description || errorData?.error || fallback;
 }
 
 const NEXT_PUBLIC_API_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -147,11 +155,7 @@ publicAxiosInstance.interceptors.response.use(
     if (response) {
       const { status, data, config: requestConfig } = response;
       const errorData = data as ApiErrorData;
-      const errorMessage =
-        errorData?.message ||
-        errorData?.error_description ||
-        errorData?.error ||
-        message;
+      const errorMessage = errorTextOf(errorData, message);
 
       logger.error(
         `API Error: ${status} on ${requestConfig.method?.toUpperCase()} ${
@@ -238,11 +242,7 @@ axiosInstance.interceptors.response.use(
     if (response) {
       const { status, data, config: requestConfig } = response;
       const errorData = data as ApiErrorData;
-      const errorMessage =
-        errorData?.message ||
-        errorData?.error_description ||
-        errorData?.error ||
-        message;
+      const errorMessage = errorTextOf(errorData, message);
 
       if (status === 401) {
         // Retry once with a fresh token when the request carried one: the

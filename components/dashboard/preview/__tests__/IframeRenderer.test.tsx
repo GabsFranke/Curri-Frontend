@@ -1,4 +1,5 @@
 import React from "react";
+import { renderToString } from "react-dom/server";
 import { act, render, screen } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
@@ -93,18 +94,137 @@ describe("IframeRenderer", () => {
     const frame = screen.getByTitle("CV Preview") as HTMLIFrameElement;
     const toFrame = jest.spyOn(frame.contentWindow!, "postMessage").mockImplementation(() => undefined);
 
+    // The sandboxed frame has an opaque origin ("null"): the source identifies it, not the origin.
     act(() => {
-      window.dispatchEvent(new MessageEvent("message", { data: { type: "READY", payload: { timestamp: 1 } }, origin: window.origin }));
+      window.dispatchEvent(
+        new MessageEvent("message", { data: { type: "READY", payload: { timestamp: 1 } }, origin: "null", source: frame.contentWindow })
+      );
     });
     const iframeId = toFrame.mock.calls.find(([message]) => (message as { type: string }).type === "INIT")![0].payload
       .iframeId;
     act(() => {
       window.dispatchEvent(
-        new MessageEvent("message", { data: { type: "FIT_ZOOM", payload: { zoom: 0.72 }, iframeId }, origin: window.origin })
+        new MessageEvent("message", {
+          data: { type: "FIT_ZOOM", payload: { zoom: 0.72 }, iframeId },
+          origin: "null",
+          source: frame.contentWindow,
+        })
       );
     });
 
     expect(onIframeReady).toHaveBeenCalled();
     expect(onFitZoom).toHaveBeenCalledWith(0.72);
+    // The frame's origin is opaque, so the only target that reaches it is "*".
+    expect(toFrame.mock.calls.every(([, target]) => (target as unknown) === "*")).toBe(true);
+  });
+
+  it("ignores messages from any other source, whatever their origin", () => {
+    const onFitZoom = jest.fn();
+    const onIframeReady = jest.fn();
+    renderFrame({ onFitZoom, onIframeReady, isIframeReady: false });
+    const frame = screen.getByTitle("CV Preview") as HTMLIFrameElement;
+    const toFrame = jest.spyOn(frame.contentWindow!, "postMessage").mockImplementation(() => undefined);
+    const other = document.createElement("iframe");
+    document.body.appendChild(other);
+
+    const fromOther = (data: unknown, source: MessageEventSource | null, origin: string) =>
+      act(() => {
+        window.dispatchEvent(new MessageEvent("message", { data, origin, source }));
+      });
+    const ready = { type: "READY", payload: { timestamp: 1 } };
+    fromOther(ready, other.contentWindow, window.origin);
+    fromOther(ready, window, window.origin);
+    fromOther(ready, null, window.origin);
+    expect(onIframeReady).not.toHaveBeenCalled();
+    expect(toFrame).not.toHaveBeenCalled();
+
+    // Accepted once from the frame, the same id from another source still does nothing.
+    fromOther(ready, frame.contentWindow, "null");
+    const iframeId = toFrame.mock.calls.find(([message]) => (message as { type: string }).type === "INIT")![0].payload
+      .iframeId;
+    fromOther({ type: "FIT_ZOOM", payload: { zoom: 0.5 }, iframeId }, other.contentWindow, window.origin);
+    expect(onFitZoom).not.toHaveBeenCalled();
+    other.remove();
+  });
+
+  it("passes a click on the photo spot from its own frame on, and only from it", () => {
+    const onPhotoClick = jest.fn();
+    renderFrame({ onPhotoClick, isIframeReady: false });
+    const frame = screen.getByTitle("CV Preview") as HTMLIFrameElement;
+    const toFrame = jest.spyOn(frame.contentWindow!, "postMessage").mockImplementation(() => undefined);
+    const other = document.createElement("iframe");
+    document.body.appendChild(other);
+    const from = (data: unknown, source: MessageEventSource | null) =>
+      act(() => {
+        window.dispatchEvent(new MessageEvent("message", { data, origin: "null", source }));
+      });
+    from({ type: "READY", payload: { timestamp: 1 } }, frame.contentWindow);
+    const iframeId = toFrame.mock.calls.find(([message]) => (message as { type: string }).type === "INIT")![0].payload
+      .iframeId;
+    const payload = { bounds: { x: 1, y: 2, width: 72, height: 90 }, hasPhoto: true };
+
+    from({ type: "PHOTO_CLICK", payload, iframeId }, other.contentWindow);
+    from({ type: "PHOTO_CLICK", payload, iframeId: "someone-else" }, frame.contentWindow);
+    expect(onPhotoClick).not.toHaveBeenCalled();
+
+    from({ type: "PHOTO_CLICK", payload, iframeId }, frame.contentWindow);
+    expect(onPhotoClick).toHaveBeenCalledWith(payload);
+    other.remove();
+  });
+
+  it("sandboxes the frame to scripts only, so the page has no access to the app's origin", () => {
+    renderFrame();
+    expect(screen.getByTitle("CV Preview").getAttribute("sandbox")).toBe("allow-scripts");
+  });
+
+  describe("the frame's content security policy", () => {
+    const srcDoc = () => (screen.getByTitle("CV Preview") as HTMLIFrameElement).srcdoc;
+
+    it("comes first in the head, before the controller script, naming the controller by exact URL", () => {
+      renderFrame();
+      const html = srcDoc();
+      const controller = `${window.location.origin}/iframe-controller.js`;
+
+      const meta = html.indexOf('<meta http-equiv="Content-Security-Policy"');
+      expect(meta).toBeGreaterThan(html.indexOf("<head>"));
+      expect(meta).toBeLessThan(html.indexOf("<title>"));
+      expect(meta).toBeLessThan(html.indexOf("<script"));
+      expect(html).toContain(`<script src="${controller}" defer></script>`);
+      expect(html).toContain(`script-src ${controller};`);
+    });
+
+    it("allows no inline or eval script and no way to send data out", () => {
+      renderFrame();
+      const policy = /content="([^"]*)"/.exec(srcDoc())![1];
+      const directive = (name: string) => policy.split("; ").find((part) => part.startsWith(`${name} `));
+
+      expect(directive("script-src")).not.toContain("unsafe");
+      expect(directive("default-src")).toBe("default-src 'none'");
+      expect(directive("img-src")).toBe("img-src data:");
+      expect(directive("connect-src")).toBe("connect-src 'none'");
+      expect(directive("form-action")).toBe("form-action 'none'");
+      expect(directive("base-uri")).toBe("base-uri 'none'");
+    });
+
+    it("is not rendered on the server, where the app's origin is unknown, so a frame never lacks it", () => {
+      const html = renderToString(
+        <ThemeProvider theme={createAppTheme()}>
+          <IframeRenderer
+            renderedHtml=""
+            styles={STYLES}
+            baseCSS=""
+            additionalCSS=""
+            zoomLevel={0.8}
+            currentPage={1}
+            showPageBreaks
+            enableInlineEdit
+            isTemplate={false}
+            isIframeReady={false}
+            onIframeReady={jest.fn()}
+          />
+        </ThemeProvider>
+      );
+      expect(html).not.toContain("<iframe");
+    });
   });
 });

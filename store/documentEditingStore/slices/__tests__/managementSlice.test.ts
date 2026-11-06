@@ -34,13 +34,21 @@ describe("syncServerFields", () => {
     expect(docState().isDirty).toBe(false);
   });
 
-  it("ignores a copy that is not newer (a failed refetch gives the cached one)", () => {
-    store().syncServerFields(CV_ID, cv({ is_favorite: true, status: "DRAFT", updated_at: OPENED_AT }));
-    store().syncServerFields(CV_ID, cv({ is_favorite: true, status: "DRAFT", updated_at: "2026-10-29T09:00:00.000Z" }));
+  it("takes a status change at an equal version (photo writes keep updated_at)", () => {
+    store().syncServerFields(CV_ID, cv({ status: "DRAFT", updated_at: OPENED_AT }));
 
     expect(docState().serverUpdatedAt).toBe(OPENED_AT);
-    expect(docState().current).toEqual(expect.objectContaining({ is_favorite: false, status: "FINALIZED" }));
-    expect(docState().original).toEqual(expect.objectContaining({ is_favorite: false, status: "FINALIZED" }));
+    expect(docState().current).toEqual(expect.objectContaining({ status: "DRAFT" }));
+    expect(docState().original).toEqual(expect.objectContaining({ status: "DRAFT" }));
+    expect(docState().isDirty).toBe(false);
+  });
+
+  it("ignores an older copy (a failed refetch gives the cached one)", () => {
+    store().syncServerFields(CV_ID, cv({ is_favorite: true, status: "DRAFT", updated_at: SERVER_AT }));
+    store().syncServerFields(CV_ID, cv({ is_favorite: false, status: "FINALIZED", updated_at: "2026-10-29T09:00:00.000Z" }));
+
+    expect(docState().serverUpdatedAt).toBe(SERVER_AT);
+    expect(docState().current).toEqual(expect.objectContaining({ is_favorite: true, status: "DRAFT" }));
   });
 
   it("leaves the user's unsaved edits alone, and they stay the only unsaved change", () => {

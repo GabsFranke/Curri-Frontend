@@ -31,7 +31,8 @@ interface TemplateCardProps {
  * One tile of the Templates gallery (`EntityCard`): the template's page, its
  * name with Add to chat and the menu (Open, Add to chat, Duplicate, and Delete
  * with its inline confirm for the user's own), its description on one line,
- * and whether it is Curri's or the user's. The page and the name are links to
+ * and whether it is Curri's or the user's (and Photo when it has a photo spot).
+ * The page and the name are links to
  * the template workspace, so it can open in a new tab.
  */
 const TemplateCard: React.FC<TemplateCardProps> = ({ template, curri, onOpen, onDuplicate, onDelete }) => {
@@ -85,7 +86,7 @@ const TemplateCard: React.FC<TemplateCardProps> = ({ template, curri, onOpen, on
           label={`More for ${template.name}`}
         />
       }
-      tags={[curri ? "Curri" : "Yours"]}
+      tags={[curri ? "Curri" : "Yours", ...(template.has_photo_spot ? ["Photo"] : [])]}
     />
   );
 };

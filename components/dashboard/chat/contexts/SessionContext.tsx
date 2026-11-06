@@ -12,7 +12,8 @@ export interface SessionContextType {
   uiAction: UiAction | null;
   streamState: StreamingAgentState;
   isLoadingMessages: boolean;
-  streamAgent: (payload: InvokeAgentPayload, file?: File, files?: File[]) => Promise<void>;
+  /** Starts a run. Resolves true when the server refused it because the chat already has one. */
+  streamAgent: (payload: InvokeAgentPayload, file?: File, files?: File[]) => Promise<boolean>;
   /** Stops the run; true when there was one to stop. */
   stopStreaming: () => Promise<boolean>;
   addMessage: (message: ChatMessage) => void;

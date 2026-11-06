@@ -1,4 +1,4 @@
-import { axiosInstance } from "./client";
+import { ApiError, axiosInstance } from "./client";
 import type { ThinkingLevel } from "@/types/modelConfig";
 
 export type UiActionType =
@@ -123,12 +123,42 @@ export const createTask = async (
   }
   files?.forEach((attached) => formData.append("files", attached));
 
-  const response = await axiosInstance.post("/api/v1/agent/tasks", formData);
+  const response = await axiosInstance.post("/api/v1/agent/tasks", formData, {
+    withCredentials: true,
+  });
   return response.data;
 };
 
+/**
+ * The server's words when it refused a new run because the chat already has one (another tab or
+ * device): a 409 with `{ message: { message, code: "CHAT_RUN_ACTIVE" } }`. Null for any other error.
+ */
+export function chatRunActiveMessage(error: unknown): string | null {
+  if (!(error instanceof ApiError) || error.statusCode !== 409) return null;
+  const body = error.errorData.message;
+  if (typeof body !== "object" || body === null || body.code !== "CHAT_RUN_ACTIVE") return null;
+  return body.message || "Curri is still working on this chat.";
+}
+
 export const cancelTask = async (taskId: string): Promise<void> => {
-  await axiosInstance.post(`/api/v1/agent/tasks/${taskId}/cancel`);
+  await axiosInstance.post(
+    `/api/v1/agent/tasks/${taskId}/cancel`,
+    undefined,
+    { withCredentials: true }
+  );
+};
+
+/**
+ * A short-lived ticket (valid 60 s) that opens the task's event stream, in place of
+ * the login token, which must not be in a URL.
+ */
+export const createStreamTicket = async (taskId: string): Promise<string> => {
+  const response = await axiosInstance.post<{ ticket: string }>(
+    `/api/v1/agent/tasks/${taskId}/stream-ticket`,
+    undefined,
+    { withCredentials: true }
+  );
+  return response.data.ticket;
 };
 
 export const getUserChatSessions = async (): Promise<ApiSessionSummary[]> => {
@@ -229,7 +259,8 @@ export const getActiveTaskForSession = async (
   sessionId: string
 ): Promise<ActiveTaskInfo | null> => {
   const response = await axiosInstance.get<ActiveTaskInfo | null>(
-    `/api/v1/agent/tasks/session/${sessionId}/active`
+    `/api/v1/agent/tasks/session/${sessionId}/active`,
+    { withCredentials: true }
   );
   return response.data;
 };
@@ -241,7 +272,8 @@ export const getTaskStatus = async (
   taskId: string
 ): Promise<TaskStatusInfo> => {
   const response = await axiosInstance.get<TaskStatusInfo>(
-    `/api/v1/agent/tasks/${taskId}/status`
+    `/api/v1/agent/tasks/${taskId}/status`,
+    { withCredentials: true }
   );
   return response.data;
 };

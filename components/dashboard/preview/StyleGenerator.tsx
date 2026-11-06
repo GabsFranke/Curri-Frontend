@@ -28,6 +28,13 @@ export interface PageTheme {
   shadow: string;
 }
 
+/** A page setting that may be stored as a boolean or as text ("false" is off, not on). */
+function pageFlag(value: unknown, fallback: boolean): boolean {
+  if (value === undefined || value === null) return fallback;
+  if (typeof value === "string") return value.trim().toLowerCase() === "true";
+  return Boolean(value);
+}
+
 /**
  * Utility class for generating CSS from style variables and preview modes
  */
@@ -200,8 +207,8 @@ export class StyleGenerator {
     };
 
     // Extract page break behavior settings with defaults
-    const allowSectionBreaks = Boolean(page.allow_section_breaks ?? page.allowSectionBreaks ?? true);
-    const allowItemBreaks = Boolean(page.allow_item_breaks ?? page.allowItemBreaks ?? false);
+    const allowSectionBreaks = pageFlag(page.allow_section_breaks ?? page.allowSectionBreaks, true);
+    const allowItemBreaks = pageFlag(page.allow_item_breaks ?? page.allowItemBreaks, false);
 
     // Build page break rules based on settings
     const sectionBreakRule = allowSectionBreaks ? 'auto' : 'avoid';
@@ -434,6 +441,21 @@ export class StyleGenerator {
       .editable-content.editing:empty::before {
         content: attr(data-placeholder);
         color: var(--curri-muted);
+      }
+
+      /*
+       * The photo spot: clicking it asks for a photo, with the same ring as a line.
+       * Its shape is the template's, so no radius here. A clip-path shape cuts the
+       * ring off, so the photo also dims a little.
+       */
+      .editable-photo {
+        cursor: pointer;
+        transition: box-shadow var(--curri-fast) var(--curri-ease), filter var(--curri-fast) var(--curri-ease);
+      }
+
+      .editable-photo:hover {
+        box-shadow: 0 0 0 calc(2px / var(--curri-zoom, 1)) var(--curri-hover);
+        filter: brightness(0.92);
       }
 
       /* A line with a pending change or being rewritten, and every line while Curri writes, waits */
@@ -691,7 +713,7 @@ export class StyleGenerator {
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .editable-content, del.curri-del, ins.curri-ins, .curri-review, .curri-review button {
+        .editable-content, .editable-photo, del.curri-del, ins.curri-ins, .curri-review, .curri-review button {
           transition: none !important;
         }
         .curri-skeleton, .curri-reveal, .curri-reveal-line, mark.curri-kw.curri-sweep {

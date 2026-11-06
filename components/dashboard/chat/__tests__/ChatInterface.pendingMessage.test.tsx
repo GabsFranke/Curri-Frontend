@@ -7,7 +7,7 @@ import { useChatContextStore } from "@/store/chatContextStore";
 import { useChatStore } from "@/store/chatStore";
 import { EMPTY_TURN_STREAM, applyTurnEvents } from "@/lib/chat/turnStream";
 
-const mockStreamAgent = jest.fn();
+const mockStreamAgent = jest.fn().mockResolvedValue(false);
 const mockAddMessage = jest.fn();
 const mockStopStreaming = jest.fn();
 let mockStreamState = "closed";

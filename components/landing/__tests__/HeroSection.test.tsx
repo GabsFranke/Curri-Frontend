@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import type { BoardStats } from "@/types/jobs.types";
+import { isGlobeDragStart } from "../globe/globeDrag";
 import type { HeroFieldProps } from "../HeroField";
 import HeroSection from "../HeroSection";
 
@@ -76,15 +77,21 @@ describe("HeroSection", () => {
     expect(mockFieldProps?.dragArea?.current).toBe(container.querySelector("section"));
   });
 
-  it("marks the text block (title, lede, calls to action) as no place to start a globe drag, and the scene as one", () => {
+  it("starts a globe drag from the text and the scene, and keeps the links for clicking", () => {
+    renderHero(STATS);
+
+    expect(isGlobeDragStart(screen.getByRole("heading", { level: 1 }))).toBe(true);
+    expect(isGlobeDragStart(screen.getByText(/Paste a job posting/))).toBe(true);
+    expect(isGlobeDragStart(screen.getByText(/CVs from about/))).toBe(true);
+    expect(isGlobeDragStart(screen.getByTestId("hero-cv"))).toBe(true);
+    expect(isGlobeDragStart(screen.getByRole("link", { name: /Browse 21,509 open jobs/ }))).toBe(false);
+    expect(isGlobeDragStart(screen.getByRole("link", { name: /Start free/ }))).toBe(false);
+  });
+
+  it("does not select the text under a drag", () => {
     const { container } = renderHero(STATS);
 
-    const text = container.querySelector("[data-globe-nodrag]");
-    expect(text).toContainElement(screen.getByRole("heading", { level: 1 }));
-    expect(text).toContainElement(screen.getByRole("link", { name: /Browse 21,509 open jobs/ }));
-    expect(text).toContainElement(screen.getByText(/CVs from about/));
-    expect(text).not.toContainElement(screen.getByTestId("hero-cv"));
-    expect(container.querySelectorAll("[data-globe-nodrag]")).toHaveLength(1);
+    expect(getComputedStyle(container.querySelector("section")!).getPropertyValue("user-select")).toBe("none");
   });
 
   it.each([

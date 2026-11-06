@@ -74,23 +74,32 @@ export function getAtPath(source: unknown, path: string): unknown {
   }, source);
 }
 
+const UNSAFE_KEYS = new Set<string | number>(["__proto__", "constructor", "prototype"]);
+
+/** A key the object does not hold itself, but inherits (`hasOwnProperty`, `toString`). Writing there reaches built-ins. */
+const isInherited = (container: object, key: string | number) => key in container && !Object.hasOwn(container, key);
+
 /**
  * A copy of `source` with `value` at `path`. Undefined removes the field
- * (an array item is spliced out); missing parents are created.
+ * (an array item is spliced out); missing parents are created. A path through
+ * `__proto__`, `constructor`, `prototype` or an inherited name changes nothing.
  */
 export function setAtPath<T extends object>(source: T, path: string, value: unknown): T {
   const keys = segments(path);
+  if (keys.some((key) => UNSAFE_KEYS.has(key))) return source;
   return produce(source, (draft) => {
     let parent = draft as unknown as Container;
     for (let i = 0; i < keys.length - 1; i++) {
       const key = keys[i];
       const record = parent as Record<string | number, unknown>;
+      if (isInherited(record, key)) return;
       if (typeof record[key] !== "object" || record[key] === null) {
         record[key] = typeof keys[i + 1] === "number" ? [] : {};
       }
       parent = record[key] as Container;
     }
     const last = keys[keys.length - 1];
+    if (isInherited(parent, last)) return;
     if (value === undefined) {
       if (Array.isArray(parent) && typeof last === "number") parent.splice(last, 1);
       else delete (parent as Record<string | number, unknown>)[last];

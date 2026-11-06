@@ -30,7 +30,7 @@ jest.mock("@/hooks/useApiClient", () => ({
 }));
 jest.mock("@/lib/api", () => ({
   ...jest.requireActual("@/lib/api"),
-  getAuthToken: jest.fn().mockResolvedValue("token"),
+  createStreamTicket: jest.fn().mockResolvedValue("ticket-1"),
   getTaskStatus: jest.fn(),
   getActiveTaskForSession: jest.fn().mockResolvedValue(null),
 }));

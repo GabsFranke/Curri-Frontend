@@ -10,7 +10,6 @@
     "lint": "eslint . --fix",
     "test": "jest --passWithNoTests",
     "test:watch": "jest --watch",
-    "test:csp": "node scripts/test-csp.js",
     "seo-check": "ts-node scripts/seo-check.ts"
   },
   "dependencies": {
@@ -30,7 +29,6 @@
     "date-fns": "4.4.0",
     "dayjs": "1.11.23",
     "dequal": "2.0.3",
-    "handlebars": "4.7.10",
     "immer": "^11.2.9",
     "lodash": "^4.18.1",
     "next": "16.4.4",

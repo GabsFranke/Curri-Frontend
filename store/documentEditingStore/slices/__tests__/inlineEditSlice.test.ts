@@ -376,5 +376,70 @@ describe("InlineEditSlice - Refactored", () => {
         2
       );
     });
+    describe("prototype-polluting paths (the id can come from the preview frame)", () => {
+      const snapshot = () =>
+        JSON.stringify(store.getState().getDocumentState("test-cv-1")?.current);
+
+      afterEach(() => {
+        delete (Object.prototype as Record<string, unknown>).polluted;
+      });
+
+      it.each([
+        "about_me.__proto__.polluted",
+        "about_me.constructor.prototype.polluted",
+        "experience.0.__proto__.polluted",
+        "about_me.links.0.__proto__.polluted",
+        "about_me.prototype.polluted",
+        "section_metadata.summary.__proto__.polluted",
+      ])("saveEdit changes nothing for %s", (path) => {
+        const before = snapshot();
+        // The frame starts the edit and then saves it, both with its own id.
+        store.getState().startEdit("test-cv-1", path);
+        store.getState().saveEdit("test-cv-1", path, "yes");
+
+        expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+        expect(snapshot()).toBe(before);
+      });
+
+      it("saveEdit does not write onto a built-in function reached through an inherited name", () => {
+        const path = "experience.0.hasOwnProperty.call";
+        const builtIn = Object.prototype.hasOwnProperty.call;
+        const before = snapshot();
+        try {
+          store.getState().startEdit("test-cv-1", path);
+          store.getState().saveEdit("test-cv-1", path, "yes");
+
+          expect(Object.prototype.hasOwnProperty.call).toBe(builtIn);
+          expect(snapshot()).toBe(before);
+        } finally {
+          // Without the guard the write would outlive this test.
+          Object.prototype.hasOwnProperty.call = builtIn;
+        }
+      });
+
+      it("saveEdit does not set an inherited name on the document either", () => {
+        const before = snapshot();
+        store.getState().startEdit("test-cv-1", "experience.0.toString");
+        store.getState().saveEdit("test-cv-1", "experience.0.toString", "yes");
+
+        expect(snapshot()).toBe(before);
+      });
+
+      it("saveEdit still saves a field the entry does not hold yet", () => {
+        store.getState().startEdit("test-cv-1", "experience.0.company_url");
+        store.getState().saveEdit("test-cv-1", "experience.0.company_url", "https://example.com");
+
+        const content = (store.getState().getDocumentState("test-cv-1")?.current as CvWithTemplate).preview_content;
+        expect(((content?.experience as unknown as Record<string, unknown>[])[0]).company_url).toBe("https://example.com");
+      });
+
+      it("deleteElement changes nothing for a __proto__ path", () => {
+        const before = snapshot();
+        store.getState().deleteElement("test-cv-1", "about_me.__proto__.polluted");
+
+        expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+        expect(snapshot()).toBe(before);
+      });
+    });
   });
 });

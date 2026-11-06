@@ -205,7 +205,7 @@ export function useLineRewrite({ cvId, canvasRef, send }: UseLineRewriteOptions)
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       const frame = canvasRef.current?.querySelector("iframe");
-      if (event.origin !== window.origin || !frame || event.source !== frame.contentWindow) return;
+      if (!frame || event.source !== frame.contentWindow) return;
       const { type, payload } = event.data ?? {};
       if (type === "READY") sendRef.current(pageRewritesRef.current);
       else if (type === "REWRITE_ACTION" && payload?.action === "retry" && typeof payload.path === "string") {

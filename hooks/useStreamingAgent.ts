@@ -3,7 +3,7 @@ import { mutate } from "swr";
 import { useChatStore, selectStreamState, STREAM_SUPERSEDED } from "@/store/chatStore";
 import { selectUiAction, selectStreamingMessage } from "@/store/chat/selectors";
 import type { InvokeAgentPayload, UiAction } from "@/lib/api";
-import { getAuthToken, getTaskStatus } from "@/lib/api";
+import { chatRunActiveMessage, createStreamTicket, getActiveTaskForSession, getTaskStatus } from "@/lib/api";
 import logger from "@/lib/logger";
 import { useApiClient } from "./useApiClient";
 import { ChatMessage } from "@/components/dashboard/chat/types/chat.types";
@@ -55,6 +55,9 @@ type ReconnectResult = "connected" | "finished" | "failed";
 
 const RECONNECT_FAILED_NOTICE =
   "Connection lost. The response may have been saved. Please check your messages or try again.";
+
+const INTERRUPTED_NOTICE =
+  "Curri stopped because the server restarted. Your conversation is saved, so send a message to continue.";
 
 export const useStreamingAgent = (sessionId: string | null) => {
   const { createTask, cancelTask } = useApiClient();
@@ -393,14 +396,16 @@ export const useStreamingAgent = (sessionId: string | null) => {
           );
           // Revalidate messages to get final state
           await revalidateMessages(sessionId);
+          if (taskStatus.status === "interrupted") {
+            // A restart ended the run: the user is told, not left with a silent chat.
+            updateSessionState(sessionId, { streamState: "interrupted", streamNotice: INTERRUPTED_NOTICE });
+            return "finished";
+          }
           updateSessionState(sessionId, { streamState: "idle", streamNotice: "" });
           return "finished";
         }
 
-        const token = await getAuthToken();
-        if (!token) {
-          throw new Error("Could not retrieve auth token for reconnection");
-        }
+        const ticket = await createStreamTicket(taskId);
         if (signal.aborted) return "failed";
 
         // Close existing EventSource
@@ -411,13 +416,13 @@ export const useStreamingAgent = (sessionId: string | null) => {
         const after = getSessionState(sessionId).turnStream.lastSeq;
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || "";
         const url =
-          `${apiUrl}/api/v1/agent/tasks/${taskId}/stream/${encodeURIComponent(token)}` +
+          `${apiUrl}/api/v1/agent/tasks/${taskId}/stream/${encodeURIComponent(ticket)}` +
           (after > 0 ? `?after=${after}` : "");
 
         logger.debug(`[useStreamingAgent] Reconnecting to task ${taskId}`);
         updateSessionState(sessionId, { streamState: "reconnecting" });
 
-        const es = new EventSource(url);
+        const es = new EventSource(url, { withCredentials: true });
         eventSourceRef.current = es;
 
         return await new Promise<ReconnectResult>((resolve) => {
@@ -543,9 +548,32 @@ export const useStreamingAgent = (sessionId: string | null) => {
   );
   handleDisconnectionRef.current = handleDisconnection;
 
+  const reconnectToTaskRef = useRef<((taskId: string) => Promise<boolean>) | null>(null);
+
+  /**
+   * The server refused a new run: the chat already has one (another tab or device). The server's
+   * words stay as the notice, and the running task is joined so the user watches it.
+   */
+  const joinRunningTask = useCallback(
+    async (sid: string, notice: string) => {
+      updateSessionState(sid, { streamState: "idle", streamNotice: notice });
+      let joined = false;
+      try {
+        const task = await getActiveTaskForSession(sid);
+        if (task?.canReconnect) joined = (await reconnectToTaskRef.current?.(task.taskId)) ?? false;
+      } catch (error) {
+        logger.error("Could not join the run already working on this chat:", error);
+      }
+      // Joining clears the notice and a failed join says the connection was lost: the server's words win.
+      updateSessionState(sid, joined ? { streamNotice: notice } : { streamState: "idle", streamNotice: notice });
+    },
+    [updateSessionState]
+  );
+
+  /** Starts a run. Resolves true when the server refused it because the chat already has one. */
   const streamAgent = useCallback(
-    async (payload: InvokeAgentPayload, file?: File, files?: File[]) => {
-      if (!sessionId) return;
+    async (payload: InvokeAgentPayload, file?: File, files?: File[]): Promise<boolean> => {
+      if (!sessionId) return false;
 
       const controller = initiateStream(sessionId);
       const signal = controller.signal;
@@ -562,7 +590,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
               logger.error(`Failed to cancel task ${taskId}`, err)
             );
           }
-          return;
+          return false;
         }
         currentTaskIdRef.current = taskId;
         cancelOnAbort(taskId, signal);
@@ -574,22 +602,19 @@ export const useStreamingAgent = (sessionId: string | null) => {
           uiAction: null,
         });
 
-        const token = await getAuthToken();
-        if (!token) {
-          throw new Error("Could not retrieve auth token for streaming.");
-        }
-        if (signal.aborted) return;
+        const ticket = await createStreamTicket(taskId);
+        if (signal.aborted) return false;
 
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || "";
         const url = `${apiUrl}/api/v1/agent/tasks/${taskId}/stream/${encodeURIComponent(
-          token
+          ticket
         )}`;
 
-        const es = new EventSource(url);
+        const es = new EventSource(url, { withCredentials: true });
         eventSourceRef.current = es;
         updateSessionState(sessionId, { streamState: "streaming" });
 
-        logger.debug(`EventSource created for URL: ${url}`);
+        logger.debug(`EventSource created for task ${taskId}`);
 
         es.onopen = () => {
           logger.debug(
@@ -614,14 +639,22 @@ export const useStreamingAgent = (sessionId: string | null) => {
           // Attempt automatic reconnection
           handleDisconnection(taskId, signal);
         };
+        return false;
       } catch (error) {
+        const runActive = chatRunActiveMessage(error);
+        if (runActive !== null) {
+          // Not awaited: the caller gives the typed text back at once, while the join goes on.
+          if (!signal.aborted) void joinRunningTask(sessionId, runActive);
+          return true;
+        }
         logger.error("Failed to start streaming agent:", error);
-        if (signal.aborted) return;
+        if (signal.aborted) return false;
         updateSessionState(sessionId, {
           streamState: "error",
           streamNotice:
             "Failed to connect to the server. Please check your connection and try again.",
         });
+        return false;
       }
     },
     [
@@ -633,6 +666,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
       cancelOnAbort,
       handleStreamMessage,
       handleDisconnection,
+      joinRunningTask,
     ]
   );
 
@@ -698,6 +732,8 @@ export const useStreamingAgent = (sessionId: string | null) => {
     },
     [sessionId, initiateStream, attemptReconnect, cancelOnAbort, updateSessionState]
   );
+
+  reconnectToTaskRef.current = reconnectToTask;
 
   return {
     state,

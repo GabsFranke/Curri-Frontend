@@ -6,7 +6,8 @@ import { mutate } from "swr";
 import { format } from "date-fns";
 import Box from "@mui/material/Box";
 import Inspector from "@/components/ui/Inspector";
-import WorkspaceLayout from "@/components/ui/patterns/WorkspaceLayout";
+import WorkspaceLayout, { INSPECTOR_OPEN_KEY } from "@/components/ui/patterns/WorkspaceLayout";
+import { useRememberedOpen } from "@/components/ui/patterns/SidePanel";
 import { CvSwrWrapper } from "@/components/ui/SwrWrapper";
 import LivePreview from "@/components/dashboard/preview/LivePreview";
 import type { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
@@ -17,13 +18,20 @@ import { createApplication, type CreateApplicationRequest } from "@/lib/api/appl
 import { useCvData } from "@/hooks/useCvData";
 import { swrFetcher } from "@/lib/swrFetchers";
 import { useCvActions } from "@/hooks/useCvActions";
+import { usePhotoActions } from "@/hooks/usePhotoActions";
+import { usePhotoStore } from "@/store/photoStore";
 import { useEditingData } from "@/hooks/useEditingData";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { isRunAlive, runOutcome } from "@/hooks/useCurriRunStatus";
 import { useApiClient } from "@/hooks/useApiClient";
 import { APPLICATIONS_KEY } from "@/hooks/useApplications";
 import { isCvListKey } from "@/hooks/useCvList";
-import { useIframeBridge, type ElementHoverPayload, type PageRewrite } from "@/hooks/useIframeBridge";
+import {
+  useIframeBridge,
+  type ElementHoverPayload,
+  type PageRewrite,
+  type PhotoClickPayload,
+} from "@/hooks/useIframeBridge";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
 import { fitsKeepalive, pendingSaveBodies } from "@/store/documentEditingStore/slices/persistenceSlice";
 import { useChatStore } from "@/store/chatStore";
@@ -41,6 +49,7 @@ import JobTab from "./JobTab";
 import DesignTab from "./DesignTab";
 import OutlineTab from "./OutlineTab";
 import LineToolbar, { type LineAction } from "./LineToolbar";
+import PhotoToolbar from "./PhotoToolbar";
 import { useLineRewrite } from "./useLineRewrite";
 import { keywordCoverage, postingKeywords } from "./jobKeywords";
 import { getAtPath, setAtPath, type CvFieldChange } from "@/lib/cvDiff";
@@ -78,6 +87,9 @@ const RESET_FIELDS = [
 const noop = () => undefined;
 
 const LINE_TOOLBAR = '[role="toolbar"][aria-label="Line"]';
+const PHOTO_TOOLBAR = '[role="toolbar"][aria-label="Photo"]';
+/** The photo framer of the Design tab. */
+const PHOTO_FRAMER = '[role="group"][aria-label^="Your photo"]';
 
 interface EditedLine {
   elementId: string;
@@ -88,6 +100,18 @@ interface EditedLine {
   left: number;
   height: number;
   /** The page scrolled the line out of the canvas. */
+  offscreen?: boolean;
+}
+
+/** The photo spot the photo toolbar is open over. */
+interface PhotoSpot {
+  /** Position of the photo in the canvas, in px. */
+  top: number;
+  left: number;
+  height: number;
+  /** The page holds the user's photo, not the placeholder. */
+  hasPhoto: boolean;
+  /** The page scrolled the photo out of the canvas. */
   offscreen?: boolean;
 }
 
@@ -105,7 +129,16 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   const router = useRouter();
   const { showSnackbar } = useSnackbar();
   const [tab, setTab] = useState("job");
+  const [inspectorOpen, setInspectorOpen] = useRememberedOpen(INSPECTOR_OPEN_KEY);
+  // Counts the pill's Adjust clicks: the Design tab opens its Photo group on each.
+  const [photoRequest, setPhotoRequest] = useState(0);
   const [line, setLine] = useState<EditedLine | null>(null);
+  // The line toolbar and the photo toolbar are never open together.
+  const [photo, setPhoto] = useState<PhotoSpot | null>(null);
+  // Counts the clicks on the photo: each one moves the focus back to the open pill.
+  const [photoClicks, setPhotoClicks] = useState(0);
+  // The CV is being finalized: the PDF is made from the photo as it is now, so the photo waits.
+  const finalizingRef = useRef(false);
   const pendingActionRef = useRef<{ action: LineAction; elementId: string; instruction?: string } | null>(null);
   // The CV content as the selected line last saw it (its click, new bullet or save):
   // the toolbar stays until the CV changes otherwise.
@@ -403,12 +436,16 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       const frame = canvasRef.current?.querySelector("iframe");
-      if (event.origin !== window.origin || !frame || event.source !== frame.contentWindow) return;
+      if (!frame || event.source !== frame.contentWindow) return;
       const { type, payload } = event.data ?? {};
       if (type === "READY") {
         syncIframe();
         sendSuggestions(pageSuggestions, !curriWritesHere);
         sendWriting(writing, pageKeywords);
+      } else if (type === "PAGE_CLICK") {
+        // A click anywhere on the page closes the photo toolbar (a click on the photo reopens it),
+        // except while a photo change is on its way: the toolbar shows that progress.
+        if (!usePhotoStore.getState().photoChanging) setPhoto(null);
       } else if (type === "EDIT_TAB") {
         canvasRef.current?.querySelector<HTMLElement>(`${LINE_TOOLBAR} button`)?.focus();
       } else if (type === "SUGGESTION_ACTION" && typeof payload?.path === "string") {
@@ -476,24 +513,27 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
 
   // The toolbar follows its line when the page scrolls, and hides while the line is out of view.
   const lineId = line?.elementId;
+  const photoOpen = photo !== null;
+  // The frame has its own origin, so its window cannot be read from here: the page reports each scroll.
   useEffect(() => {
-    const view = canvasRef.current?.querySelector("iframe")?.contentWindow;
-    if (!lineId || !view) return;
-    let last = { x: view.scrollX, y: view.scrollY };
-    const onScroll = () => {
-      const dx = view.scrollX - last.x;
-      const dy = view.scrollY - last.y;
-      last = { x: view.scrollX, y: view.scrollY };
+    if (!lineId && !photoOpen) return;
+    const onMessage = (event: MessageEvent) => {
+      const frame = canvasRef.current?.querySelector("iframe");
+      if (!frame || event.source !== frame.contentWindow || event.data?.type !== "PAGE_SCROLL") return;
+      const { dx, dy } = event.data.payload ?? {};
+      if (typeof dx !== "number" || typeof dy !== "number") return;
       const canvasHeight = canvasRef.current?.clientHeight ?? 0;
-      setLine((current) => {
+      const follow = <T extends { top: number; left: number; height: number }>(current: T | null) => {
         if (!current) return current;
         const top = current.top - dy;
         return { ...current, top, left: current.left - dx, offscreen: top + current.height < 0 || top > canvasHeight };
-      });
+      };
+      setLine(follow);
+      setPhoto(follow);
     };
-    view.addEventListener("scroll", onScroll, { passive: true });
-    return () => view.removeEventListener("scroll", onScroll);
-  }, [lineId]);
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [lineId, photoOpen]);
 
   // ---- Line actions ----
 
@@ -602,6 +642,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
 
   const handleElementClick = useCallback(
     (payload: ElementHoverPayload) => {
+      if (!usePhotoStore.getState().photoChanging) setPhoto(null);
       const canvas = canvasRef.current;
       const iframe = canvas?.querySelector("iframe");
       const store = useDocumentEditingStore.getState();
@@ -625,6 +666,23 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
     },
     [cvId, setEditMode, dismissRewrite]
   );
+
+  const handlePhotoClick = useCallback((payload: PhotoClickPayload) => {
+    if (finalizingRef.current) return;
+    const canvas = canvasRef.current;
+    const iframe = canvas?.querySelector("iframe");
+    if (!canvas || !iframe) return;
+    const canvasRect = canvas.getBoundingClientRect();
+    const iframeRect = iframe.getBoundingClientRect();
+    setLine(null);
+    setPhoto({
+      top: iframeRect.top - canvasRect.top + payload.bounds.y,
+      left: iframeRect.left - canvasRect.left + payload.bounds.x,
+      height: payload.bounds.height,
+      hasPhoto: payload.hasPhoto,
+    });
+    setPhotoClicks((count) => count + 1);
+  }, []);
 
   const handleEditSave = useCallback(
     (elementId: string, text: string, unchanged?: boolean) => {
@@ -680,11 +738,67 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
     if (fresh) useDocumentEditingStore.getState().syncServerFields(cvIdRef.current, fresh as unknown as DocumentData);
   }, [mutateCvData]);
 
+  // A photo change moves a finalized CV on a photo template back to draft: the CV is read again
+  // (so the toolbar offers Finalize and PDF), and the page renders again with the new photo.
+  const { upload: uploadPhoto, remove: removePhoto } = usePhotoActions(cvId);
+  const changePhoto = useCallback(
+    async (change: () => Promise<string | null>) => {
+      const failure = await change();
+      if (failure) showSnackbar(failure, "error");
+      else await syncServerFields();
+    },
+    [showSnackbar, syncServerFields]
+  );
+  const handlePhotoUpload = useCallback((file: File) => changePhoto(() => uploadPhoto(file)), [changePhoto, uploadPhoto]);
+  const handlePhotoRemove = useCallback(() => changePhoto(() => removePhoto()), [changePhoto, removePhoto]);
+  const closePhotoToolbar = useCallback(() => {
+    // The pill held the focus: it goes back to the page it came from, not to the body.
+    const held = canvasRef.current?.querySelector(PHOTO_TOOLBAR)?.contains(document.activeElement);
+    setPhoto(null);
+    if (held) canvasRef.current?.querySelector<HTMLElement>("iframe")?.focus();
+  }, []);
+  const handlePhotoAdjust = useCallback(() => {
+    setPhoto(null);
+    setTab("design");
+    setInspectorOpen(true);
+    setPhotoRequest((count) => count + 1);
+  }, [setInspectorOpen]);
+  // Adjust closes the pill that held the focus: it goes to the framer once the Design tab has it (the photo loads first).
+  // The page's own frame does not count as the user's choice; any other focus stays.
+  useEffect(() => {
+    if (photoRequest === 0) return;
+    const focusFramer = () => {
+      const active = document.activeElement;
+      if (active && active !== document.body && active.tagName !== "IFRAME") return true;
+      const framer = document.querySelector<HTMLElement>(PHOTO_FRAMER);
+      framer?.focus({ preventScroll: true });
+      return !!framer;
+    };
+    if (focusFramer()) return;
+    const observer = new MutationObserver(() => {
+      if (focusFramer()) observer.disconnect();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    const stop = setTimeout(() => observer.disconnect(), 3000);
+    return () => {
+      clearTimeout(stop);
+      observer.disconnect();
+    };
+  }, [photoRequest]);
+
   const domainActions: CVPreviewDomainActions = useMemo(
     () => ({
       onFinalize: async () => {
-        await finalizeCv(cvIdRef.current);
-        await syncServerFields();
+        // A photo template without a photo is asked for in the toolbar's confirm, not in a snackbar.
+        finalizingRef.current = true;
+        usePhotoStore.getState().setPhotoExporting(true);
+        try {
+          await finalizeCv(cvIdRef.current, { photoPrompt: true });
+          await syncServerFields();
+        } finally {
+          finalizingRef.current = false;
+          usePhotoStore.getState().setPhotoExporting(false);
+        }
       },
       onDownload: async () => downloadCv(cvIdRef.current),
       onDuplicate: async () => duplicateCv(cvIdRef.current),
@@ -734,10 +848,29 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
     <CvSwrWrapper isLoading={isLoading} error={error} cvData={cvData || null} onRetry={() => mutateCvData()}>
       <CVPreviewProvider config={storeConfig}>
         <WorkspaceLayout
+          inspectorOpen={inspectorOpen}
+          onInspectorOpenChange={setInspectorOpen}
           inspector={
-            <Inspector tabs={TABS} value={tab} onChange={setTab} label="CV inspector">
+            <Inspector
+              tabs={TABS}
+              value={tab}
+              onChange={(next) => {
+                // Coming back to Design later does not open the Photo group again.
+                setPhotoRequest(0);
+                setTab(next);
+              }}
+              label="CV inspector"
+            >
               {cv && tab === "job" && <JobTab cv={cv} />}
-              {cv && tab === "design" && <DesignTab cv={cv} onChange={updateCv} onSave={() => saveDocument(false)} />}
+              {cv && tab === "design" && (
+                <DesignTab
+                  cv={cv}
+                  onChange={updateCv}
+                  onSave={() => saveDocument(false)}
+                  photoRequest={photoRequest}
+                  onPhotoChanged={syncServerFields}
+                />
+              )}
               {cv && tab === "outline" && <OutlineTab cv={cv} onChange={updateCv} />}
             </Inspector>
           }
@@ -781,15 +914,29 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
                 content={content}
                 styles={styles}
                 styleRevision={styleRevision}
-                contentRevision={contentRevision}
                 previewType="cv"
                 isLoading={isLoading}
                 error={error}
                 cvData={cvData ?? undefined}
                 onElementClick={handleElementClick}
+                onPhotoClick={handlePhotoClick}
                 onEditSave={handleEditSave}
                 onEditCancel={handleEditCancel}
               />
+              {photo && (
+                <PhotoToolbar
+                  top={photo.top}
+                  left={photo.left}
+                  cvId={cvId}
+                  hasPhoto={photo.hasPhoto}
+                  onUpload={handlePhotoUpload}
+                  onRemove={handlePhotoRemove}
+                  onAdjust={handlePhotoAdjust}
+                  onClose={closePhotoToolbar}
+                  offscreen={photo.offscreen}
+                  focusRequest={photoClicks}
+                />
+              )}
               {line && !line.offscreen && (
                 <LineToolbar
                   key={line.elementId}

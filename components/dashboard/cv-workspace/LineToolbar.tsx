@@ -7,7 +7,6 @@ import {
   useState,
   type FormEvent,
   type KeyboardEvent,
-  type MouseEvent,
   type ReactNode,
 } from "react";
 import Box from "@mui/material/Box";
@@ -24,6 +23,7 @@ import DeleteSweepOutlinedIcon from "@mui/icons-material/DeleteSweepOutlined";
 import CheckIcon from "@mui/icons-material/Check";
 import KeyboardReturnIcon from "@mui/icons-material/KeyboardReturn";
 import { REWRITE_INSTRUCTION_MAX_LENGTH } from "@/lib/api/cv";
+import { keepFocus, pillButtonSx, pillDangerButtonSx, pillQuestionSx, pillSx } from "./toolbarPill";
 
 export type LineAction = "rewrite" | "chat" | "bullet" | "delete" | "deleteEntry" | "done";
 
@@ -80,27 +80,6 @@ const menuItemSx = (theme: Theme) => ({
   "&.Mui-focusVisible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: -2 },
 });
 
-/** A button of the ink pill: white text, a faint white fill on hover and a white focus ring. */
-const buttonSx = (theme: Theme) => ({
-  typography: "caption",
-  fontWeight: 600,
-  lineHeight: 1.2,
-  px: 1,
-  py: 0.625,
-  minWidth: 0,
-  gap: 0.25,
-  borderRadius: `${theme.tokens.radius.sm}px`,
-  color: "common.white",
-  whiteSpace: "nowrap",
-  transition: `background-color ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
-  "& .MuiButton-startIcon": { mr: 0.5, ml: 0, "& svg": { fontSize: theme.typography.pxToRem(13) } },
-  "&:hover": { bgcolor: alpha(theme.palette.common.white, 0.12) },
-  "&.Mui-focusVisible": { outline: `2px solid ${theme.palette.common.white}`, outlineOffset: -2 },
-});
-
-/** Keeps the focus in the page, so the line stays in edit mode. */
-const keepFocus = (event: MouseEvent) => event.preventDefault();
-
 /**
  * The small bar over the CV line being edited. Its buttons keep the focus in
  * the page (mousedown is cancelled), so the line stays in edit mode. Tab from
@@ -131,9 +110,6 @@ export default function LineToolbar({
     if (!confirming && wasConfirming.current) entryRef.current?.focus();
     wasConfirming.current = confirming;
   }, [confirming]);
-
-  // Opens over the line when there is room for it, under the line otherwise.
-  const opensAbove = (theme: Theme) => top > parseFloat(theme.spacing(6));
 
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== "Escape") return;
@@ -169,7 +145,7 @@ export default function LineToolbar({
         disabled={isRewrite && rewriteDisabled}
         onClick={() => (isRewrite ? setRewriting((open) => !open) : onAction(button.action))}
         sx={(theme) => ({
-          ...buttonSx(theme),
+          ...pillButtonSx(theme),
           ...(isRewrite && rewriting && { bgcolor: alpha(theme.palette.common.white, 0.12) }),
         })}
       >
@@ -190,39 +166,14 @@ export default function LineToolbar({
       role="toolbar"
       aria-label="Line"
       onKeyDown={handleKeyDown}
-      sx={(theme) => ({
-        position: "absolute",
-        top: Math.max(0, top),
-        left: `max(${theme.spacing(0.5)}, ${left}px)`,
-        transform: opensAbove(theme) ? `translateY(calc(-100% - ${theme.spacing(0.75)}))` : "none",
-        zIndex: theme.zIndex.speedDial,
-        display: "flex",
-        flexWrap: "wrap",
-        alignItems: "center",
-        gap: 0.25,
-        p: 0.375,
-        maxWidth: `calc(100% - ${theme.spacing(1)})`,
-        // The dark ink pill over the line, the same in every theme.
-        borderRadius: `${theme.tokens.radius.md}px`,
-        bgcolor: theme.tokens.paper.ink,
-        color: "common.white",
-        boxShadow: theme.tokens.shadow.lg,
-        animation: `curri-line-toolbar-in ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
-        "@keyframes curri-line-toolbar-in": {
-          from: {
-            opacity: 0,
-            transform: opensAbove(theme) ? `translateY(calc(-100% - ${theme.spacing(0.25)}))` : `translateY(${theme.spacing(0.25)})`,
-          },
-        },
-        "@media (prefers-reduced-motion: reduce)": { animation: "none" },
-      })}
+      sx={(theme) => pillSx(theme, top, left)}
     >
       {confirming ? (
         <Box role="group" aria-labelledby={questionId} sx={{ display: "flex", alignItems: "center", gap: 0.25 }}>
           <Box
             component="span"
             id={questionId}
-            sx={(theme) => ({ px: 1, color: alpha(theme.palette.common.white, 0.72), typography: "caption" })}
+            sx={pillQuestionSx}
           >
             Delete this entry?
           </Box>
@@ -232,7 +183,7 @@ export default function LineToolbar({
             color="inherit"
             onMouseDown={keepFocus}
             onClick={() => onAction("deleteEntry")}
-            sx={(theme) => ({ ...buttonSx(theme), color: "error.light" })}
+            sx={pillDangerButtonSx}
           >
             Delete
           </Button>
@@ -242,7 +193,7 @@ export default function LineToolbar({
             color="inherit"
             autoFocus
             onClick={() => setConfirming(false)}
-            sx={buttonSx}
+            sx={pillButtonSx}
           >
             Keep
           </Button>
@@ -259,7 +210,7 @@ export default function LineToolbar({
               startIcon={<DeleteSweepOutlinedIcon fontSize="inherit" />}
               onMouseDown={keepFocus}
               onClick={() => setConfirming(true)}
-              sx={buttonSx}
+              sx={pillButtonSx}
             >
               Delete entry
             </Button>

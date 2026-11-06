@@ -12,7 +12,7 @@ jest.mock("../useApiClient", () => ({
   useApiClient: () => ({ createTask: mockCreateTask, cancelTask: jest.fn() }),
 }));
 jest.mock("@/lib/api", () => ({
-  getAuthToken: jest.fn().mockResolvedValue("token"),
+  createStreamTicket: jest.fn().mockResolvedValue("ticket-1"),
   getTaskStatus: jest.fn(),
 }));
 jest.mock("swr", () => ({ mutate: jest.fn() }));

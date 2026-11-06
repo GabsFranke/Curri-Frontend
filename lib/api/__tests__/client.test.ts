@@ -279,3 +279,39 @@ describe("keepalive saves", () => {
     expect(sent).not.toContain("user-agent");
   });
 });
+
+describe("error messages", () => {
+  /** An adapter that answers `status` with `data`. */
+  const answering = (status: number, data: unknown) =>
+    jest.fn(async (config: InternalAxiosRequestConfig): Promise<AxiosResponse> => {
+      const response = { data, status, statusText: "", headers: {}, config } as AxiosResponse;
+      throw new AxiosError(`Request failed with status code ${status}`, AxiosError.ERR_BAD_REQUEST, config, {}, response);
+    });
+
+  it.each([
+    ["authenticated", axiosInstance],
+    ["public", publicAxiosInstance],
+  ])("reads the text of a { message, code } body on the %s instance, and keeps the body", async (_name, instance) => {
+    mockGetAccessToken.mockResolvedValue(jwt(T0 + 60 * MINUTE, "t"));
+    const body = {
+      statusCode: 409,
+      message: { message: "This template needs your photo to export.", code: "PHOTO_REQUIRED" },
+    };
+    instance.defaults.adapter = answering(409, body);
+
+    const error = await instance.post("/api/v1/cvs/cv-1/finalize-pdf", {}).catch((caught) => caught);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error.message).toBe("This template needs your photo to export.");
+    expect(error.errorData.message).toEqual(body.message);
+  });
+
+  it("still reads a plain message", async () => {
+    mockGetAccessToken.mockResolvedValue(jwt(T0 + 60 * MINUTE, "t"));
+    axiosInstance.defaults.adapter = answering(400, { statusCode: 400, message: "The photo must be a JPEG, PNG or WebP image" });
+
+    const error = await axiosInstance.post("/api/v1/users/me/photo", {}).catch((caught) => caught);
+
+    expect(error.message).toBe("The photo must be a JPEG, PNG or WebP image");
+  });
+});

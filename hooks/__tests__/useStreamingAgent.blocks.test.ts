@@ -14,7 +14,7 @@ jest.mock("../useApiClient", () => ({
   useApiClient: () => ({ createTask: mockCreateTask, cancelTask: mockCancelTask }),
 }));
 jest.mock("@/lib/api", () => ({
-  getAuthToken: jest.fn().mockResolvedValue("token"),
+  createStreamTicket: jest.fn().mockResolvedValue("ticket-1"),
   getTaskStatus: jest.fn(),
 }));
 jest.mock("swr", () => ({ mutate: jest.fn() }));
@@ -166,7 +166,7 @@ describe("reconnecting", () => {
     await act(async () => latest().onerror?.(new Event("error")));
     await waitFor(() => expect(FakeEventSource.instances).toHaveLength(2), { timeout: 3000 });
 
-    expect(latest().url).toMatch(/\/api\/v1\/agent\/tasks\/task-1\/stream\/token\?after=3$/);
+    expect(latest().url).toMatch(/\/api\/v1\/agent\/tasks\/task-1\/stream\/ticket-1\?after=3$/);
     expect(session().turnStream.lastSeq).toBe(3);
 
     // The server replays from there: an event it re-sent from before is ignored, a newer one is applied.
@@ -186,6 +186,6 @@ describe("reconnecting", () => {
     });
     await waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
 
-    expect(latest().url).toMatch(/\/stream\/token$/);
+    expect(latest().url).toMatch(/\/stream\/ticket-1$/);
   });
 });
