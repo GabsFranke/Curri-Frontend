@@ -14,6 +14,8 @@ import { themeRegistry } from "@/styles/theme";
 import { useUiStore } from "@/store/uiStore";
 import AddToChatButton from "@/components/ui/AddToChatButton";
 import EmptyState from "@/components/ui/EmptyState";
+import TemplateSheet from "@/components/dashboard/templates/gallery/TemplateSheet";
+import { TemplateSkeletons } from "@/components/dashboard/templates/gallery/TemplateGallery";
 import EntityCard from "@/components/ui/EntityCard";
 import EntityMenu from "@/components/ui/EntityMenu";
 import InlineConfirm from "@/components/ui/InlineConfirm";
@@ -374,6 +376,29 @@ export default function DevUiGallery() {
             <StatusDot key={status} status={status} />
           ))}
         </Box>
+      </Section>
+
+      <Section title="EntityCard thumbnailSize medium, TemplateSheet, TemplateSkeletons">
+        <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(270px, 100%), 1fr))", gap: 2 }}>
+          <EntityCard
+            title="Classic Professional"
+            thumbnailSize="medium"
+            thumbnail={
+              <Box sx={(theme) => ({ width: 232, flex: "none", boxShadow: theme.tokens.shadow.md })}>
+                <TemplateSheet src={undefined} />
+              </Box>
+            }
+            onOpen={() => undefined}
+            meta={<span>A traditional single-column CV with refined serif type.</span>}
+            tags={["Photo", "Classic", "Simple", "Professional"]}
+            maxTags={3}
+          />
+          <TemplateSkeletons count={1} />
+        </Box>
+        <Typography variant="caption" sx={{ color: "text.secondary" }}>
+          The medium card (322px preview area) is the Templates page. TemplateSheet is one page on paper, blank without an image, with no spinner. The
+          gallery, its large preview and Browse all read the templates API, so they show on the Templates page.
+        </Typography>
       </Section>
 
       <Section title="MatchRing and RequirementChip">

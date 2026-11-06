@@ -1,5 +1,5 @@
 import React from "react";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import DesignTab, { FONT_PAIRS } from "../DesignTab";
@@ -16,6 +16,14 @@ const mockReloadTemplates = jest.fn();
 
 jest.mock("@/hooks/useTemplates", () => ({
   useTemplates: () => ({ templates: mockTemplates, error: mockTemplatesError, mutate: mockReloadTemplates }),
+}));
+jest.mock("@/hooks/useTemplateData", () => ({
+  templateKey: (id: string) => `/api/v1/templates/${id}`,
+  useTemplateData: () => ({ template: null }),
+}));
+// `GET /templates/:id`: switching fetches the whole template, because the list carries no styles.
+jest.mock("@/lib/swrFetchers", () => ({
+  swrFetcher: async (url: string) => mockTemplates.find((template) => url.endsWith(`/${template.id}`)),
 }));
 jest.mock("@/hooks/useApiClient", () => ({
   useApiClient: () => ({ duplicateTemplate: mockDuplicateTemplate, updateTemplate: mockUpdateTemplate }),
@@ -515,7 +523,7 @@ function renderCv(cv: CvWithTemplate = CV) {
 }
 
 describe("DesignTab for a CV", () => {
-  it("picks the template from thumbnails", () => {
+  it("picks the template from thumbnails, fetching the whole template by its id", async () => {
     mockTemplates = [
       { id: "t-1", name: "Classic", style_variables: STYLES },
       { id: "t-2", name: "Modern", style_variables: OTHER_STYLES },
@@ -529,10 +537,18 @@ describe("DesignTab for a CV", () => {
     expect(within(picker).getByRole("radio", { name: "Classic" })).toHaveAttribute("aria-checked", "true");
 
     fireEvent.click(within(picker).getByRole("radio", { name: "Modern" }));
-    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ template_id: "t-2", style_overrides: {} }));
+    await waitFor(() =>
+      expect(onChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          template_id: "t-2",
+          template: expect.objectContaining({ style_variables: OTHER_STYLES }),
+          style_overrides: {},
+        })
+      )
+    );
   });
 
-  it("moves the template choice with the arrow keys, Tab reaching only the chosen one", () => {
+  it("moves the template choice with the arrow keys, Tab reaching only the chosen one", async () => {
     mockTemplates = [
       { id: "t-1", name: "Classic", style_variables: STYLES },
       { id: "t-2", name: "Modern", style_variables: OTHER_STYLES },
@@ -546,11 +562,11 @@ describe("DesignTab for a CV", () => {
     expect(radio("Modern")).toHaveAttribute("tabindex", "-1");
 
     fireEvent.keyDown(radio("Classic"), { key: "ArrowRight" });
-    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ template_id: "t-2" }));
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ template_id: "t-2" })));
     expect(radio("Modern")).toHaveFocus();
 
     fireEvent.keyDown(radio("Classic"), { key: "ArrowLeft" });
-    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ template_id: "t-3" }));
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ template_id: "t-3" })));
     expect(radio("Compact")).toHaveFocus();
   });
 

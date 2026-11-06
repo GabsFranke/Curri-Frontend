@@ -204,13 +204,13 @@ const theme = createAppTheme();
 
 function renderPage(
   postingId: string | null = null,
-  { runId = null, children }: { runId?: string | null; children?: React.ReactNode } = {}
+  { runId = null, templateId = null, children }: { runId?: string | null; templateId?: string | null; children?: React.ReactNode } = {}
 ) {
   return render(
     <ThemeProvider theme={theme}>
       <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
         {children}
-        <NewCvView postingId={postingId} runId={runId} />
+        <NewCvView postingId={postingId} runId={runId} templateId={templateId} />
       </SWRConfig>
     </ThemeProvider>
   );
@@ -389,6 +389,17 @@ describe("NewCvView: paste", () => {
       title: "Frontend Engineer",
       url: "https://jobs.example.com/1",
     });
+  });
+
+  it("keeps the template chosen on the page (?templateId=) when it moves on to the stored job", async () => {
+    mockScoreManualPosting.mockResolvedValue({ postingId: "posting-new", scoring: null, run: { id: "run-1" } as MatchRun });
+    renderPage(null, { templateId: "tpl-2" });
+
+    fireEvent.change(descriptionField(), { target: { value: DESCRIPTION } });
+    fireEvent.click(tailorButton());
+    await waitFor(() =>
+      expect(mockReplace).toHaveBeenCalledWith("/dashboard/my-cvs/new?postingId=posting-new&runId=run-1&templateId=tpl-2")
+    );
   });
 
   it("tailors without a score: sends score false and continues with the stored job, no run id", async () => {
@@ -722,6 +733,17 @@ describe("NewCvView: tailor", () => {
     renderPage(POSTING, { children });
     await screen.findByRole("button", { name: "Tailor CV" });
   }
+
+  it("tailors with the template from ?templateId= chosen to begin with", async () => {
+    mockTailorPosting.mockResolvedValue(tailored);
+    mockGetPosting.mockResolvedValue(makeItem({ match: MATCH }));
+    renderPage(POSTING, { templateId: "tpl-2" });
+    await screen.findByRole("button", { name: "Tailor CV" });
+
+    fireEvent.click(tailorButton());
+
+    await waitFor(() => expect(mockTailorPosting).toHaveBeenCalledWith(POSTING, { templateId: "tpl-2" }));
+  });
 
   it("runs the existing generation for the job and opens the new CV's workspace with the chat", async () => {
     mockTailorPosting.mockResolvedValue(tailored);

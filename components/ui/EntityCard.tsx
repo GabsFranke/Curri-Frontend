@@ -10,10 +10,15 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import type { Theme } from "@mui/material/styles";
 
+/** The height of a card's preview area, by `thumbnailSize`. */
+export const ENTITY_THUMBNAIL_AREA_HEIGHT = { small: 210, medium: 322 } as const;
+
 export interface EntityCardProps {
   title: string;
   /** The preview on top (a CV's first page, a template). */
   thumbnail?: ReactNode;
+  /** How tall the preview's area is: `small` (the default) or `medium`, for a gallery where the preview is the point (templates). */
+  thumbnailSize?: keyof typeof ENTITY_THUMBNAIL_AREA_HEIGHT;
   /** Opens the entity, from the thumbnail or the title (the click's modifier keys let a collection select instead). */
   onOpen?: (event: MouseEvent<HTMLElement>) => void;
   /** Where the entity opens: the thumbnail and the title become links (a new tab, a copied address). */
@@ -77,6 +82,7 @@ const clampSx = {
 export default function EntityCard({
   title,
   thumbnail,
+  thumbnailSize = "small",
   onOpen,
   href,
   meta,
@@ -149,7 +155,7 @@ export default function EntityCard({
             display: "flex",
             justifyContent: "center",
             alignItems: "flex-start",
-            height: 210,
+            height: ENTITY_THUMBNAIL_AREA_HEIGHT[thumbnailSize],
             pt: 1.75,
             overflow: "hidden",
             borderRadius: `${theme.tokens.radius.lg - 1}px ${theme.tokens.radius.lg - 1}px 0 0`,

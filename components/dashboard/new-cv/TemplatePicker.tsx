@@ -4,12 +4,11 @@ import React, { useRef } from "react";
 import { Box, Typography } from "@mui/material";
 import { alpha, type Theme } from "@mui/material/styles";
 import InsertDriveFileOutlinedIcon from "@mui/icons-material/InsertDriveFileOutlined";
-import TemplateThumbnail from "@/components/dashboard/templates/TemplateThumbnail";
+import TemplateThumbnail, { type TemplateTileInfo } from "@/components/dashboard/templates/TemplateThumbnail";
 import { thinScrollbarSx } from "@/components/jobs/JobsDialog";
-import type { Template } from "@/types/style.types";
 
 /** A template preview is known (signed URL or stored preview): the picker can show thumbnails. */
-export const hasPreview = (template: Template) => Boolean(template.thumbnailUrl || template.preview_image_url);
+export const hasPreview = (template: TemplateTileInfo) => Boolean(template.thumbnailUrl || template.preview_image_url);
 
 /** Picker layout in px: padding inside the border, gap between thumbnails, name under each one. */
 const PICKER_PADDING = 8;
@@ -27,7 +26,7 @@ const pickerRowHeight = (columns: number) =>
   }px)`;
 
 export interface TemplatePickerProps {
-  templates: Template[];
+  templates: TemplateTileInfo[];
   value: string;
   onChange: (templateId: string) => void;
   disabled?: boolean;

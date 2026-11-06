@@ -23,11 +23,17 @@ export const NEW_CV_PATH = `${MY_CVS_PATH}/new`;
 /**
  * The New CV page, starting from a saved or scored job when `postingId` is
  * given, and following the scoring run `runId` (the one a paste queued).
+ * `templateId` starts with that template chosen (a template's Use this
+ * template); it stays in the address while the page moves on to the job.
  */
-export const newCvPath = (postingId?: string | null, runId?: string | null): string => {
-  if (!postingId) return NEW_CV_PATH;
-  const run = runId ? `&runId=${encodeURIComponent(runId)}` : "";
-  return `${NEW_CV_PATH}?postingId=${encodeURIComponent(postingId)}${run}`;
+export const newCvPath = (postingId?: string | null, runId?: string | null, templateId?: string | null): string => {
+  const query: string[] = [];
+  if (postingId) {
+    query.push(`postingId=${encodeURIComponent(postingId)}`);
+    if (runId) query.push(`runId=${encodeURIComponent(runId)}`);
+  }
+  if (templateId) query.push(`templateId=${encodeURIComponent(templateId)}`);
+  return query.length > 0 ? `${NEW_CV_PATH}?${query.join("&")}` : NEW_CV_PATH;
 };
 
 /**

@@ -56,7 +56,7 @@ Use Typography variants (`h3` for a page title, `h6` for a panel title, `body2` 
 |-----------|-----------|
 | `PageHeader` | The title row of every page: title, one sentence, the page's actions |
 | `Toolbar` | Search plus one group of filter chips (single choice, `aria-pressed`) above a collection; the search's `onClear` adds a Clear search button while it has text |
-| `EntityCard` | A CV, template or other entity in a grid: thumbnail, title, meta, tags, actions, menu, optional selection, and an optional `href` that makes the thumbnail and title links (a new tab works) |
+| `EntityCard` | A CV, template or other entity in a grid: thumbnail, title, meta, tags, actions, menu, optional selection, and an optional `href` that makes the thumbnail and title links (a new tab works). `thumbnailSize` is `small` (210px preview area, the default) or `medium` (322px, for the Templates page, where the page is the point) |
 | `EntityMenu` | The menu on every entity: its actions, then Delete with an inline confirm |
 | `AddToChatButton` | The Add to chat icon button; takes a `ChatContextInput` (cv, job, template, profile) |
 | `Inspector`, `InspectorGroup` | The side panel of a workspace: tabs, a scrolling body, collapsible groups with a count; pass `open` and `onToggle` to open groups from outside (a search opening the groups it matches) |
@@ -76,6 +76,18 @@ Use Typography variants (`h3` for a page title, `h6` for a panel title, `body2` 
 | `SwitchRow` | A setting that is on or off inside a panel or inspector group: its label on the left, the switch on the right |
 | `EdgeToggle` | The slim tab (18px by 44px) on the right edge of an open side panel, flush against its border with only its outer corners rounded, and a chevron pointing left: it closes the panel and exists only while the panel is open. `SidePanel` renders it, so a new side panel gets it from there |
 | `CompanyTile` | A company's first letter on a small square tile (22px, `size` for others), the only company mark; decorative, the name is always written beside it |
+
+### Template gallery
+
+The Templates page, the template pickers and Browse all share the pieces in `components/dashboard/templates/gallery/`. `/dev/ui` shows the medium card, `TemplateSheet` and `TemplateSkeletons`; the rest read the templates API and show on the Templates page.
+
+| Component | Use it for |
+|-----------|-----------|
+| `TemplateSheet` | One template page on paper (`theme.tokens.paper.bg`, A4 ratio): blank without an image, never a spinner, a short fade only when the image was not already loaded. `TemplateThumbnail` follows the same rule |
+| `TemplateSkeletons` | Cards sized like the medium `EntityCard` while a page of templates loads |
+| `TemplateGallery` (`useTemplateGallery`) | The toolbar and content of the Templates page and Browse all: a row per group (Your templates, each group, All templates), or a paged grid (24, Show more) for a group chip, See all or a search. A plain click on a card previews it; a ctrl or middle click opens the workspace |
+| `TemplatePreview` | A template large on a sample CV: its first two pages (the card image before they exist) in a dialog with a floating bar (Previous, `n of N`, Next, title, actions, Close). It walks the whole list it was opened from and fetches the page holding the index on demand. Arrow keys step |
+| `BrowseTemplatesDialog` | Browse all from a picker (the Design tab, New CV, New template): the gallery in the app's dialog; the preview's action is Choose this template |
 
 ### Public site
 

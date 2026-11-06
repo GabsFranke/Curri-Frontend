@@ -1,17 +1,27 @@
 "use client";
 
-import React, { memo, useState } from "react";
-import { Box, Card, CardMedia, Typography, Chip, useTheme, CircularProgress } from "@mui/material";
+import React, { memo, useCallback, useState } from "react";
+import { Box, Card, Typography, Chip, useTheme } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import { Image as ImageIcon } from "@mui/icons-material";
-import { Template } from "@/types/style.types";
 import { useTemplateThumbnail } from "@/hooks/useTemplateThumbnail";
+import { REDUCED_MOTION } from "@/lib/motion";
+
+/** What a thumbnail shows of a template: a list item or a whole template will do. */
+export interface TemplateTileInfo {
+  id: string;
+  name: string;
+  styleIds?: string[];
+  is_public?: boolean;
+  thumbnailUrl?: string;
+  preview_image_url?: string | null;
+}
 
 interface TemplateThumbnailProps {
-  template: Template;
+  template: TemplateTileInfo;
   selected?: boolean;
   size?: "small" | "medium" | "large";
-  onSelect?: (template: Template) => void;
+  onSelect?: (template: TemplateTileInfo) => void;
   /** `image`: the preview alone, for a card that shows the name and actions itself (the Templates gallery). */
   variant?: "card" | "image";
 }
@@ -46,18 +56,27 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
     variant = "card",
   }) => {
     const theme = useTheme();
-    const [imageLoading, setImageLoading] = useState(true);
-    const [imageError, setImageError] = useState(false);
+    // The state belongs to one URL: a new URL starts unloaded and not failed (a failed image is tried again).
+    const [imageState, setImageState] = useState<{ url?: string; loaded: boolean; failed: boolean }>({
+      loaded: false,
+      failed: false,
+    });
 
     // Use thumbnail URL from template data (included in list response)
     // Fallback to hook for backward compatibility if not present
-    const { thumbnailUrl: hookThumbnailUrl, isLoading: isFetchingUrl } = useTemplateThumbnail(
+    const { thumbnailUrl: hookThumbnailUrl } = useTemplateThumbnail(
       !template.thumbnailUrl && template.preview_image_url ? template.id : null
     );
     const thumbnailUrl = template.thumbnailUrl || hookThumbnailUrl;
-
-    const previewImageUrl = thumbnailUrl;
     const hasPreviewImage = !!thumbnailUrl;
+    const state = imageState.url === thumbnailUrl ? imageState : { url: thumbnailUrl, loaded: false, failed: false };
+    // An image the browser already has shows at once.
+    const measured = useCallback(
+      (image: HTMLImageElement | null) => {
+        if (image?.complete && image.naturalWidth > 0) setImageState({ url: thumbnailUrl, loaded: true, failed: false });
+      },
+      [thumbnailUrl]
+    );
 
     const handleSelect = () => {
       if (onSelect) {
@@ -65,17 +84,7 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
       }
     };
 
-    const handleImageLoad = () => {
-      setImageLoading(false);
-      setImageError(false);
-    };
-
-    const handleImageError = () => {
-      setImageLoading(false);
-      setImageError(true);
-    };
-
-    // The page preview: the image, a spinner while it loads, or a note when there is none.
+    // The page preview: a paper page with the image fading in, or a note when there is none. Never a spinner.
     const preview = (
       <Box
         sx={{
@@ -83,49 +92,28 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
           width: "100%",
           height: "100%",
           overflow: "hidden",
+          bgcolor: theme.tokens.paper.bg,
         }}
       >
-        {hasPreviewImage && !imageError ? (
-          <>
-            {(imageLoading || isFetchingUrl) && (
-              <Box
-                sx={{
-                  position: "absolute",
-                  top: 0,
-                  left: 0,
-                  width: "100%",
-                  height: "100%",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  bgcolor: theme.tokens.paper.bg,
-                  zIndex: 1,
-                }}
-              >
-                <CircularProgress size={24} />
-              </Box>
-            )}
-            <CardMedia
-              component="img"
-              image={previewImageUrl}
-              alt={`${template.name} template preview`}
-              onLoad={handleImageLoad}
-              onError={handleImageError}
-              loading="lazy"
-              sx={{
-                width: "100%",
-                height: "100%",
-                objectFit: "cover",
-                opacity: imageLoading ? 0 : 1,
-                // High-quality downscaling for 2x retina images
-                imageRendering: "auto", // Let browser use best algorithm
-                transition: "opacity 0.2s ease-in-out",
-                // Force hardware acceleration for smooth rendering
-                transform: "translateZ(0)",
-                willChange: "opacity",
-              }}
-            />
-          </>
+        {hasPreviewImage && !state.failed ? (
+          <Box
+            component="img"
+            ref={measured}
+            src={thumbnailUrl}
+            alt={`${template.name} template preview`}
+            onLoad={() => setImageState({ url: thumbnailUrl, loaded: true, failed: false })}
+            onError={() => setImageState({ url: thumbnailUrl, loaded: false, failed: true })}
+            loading="lazy"
+            sx={{
+              display: "block",
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+              opacity: state.loaded ? 1 : 0,
+              transition: `opacity ${theme.tokens.motion.base}ms ${theme.tokens.motion.easing}`,
+              [REDUCED_MOTION]: { transition: "none" },
+            }}
+          />
         ) : (
           <Box
             sx={{
@@ -142,7 +130,7 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
           >
             <ImageIcon sx={{ fontSize: theme.typography.h1.fontSize, opacity: 0.3 }} />
             <Typography variant="caption" sx={{ color: "text.disabled" }}>
-              {imageError ? "Preview unavailable" : "Generating preview..."}
+              {state.failed ? "Preview unavailable" : "Generating preview..."}
             </Typography>
           </Box>
         )}

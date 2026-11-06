@@ -23,6 +23,8 @@ export interface NewCvViewProps {
   postingId: string | null;
   /** The scoring run a paste queued for the job (`&runId=`), followed from the start. */
   runId?: string | null;
+  /** The template to start with (`?templateId=`, from a template's Use this template). */
+  templateId?: string | null;
 }
 
 /** A bordered panel for the job and its tailoring, like a card. */
@@ -44,7 +46,7 @@ const panelSx = {
  * again as the run scores it and when it ends. The status region is
  * mounted before the job loads, so its first message is read out.
  */
-function PostingSteps({ postingId, runId }: { postingId: string; runId: string | null }) {
+function PostingSteps({ postingId, runId, templateId }: { postingId: string; runId: string | null; templateId: string | null }) {
   const { item, error, notFound, refresh } = usePostingDetail(postingId);
   const { status: searchStatus, refresh: refreshStatus } = useSearchStatus();
   const [finishedRun, setFinishedRun] = useState<MatchRun | null>(null);
@@ -120,7 +122,7 @@ function PostingSteps({ postingId, runId }: { postingId: string; runId: string |
           freeScoresLeft={searchStatus ? (searchStatus.freeScoresLeft ?? 0) : null}
         />
         <Divider />
-        <TailorStep item={item} />
+        <TailorStep item={item} initialTemplateId={templateId} />
       </Box>
     );
   }
@@ -142,7 +144,7 @@ function PostingSteps({ postingId, runId }: { postingId: string; runId: string |
  * chat showing its progress. With `postingId` (a saved or scored job, e.g.
  * from a job card's Tailor CV) the paste step is skipped.
  */
-export default function NewCvView({ postingId, runId = null }: NewCvViewProps) {
+export default function NewCvView({ postingId, runId = null, templateId = null }: NewCvViewProps) {
   return (
     <Box sx={{ height: "100%", overflowY: "auto", bgcolor: "background.default" }}>
       <FlowLayout
@@ -157,7 +159,7 @@ export default function NewCvView({ postingId, runId = null }: NewCvViewProps) {
           />
         }
       >
-        {postingId ? <PostingSteps postingId={postingId} runId={runId} /> : <PasteStep />}
+        {postingId ? <PostingSteps postingId={postingId} runId={runId} templateId={templateId} /> : <PasteStep templateId={templateId} />}
       </FlowLayout>
     </Box>
   );
