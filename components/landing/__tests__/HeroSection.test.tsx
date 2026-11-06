@@ -55,7 +55,7 @@ describe("HeroSection", () => {
       "/auth/login?screen_hint=signup&returnTo=/dashboard"
     );
     expect(screen.getByRole("link", { name: /Browse 21,509 open jobs/ })).toHaveAttribute("href", "/jobs");
-    expect(screen.getByText(/CVs from about/)).toHaveTextContent("CVs from about $0.46 · Every feature on every account");
+    expect(screen.getByText(/CVs from about/)).toHaveTextContent("CVs from about $0.35 · Every feature on every account");
   });
 
   it("links the board without a count when its stats are missing", () => {

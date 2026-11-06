@@ -206,24 +206,24 @@ describe("PricingPageClient", () => {
     renderPage();
 
     expect(screen.getByRole("radio", { name: "GLM" })).toHaveAttribute("aria-checked", "true");
-    // $5.00 less the $0.30 import, at $0.46 a CV.
-    expect(within(card("Free")).getByText("about 10 CVs after your profile import")).toBeInTheDocument();
-    expect(within(card("Monthly")).getByText("about 23 CVs a month")).toBeInTheDocument();
-    expect(within(card("Quarterly")).getByText("about 76 CVs a quarter")).toBeInTheDocument();
-    expect(within(card("One-time")).getByText("about 21 CVs per $10.00")).toBeInTheDocument();
-    expect(screen.getByText(/about \$0\.46 per CV, \$0\.30 per profile import/)).toBeInTheDocument();
+    // $5.00 less the $0.20 import, at $0.35 a CV.
+    expect(within(card("Free")).getByText("about 13 CVs after your profile import")).toBeInTheDocument();
+    expect(within(card("Monthly")).getByText("about 31 CVs a month")).toBeInTheDocument();
+    expect(within(card("Quarterly")).getByText("about 100 CVs a quarter")).toBeInTheDocument();
+    expect(within(card("One-time")).getByText("about 28 CVs per $10.00")).toBeInTheDocument();
+    expect(screen.getByText(/about \$0\.35 per CV, \$0\.20 per profile import/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("radio", { name: "Claude Sonnet" }));
 
     expect(screen.getByRole("radio", { name: "Claude Sonnet" })).toHaveAttribute("aria-checked", "true");
-    // $5.00 less the $1.00 import, at $1.56 a CV.
-    expect(within(card("Free")).getByText("about 2 CVs after your profile import")).toBeInTheDocument();
-    expect(within(card("Monthly")).getByText("about 7 CVs a month")).toBeInTheDocument();
-    expect(within(card("One-time")).getByText("about 6 CVs per $10.00")).toBeInTheDocument();
+    // $5.00 less the $0.50 import, at $0.50 a CV.
+    expect(within(card("Free")).getByText("about 9 CVs after your profile import")).toBeInTheDocument();
+    expect(within(card("Monthly")).getByText("about 22 CVs a month")).toBeInTheDocument();
+    expect(within(card("One-time")).getByText("about 20 CVs per $10.00")).toBeInTheDocument();
 
     fireEvent.click(within(card("One-time")).getByRole("radio", { name: "$100.00" }));
-    expect(within(card("One-time")).getByText("about 64 CVs per $100.00")).toBeInTheDocument();
-    expect(screen.getByText(/about \$1\.56 per CV, \$1\.00 per profile import/)).toBeInTheDocument();
+    expect(within(card("One-time")).getByText("about 200 CVs per $100.00")).toBeInTheDocument();
+    expect(screen.getByText(/about \$0\.50 per CV, \$0\.50 per profile import/)).toBeInTheDocument();
   });
 
   it("estimates a first month under the plans with the page's model, linking up to the plans", () => {
@@ -237,7 +237,11 @@ describe("PricingPageClient", () => {
 
     fireEvent.click(screen.getByRole("radio", { name: "Claude Sonnet" }));
 
-    expect(within(estimate).getByText("6 CVs with Claude Sonnet, $5.36 past your $5 credit")).toBeInTheDocument();
+    expect(within(estimate).getByText("6 CVs with Claude Sonnet, covered by your $5 credit")).toBeInTheDocument();
+
+    fireEvent.change(within(estimate).getByRole("slider", { name: "CVs this month" }), { target: { value: "12" } });
+
+    expect(within(estimate).getByText("12 CVs with Claude Sonnet, $1.50 past your $5 credit")).toBeInTheDocument();
     expect(within(estimate).getByRole("link", { name: "See the plans" })).toHaveAttribute("href", "#plans");
     expect(document.getElementById("plans")).toContainElement(card("Monthly"));
   });

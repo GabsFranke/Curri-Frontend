@@ -7,8 +7,8 @@ import { cvsFor, estimateMonth, formatMoney, GLM_SAVING_PERCENT, MODEL_PRICES, M
 
 describe("pricing constants", () => {
   it("prices a CV and a profile import per model", () => {
-    expect(MODEL_PRICES.glm).toEqual({ label: "GLM", cv: 0.46, profileImport: 0.3 });
-    expect(MODEL_PRICES.claude).toEqual({ label: "Claude Sonnet", cv: 1.56, profileImport: 1 });
+    expect(MODEL_PRICES.glm).toEqual({ label: "GLM", cv: 0.35, profileImport: 0.2 });
+    expect(MODEL_PRICES.claude).toEqual({ label: "Claude Sonnet", cv: 0.5, profileImport: 0.5 });
   });
 
   it("gives $5 on sign-up and $11 of credit a month for $10", () => {
@@ -20,30 +20,30 @@ describe("pricing constants", () => {
     expect(TOP_UP_AMOUNTS).toEqual([10, 100]);
   });
 
-  it("says a GLM CV costs 71% less than a Claude one", () => {
-    expect(GLM_SAVING_PERCENT).toBe(71); // (1.56 - 0.46) / 1.56 = 70.5%
+  it("says a GLM CV costs 30% less than a Claude one", () => {
+    expect(GLM_SAVING_PERCENT).toBe(30); // (0.50 - 0.35) / 0.50 = 30%
   });
 });
 
 describe("cvsFor", () => {
-  it("turns the $5 sign-up credit into 10 GLM CVs or 3 Claude CVs", () => {
-    expect(cvsFor(5, "glm")).toBe(10); // 5 / 0.46 = 10.87
-    expect(cvsFor(5, "claude")).toBe(3); // 5 / 1.56 = 3.21
+  it("turns the $5 sign-up credit into 14 GLM CVs or 10 Claude CVs", () => {
+    expect(cvsFor(5, "glm")).toBe(14); // 5 / 0.35 = 14.29
+    expect(cvsFor(5, "claude")).toBe(10); // 5 / 0.50 = 10
   });
 
   it("takes the profile import off first", () => {
-    expect(cvsFor(5, "glm", true)).toBe(10); // 4.70 / 0.46 = 10.22
-    expect(cvsFor(5, "claude", true)).toBe(2); // 4.00 / 1.56 = 2.56
-    expect(cvsFor(11, "claude", true)).toBe(6); // 10.00 / 1.56 = 6.41
+    expect(cvsFor(5, "glm", true)).toBe(13); // 4.80 / 0.35 = 13.71
+    expect(cvsFor(5, "claude", true)).toBe(9); // 4.50 / 0.50 = 9
+    expect(cvsFor(11, "claude", true)).toBe(21); // 10.50 / 0.50 = 21
   });
 
   it("counts an exact fit as whole CVs, without float error", () => {
-    expect(cvsFor(0.92, "glm")).toBe(2);
-    expect(cvsFor(3.12, "claude")).toBe(2);
+    expect(cvsFor(0.7, "glm")).toBe(2);
+    expect(cvsFor(1, "claude")).toBe(2);
   });
 
   it("never goes below 0", () => {
-    expect(cvsFor(0.2, "glm", true)).toBe(0);
+    expect(cvsFor(0.1, "glm", true)).toBe(0);
     expect(cvsFor(0, "claude")).toBe(0);
   });
 });
@@ -51,51 +51,51 @@ describe("cvsFor", () => {
 describe("estimateMonth", () => {
   it("covers 6 GLM CVs with an import inside the free credit", () => {
     expect(estimateMonth("glm", 6, true)).toEqual({
-      importCost: 0.3,
-      cvsCost: 2.76,
-      subtotal: 3.06,
-      credit: 3.06,
+      importCost: 0.2,
+      cvsCost: 2.1,
+      subtotal: 2.3,
+      credit: 2.3,
       due: 0,
-      left: 1.94,
-      monthlyCvs: 23, // 10.70 / 0.46 = 23.26
+      left: 2.7,
+      monthlyCvs: 30, // 10.80 / 0.35 = 30.86
     });
   });
 
-  it("leaves $5.36 to pay for 6 Claude CVs with an import", () => {
-    expect(estimateMonth("claude", 6, true)).toEqual({
-      importCost: 1,
-      cvsCost: 9.36,
-      subtotal: 10.36,
+  it("leaves $1.50 to pay for 12 Claude CVs with an import", () => {
+    expect(estimateMonth("claude", 12, true)).toEqual({
+      importCost: 0.5,
+      cvsCost: 6,
+      subtotal: 6.5,
       credit: 5,
-      due: 5.36,
+      due: 1.5,
       left: 0,
-      monthlyCvs: 6,
+      monthlyCvs: 21, // 10.50 / 0.50 = 21
     });
   });
 
   it("leaves the import out when not chosen", () => {
     expect(estimateMonth("glm", 6, false)).toEqual({
       importCost: 0,
-      cvsCost: 2.76,
-      subtotal: 2.76,
-      credit: 2.76,
+      cvsCost: 2.1,
+      subtotal: 2.1,
+      credit: 2.1,
       due: 0,
-      left: 2.24,
-      monthlyCvs: 23, // 11 / 0.46 = 23.91
+      left: 2.9,
+      monthlyCvs: 31, // 11 / 0.35 = 31.43
     });
-    expect(estimateMonth("claude", 1, false).monthlyCvs).toBe(7); // 11 / 1.56 = 7.05
+    expect(estimateMonth("claude", 1, false).monthlyCvs).toBe(22); // 11 / 0.50 = 22
   });
 
   it("rounds money to cents, with no float noise", () => {
-    // 3 * 0.46 is 1.3800000000000001 in floating point.
-    expect(estimateMonth("glm", 3, false).cvsCost).toBe(1.38);
-    expect(estimateMonth("glm", 7, true).subtotal).toBe(3.52);
+    // 3 * 0.35 is 1.0499999999999998 in floating point.
+    expect(estimateMonth("glm", 3, false).cvsCost).toBe(1.05);
+    expect(estimateMonth("glm", 7, true).subtotal).toBe(2.65);
   });
 
   it("uses the whole credit at exactly $5", () => {
-    const month = estimateMonth("claude", 4, true); // 1 + 4 * 1.56 = 7.24
+    const month = estimateMonth("claude", 9, true); // 0.50 + 9 * 0.50 = 5
     expect(month.credit).toBe(5);
-    expect(month.due).toBe(2.24);
+    expect(month.due).toBe(0);
     expect(month.left).toBe(0);
   });
 });

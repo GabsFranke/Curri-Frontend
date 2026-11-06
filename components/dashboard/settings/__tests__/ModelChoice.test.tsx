@@ -52,8 +52,8 @@ describe("ModelChoice", () => {
 
     const radios = within(qualityChoice()).getAllByRole("radio");
     expect(radios).toHaveLength(2);
-    expect(radios[0]).toHaveAccessibleName("GLM Z.AI about $0.46 per CV about $0.30 per profile import");
-    expect(radios[1]).toHaveAccessibleName("Sonnet 5.5 Anthropic Claude about $1.56 per CV about $1.00 per profile import");
+    expect(radios[0]).toHaveAccessibleName("GLM Z.AI about $0.35 per CV about $0.20 per profile import");
+    expect(radios[1]).toHaveAccessibleName("Sonnet 5.5 Anthropic Claude about $0.50 per CV about $0.50 per profile import");
   });
 
   it("saves the default fast and quality models when none is stored, and checks the quality one", () => {
@@ -118,8 +118,8 @@ describe("ModelChoice", () => {
 
     const radios = within(qualityChoice()).getAllByRole("radio");
     expect(radios.map((radio) => (radio as HTMLInputElement).value)).toEqual(["GLM-5.1", "claude-sonnet-5-5"]);
-    expect(radios[0]).toHaveAccessibleName("GLM Z.AI about $0.46 per CV about $0.30 per profile import");
-    expect(radios[1]).toHaveAccessibleName("Sonnet 5.5 Anthropic Claude about $1.56 per CV about $1.00 per profile import");
+    expect(radios[0]).toHaveAccessibleName("GLM Z.AI about $0.35 per CV about $0.20 per profile import");
+    expect(radios[1]).toHaveAccessibleName("Sonnet 5.5 Anthropic Claude about $0.50 per CV about $0.50 per profile import");
   });
 
   it("shows a provider's other model by its name, without a price", () => {
