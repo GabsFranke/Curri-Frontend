@@ -27,10 +27,10 @@ const item = (n: number, extra: Partial<TemplateListItem> = {}): TemplateListIte
 /** The pages `useTemplates` has loaded, by page number; template n is the n-th (from 0) of 30. */
 let mockLoadedPages: number[];
 let mockOverrides: Record<number, Partial<TemplateListItem>>;
-const mockRequests: { group?: string; q?: string; page?: number; limit?: number; enabled: boolean }[] = [];
+const mockRequests: { group?: string; q?: string; page?: number; limit?: number; sort?: string; photo?: boolean; styleIds?: string[]; enabled: boolean }[] = [];
 
 jest.mock("@/hooks/useTemplates", () => ({
-  useTemplates: (options: { group?: string; q?: string; page?: number; limit?: number }, enabled = true) => {
+  useTemplates: (options: { group?: string; q?: string; page?: number; limit?: number; sort?: string; photo?: boolean; styleIds?: string[] }, enabled = true) => {
     mockRequests.push({ ...options, enabled });
     const page = options.page ?? 1;
     const size = options.limit ?? 100;
@@ -148,6 +148,28 @@ describe("TemplatePreview", () => {
     expect(screen.getByText("30 of 30")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Use / })).not.toBeInTheDocument();
     expect(screen.getByText("Loading the template...")).toBeInTheDocument();
+  });
+
+  it("walks the sorted and filtered list it was opened from", () => {
+    mockLoadedPages = [1];
+    renderPreview({ index: 3, list: { group: "ats", sort: "name_desc", photo: true, styleIds: ["modern"], total: 30 } });
+
+    const asked = mockRequests.filter((request) => request.enabled);
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.every((request) => request.sort === "name_desc" && request.photo === true && request.styleIds?.join() === "modern")).toBe(true);
+  });
+
+  it("walks a leading list first (Your templates ahead of everything) as one list", () => {
+    mockLoadedPages = [1];
+    renderPreview({ index: 1, list: { group: "everything", total: 30, before: { group: "yours", total: 4 } } });
+    expect(screen.getByText("2 of 30")).toBeInTheDocument();
+    // index 1 is inside Your templates (4), its neighbours too
+    expect(mockRequests.filter((request) => request.enabled).every((request) => request.group === "yours" && request.page === 1)).toBe(true);
+
+    mockRequests.length = 0;
+    renderPreview({ index: 28, list: { group: "everything", total: 30, before: { group: "yours", total: 4 } } });
+    // index 28 is the 25th of everything: its second page
+    expect(mockRequests.filter((request) => request.enabled && request.group === "everything").map((request) => request.page)).toContain(2);
   });
 
   it("asks for nothing while it is closed", () => {

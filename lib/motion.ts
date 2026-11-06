@@ -17,6 +17,18 @@ export const fadeIn = (theme: Theme) => ({
   [REDUCED_MOTION]: { animation: "none" },
 });
 
+const fadeRiseFrames = keyframes`from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); }`;
+
+/**
+ * For `sx`: the element fades in and rises a few pixels when it mounts (or when
+ * this style is first applied), on the theme's motion; `delayMs` staggers a
+ * run of siblings. Not at all under reduced motion.
+ */
+export const fadeRise = (theme: Theme, delayMs = 0) => ({
+  animation: `${fadeRiseFrames} ${theme.tokens.motion.base}ms ${theme.tokens.motion.easing} ${delayMs}ms backwards`,
+  [REDUCED_MOTION]: { animation: "none" },
+});
+
 function subscribeReducedMotion(onChange: () => void): () => void {
   if (typeof window.matchMedia !== "function") return () => {};
   const query = window.matchMedia(REDUCED_MOTION_QUERY);

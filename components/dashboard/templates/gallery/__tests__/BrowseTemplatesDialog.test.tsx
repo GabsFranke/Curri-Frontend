@@ -41,6 +41,7 @@ jest.mock("@/hooks/useTemplates", () => ({
     mutate: jest.fn(),
   }),
   useTemplateGroups: () => ({ groups: [], isLoading: false }),
+  useTemplateStylesInUse: () => ({ styles: [], isLoading: false }),
   revalidateTemplateLists: jest.fn(),
 }));
 jest.mock("@/hooks/useTemplateData", () => ({ useTemplateData: () => mockFetched }));

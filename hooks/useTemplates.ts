@@ -3,13 +3,16 @@ import useSWR, { mutate } from "swr";
 import { TemplateListItem, TemplateStyle } from "@/types/style.types";
 import { swrFetcher } from "@/lib/swrFetchers";
 import { rememberTemplateImages } from "@/lib/templateImageMemo";
+import type { TemplateSort } from "@/store/templateGalleryStore";
 
 /** Whether an SWR key is a template list (`GET /api/v1/templates?...`), as `useTemplates` builds them. */
 export const isTemplateListKey = (key: unknown): boolean =>
   typeof key === "string" && key.startsWith("/api/v1/templates?");
 
-/** Refreshes every template list (the gallery, the CV Design tab's picker) without emptying it first. */
-export const revalidateTemplateLists = () => mutate(isTemplateListKey);
+const STYLES_IN_USE_KEY = "/api/v1/templates/styles-in-use";
+
+/** Refreshes every template list (the gallery, the CV Design tab's picker) and the style counts without emptying them first. */
+export const revalidateTemplateLists = () => mutate((key) => isTemplateListKey(key) || key === STYLES_IN_USE_KEY);
 
 /**
  * Options for filtering templates
@@ -19,11 +22,23 @@ interface UseTemplatesOptions {
   group?: string;
   /** Searches the names and descriptions of Curri's templates and the user's. */
   q?: string;
+  /** Templates with any of these styles. */
   styleIds?: string[];
+  /** Only templates with a photo spot. */
+  photo?: boolean;
+  /** The order; the server's default is newest first. */
+  sort?: TemplateSort;
   isPublic?: boolean;
   page?: number;
   limit?: number;
   search?: string;
+}
+
+/** A style on the templates the user can see (`GET /templates/styles-in-use`), with how many templates have it. */
+export interface TemplateStyleInUse {
+  id: string;
+  name: string;
+  count: number;
 }
 
 /** A template group (`GET /templates/groups`): the gallery's rows and filter chips. */
@@ -41,7 +56,7 @@ export const useTemplates = (
   options: UseTemplatesOptions = {},
   enabled = true
 ) => {
-  const { group, q, styleIds, isPublic, page = 1, limit = 100, search } = options;
+  const { group, q, styleIds, photo, sort, isPublic, page = 1, limit = 100, search } = options;
 
   // Build query parameters
   const queryParams = new URLSearchParams();
@@ -55,6 +70,8 @@ export const useTemplates = (
   if (styleIds && styleIds.length > 0) {
     styleIds.forEach((id) => queryParams.append("styleId", id));
   }
+  if (photo) queryParams.set("photo", "true");
+  if (sort) queryParams.set("sort", sort);
   if (typeof isPublic === "boolean")
     queryParams.set("isPublic", isPublic.toString());
 
@@ -166,6 +183,12 @@ export const useTemplates = (
 export const useTemplateGroups = () => {
   const { data, error, isLoading } = useSWR("/api/v1/templates/groups", swrFetcher);
   return { groups: Array.isArray(data) ? (data as TemplateGroup[]) : [], isLoading, error };
+};
+
+/** The styles on the templates the user can see, most used first: the choices of the gallery's style filter. */
+export const useTemplateStylesInUse = () => {
+  const { data, error, isLoading } = useSWR(STYLES_IN_USE_KEY, swrFetcher);
+  return { styles: Array.isArray(data) ? (data as TemplateStyleInUse[]) : [], isLoading, error };
 };
 
 /**

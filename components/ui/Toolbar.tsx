@@ -110,7 +110,7 @@ export default function Toolbar({ search, filters, children }: ToolbarProps) {
                   bgcolor: pressed ? theme.palette.primary.soft : "transparent",
                   color: pressed ? "text.primary" : "text.secondary",
                   typography: "body2",
-                  transition: `background-color ${theme.tokens.motion.fast}ms, border-color ${theme.tokens.motion.fast}ms`,
+                  transition: `background-color ${theme.tokens.motion.fast}ms, border-color ${theme.tokens.motion.fast}ms, color ${theme.tokens.motion.fast}ms`,
                   "&:hover": { borderColor: pressed ? theme.palette.primary.line : "text.secondary" },
                   "&.Mui-focusVisible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
                 })}

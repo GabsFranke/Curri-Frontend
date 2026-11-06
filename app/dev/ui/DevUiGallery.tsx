@@ -34,6 +34,7 @@ import Suggestion from "@/components/ui/Suggestion";
 import SwatchPicker from "@/components/ui/SwatchPicker";
 import SwitchRow from "@/components/ui/SwitchRow";
 import Toolbar from "@/components/ui/Toolbar";
+import ViewMenu, { ToggleChip, ViewSection } from "@/components/ui/ViewMenu";
 import CollectionLayout from "@/components/ui/patterns/CollectionLayout";
 import DocumentLayout from "@/components/ui/patterns/DocumentLayout";
 import DetailPanel, { DetailPanelHeader, DetailSection } from "@/components/ui/patterns/DetailPanel";
@@ -263,6 +264,10 @@ export default function DevUiGallery() {
   const setTheme = useUiStore((state) => state.setTheme);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All");
+  const [viewQuery, setViewQuery] = useState("");
+  const [viewGroup, setViewGroup] = useState("All");
+  const [viewSort, setViewSort] = useState("Newest first");
+  const [viewPhoto, setViewPhoto] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [tab, setTab] = useState("job");
   const [cvName, setCvName] = useState("Frontend Developer");
@@ -363,6 +368,29 @@ export default function DevUiGallery() {
             options: ["All", "Draft", "Ready", "Finalized", "Archived"].map((value) => ({ value, label: value })),
           }}
         />
+      </Section>
+
+      <Section title="ViewMenu, ViewSection, ToggleChip">
+        <Toolbar
+          search={{ value: viewQuery, onChange: setViewQuery, onClear: () => setViewQuery(""), label: "Search templates", placeholder: "Search templates" }}
+          filters={{
+            label: "Group",
+            value: viewGroup,
+            onChange: setViewGroup,
+            options: ["All", "Yours", "ATS-friendly", "Modern"].map((value) => ({ value, label: value })),
+          }}
+        >
+          <ViewMenu activeCount={viewPhoto ? 1 : 0} onClear={() => setViewPhoto(false)}>
+            <ViewSection title="Sort by">
+              {["Newest first", "Oldest first", "A to Z"].map((label) => (
+                <ToggleChip key={label} label={label} selected={label === viewSort} onClick={() => setViewSort(label)} />
+              ))}
+            </ViewSection>
+            <ViewSection title="Filters">
+              <ToggleChip label="Has a photo spot" selected={viewPhoto} onClick={() => setViewPhoto((value) => !value)} />
+            </ViewSection>
+          </ViewMenu>
+        </Toolbar>
       </Section>
 
       <Section title="EntityCard, EntityMenu, AddToChatButton, StatusDot">

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useId, useRef } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import Box from "@mui/material/Box";
 import Dialog from "@mui/material/Dialog";
 import Divider from "@mui/material/Divider";
@@ -13,8 +13,9 @@ import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import CloseIcon from "@mui/icons-material/Close";
 import { jobsPaperSx, thinScrollbarSx } from "@/components/jobs/JobsDialog";
-import { REDUCED_MOTION } from "@/lib/motion";
+import { REDUCED_MOTION, fadeIn } from "@/lib/motion";
 import { useTemplates } from "@/hooks/useTemplates";
+import type { TemplateSort } from "@/store/templateGalleryStore";
 import type { TemplateListItem } from "@/types/style.types";
 import { PAGES_SHOWN, PREVIEW_PAGE_SIZE, templateTags } from "./templateGalleryUtils";
 import TemplateSheet from "./TemplateSheet";
@@ -25,11 +26,19 @@ const DIALOG_MAX_HEIGHT_PX = 880;
 /** A4, both pages side by side: what one unit of the dialog's height asks for in width. */
 const TWO_PAGES_RATIO = (2 * 210) / 297;
 
-/** The list a preview walks: the group or search a card was clicked in, and how many templates it holds. */
+/**
+ * The list a preview walks: the group, search, filters and sort a card was
+ * clicked in, and how many templates it holds. `before` is a list that comes
+ * first in it (Your templates ahead of everything); `total` counts both.
+ */
 export interface PreviewList {
   group?: string;
   q?: string;
+  sort?: TemplateSort;
+  photo?: boolean;
+  styleIds?: string[];
   total: number;
+  before?: { group: string; total: number };
 }
 
 export interface TemplatePreviewProps {
@@ -54,12 +63,23 @@ function useListedTemplate(
   items?: TemplateListItem[]
 ): { template: TemplateListItem | null; failed: boolean } {
   const inList = list !== null && index >= 0 && index < list.total;
+  // The index is in the leading list (Your templates) or after it, in the list itself.
+  const leading = list?.before !== undefined && index < list.before.total;
+  const at = Math.max(leading ? index : index - (list?.before?.total ?? 0), 0);
   const { templates, error } = useTemplates(
-    { group: list?.group, q: list?.q, page: Math.floor(Math.max(index, 0) / PREVIEW_PAGE_SIZE) + 1, limit: PREVIEW_PAGE_SIZE },
+    {
+      group: leading ? list?.before?.group : list?.group,
+      q: list?.q,
+      sort: list?.sort,
+      photo: list?.photo,
+      styleIds: list?.styleIds,
+      page: Math.floor(at / PREVIEW_PAGE_SIZE) + 1,
+      limit: PREVIEW_PAGE_SIZE,
+    },
     inList && !items
   );
   if (items) return { template: inList ? (items[index] ?? null) : null, failed: false };
-  const template = inList ? (templates[index % PREVIEW_PAGE_SIZE] ?? null) : null;
+  const template = inList ? (templates[at % PREVIEW_PAGE_SIZE] ?? null) : null;
   return { template, failed: Boolean(error) && !template };
 }
 
@@ -112,6 +132,13 @@ export default function TemplatePreview({ list, items, index, opened, onIndexCha
   // The index moved to a template that is not loaded: the pages and name are the last one's, and nothing acts on it.
   const pending = list !== null && !template;
   const total = list?.total ?? shown.current?.total ?? 0;
+  // Once the preview has stepped, the pages of the template it lands on fade in.
+  const [stepped, setStepped] = useState(false);
+  if (list === null && stepped) setStepped(false);
+  const step = (to: number) => {
+    setStepped(true);
+    onIndexChange(to);
+  };
 
   const previous = index > 0 ? index - 1 : null;
   const next = index < total - 1 ? index + 1 : null;
@@ -128,8 +155,8 @@ export default function TemplatePreview({ list, items, index, opened, onIndexCha
   }, [list, previousItem, nextItem]);
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key === "ArrowLeft" && previous !== null) onIndexChange(previous);
-    if (event.key === "ArrowRight" && next !== null) onIndexChange(next);
+    if (event.key === "ArrowLeft" && previous !== null) step(previous);
+    if (event.key === "ArrowRight" && next !== null) step(next);
   };
 
   const dialogHeight = `min(${DIALOG_MAX_HEIGHT_PX}px, 100vh - ${theme.spacing(4)})`;
@@ -193,15 +220,19 @@ export default function TemplatePreview({ list, items, index, opened, onIndexCha
               {/* Before its page images exist a template shows its card image, or a blank page. */}
               {(sheetUrls(current).length > 0 ? sheetUrls(current) : [null]).map((src, pageIndex) => (
                 <TemplateSheet
-                  key={src ?? "blank"}
+                  key={`${current.id}:${src ?? "blank"}`}
                   src={src}
                   alt={`${current.name}, page ${pageIndex + 1}, on a sample CV`}
-                  sx={{
-                    flex: "none",
-                    opacity: pending ? 0.4 : 1,
-                    width: { xs: "100%", sm: `min((100cqw - ${gap}) / 2, 100cqh * 210 / 297)` },
-                    boxShadow: theme.tokens.shadow.md,
-                  }}
+                  sx={[
+                    {
+                      flex: "none",
+                      opacity: pending ? 0.4 : 1,
+                      width: { xs: "100%", sm: `min((100cqw - ${gap}) / 2, 100cqh * 210 / 297)` },
+                      boxShadow: theme.tokens.shadow.md,
+                    },
+                    // Stepping to another template fades its pages in; the first opening is the dialog's own fade.
+                    stepped && fadeIn,
+                  ]}
                 />
               ))}
             </Box>
@@ -252,7 +283,7 @@ export default function TemplatePreview({ list, items, index, opened, onIndexCha
                 <StepButton
                   label="Previous template"
                   disabled={previous === null}
-                  onClick={() => previous !== null && onIndexChange(previous)}
+                  onClick={() => previous !== null && step(previous)}
                   icon={<ChevronLeftIcon fontSize="small" />}
                 />
                 {total > 0 && (
@@ -268,7 +299,7 @@ export default function TemplatePreview({ list, items, index, opened, onIndexCha
                 <StepButton
                   label="Next template"
                   disabled={next === null}
-                  onClick={() => next !== null && onIndexChange(next)}
+                  onClick={() => next !== null && step(next)}
                   icon={<ChevronRightIcon fontSize="small" />}
                 />
               </Box>

@@ -29,7 +29,7 @@ function BrowseShell({ open, onClose, onChoose, onExited }: BrowseTemplatesDialo
       onClose={onClose}
       maxWidth="lg"
       title="Choose a template"
-      subtitle={gallery.count === null ? undefined : pluralTemplates(gallery.count)}
+      subtitle={gallery.count === null ? "\u00A0" : pluralTemplates(gallery.count)}
       sx={{ "& .MuiDialog-paper": { height: "100%" } }}
       slotProps={{ transition: { onExited } }}
     >
