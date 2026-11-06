@@ -40,6 +40,9 @@ export const selectZoomState = (state: CVPreviewStore): ZoomSelectors => ({
  */
 export const selectZoom = (state: CVPreviewStore): ZoomLevel => state.zoom;
 
+/** Whether the page follows the canvas width (the zoom is the fit zoom). */
+export const selectZoomFit = (state: CVPreviewStore): boolean => state.zoomFit;
+
 /**
  * Selects zoom actions
  */

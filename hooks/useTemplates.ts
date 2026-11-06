@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import useSWR, { mutate } from "swr";
 import { TemplateListItem, TemplateStyle } from "@/types/style.types";
 import { swrFetcher } from "@/lib/swrFetchers";
+import { rememberTemplateImages } from "@/lib/templateImageMemo";
 
 /** Whether an SWR key is a template list (`GET /api/v1/templates?...`), as `useTemplates` builds them. */
 export const isTemplateListKey = (key: unknown): boolean =>
@@ -106,6 +107,7 @@ export const useTemplates = (
           );
         }
       }
+      rememberTemplateImages(templateData);
       return {
         templateData,
         stylesData,

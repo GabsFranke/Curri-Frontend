@@ -9,6 +9,7 @@
 
 import useSWR from "swr";
 import { swrFetcher } from "@/lib/swrFetchers";
+import { rememberTemplateImages } from "@/lib/templateImageMemo";
 import type { Template } from "@/types/style.types";
 
 /** SWR key of one template (`GET /api/v1/templates/:id`). */
@@ -43,6 +44,7 @@ export const useTemplateData = (
 
   // Parse the response data
   const template = data as Template | undefined;
+  if (template) rememberTemplateImages([template]);
 
   return {
     template: template || null,

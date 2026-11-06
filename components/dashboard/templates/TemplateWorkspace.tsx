@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { mutate } from "swr";
+import { mutate, preload } from "swr";
 import cloneDeep from "lodash/cloneDeep";
 import get from "lodash/get";
 import isEqual from "lodash/isEqual";
@@ -10,7 +10,6 @@ import isPlainObject from "lodash/isPlainObject";
 import set from "lodash/set";
 import { useUser } from "@auth0/nextjs-auth0";
 import Box from "@mui/material/Box";
-import Skeleton from "@mui/material/Skeleton";
 import { useTheme } from "@mui/material/styles";
 import DashboardOutlinedIcon from "@mui/icons-material/DashboardOutlined";
 import EmptyState from "@/components/ui/EmptyState";
@@ -21,6 +20,10 @@ import DesignTab from "@/components/dashboard/cv-workspace/DesignTab";
 import TemplateCheckNote from "./TemplateCheckNote";
 import { SHELL_PATHS } from "@/components/dashboard/shell/shellRoutes";
 import { templateKey, useTemplateData } from "@/hooks/useTemplateData";
+import { composedKey } from "@/hooks/useComposedTemplate";
+import { swrFetcher } from "@/lib/swrFetchers";
+import { rememberedTemplateImage } from "@/lib/templateImageMemo";
+import { fadeIn } from "@/lib/motion";
 import { revalidateTemplateLists } from "@/hooks/useTemplates";
 import { useTemplateActions } from "@/hooks/useTemplateActions";
 import { useApiClient } from "@/hooks/useApiClient";
@@ -66,6 +69,8 @@ const changedPaths = (base: unknown, edited: unknown, path: string[] = []): stri
   return isEqual(base, edited) ? [] : [path];
 };
 
+const NO_STYLES = {} as StyleVariables;
+
 export interface TemplateWorkspaceProps {
   templateId: string;
 }
@@ -102,6 +107,13 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
   const baselineRevision = useDocumentEditingStore((state) => state.documents.get(docId)?.baselineRevision ?? 0);
   const styleRevision = useDocumentEditingStore((state) => state.documents.get(docId)?.styleRevision ?? 0);
   const curri = template ? isCurriTemplate(template, userId) : false;
+  // The workspace mounts at once; its controls and the Design tab wait for the template and the user.
+  const ready = Boolean(template) && !userLoading;
+
+  // Compose starts with the template request, not after it: by the time the preview mounts it has its answer.
+  useEffect(() => {
+    Promise.resolve(preload(composedKey(templateId), swrFetcher)).catch(() => undefined);
+  }, [templateId]);
   const nameRef = useRef("Untitled template");
   nameRef.current = template?.name || "Untitled template";
 
@@ -389,31 +401,32 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
   // The canvas around the page follows the theme.
   const canvasCss = useMemo(() => `body{background:${theme.palette.background.default};}`, [theme]);
 
-  if (!template || userLoading) {
-    return error && !template ? (
+  if (error && !template) {
+    return (
       <EmptyState
         icon={<DashboardOutlinedIcon />}
         title="Template not found"
         description="The template you're looking for doesn't exist or may have been deleted."
         action={{ label: "Back to templates", onClick: () => router.push(SHELL_PATHS.templates) }}
       />
-    ) : (
-      <Box sx={{ p: 2 }}>
-        <Skeleton variant="rectangular" height="70vh" />
-      </Box>
     );
   }
 
-  const note = curri
-    ? `${template.name} is a Curri template. Your first change makes your own copy.`
-    : `Editing ${template.name}. Changes save as you go.`;
+  const note = template
+    ? curri
+      ? `${template.name} is a Curri template. Your first change makes your own copy.`
+      : `Editing ${template.name}. Changes save as you go.`
+    : "";
 
   return (
     <TemplatePreviewProvider config={{ storeId: `template-workspace-${docId}` }}>
       <WorkspaceLayout
         inspector={
           <Inspector tabs={TABS} value={tab} onChange={setTab} label="Template inspector">
-            {/* Both tabs stay mounted, so open groups and the variable search survive a switch. */}
+            {/* The tabs show at once; their body fades in when the template is there. Both tabs stay
+                mounted, so open groups and the variable search survive a switch. */}
+            {template && ready && (
+              <Box sx={[{ display: "flex", flexDirection: "column", gap: 2 }, fadeIn]}>
             <Box sx={{ display: tab === "design" ? "contents" : "none" }}>
               {doc?.style_variables && (
                 <DesignTab
@@ -421,18 +434,20 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
                   refreshKey={baselineRevision}
                   onStylesChange={handleStylesChange}
                   note={note}
-                  notice={<TemplateCheckNote check={template?.check} />}
+                  notice={<TemplateCheckNote check={template.check} />}
                 />
               )}
             </Box>
             <Box sx={{ display: tab === "info" ? "contents" : "none" }}>
               <TemplateInfoTab template={template} curri={curri} onSave={(changes) => void saveDetails(changes)} />
             </Box>
+              </Box>
+            )}
           </Inspector>
         }
         toolbar={
           <TemplateWorkspaceToolbar
-            template={template}
+            template={ready ? template : null}
             curri={curri}
             historyId={docId}
             saveStatus={saveStatus}
@@ -448,17 +463,16 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
         }
       >
         <Box sx={{ display: "flex", flexDirection: "column", height: "100%", minHeight: "70vh" }}>
-          {doc ? (
-            <LivePreview
-              content={doc}
-              styles={doc.style_variables}
-              styleRevision={styleRevision}
-              previewType="template"
-              additionalCSS={canvasCss}
-            />
-          ) : (
-            <Skeleton variant="rectangular" height="100%" />
-          )}
+          {/* Mounted at once: the page boots behind the sheet while the template loads. */}
+          <LivePreview
+            content={doc}
+            styles={doc?.style_variables ?? NO_STYLES}
+            styleRevision={styleRevision}
+            previewType="template"
+            isLoading={!doc}
+            placeholderSrc={rememberedTemplateImage(activeId)}
+            additionalCSS={canvasCss}
+          />
         </Box>
       </WorkspaceLayout>
     </TemplatePreviewProvider>

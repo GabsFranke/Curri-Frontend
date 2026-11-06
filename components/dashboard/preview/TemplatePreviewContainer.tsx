@@ -1,13 +1,14 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { Box, Typography, Skeleton, Alert, Button } from "@mui/material";
+import { Box, Typography, Alert, Button } from "@mui/material";
 import { Error as ErrorIcon } from "@mui/icons-material";
 import { StyleVariables, Template } from "@/types/style.types";
 import { IframeRenderer } from "./IframeRenderer";
+import PagePlaceholder from "./PagePlaceholder";
 import type { PreviewContent } from "./LivePreview";
 import { useTemplatePreviewStore, useTemplatePreviewStoreInstance } from "@/store/templatePreview/TemplatePreviewProvider";
-import { selectZoom } from "@/store/templatePreview/selectors";
+import { selectZoom, selectZoomFit } from "@/store/templatePreview/selectors";
 import { useComposedTemplate } from "@/hooks/useComposedTemplate";
 import { useRenderedHtml } from "@/hooks/useRenderedHtml";
 
@@ -17,9 +18,12 @@ export interface TemplatePreviewContainerProps {
   styleRevision?: number;
   onContentChange?: (content: Partial<PreviewContent>) => void;
   onStyleChange?: (styles: Partial<StyleVariables>) => void;
+  /** The content is still on its way: the frame mounts behind the sheet meanwhile. */
   isLoading?: boolean;
   error?: Error | null;
   additionalCSS?: string;
+  /** The best image the browser already has of the page, shown on the sheet until the live page replaces it. */
+  placeholderSrc?: string | null;
 }
 
 export const TemplatePreviewContainer: React.FC<
@@ -33,6 +37,7 @@ export const TemplatePreviewContainer: React.FC<
   isLoading = false,
   error = null,
   additionalCSS = "",
+  placeholderSrc,
 }) => {
   // Local state for rendering
   // Errors the iframe reports; the server's render error comes from the hook
@@ -41,6 +46,7 @@ export const TemplatePreviewContainer: React.FC<
 
   // Get UI state from the TemplatePreviewStore
   const zoomLevel = useTemplatePreviewStore(selectZoom);
+  const zoomFit = useTemplatePreviewStore(selectZoomFit);
   const { setFitZoom } = useTemplatePreviewStoreInstance().getState();
 
   // Get template ID from content
@@ -52,7 +58,6 @@ export const TemplatePreviewContainer: React.FC<
   // Fetch composed template using the new hook
   const {
     composedTemplate,
-    isLoading: isComposing,
     error: compositionError,
     mutate: reloadComposed,
   } = useComposedTemplate(templateId);
@@ -62,7 +67,6 @@ export const TemplatePreviewContainer: React.FC<
   const {
     html: renderedHtml,
     error: serverError,
-    isRendering,
     retry,
   } = useRenderedHtml(
     composedTemplate ? templateId : null,
@@ -81,7 +85,8 @@ export const TemplatePreviewContainer: React.FC<
   // HTML change must not reset it: no READY message would ever follow.
   const handleIframeReset = useCallback(() => setIsIframeReady(false), []);
   const handleIframeLoad = useCallback(() => {
-    // Small delay to ensure iframe is fully ready before sending content
+    // Kept: the frame's READY can arrive before its load event, and the load resets readiness
+    // (`onIframeReset`), so nothing would set it again.
     setTimeout(() => setIsIframeReady(true), 100);
   }, []);
   const handleError = useCallback(
@@ -100,11 +105,6 @@ export const TemplatePreviewContainer: React.FC<
     },
     [onStyleChange]
   );
-
-  // Skeleton only until the first page: a re-render keeps the page on screen
-  if ((isLoading || isComposing || isRendering) && !renderedHtml) {
-    return <Skeleton variant="rectangular" height="100%" />;
-  }
 
   // Show error state for any errors
   if (error || compositionError || renderError) {
@@ -143,7 +143,7 @@ export const TemplatePreviewContainer: React.FC<
     );
   }
 
-  if (!content) {
+  if (!content && !isLoading) {
     return (
       <Box
         sx={{
@@ -179,11 +179,12 @@ export const TemplatePreviewContainer: React.FC<
       showPageBreaks
       enableInlineEdit={false} // No inline edit in template view
       isTemplate={true}
+      // The frame boots behind the sheet while the template, its compose and its render are on the way.
+      placeholder={<PagePlaceholder src={placeholderSrc} zoom={zoomFit ? null : zoomLevel} />}
       isIframeReady={isIframeReady}
       onIframeReady={handleIframeReady}
       onContentChange={handleContentChange}
       onStyleChange={handleStyleChange}
-      onPageCountChange={() => {}} // No page count for templates
       onError={handleError}
       onIframeReset={handleIframeReset}
       onIframeLoad={handleIframeLoad}

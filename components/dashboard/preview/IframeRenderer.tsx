@@ -10,6 +10,7 @@ import React, {
 } from "react";
 import { Box, useTheme } from "@mui/material";
 import { StyleVariables } from "@/types/style.types";
+import { usePrefersReducedMotion } from "@/lib/motion";
 import type { ZoomLevel } from "@/store/cvPreviewStore";
 import { StyleGenerator, type PageTheme } from "./StyleGenerator";
 import {
@@ -38,6 +39,11 @@ interface IframeRendererProps {
   showPageBreaks: boolean;
   /** Whether inline editing is enabled */
   enableInlineEdit: boolean;
+  /**
+   * What stands where the page will be (a `PagePlaceholder`) until the page has laid out. The frame
+   * mounts at once behind it and fades in over it; it is removed after the fade.
+   */
+  placeholder?: React.ReactNode;
   /** Whether this is a template preview */
   isTemplate: boolean;
   /** Whether iframe is ready */
@@ -93,6 +99,9 @@ interface IframeRendererProps {
 
 const subscribeToNothing = () => () => {};
 
+/** The frame fades in at the latest this long after its content was sent, even if no PAGE_COUNT comes. */
+export const REVEAL_CAP_MS = 1500;
+
 export const IframeRenderer: React.FC<IframeRendererProps> = ({
   renderedHtml,
   styles,
@@ -104,6 +113,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
   showPageBreaks,
   enableInlineEdit,
   isTemplate,
+  placeholder,
   isIframeReady,
   onIframeReady,
   onContentChange,
@@ -126,8 +136,22 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
   const theme = useTheme();
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
-  // Track iframe visibility for fade-in effect
+  const reducedMotion = usePrefersReducedMotion();
+  // The frame fades in over the placeholder once the page has laid out; the placeholder goes after the fade.
   const [iframeVisible, setIframeVisible] = useState(false);
+  const [placeholderGone, setPlaceholderGone] = useState(false);
+  const contentSentRef = useRef(false);
+  const capTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // The frame's PAGE_COUNT after its content landed is the reveal: it comes after pagination, with the
+  // fonts loaded. Earlier ones (the empty frame's) do not count.
+  const handlePageCount = useCallback(
+    (totalPages: number, settled?: boolean) => {
+      if (settled && contentSentRef.current) setIframeVisible(true);
+      onPageCountChange?.(totalPages);
+    },
+    [onPageCountChange]
+  );
 
   // Performance optimization refs
   const throttleTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -147,7 +171,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     enableInlineEdit,
     onContentChange,
     onStyleChange,
-    onPageCount: onPageCountChange,
+    onPageCount: handlePageCount,
     onError,
     onReady: onIframeReady,
     onElementHover,
@@ -217,6 +241,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
       if (throttleTimeoutRef.current) {
         clearTimeout(throttleTimeoutRef.current);
       }
+      if (capTimerRef.current) clearTimeout(capTimerRef.current);
     };
   }, []);
 
@@ -263,22 +288,25 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
   // Send content updates to iframe when renderedHtml changes
   useEffect(() => {
     if (isIframeReady && iframeRef.current && renderedHtml) {
-      // Use a small delay to ensure iframe is ready to receive content
-      // This helps prevent race conditions when switching templates rapidly
+      // Kept: a render that follows within a moment replaces this one, so switching templates
+      // rapidly sends one page, not each. The fade-in no longer waits on a timer: see handlePageCount.
       const timeoutId = setTimeout(() => {
         sendContentUpdate(renderedHtml);
-        // Fade in the iframe after content is loaded
-        setTimeout(() => setIframeVisible(true), 50);
+        contentSentRef.current = true;
+        // PAGE_COUNT reveals the page; this only makes sure a frame that never sends one cannot stick.
+        if (!capTimerRef.current) capTimerRef.current = setTimeout(() => setIframeVisible(true), REVEAL_CAP_MS);
       }, 10);
 
       return () => clearTimeout(timeoutId);
     }
   }, [renderedHtml, isIframeReady, sendContentUpdate]);
 
-  // Reset visibility when component mounts
+  // The placeholder stays under the frame while it fades in, then goes (at once under reduced motion).
   useEffect(() => {
-    setIframeVisible(false);
-  }, []);
+    if (!iframeVisible) return;
+    const timer = setTimeout(() => setPlaceholderGone(true), reducedMotion ? 0 : theme.tokens.motion.base + 50);
+    return () => clearTimeout(timer);
+  }, [iframeVisible, reducedMotion, theme.tokens.motion.base]);
 
   // Send page navigation to iframe when currentPage changes
   useEffect(() => {
@@ -321,6 +349,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
         overflow: "auto",
       }}
     >
+      {!placeholderGone && placeholder}
       {iframeContent !== null && <iframe
         ref={iframeRef}
         srcDoc={iframeContent}
@@ -330,8 +359,10 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
           height: "100%",
           border: "none",
           backgroundColor: theme.palette.background.default,
+          // Positioned, so it paints over the placeholder behind it
+          position: "relative",
           opacity: iframeVisible ? 1 : 0,
-          transition: `opacity ${theme.tokens.motion.base}ms ${theme.tokens.motion.easing}`,
+          transition: reducedMotion ? "none" : `opacity ${theme.tokens.motion.base}ms ${theme.tokens.motion.easing}`,
         }}
         sandbox="allow-scripts"
         onLoad={() => {

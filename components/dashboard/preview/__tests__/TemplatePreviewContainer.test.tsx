@@ -12,6 +12,7 @@ type FrameProps = {
   onIframeLoad?: () => void;
   enableInlineEdit?: boolean;
   onPhotoClick?: unknown;
+  placeholder?: React.ReactElement<{ src?: string | null; zoom?: number | null }>;
 };
 
 let frameProps: FrameProps;
@@ -170,20 +171,36 @@ describe("TemplatePreviewContainer", () => {
     expect(mockRender).toHaveBeenCalledTimes(2);
   });
 
-  it("shows the Skeleton, not the old page, while another template composes", async () => {
+  it("mounts the frame at once behind the sheet, with no Skeleton, while the template is on its way", () => {
+    composed = null;
+    render(tree({ content: null, isLoading: true, placeholderSrc: "https://img/page-1.webp" }));
+
+    expect(frameProps.renderedHtml).toBe("");
+    expect(document.querySelector(".MuiSkeleton-root")).toBeNull();
+    expect(screen.queryByText("No Template Selected")).toBeNull();
+    expect(frameProps.placeholder?.props.src).toBe("https://img/page-1.webp");
+    // The viewer has not zoomed: the sheet follows the width like the page
+    expect(frameProps.placeholder?.props.zoom).toBeNull();
+  });
+
+  it("still says no template is selected once loading is over and there is none", () => {
+    render(tree({ content: null }));
+    expect(screen.getByText("No Template Selected")).toBeInTheDocument();
+  });
+
+  it("gives the frame no page, not the old one, and no Skeleton, while another template composes", async () => {
     const { rerender } = render(tree());
     await flush();
     expect(frameProps.renderedHtml).toBe("<p>first</p>");
 
     composed = null;
     composing = true;
-    frameProps = { renderedHtml: "not rendered" } as FrameProps;
     mockRender.mockClear();
     rerender(tree({ content: { id: "tpl-2" } as never }));
     await flush(1000);
 
-    expect(document.querySelector(".MuiSkeleton-root")).not.toBeNull();
-    expect(frameProps.renderedHtml).toBe("not rendered");
+    expect(document.querySelector(".MuiSkeleton-root")).toBeNull();
+    expect(frameProps.renderedHtml).toBe("");
     expect(mockRender).not.toHaveBeenCalled();
 
     composed = { html: "<p>second</p>", css: "" };
