@@ -161,7 +161,7 @@ describe("BlogPostPage", () => {
     await expect(BlogPostPage(props("tailor-your-cv"))).rejects.toBe(error);
   });
 
-  it("renders the title as the only H1, the dates, the reading time, the sized cover, the body and the sign-up call", async () => {
+  it("renders the title as the only H1, the dates, the reading time, the body and the sign-up call, and no cover", async () => {
     mockFetchBlogPost.mockResolvedValue(post);
 
     render(await BlogPostPage(props("tailor-your-cv")));
@@ -171,11 +171,8 @@ describe("BlogPostPage", () => {
     expect(screen.getByText("October 19, 2026")).toHaveAttribute("datetime", post.publishedAt);
     expect(screen.getByText("October 21, 2026")).toHaveAttribute("datetime", post.updatedAt);
     expect(screen.getByText("· 1 min read")).toBeInTheDocument();
-    const cover = screen.getByRole("img", { name: "The CV editor next to a job description" });
-    expect(cover).toHaveAttribute("src", "/blog/images/tailor-your-cv/cover.webp");
-    expect(cover).toHaveAttribute("width", "1440");
-    expect(cover).toHaveAttribute("height", "900");
-    expect(screen.getByRole("button", { name: "Open image full size: The CV editor next to a job description" })).toContainElement(cover);
+    // The cover is for cards and share previews; the body places its own images.
+    expect(screen.queryByRole("img", { name: "The CV editor next to a job description" })).not.toBeInTheDocument();
     expect(screen.getByTestId("blog-markdown")).toHaveTextContent("## Why tailor Because.");
     expect(screen.getByRole("link", { name: "Blog" })).toHaveAttribute("href", "/blog");
     const cta = within(screen.getByRole("region", { name: "Tailor your next CV to the job." }));

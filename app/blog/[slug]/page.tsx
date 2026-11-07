@@ -7,7 +7,6 @@ import BlogMarkdown from "@/components/blog/BlogMarkdown";
 import BlogPostHeader from "@/components/blog/BlogPostHeader";
 import BlogPostNav from "@/components/blog/BlogPostNav";
 import RecentPosts from "@/components/blog/RecentPosts";
-import ZoomableImage from "@/components/blog/ZoomableImage";
 import { fetchBlogPost, fetchBlogPosts } from "@/lib/blog/blogServer";
 import { readingMinutes } from "@/lib/blog/readingTime";
 import { SIGNUP_CREDIT } from "@/lib/pricing";
@@ -84,8 +83,8 @@ async function loadRecentPosts(slug: string): Promise<BlogPostSummary[]> {
 }
 
 /**
- * A blog post: its title (the page's only H1), dates, reading time, cover
- * and markdown body, and the posts before and after it; beside it on wide
+ * A blog post: its title (the page's only H1), dates, reading time and
+ * markdown body, and the posts before and after it; beside it on wide
  * screens (below it on narrow ones), the newest other posts; then a closing
  * call to sign up. Its BlogPosting and breadcrumb JSON-LD are rendered by
  * the root `@structured` slot. An unknown slug is a 404; a failure to read
@@ -95,8 +94,6 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   const { slug } = await params;
   const [post, recentPosts] = await Promise.all([fetchBlogPost(slug), loadRecentPosts(slug)]);
   if (!post) notFound();
-
-  const cover = coverImageOf(post);
 
   return (
     <>
@@ -118,18 +115,6 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
               updatedAt={post.updatedAt}
               minutes={readingMinutes(post.bodyMarkdown)}
             />
-            {cover && (
-              // The img keeps its width and height attributes (a Box would turn them into CSS).
-              <Box sx={{ mt: 3, "& img": { display: "block", width: "100%", height: "auto" } }}>
-                <ZoomableImage
-                  src={cover.url}
-                  alt={cover.alt}
-                  width={cover.width}
-                  height={cover.height}
-                  fetchPriority="high"
-                />
-              </Box>
-            )}
             <Box sx={{ mt: 4 }}>
               <BlogMarkdown markdown={post.bodyMarkdown} images={post.images} />
             </Box>
