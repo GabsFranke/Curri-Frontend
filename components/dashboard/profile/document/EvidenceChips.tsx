@@ -31,6 +31,8 @@ const chipSx = (tone: "skill" | "metric") => (theme: Theme) => ({
     : { borderColor: "divider", bgcolor: "background.alternate", color: "text.primary" }),
 });
 
+const chipRowSx = { listStyle: "none", m: 0, p: 0, display: "flex", flexWrap: "wrap", gap: 0.625, alignItems: "center" };
+
 const addSx = (theme: Theme) => ({
   minHeight: 22,
   px: 1,
@@ -139,7 +141,7 @@ export function ChipList({
       component="ul"
       ref={listRef}
       aria-label={label}
-      sx={{ listStyle: "none", m: 0, p: 0, display: "flex", flexWrap: "wrap", gap: 0.625, alignItems: "center" }}
+      sx={chipRowSx}
     >
       {lead}
       {items.map((item, index) => (
@@ -200,6 +202,19 @@ export function ChipList({
           )}
         </>
       )}
+    </Box>
+  );
+}
+
+/** Words as chips that can't be changed: plain text, with nothing to click or focus. */
+export function ReadOnlyChips({ items, label }: { items: string[]; label: string }) {
+  return (
+    <Box component="ul" aria-label={label} sx={chipRowSx}>
+      {items.map((item, index) => (
+        <Box component="li" key={`${item}-${index}`} sx={(theme) => ({ ...chipSx("skill")(theme), pr: 0.75, overflowWrap: "anywhere" })}>
+          {item}
+        </Box>
+      ))}
     </Box>
   );
 }
