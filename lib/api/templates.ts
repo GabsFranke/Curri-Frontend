@@ -204,20 +204,49 @@ export const setStyleVariables = (
 
 // ==================== RENDERING ====================
 
+/** Without data: which persona's CV fills the page, and its sections. Each field left out takes the server's default. */
+export interface SampleOptions {
+  /** A persona id from `sample-personas`; the template's own when left out. */
+  persona?: string;
+  /** Sections to show or hide, over the sample's defaults (`default_section_visibility`). */
+  section_visibility?: Record<string, boolean>;
+  /** The section order, as a CV's; the template's when left out. */
+  section_order?: string[];
+}
+
+/** A made-up person whose CV can fill a template's preview. */
+export interface SamplePersona {
+  id: string;
+  full_name: string;
+  target_job_title: string;
+  /** A small portrait (80 by 100) as a data URI; null while the persona has none. */
+  avatar: string | null;
+}
+
+/** `GET /api/v1/templates/:id/sample-personas`: every persona, and what the template's sample shows by default. */
+export interface SamplePersonas {
+  default_persona: string;
+  /** The sections a sample shows when none are asked for: a new CV's, without Projects (two pages). */
+  default_section_visibility: Record<string, boolean>;
+  personas: SamplePersona[];
+}
+
 /**
  * Render a template with CV data on the server. With no data the server uses
- * its own sample CV. A template that cannot render answers 422 with
- * `{ message, code: "TEMPLATE_RENDER_FAILED" }`. With a `cvId` the page shows
- * that CV's photo, without one the profile photo.
+ * a persona's sample CV, as `sample` asks. A template that cannot render
+ * answers 422 with `{ message, code: "TEMPLATE_RENDER_FAILED" }`. With a
+ * `cvId` the page shows that CV's photo, without one the profile photo.
  */
 export const renderTemplate = (
   templateId: string,
   data?: Record<string, unknown>,
-  cvId?: string
+  cvId?: string,
+  sample?: SampleOptions
 ) =>
   axiosInstance.post<{ html: string }>(`/api/v1/templates/${templateId}/render`, {
     ...(data ? { data } : {}),
     ...(cvId ? { cvId } : {}),
+    ...(!data && sample ? { sample } : {}),
   });
 
 // ==================== COMPOSITION ====================

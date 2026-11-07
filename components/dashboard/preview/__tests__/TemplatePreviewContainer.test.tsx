@@ -19,6 +19,8 @@ let frameProps: FrameProps;
 let composed: { html: string; css: string } | null = null;
 let composing = false;
 const mockRender = jest.fn();
+// What the Sample tab chose; the zoom selectors read 1 as before
+let mockSample = { persona: null as string | null, section_visibility: {} as Record<string, boolean>, section_order: [] as string[] };
 
 jest.mock("../IframeRenderer", () => ({
   IframeRenderer: (props: FrameProps) => {
@@ -40,7 +42,8 @@ jest.mock("@/hooks/useComposedTemplate", () => ({
 }));
 
 jest.mock("@/store/templatePreview/TemplatePreviewProvider", () => ({
-  useTemplatePreviewStore: () => 1,
+  useTemplatePreviewStore: (selector: (state: unknown) => unknown) =>
+    selector({ zoom: 1, zoomFit: 1, sample: mockSample }),
   useTemplatePreviewStoreInstance: () => ({
     getState: () => ({ setFitZoom: jest.fn() }),
   }),
@@ -67,6 +70,7 @@ describe("TemplatePreviewContainer", () => {
     jest.clearAllMocks();
     composed = { html: "<p>first</p>", css: "" };
     composing = false;
+    mockSample = { persona: null, section_visibility: {}, section_order: [] };
     echoServer();
   });
 
@@ -79,8 +83,23 @@ describe("TemplatePreviewContainer", () => {
     await flush();
 
     expect(mockRender).toHaveBeenCalledTimes(1);
-    expect(mockRender).toHaveBeenCalledWith("tpl-1", undefined, undefined);
+    expect(mockRender).toHaveBeenCalledWith("tpl-1", undefined, undefined, undefined);
     expect(frameProps.renderedHtml).toBe("<p>first</p>");
+  });
+
+  it("asks for the person and sections the Sample tab chose, and renders again when they change", async () => {
+    const { rerender } = render(tree());
+    await flush();
+
+    mockSample = { persona: "maya-chen", section_visibility: { languages: true }, section_order: [] };
+    rerender(tree());
+    await flush(100);
+
+    expect(mockRender).toHaveBeenCalledTimes(2);
+    expect(mockRender).toHaveBeenLastCalledWith("tpl-1", undefined, undefined, {
+      persona: "maya-chen",
+      section_visibility: { languages: true },
+    });
   });
 
   it("keeps inline editing off and has no photo click, so the sample photo shows no ring and no action", async () => {
