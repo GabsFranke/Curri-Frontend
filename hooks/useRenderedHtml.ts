@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { renderTemplate } from "@/lib/api/templates";
+import { renderTemplate, type SampleOptions } from "@/lib/api/templates";
 import { useSnackbar } from "@/hooks/useSnackbar";
 
 /** A burst of changes (typing, toggles) becomes one request. */
@@ -68,7 +68,9 @@ const NOTHING: Shown = { id: null, html: "", error: null, lists: "" };
  * request is in flight; a change that arrives meanwhile sends one more after
  * it, with the latest data, and the response it leaves behind is dropped.
  * The first request of a template goes out at once, later ones after a short
- * debounce. A `cvId` has the server print that CV's photo.
+ * debounce. A `cvId` has the server print that CV's photo. Without data,
+ * `sample` says which persona and sections the server's sample CV shows; like
+ * `data` it is read when the request is sent, so `renderKey` must change with it.
  *
  * What it returns belongs to `templateId`: another template starts with no
  * page and no error. After a failure that is not the template's fault, it asks
@@ -78,7 +80,8 @@ export const useRenderedHtml = (
   templateId: string | null,
   data: Record<string, unknown> | null | undefined,
   renderKey: string | number,
-  cvId?: string
+  cvId?: string,
+  sample?: SampleOptions
 ): UseRenderedHtmlReturn => {
   const { showSnackbar } = useSnackbar();
   const [shown, setShown] = useState<Shown>(NOTHING);
@@ -88,6 +91,8 @@ export const useRenderedHtml = (
   dataRef.current = data;
   const cvIdRef = useRef(cvId);
   cvIdRef.current = cvId;
+  const sampleRef = useRef(sample);
+  sampleRef.current = sample;
   const templateIdRef = useRef(templateId);
   templateIdRef.current = templateId;
   const showSnackbarRef = useRef(showSnackbar);
@@ -115,7 +120,7 @@ export const useRenderedHtml = (
     let page: string | null = null;
     let failure: unknown = null;
     try {
-      const response = await renderTemplate(id, dataRef.current ?? undefined, cvIdRef.current);
+      const response = await renderTemplate(id, dataRef.current ?? undefined, cvIdRef.current, sampleRef.current);
       page = response.data.html;
     } catch (err) {
       failure = err;
