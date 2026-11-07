@@ -56,11 +56,11 @@ const expectFinalState = (job: SampleJob, template = "Classic") => {
   expect(chat()).toHaveTextContent(`Tailor my CV for the ${job.title} role at ${job.company}`);
   expect(chat()).toHaveTextContent(job.note);
   expect(chat()).toHaveTextContent("Plan3/3");
-  expect(chat()).toHaveTextContent(`${job.requirements.length} requirements$0.08`);
-  expect(chat()).toHaveTextContent(`${job.total} of ${job.total} matched$0.14`);
-  expect(chat()).toHaveTextContent(`${template} template$0.24`);
+  expect(chat()).toHaveTextContent(`${job.requirements.length} requirements$0.06`);
+  expect(chat()).toHaveTextContent(`${job.total} of ${job.total} matched$0.11`);
+  expect(chat()).toHaveTextContent(`${template} template$0.18`);
   expect(chat()).toHaveTextContent("Costs are estimates with GLM.");
-  expect(within(chat()).getByText("$4.54")).toBeInTheDocument();
+  expect(within(chat()).getByText("$4.65")).toBeInTheDocument();
   // The title, the summary, four bullets and the skills.
   expect(editableLines()).toHaveLength(7);
   expect(screen.getByRole("button", { name: "Pause" })).toHaveAttribute("aria-disabled", "true");
@@ -175,10 +175,10 @@ describe("LiveSample", () => {
 
     for (let elapsed = 0; elapsed < 6000 && !chat().textContent?.includes("Plan1/3"); elapsed += 50) await advance(50);
     expect(chat()).toHaveTextContent("Plan1/3");
-    expect(balance()).not.toBe("$4.92");
+    expect(balance()).not.toBe("$4.94");
 
     await advance(600);
-    expect(balance()).toBe("$4.92");
+    expect(balance()).toBe("$4.94");
 
     fireEvent.click(screen.getByRole("button", { name: "Replay" }));
     expect(balance()).toBe("$5.00");
@@ -202,7 +202,7 @@ describe("LiveSample", () => {
     expect(screen.getByText(/^Curri scores the posting, then writes the CV from your profile\./)).toBeInTheDocument();
     expect(
       screen.getByText(/^A recorded session with sample data\. Maya Patel asks Curri to tailor her CV for the Junior Frontend Engineer role at Bloom Health Tech\./)
-    ).toHaveTextContent("Estimated cost: $0.46 with GLM.");
+    ).toHaveTextContent("Estimated cost: $0.35 with GLM.");
   });
 
   it("shows another job's end when it is picked under reduced motion", () => {
@@ -246,7 +246,7 @@ describe("LiveSample", () => {
     fireEvent.click(screen.getByRole("button", { name: "Compact" }));
 
     expect(cv()).toHaveAttribute("data-template", "compact");
-    expect(chat()).toHaveTextContent("Compact template$0.24");
+    expect(chat()).toHaveTextContent("Compact template$0.18");
   });
 
   it("restarts the session on Replay and plays it to the end", async () => {
@@ -261,7 +261,7 @@ describe("LiveSample", () => {
     // Reading the posting is done: the CV has its title, the sections are still skeletons.
     await advance(4000);
     expect(chat()).toHaveTextContent("Plan1/3");
-    expect(within(chat()).getByText("$4.92")).toBeInTheDocument();
+    expect(within(chat()).getByText("$4.94")).toBeInTheDocument();
     expect(cv().querySelector(".cv-title")).not.toHaveClass("pending");
     expect(cv().querySelectorAll("section.pending")).toHaveLength(4);
 
