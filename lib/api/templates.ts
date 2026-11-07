@@ -241,12 +241,14 @@ export const renderTemplate = (
   templateId: string,
   data?: Record<string, unknown>,
   cvId?: string,
-  sample?: SampleOptions
+  sample?: SampleOptions,
+  styleVariables?: StyleVariables
 ) =>
   axiosInstance.post<{ html: string }>(`/api/v1/templates/${templateId}/render`, {
     ...(data ? { data } : {}),
     ...(cvId ? { cvId } : {}),
     ...(!data && sample ? { sample } : {}),
+    ...(styleVariables ? { style_variables: styleVariables } : {}),
   });
 
 // ==================== COMPOSITION ====================

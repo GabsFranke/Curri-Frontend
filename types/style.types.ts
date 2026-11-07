@@ -159,6 +159,8 @@ export interface ComposedTemplate {
   html: string;
   css: string;
   variables: StyleVariables;
+  /** The template has 3D pictures, which the server bakes from the style variables. */
+  has_scenes?: boolean;
   metadata: {
     emptySections: string[];
     undefinedVariables: string[];

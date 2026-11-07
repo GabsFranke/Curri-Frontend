@@ -33,7 +33,7 @@ jest.mock("@/lib/api/templates", () => ({
 }));
 
 // What the real hook gives: no data for a template that is still loading, never another template's
-let mockComposed: { html: string; css: string } | null = { html: "<p>{{name}}</p>", css: "" };
+let mockComposed: { html: string; css: string; has_scenes?: boolean } | null = { html: "<p>{{name}}</p>", css: "" };
 let mockComposing = false;
 
 jest.mock("@/hooks/useComposedTemplate", () => ({
@@ -103,7 +103,7 @@ describe("CVPreviewContainer", () => {
       section_metadata: METADATA,
       section_visibility: { summary: true, skills: true },
       section_order: ["summary", "skills"],
-    }, "cv-1", undefined);
+    }, "cv-1", undefined, undefined);
     expect(frameProps.renderedHtml).toBe("<p>summary,skills</p>");
   });
 
@@ -138,6 +138,43 @@ describe("CVPreviewContainer", () => {
     expect(frameProps.renderedHtml).toBe("<p>summary,skills</p>");
   });
 
+  it("renders once, 400 ms after the last style change, with the new styles, when the template has 3D", async () => {
+    mockComposed = { html: "<p>{{name}}</p>", css: "", has_scenes: true };
+    const first = { primary: "#111111" } as unknown as StyleVariables;
+    const { rerender } = render(tree({ styles: first }));
+    await flush();
+    expect(mockRender).toHaveBeenCalledTimes(1);
+    expect(mockRender.mock.calls[0][4]).toBe(first);
+
+    // A slider drag: many changes, each before the 400 ms are over
+    for (const color of ["#222222", "#333333", "#444444"]) {
+      rerender(tree({ styles: { primary: color } as unknown as StyleVariables }));
+      await flush(300);
+    }
+    expect(mockRender).toHaveBeenCalledTimes(1);
+
+    // The 400 ms are over at 100 more, then the hook's own 100 ms debounce
+    await flush(100);
+    await flush(100);
+    expect(mockRender).toHaveBeenCalledTimes(2);
+    expect(mockRender.mock.calls[1][4]).toEqual({ primary: "#444444" });
+    expect(frameProps.renderedHtml).toBe("<p>summary,skills</p>");
+
+    await flush(1000);
+    expect(mockRender).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends no style variables, and no render, for a style change of a template without 3D", async () => {
+    const { rerender } = render(tree({ styles: { primary: "#111111" } as unknown as StyleVariables }));
+    await flush();
+    expect(mockRender.mock.calls[0][4]).toBeUndefined();
+
+    rerender(tree({ styles: { primary: "#222222" } as unknown as StyleVariables }));
+    await flush(1000);
+
+    expect(mockRender).toHaveBeenCalledTimes(1);
+  });
+
   it("sends one request with the latest data when what the page shows changes", async () => {
     const { rerender } = render(tree());
     await flush();
@@ -160,6 +197,7 @@ describe("CVPreviewContainer", () => {
         section_order: ["skills", "summary"],
       }),
       "cv-1",
+      undefined,
       undefined
     );
     expect(frameProps.renderedHtml).toBe("<p>skills,summary</p>");
@@ -177,6 +215,7 @@ describe("CVPreviewContainer", () => {
       "tpl-1",
       expect.objectContaining({ section_order: ["skills", "summary"] }),
       "cv-1",
+      undefined,
       undefined
     );
   });
@@ -354,7 +393,7 @@ describe("CVPreviewContainer", () => {
       await flush();
 
       expect(mockRender).toHaveBeenCalledTimes(1);
-      expect(mockRender).toHaveBeenCalledWith("tpl-2", expect.anything(), "cv-1", undefined);
+      expect(mockRender).toHaveBeenCalledWith("tpl-2", expect.anything(), "cv-1", undefined, undefined);
       expect(skeleton()).toBeNull();
       expect(frameProps.renderedHtml).toBe("<p>summary,skills</p>");
     });

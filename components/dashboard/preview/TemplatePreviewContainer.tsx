@@ -14,6 +14,9 @@ import { useComposedTemplate } from "@/hooks/useComposedTemplate";
 import { useRenderedHtml } from "@/hooks/useRenderedHtml";
 import type { SampleOptions } from "@/lib/api/templates";
 
+/** How long styles must stay unchanged before a template with 3D renders them. */
+const STYLE_SETTLE_MS = 400;
+
 /** What the server is asked for: only what the user changed, the rest is its default (and the gallery's images). */
 export const sampleOptions = (sample: SampleSettings): SampleOptions | undefined => {
   const options: SampleOptions = {
@@ -77,7 +80,16 @@ export const TemplatePreviewContainer: React.FC<
   } = useComposedTemplate(templateId);
 
   // The server renders, with a persona's sample CV. A template edit or another
-  // persona or sections render again; a style change does not.
+  // persona or sections render again; a style change does not (unless the template has 3D).
+  // A template with 3D has them baked by the server from the style variables, so its style
+  // changes render too: once, 400 ms after the last one (a slider drag is one render).
+  const styleJson = useMemo(() => JSON.stringify(styles), [styles]);
+  const [settledStyleJson, setSettledStyleJson] = useState(styleJson);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettledStyleJson(styleJson), STYLE_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [styleJson]);
+  const hasScenes = Boolean(composedTemplate?.has_scenes);
   const {
     html: renderedHtml,
     error: serverError,
@@ -85,9 +97,10 @@ export const TemplatePreviewContainer: React.FC<
   } = useRenderedHtml(
     composedTemplate ? templateId : null,
     null,
-    `${composedTemplate?.html ?? ""}|${JSON.stringify(askedSample ?? null)}`,
+    `${composedTemplate?.html ?? ""}|${JSON.stringify(askedSample ?? null)}${hasScenes ? `|${settledStyleJson}` : ""}`,
     undefined,
-    askedSample
+    askedSample,
+    hasScenes ? styles : undefined
   );
   const renderError = serverError ?? iframeError;
 

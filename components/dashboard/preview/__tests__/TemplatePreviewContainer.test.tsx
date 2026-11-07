@@ -16,7 +16,7 @@ type FrameProps = {
 };
 
 let frameProps: FrameProps;
-let composed: { html: string; css: string } | null = null;
+let composed: { html: string; css: string; has_scenes?: boolean } | null = null;
 let composing = false;
 const mockRender = jest.fn();
 // What the Sample tab chose; the zoom selectors read 1 as before
@@ -83,7 +83,7 @@ describe("TemplatePreviewContainer", () => {
     await flush();
 
     expect(mockRender).toHaveBeenCalledTimes(1);
-    expect(mockRender).toHaveBeenCalledWith("tpl-1", undefined, undefined, undefined);
+    expect(mockRender).toHaveBeenCalledWith("tpl-1", undefined, undefined, undefined, undefined);
     expect(frameProps.renderedHtml).toBe("<p>first</p>");
   });
 
@@ -99,7 +99,7 @@ describe("TemplatePreviewContainer", () => {
     expect(mockRender).toHaveBeenLastCalledWith("tpl-1", undefined, undefined, {
       persona: "maya-chen",
       section_visibility: { languages: true },
-    });
+    }, undefined);
   });
 
   it("keeps inline editing off and has no photo click, so the sample photo shows no ring and no action", async () => {
@@ -133,6 +133,38 @@ describe("TemplatePreviewContainer", () => {
     await flush(1000);
 
     expect(mockRender).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders once, 400 ms after the last style change, with the new styles, when the template has 3D", async () => {
+    composed = { html: "<p>first</p>", css: "", has_scenes: true };
+    const first = { primary: "#111111" } as unknown as StyleVariables;
+    const { rerender } = render(tree({ styles: first }));
+    await flush();
+    expect(mockRender).toHaveBeenCalledTimes(1);
+    expect(mockRender.mock.calls[0][4]).toBe(first);
+
+    // A slider drag: many changes, each before the 400 ms are over
+    let latest = first;
+    for (const color of ["#222222", "#333333", "#444444"]) {
+      latest = { primary: color } as unknown as StyleVariables;
+      rerender(tree({ styles: latest }));
+      await flush(300);
+    }
+    expect(mockRender).toHaveBeenCalledTimes(1);
+
+    // The 400 ms are over at 100 more, then the hook's own 100 ms debounce
+    await flush(100);
+    await flush(100);
+    expect(mockRender).toHaveBeenCalledTimes(2);
+    expect(mockRender.mock.calls[1][4]).toEqual({ primary: "#444444" });
+    expect(frameProps.renderedHtml).toBe("<p>first</p>");
+  });
+
+  it("sends no style variables for a template without 3D", async () => {
+    render(tree({ styles: { primary: "#111111" } as unknown as StyleVariables }));
+    await flush();
+
+    expect(mockRender.mock.calls[0][4]).toBeUndefined();
   });
 
   it("shows the server's message in the Preview error panel when the template cannot render", async () => {

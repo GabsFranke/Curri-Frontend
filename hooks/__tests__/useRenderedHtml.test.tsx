@@ -79,14 +79,14 @@ describe("useRenderedHtml", () => {
     const { result } = setup();
 
     expect(mockRender).toHaveBeenCalledTimes(1);
-    expect(mockRender).toHaveBeenCalledWith("tpl-1", { n: 1 }, undefined, undefined);
+    expect(mockRender).toHaveBeenCalledWith("tpl-1", { n: 1 }, undefined, undefined, undefined);
     expect(result.current).toMatchObject({ html: "", error: null, isRendering: true });
   });
 
   it("sends the CV's id as the third argument so the server prints that CV's photo", () => {
     renderHook(() => useRenderedHtml("tpl-1", { n: 1 }, 1, "cv-1"));
 
-    expect(mockRender).toHaveBeenCalledWith("tpl-1", { n: 1 }, "cv-1", undefined);
+    expect(mockRender).toHaveBeenCalledWith("tpl-1", { n: 1 }, "cv-1", undefined, undefined);
   });
 
   it("sends nothing without a template", () => {
@@ -96,14 +96,36 @@ describe("useRenderedHtml", () => {
 
   it("passes no data when it is null, so the server uses its sample CV", () => {
     setup({ id: "tpl-1", data: null, key: 1 });
-    expect(mockRender).toHaveBeenCalledWith("tpl-1", undefined, undefined, undefined);
+    expect(mockRender).toHaveBeenCalledWith("tpl-1", undefined, undefined, undefined, undefined);
   });
 
   it("sends the sample it is given, as the fourth argument", () => {
     const sample = { persona: "maya-chen", section_order: ["skills"] };
     renderHook(() => useRenderedHtml("tpl-1", null, 1, undefined, sample));
 
-    expect(mockRender).toHaveBeenCalledWith("tpl-1", undefined, undefined, sample);
+    expect(mockRender).toHaveBeenCalledWith("tpl-1", undefined, undefined, sample, undefined);
+  });
+
+  it("sends the style variables it is given, as the fifth argument, read when the request goes out", async () => {
+    const first = { primary: "#111111" } as never;
+    const second = { primary: "#222222" } as never;
+    const { rerender } = renderHook(
+      (props: { styles: never; key: number }) =>
+        useRenderedHtml("tpl-1", null, props.key, undefined, undefined, props.styles),
+      { initialProps: { styles: first, key: 1 } }
+    );
+    expect(mockRender).toHaveBeenLastCalledWith("tpl-1", undefined, undefined, undefined, first);
+
+    // New styles with the same key send nothing; the next render carries the latest ones.
+    rerender({ styles: second, key: 1 });
+    await tick(1000);
+    expect(mockRender).toHaveBeenCalledTimes(1);
+    await answer(0, "<p>a</p>");
+
+    rerender({ styles: second, key: 2 });
+    await tick(100);
+    expect(mockRender).toHaveBeenCalledTimes(2);
+    expect(mockRender).toHaveBeenLastCalledWith("tpl-1", undefined, undefined, undefined, second);
   });
 
   it("merges a burst of changes into one request after the debounce", async () => {
@@ -121,7 +143,7 @@ describe("useRenderedHtml", () => {
 
     await tick(1);
     expect(mockRender).toHaveBeenCalledTimes(2);
-    expect(mockRender).toHaveBeenLastCalledWith("tpl-1", { n: 4 }, undefined, undefined);
+    expect(mockRender).toHaveBeenLastCalledWith("tpl-1", { n: 4 }, undefined, undefined, undefined);
   });
 
   it("keeps one request in flight and sends exactly one more with the latest data", async () => {
@@ -135,7 +157,7 @@ describe("useRenderedHtml", () => {
 
     await answer(0, "<p>old</p>");
     expect(mockRender).toHaveBeenCalledTimes(2);
-    expect(mockRender).toHaveBeenLastCalledWith("tpl-1", { n: 3 }, undefined, undefined);
+    expect(mockRender).toHaveBeenLastCalledWith("tpl-1", { n: 3 }, undefined, undefined, undefined);
     // The first answer is already old: it never reaches the page
     expect(result.current.html).toBe("");
 
@@ -273,7 +295,7 @@ describe("useRenderedHtml", () => {
     rerender({ id: "tpl-2", data: { n: 1 }, key: 1 });
     // The new template renders at once, without waiting for the old request
     expect(mockRender).toHaveBeenCalledTimes(2);
-    expect(mockRender).toHaveBeenLastCalledWith("tpl-2", { n: 1 }, undefined, undefined);
+    expect(mockRender).toHaveBeenLastCalledWith("tpl-2", { n: 1 }, undefined, undefined, undefined);
 
     await answer(0, "<p>old template</p>");
     expect(result.current.html).toBe("");
@@ -385,7 +407,7 @@ describe("useRenderedHtml", () => {
       rerender({ id: "tpl-2", data: { n: 1 }, key: 1 });
       // Already in the first pass after the change
       expect(result.current.html).toBe("");
-      expect(mockRender).toHaveBeenLastCalledWith("tpl-2", { n: 1 }, undefined, undefined);
+      expect(mockRender).toHaveBeenLastCalledWith("tpl-2", { n: 1 }, undefined, undefined, undefined);
 
       await answer(1, "<p>B</p>");
       expect(result.current.html).toBe("<p>B</p>");
@@ -444,7 +466,7 @@ describe("useRenderedHtml", () => {
 
       await tick(50);
       expect(mockRender).toHaveBeenCalledTimes(3);
-      expect(mockRender).toHaveBeenLastCalledWith("tpl-1", { n: 3 }, undefined, undefined);
+      expect(mockRender).toHaveBeenLastCalledWith("tpl-1", { n: 3 }, undefined, undefined, undefined);
       await answer(2, "<p>three</p>");
       expect(result.current.html).toBe("<p>three</p>");
       expect(result.current.isRendering).toBe(false);
