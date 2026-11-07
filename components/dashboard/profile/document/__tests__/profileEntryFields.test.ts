@@ -1,6 +1,6 @@
 import { aboutMeSchema, experienceSchema, skillsSummarySchema } from "@/config/schemas";
 import type { SectionSchema } from "@/types/profile-schema.types";
-import { changedUnits, entryLabel, entryLines, entryName, withUnit } from "../profileEntryFields";
+import { changedUnits, entryLabel, entryLines, entryName, metadataText, withUnit } from "../profileEntryFields";
 
 const experience = experienceSchema as SectionSchema;
 
@@ -23,6 +23,28 @@ describe("profileEntryFields", () => {
   it("shows every other fact as a label and value line, in any section", () => {
     const lines = entryLines(skillsSummarySchema as SectionSchema, { description: "x", metadata: { technologies: ["Go", "Rust"], team_size: 3 } });
     expect(lines.filter((line) => line.group === "Facts").map((line) => line.text)).toEqual(["Technologies: Go, Rust", "Team size: 3"]);
+  });
+
+  it("reads a fact's value as one line of plain words, never JSON", () => {
+    expect(metadataText(undefined)).toBe("");
+    expect(metadataText(null)).toBe("");
+    expect(metadataText("Go")).toBe("Go");
+    expect(metadataText(3)).toBe("3");
+    expect(metadataText(["Go", 3])).toBe("Go, 3");
+    expect(metadataText({ orm: "Prisma 6", migrations: 39 })).toBe("Orm: Prisma 6; Migrations: 39");
+    expect(metadataText({ a: { b: ["x", "y"] }, c: 1 })).toBe("A: (B: x, y); C: 1");
+    expect(metadataText([{ English: "C2 Proficient" }])).toBe("English: C2 Proficient");
+    expect(metadataText({ a: null, b: {}, c: "" })).toBe("");
+  });
+
+  it("gives a nested fact one line in the Facts group, with no JSON in it", () => {
+    const lines = entryLines(skillsSummarySchema as SectionSchema, {
+      description: "x",
+      metadata: { database: { orm: "Prisma 6", schemas: { user_content: ["ChatHistory"] } } },
+    });
+    const facts = lines.filter((line) => line.group === "Facts");
+    expect(facts.map((line) => line.text)).toEqual(["Database: Orm: Prisma 6; Schemas: (User content: ChatHistory)"]);
+    expect(facts[0].text).not.toMatch(/[{}"]/);
   });
 
   it("reads About Me's details as facts, so a version that moved them to plain keys changes nothing", () => {

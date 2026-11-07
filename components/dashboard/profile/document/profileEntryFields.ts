@@ -87,11 +87,26 @@ export function entryMetadata(schema: SectionSchema, data: unknown): Record<stri
   return schema.id === "aboutMe" ? foldDetails(metadata) : metadata;
 }
 
-/** A metadata value as one line: a list joined with commas, anything else as its text. */
+/**
+ * A metadata value as one line of plain words, never JSON: a list is its items
+ * joined with ", ", an object is its "Label: value" parts joined with "; " (an
+ * object inside an object in parentheses), blanks dropped, anything else its
+ * text.
+ */
 export function metadataText(value: unknown): string {
-  const one = (item: unknown) => (typeof item === "string" ? item : (JSON.stringify(item) ?? ""));
-  if (Array.isArray(value)) return value.map(one).filter(Boolean).join(", ");
-  return value === undefined || value === null ? "" : one(value);
+  if (value === undefined || value === null) return "";
+  if (Array.isArray(value)) return value.map(metadataText).filter(Boolean).join(", ");
+  if (typeof value === "object") {
+    return Object.entries(value)
+      .map(([key, item]) => {
+        const text = metadataText(item);
+        const nested = typeof item === "object" && item !== null && !Array.isArray(item);
+        return text ? `${factLabel(key)}: ${nested ? `(${text})` : text}` : "";
+      })
+      .filter(Boolean)
+      .join("; ");
+  }
+  return String(value);
 }
 
 /** One line of an entry, for comparing a suggestion with the current version. */

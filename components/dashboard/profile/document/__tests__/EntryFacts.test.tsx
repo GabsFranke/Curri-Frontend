@@ -26,6 +26,11 @@ const renderFacts = (props: Partial<EntryFactsProps> = {}) => {
   return { onChange, onInvalid, ...view };
 };
 
+const rowOf = (name: string) => screen.getAllByRole("row").find((row) => within(row).queryByRole("rowheader", { name }))!;
+const actions = (row: HTMLElement) =>
+  within(row)
+    .getAllByRole("button")
+    .map((button) => button.getAttribute("aria-label"));
 const labels = () => screen.getAllByRole("rowheader").map((cell) => cell.textContent);
 const lastFacts = (onChange: jest.Mock) => onChange.mock.calls.at(-1)?.[0] as Record<string, unknown>;
 
@@ -105,10 +110,10 @@ describe("EntryFacts", () => {
     const { onChange } = renderFacts();
 
     const level = screen.getAllByRole("row").find((row) => within(row).queryByRole("rowheader", { name: "Level" }));
-    expect(level).toHaveTextContent('{"cefr":"C1"}');
-    expect(within(level!).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual([
-      `Remove Level from ${OWNER}`,
-    ]);
+    expect(level).toHaveTextContent("Cefr");
+    expect(level).toHaveTextContent("C1");
+    expect(level!.textContent).not.toContain("{");
+    expect(actions(level!)).toEqual([`Remove Level from ${OWNER}`]);
 
     fireEvent.click(screen.getByRole("button", { name: `Remove Team size from ${OWNER}` }));
     await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
@@ -117,6 +122,74 @@ describe("EntryFacts", () => {
     fireEvent.click(screen.getByRole("button", { name: `Remove Level from ${OWNER}` }));
     await waitFor(() => expect(onChange).toHaveBeenCalledTimes(2));
     expect(lastFacts(onChange)).not.toHaveProperty("level");
+  });
+
+  it("keeps short nested values open as chips beside their paths, in plain words, with only the remove button to act on", () => {
+    renderFacts({
+      facts: {
+        database: { orm: "Prisma 6", migrations: 39, schemas: { user_content: ["ChatHistory", "Todo"] } },
+        languages: [{ English: "C2 Proficient" }],
+        empty: {},
+        flags: { active: true },
+      },
+    });
+
+    for (const name of ["Database", "Languages", "Empty", "Flags"]) {
+      const row = rowOf(name);
+      expect(row.textContent).not.toMatch(/[{}"]/);
+      expect(actions(row)).toEqual([`Remove ${name} from ${OWNER}`]);
+      expect(row.querySelector("[aria-expanded]")).toBeNull();
+    }
+
+    const database = rowOf("Database");
+    for (const text of ["Orm", "Prisma 6", "Migrations", "39", "Schemas · User content"]) {
+      expect(within(database).getByText(text)).toBeInTheDocument();
+    }
+    const schemas = within(database).getByRole("list", { name: `Schemas · User content in ${n("Database")}` });
+    expect(within(schemas).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["ChatHistory", "Todo"]);
+
+    const languages = rowOf("Languages");
+    expect(within(languages).getByText("English")).toBeInTheDocument();
+    expect(within(languages).getByText("C2 Proficient")).toBeInTheDocument();
+    expect(within(rowOf("Empty")).getAllByRole("cell")[0]).toHaveTextContent(/^Empty$/);
+    const flags = rowOf("Flags");
+    expect(within(flags).getByText("Active")).toBeInTheDocument();
+    expect(within(flags).getByText("Yes")).toBeInTheDocument();
+  });
+
+  it("starts a nested value of more than four values as one line that opens and closes, and keeps it as stored", async () => {
+    const big = { a: "1", b: "2", c: "3", d: "4", e: { f: "5" } };
+    const { onChange } = renderFacts({ facts: { big, other: "x" } });
+
+    const row = rowOf("Big");
+    expect(row).toHaveTextContent("A, B, C, D, E");
+    const toggle = within(row).getByRole("button", { name: n("Big") });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("5")).not.toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: `Remove Big from ${OWNER}` })).toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(await screen.findByText("E · F")).toBeInTheDocument();
+    expect(screen.getByText("5")).toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await waitFor(() => expect(screen.queryByText("5")).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: `Remove Other from ${OWNER}` }));
+    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
+    expect(lastFacts(onChange)).toEqual({ big });
+    expect(lastFacts(onChange).big).toBe(big);
+  });
+
+  it("keeps exactly four nested values open, with no toggle", () => {
+    renderFacts({ facts: { four: { a: "1", b: "2", c: "3", d: { e: "4" } } } });
+
+    const row = rowOf("Four");
+    expect(row.querySelector("[aria-expanded]")).toBeNull();
+    expect(within(row).getByText("D · E")).toBeInTheDocument();
+    expect(within(row).getByText("4")).toBeInTheDocument();
   });
 
   it("moves no focus after a removal that fails, even once the facts change later", async () => {

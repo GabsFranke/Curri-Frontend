@@ -1,17 +1,18 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import ButtonBase from "@mui/material/ButtonBase";
+import Collapse from "@mui/material/Collapse";
 import IconButton from "@mui/material/IconButton";
 import Typography from "@mui/material/Typography";
-import type { Theme } from "@mui/material/styles";
+import { useTheme, type Theme } from "@mui/material/styles";
 import AddIcon from "@mui/icons-material/Add";
 import CloseIcon from "@mui/icons-material/Close";
 import InlineEditable from "@/components/ui/InlineEditable";
-import { ChipList, type SaveResult } from "./EvidenceChips";
+import { ChipList, ReadOnlyChips, type SaveResult } from "./EvidenceChips";
 import InlineAdd from "./InlineAdd";
-import { metadataText } from "./profileEntryFields";
 import { METADATA_LIMITS, factLabel, sameFactLabel } from "./profileMetadata";
 
 export interface EntryFactsProps {
@@ -37,11 +38,107 @@ type Scalar = string | number | boolean;
 const isScalar = (value: unknown): value is Scalar =>
   typeof value === "string" || typeof value === "number" || typeof value === "boolean";
 const isList = (value: unknown): value is Scalar[] => Array.isArray(value) && value.every(isScalar);
-/** A value the table edits as chips: none yet, one, or a list. Anything else (an object) shows read-only. */
+/** A value the table edits as chips: none yet, one, or a list. Anything else (an object, a list holding objects) is read-only, see {@link NestedFact}. */
 const isEditable = (value: unknown) => value === null || isScalar(value) || isList(value);
 /** A value as its chip: a yes/no reads Yes or No. */
 const chipText = (value: Scalar) => (typeof value === "boolean" ? (value ? "Yes" : "No") : String(value));
 const chipsOf = (value: unknown): string[] => (isList(value) ? value.map(chipText) : isScalar(value) && value !== "" ? [chipText(value)] : []);
+
+/** Up to this many values stay open; more start as one line. */
+const OPEN_UP_TO = 4;
+
+/** One value of a nested fact: the keys leading to it (as labels) and its chips. */
+type Leaf = { path: string[]; items: string[] };
+
+/** Every value of a nested fact with its path, an object inside a list adding no step. */
+const factLeaves = (value: unknown, path: string[] = []): Leaf[] => {
+  if (isEditable(value)) return [{ path, items: chipsOf(value) }];
+  if (Array.isArray(value)) return value.flatMap((item) => factLeaves(item, path));
+  return Object.entries((value ?? {}) as Record<string, unknown>).flatMap(([key, item]) => factLeaves(item, [...path, factLabel(key)]));
+};
+
+/** A nested fact's values as read-only chips beside their paths ("Schemas · User content"). `name` is the row's accessible name. */
+function NestedRows({ leaves, name }: { leaves: Leaf[]; name: string }) {
+  return (
+    <Box
+      component="dl"
+      sx={{ m: 0, display: "grid", gridTemplateColumns: "min(150px, 40%) minmax(0, 1fr)", columnGap: 1.5, rowGap: 0.75, alignItems: "start" }}
+    >
+      {leaves.map((leaf, index) => {
+        const path = leaf.path.join(" · ");
+        return (
+          <Fragment key={index}>
+            <Typography component="dt" variant="caption" sx={{ color: "text.secondary", overflowWrap: "anywhere", pt: 0.25 }}>
+              {path}
+            </Typography>
+            <Box component="dd" sx={{ m: 0, minWidth: 0 }}>
+              {leaf.items.length > 0 ? (
+                <ReadOnlyChips items={leaf.items} label={path ? `${path} in ${name}` : name} />
+              ) : (
+                <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                  Empty
+                </Typography>
+              )}
+            </Box>
+          </Fragment>
+        );
+      })}
+    </Box>
+  );
+}
+
+/**
+ * A value the table can't edit (an object, or a list holding objects) as
+ * {@link NestedRows}. More than {@link OPEN_UP_TO} values start as one line
+ * (the keys, or the count for a list) that opens with +/-; none at all reads
+ * "Empty". `name` is the row's accessible name, also the toggle's.
+ */
+function NestedFact({ value, name }: { value: unknown; name: string }) {
+  const theme = useTheme();
+  const [open, setOpen] = useState(false);
+  const leaves = factLeaves(value);
+  if (leaves.length === 0) {
+    return (
+      <Typography variant="caption" sx={{ color: "text.secondary" }}>
+        Empty
+      </Typography>
+    );
+  }
+  const rows = <NestedRows leaves={leaves} name={name} />;
+  if (leaves.length <= OPEN_UP_TO) return rows;
+  const summary = Array.isArray(value) ? `${leaves.length} values` : Object.keys(value as object).map(factLabel).join(", ");
+  return (
+    <>
+      <ButtonBase
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-label={name}
+        sx={{
+          width: "100%",
+          justifyContent: "space-between",
+          gap: 1,
+          minHeight: 22,
+          textAlign: "left",
+          typography: "body2",
+          color: "text.secondary",
+          borderRadius: `${theme.tokens.radius.sm}px`,
+          "&:hover": { color: "text.primary" },
+          "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
+        }}
+      >
+        <Box component="span" sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {summary}
+        </Box>
+        <Box component="span" aria-hidden sx={{ fontFamily: theme.tokens.font.mono }}>
+          {open ? "−" : "+"}
+        </Box>
+      </ButtonBase>
+      <Collapse in={open} timeout={theme.tokens.motion.base} unmountOnExit>
+        <Box sx={{ pt: 1 }}>{rows}</Box>
+      </Collapse>
+    </>
+  );
+}
 
 /** Facts have no limits of their own on the backend; these keep them as short as About Me's details were. */
 const LIMITS = {
@@ -95,10 +192,12 @@ export function factValue(texts: string[], previous: unknown): unknown {
  * left, edited in place, and its values as chips on the right, with "+ add"
  * for another. A row's x (on hover or focus) removes it, and "Add a row" asks
  * for the label, then the first value. A value of another shape (an object)
- * is a read-only row, kept as stored until its x removes it. A yes/no shows
- * as Yes or No. A reserved label is refused. Suggested labels the entry lacks show
- * as empty rows, saved once they get a value. On phones the label sits above
- * its chips. Focus moves to the next row after a remove and back to the add
+ * is read-only, its values shown as chips beside their labels in plain words (a
+ * nested key's label is its path, "Schemas · User content"), a long one
+ * starting as one line that opens, and kept as stored until its x removes it. A
+ * yes/no shows as Yes or No. A reserved label is refused. Suggested labels the
+ * entry lacks show as empty rows, saved once they get a value. On phones the
+ * label sits above its chips. Focus moves to the next row after a remove and back to the add
  * button after an add, but not after a save that fails.
  */
 export default function EntryFacts({
@@ -222,6 +321,7 @@ export default function EntryFacts({
   const removeSx = (theme: Theme) => ({
     display: "flex",
     justifyContent: "center",
+    alignItems: "flex-start",
     pt: 0.75,
     [theme.containerQueries.down(600)]: { gridColumn: 2, gridRow: 1, pt: 0.5 },
   });
@@ -294,15 +394,7 @@ export default function EntryFacts({
                 return row(
                   key,
                   label,
-                  <Typography
-                    variant="body2"
-                    sx={{
-                      color: "text.secondary",
-                      overflowWrap: "anywhere",
-                      py: 0.125
-                    }}>
-                    {metadataText(value)}
-                  </Typography>,
+                  <NestedFact value={value} name={named(label)} />,
                   remove
                 );
               }
