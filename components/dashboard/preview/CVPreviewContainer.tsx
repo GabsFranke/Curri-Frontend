@@ -18,6 +18,9 @@ import { listLengths, useRenderedHtml } from "@/hooks/useRenderedHtml";
 import type { ElementClickCallback, PhotoClickCallback } from "@/hooks/useIframeBridge";
 import { usePhotoStore } from "@/store/photoStore";
 
+/** How long styles must stay unchanged before a template with 3D renders them. */
+const STYLE_SETTLE_MS = 400;
+
 /** How long a frame may take to start its controller (its READY message) before the preview is called failed. */
 const CONTROLLER_WAIT_MS = 15000;
 
@@ -142,7 +145,16 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
 
   // The server renders. The key is what the page shows, so every way of changing
   // it (an edit, a reorder, hiding a section, undo) renders once, and a style
-  // change, which only needs CSS, never reaches the server.
+  // change, which only needs CSS, never reaches the server (unless the template has 3D).
+  // A template with 3D has them baked by the server from the style variables, so its style
+  // changes render too: once, 400 ms after the last one (a slider drag is one render).
+  const styleJson = useMemo(() => JSON.stringify(styles), [styles]);
+  const [settledStyleJson, setSettledStyleJson] = useState(styleJson);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettledStyleJson(styleJson), STYLE_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [styleJson]);
+  const hasScenes = Boolean(composedTemplate?.has_scenes);
   const previewContent = (content as CvWithTemplate | null)?.preview_content;
   const sectionMetadata = (content as CvWithTemplate | null)?.section_metadata;
   const sectionVisibility = (content as CvWithTemplate | null)?.section_visibility;
@@ -161,8 +173,10 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   } = useRenderedHtml(
     composedTemplate ? templateId : null,
     previewData,
-    `${composedTemplate?.html ?? ""}|${contentSignature}|${photoRevision}`,
-    (content as CvWithTemplate | null)?.id
+    `${composedTemplate?.html ?? ""}|${contentSignature}|${photoRevision}${hasScenes ? `|${settledStyleJson}` : ""}`,
+    (content as CvWithTemplate | null)?.id,
+    undefined,
+    hasScenes ? styles : undefined
   );
   const renderError =
     serverError ?? iframeError ?? (controllerMissing ? "The preview did not load." : null);

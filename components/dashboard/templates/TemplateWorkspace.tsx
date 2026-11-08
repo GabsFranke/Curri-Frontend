@@ -36,11 +36,13 @@ import type { DocumentData } from "@/store/documentEditingStore/types";
 import { TemplatePreviewProvider } from "@/store/templatePreview/TemplatePreviewProvider";
 import type { StyleVariables, Template } from "@/types/style.types";
 import TemplateInfoTab, { type TemplateDetails } from "./TemplateInfoTab";
+import TemplateSampleTab from "./TemplateSampleTab";
 import TemplateWorkspaceToolbar, { type SaveStatus } from "./TemplateWorkspaceToolbar";
 import { isCurriTemplate, serverMessage, templatePath } from "./templateUtils";
 
 const TABS = [
   { value: "design", label: "Design" },
+  { value: "sample", label: "Sample" },
   { value: "info", label: "Info" },
 ];
 
@@ -76,8 +78,9 @@ export interface TemplateWorkspaceProps {
 }
 
 /**
- * The template workspace: the Design and Info tabs beside the template's
- * preview. Changes to the user's own template save shortly after each one,
+ * The template workspace: the Design, Sample and Info tabs beside the
+ * template's preview (Sample picks the made-up CV the preview shows).
+ * Changes to the user's own template save shortly after each one,
  * one request at a time. A Curri template is shared, so the first change
  * makes the user's own copy and the workspace goes on with it in place
  * (same editor, history and zoom; the address becomes the copy's).
@@ -96,6 +99,12 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
   const [docId] = useState(templateId);
   const [activeId, setActiveId] = useState(templateId);
   const [tab, setTab] = useState("design");
+  // The Sample tab mounts the first time it is opened (it fetches the people's faces), then stays.
+  const [sampleOpened, setSampleOpened] = useState(false);
+  const openTab = (value: string) => {
+    setTab(value);
+    if (value === "sample") setSampleOpened(true);
+  };
   const [copying, setCopying] = useState(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
 
@@ -422,7 +431,7 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
     <TemplatePreviewProvider config={{ storeId: `template-workspace-${docId}` }}>
       <WorkspaceLayout
         inspector={
-          <Inspector tabs={TABS} value={tab} onChange={setTab} label="Template inspector">
+          <Inspector tabs={TABS} value={tab} onChange={openTab} label="Template inspector">
             {/* The tabs show at once; their body fades in when the template is there. Both tabs stay
                 mounted, so open groups and the variable search survive a switch. */}
             {template && ready && (
@@ -437,6 +446,10 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
                   notice={<TemplateCheckNote check={template.check} />}
                 />
               )}
+            </Box>
+            <Box sx={{ display: tab === "sample" ? "contents" : "none" }}>
+              {/* The id the preview renders, so the default person here is the one on the page. */}
+              {sampleOpened && <TemplateSampleTab templateId={doc?.id ?? activeId} />}
             </Box>
             <Box sx={{ display: tab === "info" ? "contents" : "none" }}>
               <TemplateInfoTab template={template} curri={curri} onSave={(changes) => void saveDetails(changes)} />

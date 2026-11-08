@@ -8,9 +8,24 @@ import { IframeRenderer } from "./IframeRenderer";
 import PagePlaceholder from "./PagePlaceholder";
 import type { PreviewContent } from "./LivePreview";
 import { useTemplatePreviewStore, useTemplatePreviewStoreInstance } from "@/store/templatePreview/TemplatePreviewProvider";
-import { selectZoom, selectZoomFit } from "@/store/templatePreview/selectors";
+import { selectSample, selectZoom, selectZoomFit } from "@/store/templatePreview/selectors";
+import type { SampleSettings } from "@/store/templatePreview/templatePreviewStore";
 import { useComposedTemplate } from "@/hooks/useComposedTemplate";
 import { useRenderedHtml } from "@/hooks/useRenderedHtml";
+import type { SampleOptions } from "@/lib/api/templates";
+
+/** How long styles must stay unchanged before a template with 3D renders them. */
+const STYLE_SETTLE_MS = 400;
+
+/** What the server is asked for: only what the user changed, the rest is its default (and the gallery's images). */
+export const sampleOptions = (sample: SampleSettings): SampleOptions | undefined => {
+  const options: SampleOptions = {
+    ...(sample.persona ? { persona: sample.persona } : {}),
+    ...(Object.keys(sample.section_visibility).length > 0 ? { section_visibility: sample.section_visibility } : {}),
+    ...(sample.section_order.length > 0 ? { section_order: sample.section_order } : {}),
+  };
+  return Object.keys(options).length > 0 ? options : undefined;
+};
 
 export interface TemplatePreviewContainerProps {
   content: PreviewContent | null;
@@ -47,6 +62,8 @@ export const TemplatePreviewContainer: React.FC<
   // Get UI state from the TemplatePreviewStore
   const zoomLevel = useTemplatePreviewStore(selectZoom);
   const zoomFit = useTemplatePreviewStore(selectZoomFit);
+  const sample = useTemplatePreviewStore(selectSample);
+  const askedSample = useMemo(() => sampleOptions(sample), [sample]);
   const { setFitZoom } = useTemplatePreviewStoreInstance().getState();
 
   // Get template ID from content
@@ -62,8 +79,17 @@ export const TemplatePreviewContainer: React.FC<
     mutate: reloadComposed,
   } = useComposedTemplate(templateId);
 
-  // The server renders, with its own sample CV. A template edit changes the
-  // composed HTML and renders again; a style change does not.
+  // The server renders, with a persona's sample CV. A template edit or another
+  // persona or sections render again; a style change does not (unless the template has 3D).
+  // A template with 3D has them baked by the server from the style variables, so its style
+  // changes render too: once, 400 ms after the last one (a slider drag is one render).
+  const styleJson = useMemo(() => JSON.stringify(styles), [styles]);
+  const [settledStyleJson, setSettledStyleJson] = useState(styleJson);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettledStyleJson(styleJson), STYLE_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [styleJson]);
+  const hasScenes = Boolean(composedTemplate?.has_scenes);
   const {
     html: renderedHtml,
     error: serverError,
@@ -71,7 +97,10 @@ export const TemplatePreviewContainer: React.FC<
   } = useRenderedHtml(
     composedTemplate ? templateId : null,
     null,
-    composedTemplate?.html ?? ""
+    `${composedTemplate?.html ?? ""}|${JSON.stringify(askedSample ?? null)}${hasScenes ? `|${settledStyleJson}` : ""}`,
+    undefined,
+    askedSample,
+    hasScenes ? styles : undefined
   );
   const renderError = serverError ?? iframeError;
 

@@ -15,6 +15,18 @@ import { DEFAULT_ZOOM, MIN_ZOOM, MAX_ZOOM, stepZoom } from "@/store/cvPreview/ty
 
 // ==================== TYPES ====================
 
+/** What the preview's sample CV shows. Left unset, the server's default: the template's own persona, the sections a new CV starts with. */
+export interface SampleSettings {
+  /** A persona id, or null for the template's own. */
+  persona: string | null;
+  /** The sections the user showed or hid. */
+  section_visibility: Record<string, boolean>;
+  /** The section order the user set; empty for the template's. */
+  section_order: string[];
+}
+
+export const DEFAULT_SAMPLE: SampleSettings = { persona: null, section_visibility: {}, section_order: [] };
+
 export interface TemplatePreviewState {
   // Zoom and viewport, as in the CV preview store: the page fits the canvas width until zoomed
   zoom: ZoomLevel;
@@ -25,6 +37,9 @@ export interface TemplatePreviewState {
 
   // UI toggles
   showToolbar: boolean;
+
+  // The sample CV the page shows: only the preview, never the template
+  sample: SampleSettings;
 }
 
 export interface TemplatePreviewActions {
@@ -37,6 +52,9 @@ export interface TemplatePreviewActions {
 
   // UI toggles
   setShowToolbar: (show: boolean) => void;
+
+  /** Changes what the sample shows; the fields left out stay. */
+  setSample: (changes: Partial<SampleSettings>) => void;
 }
 
 export interface TemplatePreviewStore extends TemplatePreviewState, TemplatePreviewActions {}
@@ -56,6 +74,7 @@ const createInitialState = (config?: Partial<TemplatePreviewStoreConfig>): Templ
   minZoom: MIN_ZOOM,
   maxZoom: MAX_ZOOM,
   showToolbar: config?.initialShowToolbar ?? true,
+  sample: DEFAULT_SAMPLE,
 });
 
 // ==================== STORE FACTORY ====================
@@ -79,6 +98,9 @@ export function createTemplatePreviewStore(config: TemplatePreviewStoreConfig) {
 
         // UI toggles
         setShowToolbar: (show: boolean) => set({ showToolbar: show }, false, "setShowToolbar"),
+
+        setSample: (changes: Partial<SampleSettings>) =>
+          set({ sample: { ...get().sample, ...changes } }, false, "setSample"),
       })),
       {
         name: `${storeId}-store`,

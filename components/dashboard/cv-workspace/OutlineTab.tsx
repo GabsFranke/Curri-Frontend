@@ -106,10 +106,13 @@ function itemCount(value: unknown): number | null {
   return null;
 }
 
+/** What the outline reads of a CV: a template's sample CV in the template workspace passes the same fields. */
+export type OutlineSource = Pick<CvWithTemplate, "template_id" | "section_order" | "section_visibility" | "preview_content">;
+
 export interface OutlineTabProps {
-  cv: CvWithTemplate;
+  cv: OutlineSource;
   /** Applies the new order or visibility to the CV (through the editing history, so it can be undone). */
-  onChange: (updates: Partial<CvWithTemplate>) => void;
+  onChange: (updates: Pick<CvWithTemplate, "section_order" | "section_visibility">) => void;
 }
 
 /**
