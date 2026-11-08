@@ -143,11 +143,63 @@ describe("ChatOptions", () => {
     expect(within(panel()).getByText("Quickest and cheapest")).toBeInTheDocument();
   });
 
-  it("says the choice is for this chat only and links to the default in Settings", () => {
-    renderOptions();
-    openPanel();
-    expect(within(panel()).getByText(/This chat only\. Change the default in/)).toBeInTheDocument();
-    expect(within(panel()).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/dashboard/settings#model");
+  describe("Make this my default", () => {
+    const NOTE = "Used for all new chats and actions that start Curri";
+    const defaultSwitch = () => within(panel()).getByRole("switch", { name: "Make this my default" });
+
+    beforeEach(() => {
+      useUserSettingsStore.setState({
+        modelGroup: "quality",
+        fastModelId: "flash",
+        qualityModelId: "pro",
+        bestModelId: "opus",
+      });
+    });
+
+    it("is off and enabled when the chat's level differs from the default; turning it on saves the level and its model", () => {
+      renderOptions({ selectedModelGroup: "best", activeModelId: "opus" });
+      openPanel();
+      expect(defaultSwitch()).not.toBeChecked();
+      expect(defaultSwitch()).toBeEnabled();
+
+      fireEvent.click(defaultSwitch());
+      expect(useUserSettingsStore.getState()).toMatchObject({ modelGroup: "best", bestModelId: "opus" });
+    });
+
+    it("is on and disabled when the chat already matches the default", () => {
+      renderOptions({ selectedModelGroup: "quality", activeModelId: "pro" });
+      openPanel();
+      expect(defaultSwitch()).toBeChecked();
+      expect(defaultSwitch()).toBeDisabled();
+    });
+
+    it("is off for the default level on a different model, and turning it on saves that model", () => {
+      renderOptions({ selectedModelGroup: "quality", activeModelId: "pro-2" });
+      openPanel();
+      expect(defaultSwitch()).not.toBeChecked();
+
+      fireEvent.click(defaultSwitch());
+      expect(useUserSettingsStore.getState()).toMatchObject({ modelGroup: "quality", qualityModelId: "pro-2" });
+    });
+
+    it("saves only the level when the chat has no model yet", () => {
+      renderOptions({ selectedModelGroup: "fast", activeModelId: undefined });
+      openPanel();
+      fireEvent.click(defaultSwitch());
+      expect(useUserSettingsStore.getState()).toMatchObject({ modelGroup: "fast", fastModelId: "flash", qualityModelId: "pro" });
+    });
+
+    it("is disabled while Curri works", () => {
+      renderOptions({ disabled: true, selectedModelGroup: "best", activeModelId: "opus" });
+      openPanel();
+      expect(defaultSwitch()).toBeDisabled();
+    });
+
+    it("carries the tooltip sentence as its description", () => {
+      renderOptions({ selectedModelGroup: "best", activeModelId: "opus" });
+      openPanel();
+      expect(defaultSwitch()).toHaveAccessibleDescription(NOTE);
+    });
   });
 
   describe("Thinking", () => {

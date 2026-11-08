@@ -1,22 +1,24 @@
 "use client";
 
-import React, { useRef, useState } from "react";
-import NextLink from "next/link";
+import React, { useId, useRef, useState } from "react";
 import Box from "@mui/material/Box";
 import ClickAwayListener from "@mui/material/ClickAwayListener";
 import IconButton from "@mui/material/IconButton";
-import Link from "@mui/material/Link";
 import Paper from "@mui/material/Paper";
 import Popper from "@mui/material/Popper";
+import Switch from "@mui/material/Switch";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import type { Theme } from "@mui/material/styles";
 import CheckIcon from "@mui/icons-material/Check";
+import { visuallyHidden } from "@mui/utils";
 import { useModelConfig } from "@/hooks/useModelConfig";
-import { MODEL_LEVELS, type ModelGroup } from "@/lib/modelLevels";
+import { MODEL_LEVELS, modelIdForGroup, type ModelGroup } from "@/lib/modelLevels";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
 import type { ModelConfig, ThinkingLevel } from "@/types/modelConfig";
 import { THINKING_LEVEL_LABELS, ThinkingMeter, currentThinkingLevel } from "../ThinkingMeter";
+
+const DEFAULT_NOTE = "Used for all new chats and actions that start Curri";
 
 const STEP_KEYS: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
@@ -52,7 +54,8 @@ export interface ChatOptionsProps {
 /**
  * One small button for how Curri answers. Its panel holds Answer with (Fast,
  * Standard or Best; Best only when the server has a Best model), Thinking (when
- * the model has it) and, in advanced mode, the model. It changes this chat only.
+ * the model has it) and, in advanced mode, the model. A choice applies to this
+ * chat; the switch at the bottom makes it the default for new chats.
  */
 export default function ChatOptions({
   disabled,
@@ -67,6 +70,16 @@ export default function ChatOptions({
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<HTMLButtonElement>(null);
   const advancedMode = useUserSettingsStore((state) => state.advancedMode);
+  const defaultGroup = useUserSettingsStore((state) => state.modelGroup);
+  const defaultFastId = useUserSettingsStore((state) => state.fastModelId);
+  const defaultQualityId = useUserSettingsStore((state) => state.qualityModelId);
+  const defaultBestId = useUserSettingsStore((state) => state.bestModelId);
+  const setDefaultGroup = useUserSettingsStore((state) => state.setModelGroup);
+  const setDefaultFast = useUserSettingsStore((state) => state.setFastModel);
+  const setDefaultQuality = useUserSettingsStore((state) => state.setQualityModel);
+  const setDefaultBest = useUserSettingsStore((state) => state.setBestModel);
+  const defaultNoteId = useId();
+  const defaultSwitchId = useId();
   const { getFastModels, getQualityModels, getBestModels, getModelById } = useModelConfig();
   const modelsByGroup: Record<ModelGroup, ModelConfig[]> = {
     fast: getFastModels(),
@@ -82,6 +95,22 @@ export default function ChatOptions({
   const levels = thinking && thinking.levels.length > 0 ? thinking : undefined;
   const models = modelsByGroup[selectedModelGroup];
   const activeModelName = activeModelId ? getModelById(activeModelId)?.name : undefined;
+  // There is always exactly one default, so the switch is on and fixed for the chat that matches it.
+  const isDefault =
+    defaultGroup === selectedModelGroup &&
+    (!activeModelId ||
+      modelIdForGroup(selectedModelGroup, {
+        fastModelId: defaultFastId,
+        qualityModelId: defaultQualityId,
+        bestModelId: defaultBestId,
+      }) === activeModelId);
+
+  const makeDefault = () => {
+    setDefaultGroup(selectedModelGroup);
+    if (!activeModelId) return;
+    const setModel = { fast: setDefaultFast, quality: setDefaultQuality, best: setDefaultBest }[selectedModelGroup];
+    setModel(activeModelId);
+  };
 
   const triggerLabel = levels
     ? `Chat options: ${current.label}, thinking ${THINKING_LEVEL_LABELS[currentThinkingLevel(levels, thinkingLevel)]}`
@@ -300,13 +329,31 @@ export default function ChatOptions({
               </Box>
             )}
 
-            <Typography variant="caption" component="p" sx={{ color: "text.secondary" }}>
-              This chat only. Change the default in{" "}
-              <Link component={NextLink} href="/dashboard/settings#model" onClick={() => setOpen(false)}>
-                Settings
-              </Link>
-              .
-            </Typography>
+            {/* The row, not the switch, carries the tooltip, so it still shows while the switch is disabled. */}
+            <Tooltip title={DEFAULT_NOTE} placement="top" describeChild>
+              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1 }}>
+                <Typography
+                  variant="body2"
+                  component="label"
+                  htmlFor={defaultSwitchId}
+                  sx={{ color: "text.primary", cursor: disabled || isDefault ? "default" : "pointer" }}
+                >
+                  Make this my default
+                </Typography>
+                {/* Read with the switch where a tooltip only shows on a long press. */}
+                <Box component="span" id={defaultNoteId} sx={visuallyHidden}>
+                  {DEFAULT_NOTE}
+                </Box>
+                <Switch
+                  id={defaultSwitchId}
+                  size="small"
+                  checked={isDefault}
+                  disabled={disabled || isDefault}
+                  onChange={makeDefault}
+                  slotProps={{ input: { "aria-describedby": defaultNoteId } }}
+                />
+              </Box>
+            </Tooltip>
           </Paper>
         </ClickAwayListener>
       </Popper>
