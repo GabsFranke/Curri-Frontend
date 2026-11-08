@@ -938,7 +938,7 @@ describe("API error helpers", () => {
       [
         409,
         "SEARCH_IN_PROGRESS",
-        "A search is already running. Its results will appear here when it finishes.",
+        "A search is already running. Its jobs will appear here as they are found.",
       ],
       [400, "DRAFT_EMPTY", "Add at least one search query first."],
       [400, "LOCATION_REQUIRED", "Add the country you can work from under Location, then search."],

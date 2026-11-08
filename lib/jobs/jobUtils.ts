@@ -905,7 +905,7 @@ const FRIENDLY_ERROR_MESSAGES: Partial<Record<JobsErrorCode, string>> = {
   TEMPLATE_NOT_FOUND: "That template is no longer available. Choose another template.",
   CV_NOT_FOUND: "That CV no longer exists. Choose another CV.",
   SEARCH_IN_PROGRESS:
-    "A search is already running. Its results will appear here when it finishes.",
+    "A search is already running. Its jobs will appear here as they are found.",
   DRAFT_EMPTY: "Add at least one search query first.",
   LOCATION_REQUIRED: LOCATION_REQUIRED_MESSAGE,
   UNKNOWN_CURRENCY: "Salaries in that currency cannot be compared yet. Choose another currency for the salary filter.",
