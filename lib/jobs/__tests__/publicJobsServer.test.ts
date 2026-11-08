@@ -5,9 +5,13 @@ import {
   PublicJobsRequestError,
   fetchBoardFeed,
   fetchBoardStats,
+  fetchJobSitemapCount,
+  fetchJobSitemapUrls,
   fetchNewestBoardJobs,
   fetchPublicJob,
   fetchPublicJobs,
+  JOB_SITEMAP_REVALIDATE_S,
+  MAX_JOB_SITEMAPS,
 } from "../publicJobsServer";
 
 jest.mock("next/headers", () => ({ headers: jest.fn() }));
@@ -301,6 +305,132 @@ describe("fetchNewestBoardJobs", () => {
     arrange();
 
     await expect(fetchNewestBoardJobs()).resolves.toEqual([]);
+  });
+});
+
+describe("fetchJobSitemapCount", () => {
+  it("counts the job sitemaps with only the SSR key, kept an hour by the Next server", async () => {
+    mockFetch.mockResolvedValue(jsonResponse(200, { count: 90001, pageSize: 45000 }));
+
+    await expect(fetchJobSitemapCount()).resolves.toBe(3);
+    const { url, init } = lastCall();
+    expect(url).toBe("http://api.test/api/v1/job-board/sitemap");
+    expect(init.headers).toEqual({ Accept: "application/json", "x-curri-ssr-key": "ssr-secret" });
+    expect(init.cache).toBeUndefined();
+    expect((init as { next?: { revalidate?: number } }).next?.revalidate).toBe(JOB_SITEMAP_REVALIDATE_S);
+    expect(JOB_SITEMAP_REVALIDATE_S).toBe(3600);
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+    expect(mockHeaders).not.toHaveBeenCalled();
+  });
+
+  it("sends no SSR key when none is set", async () => {
+    delete process.env.JOBS_SSR_SHARED_KEY;
+    mockFetch.mockResolvedValue(jsonResponse(200, { count: 0, pageSize: 45000 }));
+
+    await expect(fetchJobSitemapCount()).resolves.toBe(0);
+    expect(lastCall().init.headers).toEqual({ Accept: "application/json" });
+  });
+
+  it("caps the job sitemaps at MAX_JOB_SITEMAPS", async () => {
+    mockFetch.mockResolvedValue(jsonResponse(200, { count: 1e12, pageSize: 45000 }));
+
+    await expect(fetchJobSitemapCount()).resolves.toBe(MAX_JOB_SITEMAPS);
+  });
+
+  it.each([
+    ["a non-OK status", () => mockFetch.mockResolvedValue(jsonResponse(500, { statusCode: 500 }))],
+    ["a failed request", () => mockFetch.mockRejectedValue(new Error("network down"))],
+    ["an answer that is not a count", () => mockFetch.mockResolvedValue(jsonResponse(200, { count: "many", pageSize: 45000 }))],
+    ["a page size of 0", () => mockFetch.mockResolvedValue(jsonResponse(200, { count: 10, pageSize: 0 }))],
+  ])("returns 0 on %s", async (_label, arrange) => {
+    arrange();
+
+    await expect(fetchJobSitemapCount()).resolves.toBe(0);
+  });
+
+  describe("with failOutsideBuild (the job sitemaps)", () => {
+    afterEach(() => {
+      delete process.env.NEXT_PHASE;
+    });
+
+    it("throws a failure at run time, so Next keeps the sitemaps it last built", async () => {
+      mockFetch.mockRejectedValue(new Error("network down"));
+
+      await expect(fetchJobSitemapCount({ failOutsideBuild: true })).rejects.toThrow("network down");
+    });
+
+    it("returns 0 on a failure in the build, which goes on", async () => {
+      process.env.NEXT_PHASE = "phase-production-build";
+      mockFetch.mockRejectedValue(new Error("network down"));
+
+      await expect(fetchJobSitemapCount({ failOutsideBuild: true })).resolves.toBe(0);
+    });
+  });
+});
+
+describe("fetchJobSitemapUrls", () => {
+  const url = (source: string, externalId: string) => ({
+    source,
+    externalId,
+    lastModified: "2026-11-01T08:00:00.000Z",
+  });
+
+  it("reads one page with only the SSR key, kept an hour by the Next server", async () => {
+    mockFetch.mockResolvedValue(jsonResponse(200, { urls: [url("greenhouse", "acme/4012345")] }));
+
+    await expect(fetchJobSitemapUrls(2)).resolves.toEqual([url("greenhouse", "acme/4012345")]);
+    const { url: requested, init } = lastCall();
+    expect(requested).toBe("http://api.test/api/v1/job-board/sitemap/2");
+    expect(init.headers).toEqual({ Accept: "application/json", "x-curri-ssr-key": "ssr-secret" });
+    expect((init as { next?: { revalidate?: number } }).next?.revalidate).toBe(JOB_SITEMAP_REVALIDATE_S);
+    expect(mockHeaders).not.toHaveBeenCalled();
+  });
+
+  it("leaves out the job pages the job page would not serve, and malformed entries", async () => {
+    mockFetch.mockResolvedValue(
+      jsonResponse(200, {
+        urls: [
+          url("lever", "ok"),
+          url("Bad Source", "x"),
+          url("lever", ""),
+          url("lever", "x".repeat(513)),
+          url("lever", "line\u0007bell"),
+          { ...url("lever", "no-date"), lastModified: "not a date" },
+          null,
+          { source: "lever" },
+        ],
+      })
+    );
+
+    await expect(fetchJobSitemapUrls(0)).resolves.toEqual([url("lever", "ok")]);
+  });
+
+  it.each([-1, 1.5, Number.NaN])("asks nothing for the page %s", async (page) => {
+    await expect(fetchJobSitemapUrls(page)).resolves.toEqual([]);
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  describe.each([
+    ["a non-OK status", () => mockFetch.mockResolvedValue(jsonResponse(503, { statusCode: 503 }))],
+    ["a failed request", () => mockFetch.mockRejectedValue(new Error("network down"))],
+    ["an answer without urls", () => mockFetch.mockResolvedValue(jsonResponse(200, { total: 0 }))],
+  ])("on %s", (_label, arrange) => {
+    afterEach(() => {
+      delete process.env.NEXT_PHASE;
+    });
+
+    it("throws at run time, so Next keeps the sitemap it last built", async () => {
+      arrange();
+
+      await expect(fetchJobSitemapUrls(0)).rejects.toThrow();
+    });
+
+    it("returns an empty list in the build, which goes on", async () => {
+      process.env.NEXT_PHASE = "phase-production-build";
+      arrange();
+
+      await expect(fetchJobSitemapUrls(0)).resolves.toEqual([]);
+    });
   });
 });
 

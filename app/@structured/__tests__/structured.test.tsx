@@ -100,14 +100,59 @@ describe("@structured job detail slot", () => {
     });
   });
 
-  it.each([
-    ["not allowed", false],
-    ["allowed", true],
-    ["not stated", undefined],
-  ])("renders no JobPosting, only the breadcrumb, when syndication is %s", async (_label, syndicationAllowed) => {
-    mockFetchPublicJob.mockResolvedValue({ ...job, syndicationAllowed });
+  describe("JobPosting", () => {
+    // 38 days after the fixture's postedDate: not "May be closed".
+    const NOW = Date.parse("2026-11-08T12:00:00.000Z");
+    let dateNow: jest.SpyInstance<number, []>;
+    const indexable: JobListing = {
+      ...job,
+      title: "React Developer",
+      description: `Great role. ${BREAKOUT} Build the services our customers rely on, every week.`,
+      syndicationAllowed: true,
+      descriptionComplete: true,
+      remoteScope: "restricted",
+      locationRestrictions: ["DE"],
+    };
 
-    expect(await renderedTypes("abc")).toEqual(["BreadcrumbList"]);
+    beforeEach(() => {
+      dateNow = jest.spyOn(Date, "now").mockReturnValue(NOW);
+    });
+
+    afterEach(() => {
+      dateNow.mockRestore();
+    });
+
+    it("renders a JobPosting, then the breadcrumb, for an indexable job, with every < escaped", async () => {
+      mockFetchPublicJob.mockResolvedValue(indexable);
+
+      const payloads = jsonLdPayloads(await renderSlot("abc%2Fdef%3D%3D"));
+
+      expect(payloads.map((payload) => JSON.parse(payload)["@type"])).toEqual(["JobPosting", "BreadcrumbList"]);
+      expect(payloads[0]).not.toContain("<");
+      expect(JSON.parse(payloads[0])).toMatchObject({
+        title: "React Developer",
+        hiringOrganization: { "@type": "Organization", name: "Acme" },
+        jobLocationType: "TELECOMMUTE",
+        applicantLocationRequirements: [{ "@type": "Country", name: "Germany" }],
+        url: "https://curri-ai.com/jobs/jsearch/abc%2Fdef%3D%3D",
+      });
+      // The description is HTML: the third-party "<" arrive entity-escaped.
+      expect(JSON.parse(payloads[0]).description).toBe(
+        "Great role. &lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt; Build the services our customers rely on, every week."
+      );
+    });
+
+    it.each<[string, Partial<JobListing>]>([
+      ["syndication is not allowed", { syndicationAllowed: false }],
+      ["syndication is not stated", { syndicationAllowed: undefined }],
+      ["the description is an excerpt", { descriptionComplete: false }],
+      ["the job is past its expiry", { expiresAt: "2026-11-01T00:00:00.000Z" }],
+      ["a remote job lists no country", { remoteScope: "worldwide", locationRestrictions: [] }],
+    ])("renders only the breadcrumb when %s", async (_label, change) => {
+      mockFetchPublicJob.mockResolvedValue({ ...indexable, ...change });
+
+      expect(await renderedTypes("abc")).toEqual(["BreadcrumbList"]);
+    });
   });
 
   it("renders nothing when the job does not exist", async () => {
