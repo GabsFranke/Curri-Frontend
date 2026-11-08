@@ -27,6 +27,7 @@ export function useModelConfig() {
     getFastModels: () => (data || []).filter((m) => m.category === "fast"),
     getQualityModels: () =>
       (data || []).filter((m) => m.category === "quality"),
+    getBestModels: () => (data || []).filter((m) => m.category === "best"),
     getModelById: (id: string) => (data || []).find((m) => m.id === id),
     getProviderForModel: (modelId: string) => {
       const model = (data || []).find((m) => m.id === modelId);
@@ -36,6 +37,5 @@ export function useModelConfig() {
       (data || []).find((m) => m.category === "fast" && m.isDefault),
     getDefaultQualityModel: () =>
       (data || []).find((m) => m.category === "quality" && m.isDefault),
-    getRecommendedModels: () => (data || []).filter((m) => m.isRecommended),
   };
 }

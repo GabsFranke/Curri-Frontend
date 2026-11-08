@@ -28,7 +28,11 @@ const SettingsView = () => {
           <ThemePicker />
         </SettingsSection>
 
-        <SettingsSection id="model" title="AI model">
+        <SettingsSection
+          id="model"
+          title="AI model"
+          description="Curri works at three levels. Your default runs every new chat and anything that starts Curri for you: tailoring a CV, importing a profile, a new template, Ask Curri. To change one chat, use the options button by its message box."
+        >
           <ModelChoice />
         </SettingsSection>
 

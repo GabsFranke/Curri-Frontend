@@ -7,27 +7,22 @@ import type { ModelConfig } from "@/types/modelConfig";
 import ModelChoice from "../ModelChoice";
 
 const MODELS: ModelConfig[] = [
-  { id: "GLM-4.7-Flash", name: "GLM Flash", provider: "zai", providerName: "Z.AI", description: "Fast", costLabel: "Very Cheap", category: "fast", isDefault: true },
-  { id: "GLM-5.1", name: "GLM", provider: "zai", providerName: "Z.AI", description: "Quality", costLabel: "Cheap", category: "quality" },
-  { id: "claude-haiku-5-5", name: "Haiku 5.5", provider: "anthropic", providerName: "Anthropic Claude", description: "Fast", costLabel: "Moderate", category: "fast" },
-  { id: "claude-sonnet-5-5", name: "Sonnet 5.5", provider: "anthropic", providerName: "Anthropic Claude", description: "Quality", costLabel: "Expensive", category: "quality" },
+  { id: "us.anthropic.claude-haiku-5-5", name: "Claude Haiku", provider: "bedrock", providerName: "AWS Bedrock", category: "fast", isDefault: true },
+  { id: "zai.glm-4.7-flash", name: "GLM-4.7 Flash", provider: "bedrock", providerName: "AWS Bedrock", category: "fast" },
+  { id: "us.anthropic.claude-sonnet-5-5", name: "Claude Sonnet", provider: "bedrock", providerName: "AWS Bedrock", category: "quality", isDefault: true },
+  { id: "zai.glm-5", name: "GLM-5", provider: "bedrock", providerName: "AWS Bedrock", category: "quality" },
+  { id: "us.anthropic.claude-opus-5-5", name: "Claude Opus", provider: "bedrock", providerName: "AWS Bedrock", category: "best", isDefault: true },
 ];
+const NO_BEST = MODELS.filter((model) => model.category !== "best");
 
 const modelConfig = { models: MODELS, isLoading: false, error: undefined as unknown };
 
 jest.mock("@/hooks/useModelConfig", () => ({
-  useModelConfig: () => {
-    const models = modelConfig.models;
-    return {
-      models,
-      isLoading: modelConfig.isLoading,
-      error: modelConfig.error,
-      getFastModels: () => models.filter((m) => m.category === "fast"),
-      getQualityModels: () => models.filter((m) => m.category === "quality"),
-      getDefaultFastModel: () => models.find((m) => m.category === "fast" && m.isDefault),
-      getDefaultQualityModel: () => models.find((m) => m.category === "quality" && m.isDefault),
-    };
-  },
+  useModelConfig: () => ({
+    models: modelConfig.models,
+    isLoading: modelConfig.isLoading,
+    error: modelConfig.error,
+  }),
 }));
 
 const renderChoice = () =>
@@ -37,136 +32,157 @@ const renderChoice = () =>
     </ThemeProvider>
   );
 
-const qualityChoice = () => screen.getByRole("radiogroup", { name: "Quality model" });
+const levels = () => screen.getByRole("radiogroup", { name: "Default level" });
 
 describe("ModelChoice", () => {
   beforeEach(() => {
     modelConfig.models = MODELS;
     modelConfig.isLoading = false;
     modelConfig.error = undefined;
-    useUserSettingsStore.setState({ fastModelId: "", qualityModelId: "", modelGroup: "quality", advancedMode: false });
+    useUserSettingsStore.setState({ fastModelId: "", qualityModelId: "", bestModelId: "", modelGroup: "quality", advancedMode: false });
   });
 
-  it("offers Z.AI's and Anthropic's quality models by name, with the estimated prices from lib/pricing", () => {
+  it("lists the three levels with their descriptions and checks the default one", () => {
     renderChoice();
 
-    const radios = within(qualityChoice()).getAllByRole("radio");
-    expect(radios).toHaveLength(2);
-    expect(radios[0]).toHaveAccessibleName("GLM Z.AI about $0.35 per CV about $0.20 per profile import");
-    expect(radios[1]).toHaveAccessibleName("Sonnet 5.5 Anthropic Claude about $0.50 per CV about $0.50 per profile import");
+    const radios = within(levels()).getAllByRole("radio");
+    expect(radios).toHaveLength(3);
+    expect(radios.map((radio) => (radio as HTMLInputElement).checked)).toEqual([false, true, false]);
+    expect(radios[0]).toHaveAccessibleName(/^Fast Quickest and cheapest\./);
+    expect(radios[1]).toHaveAccessibleName(/^Standard For most work: tailoring CVs/);
+    expect(radios[2]).toHaveAccessibleName(/^Best Slowest and most thorough\./);
   });
 
-  it("saves the default fast and quality models when none is stored, and checks the quality one", () => {
+  it("sets the default level on a click", () => {
     renderChoice();
 
-    expect(useUserSettingsStore.getState().fastModelId).toBe("GLM-4.7-Flash");
-    expect(useUserSettingsStore.getState().qualityModelId).toBe("GLM-5.1");
-    expect(screen.getByRole("radio", { name: /^GLM Z\.AI/ })).toBeChecked();
-    expect(screen.getByRole("radio", { name: /^Sonnet 5\.5/ })).not.toBeChecked();
+    fireEvent.click(within(levels()).getByRole("radio", { name: /^Best/ }));
+    expect(useUserSettingsStore.getState().modelGroup).toBe("best");
   });
 
-  it("replaces stored models the server no longer offers with the defaults", () => {
-    useUserSettingsStore.setState({ fastModelId: "gemini-flash-latest", qualityModelId: "claude-opus-4" });
+  it("saves the default model of each level when none is stored", () => {
     renderChoice();
 
-    expect(useUserSettingsStore.getState().fastModelId).toBe("GLM-4.7-Flash");
-    expect(useUserSettingsStore.getState().qualityModelId).toBe("GLM-5.1");
-    expect(screen.getByRole("radio", { name: /^GLM Z\.AI/ })).toBeChecked();
+    const state = useUserSettingsStore.getState();
+    expect(state.fastModelId).toBe("us.anthropic.claude-haiku-5-5");
+    expect(state.qualityModelId).toBe("us.anthropic.claude-sonnet-5-5");
+    expect(state.bestModelId).toBe("us.anthropic.claude-opus-5-5");
   });
 
-  it("keeps stored models the server offers", () => {
-    useUserSettingsStore.setState({ fastModelId: "claude-haiku-5-5", qualityModelId: "claude-sonnet-5-5" });
+  it("replaces a stored model the server no longer offers and keeps one it does", () => {
+    useUserSettingsStore.setState({ fastModelId: "gone", qualityModelId: "zai.glm-5", bestModelId: "gone-too" });
     renderChoice();
 
-    expect(useUserSettingsStore.getState().fastModelId).toBe("claude-haiku-5-5");
-    expect(useUserSettingsStore.getState().qualityModelId).toBe("claude-sonnet-5-5");
-    expect(screen.getByRole("radio", { name: /^Sonnet 5\.5/ })).toBeChecked();
+    const state = useUserSettingsStore.getState();
+    expect(state.fastModelId).toBe("us.anthropic.claude-haiku-5-5");
+    expect(state.qualityModelId).toBe("zai.glm-5");
+    expect(state.bestModelId).toBe("us.anthropic.claude-opus-5-5");
   });
 
-  it("makes the model chosen the quality model, and leaves the default mode as it was", () => {
-    useUserSettingsStore.setState({ modelGroup: "fast" });
+  it("offers a select where a level has two models and changes that level's model", () => {
     renderChoice();
 
-    fireEvent.click(screen.getByRole("radio", { name: /^Sonnet 5\.5/ }));
+    const select = screen.getByRole("combobox", { name: "Standard model" });
+    expect(select).toHaveTextContent("Claude Sonnet");
+    fireEvent.mouseDown(select);
+    fireEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: /GLM-5/ }));
 
-    expect(useUserSettingsStore.getState().qualityModelId).toBe("claude-sonnet-5-5");
-    expect(useUserSettingsStore.getState().modelGroup).toBe("fast");
-    expect(screen.getByRole("radio", { name: /^Sonnet 5\.5/ })).toBeChecked();
+    expect(useUserSettingsStore.getState().qualityModelId).toBe("zai.glm-5");
+    expect(screen.getByRole("combobox", { name: "Standard model" })).toHaveTextContent("GLM-5");
+    expect(screen.queryByRole("combobox", { name: "Best model" })).not.toBeInTheDocument();
   });
 
-  it("shows the default mode and changes it", () => {
+  it("changes the Fast model from its select", () => {
     renderChoice();
 
-    const mode = screen.getByRole("group", { name: "Default model type" });
-    expect(within(mode).getByRole("button", { name: "Quality" })).toHaveAttribute("aria-pressed", "true");
-    expect(within(mode).getByRole("button", { name: "Fast" })).toHaveAttribute("aria-pressed", "false");
-
-    fireEvent.click(within(mode).getByRole("button", { name: "Fast" }));
-
-    expect(useUserSettingsStore.getState().modelGroup).toBe("fast");
-    expect(within(mode).getByRole("button", { name: "Fast" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Fast model" }));
+    fireEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: /GLM-4.7 Flash/ }));
+    expect(useUserSettingsStore.getState().fastModelId).toBe("zai.glm-4.7-flash");
   });
 
-  it("matches each price to its provider's model, not the first Claude or GLM", () => {
+  it("shows a level with one model as plain text", () => {
+    renderChoice();
+
+    expect(screen.getByText("Claude Opus")).toBeInTheDocument();
+  });
+
+  it("shows the estimated price per CV of each level's chosen model", () => {
+    renderChoice();
+
+    expect(screen.getByText("about $0.05 per CV")).toBeInTheDocument();
+    expect(screen.getByText("about $0.50 per CV")).toBeInTheDocument();
+    expect(screen.getByText("about $1.00 per CV")).toBeInTheDocument();
+  });
+
+  it("follows the chosen model for the price", () => {
+    useUserSettingsStore.setState({ qualityModelId: "zai.glm-5" });
+    renderChoice();
+
+    expect(screen.getByText("about $0.35 per CV")).toBeInTheDocument();
+    expect(screen.queryByText("about $0.50 per CV")).not.toBeInTheDocument();
+  });
+
+  it("shows no price for a model without an estimate", () => {
+    modelConfig.models = [{ id: "other", name: "Other", provider: "x", providerName: "X", category: "quality", isDefault: true }];
+    renderChoice();
+
+    expect(screen.getByText("Other")).toBeInTheDocument();
+    expect(screen.queryByText(/per CV/)).not.toBeInTheDocument();
+  });
+
+  it("names the provider in the menu when two models share a name", () => {
     modelConfig.models = [
-      { id: "zai-org/GLM-4.7-TEE", name: "GLM-4.7", provider: "chutes-glm", providerName: "Chutes (GLM)", description: "Quality", costLabel: "Cheap", category: "quality" },
-      { id: "us.anthropic.claude-sonnet-5-5", name: "Claude Sonnet", provider: "bedrock", providerName: "AWS Bedrock", description: "Quality", costLabel: "Premium", category: "quality" },
-      { id: "claude-sonnet-5-5", name: "Sonnet 5.5", provider: "anthropic", providerName: "Anthropic Claude", description: "Quality", costLabel: "Premium", category: "quality" },
-      { id: "GLM-5.1", name: "GLM", provider: "zai", providerName: "Z.AI", description: "Quality", costLabel: "Cheap", category: "quality" },
+      { id: "a", name: "Same", provider: "p1", providerName: "Provider One", category: "quality", isDefault: true },
+      { id: "b", name: "Same", provider: "p2", providerName: "Provider Two", category: "quality" },
     ];
     renderChoice();
 
-    const radios = within(qualityChoice()).getAllByRole("radio");
-    expect(radios.map((radio) => (radio as HTMLInputElement).value)).toEqual(["GLM-5.1", "claude-sonnet-5-5"]);
-    expect(radios[0]).toHaveAccessibleName("GLM Z.AI about $0.35 per CV about $0.20 per profile import");
-    expect(radios[1]).toHaveAccessibleName("Sonnet 5.5 Anthropic Claude about $0.50 per CV about $0.50 per profile import");
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Standard model" }));
+    const options = within(screen.getByRole("listbox")).getAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual(["SameProvider One", "SameProvider Two"]);
   });
 
-  it("shows a provider's other model by its name, without a price", () => {
-    modelConfig.models = [
-      MODELS[1],
-      { id: "claude-opus-5", name: "Opus 5", provider: "anthropic", providerName: "Anthropic Claude", description: "Quality", costLabel: "Premium", category: "quality" },
-    ];
+  it("hides Best when the server has no Best model, and moves a default of Best to Standard", () => {
+    modelConfig.models = NO_BEST;
+    useUserSettingsStore.setState({ modelGroup: "best" });
     renderChoice();
 
-    expect(screen.getByRole("radio", { name: /^GLM Z\.AI/ })).toHaveAccessibleName(/per CV/);
-    expect(screen.getByRole("radio", { name: /^Opus 5/ })).toHaveAccessibleName("Opus 5 Anthropic Claude");
+    expect(within(levels()).getAllByRole("radio")).toHaveLength(2);
+    expect(screen.queryByText("Best")).not.toBeInTheDocument();
+    expect(useUserSettingsStore.getState().modelGroup).toBe("quality");
+    expect(useUserSettingsStore.getState().bestModelId).toBe("");
   });
 
-  it("keeps the full model list out of the plain choice", () => {
+  it("keeps a default of Best when the server has Best models", () => {
+    useUserSettingsStore.setState({ modelGroup: "best" });
     renderChoice();
 
-    expect(screen.queryByRole("heading", { name: "All models" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("radio", { name: /Haiku 5\.5/ })).not.toBeInTheDocument();
+    expect(useUserSettingsStore.getState().modelGroup).toBe("best");
   });
 
-  it("lists every model below the plain choice in advanced mode, with one default mode control", () => {
-    useUserSettingsStore.setState({ advancedMode: true });
+  it("says what is always the same", () => {
     renderChoice();
 
-    const all = screen.getByRole("region", { name: "All models" });
-    expect(within(all).getByRole("radiogroup", { name: "Fast models" })).toBeInTheDocument();
-    expect(within(all).getByRole("radio", { name: /Haiku 5\.5/ })).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Fast" })).toHaveLength(1);
+    expect(
+      screen.getByText("Always the same: rewriting a line in the CV editor uses your Fast model. Job search and matching run on Curri's own models.")
+    ).toBeInTheDocument();
   });
 
-  it("shows the full list on its own, with the default mode, when neither priced provider is available", () => {
-    modelConfig.models = [
-      { id: "gpt-5-mini", name: "GPT-5 Mini", provider: "openai", providerName: "OpenAI", description: "Fast", costLabel: "Cheap", category: "fast" },
-      { id: "gpt-5", name: "GPT-5", provider: "openai", providerName: "OpenAI", description: "Quality", costLabel: "Premium", category: "quality" },
-    ];
-    renderChoice();
+  it("shows a spinner while loading, an error when the list failed and a notice when it is empty", () => {
+    modelConfig.isLoading = true;
+    const loading = renderChoice();
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    loading.unmount();
 
-    expect(screen.queryByRole("radiogroup", { name: "Quality model" })).not.toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: /GPT-5 Mini/ })).toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "Default model type" })).toBeInTheDocument();
-    expect(useUserSettingsStore.getState().qualityModelId).toBe("gpt-5");
-  });
-
-  it("says when the models fail to load", () => {
-    modelConfig.error = new Error("down");
-    renderChoice();
-
+    modelConfig.isLoading = false;
+    modelConfig.error = new Error("boom");
+    const failed = renderChoice();
     expect(screen.getByText("Failed to load model configuration. Please try again later.")).toBeInTheDocument();
+    failed.unmount();
+
+    modelConfig.error = undefined;
+    modelConfig.models = [];
+    renderChoice();
+    expect(screen.getByText("No models are currently available. Please contact support.")).toBeInTheDocument();
   });
 });

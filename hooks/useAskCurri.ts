@@ -15,8 +15,8 @@ import { useUserSettingsStore } from "@/store/userSettingsStore";
 export function useAskCurri() {
   const createSessionWithInitialAction = useChatSessionStore((state) => state.createSessionWithInitialAction);
   const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
-  const { modelGroup, fastModelId, qualityModelId } = useUserSettingsStore();
-  const activeModel = useActiveModel(modelGroup, fastModelId, qualityModelId);
+  const { modelGroup, fastModelId, qualityModelId, bestModelId } = useUserSettingsStore();
+  const activeModel = useActiveModel(modelGroup, fastModelId, qualityModelId, bestModelId);
 
   return useCallback(
     (message: string, context?: InvokeAgentPayloadContext) => {

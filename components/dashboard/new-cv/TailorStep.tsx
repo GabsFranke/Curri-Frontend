@@ -84,8 +84,8 @@ export default function TailorStep({ item, initialTemplateId = null }: TailorSte
 
   const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
   const createSessionWithInitialAction = useChatSessionStore((state) => state.createSessionWithInitialAction);
-  const { modelGroup, fastModelId, qualityModelId } = useUserSettingsStore();
-  const activeModel = useActiveModel(modelGroup, fastModelId, qualityModelId);
+  const { modelGroup, fastModelId, qualityModelId, bestModelId } = useUserSettingsStore();
+  const activeModel = useActiveModel(modelGroup, fastModelId, qualityModelId, bestModelId);
 
   const { data: cvs, error: cvsError, isLoading: cvsLoading } = useCvList();
 

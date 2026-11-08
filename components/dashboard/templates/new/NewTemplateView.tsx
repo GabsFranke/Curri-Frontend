@@ -83,8 +83,8 @@ export default function NewTemplateView() {
 
   const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
   const createSessionWithInitialAction = useChatSessionStore((state) => state.createSessionWithInitialAction);
-  const { modelGroup, fastModelId, qualityModelId } = useUserSettingsStore();
-  const activeModel = useActiveModel(modelGroup, fastModelId, qualityModelId);
+  const { modelGroup, fastModelId, qualityModelId, bestModelId } = useUserSettingsStore();
+  const activeModel = useActiveModel(modelGroup, fastModelId, qualityModelId, bestModelId);
 
   const { styles, isLoading: stylesLoading, error: stylesError, mutate: refreshStyles } = useTemplateStyles();
   // The user's own names, so the default name is a free one; the picker shows a short row and Browse all has the rest.

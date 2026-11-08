@@ -4,6 +4,7 @@ import { immer } from "zustand/middleware/immer";
 import { ChatMessage } from "@/components/dashboard/chat/types/chat.types";
 import { UiAction, TodoItem } from "@/lib/apiClient";
 import logger from "@/lib/logger";
+import type { ModelGroup } from "@/lib/modelLevels";
 import { fetcherChatMessages } from "@/lib/swrFetchers";
 import { EMPTY_TURN_STREAM, finishTurnStream, type TurnStream } from "@/lib/chat/turnStream";
 
@@ -31,9 +32,10 @@ export interface SessionState {
   uiActionQueue: UiAction[]; // Queue for multiple rapid UI actions
   streamState: StreamingAgentState;
   abortController: AbortController | null;
-  model_group: "fast" | "quality";
+  model_group: ModelGroup;
   fastModelId?: string; // Selected fast model for this session
   qualityModelId?: string; // Selected quality model for this session
+  bestModelId?: string; // Selected best model for this session
 }
 
 export interface ChatStoreState {
@@ -44,7 +46,7 @@ export interface ChatStoreActions {
   getSessionState: (sessionId: string) => SessionState;
   createNewSession: (
     sessionId: string,
-    model_group: "fast" | "quality"
+    model_group: ModelGroup
   ) => void;
   initiateStream: (sessionId: string) => AbortController;
   updateSessionState: (
@@ -62,7 +64,8 @@ export interface ChatStoreActions {
   cleanupSession: (sessionId: string) => void;
   setFastModel: (sessionId: string, modelId: string) => void;
   setQualityModel: (sessionId: string, modelId: string) => void;
-  setModelGroup: (sessionId: string, modelGroup: "fast" | "quality") => void;
+  setBestModel: (sessionId: string, modelId: string) => void;
+  setModelGroup: (sessionId: string, modelGroup: ModelGroup) => void;
   selectIsAgentProcessing: (sessionId: string) => boolean;
   selectActiveStreams: () => Record<string, StreamingAgentState>;
   enqueueUiAction: (sessionId: string, action: UiAction) => void;
@@ -87,6 +90,7 @@ const createDefaultSessionState = (): SessionState => ({
   model_group: "fast",
   fastModelId: undefined,
   qualityModelId: undefined,
+  bestModelId: undefined,
 });
 
 const emptySessionState = createDefaultSessionState();
@@ -159,6 +163,9 @@ export const useChatStore = create(
           qualityModelId:
             existingSession?.qualityModelId ||
             createDefaultSessionState().qualityModelId,
+          bestModelId:
+            existingSession?.bestModelId ||
+            createDefaultSessionState().bestModelId,
         };
       });
       return abortController;
@@ -342,6 +349,17 @@ export const useChatStore = create(
           state.sessions[sessionId] = session;
         }
         session.qualityModelId = modelId;
+      });
+    },
+
+    setBestModel: (sessionId, modelId) => {
+      set((state) => {
+        let session = state.sessions[sessionId];
+        if (!session) {
+          session = createDefaultSessionState();
+          state.sessions[sessionId] = session;
+        }
+        session.bestModelId = modelId;
       });
     },
 

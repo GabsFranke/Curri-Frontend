@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import type { ModelGroup } from "@/lib/modelLevels";
 import { ThemeVariant } from "@/styles/theme";
 import {
   DEFAULT_THEME_VARIANT,
@@ -31,8 +32,8 @@ interface UiState {
   modalPayload: unknown;
   openModal: (modalId: string, payload?: unknown) => void;
   closeModal: () => void;
-  selectedModelGroup: "fast" | "quality";
-  setSelectedModelGroup: (group: "fast" | "quality") => void;
+  selectedModelGroup: ModelGroup;
+  setSelectedModelGroup: (group: ModelGroup) => void;
   /** Whether the chat panel is open on the current route. */
   isChatDrawerOpen: boolean;
   /** Opens or closes the chat, and remembers that choice for the current route. */

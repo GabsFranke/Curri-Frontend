@@ -29,7 +29,7 @@ jest.mock("@/hooks/useModelConfig", () => ({
     getProviderForModel: () => undefined,
     getDefaultFastModel: () => undefined,
     getDefaultQualityModel: () => undefined,
-    getRecommendedModels: () => [],
+    getBestModels: () => [],
   })),
 }));
 
@@ -48,6 +48,7 @@ const defaultProps = {
   selectedQualityModelId: "gemini-3-pro-preview",
   onFastModelChange: jest.fn(),
   onQualityModelChange: jest.fn(),
+  onBestModelChange: jest.fn(),
 };
 
 const renderWithTheme = (component: React.ReactElement) => {
@@ -113,14 +114,14 @@ describe("ChatInput", () => {
     expect(defaultProps.onSendMessage).not.toHaveBeenCalled();
   });
 
-  it("folds Fast and Quality into the options menu", () => {
+  it("folds Fast and Standard into the options menu", () => {
     renderWithTheme(<ChatInput {...defaultProps} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Chat options: Fast" }));
     const options = screen.getByRole("group", { name: "Chat options" });
     expect(within(options).getByRole("radio", { name: "Fast" })).toHaveAttribute("aria-checked", "true");
     expect(within(options).queryByRole("radiogroup", { name: "Model" })).not.toBeInTheDocument();
-    fireEvent.click(within(options).getByRole("radio", { name: "Quality" }));
+    fireEvent.click(within(options).getByRole("radio", { name: "Standard" }));
     expect(defaultProps.onModelGroupChange).toHaveBeenCalledWith("quality");
 
     fireEvent.keyDown(options, { key: "Escape" });
@@ -135,13 +136,13 @@ describe("ChatInput", () => {
     expect(screen.getByTestId("composer")).toContainElement(screen.getByRole("group", { name: "Chat options" }));
   });
 
-  it("moves the Fast or Quality choice with the arrow keys (one tab stop, on the checked radio)", () => {
+  it("moves the Fast or Standard choice with the arrow keys (one tab stop, on the checked radio)", () => {
     const { rerender } = renderWithTheme(<ChatInput {...defaultProps} />);
     fireEvent.click(screen.getByRole("button", { name: "Chat options: Fast" }));
     // Mounting syncs the group from the saved settings; only the keys count here.
     defaultProps.onModelGroupChange.mockClear();
     const fast = screen.getByRole("radio", { name: "Fast" });
-    const quality = screen.getByRole("radio", { name: "Quality" });
+    const quality = screen.getByRole("radio", { name: "Standard" });
     expect(fast).toHaveAttribute("tabindex", "0");
     expect(quality).toHaveAttribute("tabindex", "-1");
 
@@ -157,6 +158,29 @@ describe("ChatInput", () => {
     expect(defaultProps.onModelGroupChange).toHaveBeenCalledTimes(2);
     expect(defaultProps.onModelGroupChange).toHaveBeenLastCalledWith("fast");
     expect(fast).toHaveFocus();
+  });
+
+  describe("level synced from the settings default", () => {
+    afterEach(() => useUserSettingsStore.setState({ modelGroup: "quality" }));
+
+    it("syncs once on mount when the chat starts on another level", () => {
+      useUserSettingsStore.setState({ modelGroup: "best" });
+      const { rerender } = renderWithTheme(<ChatInput {...defaultProps} selectedModelGroup="fast" />);
+      expect(defaultProps.onModelGroupChange).toHaveBeenCalledTimes(1);
+      expect(defaultProps.onModelGroupChange).toHaveBeenCalledWith("best");
+
+      rerender(<ThemeProvider theme={theme}><ChatInput {...defaultProps} selectedModelGroup="quality" /></ThemeProvider>);
+      expect(defaultProps.onModelGroupChange).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not undo a level picked in a chat that started on the default", () => {
+      useUserSettingsStore.setState({ modelGroup: "quality" });
+      const { rerender } = renderWithTheme(<ChatInput {...defaultProps} selectedModelGroup="quality" />);
+      expect(defaultProps.onModelGroupChange).not.toHaveBeenCalled();
+
+      rerender(<ThemeProvider theme={theme}><ChatInput {...defaultProps} selectedModelGroup="best" /></ThemeProvider>);
+      expect(defaultProps.onModelGroupChange).not.toHaveBeenCalled();
+    });
   });
 
   it("leaves the choice alone on arrow keys while Curri works", () => {

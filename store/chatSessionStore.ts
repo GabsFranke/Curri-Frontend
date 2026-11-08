@@ -109,11 +109,16 @@ export const useChatSessionStore = create<
 
       createSessionWithInitialAction: (payload, file, files) => {
         const newSessionId = uuidv4();
-        const { createNewSession, addMessage, setFastModel, setQualityModel } =
-          useChatStore.getState();
+        const {
+          createNewSession,
+          addMessage,
+          setFastModel,
+          setQualityModel,
+          setBestModel,
+        } = useChatStore.getState();
 
         // Get user settings for model IDs
-        const { fastModelId, qualityModelId } =
+        const { fastModelId, qualityModelId, bestModelId } =
           useUserSettingsStore.getState();
 
         createNewSession(newSessionId, payload.model_group || "fast");
@@ -124,6 +129,9 @@ export const useChatSessionStore = create<
         }
         if (qualityModelId) {
           setQualityModel(newSessionId, qualityModelId);
+        }
+        if (bestModelId) {
+          setBestModel(newSessionId, bestModelId);
         }
 
         if (payload.user_message) {

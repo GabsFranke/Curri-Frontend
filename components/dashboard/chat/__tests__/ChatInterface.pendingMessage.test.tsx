@@ -43,10 +43,12 @@ jest.mock("@/hooks/useChatSessionState", () => ({
     model_group: "fast",
     fastModelId: null,
     qualityModelId: null,
+    bestModelId: null,
     thinkingLevel: mockThinkingLevel,
     setModelGroup: jest.fn(),
     setFastModel: jest.fn(),
     setQualityModel: jest.fn(),
+    setBestModel: jest.fn(),
     setThinkingLevel: mockSetThinkingLevel,
   }),
 }));
