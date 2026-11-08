@@ -69,7 +69,7 @@ interface Group {
 
 /** The groups the Design tab shows first, in this order; any others follow, in the template's order. */
 const GROUP_ORDER = ["typography", "colors", "layout"];
-const GROUP_TITLES: Record<string, string> = { typography: "Typography", colors: "Colors", layout: "Spacing and layout" };
+const GROUP_TITLES: Record<string, string> = { typography: "Typography", colors: "Colors", layout: "Spacing and layout", scene: "3D" };
 /** The sections each group shows first, in this order; any others follow, then the group's own variables as Other. */
 const SECTION_ORDER: Record<string, string[]> = {
   typography: ["font_family", "font_size", "font_weight", "line_height", "line_spacing", "letter_spacing"],
