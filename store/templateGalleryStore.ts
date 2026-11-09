@@ -4,8 +4,8 @@ import { persist } from "zustand/middleware";
 /** The orders of the template list (`GET /templates?sort=`). */
 export type TemplateSort = "newest" | "oldest" | "name_asc" | "name_desc";
 
-/** Groups: a row per group. None: one paged grid of everything. */
-export type TemplateGroupBy = "groups" | "none";
+/** Styles: a row per style. Photo: a row with a photo spot, a row without. None: one paged grid of everything. */
+export type TemplateGroupBy = "styles" | "photo" | "none";
 
 interface TemplateGalleryStoreState {
   sort: TemplateSort;
@@ -26,7 +26,7 @@ export const useTemplateGalleryStore = create<TemplateGalleryStoreState>()(
   persist(
     (set) => ({
       sort: "newest",
-      groupBy: "groups",
+      groupBy: "styles",
       collapsedGroups: [],
       setSort: (sort) => set({ sort }),
       setGroupBy: (groupBy) => set({ groupBy }),
@@ -37,6 +37,15 @@ export const useTemplateGalleryStore = create<TemplateGalleryStoreState>()(
             : [...state.collapsedGroups, key],
         })),
     }),
-    { name: "template-gallery-storage" }
+    {
+      name: "template-gallery-storage",
+      version: 1,
+      // Version 0 grouped by the fixed groups ("groups"); styles are the groups now.
+      migrate: (persisted) => {
+        const state = persisted as Partial<TemplateGalleryStoreState>;
+        const groupBy = state.groupBy === "photo" || state.groupBy === "none" ? state.groupBy : "styles";
+        return { ...state, groupBy } as TemplateGalleryStoreState;
+      },
+    }
   )
 );

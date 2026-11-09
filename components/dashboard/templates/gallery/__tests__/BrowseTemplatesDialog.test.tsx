@@ -13,7 +13,6 @@ const item = (id: string, name: string): TemplateListItem => ({
   description: `${name} description`,
   styleIds: [],
   styles: [],
-  groups: [],
   has_photo_spot: false,
   is_public: true,
   auth0_user_id: "auth0|curri",
@@ -40,7 +39,7 @@ jest.mock("@/hooks/useTemplates", () => ({
     error: undefined,
     mutate: jest.fn(),
   }),
-  useTemplateGroups: () => ({ groups: [], isLoading: false }),
+  useTemplateRows: () => ({ rows: [], totalRows: 0, nextOffset: null, isLoading: false, error: undefined, mutate: jest.fn() }),
   useTemplateStylesInUse: () => ({ styles: [], isLoading: false }),
   revalidateTemplateLists: jest.fn(),
 }));

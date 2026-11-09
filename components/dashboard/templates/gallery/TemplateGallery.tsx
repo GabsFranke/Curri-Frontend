@@ -27,7 +27,7 @@ import AddToChatButton, { useAddToChat } from "@/components/ui/AddToChatButton";
 import EmptyState from "@/components/ui/EmptyState";
 import EntityCard, { ENTITY_THUMBNAIL_AREA_HEIGHT } from "@/components/ui/EntityCard";
 import EntityMenu, { type EntityMenuAction } from "@/components/ui/EntityMenu";
-import { revalidateTemplateLists, useTemplateGroups, useTemplates } from "@/hooks/useTemplates";
+import { revalidateTemplateLists, useTemplateRows, useTemplateStylesInUse, useTemplates } from "@/hooks/useTemplates";
 import { REDUCED_MOTION, fadeRise, usePrefersReducedMotion } from "@/lib/motion";
 import { useTemplateGalleryStore } from "@/store/templateGalleryStore";
 import { useTemplateActions } from "@/hooks/useTemplateActions";
@@ -36,7 +36,7 @@ import type { TemplateListItem } from "@/types/style.types";
 import TemplatePreview, { type PreviewList } from "./TemplatePreview";
 import TemplateSheet from "./TemplateSheet";
 import TemplateGalleryToolbar from "./TemplateGalleryToolbar";
-import ViewSwitch, { useLoadGate } from "./ViewSwitch";
+import ViewSwitch, { scrollParent, useLoadGate } from "./ViewSwitch";
 import { MAX_TAGS, NO_FILTERS, PREVIEW_PAGE_SIZE, filterCount, templateTags, type TemplateFilters } from "./templateGalleryUtils";
 
 /** The narrowest template card: four to a row on a full-width page. Bigger than a CV's, since the page is the point here. */
@@ -59,13 +59,30 @@ const fullRowSx = { gridColumn: "1 / -1", minWidth: 0 } as const;
 /** Enough cards for the widest first row. */
 const ROW_CARDS = 6;
 
+/** Rows one request of the style or photo rows brings. */
+const ROW_BATCH = 6;
+
+/** How far past the visible area the next batch of rows is asked for. */
+const NEXT_BATCH_MARGIN = 800;
+
+/** The names of the groups that are not a style, as a grid's heading shows them. */
+const GROUP_LABELS: Record<string, string> = {
+  yours: "Your templates",
+  everything: "All templates",
+  "with-photo": "With photo",
+  "without-photo": "Without photo",
+};
+
+/** The groups that are not a style: the chips' views, the rows' ends and the photo rows. */
+const FIXED_GROUPS = ["all", "yours", "everything", "with-photo", "without-photo"];
+
 /** How long the search waits for the typing to pause before it asks the server. */
 const SEARCH_DELAY_MS = 300;
 
 /** Cards that stand in while a page loads: the paper, the title and the meta line, in the card's size. */
-export function TemplateSkeletons({ count }: { count: number }) {
-  // A changed view waits for these to go before it replaces the one on screen.
-  useLoadGate(true);
+export function TemplateSkeletons({ count, hold = true }: { count: number; hold?: boolean }) {
+  // A changed view waits for these to go before it replaces the one on screen; a later batch of rows does not hold it.
+  useLoadGate(hold);
   return (
     <>
       {Array.from({ length: count }, (_, i) => (
@@ -355,6 +372,74 @@ function TemplateRow({
   );
 }
 
+/**
+ * One batch of the style or photo rows, fetched together (`GET /templates/rows`):
+ * a `TemplateGroup` per row, then, while more rows are left, a sentinel. When
+ * the sentinel comes within `NEXT_BATCH_MARGIN` of the visible area the next
+ * batch renders after this one and stays. The observer's root is the scrolling
+ * ancestor of the gallery (Browse all's dialog, or the page), since a null root
+ * does not see past a scrolling dialog's edge.
+ */
+function TemplateRowsBatch({
+  by,
+  offset,
+  shape,
+  renderCard,
+  onSeeAll,
+}: {
+  by: "style" | "photo";
+  offset: number;
+  shape: ViewShape;
+  renderCard: RenderCard;
+  onSeeAll: (group: string) => void;
+}) {
+  const { rows, nextOffset, isLoading, error, mutate } = useTemplateRows({ by, offset, rows: ROW_BATCH, cards: ROW_CARDS, ...shape });
+  const [showNext, setShowNext] = useState(false);
+  const sentinel = useRef<HTMLDivElement>(null);
+  const waiting = nextOffset !== null && !showNext;
+
+  useEffect(() => {
+    const element = sentinel.current;
+    if (!waiting || !element || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) setShowNext(true);
+      },
+      { root: scrollParent(element), rootMargin: `${NEXT_BATCH_MARGIN}px 0px` }
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [waiting]);
+
+  if (isLoading) {
+    // One row of cards: the grid crops what wraps.
+    return (
+      <Box aria-hidden sx={{ ...fullRowSx, ...TEMPLATE_GRID_SX, gridTemplateRows: "auto", gridAutoRows: 0, rowGap: 0, overflow: "hidden", mb: 1.5 }}>
+        <TemplateSkeletons count={ROW_CARDS} hold={offset === 0} />
+      </Box>
+    );
+  }
+  if (error && rows.length === 0) return <FailedTemplates onRetry={() => void mutate()} />;
+  return (
+    <>
+      {rows.map((row) => {
+        const list: PreviewList = { group: row.group, ...shape, total: row.total };
+        return (
+          <TemplateGroup key={row.group} groupKey={row.group} label={row.label} count={row.total} onSeeAll={() => onSeeAll(row.group)}>
+            {row.templates.map((template, i) => renderCard(template, i, list))}
+          </TemplateGroup>
+        );
+      })}
+      {nextOffset !== null &&
+        (showNext ? (
+          <TemplateRowsBatch by={by} offset={nextOffset} shape={shape} renderCard={renderCard} onSeeAll={onSeeAll} />
+        ) : (
+          <Box ref={sentinel} aria-hidden sx={{ ...fullRowSx, height: "1px" }} />
+        ))}
+    </>
+  );
+}
+
 /** The part of a list a grid draws: which templates (`group`, `q`, the view's shape) and where in the preview's list they start. */
 interface GridSegment extends ViewShape {
   group?: string;
@@ -464,8 +549,9 @@ export interface TemplateGalleryOptions {
 
 /**
  * The gallery's toolbar and content, for the Templates page and for Browse
- * all: a row per group, or a paged grid for a group chip, See all, a search or
- * Group by None. The View menu's sort, grouping and filters apply to all of
+ * all: a row per style (Group by Styles) or per photo spot (Photo), loaded in
+ * batches as they scroll into view, or a paged grid for a chip, See all, a
+ * search or Group by None. The View menu's sort, grouping and filters apply to all of
  * them, and the preview comes with it and steps through the whole list it was
  * opened from.
  */
@@ -479,7 +565,7 @@ export function useTemplateGallery({
   const { user, isLoading: userLoading } = useUser();
   const userId = user?.sub ?? null;
   const { duplicateTemplate, deleteTemplate } = useTemplateActions();
-  const { groups, isLoading: groupsLoading } = useTemplateGroups();
+  const { styles, isLoading: stylesLoading } = useTemplateStylesInUse();
   const sort = useTemplateGalleryStore((state) => state.sort);
   const groupBy = useTemplateGalleryStore((state) => state.groupBy);
 
@@ -496,8 +582,8 @@ export function useTemplateGallery({
     return () => clearTimeout(timer);
   }, [query]);
 
-  // A group the server does not list (an old link) is All.
-  const knownGroup = filter === "all" || filter === "yours" || filter === "everything" || groupsLoading || groups.some((item) => item.id === filter);
+  // A group is a fixed one or a style; a style that is not in use (an old link) is All.
+  const knownGroup = FIXED_GROUPS.includes(filter) || stylesLoading || styles.some((style) => style.id === filter);
   const group = knownGroup ? filter : "all";
 
   const reported = useRef({ group: filter, q: search });
@@ -540,7 +626,7 @@ export function useTemplateGallery({
   };
 
   // The rows; else one paged grid. Group by None lists Your templates first, then everything, when nothing narrows it.
-  const rows = !search && group === "all" && groupBy === "groups";
+  const rows = !search && group === "all" && groupBy !== "none";
   const segmented = !search && group === "all" && groupBy === "none" && !filtered;
   const gridGroup = segmented ? "everything" : group === "all" ? undefined : group;
   // The rows' two ends are read here too (the same pages as their rows), for the count and the empty state.
@@ -566,7 +652,7 @@ export function useTemplateGallery({
   let count: number | null = null;
   if (rows) {
     const failed = Boolean(everything.error) && everything.templates.length === 0;
-    const waiting = userLoading || groupsLoading || yours.isLoading || everything.isLoading;
+    const waiting = userLoading || yours.isLoading || everything.isLoading;
     if (!waiting && !failed) count = yours.total + everything.total;
     if (waiting) {
       content = <LoadingTemplates />;
@@ -587,16 +673,17 @@ export function useTemplateGallery({
       content = (
         <>
           <TemplateRow group="yours" label="Your templates" shape={shape} renderCard={renderCard} onSeeAll={() => setFilter("yours")} />
-          {groups.map((item) => (
-            <TemplateRow key={item.id} group={item.id} label={item.label} shape={shape} renderCard={renderCard} onSeeAll={() => setFilter(item.id)} />
-          ))}
-          <TemplateRow group="everything" label="All templates" shape={shape} renderCard={renderCard} onSeeAll={() => setFilter("everything")} />
+          <TemplateRowsBatch by={groupBy === "photo" ? "photo" : "style"} offset={0} shape={shape} renderCard={renderCard} onSeeAll={setFilter} />
+          {groupBy === "styles" && (
+            <TemplateRow group="everything" label="All templates" shape={shape} renderCard={renderCard} onSeeAll={() => setFilter("everything")} />
+          )}
         </>
       );
     }
   } else {
     // A group's grid has a heading, with the way back, whatever it holds.
-    const label = group === "all" ? null : group === "yours" ? "Your templates" : group === "everything" ? "All templates" : (groups.find((item) => item.id === group)?.label ?? group);
+    const label = group === "all" ? null : (GROUP_LABELS[group] ?? styles.find((style) => style.id === group)?.name ?? group);
+    const backLabel = groupBy === "styles" ? "All styles" : "All templates";
     const failed = Boolean(first.error) && first.templates.length === 0;
     const waiting = first.isLoading || userLoading || (segmented && yoursFirst.isLoading);
     const yoursTotal = segmented ? yoursFirst.total : 0;
@@ -614,7 +701,7 @@ export function useTemplateGallery({
           : { label: "Show all templates", onClick: () => setFilter("all") };
       content = (
         <>
-          {label !== null && <GridHeading label={label} count={0} backLabel={groupBy === "groups" ? "All groups" : "All templates"} onBack={() => setFilter("all")} />}
+          {label !== null && <GridHeading label={label} count={0} backLabel={backLabel} onBack={() => setFilter("all")} />}
           <Box sx={fullRowSx}>
             <EmptyState
               icon={<TemplatesIcon />}
@@ -634,7 +721,7 @@ export function useTemplateGallery({
       content = (
         <>
           {label !== null && (
-            <GridHeading label={label} count={total} backLabel={groupBy === "groups" ? "All groups" : "All templates"} onBack={() => setFilter("all")} />
+            <GridHeading label={label} count={total} backLabel={backLabel} onBack={() => setFilter("all")} />
           )}
           {segmented && yoursShown > 0 && (
             <TemplatePages segment={{ group: "yours", ...shape, take: yoursShown, offset: 0 }} list={list} renderCard={renderCard} />
@@ -665,8 +752,7 @@ export function useTemplateGallery({
     <TemplateGalleryToolbar
       query={query}
       onQueryChange={setQuery}
-      chip={group === "everything" ? "" : group}
-      groups={groups}
+      chip={group === "all" || group === "yours" ? group : ""}
       onChipChange={setFilter}
       filters={filters}
       onFiltersChange={setFilters}

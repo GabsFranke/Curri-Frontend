@@ -12,18 +12,18 @@ import { NEW_TEMPLATE_PATH } from "@/components/dashboard/shell/shellRoutes";
 import { TEMPLATE_CARD_MIN_WIDTH, useTemplateGallery } from "@/components/dashboard/templates/gallery/TemplateGallery";
 import { pluralTemplates } from "@/components/dashboard/templates/gallery/templateGalleryUtils";
 
-/** The page's group chip and search, in the address: `?group=ats&q=serif`. */
+/** The page's group chip and search, in the address: `?group=modern&q=serif`. */
 const GROUP_PARAM = "group";
 const SEARCH_PARAM = "q";
 
 /**
  * CVTemplatesView Component
  *
- * The Templates page (`CollectionLayout`): a row per group (the user's
- * templates first, then each of Curri's groups, then all of them), or a
- * paged grid for a group chip, See all or a search. The group and the search
- * live in the URL: a new group is a history entry, so the browser's Back and
- * Forward walk through the groups, and Back from a template returns to them;
+ * The Templates page (`CollectionLayout`): a row per style (the user's
+ * templates first, then each style, then all of them), or a paged grid for
+ * a chip, See all or a search. The group (a style's id, `with-photo`, ...)
+ * and the search live in the URL: a new group is a history entry, so the
+ * browser's Back and Forward walk through the groups, and Back from a template returns to them;
  * typing in the search replaces the entry. A card opens the large preview; a
  * ctrl or middle click opens the template workspace.
  */
@@ -36,7 +36,7 @@ const CVTemplatesView: React.FC = () => {
   const q = searchParams.get(SEARCH_PARAM) ?? "";
   // What the gallery wrote to the address and the address has not shown yet. An
   // address that shows something else changed from outside (Back, Forward, the
-  // nav's Templates link on `?group=ats`), and the gallery follows it.
+  // nav's Templates link on `?group=modern`), and the gallery follows it.
   const written = useRef<string[]>([]);
   const shown = useRef(`${group}|${q}`);
 

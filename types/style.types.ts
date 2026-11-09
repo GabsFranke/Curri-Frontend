@@ -122,8 +122,6 @@ export interface TemplateListItem {
   /** The style keys. */
   styleIds: string[];
   styles: { id: string; name: string }[];
-  /** The ids of the groups it is in, `photo` included. */
-  groups: string[];
   has_photo_spot: boolean;
   is_public: boolean;
   auth0_user_id: string | null;

@@ -12,7 +12,7 @@ import Typography from "@mui/material/Typography";
 import FilterPill from "@/components/dashboard/views/jobs-for-you/components/FilterPill";
 import Toolbar from "@/components/ui/Toolbar";
 import ViewMenu, { ToggleChip, ViewSection } from "@/components/ui/ViewMenu";
-import { useTemplateStylesInUse, type TemplateGroup } from "@/hooks/useTemplates";
+import { useTemplateStylesInUse } from "@/hooks/useTemplates";
 import { usePrefersReducedMotion } from "@/lib/motion";
 import { useTemplateGalleryStore, type TemplateGroupBy, type TemplateSort } from "@/store/templateGalleryStore";
 import { NO_FILTERS, filterCount, type TemplateFilters } from "./templateGalleryUtils";
@@ -39,7 +39,8 @@ const SORT_FIELDS: readonly { field: SortField; label: string; orders: readonly 
 ];
 
 const GROUP_BY_OPTIONS: readonly { value: TemplateGroupBy; label: string }[] = [
-  { value: "groups", label: "Groups" },
+  { value: "styles", label: "Styles" },
+  { value: "photo", label: "Photo" },
   { value: "none", label: "None" },
 ];
 
@@ -48,16 +49,15 @@ const fieldOf = (sort: TemplateSort) => SORT_FIELDS.find((item) => item.orders.s
 interface TemplateGalleryToolbarProps {
   query: string;
   onQueryChange: (value: string) => void;
-  /** The pressed chip: All, Yours or a group's id; nothing for a view that is none of them (All templates). */
+  /** The pressed chip: All or Yours; nothing for a view that is neither (All templates, a style, a photo group). */
   chip: string;
-  groups: TemplateGroup[];
   onChipChange: (value: string) => void;
   filters: TemplateFilters;
   onFiltersChange: (filters: TemplateFilters) => void;
 }
 
 /**
- * The gallery's toolbar, the CVs page's: search and group chips, then one View
+ * The gallery's toolbar, the CVs page's: search and the All and Yours chips, then one View
  * menu (sort, its order, group by, Has a photo spot, Styles) with a count badge
  * and Clear filters while any filter is on. Active filters show below as pills
  * that remove them one by one.
@@ -66,7 +66,6 @@ export default function TemplateGalleryToolbar({
   query,
   onQueryChange,
   chip,
-  groups,
   onChipChange,
   filters,
   onFiltersChange,
@@ -102,7 +101,6 @@ export default function TemplateGalleryToolbar({
           options: [
             { value: "all", label: "All" },
             { value: "yours", label: "Yours" },
-            ...groups.map((item) => ({ value: item.id, label: item.label })),
           ],
           value: chip,
           onChange: onChipChange,

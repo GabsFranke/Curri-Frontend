@@ -16,7 +16,6 @@ const item = (id: string, name: string, extra: Partial<TemplateListItem> = {}): 
   description: `${name} description`,
   styleIds: ["classic"],
   styles: [{ id: "classic", name: "Classic" }],
-  groups: [],
   has_photo_spot: false,
   is_public: true,
   auth0_user_id: "auth0|curri",
@@ -29,14 +28,20 @@ const item = (id: string, name: string, extra: Partial<TemplateListItem> = {}): 
   ...extra,
 });
 const MINE = item("tpl-mine", "Classic (mine)", { is_public: false, auth0_user_id: USER_ID, description: undefined });
-const ATS = item("tpl-ats", "ATS Modern", { groups: ["ats"], styles: [{ id: "ats", name: "ATS" }], has_photo_spot: true });
+const ATS = item("tpl-ats", "ATS Modern", { styles: [{ id: "modern", name: "Modern" }], has_photo_spot: true });
 const CLASSIC = item("tpl-classic", "Classic");
 
 type Page = { templates: TemplateListItem[]; total: number };
+type Batch = { rows: { group: string; label: string; total: number; templates: TemplateListItem[] }[]; nextOffset: number | null };
 /** What `useTemplates` returns, by the list it is asked for: `group|q|page`. */
 let mockLists: Record<string, Page>;
+/** What `useTemplateRows` returns, by the batch it is asked for: `by|offset`, with the same suffixes. */
+let mockBatches: Record<string, Batch>;
+/** Batches that are still loading, by the same keys. */
+const mockLoadingBatches = new Set<string>();
 let mockListsError = false;
 let mockListsLoading = false;
+const mockRowCalls: { by: string; offset: number; rows: number; cards: number; sort?: string; photo?: boolean; styleIds?: string[] }[] = [];
 const mockCalls: { group?: string; q?: string; page?: number; limit?: number; sort?: string; photo?: boolean; styleIds?: string[] }[] = [];
 let mockSearch = "";
 const mockPush = jest.fn();
@@ -71,13 +76,26 @@ jest.mock("@/hooks/useTemplates", () => ({
       mutate: mockMutate,
     };
   },
-  useTemplateGroups: () => ({
-    groups: [
-      { id: "ats", label: "ATS-friendly" },
-      { id: "photo", label: "With photo" },
-    ],
-    isLoading: false,
-  }),
+  useTemplateRows: (
+    options: { by: string; offset: number; rows: number; cards: number; sort?: string; photo?: boolean; styleIds?: string[] },
+    enabled = true
+  ) => {
+    if (!enabled) return { rows: [], totalRows: 0, nextOffset: null, isLoading: false, error: undefined, mutate: mockMutate };
+    mockRowCalls.push(options);
+    const suffix = `${options.photo ? "|photo" : ""}${options.styleIds ? `|styles:${options.styleIds.join(",")}` : ""}${
+      options.sort && options.sort !== "newest" ? `|${options.sort}` : ""
+    }`;
+    const key = `${options.by}|${options.offset}${suffix}`;
+    const batch = mockBatches[key] ?? { rows: [], nextOffset: null };
+    return {
+      rows: mockListsError ? [] : batch.rows,
+      totalRows: batch.rows.length,
+      nextOffset: batch.nextOffset,
+      isLoading: mockListsLoading || mockLoadingBatches.has(key),
+      error: mockListsError ? new Error("down") : undefined,
+      mutate: mockMutate,
+    };
+  },
   useTemplateStylesInUse: () => ({
     styles: [
       { id: "modern", name: "Modern", count: 9 },
@@ -104,19 +122,22 @@ const card = (name: string) => screen.getByRole("article", { name });
 beforeEach(() => {
   jest.clearAllMocks();
   mockCalls.length = 0;
+  mockRowCalls.length = 0;
+  mockLoadingBatches.clear();
   mockListsError = false;
   mockListsLoading = false;
   mockSearch = "";
-  useTemplateGalleryStore.setState({ sort: "newest", groupBy: "groups", collapsedGroups: [] });
+  useTemplateGalleryStore.setState({ sort: "newest", groupBy: "styles", collapsedGroups: [] });
   localStorage.clear();
   mockLists = {
     "yours||1": { templates: [MINE], total: 1 },
     "everything||1": { templates: [CLASSIC, ATS], total: 7 },
-    "ats||1": { templates: [ATS], total: 1 },
-    "photo||1": { templates: [], total: 0 },
+    "modern||1": { templates: [ATS], total: 5 },
+    "with-photo||1": { templates: [], total: 0 },
     "|serif|1": { templates: [CLASSIC], total: 1 },
     "|nothing|1": { templates: [], total: 0 },
   };
+  mockBatches = { "style|0": { rows: [{ group: "modern", label: "Modern", total: 5, templates: [ATS] }], nextOffset: null } };
   (useUser as jest.Mock).mockReturnValue({ user: { sub: USER_ID }, isLoading: false });
   mockDuplicate.mockResolvedValue(MINE);
   mockDelete.mockResolvedValue(undefined);
@@ -124,15 +145,15 @@ beforeEach(() => {
 });
 
 describe("CVTemplatesView", () => {
-  it("goes back to the rows when the address loses its group (the nav's Templates link on ?group=ats)", () => {
-    mockSearch = "group=ats";
+  it("goes back to the rows when the address loses its group (the nav's Templates link on ?group=modern)", () => {
+    mockSearch = "group=modern";
     const view = () => (
       <ThemeProvider theme={createAppTheme()}>
         <CVTemplatesView />
       </ThemeProvider>
     );
     const { rerender } = render(view());
-    expect(screen.getByRole("button", { name: "ATS-friendly" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("heading", { name: /^Modern/ })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "All templates" })).not.toBeInTheDocument();
 
     mockSearch = "";
@@ -148,15 +169,15 @@ describe("CVTemplatesView", () => {
     expect(screen.getByRole("link", { name: "New template" })).toHaveAttribute("href", "/dashboard/cv-templates/new");
   });
 
-  it("shows a row per group, leaving out the groups with nothing in them, and counts the user's and Curri's templates", () => {
+  it("shows a row per style, leaving out the rows with nothing in them, and counts the user's and Curri's templates", () => {
     renderGallery();
 
     expect(screen.getByRole("heading", { name: "Templates" })).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("8 templates");
-    for (const label of ["Your templates", "ATS-friendly", "All templates"]) {
+    for (const label of ["Your templates", "Modern", "All templates"]) {
       expect(screen.getByRole("region", { name: label })).toBeInTheDocument();
     }
-    expect(screen.queryByRole("region", { name: "With photo" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Classic" })).not.toBeInTheDocument();
     expect(
       within(screen.getByRole("region", { name: "Your templates" })).getByRole("article", { name: "Classic (mine)" })
     ).toBeInTheDocument();
@@ -166,9 +187,9 @@ describe("CVTemplatesView", () => {
   it("tags a card Photo first, then its styles, and has no owner chip", () => {
     renderGallery();
 
-    const chips = within(within(screen.getByRole("region", { name: "ATS-friendly" })).getByRole("article", { name: "ATS Modern" }));
+    const chips = within(within(screen.getByRole("region", { name: "Modern" })).getByRole("article", { name: "ATS Modern" }));
     expect(chips.getByText("Photo")).toBeInTheDocument();
-    expect(chips.getByText("ATS")).toBeInTheDocument();
+    expect(chips.getByText("Modern")).toBeInTheDocument();
     expect(screen.queryByText("Curri")).not.toBeInTheDocument();
   });
 
@@ -191,11 +212,11 @@ describe("CVTemplatesView", () => {
       Object.defineProperty(style, "gridTemplateColumns", { value: "270px", configurable: true });
       return style;
     });
-    mockLists["ats||1"] = { templates: [ATS, CLASSIC], total: 2 };
+    mockBatches["style|0"].rows[0] = { group: "modern", label: "Modern", total: 2, templates: [ATS, CLASSIC] };
     renderGallery();
     spy.mockRestore();
 
-    const row = screen.getByRole("region", { name: "ATS-friendly" });
+    const row = screen.getByRole("region", { name: "Modern" });
     expect(within(row).getAllByRole("article")).toHaveLength(1);
     expect(within(row).getByRole("button", { name: "See all 2" })).toBeInTheDocument();
   });
@@ -208,18 +229,20 @@ describe("CVTemplatesView", () => {
     expect(screen.queryByRole("article")).not.toBeInTheDocument();
   });
 
-  it("opens a group as a grid from See all and from its chip, and writes the group to the address", () => {
+  it("opens a group as a grid from See all, and writes the group to the address", () => {
     renderGallery();
 
     fireEvent.click(within(screen.getByRole("region", { name: "All templates" })).getByRole("button", { name: "See all 7" }));
     expect(mockCalls.at(-1)).toEqual(expect.objectContaining({ group: "everything", limit: 24, sort: "newest" }));
     expect(mockPush).toHaveBeenLastCalledWith("/dashboard/cv-templates?group=everything", { scroll: false });
 
-    fireEvent.click(screen.getByRole("button", { name: "ATS-friendly" }));
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    fireEvent.click(within(screen.getByRole("region", { name: "Modern" })).getByRole("button", { name: "See all 5" }));
+    expect(mockCalls.at(-1)).toEqual(expect.objectContaining({ group: "modern", limit: 24, sort: "newest" }));
     expect(screen.getByRole("article", { name: "ATS Modern" })).toBeInTheDocument();
     expect(screen.queryByRole("region")).not.toBeInTheDocument();
     // A new group is a history entry, so the browser Back and Forward walk through the groups.
-    expect(mockPush).toHaveBeenLastCalledWith("/dashboard/cv-templates?group=ats", { scroll: false });
+    expect(mockPush).toHaveBeenLastCalledWith("/dashboard/cv-templates?group=modern", { scroll: false });
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
@@ -328,13 +351,14 @@ describe("CVTemplatesView", () => {
       expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "false");
       expect(screen.getByRole("heading", { name: /All templates/ })).toHaveTextContent("7");
 
-      fireEvent.click(screen.getByRole("button", { name: "All groups" }));
+      fireEvent.click(screen.getByRole("button", { name: "All styles" }));
       expect(mockPush).toHaveBeenLastCalledWith("/dashboard/cv-templates", { scroll: false });
-      expect(screen.getByRole("region", { name: "ATS-friendly" })).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "All groups" })).not.toBeInTheDocument();
+      expect(screen.getByRole("region", { name: "Modern" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "All styles" })).not.toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole("button", { name: "ATS-friendly" }));
-      expect(screen.getByRole("heading", { name: /ATS-friendly/ })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Yours" }));
+      expect(screen.getByRole("heading", { name: /Your templates/ })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Yours" })).toHaveAttribute("aria-pressed", "true");
       // The All chip always returns to the rows
       fireEvent.click(screen.getByRole("button", { name: "All" }));
       expect(screen.getByRole("region", { name: "Your templates" })).toBeInTheDocument();
@@ -342,11 +366,11 @@ describe("CVTemplatesView", () => {
 
     it("follows the address on the browser Back and Forward, without writing it back", () => {
       const { rerender } = render(page());
-      fireEvent.click(screen.getByRole("button", { name: "ATS-friendly" }));
+      fireEvent.click(within(screen.getByRole("region", { name: "Modern" })).getByRole("button", { name: "See all 5" }));
       // the address follows the gallery
-      mockSearch = "group=ats";
+      mockSearch = "group=modern";
       rerender(page());
-      expect(screen.getByRole("heading", { name: /ATS-friendly/ })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: /^Modern/ })).toBeInTheDocument();
 
       // Back: the address loses the group
       mockSearch = "";
@@ -354,20 +378,19 @@ describe("CVTemplatesView", () => {
       expect(screen.getByRole("region", { name: "All templates" })).toBeInTheDocument();
 
       // Forward: the group is back
-      mockSearch = "group=ats";
+      mockSearch = "group=modern";
       rerender(page());
-      expect(screen.getByRole("heading", { name: /ATS-friendly/ })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "ATS-friendly" })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("heading", { name: /^Modern/ })).toBeInTheDocument();
       // one write, for the chip: Back and Forward add nothing to the history
       expect(mockPush).toHaveBeenCalledTimes(1);
     });
 
     it("closes the preview when the address changes from outside", async () => {
       const { rerender } = render(page());
-      fireEvent.click(within(screen.getByRole("region", { name: "ATS-friendly" })).getByRole("link", { name: "ATS Modern" }));
+      fireEvent.click(within(screen.getByRole("region", { name: "Modern" })).getByRole("link", { name: "ATS Modern" }));
       expect(screen.getByRole("heading", { name: "ATS Modern" })).toBeInTheDocument();
 
-      mockSearch = "group=photo";
+      mockSearch = "group=with-photo";
       rerender(page());
       await waitFor(() => expect(screen.queryByRole("heading", { name: "ATS Modern" })).not.toBeInTheDocument());
     });
@@ -377,14 +400,14 @@ describe("CVTemplatesView", () => {
       expect(screen.getByRole("status")).toHaveTextContent("8 templates");
 
       mockListsLoading = true;
-      mockSearch = "group=photo";
+      mockSearch = "group=with-photo";
       rerender(page());
       expect(screen.getAllByRole("status")[0]).toHaveTextContent("8 templates");
     });
 
     it("sorts the rows, the grids and the preview list, and keeps the choice", () => {
       mockLists["everything||1|name_desc"] = { templates: [ATS, CLASSIC], total: 7 };
-      mockLists["ats||1|name_desc"] = { templates: [ATS], total: 1 };
+      mockBatches["style|0|name_desc"] = { rows: [{ group: "modern", label: "Modern", total: 5, templates: [ATS] }], nextOffset: null };
       renderGallery();
 
       openView();
@@ -406,7 +429,7 @@ describe("CVTemplatesView", () => {
     });
 
     it("narrows rows and grids by the photo switch and a style, counts the filters and clears them", () => {
-      mockLists["ats||1|photo"] = { templates: [ATS], total: 1 };
+      mockBatches["style|0|photo"] = { rows: [{ group: "modern", label: "Modern", total: 5, templates: [ATS] }], nextOffset: null };
       mockLists["everything||1|photo"] = { templates: [ATS], total: 1 };
       renderGallery();
 
@@ -416,7 +439,8 @@ describe("CVTemplatesView", () => {
       fireEvent.keyDown(screen.getByRole("dialog", { name: "View" }), { key: "Escape" });
       // a row with no match is left out
       expect(screen.queryByRole("region", { name: "Your templates" })).not.toBeInTheDocument();
-      expect(screen.getByRole("region", { name: "ATS-friendly" })).toBeInTheDocument();
+      expect(screen.getByRole("region", { name: "Modern" })).toBeInTheDocument();
+      expect(mockRowCalls.at(-1)).toEqual(expect.objectContaining({ by: "style", photo: true }));
       expect(within(screen.getByRole("list", { name: "Active filters" })).getByText("Has a photo spot")).toBeInTheDocument();
 
       // a style on top, with its count in the menu: nothing matches both
@@ -433,7 +457,7 @@ describe("CVTemplatesView", () => {
     });
 
     it("offers Clear filters from the empty state of a grid", () => {
-      mockSearch = "group=ats";
+      mockSearch = "group=modern";
       renderGallery();
 
       openView();
@@ -446,16 +470,16 @@ describe("CVTemplatesView", () => {
     });
 
     it("keeps the filters when the address changes from outside", () => {
-      mockLists["ats||1|photo"] = { templates: [ATS], total: 1 };
+      mockLists["modern||1|photo"] = { templates: [ATS], total: 1 };
       const { rerender } = render(page());
       openView();
       fireEvent.click(view().getByRole("switch", { name: "Has a photo spot" }));
       fireEvent.keyDown(screen.getByRole("dialog", { name: "View" }), { key: "Escape" });
-      mockSearch = "group=ats";
+      mockSearch = "group=modern";
       rerender(page());
 
       expect(screen.getByRole("button", { name: "View, 1 filter on" })).toBeInTheDocument();
-      expect(mockCalls.at(-1)).toEqual(expect.objectContaining({ group: "ats", photo: true }));
+      expect(mockCalls.at(-1)).toEqual(expect.objectContaining({ group: "modern", photo: true }));
     });
 
     it("groups by None as one grid, Your templates first, and the preview walks both", () => {
@@ -469,7 +493,7 @@ describe("CVTemplatesView", () => {
         "ATS Modern",
       ]);
       // no way back needed: this is the base view
-      expect(screen.queryByRole("button", { name: "All groups" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^All styles$/ })).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
       expect(screen.getByRole("status")).toHaveTextContent("8 templates");
 
@@ -493,14 +517,14 @@ describe("CVTemplatesView", () => {
 
     it("keeps a collapsed group collapsed after a reload", () => {
       const { unmount } = renderGallery();
-      const region = () => screen.getByRole("region", { name: "ATS-friendly" });
-      fireEvent.click(within(region()).getByRole("button", { name: /ATS-friendly/ }));
-      expect(within(region()).getByRole("button", { name: /ATS-friendly/ })).toHaveAttribute("aria-expanded", "false");
-      expect(useTemplateGalleryStore.getState().collapsedGroups).toEqual(["ats"]);
+      const region = () => screen.getByRole("region", { name: "Modern" });
+      fireEvent.click(within(region()).getByRole("button", { name: /^Modern/ }));
+      expect(within(region()).getByRole("button", { name: /^Modern/ })).toHaveAttribute("aria-expanded", "false");
+      expect(useTemplateGalleryStore.getState().collapsedGroups).toEqual(["modern"]);
       unmount();
 
       renderGallery();
-      expect(within(region()).getByRole("button", { name: /ATS-friendly/ })).toHaveAttribute("aria-expanded", "false");
+      expect(within(region()).getByRole("button", { name: /^Modern/ })).toHaveAttribute("aria-expanded", "false");
       expect(within(screen.getByRole("region", { name: "All templates" })).getByRole("button", { name: /All templates/ })).toHaveAttribute(
         "aria-expanded",
         "true"
@@ -514,5 +538,175 @@ describe("CVTemplatesView", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(mockRevalidate).toHaveBeenCalled();
+  });
+});
+
+describe("CVTemplatesView style and photo rows", () => {
+  const regionNames = () => screen.getAllByRole("region").map((region) => region.getAttribute("aria-label"));
+  const row = (group: string, label: string, total: number, templates: TemplateListItem[]) => ({ group, label, total, templates });
+
+  class MockObserver {
+    static instances: MockObserver[] = [];
+    observe = jest.fn();
+    disconnect = jest.fn();
+    constructor(
+      private callback: IntersectionObserverCallback,
+      public options?: IntersectionObserverInit
+    ) {
+      MockObserver.instances.push(this);
+    }
+    /** The sentinel comes within the margin. */
+    intersect() {
+      act(() => this.callback([{ isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver));
+    }
+  }
+  const liveObservers = () => MockObserver.instances.filter((observer) => observer.observe.mock.calls.length > 0 && observer.disconnect.mock.calls.length === 0);
+
+  beforeEach(() => {
+    MockObserver.instances = [];
+    (window as unknown as { IntersectionObserver: unknown }).IntersectionObserver = MockObserver;
+  });
+  afterEach(() => {
+    delete (window as unknown as { IntersectionObserver?: unknown }).IntersectionObserver;
+  });
+
+  it("shows the style rows between Your templates and All templates, with their counts, and a template in two rows in both", () => {
+    mockBatches["style|0"] = {
+      rows: [row("modern", "Modern", 5, [ATS, CLASSIC]), row("classic", "Classic", 4, [CLASSIC])],
+      nextOffset: null,
+    };
+    renderGallery();
+
+    expect(regionNames()).toEqual(["Your templates", "Modern", "Classic", "All templates"]);
+    expect(within(screen.getByRole("region", { name: "Modern" })).getByRole("heading", { level: 2, name: /^Modern/ })).toHaveTextContent("5");
+    expect(within(screen.getByRole("region", { name: "Classic" })).getByRole("heading", { level: 2, name: /^Classic/ })).toHaveTextContent("4");
+    expect(within(screen.getByRole("region", { name: "Modern" })).getAllByRole("article").map((article) => article.getAttribute("aria-label"))).toEqual([
+      "ATS Modern",
+      "Classic",
+    ]);
+    expect(within(screen.getByRole("region", { name: "Classic" })).getByRole("article", { name: "Classic" })).toBeInTheDocument();
+    expect(mockRowCalls[0]).toEqual(expect.objectContaining({ by: "style", offset: 0, rows: 6, cards: 6, sort: "newest" }));
+  });
+
+  it("opens the grid of a style from See all, with its name, All styles and the way back to the rows", () => {
+    mockBatches["style|0"] = { rows: [row("modern", "Modern", 5, [ATS])], nextOffset: null };
+    renderGallery();
+
+    fireEvent.click(within(screen.getByRole("region", { name: "Modern" })).getByRole("button", { name: "See all 5" }));
+    expect(mockPush).toHaveBeenLastCalledWith("/dashboard/cv-templates?group=modern", { scroll: false });
+    expect(mockCalls.at(-1)).toEqual(expect.objectContaining({ group: "modern", limit: 24 }));
+    expect(screen.getByRole("heading", { name: /^Modern/ })).toHaveTextContent("5");
+    expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Yours" })).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(screen.getByRole("button", { name: "All styles" }));
+    expect(mockPush).toHaveBeenLastCalledWith("/dashboard/cv-templates", { scroll: false });
+    expect(regionNames()).toEqual(["Your templates", "Modern", "All templates"]);
+  });
+
+  it("previews a style row's cards as the list of that style", () => {
+    mockBatches["style|0"] = { rows: [row("modern", "Modern", 5, [ATS])], nextOffset: null };
+    renderGallery();
+
+    fireEvent.click(within(screen.getByRole("region", { name: "Modern" })).getByRole("link", { name: "ATS Modern" }));
+    expect(mockCalls.at(-1)).toEqual(expect.objectContaining({ group: "modern", page: 1, limit: 24 }));
+    expect(within(screen.getByRole("dialog", { name: /ATS Modern/ })).getByText("1 of 5")).toBeInTheDocument();
+  });
+
+  it("opens a style from the address, and an unknown group as All", () => {
+    mockSearch = "group=modern";
+    const { unmount } = renderGallery();
+    expect(screen.getByRole("heading", { name: /^Modern/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "All styles" })).toBeInTheDocument();
+    expect(mockCalls.at(-1)).toEqual(expect.objectContaining({ group: "modern" }));
+    unmount();
+
+    mockSearch = "group=ats";
+    renderGallery();
+    expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+    expect(regionNames()).toContain("Your templates");
+  });
+
+  it("shows the Photo view's two rows, without an All templates row", () => {
+    useTemplateGalleryStore.setState({ groupBy: "photo" });
+    mockBatches["photo|0"] = {
+      rows: [row("with-photo", "With photo", 4, [ATS]), row("without-photo", "Without photo", 9, [CLASSIC])],
+      nextOffset: null,
+    };
+    renderGallery();
+
+    expect(regionNames()).toEqual(["Your templates", "With photo", "Without photo"]);
+    expect(mockRowCalls.every((call) => call.by === "photo")).toBe(true);
+    expect(screen.getByRole("status")).toHaveTextContent("8 templates");
+
+    fireEvent.click(within(screen.getByRole("region", { name: "Without photo" })).getByRole("button", { name: "See all 9" }));
+    expect(mockCalls.at(-1)).toEqual(expect.objectContaining({ group: "without-photo" }));
+    expect(screen.getByRole("heading", { name: /^Without photo/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "All templates" }));
+    expect(regionNames()).toEqual(["Your templates", "With photo", "Without photo"]);
+  });
+
+  it("asks for no rows when grouped by None", () => {
+    useTemplateGalleryStore.setState({ groupBy: "none" });
+    renderGallery();
+
+    expect(mockRowCalls).toEqual([]);
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+  });
+
+  it("asks for the next batch only once the sentinel intersects, and keeps it", () => {
+    mockBatches["style|0"] = { rows: [row("modern", "Modern", 5, [ATS])], nextOffset: 6 };
+    mockBatches["style|6"] = { rows: [row("bold", "Bold", 2, [CLASSIC])], nextOffset: null };
+    renderGallery();
+
+    expect(mockRowCalls.some((call) => call.offset === 6)).toBe(false);
+    expect(regionNames()).toEqual(["Your templates", "Modern", "All templates"]);
+    const [observer] = liveObservers();
+    expect(observer.options).toEqual(expect.objectContaining({ rootMargin: "800px 0px" }));
+
+    observer.intersect();
+    expect(mockRowCalls.at(-1)).toEqual(expect.objectContaining({ by: "style", offset: 6, rows: 6, cards: 6 }));
+    // the batch comes before All templates, which stays last
+    expect(regionNames()).toEqual(["Your templates", "Modern", "Bold", "All templates"]);
+    expect(liveObservers()).toHaveLength(0);
+  });
+
+  it("watches the scrolling ancestor of the gallery, not the viewport", () => {
+    mockBatches["style|0"] = { rows: [row("modern", "Modern", 5, [ATS])], nextOffset: 6 };
+    const scrollHeight = jest.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(2000);
+    const clientHeight = jest.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(500);
+    try {
+      render(
+        <ThemeProvider theme={createAppTheme()}>
+          <div data-testid="scroller" style={{ overflowY: "auto" }}>
+            <CVTemplatesView />
+          </div>
+        </ThemeProvider>
+      );
+      expect(liveObservers()[0].options?.root).toBe(screen.getByTestId("scroller"));
+    } finally {
+      scrollHeight.mockRestore();
+      clientHeight.mockRestore();
+    }
+  });
+
+  it("shows skeletons while the first batch loads", () => {
+    mockBatches["style|0"] = { rows: [row("modern", "Modern", 5, [ATS])], nextOffset: null };
+    mockLoadingBatches.add("style|0");
+    const { container } = renderGallery();
+
+    expect(screen.queryByRole("region", { name: "Modern" })).not.toBeInTheDocument();
+    expect(container.querySelectorAll(".MuiSkeleton-root").length).toBeGreaterThan(0);
+  });
+
+  it("keeps the rows on screen while a later batch loads", () => {
+    mockBatches["style|0"] = { rows: [row("modern", "Modern", 5, [ATS])], nextOffset: 6 };
+    mockLoadingBatches.add("style|6");
+    const { container } = renderGallery();
+    liveObservers()[0].intersect();
+
+    expect(screen.getByRole("region", { name: "Modern" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "All templates" })).toBeVisible();
+    expect(container.querySelectorAll(".MuiSkeleton-root").length).toBeGreaterThan(0);
   });
 });
