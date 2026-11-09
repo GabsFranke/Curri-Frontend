@@ -6,6 +6,7 @@
 import { TutorialError } from '@/types/tutorial.types';
 import { createTutorialError } from './errorLogger';
 import type { InvokeAgentPayload } from '@/lib/api/agent';
+import type { ModelGroup } from '@/lib/modelLevels';
 import { getImportMessage } from './profileDetection';
 
 /**
@@ -14,7 +15,7 @@ import { getImportMessage } from './profileDetection';
 export async function handleFileUpload(
   file: File,
   createSessionWithInitialAction: (payload: Omit<InvokeAgentPayload, 'session_id'>, file?: File) => { sessionId: string },
-  modelGroup: 'fast' | 'quality',
+  modelGroup: ModelGroup,
   activeModel: { provider: string | undefined },
   hasExistingData: boolean,
   userId?: string
@@ -68,7 +69,7 @@ export function validateFile(file: File, userId?: string): FileValidationResult 
 export async function uploadProfileFile(
   file: File,
   createSessionWithInitialAction: (payload: Omit<InvokeAgentPayload, 'session_id'>, file?: File) => { sessionId: string },
-  modelGroup: 'fast' | 'quality',
+  modelGroup: ModelGroup,
   activeModel: { provider: string | undefined },
   hasExistingData: boolean,
   userId?: string

@@ -19,6 +19,24 @@ export const MODEL_PRICES = {
 
 export type PricedModel = keyof typeof MODEL_PRICES;
 
+/**
+ * A CV's estimated price by model id, for the model setting only (the public
+ * pages read MODEL_PRICES). Sonnet ($0.50) and GLM-5 ($0.35) are the measured
+ * estimates above. The others are worked out from Bedrock token prices, rounded
+ * up to the next 5 cents, assuming the same tokens per CV. Opus: every Opus 5.5
+ * rate (input, output, cache read, cache write) is twice Sonnet 5.5's, so
+ * 2 x $0.50. Haiku: Haiku 5.5's rates are 1/20 of Sonnet's, and cache reads
+ * 1/10, so at most $0.05. GLM-4.7 Flash: input is 0.12x GLM-5's and a GLM CV is
+ * almost all input, so about $0.04. A model with no entry shows no price.
+ */
+export const MODEL_CV_PRICES: Record<string, number> = {
+  "us.anthropic.claude-haiku-5-5": 0.05,
+  "us.anthropic.claude-sonnet-5-5": 0.5,
+  "us.anthropic.claude-opus-5-5": 1.0,
+  "zai.glm-4.7-flash": 0.05,
+  "zai.glm-5": 0.35,
+};
+
 /** How much less a CV costs with GLM than with Claude Sonnet, in whole percent. */
 export const GLM_SAVING_PERCENT = Math.round((1 - MODEL_PRICES.glm.cv / MODEL_PRICES.claude.cv) * 100);
 

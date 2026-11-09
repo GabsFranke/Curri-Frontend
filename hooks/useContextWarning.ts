@@ -36,7 +36,8 @@ export const useContextWarning = () => {
   const { modelId: activeModelId } = useActiveModel(
     session?.model_group || "fast",
     session?.fastModelId,
-    session?.qualityModelId
+    session?.qualityModelId,
+    session?.bestModelId
   );
 
   const model = activeModelId ? getModelById(activeModelId) : undefined;

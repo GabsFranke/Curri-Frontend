@@ -26,8 +26,8 @@ const ProfilePdfImportButton: React.FC = () => {
         session.streamState === "streaming"
     )
   );
-  const { modelGroup, fastModelId, qualityModelId } = useUserSettingsStore();
-  const activeModel = useActiveModel(modelGroup, fastModelId, qualityModelId);
+  const { modelGroup, fastModelId, qualityModelId, bestModelId } = useUserSettingsStore();
+  const activeModel = useActiveModel(modelGroup, fastModelId, qualityModelId, bestModelId);
 
   // Check for existing profile data (will fetch if not cached)
   const { hasData: hasExistingProfile, isLoading: profileCheckLoading } = useHasExistingProfileData();

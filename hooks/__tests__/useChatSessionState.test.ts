@@ -12,6 +12,24 @@ beforeEach(() => {
   useChatStore.getState().setFastModel("s1", "model-f");
 });
 
+describe("useChatSessionState best model", () => {
+  it("exposes the session's Best model and follows it when the group is best", () => {
+    useChatStore.getState().setBestModel("s1", "model-b");
+    const { result } = renderHook(() => useChatSessionState("s1"));
+    expect(result.current.bestModelId).toBe("model-b");
+
+    act(() => result.current.setModelGroup("best"));
+    act(() => result.current.setThinkingLevel("xhigh"));
+    expect(useUserSettingsStore.getState().thinkingLevels).toEqual({ "model-b": "xhigh" });
+  });
+
+  it("sets the Best model of the session", () => {
+    const { result } = renderHook(() => useChatSessionState("s1"));
+    act(() => result.current.setBestModel("model-b2"));
+    expect(result.current.bestModelId).toBe("model-b2");
+  });
+});
+
 describe("useChatSessionState thinking level", () => {
   it("is undefined (the model's default) until one is chosen", () => {
     const { result } = renderHook(() => useChatSessionState("s1"));

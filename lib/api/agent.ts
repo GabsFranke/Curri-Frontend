@@ -1,4 +1,5 @@
 import { ApiError, axiosInstance } from "./client";
+import type { ModelGroup } from "@/lib/modelLevels";
 import type { ThinkingLevel } from "@/types/modelConfig";
 
 export type UiActionType =
@@ -91,7 +92,7 @@ export interface InvokeAgentContextItem extends Record<string, unknown> {
 export interface InvokeAgentPayload {
   session_id?: string;
   user_message?: string;
-  model_group?: "fast" | "quality";
+  model_group?: ModelGroup;
   provider?: string;
   /** How hard the model thinks; absent means the model's default. */
   thinking_level?: ThinkingLevel;

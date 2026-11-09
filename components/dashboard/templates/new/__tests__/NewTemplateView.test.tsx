@@ -53,7 +53,7 @@ jest.mock("@/store/chatSessionStore", () => ({
     selector({ createSessionWithInitialAction: mockCreateSession }),
 }));
 jest.mock("@/store/userSettingsStore", () => ({
-  useUserSettingsStore: () => ({ modelGroup: "quality", fastModelId: "model-f", qualityModelId: "model-q" }),
+  useUserSettingsStore: () => ({ modelGroup: "quality", fastModelId: "model-f", qualityModelId: "model-q", bestModelId: "model-b" }),
 }));
 
 beforeAll(() => {

@@ -1,6 +1,7 @@
 import { renderHook } from "@testing-library/react";
 import useSWR from "swr";
-import { isTemplateListKey, useTemplateStylesInUse, useTemplates } from "../useTemplates";
+import { isTemplateListKey, useTemplateRows, useTemplateStylesInUse, useTemplates } from "../useTemplates";
+import { rememberedTemplateImage } from "@/lib/templateImageMemo";
 
 jest.mock("swr", () => ({ __esModule: true, default: jest.fn(), mutate: jest.fn() }));
 
@@ -35,6 +36,70 @@ describe("useTemplates", () => {
     expect(url.searchParams.has("sort")).toBe(false);
     expect(url.searchParams.has("photo")).toBe(false);
     expect(url.searchParams.has("styleId")).toBe(false);
+  });
+});
+
+describe("isTemplateListKey", () => {
+  it("matches lists and batches of rows, not the styles in use", () => {
+    expect(isTemplateListKey("/api/v1/templates?page=1")).toBe(true);
+    expect(isTemplateListKey("/api/v1/templates/rows?by=style")).toBe(true);
+    expect(isTemplateListKey("/api/v1/templates/styles-in-use")).toBe(false);
+  });
+});
+
+describe("useTemplateRows", () => {
+  const template = (id: string) => ({ id, name: id, thumbnailUrl: `https://img/${id}.png` });
+
+  it("asks for one batch of rows with the view's shape", () => {
+    renderHook(() => useTemplateRows({ by: "style", offset: 6, rows: 6, cards: 6, sort: "name_asc", photo: true, styleIds: ["modern", "classic"] }));
+
+    const url = keyOf();
+    expect(url.pathname).toBe("/api/v1/templates/rows");
+    expect(Object.fromEntries(["by", "offset", "rows", "cards", "sort", "photo"].map((name) => [name, url.searchParams.get(name)]))).toEqual({
+      by: "style",
+      offset: "6",
+      rows: "6",
+      cards: "6",
+      sort: "name_asc",
+      photo: "true",
+    });
+    expect(url.searchParams.getAll("styleId")).toEqual(["modern", "classic"]);
+  });
+
+  it("sends no request while disabled", () => {
+    renderHook(() => useTemplateRows({ by: "photo", offset: 0, rows: 6, cards: 6 }, false));
+    expect(mockUseSWR.mock.calls.at(-1)[0]).toBeNull();
+  });
+
+  it("resolves each row's ids against the batch's templates, a template in two rows included", () => {
+    mockUseSWR.mockReturnValue({
+      data: {
+        rows: [
+          { group: "modern", label: "Modern", total: 2, templateIds: ["a", "b"] },
+          { group: "classic", label: "Classic", total: 1, templateIds: ["a"] },
+        ],
+        templates: [template("a"), template("b")],
+        totalRows: 9,
+        nextOffset: 2,
+      },
+      error: undefined,
+      isLoading: false,
+      mutate: jest.fn(),
+    });
+    const { result } = renderHook(() => useTemplateRows({ by: "style", offset: 0, rows: 2, cards: 6 }));
+
+    expect(result.current.rows.map((row) => [row.group, row.label, row.total, row.templates.map((item) => item.id)])).toEqual([
+      ["modern", "Modern", 2, ["a", "b"]],
+      ["classic", "Classic", 1, ["a"]],
+    ]);
+    expect(result.current.totalRows).toBe(9);
+    expect(result.current.nextOffset).toBe(2);
+    expect(rememberedTemplateImage("b")).toBe("https://img/b.png");
+  });
+
+  it("has no rows and no next batch until the response arrives", () => {
+    const { result } = renderHook(() => useTemplateRows({ by: "style", offset: 0, rows: 6, cards: 6 }));
+    expect(result.current).toMatchObject({ rows: [], totalRows: 0, nextOffset: null });
   });
 });
 

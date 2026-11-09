@@ -24,6 +24,8 @@ import type {
   SearchRun,
 } from "@/types/jobs.types";
 
+import { countryName } from "./countries";
+
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
@@ -903,7 +905,7 @@ const FRIENDLY_ERROR_MESSAGES: Partial<Record<JobsErrorCode, string>> = {
   TEMPLATE_NOT_FOUND: "That template is no longer available. Choose another template.",
   CV_NOT_FOUND: "That CV no longer exists. Choose another CV.",
   SEARCH_IN_PROGRESS:
-    "A search is already running. Its results will appear here when it finishes.",
+    "A search is already running. Its jobs will appear here as they are found.",
   DRAFT_EMPTY: "Add at least one search query first.",
   LOCATION_REQUIRED: LOCATION_REQUIRED_MESSAGE,
   UNKNOWN_CURRENCY: "Salaries in that currency cannot be compared yet. Choose another currency for the salary filter.",
@@ -991,6 +993,181 @@ export function toSchemaOrgEmploymentType(
   if (!employmentType) return undefined;
   const normalized = employmentType.toUpperCase().replace(/[^A-Z]/g, "");
   return EMPLOYMENT_TYPES[normalized];
+}
+
+/**
+ * Days after its posting date a job counts as "May be closed" (the
+ * backend's `STALE_POSTED_DAYS`; the backend's `isStalePosting` counts a job
+ * expiring this very millisecond as open, this as closed, which only keeps
+ * the page out a millisecond sooner).
+ */
+export const STALE_POSTED_DAYS = 90;
+
+/**
+ * Whether a job counts as "May be closed": posted more than
+ * {@link STALE_POSTED_DAYS} days ago, or past the expiry its source set
+ * (a company board's job leaves with `expiresAt` set to the day it left).
+ * An undated job without an expiry does not.
+ */
+export function isStaleJob(
+  job: Pick<JobListing, "postedDate" | "expiresAt">,
+  now: number
+): boolean {
+  const posted = job.postedDate ? Date.parse(job.postedDate) : NaN;
+  if (Number.isFinite(posted) && posted < now - STALE_POSTED_DAYS * DAY_MS) return true;
+  const expires = job.expiresAt ? Date.parse(job.expiresAt) : NaN;
+  return Number.isFinite(expires) && expires <= now;
+}
+
+/**
+ * Fewest characters of description, trimmed, an indexable job has (the
+ * backend's `MIN_INDEXABLE_DESCRIPTION_CHARS`): a shorter one is a thin
+ * page, or a provider's "No description available." placeholder.
+ */
+export const MIN_INDEXABLE_DESCRIPTION_CHARS = 80;
+
+/**
+ * Whether a job's public page may be indexed and carry JobPosting markup:
+ * Curri syndicates its source (`syndicationAllowed`, set by the backend:
+ * the terms allow it or say nothing, and the source is read now and on the
+ * public board), its description is complete and has
+ * {@link MIN_INDEXABLE_DESCRIPTION_CHARS} (an excerpt or a placeholder
+ * makes a thin page, and Google forbids incomplete descriptions in job
+ * markup), and it is not "May be closed" (Google forbids markup on closed
+ * jobs, and some sources never say when a job closed). The backend's
+ * sitemap (`sitemapVisibleSql`) lists these, less the ones within a day of
+ * "May be closed".
+ */
+export function isIndexableJob(
+  job: Pick<
+    JobListing,
+    "syndicationAllowed" | "descriptionComplete" | "description" | "postedDate" | "expiresAt"
+  >,
+  now: number
+): boolean {
+  return (
+    job.syndicationAllowed === true &&
+    job.descriptionComplete !== false &&
+    job.description.trim().length >= MIN_INDEXABLE_DESCRIPTION_CHARS &&
+    !isStaleJob(job, now)
+  );
+}
+
+/**
+ * When a job's markup stops holding: its expiry, or the day it turns "May
+ * be closed" by age ({@link STALE_POSTED_DAYS} after posting), whichever
+ * comes first, so Google drops the listing even before it crawls the page
+ * again. null when the job has neither.
+ */
+function jobPostingValidThrough(job: Pick<JobListing, "postedDate" | "expiresAt">): string | null {
+  const expires = job.expiresAt ? Date.parse(job.expiresAt) : NaN;
+  const posted = job.postedDate ? Date.parse(job.postedDate) : NaN;
+  const staleAt = Number.isFinite(posted) ? posted + STALE_POSTED_DAYS * DAY_MS : NaN;
+  const ends = [expires, staleAt].filter(Number.isFinite);
+  return ends.length > 0 ? new Date(Math.min(...ends)).toISOString() : null;
+}
+
+/** Plain-text job description as HTML (Google reads `description` as HTML). */
+function descriptionHtml(text: string): string {
+  return text
+    .trim()
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\r\n?/g, "\n")
+    .replace(/\n/g, "<br>");
+}
+
+/**
+ * Where a JobPosting's job is done: `jobLocation` for an on-site job (its
+ * location text and country), `jobLocationType` TELECOMMUTE and
+ * `applicantLocationRequirements` (the countries) for a remote one. null
+ * when Google's required location data is missing: an on-site job with no
+ * location, or a remote one open to no listed country (worldwide or
+ * unknown), since Google asks for at least one.
+ */
+function jobPostingLocation(job: JobListing): Record<string, unknown> | null {
+  const remote = job.isRemote === true || job.remoteScope != null;
+  if (remote) {
+    const countries = job.remoteScope === "restricted" ? (job.locationRestrictions ?? []) : [];
+    if (countries.length === 0) return null;
+    return {
+      jobLocationType: "TELECOMMUTE",
+      applicantLocationRequirements: countries.map((code) => ({
+        "@type": "Country",
+        name: countryName(code),
+      })),
+    };
+  }
+  const locality = job.location.trim();
+  if (!locality && !job.country) return null;
+  return {
+    jobLocation: {
+      "@type": "Place",
+      address: {
+        "@type": "PostalAddress",
+        ...(locality ? { addressLocality: locality } : {}),
+        ...(job.country ? { addressCountry: job.country } : {}),
+      },
+    },
+  };
+}
+
+/**
+ * schema.org `JobPosting` for an indexable job's page ({@link
+ * isIndexableJob}), as Google's job posting rules ask: the title as the
+ * source gave it, the full description, the hiring company, where the job
+ * is done, the posted date, the annual salary when its currency is known,
+ * and `validThrough` (see {@link jobPostingValidThrough}). null when the job is
+ * not indexable at `now`, or a property Google requires is missing (no
+ * company, no posted date, no location: see {@link jobPostingLocation}).
+ */
+export function buildJobPostingJsonLd(
+  job: JobListing,
+  canonicalUrl: string,
+  now: number
+): Record<string, unknown> | null {
+  if (!isIndexableJob(job, now)) return null;
+  const company = job.company.trim();
+  const description = job.description.trim();
+  const datePosted = job.postedDate && Number.isFinite(Date.parse(job.postedDate)) ? job.postedDate : null;
+  const location = jobPostingLocation(job);
+  if (!job.title.trim() || !company || !description || !datePosted || !location) return null;
+
+  const jsonLd: Record<string, unknown> = {
+    "@context": "https://schema.org",
+    "@type": "JobPosting",
+    title: job.title,
+    description: descriptionHtml(description),
+    datePosted,
+    hiringOrganization: { "@type": "Organization", name: company },
+    ...location,
+  };
+
+  const validThrough = jobPostingValidThrough(job);
+  if (validThrough) jsonLd.validThrough = validThrough;
+
+  const employmentType = toSchemaOrgEmploymentType(job.employmentType);
+  if (employmentType) jsonLd.employmentType = employmentType;
+
+  const minValue = toPositiveAmount(job.salaryMin);
+  const maxValue = toPositiveAmount(job.salaryMax);
+  const currency = job.salaryCurrency?.trim().toUpperCase();
+  if (currency && (minValue !== null || maxValue !== null)) {
+    jsonLd.baseSalary = {
+      "@type": "MonetaryAmount",
+      currency,
+      value: {
+        "@type": "QuantitativeValue",
+        unitText: "YEAR",
+        ...(minValue !== null ? { minValue } : {}),
+        ...(maxValue !== null ? { maxValue } : {}),
+      },
+    };
+  }
+
+  jsonLd.url = canonicalUrl;
+  return jsonLd;
 }
 
 /**

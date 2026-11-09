@@ -1,26 +1,24 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useId, useRef, useState } from "react";
 import Box from "@mui/material/Box";
 import ClickAwayListener from "@mui/material/ClickAwayListener";
 import IconButton from "@mui/material/IconButton";
 import Paper from "@mui/material/Paper";
 import Popper from "@mui/material/Popper";
+import Switch from "@mui/material/Switch";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import type { Theme } from "@mui/material/styles";
 import CheckIcon from "@mui/icons-material/Check";
-import FlashOnIcon from "@mui/icons-material/FlashOn";
-import PsychologyIcon from "@mui/icons-material/Psychology";
+import { visuallyHidden } from "@mui/utils";
 import { useModelConfig } from "@/hooks/useModelConfig";
+import { MODEL_LEVELS, modelIdForGroup, type ModelGroup } from "@/lib/modelLevels";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
 import type { ModelConfig, ThinkingLevel } from "@/types/modelConfig";
 import { THINKING_LEVEL_LABELS, ThinkingMeter, currentThinkingLevel } from "../ThinkingMeter";
 
-const MODEL_GROUPS = [
-  { value: "fast", label: "Fast", hint: "Quicker and cheaper", Icon: FlashOnIcon },
-  { value: "quality", label: "Quality", hint: "Slower, more careful", Icon: PsychologyIcon },
-] as const;
+const DEFAULT_NOTE = "Used for all new chats and actions that start Curri";
 
 const STEP_KEYS: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
@@ -42,8 +40,8 @@ const focusRing = (theme: Theme) => ({
 
 export interface ChatOptionsProps {
   disabled: boolean;
-  selectedModelGroup: "fast" | "quality";
-  onModelGroupChange: (group: "fast" | "quality") => void;
+  selectedModelGroup: ModelGroup;
+  onModelGroupChange: (group: ModelGroup) => void;
   activeModelId?: string;
   onModelChange: (modelId: string) => void;
   /** The active model's thinking control; the Thinking section shows only with it. */
@@ -54,8 +52,10 @@ export interface ChatOptionsProps {
 }
 
 /**
- * One small button for how Curri answers. Its panel holds Answer with (Fast or
- * Quality), Thinking (when the model has it) and, in advanced mode, the model.
+ * One small button for how Curri answers. Its panel holds Answer with (Fast,
+ * Standard or Best; Best only when the server has a Best model), Thinking (when
+ * the model has it) and, in advanced mode, the model. A choice applies to this
+ * chat; the switch at the bottom makes it the default for new chats.
  */
 export default function ChatOptions({
   disabled,
@@ -70,11 +70,47 @@ export default function ChatOptions({
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<HTMLButtonElement>(null);
   const advancedMode = useUserSettingsStore((state) => state.advancedMode);
-  const { getFastModels, getQualityModels } = useModelConfig();
-  const current = MODEL_GROUPS.find((group) => group.value === selectedModelGroup) ?? MODEL_GROUPS[0];
+  const defaultGroup = useUserSettingsStore((state) => state.modelGroup);
+  const defaultFastId = useUserSettingsStore((state) => state.fastModelId);
+  const defaultQualityId = useUserSettingsStore((state) => state.qualityModelId);
+  const defaultBestId = useUserSettingsStore((state) => state.bestModelId);
+  const setDefaultGroup = useUserSettingsStore((state) => state.setModelGroup);
+  const setDefaultFast = useUserSettingsStore((state) => state.setFastModel);
+  const setDefaultQuality = useUserSettingsStore((state) => state.setQualityModel);
+  const setDefaultBest = useUserSettingsStore((state) => state.setBestModel);
+  const defaultNoteId = useId();
+  const defaultSwitchId = useId();
+  const { getFastModels, getQualityModels, getBestModels, getModelById } = useModelConfig();
+  const modelsByGroup: Record<ModelGroup, ModelConfig[]> = {
+    fast: getFastModels(),
+    quality: getQualityModels(),
+    best: getBestModels(),
+  };
+  // Best is offered only where the server has a Best model, and stays when it is the level in use.
+  const groups = MODEL_LEVELS.filter(
+    (level) => level.value !== "best" || modelsByGroup.best.length > 0 || selectedModelGroup === "best"
+  );
+  const current = groups.find((group) => group.value === selectedModelGroup) ?? groups[0];
   const CurrentIcon = current.Icon;
   const levels = thinking && thinking.levels.length > 0 ? thinking : undefined;
-  const models = selectedModelGroup === "fast" ? getFastModels() : getQualityModels();
+  const models = modelsByGroup[selectedModelGroup];
+  const activeModelName = activeModelId ? getModelById(activeModelId)?.name : undefined;
+  // There is always exactly one default, so the switch is on and fixed for the chat that matches it.
+  const isDefault =
+    defaultGroup === selectedModelGroup &&
+    (!activeModelId ||
+      modelIdForGroup(selectedModelGroup, {
+        fastModelId: defaultFastId,
+        qualityModelId: defaultQualityId,
+        bestModelId: defaultBestId,
+      }) === activeModelId);
+
+  const makeDefault = () => {
+    setDefaultGroup(selectedModelGroup);
+    if (!activeModelId) return;
+    const setModel = { fast: setDefaultFast, quality: setDefaultQuality, best: setDefaultBest }[selectedModelGroup];
+    setModel(activeModelId);
+  };
 
   const triggerLabel = levels
     ? `Chat options: ${current.label}, thinking ${THINKING_LEVEL_LABELS[currentThinkingLevel(levels, thinkingLevel)]}`
@@ -100,7 +136,7 @@ export default function ChatOptions({
     event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
   };
 
-  const groupIndex = MODEL_GROUPS.findIndex((group) => group.value === selectedModelGroup);
+  const groupIndex = groups.findIndex((group) => group.value === selectedModelGroup);
   const modelIndex = models.findIndex((model) => model.id === activeModelId);
 
   return (
@@ -165,7 +201,7 @@ export default function ChatOptions({
                 role="radiogroup"
                 aria-labelledby="chat-options-answer"
                 onKeyDown={(event: React.KeyboardEvent<HTMLElement>) =>
-                  moveChoice(event, MODEL_GROUPS.length, groupIndex, (next) => onModelGroupChange(MODEL_GROUPS[next].value))
+                  moveChoice(event, groups.length, groupIndex, (next) => onModelGroupChange(groups[next].value))
                 }
                 sx={(theme) => ({
                   display: "flex",
@@ -177,7 +213,7 @@ export default function ChatOptions({
                   bgcolor: "background.default",
                 })}
               >
-                {MODEL_GROUPS.map(({ value, label, hint, Icon }) => {
+                {groups.map(({ value, label, hint, Icon }) => {
                   const checked = value === selectedModelGroup;
                   return (
                     <Box
@@ -193,13 +229,14 @@ export default function ChatOptions({
                       onClick={() => onModelGroupChange(value)}
                       sx={(theme) => ({
                         ...theme.typography.caption,
-                        flex: 1,
+                        flex: "1 1 auto",
+                        whiteSpace: "nowrap",
                         display: "inline-flex",
                         alignItems: "center",
                         justifyContent: "center",
                         gap: 0.5,
                         minHeight: 28,
-                        px: 1.25,
+                        px: 0.75,
                         border: 0,
                         borderRadius: `${theme.tokens.radius.sm}px`,
                         cursor: disabled ? "default" : "pointer",
@@ -218,6 +255,10 @@ export default function ChatOptions({
                   );
                 })}
               </Box>
+              <Typography variant="caption" component="p" sx={{ color: "text.secondary", mt: 0.75 }}>
+                {activeModelName ? `${activeModelName}. ` : ""}
+                {current.hint}
+              </Typography>
             </Box>
 
             {levels && (
@@ -287,6 +328,32 @@ export default function ChatOptions({
                 </Box>
               </Box>
             )}
+
+            {/* The row, not the switch, carries the tooltip, so it still shows while the switch is disabled. */}
+            <Tooltip title={DEFAULT_NOTE} placement="top" describeChild>
+              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1 }}>
+                <Typography
+                  variant="body2"
+                  component="label"
+                  htmlFor={defaultSwitchId}
+                  sx={{ color: "text.primary", cursor: disabled || isDefault ? "default" : "pointer" }}
+                >
+                  Make this my default
+                </Typography>
+                {/* Read with the switch where a tooltip only shows on a long press. */}
+                <Box component="span" id={defaultNoteId} sx={visuallyHidden}>
+                  {DEFAULT_NOTE}
+                </Box>
+                <Switch
+                  id={defaultSwitchId}
+                  size="small"
+                  checked={isDefault}
+                  disabled={disabled || isDefault}
+                  onChange={makeDefault}
+                  slotProps={{ input: { "aria-describedby": defaultNoteId } }}
+                />
+              </Box>
+            </Tooltip>
           </Paper>
         </ClickAwayListener>
       </Popper>

@@ -263,10 +263,19 @@ export default function JobsForYouView() {
   });
   const { score: scoreCard, isRequesting: isScoreRequesting, errorOf: scoreErrorOf, clearResolved } = cardScoring;
 
-  /** A search ended and its jobs are loading: the list still shows "Searching", not the last search's jobs. */
+  /** A search ended and its final list is loading: an empty list still says "Searching", not "No jobs found". */
   const [searchResultsLoading, setSearchResultsLoading] = useState(false);
+  /** A search was started and its list is on its way: until then All still holds the last search's jobs. */
+  const [newListLoading, setNewListLoading] = useState(false);
+  /** The reload that follows a start has settled: `newListLoading` ends once the feed is not loading either. */
+  const [newListRequested, setNewListRequested] = useState(false);
   const searchRun = useSearchRun({
     flush: draft.flush,
+    onProgress: () => {
+      // The run's jobs are written as the sites answer: reload the list as it grows. The stacks'
+      // loaded batches wait for the run's end.
+      void revalidateFeeds(mutate, { stackBatches: false });
+    },
     onFinished: (run: SearchRun) => {
       setSearchResultsLoading(true);
       void revalidateFeeds(mutate).finally(() => setSearchResultsLoading(false));
@@ -362,17 +371,21 @@ export default function JobsForYouView() {
   const startSearch = async (options: StartSearchRunRequest = {}, savedSearch = false) => {
     setNotice(null);
     setSearchSummary(null);
+    // The list still holds the last search's jobs until the new search's list arrives.
+    setNewListLoading(true);
     try {
       await searchRun.start(options);
-      // All shows the jobs of the newest search, none until it ends: the counts and facets follow.
-      void revalidateFeeds(mutate);
+      // All shows the jobs of the newest search: the list fills as the search finds jobs, and the
+      // counts and facets follow.
+      void revalidateFeeds(mutate).finally(() => setNewListRequested(true));
       // The board's toast asked for this: it closes, Undo included (a run cannot be undone). A refused
       // start ran nothing: the toast keeps its Undo.
       boardCarryOver.dismiss();
     } catch (err) {
       const code = getJobsErrorCode(err);
-      // The search running elsewhere is the newest: All follows it.
-      if (code === "SEARCH_IN_PROGRESS") void revalidateFeeds(mutate);
+      // The search running elsewhere is the newest: All follows it, and keeps the old jobs hidden until then.
+      if (code === "SEARCH_IN_PROGRESS") void revalidateFeeds(mutate).finally(() => setNewListRequested(true));
+      else setNewListLoading(false);
       setNotice({
         severity: code === "SEARCH_IN_PROGRESS" || code === "LOCATION_REQUIRED" ? "info" : "error",
         message:
@@ -382,6 +395,14 @@ export default function JobsForYouView() {
       });
     }
   };
+
+  // A newer reload of the feed makes SWR drop the post-start request, whose promise still settles: the old
+  // page stays in the cache until no request is loading.
+  useEffect(() => {
+    if (!newListLoading || !newListRequested || feed.isValidating) return;
+    setNewListLoading(false);
+    setNewListRequested(false);
+  }, [newListLoading, newListRequested, feed.isValidating]);
 
   const handleSuggest = (request: string) => draft.suggest(request);
 
@@ -773,6 +794,12 @@ export default function JobsForYouView() {
   );
 
   const searching = searchRun.isActive || searchRun.starting || searchResultsLoading;
+  /**
+   * The list holds the newest search's jobs only, shown as they are found: the last one's are not shown while
+   * the new search starts or its list is on its way, and while it goes on an empty list says it is searching,
+   * whatever the filters (more jobs may still come).
+   */
+  const listSearching = searchRun.starting || newListLoading || (searching && items.length === 0);
   // A job scored from its card reports only what went wrong: its card shows the rest.
   const matchSummaries = matchRuns.finished.filter(
     (run) => run.lane === "bulk" || run.status !== "completed" || run.scored === 0 || run.skipped.length > 0
@@ -789,7 +816,7 @@ export default function JobsForYouView() {
       return {
         icon: <TravelExploreIcon />,
         title: "Searching for jobs",
-        description: "This search's jobs show up here when it finishes.",
+        description: "Jobs show up here as they are found.",
       };
     }
     // All holds the newest search's jobs, and this one ended without any.
@@ -1130,8 +1157,7 @@ export default function JobsForYouView() {
         />
       }
       emptyAll={renderEmptyAll()}
-      // The list holds the newest search's jobs only: while one runs, the last one's are not shown.
-      searching={searching}
+      searching={listSearching}
       // The board's jobs may be on their way: the list waits for them before any empty state.
       jobsComing={boardImport.pending}
       listRef={feedListRef}

@@ -357,36 +357,165 @@ describe("JobsForYouView: page load and F5", () => {
     expect(window.localStorage.getItem("unrelated")).toBe("kept");
   });
 
-  it("shows a running search instead of the last search's jobs, then the jobs it found once it ends", async () => {
+  it("shows a running search's jobs as they are found, then the final list once it ends", async () => {
     jest.useFakeTimers();
     api.getSearchStatus.mockResolvedValue(makeStatus());
-    const running = makeSearchRun({ status: "running", finishedAt: null });
-    api.getLatestSearchRun.mockImplementation(script({ run: running }, { run: makeSearchRun() }));
-    // All holds the newest search's jobs: a page read before this one ended may still be the last one's.
-    let ended = false;
-    const pending: Array<() => void> = [];
-    api.getFeed.mockImplementation(() =>
-      ended
-        ? new Promise((resolve) => pending.push(() => resolve(makeFeed([itemB()]))))
-        : Promise.resolve(makeFeed([itemA()]))
+    const running = makeSearchRun({ status: "running", finishedAt: null, postingsFound: 0, newPostings: 0 });
+    api.getLatestSearchRun.mockImplementation(
+      script(
+        { run: running },
+        { run: { ...running, postingsFound: 1 } },
+        { run: { ...running, postingsFound: 1 } },
+        { run: makeSearchRun({ postingsFound: 2, newPostings: 2 }) }
+      )
     );
+    // The server writes the run's jobs while it goes on: the feed holds what was found so far.
+    let found: FeedItem[] = [];
+    api.getFeed.mockImplementation(() => Promise.resolve(makeFeed(found)));
     renderView();
 
     expect(await screen.findByText("Searching for jobs")).toBeInTheDocument();
-    expect(screen.getByText("This search's jobs show up here when it finishes.")).toBeInTheDocument();
+    expect(screen.getByText("Jobs show up here as they are found.")).toBeInTheDocument();
     expect(screen.queryByRole("article", { name: "Engineer 1" })).not.toBeInTheDocument();
 
-    ended = true;
+    // A site answered: the run's count grew, so the list is read again and the job shows under the banner.
+    found = [itemA()];
+    const feedCalls = api.getFeed.mock.calls.length;
     await advance(RUN_POLL_INTERVAL_MS);
-    // It ended and its jobs are on their way: still searching, never the last search's jobs.
+    expect(await screen.findByRole("article", { name: "Engineer 1" })).toBeInTheDocument();
+    expect(api.getFeed.mock.calls.length).toBeGreaterThan(feedCalls);
+    expect(screen.getByText("Searching 2 searches...")).toBeInTheDocument();
+    expect(screen.queryByText("Searching for jobs")).not.toBeInTheDocument();
+
+    // The count did not change: no new read for it.
+    const afterGrowth = api.getFeed.mock.calls.length;
+    await advance(RUN_POLL_INTERVAL_MS);
+    expect(api.getFeed.mock.calls.length).toBe(afterGrowth);
+
+    found = [itemA(), itemB()];
+    await advance(RUN_POLL_INTERVAL_MS);
+    expect(await screen.findByRole("article", { name: "Engineer 2" })).toBeInTheDocument();
+    expect(screen.getByRole("article", { name: "Engineer 1" })).toBeInTheDocument();
+    expect(screen.queryByText("Searching 2 searches...")).not.toBeInTheDocument();
+  });
+
+  it("says a running search is still looking with filters on too, never that no job matches them yet", async () => {
+    api.getSearchStatus.mockResolvedValue(makeStatus());
+    api.getLatestSearchRun.mockResolvedValue({
+      run: makeSearchRun({ status: "running", finishedAt: null, postingsFound: 0, newPostings: 0 }),
+    });
+    api.getFeed.mockResolvedValue(makeFeed([]));
+    renderView("remote=true");
+
+    expect(await screen.findByText("Searching for jobs")).toBeInTheDocument();
+    expect(screen.queryByText("No jobs match these filters")).not.toBeInTheDocument();
+  });
+
+  it("does not show the last search's jobs while a new search starts", async () => {
+    jest.useFakeTimers();
+    api.getSearchDraft.mockResolvedValue(makeDraft());
+    api.getLatestSearchRun.mockResolvedValue({ run: makeSearchRun() });
+    // A page read before the new search began is the last one's: the new list is not read yet.
+    const pending: Array<() => void> = [];
+    let started = false;
+    api.getFeed.mockImplementation(() =>
+      started
+        ? new Promise((resolve) => pending.push(() => resolve(makeFeed([itemB()]))))
+        : Promise.resolve(makeFeed([itemA()]))
+    );
+    api.startSearchRun.mockResolvedValue(makeSearchRun({ id: "search-2", status: "queued", finishedAt: null }));
+    renderView();
+
+    await screen.findByRole("article", { name: "Engineer 1" });
+    const search = screen.getByRole("button", { name: "Search" });
+    await waitFor(() => expect(search).toBeEnabled());
+    started = true;
+    fireEvent.click(search);
+
     await waitFor(() => expect(pending.length).toBeGreaterThan(0));
-    expect(screen.getByText("Searching for jobs")).toBeInTheDocument();
     expect(screen.queryByRole("article", { name: "Engineer 1" })).not.toBeInTheDocument();
 
     await act(async () => pending.splice(0).forEach((resolve) => resolve()));
     expect(await screen.findByRole("article", { name: "Engineer 2" })).toBeInTheDocument();
     expect(screen.queryByRole("article", { name: "Engineer 1" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Searching for jobs")).not.toBeInTheDocument();
+  });
+
+  it("keeps the last search's jobs hidden when a newer reload drops the request that followed the start", async () => {
+    jest.useFakeTimers();
+    api.getSearchDraft.mockResolvedValue(makeDraft());
+    api.getLatestSearchRun.mockResolvedValue({ run: makeSearchRun() });
+    const pending: Array<(items: FeedItem[]) => void> = [];
+    let started = false;
+    api.getFeed.mockImplementation(() =>
+      started
+        ? new Promise((resolve) => pending.push((items) => resolve(makeFeed(items))))
+        : Promise.resolve(makeFeed([itemA()]))
+    );
+    api.startSearchRun.mockResolvedValue(
+      makeSearchRun({ id: "search-2", status: "queued", finishedAt: null, postingsFound: 0, newPostings: 0 })
+    );
+    renderView();
+
+    await screen.findByRole("article", { name: "Engineer 1" });
+    const search = screen.getByRole("button", { name: "Search" });
+    await waitFor(() => expect(search).toBeEnabled());
+    started = true;
+    fireEvent.click(search);
+    await waitFor(() => expect(pending.length).toBe(1));
+
+    // The run found jobs: its progress reloads the list while the first request is still out.
+    api.getLatestSearchRun.mockResolvedValue({
+      run: makeSearchRun({ id: "search-2", status: "running", finishedAt: null, postingsFound: 3, newPostings: 3 }),
+    });
+    await advance(RUN_POLL_INTERVAL_MS);
+    await waitFor(() => expect(pending.length).toBe(2));
+    expect(screen.queryByRole("article", { name: "Engineer 1" })).not.toBeInTheDocument();
+
+    // The first request ends, dropped for the newer one: the cache still holds the last search's page.
+    await act(async () => pending[0]([itemA()]));
+    expect(screen.queryByRole("article", { name: "Engineer 1" })).not.toBeInTheDocument();
+
+    await act(async () => pending[1]([itemB()]));
+    expect(await screen.findByRole("article", { name: "Engineer 2" })).toBeInTheDocument();
+    expect(screen.queryByRole("article", { name: "Engineer 1" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the last search's jobs hidden until the reload that follows a 409 SEARCH_IN_PROGRESS returns", async () => {
+    jest.useFakeTimers();
+    api.getSearchDraft.mockResolvedValue(makeDraft());
+    api.getLatestSearchRun.mockResolvedValue({ run: makeSearchRun() });
+    const pending: Array<(items: FeedItem[]) => void> = [];
+    let started = false;
+    api.getFeed.mockImplementation(() =>
+      started
+        ? new Promise((resolve) => pending.push((items) => resolve(makeFeed(items))))
+        : Promise.resolve(makeFeed([itemA()]))
+    );
+    api.startSearchRun.mockRejectedValue(
+      apiError(409, {
+        statusCode: 409,
+        code: "SEARCH_IN_PROGRESS",
+        message: "A search is already running",
+        details: { runId: "search-9" },
+      })
+    );
+    renderView();
+
+    await screen.findByRole("article", { name: "Engineer 1" });
+    const search = screen.getByRole("button", { name: "Search" });
+    await waitFor(() => expect(search).toBeEnabled());
+    started = true;
+    api.getLatestSearchRun.mockResolvedValue({
+      run: makeSearchRun({ id: "search-9", status: "running", finishedAt: null, postingsFound: 0, newPostings: 0 }),
+    });
+    fireEvent.click(search);
+
+    await waitFor(() => expect(pending.length).toBeGreaterThan(0));
+    expect(screen.queryByRole("article", { name: "Engineer 1" })).not.toBeInTheDocument();
+
+    await act(async () => pending.splice(0).forEach((resolve) => resolve([itemB()])));
+    expect(await screen.findByRole("article", { name: "Engineer 2" })).toBeInTheDocument();
+    expect(screen.queryByRole("article", { name: "Engineer 1" })).not.toBeInTheDocument();
   });
 
   it("says the last search did not finish when it failed, instead of blaming the search words", async () => {

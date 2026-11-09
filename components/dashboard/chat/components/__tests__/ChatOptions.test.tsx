@@ -11,11 +11,14 @@ const fastModels = [
   { id: "mini", name: "Mini", providerName: "OpenAI" },
 ];
 const qualityModels = [{ id: "pro", name: "Pro", providerName: "Google" }];
+const bestModels = { current: [{ id: "opus", name: "Claude Opus", providerName: "AWS Bedrock" }] };
 
 jest.mock("@/hooks/useModelConfig", () => ({
   useModelConfig: () => ({
     getFastModels: () => fastModels,
     getQualityModels: () => qualityModels,
+    getBestModels: () => bestModels.current,
+    getModelById: (id: string) => [...fastModels, ...qualityModels, ...bestModels.current].find((model) => model.id === id),
   }),
 }));
 
@@ -52,9 +55,13 @@ const panel = () => screen.getByRole("group", { name: "Chat options" });
 const meter = () => within(panel()).getByRole("radiogroup", { name: "Thinking" });
 
 describe("ChatOptions", () => {
+  beforeEach(() => {
+    bestModels.current = [{ id: "opus", name: "Claude Opus", providerName: "AWS Bedrock" }];
+  });
+
   it("names the trigger with the group and the thinking level", () => {
     renderOptions({ selectedModelGroup: "quality", thinkingLevel: "high" });
-    expect(screen.getByRole("button", { name: "Chat options: Quality, thinking High" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Chat options: Standard, thinking High" })).toBeInTheDocument();
   });
 
   it("leaves the thinking level out of the name when the model has none", () => {
@@ -91,8 +98,108 @@ describe("ChatOptions", () => {
 
     const group = within(panel()).getByRole("radiogroup", { name: "Answer with" });
     expect(within(group).getByRole("radio", { name: "Fast" })).toHaveAttribute("aria-checked", "true");
-    fireEvent.click(within(group).getByRole("radio", { name: "Quality" }));
+    fireEvent.click(within(group).getByRole("radio", { name: "Standard" }));
     expect(onModelGroupChange).toHaveBeenCalledWith("quality");
+  });
+
+  it("offers three levels and switches to Best", () => {
+    const { onModelGroupChange } = renderOptions();
+    openPanel();
+
+    const group = within(panel()).getByRole("radiogroup", { name: "Answer with" });
+    expect(within(group).getAllByRole("radio").map((radio) => radio.textContent)).toEqual(["Fast", "Standard", "Best"]);
+    fireEvent.click(within(group).getByRole("radio", { name: "Best" }));
+    expect(onModelGroupChange).toHaveBeenCalledWith("best");
+  });
+
+  it("moves the level with the arrow keys through all three", () => {
+    const { onModelGroupChange } = renderOptions({ selectedModelGroup: "quality" });
+    openPanel();
+    const radios = within(screen.getByRole("radiogroup", { name: "Answer with" })).getAllByRole("radio");
+
+    fireEvent.keyDown(radios[1], { key: "ArrowRight" });
+    expect(onModelGroupChange).toHaveBeenLastCalledWith("best");
+    expect(radios[2]).toHaveFocus();
+  });
+
+  it("hides Best when the server has no Best model", () => {
+    bestModels.current = [];
+    renderOptions();
+    openPanel();
+
+    const group = within(panel()).getByRole("radiogroup", { name: "Answer with" });
+    expect(within(group).getAllByRole("radio").map((radio) => radio.textContent)).toEqual(["Fast", "Standard"]);
+  });
+
+  it("says which model is active and what the level is for", () => {
+    renderOptions({ selectedModelGroup: "best", activeModelId: "opus" });
+    openPanel();
+    expect(within(panel()).getByText("Claude Opus. Slowest, most thorough")).toBeInTheDocument();
+  });
+
+  it("leaves the model name out of the hint when the model is unknown", () => {
+    renderOptions({ activeModelId: undefined });
+    openPanel();
+    expect(within(panel()).getByText("Quickest and cheapest")).toBeInTheDocument();
+  });
+
+  describe("Make this my default", () => {
+    const NOTE = "Used for all new chats and actions that start Curri";
+    const defaultSwitch = () => within(panel()).getByRole("switch", { name: "Make this my default" });
+
+    beforeEach(() => {
+      useUserSettingsStore.setState({
+        modelGroup: "quality",
+        fastModelId: "flash",
+        qualityModelId: "pro",
+        bestModelId: "opus",
+      });
+    });
+
+    it("is off and enabled when the chat's level differs from the default; turning it on saves the level and its model", () => {
+      renderOptions({ selectedModelGroup: "best", activeModelId: "opus" });
+      openPanel();
+      expect(defaultSwitch()).not.toBeChecked();
+      expect(defaultSwitch()).toBeEnabled();
+
+      fireEvent.click(defaultSwitch());
+      expect(useUserSettingsStore.getState()).toMatchObject({ modelGroup: "best", bestModelId: "opus" });
+    });
+
+    it("is on and disabled when the chat already matches the default", () => {
+      renderOptions({ selectedModelGroup: "quality", activeModelId: "pro" });
+      openPanel();
+      expect(defaultSwitch()).toBeChecked();
+      expect(defaultSwitch()).toBeDisabled();
+    });
+
+    it("is off for the default level on a different model, and turning it on saves that model", () => {
+      renderOptions({ selectedModelGroup: "quality", activeModelId: "pro-2" });
+      openPanel();
+      expect(defaultSwitch()).not.toBeChecked();
+
+      fireEvent.click(defaultSwitch());
+      expect(useUserSettingsStore.getState()).toMatchObject({ modelGroup: "quality", qualityModelId: "pro-2" });
+    });
+
+    it("saves only the level when the chat has no model yet", () => {
+      renderOptions({ selectedModelGroup: "fast", activeModelId: undefined });
+      openPanel();
+      fireEvent.click(defaultSwitch());
+      expect(useUserSettingsStore.getState()).toMatchObject({ modelGroup: "fast", fastModelId: "flash", qualityModelId: "pro" });
+    });
+
+    it("is disabled while Curri works", () => {
+      renderOptions({ disabled: true, selectedModelGroup: "best", activeModelId: "opus" });
+      openPanel();
+      expect(defaultSwitch()).toBeDisabled();
+    });
+
+    it("carries the tooltip sentence as its description", () => {
+      renderOptions({ selectedModelGroup: "best", activeModelId: "opus" });
+      openPanel();
+      expect(defaultSwitch()).toHaveAccessibleDescription(NOTE);
+    });
   });
 
   describe("Thinking", () => {
@@ -210,6 +317,14 @@ describe("ChatOptions", () => {
 
       fireEvent.click(rows[1]);
       expect(onModelChange).toHaveBeenCalledWith("mini");
+    });
+
+    it("lists the Best models for the Best level", () => {
+      useUserSettingsStore.setState({ advancedMode: true });
+      renderOptions({ selectedModelGroup: "best", activeModelId: "opus" });
+      openPanel();
+      const rows = within(screen.getByRole("radiogroup", { name: "Model" })).getAllByRole("radio");
+      expect(rows.map((row) => row.textContent)).toEqual(["Claude OpusAWS Bedrock"]);
     });
 
     it("moves the model with the arrow keys", () => {

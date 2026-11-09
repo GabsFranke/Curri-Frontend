@@ -132,6 +132,59 @@ describe("useSearchRun", () => {
     expect(onFinished).toHaveBeenCalledTimes(1);
   });
 
+  it("reports progress once per change of postingsFound while active, never on first sight or after the end", async () => {
+    const found = (postingsFound: number) => ({ run: makeSearchRun({ postingsFound }) });
+    // After an F5 the first poll already has jobs: it only records them.
+    api.getLatestSearchRun.mockImplementation(
+      script(found(3), found(3), found(5), found(5), found(8), { run: completed })
+    );
+    const onProgress = jest.fn();
+    const onFinished = jest.fn();
+    const { result } = renderHook(() => useSearchRun({ onProgress, onFinished }), { wrapper });
+    await waitFor(() => expect(result.current.run?.postingsFound).toBe(3));
+    expect(onProgress).not.toHaveBeenCalled();
+
+    await advance(RUN_POLL_INTERVAL_MS);
+    expect(onProgress).not.toHaveBeenCalled();
+
+    await advance(RUN_POLL_INTERVAL_MS);
+    expect(onProgress).toHaveBeenCalledTimes(1);
+    expect(onProgress).toHaveBeenLastCalledWith(makeSearchRun({ postingsFound: 5 }));
+
+    await advance(RUN_POLL_INTERVAL_MS);
+    expect(onProgress).toHaveBeenCalledTimes(1);
+
+    await advance(RUN_POLL_INTERVAL_MS);
+    expect(onProgress).toHaveBeenCalledTimes(2);
+
+    // The terminal run has another count too: onFinished covers it.
+    await advance(RUN_POLL_INTERVAL_MS);
+    expect(onFinished).toHaveBeenCalledTimes(1);
+    expect(onProgress).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports the first jobs of a run started here: the start response records 0", async () => {
+    api.getLatestSearchRun.mockImplementation(script<{ run: SearchRun | null }>({ run: null }));
+    api.startSearchRun.mockResolvedValueOnce(makeSearchRun({ status: "queued", startedAt: null }));
+    const onProgress = jest.fn();
+    const { result } = renderHook(() => useSearchRun({ onProgress }), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    api.getLatestSearchRun.mockImplementation(
+      script({ run: makeSearchRun({ postingsFound: 0 }) }, { run: makeSearchRun({ postingsFound: 4 }) })
+    );
+    await act(async () => {
+      await result.current.start();
+    });
+    expect(onProgress).not.toHaveBeenCalled();
+
+    await advance(RUN_POLL_INTERVAL_MS);
+    expect(onProgress).not.toHaveBeenCalled();
+    await advance(RUN_POLL_INTERVAL_MS);
+    expect(onProgress).toHaveBeenCalledTimes(1);
+    expect(onProgress).toHaveBeenCalledWith(makeSearchRun({ postingsFound: 4 }));
+  });
+
   it("keeps polling an active run through more failed polls than the global retry count", async () => {
     api.getLatestSearchRun.mockResolvedValueOnce({ run: running });
     for (let failure = 0; failure < FAILED_POLLS; failure += 1) {

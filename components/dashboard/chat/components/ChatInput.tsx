@@ -18,6 +18,7 @@ import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
 import { useModelConfig } from "@/hooks/useModelConfig";
 import ChatContextChips from "./ChatContextChips";
+import { modelIdForGroup, type ModelGroup } from "@/lib/modelLevels";
 import ChatOptions from "./ChatOptions";
 import type { ThinkingLevel } from "@/types/modelConfig";
 import { getFilledShade } from "@/styles/theme";
@@ -40,14 +41,16 @@ interface ChatInputProps {
   returned?: ReturnedInput | null;
   onReturnedTaken?: () => void;
 
-  selectedModelGroup: "fast" | "quality";
-  onModelGroupChange: (group: "fast" | "quality") => void;
+  selectedModelGroup: ModelGroup;
+  onModelGroupChange: (group: ModelGroup) => void;
 
   // Model selection props
   selectedFastModelId?: string;
   selectedQualityModelId?: string;
+  selectedBestModelId?: string;
   onFastModelChange: (modelId: string) => void;
   onQualityModelChange: (modelId: string) => void;
+  onBestModelChange: (modelId: string) => void;
 
   // Thinking level (undefined means the active model's default)
   selectedThinkingLevel?: ThinkingLevel;
@@ -93,8 +96,10 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
     onModelGroupChange,
     selectedFastModelId,
     selectedQualityModelId,
+    selectedBestModelId,
     onFastModelChange,
     onQualityModelChange,
+    onBestModelChange,
     selectedThinkingLevel,
     onThinkingLevelChange,
   }) => {
@@ -121,12 +126,14 @@ ${current}` : returned.text));
     const userQualityModelId = useUserSettingsStore(
       (state) => state.qualityModelId
     );
+    const userBestModelId = useUserSettingsStore((state) => state.bestModelId);
     const userModelGroup = useUserSettingsStore((state) => state.modelGroup);
 
     // Track if we've initialized from user settings
     const initializedRef = useRef({
       fastModel: false,
       qualityModel: false,
+      bestModel: false,
       modelGroup: false,
     });
 
@@ -155,19 +162,28 @@ ${current}` : returned.text));
 
     useEffect(() => {
       if (
-        !initializedRef.current.modelGroup &&
-        selectedModelGroup !== userModelGroup
+        !initializedRef.current.bestModel &&
+        !selectedBestModelId &&
+        userBestModelId
       ) {
-        onModelGroupChange(userModelGroup);
-        initializedRef.current.modelGroup = true;
+        onBestModelChange(userBestModelId);
+        initializedRef.current.bestModel = true;
       }
+    }, [userBestModelId, selectedBestModelId, onBestModelChange]);
+
+    // Checks once, whatever the outcome: a chat already on the default must not be pulled back to it when the user picks another level.
+    useEffect(() => {
+      if (initializedRef.current.modelGroup) return;
+      initializedRef.current.modelGroup = true;
+      if (selectedModelGroup !== userModelGroup) onModelGroupChange(userModelGroup);
     }, [userModelGroup, selectedModelGroup, onModelGroupChange]);
 
     // Get current active model
-    const activeModelId =
-      selectedModelGroup === "fast"
-        ? selectedFastModelId
-        : selectedQualityModelId;
+    const activeModelId = modelIdForGroup(selectedModelGroup, {
+      fastModelId: selectedFastModelId,
+      qualityModelId: selectedQualityModelId,
+      bestModelId: selectedBestModelId,
+    });
 
     const activeModel = getModelById(activeModelId || "");
     const modelSupportsMedia = activeModel?.supportsMedia ?? true;
@@ -461,6 +477,8 @@ ${current}` : returned.text));
             onModelChange={(modelId) => {
               if (selectedModelGroup === "fast") {
                 onFastModelChange(modelId);
+              } else if (selectedModelGroup === "best") {
+                onBestModelChange(modelId);
               } else {
                 onQualityModelChange(modelId);
               }

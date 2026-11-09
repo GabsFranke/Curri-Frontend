@@ -42,6 +42,13 @@ export interface UseSearchRunOptions {
   flush?: () => Promise<void>;
   /** Once per run that this mount saw active (or started), when it turns terminal. */
   onFinished?: (run: SearchRun) => void;
+  /**
+   * Each time an active run's `postingsFound` differs from the value last seen for
+   * that run: the server writes a run's jobs while it goes on, so they are in the
+   * feed now. The first sight of a run only records its value (the list's own load
+   * covers it); a run started here records 0 from the start response.
+   */
+  onProgress?: (run: SearchRun) => void;
 }
 
 /**
@@ -50,7 +57,7 @@ export interface UseSearchRunOptions {
  * `RUN_POLL_INTERVAL_MS` while it is queued or running (SWR clears the timer
  * on unmount and pauses it in hidden tabs).
  */
-export function useSearchRun({ flush, onFinished }: UseSearchRunOptions = {}) {
+export function useSearchRun({ flush, onFinished, onProgress }: UseSearchRunOptions = {}) {
   const { cache } = useSWRConfig();
   // The interval must change with the data, or SWR would not start polling a run found later.
   const cached = cache.get(SEARCH_RUN_LATEST_KEY)?.data as LatestSearchRunResponse | undefined;
@@ -67,18 +74,26 @@ export function useSearchRun({ flush, onFinished }: UseSearchRunOptions = {}) {
   const trackedRef = useRef(new Set<string>());
   const finishedRef = useRef(new Set<string>());
   const onFinishedRef = useRef(onFinished);
+  const onProgressRef = useRef(onProgress);
+  /** `postingsFound` last seen of each active run, for `onProgress`. */
+  const seenFoundRef = useRef(new Map<string, number>());
 
   useEffect(() => {
     onFinishedRef.current = onFinished;
-  }, [onFinished]);
+    onProgressRef.current = onProgress;
+  }, [onFinished, onProgress]);
 
   // Before paint: what `onFinished` sets shows with the run's end, never a frame after it.
   useLayoutEffect(() => {
     if (!run) return;
     if (isSearchRunActive(run)) {
       trackedRef.current.add(run.id);
+      const seen = seenFoundRef.current.get(run.id);
+      seenFoundRef.current.set(run.id, run.postingsFound);
+      if (seen !== undefined && seen !== run.postingsFound) onProgressRef.current?.(run);
       return;
     }
+    seenFoundRef.current.delete(run.id);
     if (trackedRef.current.delete(run.id) && !finishedRef.current.has(run.id)) {
       finishedRef.current.add(run.id);
       onFinishedRef.current?.(run);

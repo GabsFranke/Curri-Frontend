@@ -127,6 +127,8 @@ describe("JobsForYouView: the search carried over from the job board", () => {
 
   it("brings nothing over while a search runs: that search keeps All, and the board's words wait in the search bar", async () => {
     api.getLatestSearchRun.mockResolvedValue({ run: makeSearchRun({ status: "running", finishedAt: null }) });
+    // The running search has found no jobs yet.
+    api.getFeed.mockResolvedValue(makeFeed([]));
     renderView("from=board&q=react&where=AR");
 
     expect(await screen.findByText("Searching for jobs")).toBeInTheDocument();

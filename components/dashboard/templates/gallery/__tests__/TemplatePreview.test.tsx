@@ -11,7 +11,6 @@ const item = (n: number, extra: Partial<TemplateListItem> = {}): TemplateListIte
   description: `About ${n}`,
   styleIds: [],
   styles: [{ id: "classic", name: "Classic" }],
-  groups: [],
   has_photo_spot: false,
   is_public: true,
   auth0_user_id: null,

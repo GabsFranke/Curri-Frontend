@@ -169,17 +169,20 @@ export const createPersistenceSlice: SliceCreator<PersistenceSlice> = (set, get)
       if ((appliedSave.get(docId) ?? 0) > sendNumber) return;
       appliedSave.set(docId, sendNumber);
 
+      // The backend sets a CV whose customization or content is saved to DRAFT.
+      const savedAsDraft =
+        docState.type === "cv" &&
+        (Object.keys((payload as CvSavePayloads).customization).length > 0 ||
+          Object.keys((payload as CvSavePayloads).content).length > 0);
+      const saved = cloneDeep(sent);
+      if (savedAsDraft) (saved as { status?: string }).status = "DRAFT";
+
       set((state) => {
         const doc = state.documents.get(docId);
         if (!doc) return;
-        const saved = cloneDeep(sent);
-        // The backend sets a CV whose customization is saved to DRAFT.
-        if (docState.type === "cv" && Object.keys((payload as CvSavePayloads).customization).length > 0) {
-          (doc.current as { status?: string }).status = "DRAFT";
-          (saved as { status?: string }).status = "DRAFT";
-        }
+        if (savedAsDraft) (doc.current as { status?: string }).status = "DRAFT";
         // What was sent is on the server now; edits made meanwhile are still unsaved.
-        doc.original = saved;
+        doc.original = cloneDeep(saved);
         doc.isDirty = !isEqual(doc.current, doc.original);
         doc.isSaving = false;
         doc.error = null;
@@ -191,7 +194,7 @@ export const createPersistenceSlice: SliceCreator<PersistenceSlice> = (set, get)
       // workspace opens up to date. No refetch: it would flash the page.
       const swrKey = docState.type === "cv" ? `/api/v1/cvs/${docId}/view` : `/api/v1/templates/${docId}`;
       const version = docState.type === "cv" && serverUpdatedAt ? { updated_at: serverUpdatedAt } : {};
-      await mutate<unknown>(swrKey, (cached: unknown) => ({ ...(cached as object), ...sent, ...version }), {
+      await mutate<unknown>(swrKey, (cached: unknown) => ({ ...(cached as object), ...saved, ...version }), {
         revalidate: false,
       });
     } catch (error) {

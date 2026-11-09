@@ -78,17 +78,42 @@ describe("job detail generateMetadata", () => {
     expect(metadata.description).toMatch(/^Line one <b>not bold<\/b> x+\.\.\.$/);
   });
 
-  it.each([
-    ["not allowed", false],
-    ["allowed", true],
-    ["not stated", undefined],
-  ])("keeps the page out of search indexes, links followable, when syndication is %s", async (_label, syndicationAllowed) => {
-    mockFetchPublicJob.mockResolvedValue({ ...job, syndicationAllowed });
+  describe("indexing", () => {
+    // 38 days after the fixture's postedDate: not "May be closed".
+    const NOW = Date.parse("2026-11-08T12:00:00.000Z");
+    let dateNow: jest.SpyInstance<number, []>;
 
-    const metadata = await generateMetadata(props("abc"));
+    beforeEach(() => {
+      dateNow = jest.spyOn(Date, "now").mockReturnValue(NOW);
+    });
 
-    expect(metadata.robots).toEqual({ index: false, follow: true });
-    expect(metadata.title).toBe("React Developer at Acme");
+    afterEach(() => {
+      dateNow.mockRestore();
+    });
+
+    it("leaves the page indexable (the root's robots) when its source allows syndication", async () => {
+      mockFetchPublicJob.mockResolvedValue({ ...job, syndicationAllowed: true, descriptionComplete: true });
+
+      const metadata = await generateMetadata(props("abc"));
+
+      expect(metadata).not.toHaveProperty("robots");
+      expect(metadata.title).toBe("React Developer at Acme");
+    });
+
+    it.each<[string, Partial<JobListing>]>([
+      ["syndication is not allowed", { syndicationAllowed: false }],
+      ["syndication is not stated", { syndicationAllowed: undefined }],
+      ["the description is an excerpt", { syndicationAllowed: true, descriptionComplete: false }],
+      ["the job was posted over 90 days ago", { syndicationAllowed: true, postedDate: "2026-07-01T00:00:00.000Z" }],
+      ["the job is past its expiry", { syndicationAllowed: true, expiresAt: "2026-11-01T00:00:00.000Z" }],
+    ])("keeps the page out of search indexes, links followable, when %s", async (_label, change) => {
+      mockFetchPublicJob.mockResolvedValue({ ...job, ...change });
+
+      const metadata = await generateMetadata(props("abc"));
+
+      expect(metadata.robots).toEqual({ index: false, follow: true });
+      expect(metadata.title).toBe("React Developer at Acme");
+    });
   });
 
   it("returns non-indexable metadata when the job does not exist", async () => {

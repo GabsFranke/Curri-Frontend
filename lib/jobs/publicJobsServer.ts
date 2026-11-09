@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { headers } from "next/headers";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import { unstable_rethrow } from "next/navigation";
 import type {
   BoardFeedResponse,
@@ -46,6 +47,12 @@ export const BOARD_STATS_TIMEOUT_MS = 3000;
 export const BOARD_STATS_REVALIDATE_S = 300;
 /** How long the home page waits for the board's newest jobs; it then renders without them. */
 export const NEWEST_JOBS_TIMEOUT_MS = 3000;
+/** How long the Next server keeps the job sitemap's reads (the sitemaps and robots.txt are rebuilt hourly). */
+export const JOB_SITEMAP_REVALIDATE_S = 3600;
+/** How long a job sitemap read may take; it then counts as failed. */
+export const JOB_SITEMAP_TIMEOUT_MS = 15000;
+/** At most this many job sitemaps (45 million jobs), whatever the backend says. */
+export const MAX_JOB_SITEMAPS = 1000;
 const SOURCE_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
 const MAX_QUERY_LENGTH = 200;
 const MAX_PAGE = 50;
@@ -257,3 +264,107 @@ export const fetchPublicJob = cache(
     return data.job;
   }
 );
+
+/** One job page of a job sitemap: `GET /api/v1/job-board/sitemap/:page`'s `urls` item. */
+export interface JobSitemapUrl {
+  source: string;
+  externalId: string;
+  /** ISO date-time of the posting's last write. */
+  lastModified: string;
+}
+
+/**
+ * GET /api/v1/job-board/sitemap* for the job sitemaps and robots.txt. The
+ * same for every visitor, so no visitor headers are sent (a read outside a
+ * request keeps the routes static); `x-curri-ssr-key`, when set, keeps the
+ * backend from rate limiting the Next server. Kept `JOB_SITEMAP_REVALIDATE_S`.
+ */
+async function getJobSitemap(path: string): Promise<unknown> {
+  const requestHeaders: Record<string, string> = { Accept: "application/json" };
+  const ssrKey = process.env.JOBS_SSR_SHARED_KEY;
+  if (ssrKey) requestHeaders["x-curri-ssr-key"] = ssrKey;
+  const response = await fetch(apiUrl(path, JOB_BOARD_PATH), {
+    headers: requestHeaders,
+    next: { revalidate: JOB_SITEMAP_REVALIDATE_S },
+    signal: AbortSignal.timeout(JOB_SITEMAP_TIMEOUT_MS),
+  });
+  if (!response.ok) throw await toRequestError(response, path);
+  return response.json();
+}
+
+/**
+ * Whether this runs in `next build`: a job sitemap read that fails there
+ * gives no jobs, so the build goes on without the backend; at run time it
+ * throws, so Next.js keeps serving the sitemap it last built rather than
+ * caching an empty one for an hour.
+ */
+function isBuildPhase(): boolean {
+  return process.env.NEXT_PHASE === PHASE_PRODUCTION_BUILD;
+}
+
+/**
+ * How many job sitemaps there are (`/jobs/sitemap/0.xml` onwards): GET
+ * /api/v1/job-board/sitemap's `count` over its `pageSize`, at most
+ * `MAX_JOB_SITEMAPS`. When the request fails (logged), takes over
+ * `JOB_SITEMAP_TIMEOUT_MS`, or the answer is not a count: 0 by default, so
+ * robots.txt goes on without job sitemaps (a failing robots.txt would stop
+ * crawling); with `failOutsideBuild`, the error at run time (see
+ * `isBuildPhase`) and 0 in the build. Next.js control flow is rethrown.
+ */
+export async function fetchJobSitemapCount(
+  { failOutsideBuild = false }: { failOutsideBuild?: boolean } = {}
+): Promise<number> {
+  try {
+    const data = (await getJobSitemap("/sitemap")) as { count?: unknown; pageSize?: unknown } | null;
+    const count = data?.count;
+    const pageSize = data?.pageSize;
+    if (
+      typeof count !== "number" ||
+      !Number.isInteger(count) ||
+      count < 0 ||
+      typeof pageSize !== "number" ||
+      !Number.isInteger(pageSize) ||
+      pageSize < 1
+    ) {
+      throw new Error(`Not a job sitemap count: ${JSON.stringify(data)}`);
+    }
+    return Math.min(MAX_JOB_SITEMAPS, Math.ceil(count / pageSize));
+  } catch (error) {
+    unstable_rethrow(error);
+    logError("Job sitemap count failed", error);
+    if (failOutsideBuild && !isBuildPhase()) throw error;
+    return 0;
+  }
+}
+
+/**
+ * The job pages of one job sitemap: GET /api/v1/job-board/sitemap/:page,
+ * leaving out any the job page would not serve (a source or id
+ * `fetchPublicJob` rejects). [] when the page is not a whole number of 0 or
+ * more (no request is made). When the request fails (logged) or takes over
+ * `JOB_SITEMAP_TIMEOUT_MS`: the error at run time, so Next.js keeps the
+ * sitemap it last built, and [] in the build (see `isBuildPhase`).
+ */
+export async function fetchJobSitemapUrls(page: number): Promise<JobSitemapUrl[]> {
+  if (!Number.isInteger(page) || page < 0) return [];
+  try {
+    const data = (await getJobSitemap(`/sitemap/${page}`)) as { urls?: unknown } | null;
+    if (!Array.isArray(data?.urls)) {
+      throw new Error("A job sitemap page without urls");
+    }
+    return (data.urls as Array<Partial<Record<keyof JobSitemapUrl, unknown>> | null>).filter(
+      (url): url is JobSitemapUrl =>
+        typeof url?.source === "string" &&
+        SOURCE_PATTERN.test(url.source) &&
+        typeof url.externalId === "string" &&
+        isValidJobId(url.externalId) &&
+        typeof url.lastModified === "string" &&
+        Number.isFinite(Date.parse(url.lastModified))
+    );
+  } catch (error) {
+    unstable_rethrow(error);
+    logError(`Job sitemap page ${page} failed`, error);
+    if (!isBuildPhase()) throw error;
+    return [];
+  }
+}

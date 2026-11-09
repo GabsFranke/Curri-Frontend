@@ -81,15 +81,17 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     model_group,
     fastModelId,
     qualityModelId,
+    bestModelId,
     thinkingLevel,
     setModelGroup,
     setFastModel,
     setQualityModel,
+    setBestModel,
     setThinkingLevel,
   } = useChatSessionState(sessionId);
 
   // Consolidate model selection logic
-  const activeModel = useActiveModel(model_group, fastModelId, qualityModelId);
+  const activeModel = useActiveModel(model_group, fastModelId, qualityModelId, bestModelId);
 
   // The level goes with a message only when the active model lists it; otherwise the model's default applies.
   const { getModelById } = useModelConfig();
@@ -505,8 +507,10 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           onModelGroupChange={setModelGroup}
           selectedFastModelId={fastModelId}
           selectedQualityModelId={qualityModelId}
+          selectedBestModelId={bestModelId}
           onFastModelChange={setFastModel}
           onQualityModelChange={setQualityModel}
+          onBestModelChange={setBestModel}
           selectedThinkingLevel={thinkingLevel}
           onThinkingLevelChange={setThinkingLevel}
         />

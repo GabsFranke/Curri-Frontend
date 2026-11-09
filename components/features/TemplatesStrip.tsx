@@ -35,7 +35,6 @@ const toListItem = (template: PublicTemplate): TemplateListItem => ({
   description: template.description ?? undefined,
   styleIds: template.styles,
   styles: template.styles.map((name) => ({ id: name, name })),
-  groups: [],
   has_photo_spot: template.has_photo_spot,
   is_public: true,
   auth0_user_id: null,

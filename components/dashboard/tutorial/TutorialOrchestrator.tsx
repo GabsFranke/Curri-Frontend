@@ -58,8 +58,8 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
     (state) => state.createSessionWithInitialAction
   );
   const { setChatDrawerOpen } = useUiStore();
-  const { modelGroup, fastModelId, qualityModelId } = useUserSettingsStore();
-  const activeModel = useActiveModel(modelGroup, fastModelId, qualityModelId);
+  const { modelGroup, fastModelId, qualityModelId, bestModelId } = useUserSettingsStore();
+  const activeModel = useActiveModel(modelGroup, fastModelId, qualityModelId, bestModelId);
 
   const {
     currentStep,

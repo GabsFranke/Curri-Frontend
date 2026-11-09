@@ -5,9 +5,9 @@ import { swrFetcher } from "@/lib/swrFetchers";
 import { rememberTemplateImages } from "@/lib/templateImageMemo";
 import type { TemplateSort } from "@/store/templateGalleryStore";
 
-/** Whether an SWR key is a template list (`GET /api/v1/templates?...`), as `useTemplates` builds them. */
+/** Whether an SWR key is a template list (`GET /api/v1/templates?...`) or a batch of gallery rows (`.../templates/rows?...`), as `useTemplates` and `useTemplateRows` build them. */
 export const isTemplateListKey = (key: unknown): boolean =>
-  typeof key === "string" && key.startsWith("/api/v1/templates?");
+  typeof key === "string" && (key.startsWith("/api/v1/templates?") || key.startsWith("/api/v1/templates/rows?"));
 
 const STYLES_IN_USE_KEY = "/api/v1/templates/styles-in-use";
 
@@ -18,7 +18,7 @@ export const revalidateTemplateLists = () => mutate((key) => isTemplateListKey(k
  * Options for filtering templates
  */
 interface UseTemplatesOptions {
-  /** `yours`, `everything` (Curri's), or a group's id (`GET /templates/groups`); without it every template. */
+  /** `yours`, `everything` (Curri's), `with-photo`, `without-photo` (public ones), or a style id (public templates with that style); without it every template. */
   group?: string;
   /** Searches the names and descriptions of Curri's templates and the user's. */
   q?: string;
@@ -39,12 +39,6 @@ export interface TemplateStyleInUse {
   id: string;
   name: string;
   count: number;
-}
-
-/** A template group (`GET /templates/groups`): the gallery's rows and filter chips. */
-export interface TemplateGroup {
-  id: string;
-  label: string;
 }
 
 /**
@@ -179,10 +173,74 @@ export const useTemplates = (
   };
 };
 
-/** The template groups, in the order of the filter chips. */
-export const useTemplateGroups = () => {
-  const { data, error, isLoading } = useSWR("/api/v1/templates/groups", swrFetcher);
-  return { groups: Array.isArray(data) ? (data as TemplateGroup[]) : [], isLoading, error };
+interface UseTemplateRowsOptions {
+  /** `style`: a row per style, most used first. `photo`: With photo, then Without photo. */
+  by: "style" | "photo";
+  /** The first row of the batch. */
+  offset: number;
+  /** Rows in the batch. */
+  rows: number;
+  /** Cards each row carries. */
+  cards: number;
+  sort?: TemplateSort;
+  /** Count only templates with a photo spot. */
+  photo?: boolean;
+  /** Only these styles (a row each, or the templates that count). */
+  styleIds?: string[];
+}
+
+/** A row of `GET /templates/rows`: the group it is the first cards of, its name, its total and the cards. */
+export interface TemplateRowData {
+  group: string;
+  label: string;
+  total: number;
+  templates: TemplateListItem[];
+}
+
+interface TemplateRowsResponse {
+  rows: { group: string; label: string; total: number; templateIds: string[] }[];
+  templates: TemplateListItem[];
+  totalRows: number;
+  nextOffset: number | null;
+}
+
+/**
+ * One batch of the gallery's rows (`GET /templates/rows`), public templates
+ * only, each row's cards resolved against the batch's templates (a template
+ * in two rows is sent once). One SWR key per batch, so `revalidateTemplateLists`
+ * refreshes them with the lists.
+ */
+export const useTemplateRows = (options: UseTemplateRowsOptions, enabled = true) => {
+  const { by, offset, rows: rowCount, cards, sort, photo, styleIds } = options;
+  const queryParams = new URLSearchParams();
+  queryParams.set("by", by);
+  queryParams.set("offset", offset.toString());
+  queryParams.set("rows", rowCount.toString());
+  queryParams.set("cards", cards.toString());
+  if (sort) queryParams.set("sort", sort);
+  if (photo) queryParams.set("photo", "true");
+  styleIds?.forEach((id) => queryParams.append("styleId", id));
+
+  const { data, error, isLoading, mutate } = useSWR(enabled ? `/api/v1/templates/rows?${queryParams.toString()}` : null, swrFetcher);
+
+  const batch = useMemo(() => {
+    const response = data as TemplateRowsResponse | undefined;
+    if (!enabled || !response || !Array.isArray(response.rows)) return { rows: [] as TemplateRowData[], totalRows: 0, nextOffset: null };
+    const byId = new Map((response.templates ?? []).map((template) => [template.id, template]));
+    rememberTemplateImages(response.templates ?? []);
+    return {
+      rows: response.rows.map((row) => ({
+        group: row.group,
+        label: row.label,
+        total: row.total,
+        templates: row.templateIds.flatMap((id) => byId.get(id) ?? []),
+      })),
+      totalRows: response.totalRows ?? response.rows.length,
+      nextOffset: response.nextOffset ?? null,
+    };
+  }, [data, enabled]);
+
+  return { ...batch, isLoading, error, mutate };
 };
 
 /** The styles on the templates the user can see, most used first: the choices of the gallery's style filter. */

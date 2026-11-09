@@ -48,7 +48,7 @@ function IdleGate({ onIdle, children }: { onIdle: () => void; children: React.Re
 }
 
 /** The nearest ancestor that scrolls, where the gallery sits (the page, or Browse all's dialog). */
-function scrollParent(element: HTMLElement | null): HTMLElement | null {
+export function scrollParent(element: HTMLElement | null): HTMLElement | null {
   for (let node = element?.parentElement ?? null; node; node = node.parentElement) {
     const { overflowY } = getComputedStyle(node);
     if ((overflowY === "auto" || overflowY === "scroll") && node.scrollHeight > node.clientHeight) return node;

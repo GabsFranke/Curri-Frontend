@@ -9,6 +9,9 @@ import type {
 } from "@/types/jobs.types";
 import {
   MATCH_TIER_THRESHOLDS,
+  MIN_INDEXABLE_DESCRIPTION_CHARS,
+  STALE_POSTED_DAYS,
+  buildJobPostingJsonLd,
   cleanPastedDescription,
   collapseBlankLines,
   decodeJobIdParam,
@@ -33,11 +36,13 @@ import {
   getPublicJobPath,
   isConvertedSalary,
   isHttpUrl,
+  isIndexableJob,
   isJobsErrorCode,
   isMatchRunActive,
   isNoResponse,
   isOutcomeUnknown,
   isSearchRunActive,
+  isStaleJob,
   jobKey,
   needsFullDescription,
   OUTDATED_REASON_TEXT,
@@ -933,7 +938,7 @@ describe("API error helpers", () => {
       [
         409,
         "SEARCH_IN_PROGRESS",
-        "A search is already running. Its results will appear here when it finishes.",
+        "A search is already running. Its jobs will appear here as they are found.",
       ],
       [400, "DRAFT_EMPTY", "Add at least one search query first."],
       [400, "LOCATION_REQUIRED", "Add the country you can work from under Location, then search."],
@@ -1080,5 +1085,146 @@ describe("schema.org JSON-LD", () => {
     expect(serialized).not.toContain("</script>");
     expect(serialized).toContain("\\u003c/script>");
     expect(JSON.parse(serialized)).toEqual(payload);
+  });
+});
+
+describe("job page indexing", () => {
+  const now = NOW.getTime();
+  const fullText = "Build the services our customers rely on, review code, and ship changes every week.";
+  const indexable: JobListing = {
+    ...baseJob,
+    description: fullText,
+    postedDate: daysAgo(10),
+    syndicationAllowed: true,
+    descriptionComplete: true,
+  };
+
+  it("counts a job as May be closed past STALE_POSTED_DAYS or its expiry", () => {
+    expect(STALE_POSTED_DAYS).toBe(90);
+    expect(isStaleJob({ postedDate: daysAgo(90), expiresAt: null }, now)).toBe(false);
+    expect(isStaleJob({ postedDate: daysAgo(91), expiresAt: null }, now)).toBe(true);
+    expect(isStaleJob({ postedDate: daysAgo(1), expiresAt: daysAgo(0) }, now)).toBe(true);
+    expect(isStaleJob({ postedDate: daysAgo(1), expiresAt: daysAgo(-1) }, now)).toBe(false);
+    expect(isStaleJob({ postedDate: "", expiresAt: null }, now)).toBe(false);
+  });
+
+  it("indexes a job whose source allows it, with its full description, not May be closed", () => {
+    expect(MIN_INDEXABLE_DESCRIPTION_CHARS).toBe(80);
+    expect(isIndexableJob(indexable, now)).toBe(true);
+    expect(isIndexableJob({ ...indexable, description: "x".repeat(80) }, now)).toBe(true);
+  });
+
+  it.each<[string, Partial<JobListing>]>([
+    ["its source does not allow it", { syndicationAllowed: false }],
+    ["its source's terms are unknown", { syndicationAllowed: undefined }],
+    ["its description is an excerpt", { descriptionComplete: false }],
+    ["its description is empty", { description: "  " }],
+    ["its description is a provider's placeholder", { description: "No description available." }],
+    ["its description is under 80 characters", { description: ` ${"x".repeat(79)}\n` }],
+    ["it was posted over 90 days ago", { postedDate: daysAgo(120) }],
+    ["it is past its expiry", { expiresAt: daysAgo(1) }],
+  ])("does not index a job when %s", (_label, change) => {
+    expect(isIndexableJob({ ...indexable, ...change }, now)).toBe(false);
+  });
+
+  it("builds an on-site JobPosting with every property Google asks for", () => {
+    const job: JobListing = {
+      ...indexable,
+      description: `Build <things> & more.\n${fullText}`,
+      country: "DE",
+      isRemote: false,
+      remoteScope: null,
+      employmentType: "FULLTIME",
+      salaryMin: 90000,
+      salaryMax: 120000,
+      salaryCurrency: "eur",
+      expiresAt: daysAgo(-30),
+    };
+    const canonical = "https://curri-ai.com/jobs/jsearch/abc%2Fdef%3D%3D";
+
+    expect(buildJobPostingJsonLd(job, canonical, now)).toEqual({
+      "@context": "https://schema.org",
+      "@type": "JobPosting",
+      title: "Senior Frontend Engineer",
+      description: `Build &lt;things&gt; &amp; more.<br>${fullText}`,
+      datePosted: daysAgo(10),
+      validThrough: daysAgo(-30),
+      hiringOrganization: { "@type": "Organization", name: "Acme" },
+      jobLocation: {
+        "@type": "Place",
+        address: { "@type": "PostalAddress", addressLocality: "Berlin, Germany", addressCountry: "DE" },
+      },
+      employmentType: "FULL_TIME",
+      baseSalary: {
+        "@type": "MonetaryAmount",
+        currency: "EUR",
+        value: { "@type": "QuantitativeValue", unitText: "YEAR", minValue: 90000, maxValue: 120000 },
+      },
+      url: canonical,
+    });
+  });
+
+  it("marks a remote job up as TELECOMMUTE, open to its listed countries", () => {
+    const jsonLd = buildJobPostingJsonLd(
+      { ...indexable, isRemote: true, remoteScope: "restricted", locationRestrictions: ["AR", "BR"] },
+      "https://x.test/j",
+      now
+    );
+
+    expect(jsonLd).toMatchObject({
+      jobLocationType: "TELECOMMUTE",
+      applicantLocationRequirements: [
+        { "@type": "Country", name: "Argentina" },
+        { "@type": "Country", name: "Brazil" },
+      ],
+    });
+    expect(jsonLd).not.toHaveProperty("jobLocation");
+  });
+
+  it.each<[string, Partial<JobListing>]>([
+    ["the job is not indexable", { syndicationAllowed: false }],
+    ["it has no company", { company: " " }],
+    ["it has no posted date", { postedDate: "" }],
+    ["it is on-site with no location", { location: "", country: undefined }],
+    ["it is remote, open worldwide", { isRemote: true, remoteScope: "worldwide", locationRestrictions: [] }],
+    ["it is remote, its reach unknown", { isRemote: true, remoteScope: "unknown" }],
+  ])("builds no JobPosting when %s", (_label, change) => {
+    expect(buildJobPostingJsonLd({ ...indexable, ...change }, "https://x.test/j", now)).toBeNull();
+  });
+
+  it("leaves out a salary without a currency, and optional fields that are absent", () => {
+    const jsonLd = buildJobPostingJsonLd({ ...indexable, salaryMax: 70000 }, "https://x.test/j", now);
+
+    expect(jsonLd).not.toBeNull();
+    expect(jsonLd).not.toHaveProperty("baseSalary");
+    expect(jsonLd).not.toHaveProperty("employmentType");
+    expect(jsonLd?.jobLocation).toEqual({
+      "@type": "Place",
+      address: { "@type": "PostalAddress", addressLocality: "Berlin, Germany" },
+    });
+  });
+
+  it.each<[string, Partial<JobListing>, string | undefined]>([
+    ["90 days after posting, without an expiry", {}, daysAgo(-80)],
+    ["the expiry, when sooner", { expiresAt: daysAgo(-5) }, daysAgo(-5)],
+    ["90 days after posting, when sooner than the expiry", { expiresAt: daysAgo(-200) }, daysAgo(-80)],
+  ])("is valid through %s", (_label, change, validThrough) => {
+    expect(buildJobPostingJsonLd({ ...indexable, ...change }, "https://x.test/j", now)?.validThrough).toBe(
+      validThrough
+    );
+  });
+
+  it("emits a single salary bound with its currency", () => {
+    const jsonLd = buildJobPostingJsonLd(
+      { ...indexable, salaryMax: 70000, salaryCurrency: "USD" },
+      "https://x.test/j",
+      now
+    );
+
+    expect(jsonLd?.baseSalary).toEqual({
+      "@type": "MonetaryAmount",
+      currency: "USD",
+      value: { "@type": "QuantitativeValue", unitText: "YEAR", maxValue: 70000 },
+    });
   });
 });

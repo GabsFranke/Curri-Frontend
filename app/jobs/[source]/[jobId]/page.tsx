@@ -5,7 +5,7 @@ import type { JobListing } from "@/types/jobs.types";
 import EmptyState from "@/components/ui/EmptyState";
 import { NARROW, PublicContainer } from "@/components/public";
 import { PublicJobsRequestError, fetchPublicJob } from "@/lib/jobs/publicJobsServer";
-import { decodeJobIdParam, getPublicJobPath } from "@/lib/jobs/jobUtils";
+import { decodeJobIdParam, getPublicJobPath, isIndexableJob } from "@/lib/jobs/jobUtils";
 import JobDetailClient from "./JobDetailClient";
 
 interface JobDetailPageProps {
@@ -50,15 +50,16 @@ export async function generateMetadata({ params }: JobDetailPageProps): Promise<
     title,
     description: toMetaDescription(job.description) || `${title}. Apply on the employer's site.`,
     alternates: { canonical: getPublicJobPath(ref) },
-    // Job pages are never indexed, whatever the provider's syndicationAllowed;
-    // links from them stay followable.
-    robots: { index: false, follow: true },
+    // Indexed (the root's robots) when the source allows it, the description
+    // is complete and the job is not "May be closed"; otherwise kept out,
+    // links still followable.
+    ...(isIndexableJob(job, Date.now()) ? {} : { robots: { index: false, follow: true } }),
   };
 }
 
 /**
- * Public job detail. Its breadcrumb JSON-LD is rendered by the root
- * `@structured` slot; there is no JobPosting JSON-LD. A rate-limited read
+ * Public job detail. Its breadcrumb and, for an indexable job, JobPosting
+ * JSON-LD are rendered by the root `@structured` slot. A rate-limited read
  * (429) shows a short message with a way back to the board; any other
  * failure reaches `error.tsx`.
  */

@@ -1,3 +1,5 @@
+import { mutate } from "swr";
+
 import { useDocumentEditingStore } from "../../documentEditingStore";
 import type { DocumentData } from "../../types";
 import { fitsKeepalive, KEEPALIVE_MAX_BYTES } from "../persistenceSlice";
@@ -238,5 +240,59 @@ describe("saving a document", () => {
     const client = api();
     await save(client);
     expect(client.updateCvContent).not.toHaveBeenCalled();
+  });
+
+  describe("the CV status after a save", () => {
+    const statusOf = (value: unknown) => (value as { status?: string }).status;
+    /** What the cached CV view becomes, the cache holding a finalized CV. */
+    const cachedAfterSave = () => {
+      const call = (mutate as jest.Mock).mock.calls.find(([key]) => key === `/api/v1/cvs/${CV_ID}/view`);
+      expect(call).toBeDefined();
+      return (call![1] as (cached: unknown) => Record<string, unknown>)({ status: "FINALIZED" });
+    };
+
+    beforeEach(() => {
+      (mutate as jest.Mock).mockClear();
+    });
+
+    it("is draft in the store and the cached view after a content save", async () => {
+      const client = api();
+      client.updateCvContent.mockResolvedValue({ data: { updated_at: "2026-10-29T10:00:01.000Z" } });
+
+      type("Edited");
+      await save(client);
+
+      expect(cachedAfterSave()).toEqual(
+        expect.objectContaining({ status: "DRAFT", updated_at: "2026-10-29T10:00:01.000Z" })
+      );
+      expect(statusOf(docState().current)).toBe("DRAFT");
+      expect(statusOf(docState().original)).toBe("DRAFT");
+    });
+
+    it("is draft in the cached view after a customization save", async () => {
+      const client = api();
+      client.updateCvCustomization.mockResolvedValue({ data: { updated_at: "2026-10-29T10:00:01.000Z" } });
+
+      store().updateDocument(CV_ID, { style_overrides: { x: 1 } } as never);
+      await save(client);
+
+      expect(cachedAfterSave()).toEqual(
+        expect.objectContaining({ status: "DRAFT", updated_at: "2026-10-29T10:00:01.000Z" })
+      );
+      expect(statusOf(docState().current)).toBe("DRAFT");
+      expect(statusOf(docState().original)).toBe("DRAFT");
+    });
+
+    it("stays finalized in the cached view after a metadata-only save", async () => {
+      const client = api();
+      client.updateCvMetadata.mockResolvedValue({ data: { updated_at: "2026-10-29T10:00:01.000Z" } });
+
+      store().updateDocument(CV_ID, { cv_name: "Renamed" } as never);
+      await save(client);
+
+      expect(client.updateCvMetadata).toHaveBeenCalledTimes(1);
+      expect(cachedAfterSave()).toEqual(expect.objectContaining({ status: "FINALIZED", cv_name: "Renamed" }));
+      expect(statusOf(docState().current)).toBe("FINALIZED");
+    });
   });
 });
