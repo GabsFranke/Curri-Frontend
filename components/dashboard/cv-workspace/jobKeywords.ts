@@ -21,6 +21,16 @@ export function postingKeywords(requirements: Pick<JobRequirements, "mustHaveSki
   return words;
 }
 
+/** The options of one keyword: the extraction writes alternatives as one item, "Kafka or RabbitMQ", met by either. */
+export function keywordOptions(keyword: string): string[] {
+  return keyword.split(/\s+or\s+/i).map((option) => option.trim()).filter(Boolean);
+}
+
+/** The words the page marks: each keyword, and the options of one with alternatives. */
+export function markWords(keywords: string[]): string[] {
+  return postingKeywords({ mustHaveSkills: keywords.flatMap((word) => [word, ...keywordOptions(word)]), niceToHaveSkills: [] });
+}
+
 /** The text with its keywords picked out, whole words only, longest keyword first: `[{ text, hit }]`. */
 export function splitByKeywords(text: string, keywords: string[]): Array<{ text: string; hit: boolean }> {
   const words = keywords
@@ -56,14 +66,17 @@ function contentTexts(value: unknown, key = ""): string[] {
 /**
  * How many of the posting's keywords the CV's text holds: whole words, case-insensitive,
  * the same reading as the keywords marked on the page. Keywords count once each (case-insensitive);
- * `matched` keeps their spelling from `keywords`.
+ * one with alternatives counts when any of its options is there. `matched` keeps their spelling
+ * from `keywords`.
  */
 export function keywordCoverage(keywords: string[], cvContent: unknown): { matched: string[]; total: number } {
   const words = postingKeywords({ mustHaveSkills: keywords, niceToHaveSkills: [] });
   const texts = contentTexts(cvContent);
-  const matched = words.filter((word) => {
-    const pattern = new RegExp(`${BEFORE}${escapeRegExp(word)}${AFTER}`, "iu");
-    return texts.some((text) => pattern.test(text));
-  });
+  const matched = words.filter((word) =>
+    keywordOptions(word).some((option) => {
+      const pattern = new RegExp(`${BEFORE}${escapeRegExp(option)}${AFTER}`, "iu");
+      return texts.some((text) => pattern.test(text));
+    })
+  );
   return { matched, total: words.length };
 }
