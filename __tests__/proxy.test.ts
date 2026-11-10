@@ -75,6 +75,24 @@ describe("matcher", () => {
     expect(matcher.test("/logo.png")).toBe(false);
     expect(matcher.test("/_next/static/chunk.js")).toBe(false);
   });
+
+  // A cookie the proxy sets is forwarded with the rewritten request on top of
+  // the original, which took signed-in visitors' image requests past the
+  // backend's header limit (431, blank images).
+  it.each([
+    "/blog/images/post-cover.webp",
+    "/features/professional-templates/images/sideline/card.webp",
+    "/features/professional-templates/images/index-tab/page-2.webp",
+  ])("leaves the image rewrite %s out", (pathname) => {
+    expect(matcher.test(pathname)).toBe(false);
+  });
+
+  it.each(["/blog", "/blog/some-post", "/features/professional-templates", "/features/professional-templates/x"])(
+    "still runs the proxy for the page %s",
+    (pathname) => {
+      expect(matcher.test(pathname)).toBe(true);
+    }
+  );
 });
 
 describe("proxy", () => {
