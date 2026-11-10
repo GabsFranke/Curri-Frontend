@@ -212,7 +212,7 @@ function buildGroups(tree: Record<string, unknown>, rangeSource: unknown): Group
   return groups;
 }
 
-/** A page in miniature, for a template whose preview image is not ready yet: a name and three sections in lines. */
+/** A page in miniature, for a template whose preview image is not ready yet: a name and five sections in lines. */
 function MiniPage() {
   const bar = (width: string, color: "ink" | "muted" | "line", height = 2) => (
     <Box component="i" sx={(theme) => ({ display: "block", width, height, borderRadius: "1px", bgcolor: theme.tokens.paper[color] })} />
@@ -223,7 +223,7 @@ function MiniPage() {
         {bar("44%", "ink", 4)}
         {bar("28%", "muted")}
       </Box>
-      {[0, 1, 2].map((section) => (
+      {[0, 1, 2, 3, 4].map((section) => (
         <Box key={section} sx={{ display: "flex", flexDirection: "column", gap: "2px", mb: "2px" }}>
           {bar("26%", "ink")}
           {bar("90%", "line")}
@@ -234,10 +234,28 @@ function MiniPage() {
   );
 }
 
-/** The Template picker's box is two and a half rows of tiles high: the half row shows it scrolls. */
-const TEMPLATE_BOX_MAX_HEIGHT = 300;
 /** The next page loads when the list ends within about a row of the box. */
-const TEMPLATE_ROW_MARGIN = 120;
+const TEMPLATE_ROW_MARGIN = 240;
+
+/** Template picker layout in px: padding in the grid, gap between tiles, the tile's padding and border, the gap and the name under its page. */
+const PICKER_PADDING = 8;
+const PICKER_GAP = 8;
+const TILE_FRAME = 14;
+const TILE_GAP = 5;
+/** Room for the name and, on a most used tile, its "N CVs" line; and for the "Your most used" heading with its gap. */
+const TILE_CAPTION = 40;
+const PICKER_HEADING = 24;
+
+/** Height of one tile's A4 page (210 x 297) in the width of the bordered box (`cqw`), two tiles to a row. */
+const pageHeight = `((100cqw - ${2 * PICKER_PADDING + PICKER_GAP}px) / 2 - ${TILE_FRAME}px) * 297 / 210`;
+/** Height of one whole row of tiles. */
+const tileRowHeight = `(${pageHeight} + ${TILE_FRAME + TILE_GAP + TILE_CAPTION}px)`;
+/**
+ * Height of the box: the heading, one whole row of tiles and the top third of
+ * the next, so the cut row shows it scrolls. It follows the box's width, so it
+ * holds in a docked panel and on a phone.
+ */
+const TEMPLATE_BOX_MAX_HEIGHT = `calc(${tileRowHeight} * 4 / 3 + ${2 * PICKER_PADDING + PICKER_GAP + PICKER_HEADING}px)`;
 
 /** "1 field", "3 fields". */
 const fieldCount = (count: number) => `${count} field${count === 1 ? "" : "s"}`;
@@ -641,7 +659,7 @@ export default function DesignTab(props: DesignTabProps) {
     return notes.length > 0 ? [template.name, ...notes].join(", ") : undefined;
   };
 
-  /** One compact tile of the picker: a cropped thumbnail, the name, and for a most used template how many CVs use it. */
+  /** One tile of the picker: the whole page at A4 ratio, the name, and for a most used template how many CVs use it. */
   const renderTemplateTile = ({ template, selected: checked, radio, cvCount }: PickerTile) => {
     if (!template) return null;
     return (
@@ -677,7 +695,7 @@ export default function DesignTab(props: DesignTabProps) {
         <Box
           aria-hidden
           sx={(theme) => ({
-            height: 56,
+            aspectRatio: "210 / 297",
             borderRadius: "4px",
             overflow: "hidden",
             bgcolor: theme.tokens.paper.bg,
@@ -859,9 +877,20 @@ export default function DesignTab(props: DesignTabProps) {
             onChange={(templateId) => void switchTemplate(templateId)}
             label="Template"
             renderTile={renderTemplateTile}
-            renderSkeleton={() => <Skeleton variant="rounded" height={88} />}
+            renderSkeleton={() => (
+              <Box aria-hidden>
+                <Skeleton variant="rounded" sx={{ aspectRatio: "210 / 297", height: "auto", width: "100%" }} />
+                <Skeleton variant="text" sx={{ mt: 0.625 }} />
+              </Box>
+            )}
             loadMargin={TEMPLATE_ROW_MARGIN}
-            gridSx={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))", alignContent: "start", gap: 1, p: 1, maxHeight: TEMPLATE_BOX_MAX_HEIGHT }}
+            gridSx={{
+              gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+              alignContent: "start",
+              gap: `${PICKER_GAP}px`,
+              p: `${PICKER_PADDING}px`,
+              maxHeight: TEMPLATE_BOX_MAX_HEIGHT,
+            }}
           />
           <Button size="small" variant="text" color="inherit" sx={{ alignSelf: "flex-start" }} onClick={() => setBrowsing(true)}>
             Browse all templates
