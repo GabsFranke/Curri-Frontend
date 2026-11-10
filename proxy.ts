@@ -13,7 +13,7 @@ const publicPaths = [
 
 // Public sections matched on a path boundary: "/jobs" and "/jobs/..." are
 // public, "/jobs-x" is not (a plain startsWith would expose it). "/blog"
-// covers its posts and the images rewritten to the backend. "/dev" (the
+// covers its posts (its images skip the proxy, see the matcher). "/dev" (the
 // /dev/ui component gallery) is public in development only; the page
 // itself 404s everywhere else.
 const publicSections = [
@@ -77,7 +77,13 @@ export const config = {
      * - *.xml (sitemap files)
      * - api (API routes)
      * - videos, images (public assets)
+     * - blog/images/ and features/professional-templates/images/ (rewritten to
+     *   the backend's public image redirects). Auth0 re-sets a rolling session's
+     *   cookie on every request it sees, and Next forwards a cookie set here
+     *   with the rewritten request on top of the original, which doubles the
+     *   headers: a signed-in visitor's image request then passed the backend's
+     *   16 KB header limit and got a 431, so the image stayed blank.
      */
-    "/((?!_next/static|_next/image|favicon.ico|robots.txt|og-image.png|logo.png|iframe-controller[.]js$|.*\\.xml|api|videos|images).*)",
+    "/((?!_next/static|_next/image|favicon.ico|robots.txt|og-image.png|logo.png|iframe-controller[.]js$|.*\\.xml|api|videos|images|blog/images/|features/professional-templates/images/).*)",
   ],
 };
