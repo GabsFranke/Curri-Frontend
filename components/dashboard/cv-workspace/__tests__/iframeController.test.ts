@@ -24,15 +24,17 @@ Object.defineProperty(HTMLElement.prototype, "contentEditable", {
 
 /** The page's ResizeObserver (jsdom has none): what it observes, and a way to fire it. */
 let observed: Element[] = [];
-let resizeCallbacks: (() => void)[] = [];
+let resizeCallbacks: ((entries: { target: Element }[]) => void)[] = [];
 class FakeResizeObserver {
-  constructor(callback: () => void) {
+  constructor(callback: (entries: { target: Element }[]) => void) {
     resizeCallbacks.push(callback);
   }
   observe(element: Element) {
     observed.push(element);
   }
-  disconnect() {}
+  disconnect() {
+    observed = [];
+  }
   unobserve() {}
 }
 
@@ -1169,20 +1171,40 @@ describe("pages", () => {
 });
 
 describe("pages follow the content's size", () => {
-  let height = 400;
-  const fire = () => resizeCallbacks.forEach((callback) => callback());
+  // The layout size of each block by id (the content's and the entry's), 0 for the rest.
+  let heights: Record<string, number> = {};
+  /** The observer reports every element it watches, as the browser does when sizes change. */
+  const fire = () => resizeCallbacks.forEach((callback) => callback(observed.map((target) => ({ target }))));
 
   beforeEach(() => {
-    height = 400;
+    heights = { "cv-content": 400, entry: 120 };
     jest.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
       const element = this as HTMLElement;
-      const h = element.id === "cv-content" ? height : element.style.position === "absolute" ? SHEET_PX : 0;
+      const h = element.style.position === "absolute" ? SHEET_PX : (heights[element.id] ?? 0);
       return { top: 0, bottom: h, height: h, left: 0, right: 0, width: 600, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
     });
+    jest.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return heights[this.id] ?? 0;
+    });
+    jest.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(600);
     document.body.innerHTML = '<div class="a4-page"><div class="a4-content"><div id="cv-content"></div></div></div>';
   });
 
   const SHEET_PX = (297 * 96) / 25.4;
+  /** Runs `check` with the next frames held, and returns how many were asked for. */
+  const framesAskedWhile = (check: () => void) => {
+    const frames: unknown[] = [];
+    const schedule = jest.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+      frames.push(callback);
+      return frames.length;
+    });
+    try {
+      check();
+    } finally {
+      schedule.mockRestore();
+    }
+    return frames.length;
+  };
 
   it("watches the content once, however often the page is initialised", () => {
     send("INIT", { iframeId: "frame-1", enableInlineEdit: true });
@@ -1195,23 +1217,58 @@ describe("pages follow the content's size", () => {
     await nextFrame();
     await nextFrame();
 
-    const frames: unknown[] = [];
-    const schedule = jest.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
-      frames.push(callback);
-      return frames.length;
-    });
-    try {
-      // The report that follows the pagination's own spacers: the size it settled to.
-      fire();
-      expect(frames).toHaveLength(0);
+    // The report that follows the pagination's own spacers: the size it settled to.
+    expect(framesAskedWhile(fire)).toBe(0);
 
-      // Typing (or an image) made the content taller.
-      height = 460;
-      fire();
-      expect(frames).toHaveLength(1);
-    } finally {
-      schedule.mockRestore();
-    }
+    // Typing (or an image) made the content taller.
+    heights["cv-content"] = 460;
+    expect(framesAskedWhile(fire)).toBe(1);
+  });
+
+  it("after a pass it watches the blocks the pages are laid out from, not the content alone", async () => {
+    page('<div class="cv-container" id="container"><section id="section"><p id="entry">Text</p></section></div>');
+    await nextFrame();
+    await nextFrame();
+
+    expect(observed.map((element) => element.id)).toEqual(["cv-content", "container", "section", "entry"]);
+  });
+
+  it("sees a block shrink back though the container spanning every sheet keeps the content's size", async () => {
+    page('<div class="cv-container"><section><p id="entry">Text</p></section></div>');
+    await nextFrame();
+    await nextFrame();
+
+    // The block was tall for a pass and is back to its size: the content's height stays, held by the container.
+    heights.entry = 60;
+    expect(framesAskedWhile(fire)).toBe(1);
+  });
+
+  it("sees a block grow within the last sheet, as typing a line on page 1 does", async () => {
+    page('<div class="cv-container"><section><p id="entry">Text</p></section></div>');
+    await nextFrame();
+    await nextFrame();
+
+    heights.entry = 160;
+    expect(framesAskedWhile(fire)).toBe(1);
+  });
+
+  it("a block's width alone is no change, the content's width is", async () => {
+    page('<div class="cv-container"><section><p id="entry">Text</p></section></div>');
+    await nextFrame();
+    await nextFrame();
+
+    const width = jest.spyOn(HTMLElement.prototype, "offsetWidth", "get");
+    // A template's bar grows wider: its height, and so the pages, stay.
+    width.mockImplementation(function (this: HTMLElement) {
+      return this.id === "entry" ? 300 : 600;
+    });
+    expect(framesAskedWhile(fire)).toBe(0);
+
+    // The frame got narrower: the text wraps again.
+    width.mockImplementation(function (this: HTMLElement) {
+      return this.id === "cv-content" ? 500 : 600;
+    });
+    expect(framesAskedWhile(fire)).toBe(1);
   });
 
   it("without ResizeObserver the page still works", () => {
