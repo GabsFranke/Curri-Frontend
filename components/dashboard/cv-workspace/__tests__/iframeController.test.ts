@@ -897,6 +897,8 @@ describe("while Curri writes the CV", () => {
         canvasMuted: "#666",
         accent: "#00f",
         shadow: "none",
+        scrollbarThumb: "#999",
+        scrollbarThumbHover: "#666",
       });
       Object.entries(PAGE_MOTION).forEach(([name, ms]) => expect(page).toContain(`--curri-${name}: ${ms}ms;`));
       const css = StyleGenerator.generateInlineEditCSS(true);

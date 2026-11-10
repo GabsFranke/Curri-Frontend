@@ -3,6 +3,7 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import Box from "@mui/material/Box";
 import TemplateSheet from "@/components/dashboard/templates/gallery/TemplateSheet";
+import { FRAME_SCROLLBAR_PX } from "./StyleGenerator";
 
 // The numbers `public/iframe-controller.js` fits the page with (`sendFitZoom`, `SHEET_WIDTH_PX`,
 // `PAGE_SIDE_PX`, `FIT_MIN`, `FIT_MAX`) and `StyleGenerator` lays it out with. The frame's script cannot
@@ -24,15 +25,26 @@ export const fitZoomFor = (width: number) =>
   Math.min(FIT_MAX, Math.max(FIT_MIN, Math.floor((width / (SHEET_WIDTH_PX + 2 * PAGE_SIDE_PX)) * 100) / 100));
 
 let scrollbarWidth: number | null = null;
-/** The width of a classic scrollbar; 0 for overlay ones. The frame reserves it (`scrollbar-gutter: stable`). */
+/**
+ * The width of the frame's scrollbar, which the frame reserves (`scrollbar-gutter: stable`). The probe
+ * gets the frame's own scrollbar rule (`generateScrollbarCSS`), so it measures the same slim bar the
+ * frame draws: 10px where `::-webkit-scrollbar` applies, Firefox's thin one elsewhere.
+ */
 const measureScrollbar = (): number => {
   if (typeof document === "undefined") return 0;
   if (scrollbarWidth === null) {
+    const rule = document.createElement("style");
+    rule.textContent =
+      `.curri-scrollbar-probe::-webkit-scrollbar{width:${FRAME_SCROLLBAR_PX}px;height:${FRAME_SCROLLBAR_PX}px}` +
+      "@supports not selector(::-webkit-scrollbar){.curri-scrollbar-probe{scrollbar-width:thin}}";
     const probe = document.createElement("div");
+    probe.className = "curri-scrollbar-probe";
     probe.style.cssText = "position:absolute;top:-9999px;width:100px;height:100px;overflow:scroll;visibility:hidden";
+    document.head.appendChild(rule);
     document.body.appendChild(probe);
     scrollbarWidth = probe.offsetWidth - probe.clientWidth;
     probe.remove();
+    rule.remove();
   }
   return scrollbarWidth;
 };

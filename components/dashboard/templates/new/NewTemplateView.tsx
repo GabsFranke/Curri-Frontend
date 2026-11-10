@@ -21,6 +21,7 @@ import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useUiStore } from "@/store/uiStore";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
 import type { Template } from "@/types/style.types";
+import { thinScrollbarSx } from "@/components/jobs/JobsDialog";
 import ExampleImages from "./ExampleImages";
 import StylePicker from "./StylePicker";
 
@@ -225,7 +226,7 @@ export default function NewTemplateView() {
   };
 
   return (
-    <Box sx={{ height: "100%", overflowY: "auto", bgcolor: "background.default" }}>
+    <Box sx={[{ height: "100%", overflowY: "auto", bgcolor: "background.default" }, thinScrollbarSx]}>
       <FlowLayout
         header={
           <PageHeader

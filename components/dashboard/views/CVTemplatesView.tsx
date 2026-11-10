@@ -11,6 +11,7 @@ import { withParams } from "@/components/dashboard/cv-management/cvRoutes";
 import { NEW_TEMPLATE_PATH } from "@/components/dashboard/shell/shellRoutes";
 import { TEMPLATE_CARD_MIN_WIDTH, useTemplateGallery } from "@/components/dashboard/templates/gallery/TemplateGallery";
 import { pluralTemplates } from "@/components/dashboard/templates/gallery/templateGalleryUtils";
+import { thinScrollbarSx } from "@/components/jobs/JobsDialog";
 
 /** The page's group chip and search, in the address: `?group=modern&q=serif`. */
 const GROUP_PARAM = "group";
@@ -67,7 +68,7 @@ const CVTemplatesView: React.FC = () => {
   }, [group, q, goTo]);
 
   return (
-    <Box sx={{ height: "100%", overflow: "auto", bgcolor: "background.default" }}>
+    <Box sx={[{ height: "100%", overflow: "auto", bgcolor: "background.default" }, thinScrollbarSx]}>
       <CollectionLayout
         minCardWidth={TEMPLATE_CARD_MIN_WIDTH}
         header={

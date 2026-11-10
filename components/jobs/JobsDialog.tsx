@@ -20,10 +20,30 @@ export const jobsPaperSx = {
   borderRadius: 1,
 } as const;
 
-/** Thin scrollbars in the theme's colours (light and dark), for scrolling panes. */
+/**
+ * Thin scrollbars in the theme's colours (light and dark), for scrolling panes.
+ * Chromium and Safari get a 10px bar with a pill thumb and no arrow buttons through
+ * the ::-webkit-scrollbar rules. Chromium ignores those rules once `scrollbar-width`
+ * or `scrollbar-color` is set on the element, so Firefox, the only engine without
+ * them, gets the standard properties inside the @supports block alone.
+ */
 export const thinScrollbarSx = (theme: Theme) => ({
-  scrollbarWidth: "thin" as const,
-  scrollbarColor: `${theme.palette.text.disabled} transparent`,
+  "&::-webkit-scrollbar": { width: 10, height: 10 },
+  "&::-webkit-scrollbar-track": { backgroundColor: "transparent" },
+  "&::-webkit-scrollbar-thumb": {
+    backgroundColor: theme.palette.text.disabled,
+    // The transparent border insets the thumb: the visible pill is about 6px.
+    border: "2px solid transparent",
+    backgroundClip: "padding-box",
+    borderRadius: 5,
+  },
+  "&::-webkit-scrollbar-thumb:hover": { backgroundColor: theme.palette.text.secondary },
+  "&::-webkit-scrollbar-button": { display: "none", width: 0, height: 0 },
+  "&::-webkit-scrollbar-corner": { backgroundColor: "transparent" },
+  "@supports not selector(::-webkit-scrollbar)": {
+    scrollbarWidth: "thin",
+    scrollbarColor: `${theme.palette.text.disabled} transparent`,
+  },
 });
 
 /**

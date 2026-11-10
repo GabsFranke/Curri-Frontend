@@ -139,6 +139,7 @@ On phones the dashboard has a bottom nav (Jobs, CVs, Templates, Applications, Pr
 - **Money is dollars and cents.** Show amounts like `$4.82`, in the mono font.
 - **One primary button per screen.** Everything else is outlined, text or an icon button.
 - **Empty states have one action.** The single next step, never a list of options.
+- **Scroll areas have the slim scrollbar.** Give a scrolling element `thinScrollbarSx` (`components/jobs/JobsDialog.tsx`): a 10px pill thumb, no arrow buttons. The CV and template page frame gets the same rule from `StyleGenerator.generateScrollbarCSS`. Never set `scrollbar-width` or `scrollbar-color` outside the helper: Chromium then drops the `::-webkit-scrollbar` rules and draws its thick bar with arrows.
 
 ## Adding a page or a component
 

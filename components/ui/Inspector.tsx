@@ -4,6 +4,7 @@ import { useId, type ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
+import { thinScrollbarSx } from "@/components/jobs/JobsDialog";
 
 export interface InspectorTab {
   value: string;
@@ -49,7 +50,10 @@ export default function Inspector({ tabs, value, onChange, label, children }: In
         role="tabpanel"
         id={`${id}-panel`}
         aria-labelledby={`${id}-tab-${value}`}
-        sx={{ flex: 1, minHeight: 0, overflow: "auto", p: 2, display: "flex", flexDirection: "column", gap: 2 }}
+        sx={[
+          { flex: 1, minHeight: 0, overflow: "auto", p: 2, display: "flex", flexDirection: "column", gap: 2 },
+          thinScrollbarSx,
+        ]}
       >
         {children}
       </Box>
