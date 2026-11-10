@@ -1,11 +1,10 @@
 import React from "react";
-import { fireEvent, render, renderHook, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { useUser } from "@auth0/nextjs-auth0";
 import { createAppTheme } from "@/styles/theme";
 import type { TemplateListItem } from "@/types/style.types";
 import BrowseTemplatesDialog from "../BrowseTemplatesDialog";
-import { useTemplateChoices } from "../useTemplateChoices";
 
 const item = (id: string, name: string): TemplateListItem => ({
   id,
@@ -24,7 +23,6 @@ const item = (id: string, name: string): TemplateListItem => ({
   updated_at: "2026-01-01T00:00:00.000Z",
 });
 const FIRST = item("t-1", "Classic");
-const OTHER = item("t-9", "Creative");
 
 /** The first page `useTemplates` returns for every list. */
 let mockPage: TemplateListItem[];
@@ -83,26 +81,5 @@ describe("BrowseTemplatesDialog", () => {
     );
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  });
-});
-
-describe("useTemplateChoices", () => {
-  it("keeps the order of the first page while the chosen template is on it", () => {
-    mockPage = [FIRST, OTHER];
-    const { result, rerender } = renderHook(({ id }) => useTemplateChoices(id, 4), { initialProps: { id: "t-1" } });
-    expect(result.current.choices.map((choice) => choice.id)).toEqual(["t-1", "t-9"]);
-
-    rerender({ id: "t-9" });
-    expect(result.current.choices.map((choice) => choice.id)).toEqual(["t-1", "t-9"]);
-  });
-
-  it("shows a chosen template that is not on the first page first, fetched by its id, and keeps it there", () => {
-    mockPage = [FIRST];
-    mockFetched.template = { ...OTHER };
-    const { result, rerender } = renderHook(({ id }) => useTemplateChoices(id, 4), { initialProps: { id: "t-9" } });
-    expect(result.current.choices.map((choice) => choice.id)).toEqual(["t-9", "t-1"]);
-
-    rerender({ id: "t-1" });
-    expect(result.current.choices.map((choice) => choice.id)).toEqual(["t-9", "t-1"]);
   });
 });

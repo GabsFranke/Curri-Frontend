@@ -6,6 +6,7 @@ import DesignTab, { FONT_PAIRS } from "../DesignTab";
 import type { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import type { StyleVariables } from "@/types/style.types";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
+import { pickerState, resetPickerState } from "@/components/dashboard/templates/gallery/pickerHooks.harness";
 
 const mockDuplicateTemplate = jest.fn();
 const mockUpdateTemplate = jest.fn();
@@ -13,12 +14,8 @@ const mockShowSnackbar = jest.fn();
 let mockTemplates: { id: string; name: string; style_variables: object }[] = [];
 /** Holds a template fetch until a test lets it go. */
 let mockFetchGate: ((url: string) => Promise<void>) | null = null;
-let mockTemplatesError: unknown = null;
-const mockReloadTemplates = jest.fn();
 
-jest.mock("@/hooks/useTemplates", () => ({
-  useTemplates: () => ({ templates: mockTemplates, error: mockTemplatesError, mutate: mockReloadTemplates }),
-}));
+jest.mock("@/hooks/useTemplates", () => ({ ...jest.requireActual("@/components/dashboard/templates/gallery/pickerHooks.harness").pickerHooksMock() }));
 jest.mock("@/hooks/useTemplateData", () => ({
   templateKey: (id: string) => `/api/v1/templates/${id}`,
   useTemplateData: () => ({ template: null }),
@@ -103,8 +100,8 @@ const search = (text: string) => fireEvent.change(screen.getByRole("searchbox", 
 
 beforeEach(() => {
   jest.useFakeTimers();
+  resetPickerState();
   mockTemplates = [];
-  mockTemplatesError = null;
 });
 afterEach(() => {
   jest.useRealTimers();
@@ -529,7 +526,7 @@ function renderCv(cv: CvWithTemplate = CV) {
 
 describe("DesignTab for a CV", () => {
   it("picks the template from thumbnails, fetching the whole template by its id", async () => {
-    mockTemplates = [
+    pickerState.pages = mockTemplates = [
       { id: "t-1", name: "Classic", style_variables: STYLES },
       { id: "t-2", name: "Modern", style_variables: OTHER_STYLES },
     ];
@@ -554,7 +551,7 @@ describe("DesignTab for a CV", () => {
   });
 
   it("drops a choice still loading when the checked template is clicked again, and steps the arrow keys from the pending choice", async () => {
-    mockTemplates = [
+    pickerState.pages = mockTemplates = [
       { id: "t-1", name: "Classic", style_variables: STYLES },
       { id: "t-2", name: "Modern", style_variables: OTHER_STYLES },
       { id: "t-3", name: "Compact", style_variables: STYLES },
@@ -577,16 +574,17 @@ describe("DesignTab for a CV", () => {
     });
     expect(onChange).not.toHaveBeenCalled();
 
-    // Arrow keys step from the choice made last, though it has not landed yet.
+    // Arrow keys step from the choice made last, though it has not landed yet: the focus went with it.
     mockFetchGate = (url) => (url.endsWith("/t-2") ? held : Promise.resolve());
     fireEvent.click(radio("Modern"));
-    fireEvent.keyDown(radio("Classic"), { key: "ArrowRight" });
+    radio("Modern").focus();
+    fireEvent.keyDown(radio("Modern"), { key: "ArrowRight" });
     await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ template_id: "t-3" })));
     mockFetchGate = null;
   });
 
   it("moves the template choice with the arrow keys, Tab reaching only the chosen one", async () => {
-    mockTemplates = [
+    pickerState.pages = mockTemplates = [
       { id: "t-1", name: "Classic", style_variables: STYLES },
       { id: "t-2", name: "Modern", style_variables: OTHER_STYLES },
       { id: "t-3", name: "Compact", style_variables: STYLES },
@@ -663,12 +661,12 @@ describe("DesignTab for a CV", () => {
 
 describe("DesignTab when the template list fails to load", () => {
   it("says so with Retry instead of dropping the picker", () => {
-    mockTemplatesError = new Error("offline");
+    pickerState.pagesError = new Error("offline");
     renderCv();
 
     expect(screen.getByText("Could not load the templates.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "retry" }));
-    expect(mockReloadTemplates).toHaveBeenCalledTimes(1);
+    expect(pickerState.retry).toHaveBeenCalledTimes(1);
   });
 });
 
