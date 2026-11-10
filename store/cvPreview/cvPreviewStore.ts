@@ -9,6 +9,7 @@ import { createStore } from "zustand/vanilla";
 import { devtools } from "zustand/middleware";
 import { subscribeWithSelector } from "zustand/middleware";
 import type {
+  CVPreviewDomainActions,
   CVPreviewStore,
   CVPreviewState,
   CVPreviewStoreConfig,
@@ -50,9 +51,15 @@ const createInitialState = (
 /**
  * Creates a CV Preview store instance
  * Each CVPreview component gets its own isolated store instance
+ *
+ * The actions are read at each call through `getDomainActions`, so a store made once can run the
+ * actions of the latest render (the provider passes them in). Without it, the config's actions are used.
  */
-export function createCVPreviewStore(config: CVPreviewStoreConfig) {
-  const { domainActions, storeId = "cv-preview" } = config;
+export function createCVPreviewStore(
+  config: CVPreviewStoreConfig,
+  getDomainActions: () => CVPreviewDomainActions = () => config.domainActions
+) {
+  const { storeId = "cv-preview" } = config;
 
   const store = createStore<CVPreviewStore>()(
     devtools(
@@ -174,7 +181,7 @@ export function createCVPreviewStore(config: CVPreviewStoreConfig) {
         finalize: async () => {
           try {
             set({ isFinalizing: true, error: null }, false, "finalize:start");
-            await domainActions.onFinalize();
+            await getDomainActions().onFinalize();
           } catch (error) {
             const message =
               error instanceof Error ? error.message : "Failed to finalize CV";
@@ -192,7 +199,7 @@ export function createCVPreviewStore(config: CVPreviewStoreConfig) {
               false,
               "download:start"
             );
-            await domainActions.onDownload();
+            await getDomainActions().onDownload();
           } catch (error) {
             const message =
               error instanceof Error ? error.message : "Failed to download CV";
@@ -210,7 +217,7 @@ export function createCVPreviewStore(config: CVPreviewStoreConfig) {
               false,
               "toggleFavorite:start"
             );
-            await domainActions.onToggleFavorite();
+            await getDomainActions().onToggleFavorite();
           } catch (error) {
             const message =
               error instanceof Error
@@ -230,7 +237,7 @@ export function createCVPreviewStore(config: CVPreviewStoreConfig) {
               false,
               "duplicate:start"
             );
-            await domainActions.onDuplicate();
+            await getDomainActions().onDuplicate();
           } catch (error) {
             const message =
               error instanceof Error ? error.message : "Failed to duplicate CV";
@@ -248,7 +255,7 @@ export function createCVPreviewStore(config: CVPreviewStoreConfig) {
               false,
               "archive:start"
             );
-            await domainActions.onArchive();
+            await getDomainActions().onArchive();
           } catch (error) {
             const message =
               error instanceof Error ? error.message : "Failed to archive CV";
@@ -266,7 +273,7 @@ export function createCVPreviewStore(config: CVPreviewStoreConfig) {
               false,
               "delete:start"
             );
-            await domainActions.onDelete();
+            await getDomainActions().onDelete();
           } catch (error) {
             const message =
               error instanceof Error ? error.message : "Failed to delete CV";
@@ -280,7 +287,7 @@ export function createCVPreviewStore(config: CVPreviewStoreConfig) {
         save: async () => {
           try {
             set({ isSaving: true, error: null }, false, "save:start");
-            await domainActions.onSave();
+            await getDomainActions().onSave();
           } catch (error) {
             const message =
               error instanceof Error ? error.message : "Failed to save CV";
