@@ -1,0 +1,140 @@
+"use client";
+
+import { useMemo } from "react";
+import Box from "@mui/material/Box";
+import { format, subDays } from "date-fns";
+import type { Application } from "@/lib/api/applications";
+import { ApplicationStatuses, type ApplicationStatus } from "@/components/dashboard/cv-management/types";
+import { statusDotColor } from "@/components/dashboard/applications/applicationStatus";
+import type { AttentionItem } from "@/components/dashboard/applications/attention/needsAttention";
+import { ApplicationCardFace } from "@/components/dashboard/applications/board/ApplicationBoardCard";
+import ColumnShell, { ColumnDot } from "@/components/dashboard/applications/board/ColumnShell";
+import { FitWidth, tourFrameSx } from "./parts";
+
+/** Three columns at the board's narrowest column width (176px) and its 12px gap. */
+const BOARD_WIDTH = 3 * 176 + 2 * 12;
+
+/** How many days late the flagged follow-up is. */
+const LATE_DAYS = 3;
+
+interface SampleApplication {
+  id: string;
+  company: string;
+  title: string;
+  status: ApplicationStatus;
+  /** Days before today it was sent. */
+  appliedDaysAgo: number;
+  /** Days before today its follow-up was due: it is flagged as late. */
+  followUpDaysAgo?: number;
+}
+
+/** In the order the board shows them: each column's newest first. */
+const COLUMNS: Array<{ status: ApplicationStatus; title: string; applications: SampleApplication[] }> = [
+  {
+    status: ApplicationStatuses.APPLIED,
+    title: "Applied",
+    applications: [
+      { id: "lumen", company: "Lumen Analytics", title: "React Developer", status: ApplicationStatuses.APPLIED, appliedDaysAgo: 2 },
+      {
+        id: "bloom",
+        company: "Bloom Health Tech",
+        title: "Frontend Developer",
+        status: ApplicationStatuses.APPLIED,
+        appliedDaysAgo: 9,
+        followUpDaysAgo: LATE_DAYS,
+      },
+    ],
+  },
+  {
+    status: ApplicationStatuses.INTERVIEWING,
+    title: "Interviewing",
+    applications: [
+      { id: "tidewater", company: "Tidewater Software", title: "Frontend Engineer", status: ApplicationStatuses.INTERVIEWING, appliedDaysAgo: 14 },
+    ],
+  },
+  {
+    status: ApplicationStatuses.OFFER,
+    title: "Offer",
+    applications: [
+      { id: "fernwood", company: "Fernwood Labs", title: "UI Engineer", status: ApplicationStatuses.OFFER, appliedDaysAgo: 27 },
+    ],
+  },
+];
+
+/** A calendar day as the application form sends it. */
+const dayValue = (today: Date, daysAgo: number) => format(subDays(today, daysAgo), "yyyy-MM-dd");
+
+function toApplication(sample: SampleApplication, today: Date): Application {
+  const moment = today.toISOString();
+  return {
+    id: sample.id,
+    auth0_user_id: "",
+    cv_metadata_id: null,
+    posting_id: null,
+    company_name: sample.company,
+    job_title: sample.title,
+    application_date: dayValue(today, sample.appliedDaysAgo),
+    status: sample.status,
+    stage: sample.status === ApplicationStatuses.APPLIED ? "APPLIED" : sample.status === ApplicationStatuses.INTERVIEWING ? "INTERVIEWING" : "OFFER",
+    notes: null,
+    application_url: null,
+    contact_person: null,
+    follow_up_date: sample.followUpDaysAgo === undefined ? null : dayValue(today, sample.followUpDaysAgo),
+    priority: null,
+    source: null,
+    created_at: moment,
+    updated_at: moment,
+    cv: { id: `cv-${sample.id}`, cv_name: `${sample.title} at ${sample.company}` },
+  };
+}
+
+/**
+ * The applications board as the Applications page draws it: its columns
+ * (`ColumnShell`) and cards (`ApplicationCardFace`) on sample data, one card
+ * flagged with a late follow-up. A picture: it is hidden from assistive tech
+ * and inert, so no card can be focused, dragged or opened. Drawn at the
+ * board's width and scaled down on phones.
+ */
+export default function ApplicationsVisual() {
+  // Days are counted from today, so the sample never reads as old.
+  const columns = useMemo(() => {
+    const today = new Date();
+    return COLUMNS.map((column) => ({
+      ...column,
+      applications: column.applications.map((sample) => {
+        const application = toApplication(sample, today);
+        const flag: AttentionItem | null =
+          sample.followUpDaysAgo === undefined ? null : { application, reason: "follow-up-late", days: sample.followUpDaysAgo };
+        return { application, flag };
+      }),
+    }));
+  }, []);
+
+  return (
+    <Box
+      role="img"
+      aria-label="The applications board: Applied, Interviewing and Offer columns with four applications, one with a follow-up that is late"
+      sx={tourFrameSx}
+    >
+      <FitWidth width={BOARD_WIDTH}>
+        <Box inert sx={{ display: "flex", gap: 1.5 }}>
+          {columns.map((column) => (
+            <ColumnShell
+              key={column.status}
+              id={column.status}
+              title={column.title}
+              marker={<ColumnDot color={statusDotColor(column.status)} />}
+              count={column.applications.length}
+            >
+              {column.applications.map(({ application, flag }) => (
+                <li key={application.id}>
+                  <ApplicationCardFace application={application} flag={flag} />
+                </li>
+              ))}
+            </ColumnShell>
+          ))}
+        </Box>
+      </FitWidth>
+    </Box>
+  );
+}
