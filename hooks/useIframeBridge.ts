@@ -1,4 +1,5 @@
 import { RefObject, useCallback, useEffect, useMemo } from "react";
+import type { ScenePictures } from "@/lib/scenes/sceneHost";
 
 // Define specific payload types for each message type
 interface InitPayload {
@@ -126,6 +127,7 @@ export type IframeMessage =
   | { type: "WRITING"; payload: { active: boolean; keywords: string[] } }
   | { type: "REWRITES"; payload: { items: PageRewrite[] } }
   | { type: "REWRITE_ACTION"; payload: { path: string; action: "retry" } }
+  | { type: "SCENES"; payload: { pictures: ScenePictures } }
   | { type: "EDIT_BLOCKED"; payload: { elementId: string } }
   | { type: "FIT_ZOOM"; payload: { zoom: number } }
   | { type: "PAGE_SCROLL"; payload: { dx: number; dy: number } }
@@ -478,6 +480,14 @@ export const useIframeBridge = (
     [sendMessage]
   );
 
+  /** The 3D pictures the browser drew; the page puts them in its scene spots, and again after each content update. */
+  const sendScenes = useCallback(
+    (pictures: ScenePictures): boolean => {
+      return sendMessage({ type: "SCENES", payload: { pictures } });
+    },
+    [sendMessage]
+  );
+
   /**
    * The frame's document. `origin` is the app's own: inside the sandbox's opaque
    * origin 'self' matches nothing, so the controller is named by its full URL.
@@ -523,6 +533,7 @@ export const useIframeBridge = (
     sendSuggestions,
     sendWriting,
     sendRewrites,
+    sendScenes,
     generateIframeHTML,
   };
 };

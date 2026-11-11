@@ -71,9 +71,10 @@ export const config = {
      * - _next/static (static files)
      * - _next/image (image optimization files)
      * - favicon.ico, robots.txt, og-image.png, logo.png (metadata files)
-     * - iframe-controller.js (the CV preview script; the sandboxed frame has an
-     *   opaque origin and sends no session cookie, so it must not need one.
-     *   Anchored with $ so only that exact file is open)
+     * - iframe-controller.js (the CV preview script) and scene-host.js (the script
+     *   of the hidden frame that draws 3D pictures): each sandboxed frame has an
+     *   opaque origin and sends no session cookie, so they must not need one.
+     *   Anchored with $ so only those exact files are open)
      * - *.xml (sitemap files)
      * - api (API routes)
      * - videos, images (public assets)
@@ -84,6 +85,6 @@ export const config = {
      *   headers: a signed-in visitor's image request then passed the backend's
      *   16 KB header limit and got a 431, so the image stayed blank.
      */
-    "/((?!_next/static|_next/image|favicon.ico|robots.txt|og-image.png|logo.png|iframe-controller[.]js$|.*\\.xml|api|videos|images|blog/images/|features/professional-templates/images/).*)",
+    "/((?!_next/static|_next/image|favicon.ico|robots.txt|og-image.png|logo.png|iframe-controller[.]js$|scene-host[.]js$|.*\\.xml|api|videos|images|blog/images/|features/professional-templates/images/).*)",
   ],
 };

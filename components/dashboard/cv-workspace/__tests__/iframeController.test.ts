@@ -1482,3 +1482,134 @@ describe("the photo spot", () => {
     expect(messages("PAGE_CLICK").length).toBeGreaterThan(0);
   });
 });
+
+describe("3D scenes", () => {
+  const PNG = "data:image/png;base64,AAAA";
+  const PNG_2 = "data:image/png;base64,BBBB==";
+  const JPEG_URL = "data:image/jpeg;base64,CCCC";
+  const IMG_STYLE = "display:block;width:100%;height:100%;object-fit:contain";
+  const spot = (name: string) => document.querySelector<HTMLElement>(`[data-scene="${name}"]`)!;
+  const images = (name: string) => spot(name).querySelectorAll("img.cv-scene");
+  const scenes = (pictures: Record<string, unknown>) => send("SCENES", { pictures });
+
+  it("puts an img first in an img spot, with the markup the server's render gives", () => {
+    page('<div class="cv-container"><div data-scene="cover"><span>text</span></div></div>');
+
+    scenes({ cover: { as: "img", url: PNG } });
+
+    const image = spot("cover").firstElementChild as HTMLImageElement;
+    expect(image.tagName).toBe("IMG");
+    expect(image.className).toBe("cv-scene");
+    expect(image.getAttribute("alt")).toBe("");
+    expect(image.getAttribute("src")).toBe(PNG);
+    expect(image.getAttribute("style")).toBe(IMG_STYLE);
+    expect(spot("cover").children).toHaveLength(2);
+    expect(spot("cover").lastElementChild?.tagName).toBe("SPAN");
+  });
+
+  it("updates the src of the img it made on a later picture, and never adds a second img", () => {
+    page('<div class="cv-container"><div data-scene="cover"></div></div>');
+    scenes({ cover: { as: "img", url: PNG } });
+    const first = images("cover")[0];
+
+    scenes({ cover: { as: "img", url: JPEG_URL } });
+    scenes({ cover: { as: "img", url: PNG_2 } });
+
+    expect(images("cover")).toHaveLength(1);
+    expect(images("cover")[0]).toBe(first);
+    expect(first.getAttribute("src")).toBe(PNG_2);
+  });
+
+  it("sets --scene on a background spot", () => {
+    page('<div class="cv-container"><div data-scene="strip"></div></div>');
+
+    scenes({ strip: { as: "background", url: PNG } });
+
+    expect(spot("strip").style.getPropertyValue("--scene")).toBe(`url(${PNG})`);
+    expect(spot("strip").querySelector("img")).toBeNull();
+
+    scenes({ strip: { as: "background", url: JPEG_URL } });
+    expect(spot("strip").style.getPropertyValue("--scene")).toBe(`url(${JPEG_URL})`);
+  });
+
+  it("leaves a background spot alone when the element came with its own style attribute", () => {
+    page('<div class="cv-container"><div data-scene="strip" style="color: red"></div></div>');
+
+    scenes({ strip: { as: "background", url: PNG } });
+
+    expect(spot("strip").getAttribute("style")).toBe("color: red");
+    expect(spot("strip").style.getPropertyValue("--scene")).toBe("");
+  });
+
+  it("does not take its own earlier --scene for the element's own style: it keeps updating it", () => {
+    page('<div class="cv-container"><div data-scene="strip"></div></div>');
+    scenes({ strip: { as: "background", url: PNG } });
+
+    scenes({ strip: { as: "background", url: PNG_2 } });
+
+    expect(spot("strip").style.getPropertyValue("--scene")).toBe(`url(${PNG_2})`);
+  });
+
+  it("ignores a picture whose url is not a png or jpeg data url, and a name the pictures do not have", () => {
+    page(
+      '<div class="cv-container"><div data-scene="a"></div><div data-scene="b"></div><div data-scene="c"></div><div data-scene="toString"></div><div data-scene="none"></div></div>'
+    );
+
+    scenes({
+      a: { as: "img", url: "https://example.com/x.png" },
+      b: { as: "background", url: "data:image/svg+xml;base64,AAAA" },
+      c: { as: "img", url: "data:image/png;base64,AA\")x" },
+      toString: { as: "img", url: 5 },
+    });
+
+    expect(document.querySelector("img")).toBeNull();
+    ["a", "b", "c", "toString", "none"].forEach((name) => expect(spot(name).getAttribute("style")).toBeNull());
+    expect(spot("none").innerHTML).toBe("");
+  });
+
+  it("leaves the spots without a picture alone while the others get theirs", () => {
+    page('<div class="cv-container"><div data-scene="cover"></div><div data-scene="foot"><b>b</b></div></div>');
+
+    scenes({ cover: { as: "img", url: PNG } });
+
+    expect(images("cover")).toHaveLength(1);
+    expect(spot("foot").innerHTML).toBe("<b>b</b>");
+  });
+
+  it("applies the pictures again after every content update, which replaces the spots", () => {
+    page('<div class="cv-container"><div data-scene="cover"></div><div data-scene="strip"></div></div>');
+    scenes({ cover: { as: "img", url: PNG }, strip: { as: "background", url: JPEG_URL } });
+
+    page('<div class="cv-container"><p>new text</p><div data-scene="cover"></div><div data-scene="strip"></div></div>');
+
+    expect(images("cover")).toHaveLength(1);
+    expect(images("cover")[0].getAttribute("src")).toBe(PNG);
+    expect(spot("strip").style.getPropertyValue("--scene")).toBe(`url(${JPEG_URL})`);
+  });
+
+  it("applies the pictures that came before the first content update", () => {
+    scenes({ cover: { as: "img", url: PNG } });
+
+    page('<div class="cv-container"><div data-scene="cover"></div></div>');
+
+    expect(images("cover")).toHaveLength(1);
+  });
+
+  it("takes the pictures of the newest message: a spot the new ones do not name is left as the page has it", () => {
+    page('<div class="cv-container"><div data-scene="cover"></div></div>');
+    scenes({ cover: { as: "img", url: PNG } });
+    scenes({});
+
+    page('<div class="cv-container"><div data-scene="cover"></div></div>');
+
+    expect(images("cover")).toHaveLength(0);
+  });
+
+  it("makes an img that is no editable line and has no path", () => {
+    page('<div class="cv-container"><div data-scene="cover"></div><p data-editable data-path="summary">Text</p></div>');
+    scenes({ cover: { as: "img", url: PNG } });
+
+    expect(images("cover")[0].closest("[data-editable]")).toBeNull();
+    expect(images("cover")[0].hasAttribute("data-path")).toBe(false);
+  });
+});

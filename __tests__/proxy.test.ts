@@ -56,9 +56,12 @@ describe("matcher", () => {
   // Next compiles the matcher into an anchored regex; the source is one too.
   const matcher = new RegExp(`^${config.matcher[0]}$`);
 
-  it("leaves the CV preview script out, so the cookieless sandboxed frame can load it", () => {
-    expect(matcher.test("/iframe-controller.js")).toBe(false);
-  });
+  it.each(["/iframe-controller.js", "/scene-host.js"])(
+    "leaves %s out, so the cookieless sandboxed frame can load it",
+    (pathname) => {
+      expect(matcher.test(pathname)).toBe(false);
+    }
+  );
 
   it.each([
     "/iframe-controller.js.evil",
@@ -66,6 +69,10 @@ describe("matcher", () => {
     "/iframe-controllerxjs",
     "/iframe-controller.js/x",
     "/x/iframe-controller.js",
+    "/scene-host.js.evil",
+    "/scene-hostxjs",
+    "/scene-host.js/x",
+    "/x/scene-host.js",
     "/dashboard",
   ])("still runs the proxy for %s", (pathname) => {
     expect(matcher.test(pathname)).toBe(true);

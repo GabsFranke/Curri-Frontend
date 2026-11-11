@@ -12,6 +12,7 @@ import { Box, useTheme } from "@mui/material";
 import { StyleVariables } from "@/types/style.types";
 import { usePrefersReducedMotion } from "@/lib/motion";
 import type { ZoomLevel } from "@/store/cvPreviewStore";
+import type { ScenePictures } from "@/lib/scenes/sceneHost";
 import { StyleGenerator, type PageTheme } from "./StyleGenerator";
 import {
   useIframeBridge,
@@ -23,6 +24,8 @@ import {
 interface IframeRendererProps {
   /** Rendered HTML content to display */
   renderedHtml: string;
+  /** The 3D pictures the browser drew, sent to the page whenever they change and when it becomes ready. */
+  scenePictures?: ScenePictures | null;
   /** Style variables to apply */
   styles: StyleVariables;
   /** Style revision for reactivity tracking */
@@ -104,6 +107,7 @@ export const REVEAL_CAP_MS = 1500;
 
 export const IframeRenderer: React.FC<IframeRendererProps> = ({
   renderedHtml,
+  scenePictures,
   styles,
   styleRevision,
   baseCSS,
@@ -166,6 +170,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     sendContentUpdate,
     sendPageNavigation,
     sendInlineEditToggle,
+    sendScenes,
     generateIframeHTML,
   } = useIframeBridge(iframeRef, {
     enableInlineEdit,
@@ -310,6 +315,12 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
     const timer = setTimeout(() => setPlaceholderGone(true), reducedMotion ? 0 : theme.tokens.motion.base + 50);
     return () => clearTimeout(timer);
   }, [iframeVisible, reducedMotion, theme.tokens.motion.base]);
+
+  // The page keeps the pictures and puts them in again after each content update.
+  useEffect(() => {
+    if (!isIframeReady || !iframeRef.current || !scenePictures) return;
+    sendScenes(scenePictures);
+  }, [scenePictures, isIframeReady, sendScenes]);
 
   // Send page navigation to iframe when currentPage changes
   useEffect(() => {

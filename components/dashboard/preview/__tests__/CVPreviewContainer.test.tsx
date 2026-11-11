@@ -7,6 +7,7 @@ import { ApiError } from "@/lib/api/client";
 
 type FrameProps = {
   renderedHtml: string;
+  scenePictures?: unknown;
   onElementClick?: (payload: never) => void;
   onIframeLoad: () => void;
   onIframeReady: () => void;
@@ -32,8 +33,19 @@ jest.mock("@/lib/api/templates", () => ({
   renderTemplate: (...args: unknown[]) => mockRender(...args),
 }));
 
+// The browser's drawer: what `draw` answers is up to each test (the real one needs a frame and a Worker).
+const mockDraw = jest.fn();
+const mockDispose = jest.fn();
+jest.mock("@/lib/scenes/sceneHost", () => ({
+  ...jest.requireActual("@/lib/scenes/sceneHost"),
+  createSceneDrawer: () => ({ draw: (...args: unknown[]) => mockDraw(...args), dispose: () => mockDispose() }),
+}));
+
+const SCENE = { scene_js: "export default {}", scene_scale: 0.64, scene_runtime_version: "v1" };
+const PICTURES = (color: string) => ({ cover: { as: "img", url: `data:image/png;base64,${color}` } });
+
 // What the real hook gives: no data for a template that is still loading, never another template's
-let mockComposed: { html: string; css: string; has_scenes?: boolean } | null = { html: "<p>{{name}}</p>", css: "" };
+let mockComposed: { html: string; css: string; has_scenes?: boolean; scene_js?: string; scene_scale?: number; scene_runtime_version?: string } | null = { html: "<p>{{name}}</p>", css: "" };
 let mockComposing = false;
 
 jest.mock("@/hooks/useComposedTemplate", () => ({
@@ -103,7 +115,7 @@ describe("CVPreviewContainer", () => {
       section_metadata: METADATA,
       section_visibility: { summary: true, skills: true },
       section_order: ["summary", "skills"],
-    }, "cv-1", undefined, undefined);
+    }, "cv-1", undefined, undefined, undefined);
     expect(frameProps.renderedHtml).toBe("<p>summary,skills</p>");
   });
 
@@ -164,6 +176,92 @@ describe("CVPreviewContainer", () => {
     expect(mockRender).toHaveBeenCalledTimes(2);
   });
 
+  describe("a template with 3D the browser can draw", () => {
+    beforeEach(() => {
+      mockComposed = { html: "<p>{{name}}</p>", css: "", has_scenes: true, ...SCENE };
+      mockDraw.mockImplementation(async (_js: string, styles: { primary: string }) => PICTURES(styles.primary));
+    });
+
+    it("renders with scenes: false and no styles, draws on every style change with no settle delay, and sends the pictures to the frame", async () => {
+      const { rerender } = render(tree({ styles: { primary: "AAAA" } as unknown as StyleVariables }));
+      await flush();
+
+      expect(mockRender).toHaveBeenCalledTimes(1);
+      expect(mockRender.mock.calls[0][4]).toBeUndefined();
+      expect(mockRender.mock.calls[0][5]).toBe(false);
+      expect(mockDraw).toHaveBeenCalledTimes(1);
+      expect(mockDraw).toHaveBeenLastCalledWith(SCENE.scene_js, { primary: "AAAA" }, 0.64, "v1");
+      expect(frameProps.scenePictures).toEqual(PICTURES("AAAA"));
+
+      // A drag: each change draws at once, and the server hears nothing of it
+      for (const color of ["BBBB", "CCCC", "DDDD"]) {
+        rerender(tree({ styles: { primary: color } as unknown as StyleVariables }));
+        await flush(10);
+        expect(frameProps.scenePictures).toEqual(PICTURES(color));
+      }
+      await flush(1000);
+      expect(mockDraw).toHaveBeenCalledTimes(4);
+      expect(mockRender).toHaveBeenCalledTimes(1);
+    });
+
+    it("still renders again when the content changes", async () => {
+      const { rerender } = render(tree());
+      await flush();
+      rerender(tree({ content: cv({ section_order: ["skills", "summary"] }) }));
+      await flush(100);
+
+      expect(mockRender).toHaveBeenCalledTimes(2);
+      expect(mockRender.mock.calls[1][5]).toBe(false);
+    });
+
+    it("goes back to the server's pictures after a failed draw: styles in the render, 400 ms after the last change", async () => {
+      const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+      mockDraw.mockRejectedValue(new Error("no WebGL2"));
+      const first = { primary: "AAAA" } as unknown as StyleVariables;
+      const { rerender } = render(tree({ styles: first }));
+      await flush();
+
+      expect(warn).toHaveBeenCalled();
+      // The key gained the styles: the same template renders again, now with them
+      await flush(500);
+      expect(mockRender).toHaveBeenCalledTimes(2);
+      expect(mockRender.mock.calls[1][4]).toBe(first);
+      expect(mockRender.mock.calls[1][5]).toBeUndefined();
+      expect(frameProps.scenePictures).toBeNull();
+
+      // A style change renders once, as it did before
+      rerender(tree({ styles: { primary: "BBBB" } as unknown as StyleVariables }));
+      await flush(300);
+      expect(mockRender).toHaveBeenCalledTimes(2);
+      await flush(100);
+      await flush(100);
+      expect(mockRender).toHaveBeenCalledTimes(3);
+      expect(mockRender.mock.calls[2][4]).toEqual({ primary: "BBBB" });
+      expect(mockDraw).toHaveBeenCalledTimes(1);
+      warn.mockRestore();
+    });
+
+    it("does not count a replaced draw as a failure", async () => {
+      const { SceneSupersededError } = jest.requireActual("@/lib/scenes/sceneHost");
+      mockDraw.mockRejectedValue(new SceneSupersededError());
+      render(tree());
+      await flush(1000);
+
+      expect(mockRender).toHaveBeenCalledTimes(1);
+      expect(mockRender.mock.calls[0][5]).toBe(false);
+    });
+  });
+
+  it("keeps the server's pictures for a template with 3D when the backend sends no scene", async () => {
+    mockComposed = { html: "<p>{{name}}</p>", css: "", has_scenes: true };
+    render(tree({ styles: { primary: "AAAA" } as unknown as StyleVariables }));
+    await flush();
+
+    expect(mockDraw).not.toHaveBeenCalled();
+    expect(mockRender.mock.calls[0][4]).toEqual({ primary: "AAAA" });
+    expect(mockRender.mock.calls[0][5]).toBeUndefined();
+  });
+
   it("sends no style variables, and no render, for a style change of a template without 3D", async () => {
     const { rerender } = render(tree({ styles: { primary: "#111111" } as unknown as StyleVariables }));
     await flush();
@@ -198,6 +296,7 @@ describe("CVPreviewContainer", () => {
       }),
       "cv-1",
       undefined,
+      undefined,
       undefined
     );
     expect(frameProps.renderedHtml).toBe("<p>skills,summary</p>");
@@ -215,6 +314,7 @@ describe("CVPreviewContainer", () => {
       "tpl-1",
       expect.objectContaining({ section_order: ["skills", "summary"] }),
       "cv-1",
+      undefined,
       undefined,
       undefined
     );
@@ -393,7 +493,7 @@ describe("CVPreviewContainer", () => {
       await flush();
 
       expect(mockRender).toHaveBeenCalledTimes(1);
-      expect(mockRender).toHaveBeenCalledWith("tpl-2", expect.anything(), "cv-1", undefined, undefined);
+      expect(mockRender).toHaveBeenCalledWith("tpl-2", expect.anything(), "cv-1", undefined, undefined, undefined);
       expect(skeleton()).toBeNull();
       expect(frameProps.renderedHtml).toBe("<p>summary,skills</p>");
     });

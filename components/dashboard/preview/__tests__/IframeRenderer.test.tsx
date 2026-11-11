@@ -89,6 +89,60 @@ describe("IframeRenderer", () => {
     }
   });
 
+  describe("3D pictures", () => {
+    const PNG = { cover: { as: "img" as const, url: "data:image/png;base64,AAAA" } };
+    const JPEG = { cover: { as: "img" as const, url: "data:image/jpeg;base64,BBBB" } };
+    const toFrame = () => {
+      const frame = screen.getByTitle("CV Preview") as HTMLIFrameElement;
+      return jest.spyOn(frame.contentWindow!, "postMessage").mockImplementation(() => undefined);
+    };
+    const sceneMessages = (post: jest.SpyInstance) =>
+      post.mock.calls.filter(([message]) => message.type === "SCENES").map(([message]) => message.payload);
+
+    it("sends the pictures when the frame becomes ready, and again when they change", () => {
+      const view = renderFrame({ isIframeReady: false, scenePictures: PNG });
+      const post = toFrame();
+      expect(sceneMessages(post)).toEqual([]);
+
+      const rerender = (props: Partial<React.ComponentProps<typeof IframeRenderer>>) =>
+        view.rerender(
+          <ThemeProvider theme={createAppTheme()}>
+            <IframeRenderer
+              renderedHtml=""
+              styles={STYLES}
+              baseCSS=""
+              additionalCSS=""
+              zoomLevel={0.8}
+              currentPage={1}
+              showPageBreaks
+              enableInlineEdit
+              isTemplate={false}
+              isIframeReady
+              onIframeReady={jest.fn()}
+              {...props}
+            />
+          </ThemeProvider>
+        );
+      rerender({ scenePictures: PNG });
+      expect(sceneMessages(post)).toEqual([{ pictures: PNG }]);
+
+      rerender({ scenePictures: JPEG });
+      expect(sceneMessages(post)).toEqual([{ pictures: PNG }, { pictures: JPEG }]);
+    });
+
+    it("sends nothing while there are no pictures", () => {
+      const postMessage = jest.fn();
+      const getter = jest.spyOn(window.HTMLIFrameElement.prototype, "contentWindow", "get");
+      getter.mockReturnValue({ postMessage } as unknown as Window);
+      try {
+        renderFrame({ scenePictures: null });
+        expect(postMessage.mock.calls.filter(([message]) => message.type === "SCENES")).toEqual([]);
+      } finally {
+        getter.mockRestore();
+      }
+    });
+  });
+
   it("passes on the zoom the page measured to fit its width", () => {
     const onFitZoom = jest.fn();
     const onIframeReady = jest.fn();

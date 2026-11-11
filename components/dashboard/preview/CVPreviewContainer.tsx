@@ -17,8 +17,9 @@ import { useComposedTemplate } from "@/hooks/useComposedTemplate";
 import { listLengths, useRenderedHtml } from "@/hooks/useRenderedHtml";
 import type { ElementClickCallback, PhotoClickCallback } from "@/hooks/useIframeBridge";
 import { usePhotoStore } from "@/store/photoStore";
+import { useScenePictures } from "@/hooks/useScenePictures";
 
-/** How long styles must stay unchanged before a template with 3D renders them. */
+/** How long styles must stay unchanged before the server renders a template with 3D that the browser cannot draw. */
 const STYLE_SETTLE_MS = 400;
 
 /** How long a frame may take to start its controller (its READY message) before the preview is called failed. */
@@ -145,9 +146,12 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
 
   // The server renders. The key is what the page shows, so every way of changing
   // it (an edit, a reorder, hiding a section, undo) renders once, and a style
-  // change, which only needs CSS, never reaches the server (unless the template has 3D).
-  // A template with 3D has them baked by the server from the style variables, so its style
-  // changes render too: once, 400 ms after the last one (a slider drag is one render).
+  // change, which only needs CSS, never reaches the server. The 3D pictures of a template are
+  // drawn by the browser from the style variables on every style change, so they never reach
+  // the server either, and the render asks for none (`scenes: false`).
+  // When the browser cannot draw them (no WebGL2, a scene error, or a backend that does not send
+  // the scene), the server bakes them from the style variables: a style change then renders once,
+  // 400 ms after the last one (a slider drag is one render).
   const styleJson = useMemo(() => JSON.stringify(styles), [styles]);
   const [settledStyleJson, setSettledStyleJson] = useState(styleJson);
   useEffect(() => {
@@ -155,6 +159,8 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
     return () => clearTimeout(timer);
   }, [styleJson]);
   const hasScenes = Boolean(composedTemplate?.has_scenes);
+  const { browserScenes, pictures: scenePictures } = useScenePictures(templateId, composedTemplate, styles);
+  const serverScenes = hasScenes && !browserScenes;
   const previewContent = (content as CvWithTemplate | null)?.preview_content;
   const sectionMetadata = (content as CvWithTemplate | null)?.section_metadata;
   const sectionVisibility = (content as CvWithTemplate | null)?.section_visibility;
@@ -173,10 +179,11 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   } = useRenderedHtml(
     composedTemplate ? templateId : null,
     previewData,
-    `${composedTemplate?.html ?? ""}|${contentSignature}|${photoRevision}${hasScenes ? `|${settledStyleJson}` : ""}`,
+    `${composedTemplate?.html ?? ""}|${contentSignature}|${photoRevision}${serverScenes ? `|${settledStyleJson}` : ""}`,
     (content as CvWithTemplate | null)?.id,
     undefined,
-    hasScenes ? styles : undefined
+    serverScenes ? styles : undefined,
+    browserScenes ? false : undefined
   );
   const renderError =
     serverError ?? iframeError ?? (controllerMissing ? "The preview did not load." : null);
@@ -352,6 +359,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
     <IframeRenderer
       key={`${frameEpoch}:${frameAttempt}`} // Force remount when template changes or the frame navigated
       renderedHtml={renderedHtml}
+      scenePictures={scenePictures}
       styles={styles}
       styleRevision={styleRevision}
       baseCSS={composedTemplate?.css ?? ""}

@@ -103,6 +103,12 @@ const nextConfig: NextConfig = {
 
     // Extract the origin (protocol + hostname + port) for CSP
     const backendOrigin = backendUrl().origin;
+    // The hidden frame that draws 3D pictures (lib/scenes/sceneHost.ts) is an srcdoc frame, so it
+    // keeps this policy on top of its own: its blob Worker, the scene it imports from a blob, and
+    // the runner and three.js the backend serves must pass here too. blob: adds nothing an
+    // injected script could not already do with 'unsafe-inline' and 'unsafe-eval'.
+    const backend = backendUrl();
+    const sceneRuntime = `${backend.origin}${backend.pathname.replace(/\/+$/, '')}/api/v1/public/scene-runtime/`;
 
     return [
       {
@@ -138,7 +144,8 @@ const nextConfig: NextConfig = {
             key: 'Content-Security-Policy',
             value: [
               "default-src 'self'",
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com https://app.lemonsqueezy.com https://assets.lemonsqueezy.com",
+              `script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: ${sceneRuntime} https://www.googletagmanager.com https://www.google-analytics.com https://app.lemonsqueezy.com https://assets.lemonsqueezy.com`,
+              "worker-src 'self' blob:",
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://app.lemonsqueezy.com",
               // data: for the template fonts the backend embeds as base64 in CV previews
               "font-src 'self' https://fonts.gstatic.com data:",

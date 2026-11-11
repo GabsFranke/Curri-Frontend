@@ -19,6 +19,10 @@ let writing = false; // Curri is writing this CV: no line can be edited
 let keywords = []; // the posting's keywords, marked on the page
 let rewrites = []; // lines Curri is rewriting or failed to ({ path, status: "pending" | "error", message })
 const rewriteMarks = new Map(); // path -> { element, status, message, note } of each line marked
+let scenePictures = {}; // the 3D pictures the parent drew, by scene name ({ as, url })
+const sceneImages = new WeakMap(); // spot -> the img this script made in it
+const sceneStyled = new WeakSet(); // spots whose --scene this script set, so their style attribute is not their own
+const SCENE_IMAGE = /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/;
 
 // Send ready message to parent
 function sendMessage(type, payload) {
@@ -708,8 +712,42 @@ window.addEventListener("message", function (event) {
     scrollToPage(payload.currentPage);
   } else if (type === "CONTENT_UPDATE") {
     updateContent(payload.content);
+  } else if (type === "SCENES") {
+    scenePictures = payload && payload.pictures && typeof payload.pictures === "object" ? payload.pictures : {};
+    applyScenes();
   }
 });
+
+// The browser draws the 3D pictures, so they go into the page the way the server's render puts
+// them in: an img first in the spot, or --scene on the spot (unless it has a style of its own).
+// A spot without a picture is left alone. A content update replaces the spots, so it applies them again.
+function applyScenes() {
+  const content = document.getElementById("cv-content");
+  if (!content) return;
+  content.querySelectorAll("[data-scene]").forEach((spot) => {
+    const name = spot.getAttribute("data-scene");
+    const scene = Object.prototype.hasOwnProperty.call(scenePictures, name) ? scenePictures[name] : null;
+    if (!scene || typeof scene.url !== "string" || !SCENE_IMAGE.test(scene.url)) return;
+    if (scene.as === "background") {
+      if (spot.hasAttribute("style") && !sceneStyled.has(spot)) return;
+      spot.style.setProperty("--scene", "url(" + scene.url + ")");
+      sceneStyled.add(spot);
+      return;
+    }
+    const made = sceneImages.get(spot);
+    if (made && made.parentNode === spot) {
+      if (made.getAttribute("src") !== scene.url) made.setAttribute("src", scene.url);
+      return;
+    }
+    const image = document.createElement("img");
+    image.className = "cv-scene";
+    image.setAttribute("alt", "");
+    image.setAttribute("src", scene.url);
+    image.setAttribute("style", "display:block;width:100%;height:100%;object-fit:contain");
+    spot.insertBefore(image, spot.firstChild);
+    sceneImages.set(spot, image);
+  });
+}
 
 // Update content dynamically
 function updateContent(newContent) {
@@ -741,6 +779,7 @@ function updateContent(newContent) {
     }
 
     contentContainer.innerHTML = newContent;
+    applyScenes();
     contentLanded = announcePages = true;
 
     // Reinitialize inline editing after content update (only if enabled and initialized)

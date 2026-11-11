@@ -73,7 +73,7 @@ const NOTHING: Shown = { id: null, html: "", error: null, lists: "" };
  * `sample` says which persona and sections the server's sample CV shows; like
  * `data` it is read when the request is sent, so `renderKey` must change with it.
  * `styleVariables` (only for a template with 3D, which the server bakes from them)
- * is read the same way.
+ * is read the same way, and so is `scenes`: `false` has the server draw no 3D pictures (the browser draws them).
  *
  * What it returns belongs to `templateId`: another template starts with no
  * page and no error. After a failure that is not the template's fault, it asks
@@ -85,7 +85,8 @@ export const useRenderedHtml = (
   renderKey: string | number,
   cvId?: string,
   sample?: SampleOptions,
-  styleVariables?: StyleVariables
+  styleVariables?: StyleVariables,
+  scenes?: false
 ): UseRenderedHtmlReturn => {
   const { showSnackbar } = useSnackbar();
   const [shown, setShown] = useState<Shown>(NOTHING);
@@ -99,6 +100,8 @@ export const useRenderedHtml = (
   sampleRef.current = sample;
   const styleVariablesRef = useRef(styleVariables);
   styleVariablesRef.current = styleVariables;
+  const scenesRef = useRef(scenes);
+  scenesRef.current = scenes;
   const templateIdRef = useRef(templateId);
   templateIdRef.current = templateId;
   const showSnackbarRef = useRef(showSnackbar);
@@ -126,7 +129,7 @@ export const useRenderedHtml = (
     let page: string | null = null;
     let failure: unknown = null;
     try {
-      const response = await renderTemplate(id, dataRef.current ?? undefined, cvIdRef.current, sampleRef.current, styleVariablesRef.current);
+      const response = await renderTemplate(id, dataRef.current ?? undefined, cvIdRef.current, sampleRef.current, styleVariablesRef.current, scenesRef.current);
       page = response.data.html;
     } catch (err) {
       failure = err;
