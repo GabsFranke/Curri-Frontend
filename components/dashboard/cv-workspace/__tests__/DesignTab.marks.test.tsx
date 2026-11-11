@@ -9,12 +9,9 @@ import { createAppTheme } from "@/styles/theme";
 import DesignTab from "../DesignTab";
 import type { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import type { StyleVariables, Template } from "@/types/style.types";
+import { pickerState, resetPickerState } from "@/components/dashboard/templates/gallery/pickerHooks.harness";
 
-let mockTemplates: Partial<Template>[] = [];
-
-jest.mock("@/hooks/useTemplates", () => ({
-  useTemplates: () => ({ templates: mockTemplates, error: null, mutate: jest.fn() }),
-}));
+jest.mock("@/hooks/useTemplates", () => ({ ...jest.requireActual("@/components/dashboard/templates/gallery/pickerHooks.harness").pickerHooksMock() }));
 jest.mock("@/hooks/useApiClient", () => ({ useApiClient: () => ({ duplicateTemplate: jest.fn(), updateTemplate: jest.fn() }) }));
 jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: jest.fn() }) }));
 jest.mock("@/components/dashboard/templates/TemplateThumbnail", () => ({ __esModule: true, default: () => null }));
@@ -43,12 +40,12 @@ const picker = () => screen.getByRole("radiogroup", { name: "Template" });
 const NOTE_REST = "What you wrote stays saved and comes back on a template that shows it.";
 
 beforeEach(() => {
-  mockTemplates = [];
+  resetPickerState();
 });
 
 describe("DesignTab template tiles", () => {
   it("marks a template with a photo spot in its accessible name and with a tooltip mark outside the thumbnail", () => {
-    mockTemplates = [
+    pickerState.pages = [
       { id: "t-1", name: "Classic" },
       { id: "t-2", name: "Portrait", has_photo_spot: true },
     ];
@@ -65,7 +62,7 @@ describe("DesignTab template tiles", () => {
   });
 
   it("marks a template that leaves out CV fields with a warning mark, in singular and plural", () => {
-    mockTemplates = [
+    pickerState.pages = [
       { id: "t-1", name: "Classic" },
       { id: "t-2", name: "Sparse", check: check(["summary"]) },
       { id: "t-3", name: "Sparser", check: check(["summary", "education.*.gpa"]) },
@@ -80,7 +77,7 @@ describe("DesignTab template tiles", () => {
   });
 
   it("puts the warning first and the camera after it when a tile has both", () => {
-    mockTemplates = [{ id: "t-1", name: "Both", has_photo_spot: true, check: check(["summary"]) }];
+    pickerState.pages = [{ id: "t-1", name: "Both", has_photo_spot: true, check: check(["summary"]) }];
     renderCv();
 
     const tile = within(picker()).getByRole("radio", { name: "Both, Has a photo spot, Leaves out 1 field" });
@@ -91,7 +88,7 @@ describe("DesignTab template tiles", () => {
   });
 
   it("shows the note only for the checked template, with its fields named", () => {
-    mockTemplates = [
+    pickerState.pages = [
       { id: "t-1", name: "Classic", check: check(["certifications.*.credential_url", "education.*.gpa"]) },
       { id: "t-2", name: "Other", check: check(["summary"]) },
     ];
@@ -105,14 +102,14 @@ describe("DesignTab template tiles", () => {
   });
 
   it("uses the singular for one field", () => {
-    mockTemplates = [{ id: "t-1", name: "Classic", check: check(["summary"]) }];
+    pickerState.pages = [{ id: "t-1", name: "Classic", check: check(["summary"]) }];
     renderCv();
 
     expect(screen.getByText("This template leaves out 1 field")).toBeInTheDocument();
   });
 
   it("shows no note when the checked template is clean, even if another one leaves fields out", () => {
-    mockTemplates = [
+    pickerState.pages = [
       { id: "t-1", name: "Classic", check: check([]) },
       { id: "t-2", name: "Other", check: check(["summary"]) },
     ];

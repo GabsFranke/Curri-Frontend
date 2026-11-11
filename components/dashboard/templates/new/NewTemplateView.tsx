@@ -16,17 +16,16 @@ import { useApiClient } from "@/hooks/useApiClient";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { revalidateTemplateLists, useTemplates, useTemplateStyles } from "@/hooks/useTemplates";
 import BrowseTemplatesDialog from "@/components/dashboard/templates/gallery/BrowseTemplatesDialog";
-import { useTemplateChoices } from "@/components/dashboard/templates/gallery/useTemplateChoices";
+import { useTemplatePicker } from "@/components/dashboard/templates/gallery/useTemplatePicker";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useUiStore } from "@/store/uiStore";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
 import type { Template } from "@/types/style.types";
+import { thinScrollbarSx } from "@/components/jobs/JobsDialog";
 import ExampleImages from "./ExampleImages";
 import StylePicker from "./StylePicker";
 
 const TEMPLATE_NAME_MAX_LENGTH = 120;
-/** Templates in the picker's row beside Blank, the chosen one first; Browse all has the rest. */
-const PICKER_TEMPLATES = 3;
 /** The name a template gets when the user leaves the field empty. */
 export const DEFAULT_TEMPLATE_NAME = "New template";
 
@@ -87,14 +86,15 @@ export default function NewTemplateView() {
   const activeModel = useActiveModel(modelGroup, fastModelId, qualityModelId, bestModelId);
 
   const { styles, isLoading: stylesLoading, error: stylesError, mutate: refreshStyles } = useTemplateStyles();
-  // The user's own names, so the default name is a free one; the picker shows a short row and Browse all has the rest.
+  // The user's own names, so the default name is a free one.
   const { templates: ownTemplates } = useTemplates({ group: "yours", limit: 100 });
 
   const [styleIds, setStyleIds] = useState<string[]>([]);
   // "" is Blank: no template to copy.
   const [templateId, setTemplateId] = useState("");
   const [browsing, setBrowsing] = useState(false);
-  const { choices: templates, isLoading: templatesLoading, error: templatesError } = useTemplateChoices(templateId || null, PICKER_TEMPLATES);
+  const templatePicker = useTemplatePicker(templateId || null);
+  const { templates, isLoading: templatesLoading, error: templatesError } = templatePicker;
   const [images, setImages] = useState<File[]>([]);
   const [instructions, setInstructions] = useState("");
   const [name, setName] = useState("");
@@ -185,10 +185,11 @@ export default function NewTemplateView() {
         </Alert>
       );
     }
-    if (templates.some(hasPreview)) {
+    // A search keeps the picker, whatever it finds.
+    if (templatePicker.query !== "" || templates.some(hasPreview)) {
       return (
         <TemplatePicker
-          templates={templates}
+          picker={templatePicker}
           value={templateId}
           onChange={setTemplateId}
           disabled={busy}
@@ -225,7 +226,7 @@ export default function NewTemplateView() {
   };
 
   return (
-    <Box sx={{ height: "100%", overflowY: "auto", bgcolor: "background.default" }}>
+    <Box sx={[{ height: "100%", overflowY: "auto", bgcolor: "background.default" }, thinScrollbarSx]}>
       <FlowLayout
         header={
           <PageHeader
@@ -252,7 +253,7 @@ export default function NewTemplateView() {
                   Curri copies the template you pick, or starts blank.
                 </Typography>
               </Box>
-              <Button size="small" variant="outlined" color="inherit" sx={{ borderColor: "divider", flexShrink: 0 }} disabled={busy} onClick={() => setBrowsing(true)}>
+              <Button size="small" variant="text" color="inherit" sx={{ flexShrink: 0 }} disabled={busy} onClick={() => setBrowsing(true)}>
                 Browse all templates
               </Button>
             </Box>

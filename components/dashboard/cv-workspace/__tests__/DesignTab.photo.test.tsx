@@ -9,7 +9,7 @@ import type { StyleVariables } from "@/types/style.types";
 import { getCvPhoto, getUserPhoto } from "@/lib/api/users";
 import { usePhotoStore } from "@/store/photoStore";
 
-jest.mock("@/hooks/useTemplates", () => ({ useTemplates: () => ({ templates: [], error: null, mutate: jest.fn() }) }));
+jest.mock("@/hooks/useTemplates", () => ({ ...jest.requireActual("@/components/dashboard/templates/gallery/pickerHooks.harness").pickerHooksMock() }));
 jest.mock("@/hooks/useApiClient", () => ({ useApiClient: () => ({ duplicateTemplate: jest.fn(), updateTemplate: jest.fn() }) }));
 jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: jest.fn() }) }));
 jest.mock("@/components/dashboard/templates/TemplateThumbnail", () => ({ __esModule: true, default: () => null }));

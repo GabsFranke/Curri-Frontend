@@ -1,6 +1,6 @@
 import { renderHook } from "@testing-library/react";
 import useSWR from "swr";
-import { isTemplateListKey, useTemplateRows, useTemplateStylesInUse, useTemplates } from "../useTemplates";
+import { isTemplateListKey, useMostUsedTemplates, useTemplateRows, useTemplateStylesInUse, useTemplates } from "../useTemplates";
 import { rememberedTemplateImage } from "@/lib/templateImageMemo";
 
 jest.mock("swr", () => ({ __esModule: true, default: jest.fn(), mutate: jest.fn() }));
@@ -40,9 +40,10 @@ describe("useTemplates", () => {
 });
 
 describe("isTemplateListKey", () => {
-  it("matches lists and batches of rows, not the styles in use", () => {
+  it("matches lists, batches of rows and the most used, not the styles in use", () => {
     expect(isTemplateListKey("/api/v1/templates?page=1")).toBe(true);
     expect(isTemplateListKey("/api/v1/templates/rows?by=style")).toBe(true);
+    expect(isTemplateListKey("/api/v1/templates/most-used?limit=6")).toBe(true);
     expect(isTemplateListKey("/api/v1/templates/styles-in-use")).toBe(false);
   });
 });
@@ -112,5 +113,31 @@ describe("useTemplateStylesInUse", () => {
     mockUseSWR.mockReturnValue({ data: [{ id: "modern", name: "Modern", count: 3 }], error: undefined, isLoading: false });
     rerender();
     expect(result.current.styles).toEqual([{ id: "modern", name: "Modern", count: 3 }]);
+  });
+});
+
+describe("useMostUsedTemplates", () => {
+  it("asks for the most used, with the limit, and reads the raw array", () => {
+    mockUseSWR.mockReturnValue({
+      data: [{ id: "a", name: "A", cv_count: 3, thumbnailUrl: "https://img/most-used-a.png" }],
+      error: undefined,
+      isLoading: false,
+      mutate: jest.fn(),
+    });
+    const { result } = renderHook(() => useMostUsedTemplates(6));
+
+    expect(mockUseSWR.mock.calls.at(-1)[0]).toBe("/api/v1/templates/most-used?limit=6");
+    expect(isTemplateListKey(mockUseSWR.mock.calls.at(-1)[0])).toBe(true);
+    expect(result.current.templates.map((item) => [item.id, item.cv_count])).toEqual([["a", 3]]);
+    expect(rememberedTemplateImage("a")).toBe("https://img/most-used-a.png");
+  });
+
+  it("is an empty list while loading or after a failure, and sends nothing while disabled", () => {
+    mockUseSWR.mockReturnValue({ data: undefined, error: new Error("down"), isLoading: false, mutate: jest.fn() });
+    const { result } = renderHook(() => useMostUsedTemplates(6));
+    expect(result.current.templates).toEqual([]);
+
+    renderHook(() => useMostUsedTemplates(6, false));
+    expect(mockUseSWR.mock.calls.at(-1)[0]).toBeNull();
   });
 });

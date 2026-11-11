@@ -51,7 +51,7 @@ import OutlineTab from "./OutlineTab";
 import LineToolbar, { type LineAction } from "./LineToolbar";
 import PhotoToolbar from "./PhotoToolbar";
 import { useLineRewrite } from "./useLineRewrite";
-import { keywordCoverage, postingKeywords } from "./jobKeywords";
+import { keywordCoverage, markWords, postingKeywords } from "./jobKeywords";
 import { getAtPath, setAtPath, type CvFieldChange } from "@/lib/cvDiff";
 
 const TABS = [
@@ -338,7 +338,8 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
     const { matched, total } = keywordCoverage(keywords, content?.preview_content);
     return total ? { matched: matched.length, total } : null;
   }, [keywords, content?.preview_content]);
-  const pageKeywords = marksShown ? keywords : NO_KEYWORDS;
+  // The page marks each option of a keyword with alternatives ("Kafka", "RabbitMQ").
+  const pageKeywords = useMemo(() => (marksShown ? markWords(keywords) : NO_KEYWORDS), [marksShown, keywords]);
 
   // When the run that writes the CV ends, Curri is done writing it; when that run wrote content
   // to the CV and ended by itself (not stopped, not failed), the CV is ready to send. A run that

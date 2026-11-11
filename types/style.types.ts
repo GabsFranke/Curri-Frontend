@@ -132,6 +132,8 @@ export interface TemplateListItem {
   /** The page images of the large preview; empty until they are generated. */
   previewPageUrls: string[];
   check: TemplateCheck | null;
+  /** How many of the user's CVs use it; only on `GET /templates/most-used`. */
+  cv_count?: number;
   created_at: string;
   updated_at: string;
 }

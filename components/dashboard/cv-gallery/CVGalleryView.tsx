@@ -24,6 +24,7 @@ import CVGalleryGroup, { CV_CARD_MIN_WIDTH, CV_GRID_SX } from "./CVGalleryGroup"
 import CVGalleryCard, { CVGalleryCardActions } from "./CVGalleryCard";
 import CVBulkActionBar, { galleryBottomPadding } from "./CVBulkActionBar";
 import CVTagsPopover, { TagsMode } from "./CVTagsPopover";
+import { thinScrollbarSx } from "@/components/jobs/JobsDialog";
 
 /** The gallery's search also matches the job title and company (the panel: the name only). */
 const GALLERY_SEARCH_FIELDS: readonly CVSearchField[] = ["cv_name", "job_title", "company_name"];
@@ -285,12 +286,15 @@ const CVGalleryView: React.FC = () => {
       }}
     >
       <Box
-        sx={{
-          flex: 1,
-          overflow: "auto",
-          // While selecting, the floating selection bar covers the bottom: the last row stays clear of it.
-          pb: galleryBottomPadding(selecting),
-        }}
+        sx={[
+          {
+            flex: 1,
+            overflow: "auto",
+            // While selecting, the floating selection bar covers the bottom: the last row stays clear of it.
+            pb: galleryBottomPadding(selecting),
+          },
+          thinScrollbarSx,
+        ]}
       >
         <CollectionLayout
           minCardWidth={CV_CARD_MIN_WIDTH}

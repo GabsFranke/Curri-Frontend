@@ -13,8 +13,8 @@ const decorated = new Map(); // path -> { element, html, before, settled, accept
 const settling = new Map(); // path -> "accept" | "undo", from the click until the parent drops the change (outlives a content update)
 let focusPath = null; // the line (or its change) that gets the focus back after the parent redraws the page
 let changeCount = 0; // numbers the ids that describe each drawn rewrite
-let contentObserver = null; // sees the content change size: typing, images loading
-const settledSize = { width: -1, height: -1 }; // the content's size once the pages were last laid out
+let contentObserver = null; // sees the content's blocks change size: typing, images loading
+const settledSizes = new WeakMap(); // block -> its size once the pages were last laid out
 let writing = false; // Curri is writing this CV: no line can be edited
 let keywords = []; // the posting's keywords, marked on the page
 let rewrites = []; // lines Curri is rewriting or failed to ({ path, status: "pending" | "error", message })
@@ -1509,17 +1509,52 @@ function schedulePaginate() {
 }
 
 // The content changes size without a message from the parent (typing in a line,
-// an image loading): the pages flow again. Its own spacers move the size once,
-// and the size they leave is the one it settles to, so that is not a change.
+// an image loading, a layout that settles after the pages were laid out): the pages
+// flow again. Every block the pages are laid out from is watched, not the content
+// alone: the container spans every sheet, so the content keeps its size when a block
+// inside shrinks, or grows within the last sheet. A pass moves sizes once (its
+// spacers, pushes and the container's height), and the sizes it leaves are recorded,
+// so they are not a change.
 function observeContent() {
   const content = document.getElementById("cv-content");
   if (contentObserver || !content || typeof ResizeObserver !== "function") return;
-  contentObserver = new ResizeObserver(() => {
-    const rect = content.getBoundingClientRect();
-    if (Math.abs(rect.height - settledSize.height) <= EPSILON && Math.abs(rect.width - settledSize.width) <= EPSILON) return;
-    schedulePaginate();
+  contentObserver = new ResizeObserver((entries) => {
+    if (entries.some((entry) => sizeChanged(entry.target))) schedulePaginate();
   });
   contentObserver.observe(content);
+}
+
+// The size layout gives a block. For an HTML element a transform (an animation) does not change it.
+function layoutSize(element) {
+  if (element instanceof HTMLElement) return { width: element.offsetWidth, height: element.offsetHeight };
+  const rect = element.getBoundingClientRect();
+  return { width: rect.width, height: rect.height };
+}
+
+// A block's width moves the pages only through its height (a template's bar growing wider
+// is no change); the content's width is the frame's, so it counts.
+function sizeChanged(element) {
+  const settled = settledSizes.get(element);
+  if (!settled) return true;
+  const size = layoutSize(element);
+  return (
+    Math.abs(size.height - settled.height) > EPSILON ||
+    (settled.width !== undefined && Math.abs(size.width - settled.width) > EPSILON)
+  );
+}
+
+// After a pass: the content and its blocks, at the sizes the pass left them. Blocks a
+// content update removed are no longer watched.
+function watchBlocks(content) {
+  if (!contentObserver) return;
+  contentObserver.disconnect();
+  const watch = (element) => {
+    const size = layoutSize(element);
+    settledSizes.set(element, element === content ? size : { height: size.height });
+    contentObserver.observe(element);
+    flowChildren(element).forEach(watch);
+  };
+  watch(content);
 }
 
 function paginate() {
@@ -1557,9 +1592,7 @@ function paginate() {
   // bottom corner in the PDF): the container spans every sheet, so they stay at the corners
   // of the first and last sheet instead of landing where the content happens to end.
   if (container) container.style.minHeight = total + "px";
-  const settled = content.getBoundingClientRect();
-  settledSize.width = settled.width;
-  settledSize.height = settled.height;
+  watchBlocks(content);
   const fontsSettled = !document.fonts || document.fonts.status !== "loading";
   if (announcePages ? fontsSettled : pages !== lastPageCount) {
     // `settled`: the content is on the sheets and its fonts are in, so the page will not move again.

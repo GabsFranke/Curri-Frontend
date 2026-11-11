@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import NewTemplateView, { nextDefaultTemplateName } from "../NewTemplateView";
+import { pickerState, resetPickerState } from "@/components/dashboard/templates/gallery/pickerHooks.harness";
 
 const mockPush = jest.fn();
 jest.mock("next/navigation", () => ({
@@ -36,7 +37,15 @@ const mockRevalidateLists = jest.fn();
 const mockRefreshStyles = jest.fn();
 let mockStylesState: { styles: unknown[]; isLoading: boolean; error?: Error };
 let mockTemplatesState: { templates: unknown[]; isLoading: boolean; error?: Error };
+/** The templates the page lists: its own (for the default name) and the picker's first page. */
+const setTemplates = (state: { templates: unknown[]; isLoading: boolean; error?: Error }) => {
+  mockTemplatesState = state;
+  pickerState.pages = state.templates as typeof pickerState.pages;
+  pickerState.pagesLoading = state.isLoading;
+  pickerState.pagesError = state.error;
+};
 jest.mock("@/hooks/useTemplates", () => ({
+  ...jest.requireActual("@/components/dashboard/templates/gallery/pickerHooks.harness").pickerHooksMock(),
   useTemplates: () => ({ ...mockTemplatesState, mutate: jest.fn() }),
   useTemplateStyles: () => ({ ...mockStylesState, mutate: mockRefreshStyles }),
   revalidateTemplateLists: () => mockRevalidateLists(),
@@ -83,7 +92,8 @@ const order = (mock: jest.Mock) => mock.mock.invocationCallOrder[0];
 beforeEach(() => {
   jest.clearAllMocks();
   mockStylesState = { styles: STYLES, isLoading: false };
-  mockTemplatesState = { templates: TEMPLATES, isLoading: false };
+  resetPickerState();
+  setTemplates({ templates: TEMPLATES, isLoading: false });
   mockCreate.mockResolvedValue({ data: { id: "blank-1", name: "New template" } });
   mockDuplicate.mockResolvedValue({ data: { id: "copy-1", name: "Modern (Copy)" } });
   mockUpdate.mockResolvedValue({ data: {} });
@@ -183,10 +193,10 @@ describe("NewTemplateView", () => {
   });
 
   it("numbers the default name past the names the user already has", async () => {
-    mockTemplatesState = {
+    setTemplates({
       templates: [...TEMPLATES, { id: "tpl-3", name: "New template" }, { id: "tpl-4", name: "New template 2" }],
       isLoading: false,
-    };
+    });
     renderPage();
     writeInstructions("Make it bold");
 
@@ -197,7 +207,7 @@ describe("NewTemplateView", () => {
   });
 
   it("sends a typed name as typed, even when the user already has it", async () => {
-    mockTemplatesState = { templates: [...TEMPLATES, { id: "tpl-3", name: "New template" }], isLoading: false };
+    setTemplates({ templates: [...TEMPLATES, { id: "tpl-3", name: "New template" }], isLoading: false });
     renderPage();
     writeInstructions("Make it bold");
     fireEvent.change(screen.getByLabelText("Template name (optional)"), { target: { value: "New template" } });
@@ -209,7 +219,7 @@ describe("NewTemplateView", () => {
   });
 
   it("numbers the default name of a copy too", async () => {
-    mockTemplatesState = { templates: [...TEMPLATES, { id: "tpl-3", name: "New template" }], isLoading: false };
+    setTemplates({ templates: [...TEMPLATES, { id: "tpl-3", name: "New template" }], isLoading: false });
     renderPage();
     pickTemplate("Classic");
     writeInstructions("Make it bold");
@@ -258,13 +268,13 @@ describe("NewTemplateView", () => {
   });
 
   it("shows a Blank card first when the templates have previews, and it is a normal radio", async () => {
-    mockTemplatesState = {
+    setTemplates({
       templates: [
         { id: "tpl-1", name: "Modern", thumbnailUrl: "https://example.test/modern.png" },
         { id: "tpl-2", name: "Classic", thumbnailUrl: "https://example.test/classic.png" },
       ],
       isLoading: false,
-    };
+    });
     renderPage();
     const radios = screen.getAllByRole("radio");
     expect(radios.map((radio) => radio.getAttribute("aria-label"))).toEqual(["Blank", "Modern", "Classic"]);
@@ -292,6 +302,27 @@ describe("NewTemplateView", () => {
     fireEvent.click(createButton());
     await waitFor(() => expect(mockCreate).toHaveBeenCalled());
     expect(mockDuplicate).not.toHaveBeenCalled();
+  });
+
+  it("starts on Blank, then lists the most used templates and the rest, and Blank stays the default", () => {
+    pickerState.mostUsed = [{ id: "tpl-2", name: "Classic", thumbnailUrl: "https://example.test/classic.png", cv_count: 2 }];
+    setTemplates({
+      templates: [
+        { id: "tpl-1", name: "Modern", thumbnailUrl: "https://example.test/modern.png" },
+        { id: "tpl-2", name: "Classic", thumbnailUrl: "https://example.test/classic.png" },
+      ],
+      isLoading: false,
+    });
+    renderPage();
+
+    expect(screen.getAllByRole("radio").map((radio) => radio.getAttribute("aria-label"))).toEqual(["Blank", "Classic", "Modern"]);
+    expect(screen.getByText("2 CVs")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Blank" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("button", { name: "Browse all templates" })).toHaveClass("MuiButton-text");
+    // Arrow keys cross from Blank into the first section and out of it into the second.
+    fireEvent.keyDown(screen.getByRole("radio", { name: "Blank" }), { key: "ArrowRight" });
+    fireEvent.keyDown(screen.getByRole("radio", { name: "Classic" }), { key: "ArrowRight" });
+    expect(screen.getByRole("radio", { name: "Modern" })).toHaveAttribute("aria-checked", "true");
   });
 
   it("locks the inputs while it runs, keeps focus on the button and ignores a second press", async () => {
@@ -382,7 +413,7 @@ describe("NewTemplateView", () => {
   });
 
   it("keeps Create usable when the templates fail to load", async () => {
-    mockTemplatesState = { templates: [], isLoading: false, error: new Error("down") };
+    setTemplates({ templates: [], isLoading: false, error: new Error("down") });
     renderPage();
     pickStyle("Style 0");
 
@@ -396,7 +427,7 @@ describe("NewTemplateView", () => {
   });
 
   it("creates a blank template when there are no templates at all", async () => {
-    mockTemplatesState = { templates: [], isLoading: false };
+    setTemplates({ templates: [], isLoading: false });
     renderPage();
     pickStyle("Style 0");
 

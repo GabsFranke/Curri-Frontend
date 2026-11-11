@@ -1,4 +1,4 @@
-import { keywordCoverage, postingKeywords, splitByKeywords } from "../jobKeywords";
+import { keywordCoverage, keywordOptions, markWords, postingKeywords, splitByKeywords } from "../jobKeywords";
 
 describe("postingKeywords", () => {
   it("joins must-have then nice-to-have skills, each once whatever its case", () => {
@@ -40,6 +40,30 @@ describe("keywordCoverage", () => {
     expect(keywordCoverage(["React", "react", " "], cv)).toEqual({ matched: ["React"], total: 1 });
     expect(keywordCoverage(["React"], null)).toEqual({ matched: [], total: 1 });
     expect(keywordCoverage([], cv)).toEqual({ matched: [], total: 0 });
+  });
+
+  it("counts a keyword with alternatives once, when the CV holds any of its options", () => {
+    expect(keywordCoverage(["Kafka or Docker", "Redux or Zustand", "MySQL or PostgreSQL or SQLite"], cv)).toEqual({
+      matched: ["Kafka or Docker", "MySQL or PostgreSQL or SQLite"],
+      total: 3,
+    });
+  });
+});
+
+describe("keywordOptions", () => {
+  it("splits alternatives joined by \" or \", whatever its case", () => {
+    expect(keywordOptions("Kafka or RabbitMQ OR SQS")).toEqual(["Kafka", "RabbitMQ", "SQS"]);
+  });
+
+  it("leaves a keyword without alternatives whole, \"or\" inside a word included", () => {
+    expect(keywordOptions("Oracle")).toEqual(["Oracle"]);
+    expect(keywordOptions("Ruby on Rails")).toEqual(["Ruby on Rails"]);
+  });
+});
+
+describe("markWords", () => {
+  it("adds the options of a keyword with alternatives, each word once", () => {
+    expect(markWords(["Kafka or RabbitMQ", "Go", "kafka"])).toEqual(["Kafka or RabbitMQ", "Kafka", "RabbitMQ", "Go"]);
   });
 });
 

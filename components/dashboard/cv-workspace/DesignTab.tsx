@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import isEqual from "lodash/isEqual";
 import { mutate } from "swr";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import InputAdornment from "@mui/material/InputAdornment";
+import Skeleton from "@mui/material/Skeleton";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import type { Theme } from "@mui/material/styles";
@@ -23,7 +24,8 @@ import type { Swatch } from "@/components/ui/SwatchPicker";
 import CvPhotoGroup from "./CvPhotoGroup";
 import TemplateThumbnail from "@/components/dashboard/templates/TemplateThumbnail";
 import BrowseTemplatesDialog from "@/components/dashboard/templates/gallery/BrowseTemplatesDialog";
-import { useTemplateChoices, type TemplateChoice } from "@/components/dashboard/templates/gallery/useTemplateChoices";
+import TemplatePickerBox, { cvCountLabel, type PickerTile } from "@/components/dashboard/templates/gallery/TemplatePickerBox";
+import { useTemplatePicker, type TemplateChoice } from "@/components/dashboard/templates/gallery/useTemplatePicker";
 import { warningNoteSx } from "@/components/dashboard/templates/TemplateCheckNote";
 import { fieldLabel } from "@/components/dashboard/templates/fieldLabel";
 import { DynamicStyleControl } from "@/components/dashboard/editor/controls";
@@ -210,7 +212,7 @@ function buildGroups(tree: Record<string, unknown>, rangeSource: unknown): Group
   return groups;
 }
 
-/** A page in miniature, for a template whose preview image is not ready yet: a name and three sections in lines. */
+/** A page in miniature, for a template whose preview image is not ready yet: a name and five sections in lines. */
 function MiniPage() {
   const bar = (width: string, color: "ink" | "muted" | "line", height = 2) => (
     <Box component="i" sx={(theme) => ({ display: "block", width, height, borderRadius: "1px", bgcolor: theme.tokens.paper[color] })} />
@@ -221,7 +223,7 @@ function MiniPage() {
         {bar("44%", "ink", 4)}
         {bar("28%", "muted")}
       </Box>
-      {[0, 1, 2].map((section) => (
+      {[0, 1, 2, 3, 4].map((section) => (
         <Box key={section} sx={{ display: "flex", flexDirection: "column", gap: "2px", mb: "2px" }}>
           {bar("26%", "ink")}
           {bar("90%", "line")}
@@ -232,8 +234,28 @@ function MiniPage() {
   );
 }
 
-/** Tiles in the Template picker: the chosen template and five more. */
-const TEMPLATE_TILES = 6;
+/** The next page loads when the list ends within about a row of the box. */
+const TEMPLATE_ROW_MARGIN = 240;
+
+/** Template picker layout in px: padding in the grid, gap between tiles, the tile's padding and border, the gap and the name under its page. */
+const PICKER_PADDING = 8;
+const PICKER_GAP = 8;
+const TILE_FRAME = 14;
+const TILE_GAP = 5;
+/** Room for the name and, on a most used tile, its "N CVs" line; and for the "Your most used" heading with its gap. */
+const TILE_CAPTION = 40;
+const PICKER_HEADING = 24;
+
+/** Height of one tile's A4 page (210 x 297) in the width of the bordered box (`cqw`), two tiles to a row. */
+const pageHeight = `((100cqw - ${2 * PICKER_PADDING + PICKER_GAP}px) / 2 - ${TILE_FRAME}px) * 297 / 210`;
+/** Height of one whole row of tiles. */
+const tileRowHeight = `(${pageHeight} + ${TILE_FRAME + TILE_GAP + TILE_CAPTION}px)`;
+/**
+ * Height of the box: the heading, one whole row of tiles and the top third of
+ * the next, so the cut row shows it scrolls. It follows the box's width, so it
+ * holds in a docked panel and on a phone.
+ */
+const TEMPLATE_BOX_MAX_HEIGHT = `calc(${tileRowHeight} * 4 / 3 + ${2 * PICKER_PADDING + PICKER_GAP + PICKER_HEADING}px)`;
 
 /** "1 field", "3 fields". */
 const fieldCount = (count: number) => `${count} field${count === 1 ? "" : "s"}`;
@@ -414,12 +436,9 @@ export default function DesignTab(props: DesignTabProps) {
   const openedStyles = opened.styles;
   // The copy Save as my template made before a later step failed, and the template it copies.
   const madeCopy = useRef<{ sourceId: string; copy: Template } | null>(null);
-  // The chosen template and the first five; Browse all has the rest.
-  const { choices: templates, error: templatesError, mutate: reloadTemplates } = useTemplateChoices(
-    cv?.template_id ?? null,
-    TEMPLATE_TILES,
-    cv !== null
-  );
+  // This CV's template first, then the most used and the rest a page at a time; the search finds any.
+  const picker = useTemplatePicker(cv?.template_id ?? null, cv !== null);
+  const templates = picker.templates;
   const [browsing, setBrowsing] = useState(false);
   const latestSwitch = useRef<string | null>(null);
   const { duplicateTemplate, updateTemplate } = useApiClient();
@@ -629,23 +648,84 @@ export default function DesignTab(props: DesignTabProps) {
   }, [photoRequest, hasPhotoSpot]);
   // The CV fields the checked template does not show.
   const leftOut = checked?.check?.missing_fields ?? [];
-  /** The tile's accessible name: the template's, then what its marks say. */
-  const tileName = (template: TemplateChoice) => {
+  /** The tile's accessible name: the template's, then what its marks and its count of CVs say. */
+  const tileName = (template: TemplateChoice, cvCount: number | undefined) => {
     const missing = template.check?.missing_fields.length ?? 0;
-    const notes = [template.has_photo_spot && "Has a photo spot", missing > 0 && `Leaves out ${fieldCount(missing)}`].filter(Boolean);
+    const notes = [
+      template.has_photo_spot && "Has a photo spot",
+      missing > 0 && `Leaves out ${fieldCount(missing)}`,
+      cvCount !== undefined && cvCountLabel(cvCount),
+    ].filter(Boolean);
     return notes.length > 0 ? [template.name, ...notes].join(", ") : undefined;
   };
 
-  /** Arrow keys move the choice to the next or previous template, and the focus with it. */
-  const handleTemplateKeys = (event: KeyboardEvent<HTMLElement>) => {
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-    if (!step) return;
-    event.preventDefault();
-    // From the tile chosen last, even while its template is still loading.
-    const from = templates.findIndex((item) => item.id === (latestSwitch.current ?? cv?.template_id));
-    const next = (Math.max(from, 0) + step + templates.length) % templates.length;
-    void switchTemplate(templates[next].id);
-    event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
+  /** One tile of the picker: the whole page at A4 ratio, the name, and for a most used template how many CVs use it. */
+  const renderTemplateTile = ({ template, selected: checked, radio, cvCount }: PickerTile) => {
+    if (!template) return null;
+    return (
+      <Box
+        component="button"
+        type="button"
+        {...radio}
+        aria-label={tileName(template, cvCount)}
+        sx={(theme) => ({
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "stretch",
+          gap: 0.625,
+          minWidth: 0,
+          position: "relative",
+          p: 0.75,
+          borderRadius: `${theme.tokens.radius.md}px`,
+          border: 1,
+          borderColor: checked ? "primary.main" : "divider",
+          boxShadow: checked ? `0 0 0 1px ${theme.palette.primary.main}` : "none",
+          bgcolor: "background.paper",
+          color: "text.primary",
+          cursor: "pointer",
+          font: "inherit",
+          typography: "caption",
+          textAlign: "center",
+          transition: `border-color ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}, box-shadow ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
+          "&:hover": { borderColor: checked ? "primary.main" : "primary.line" },
+          "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
+          "@media (prefers-reduced-motion: reduce)": { transition: "none" },
+        })}
+      >
+        <Box
+          aria-hidden
+          sx={(theme) => ({
+            aspectRatio: "210 / 297",
+            borderRadius: "4px",
+            overflow: "hidden",
+            bgcolor: theme.tokens.paper.bg,
+            "& img": { objectPosition: "top" },
+            "& .MuiSvgIcon-root": { display: "none" },
+            "& .MuiTypography-root": { display: "none" },
+          })}
+        >
+          {template.thumbnailUrl || template.preview_image_url ? <TemplateThumbnail template={template} variant="image" /> : <MiniPage />}
+        </Box>
+        <TemplateMarks hasPhotoSpot={!!template.has_photo_spot} missing={template.check?.missing_fields.length ?? 0} />
+        <Box
+          component="span"
+          sx={{
+            display: "-webkit-box",
+            WebkitBoxOrient: "vertical",
+            WebkitLineClamp: 2,
+            overflow: "hidden",
+            overflowWrap: "anywhere",
+          }}
+        >
+          {template.name}
+        </Box>
+        {cvCount !== undefined && (
+          <Box component="span" sx={{ color: "text.secondary" }}>
+            {cvCountLabel(cvCount)}
+          </Box>
+        )}
+      </Box>
+    );
   };
 
   const saveAsTemplate = async () => {
@@ -778,11 +858,9 @@ export default function DesignTab(props: DesignTabProps) {
         )}
       </Box>
 
-      {cv && templatesError && templates.length === 0 && (
-        <ErrorAlert message="Could not load the templates." onRetry={() => void reloadTemplates()} />
-      )}
+      {cv && picker.error && <ErrorAlert message="Could not load the templates." onRetry={() => picker.mutate()} />}
 
-      {cv && templates.length > 0 && (
+      {cv && !picker.isLoading && !picker.error && (
         <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
           <Typography
             variant="eyebrow"
@@ -793,84 +871,28 @@ export default function DesignTab(props: DesignTabProps) {
             }}>
             Template
           </Typography>
-          <Box
-            role="radiogroup"
-            aria-label="Template"
-            onKeyDown={handleTemplateKeys}
-            sx={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 1 }}
-          >
-            {templates.map((template, index) => {
-              const checked = template.id === cv.template_id;
-              return (
-                <Box
-                  component="button"
-                  type="button"
-                  role="radio"
-                  key={template.id}
-                  aria-checked={checked}
-                  aria-label={tileName(template)}
-                  tabIndex={checked || (checkedTemplate === -1 && index === 0) ? 0 : -1}
-                  onClick={() => void switchTemplate(template.id)}
-                  sx={(theme) => ({
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "stretch",
-                    gap: 0.625,
-                    minWidth: 0,
-                    position: "relative",
-                    p: 0.75,
-                    borderRadius: `${theme.tokens.radius.md}px`,
-                    border: 1,
-                    borderColor: checked ? "primary.main" : "divider",
-                    boxShadow: checked ? `0 0 0 1px ${theme.palette.primary.main}` : "none",
-                    bgcolor: "background.paper",
-                    color: "text.primary",
-                    cursor: "pointer",
-                    font: "inherit",
-                    typography: "caption",
-                    textAlign: "center",
-                    transition: `border-color ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}, box-shadow ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
-                    "&:hover": { borderColor: checked ? "primary.main" : "primary.line" },
-                    "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
-                    "@media (prefers-reduced-motion: reduce)": { transition: "none" },
-                  })}
-                >
-                  <Box
-                    aria-hidden
-                    sx={(theme) => ({
-                      height: 56,
-                      borderRadius: "4px",
-                      overflow: "hidden",
-                      bgcolor: theme.tokens.paper.bg,
-                      "& img": { objectPosition: "top" },
-                      "& .MuiSvgIcon-root": { display: "none" },
-                      "& .MuiTypography-root": { display: "none" },
-                    })}
-                  >
-                    {template.thumbnailUrl || template.preview_image_url ? (
-                      <TemplateThumbnail template={template} variant="image" />
-                    ) : (
-                      <MiniPage />
-                    )}
-                  </Box>
-                  <TemplateMarks hasPhotoSpot={!!template.has_photo_spot} missing={template.check?.missing_fields.length ?? 0} />
-                  <Box
-                    component="span"
-                    sx={{
-                      display: "-webkit-box",
-                      WebkitBoxOrient: "vertical",
-                      WebkitLineClamp: 2,
-                      overflow: "hidden",
-                      overflowWrap: "anywhere",
-                    }}
-                  >
-                    {template.name}
-                  </Box>
-                </Box>
-              );
-            })}
-          </Box>
-          <Button size="small" variant="outlined" color="inherit" sx={{ borderColor: "divider" }} onClick={() => setBrowsing(true)}>
+          <TemplatePickerBox
+            picker={picker}
+            value={cv.template_id ?? ""}
+            onChange={(templateId) => void switchTemplate(templateId)}
+            label="Template"
+            renderTile={renderTemplateTile}
+            renderSkeleton={() => (
+              <Box aria-hidden>
+                <Skeleton variant="rounded" sx={{ aspectRatio: "210 / 297", height: "auto", width: "100%" }} />
+                <Skeleton variant="text" sx={{ mt: 0.625 }} />
+              </Box>
+            )}
+            loadMargin={TEMPLATE_ROW_MARGIN}
+            gridSx={{
+              gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+              alignContent: "start",
+              gap: `${PICKER_GAP}px`,
+              p: `${PICKER_PADDING}px`,
+              maxHeight: TEMPLATE_BOX_MAX_HEIGHT,
+            }}
+          />
+          <Button size="small" variant="text" color="inherit" sx={{ alignSelf: "flex-start" }} onClick={() => setBrowsing(true)}>
             Browse all templates
           </Button>
           <BrowseTemplatesDialog open={browsing} onClose={() => setBrowsing(false)} onChoose={(template) => void switchTemplate(template.id)} />

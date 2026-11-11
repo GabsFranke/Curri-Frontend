@@ -28,6 +28,7 @@ import type {
 import NewCvView from "../NewCvView";
 import { useCvSuggestionStore } from "@/store/cvSuggestionStore";
 import { useChatContextStore } from "@/store/chatContextStore";
+import { pickerState, resetPickerState } from "@/components/dashboard/templates/gallery/pickerHooks.harness";
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
@@ -48,12 +49,8 @@ const NO_PREVIEWS = [
   { id: "tpl-1", name: "Modern" },
   { id: "tpl-2", name: "Classic" },
 ];
-/** The templates `useTemplates` returns; without previews the page offers a select. */
-let mockTemplates: Array<Record<string, unknown>> = NO_PREVIEWS;
-const mockRefreshTemplates = jest.fn();
-jest.mock("@/hooks/useTemplates", () => ({
-  useTemplates: () => ({ templates: mockTemplates, isLoading: false, error: undefined, mutate: mockRefreshTemplates }),
-}));
+/** The first page `useTemplatePages` returns (`pickerState.pages`); without previews the page offers a select. */
+jest.mock("@/hooks/useTemplates", () => ({ ...jest.requireActual("@/components/dashboard/templates/gallery/pickerHooks.harness").pickerHooksMock() }));
 /** A template read by its id: "tpl-gone" cannot be read (an old link, or another user's private one). */
 jest.mock("@/hooks/useTemplateData", () => ({
   useTemplateData: (id: string | null) => ({ template: null, error: id === "tpl-gone" ? new Error("not found") : undefined, isLoading: false, mutate: jest.fn() }),
@@ -234,7 +231,8 @@ const choose = (select: HTMLElement, option: string) => {
 beforeEach(() => {
   jest.clearAllMocks();
   useChatContextStore.getState().reset();
-  mockTemplates = NO_PREVIEWS;
+  resetPickerState();
+  pickerState.pages = NO_PREVIEWS;
   mockGetSearchStatus.mockResolvedValue(makeStatus(12));
   mockGetActiveMatchRun.mockResolvedValue({ run: null, runs: [] });
   // A run read by id has not ended unless a test says so.
@@ -931,7 +929,7 @@ describe("NewCvView: tailor", () => {
   });
 
   it("picks the template from its thumbnail, as a radio group that works with the keyboard", async () => {
-    mockTemplates = [
+    pickerState.pages = [
       { id: "tpl-1", name: "Modern", thumbnailUrl: "/modern.png" },
       { id: "tpl-2", name: "Classic", thumbnailUrl: "/classic.png" },
       { id: "tpl-3", name: "Compact", thumbnailUrl: "/compact.png" },
@@ -962,6 +960,60 @@ describe("NewCvView: tailor", () => {
 
     fireEvent.click(tailorButton());
     await waitFor(() => expect(mockTailorPosting).toHaveBeenCalledWith(POSTING, { templateId: "tpl-2" }));
+  });
+
+  describe("the default template", () => {
+    const WITH_PREVIEWS = [
+      { id: "tpl-1", name: "Modern", thumbnailUrl: "/modern.png" },
+      { id: "tpl-2", name: "Classic", thumbnailUrl: "/classic.png" },
+      { id: "tpl-3", name: "Compact", thumbnailUrl: "/compact.png" },
+    ];
+
+    it("is the user's most used template, which comes first in the list", async () => {
+      pickerState.pages = WITH_PREVIEWS;
+      pickerState.mostUsed = [{ id: "tpl-3", name: "Compact", thumbnailUrl: "/compact.png", cv_count: 4 }];
+      mockTailorPosting.mockResolvedValue(tailored);
+      await renderScoredJob();
+
+      const group = screen.getByRole("radiogroup", { name: "Template" });
+      expect(within(group).getAllByRole("radio").map((radio) => radio.getAttribute("aria-label"))).toEqual(["Compact", "Modern", "Classic"]);
+      expect(within(group).getByRole("radio", { name: "Compact" })).toHaveAttribute("aria-checked", "true");
+      expect(within(group).getByText("4 CVs")).toBeInTheDocument();
+
+      fireEvent.click(tailorButton());
+      await waitFor(() => expect(mockTailorPosting).toHaveBeenCalledWith(POSTING, { templateId: "tpl-3" }));
+    });
+
+    it("is the template of ?templateId= when there is one, though another is most used", async () => {
+      pickerState.pages = WITH_PREVIEWS;
+      pickerState.mostUsed = [{ id: "tpl-3", name: "Compact", thumbnailUrl: "/compact.png", cv_count: 4 }];
+      mockTailorPosting.mockResolvedValue(tailored);
+      mockGetPosting.mockResolvedValue(makeItem({ match: MATCH }));
+      renderPage(POSTING, { templateId: "tpl-2" });
+      await screen.findByRole("button", { name: "Tailor CV" });
+
+      const group = screen.getByRole("radiogroup", { name: "Template" });
+      expect(within(group).getByRole("radio", { name: "Classic" })).toHaveAttribute("aria-checked", "true");
+
+      fireEvent.click(tailorButton());
+      await waitFor(() => expect(mockTailorPosting).toHaveBeenCalledWith(POSTING, { templateId: "tpl-2" }));
+    });
+
+    it("waits for the most used and the first page before it shows the tiles, so it never jumps", async () => {
+      pickerState.pages = WITH_PREVIEWS;
+      pickerState.mostUsedLoading = true;
+      await renderScoredJob();
+
+      expect(screen.getByRole("progressbar", { name: "Loading templates" })).toBeInTheDocument();
+      expect(screen.queryByRole("radiogroup", { name: "Template" })).not.toBeInTheDocument();
+    });
+
+    it("keeps Browse all templates as a text button in the header row", async () => {
+      pickerState.pages = WITH_PREVIEWS;
+      await renderScoredJob();
+
+      expect(screen.getByRole("button", { name: "Browse all templates" })).toHaveClass("MuiButton-text");
+    });
   });
 
   it("makes a new CV instead of reusing the one already tailored for the job", async () => {
@@ -1061,7 +1113,7 @@ describe("NewCvView: tailor", () => {
     expect(screen.getByRole("alert")).not.toHaveTextContent("CV not found");
     expect(mockTailorPosting).toHaveBeenLastCalledWith(POSTING, { cvId: "cv-2" });
     expect(mockPush).not.toHaveBeenCalled();
-    expect(mockRefreshTemplates).not.toHaveBeenCalled();
+    expect(pickerState.retry).not.toHaveBeenCalled();
     // The list is loaded again without the CV that is gone, and the default is chosen again.
     await waitFor(() => expect(mockFetcherCvs).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.getByRole("combobox", { name: "CV" })).toHaveTextContent("Main CV"));
@@ -1084,7 +1136,7 @@ describe("NewCvView: tailor", () => {
       "That template is no longer available. Choose another template."
     );
     expect(mockTailorPosting).toHaveBeenLastCalledWith(POSTING, { templateId: "tpl-2" });
-    expect(mockRefreshTemplates).toHaveBeenCalledTimes(1);
+    expect(pickerState.retry).toHaveBeenCalledTimes(1);
 
     await waitFor(() => expect(tailorButton()).toBeEnabled());
     fireEvent.click(tailorButton());

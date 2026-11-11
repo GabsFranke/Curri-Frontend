@@ -8,6 +8,7 @@
 import React, {
   createContext,
   useContext,
+  useLayoutEffect,
   useRef,
   type ReactNode,
 } from "react";
@@ -53,12 +54,18 @@ export const CVPreviewProvider: React.FC<CVPreviewProviderProps> = ({
   children,
   config,
 }) => {
-  // Create store instance once per provider mount
-  // Use ref to ensure stable reference across re-renders
+  // The store is made once per mount, but its actions are the latest render's: they close over the
+  // page's state, the signed-in user among it. The first render of a page load comes before the user
+  // has loaded, so its actions would refuse every call.
+  const latestActions = useRef(config.domainActions);
+  useLayoutEffect(() => {
+    latestActions.current = config.domainActions;
+  });
+
   const storeRef = useRef<CVPreviewStoreInstance | undefined>(undefined);
 
   if (!storeRef.current) {
-    storeRef.current = createCVPreviewStore(config);
+    storeRef.current = createCVPreviewStore(config, () => latestActions.current);
   }
 
   return (

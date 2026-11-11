@@ -103,7 +103,7 @@ jest.mock("@/lib/swrFetchers", () => ({
 }));
 jest.mock("@/hooks/useActiveModel", () => ({ useActiveModel: () => ({ provider: "openai" }) }));
 jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: mockShowSnackbar }) }));
-jest.mock("@/hooks/useTemplates", () => ({ useTemplates: () => ({ templates: [] }) }));
+jest.mock("@/hooks/useTemplates", () => ({ ...jest.requireActual("@/components/dashboard/templates/gallery/pickerHooks.harness").pickerHooksMock() }));
 jest.mock("@/hooks/useComposedTemplate", () => ({ useComposedTemplate: () => ({ composedTemplate: null }) }));
 jest.mock("@/components/dashboard/editor/controls", () => ({
   DynamicStyleControl: ({ config }: { config: { label?: string } }) => <div data-testid="style-control">{config.label}</div>,

@@ -205,20 +205,21 @@ describe("CVTemplatesView", () => {
     ).toEqual(["Photo", "Organic"]);
   });
 
-  it("shows only the cards that fit a row, with See all for the others", () => {
-    const real = window.getComputedStyle;
-    const spy = jest.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
-      const style = real(element, pseudo);
-      Object.defineProperty(style, "gridTemplateColumns", { value: "270px", configurable: true });
-      return style;
-    });
+  it("scrolls a row that holds more cards than fit, with See all and the arrows", () => {
+    // One card's width: the row fits one column.
+    const width = jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(280);
     mockBatches["style|0"].rows[0] = { group: "modern", label: "Modern", total: 2, templates: [ATS, CLASSIC] };
-    renderGallery();
-    spy.mockRestore();
-
-    const row = screen.getByRole("region", { name: "Modern" });
-    expect(within(row).getAllByRole("article")).toHaveLength(1);
-    expect(within(row).getByRole("button", { name: "See all 2" })).toBeInTheDocument();
+    try {
+      renderGallery();
+      const row = screen.getByRole("region", { name: "Modern" });
+      // Both cards are in the row; the second is past its edge until the row scrolls.
+      expect(within(row).getAllByRole("article")).toHaveLength(2);
+      expect(within(row).getByRole("button", { name: "See all 2" })).toBeInTheDocument();
+      expect(within(row).getByRole("button", { name: "Previous: Modern" })).toBeDisabled();
+      expect(within(row).getByRole("button", { name: "Next: Modern" })).toBeInTheDocument();
+    } finally {
+      width.mockRestore();
+    }
   });
 
   it("says it is loading until the user is known", () => {
@@ -525,7 +526,7 @@ describe("CVTemplatesView", () => {
 
       renderGallery();
       expect(within(region()).getByRole("button", { name: /^Modern/ })).toHaveAttribute("aria-expanded", "false");
-      expect(within(screen.getByRole("region", { name: "All templates" })).getByRole("button", { name: /All templates/ })).toHaveAttribute(
+      expect(within(screen.getByRole("region", { name: "All templates" })).getByRole("button", { name: /^All templates/ })).toHaveAttribute(
         "aria-expanded",
         "true"
       );

@@ -1,18 +1,26 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import useSWR, { mutate } from "swr";
+import useSWRInfinite from "swr/infinite";
 import { TemplateListItem, TemplateStyle } from "@/types/style.types";
 import { swrFetcher } from "@/lib/swrFetchers";
 import { rememberTemplateImages } from "@/lib/templateImageMemo";
 import type { TemplateSort } from "@/store/templateGalleryStore";
 
-/** Whether an SWR key is a template list (`GET /api/v1/templates?...`) or a batch of gallery rows (`.../templates/rows?...`), as `useTemplates` and `useTemplateRows` build them. */
+/** Whether an SWR key is a template list (`GET /api/v1/templates?...`), a batch of gallery rows (`.../templates/rows?...`) or the most used templates (`.../templates/most-used?...`), as `useTemplates`, `useTemplateRows` and `useMostUsedTemplates` build them. */
 export const isTemplateListKey = (key: unknown): boolean =>
-  typeof key === "string" && (key.startsWith("/api/v1/templates?") || key.startsWith("/api/v1/templates/rows?"));
+  typeof key === "string" &&
+  (key.startsWith("/api/v1/templates?") || key.startsWith("/api/v1/templates/rows?") || key.startsWith("/api/v1/templates/most-used?"));
 
 const STYLES_IN_USE_KEY = "/api/v1/templates/styles-in-use";
 
-/** Refreshes every template list (the gallery, the CV Design tab's picker) and the style counts without emptying them first. */
-export const revalidateTemplateLists = () => mutate((key) => isTemplateListKey(key) || key === STYLES_IN_USE_KEY);
+/** The paged lists on screen (`useTemplatePages`): SWR's global mutate skips an infinite list, so each one registers its refresh here. */
+const pagedListRefreshers = new Set<() => unknown>();
+
+/** Refreshes every template list (the gallery, the template pickers) and the style counts without emptying them first. */
+export const revalidateTemplateLists = () => {
+  pagedListRefreshers.forEach((refresh) => void refresh());
+  return mutate((key) => isTemplateListKey(key) || key === STYLES_IN_USE_KEY);
+};
 
 /**
  * Options for filtering templates
@@ -41,18 +49,9 @@ export interface TemplateStyleInUse {
   count: number;
 }
 
-/**
- * Hook for fetching one page of templates (`TemplateListItem`s, without styles
- * or HTML). Each page is a normal SWR key, so `revalidateTemplateLists`
- * refreshes them all.
- */
-export const useTemplates = (
-  options: UseTemplatesOptions = {},
-  enabled = true
-) => {
-  const { group, q, styleIds, photo, sort, isPublic, page = 1, limit = 100, search } = options;
-
-  // Build query parameters
+/** The URL of one page of `GET /templates` for the options. */
+const templatesEndpoint = (options: UseTemplatesOptions) => {
+  const { group, q, styleIds, photo, sort, isPublic, page = 1, limit = 100 } = options;
   const queryParams = new URLSearchParams();
   queryParams.set("page", page.toString());
   queryParams.set("limit", limit.toString());
@@ -69,7 +68,20 @@ export const useTemplates = (
   if (typeof isPublic === "boolean")
     queryParams.set("isPublic", isPublic.toString());
 
-  const endpoint = `/api/v1/templates?${queryParams.toString()}`;
+  return `/api/v1/templates?${queryParams.toString()}`;
+};
+
+/**
+ * Hook for fetching one page of templates (`TemplateListItem`s, without styles
+ * or HTML). Each page is a normal SWR key, so `revalidateTemplateLists`
+ * refreshes them all.
+ */
+export const useTemplates = (
+  options: UseTemplatesOptions = {},
+  enabled = true
+) => {
+  const { search } = options;
+  const endpoint = templatesEndpoint(options);
 
   const { data, error, isLoading, mutate } = useSWR(
     enabled ? endpoint : null,
@@ -171,6 +183,74 @@ export const useTemplates = (
     error,
     mutate,
   };
+};
+
+/** One page of `GET /templates`. */
+interface TemplatesPage {
+  data: TemplateListItem[];
+  total: number;
+  page: number;
+  totalPages: number;
+}
+
+/**
+ * Templates a page at a time, for a list that grows as the user scrolls: the
+ * pages loaded so far as one list (a template that moved between pages shows
+ * once), whether another page follows, and `loadMore`. A failed page leaves
+ * the pages before it in place; `retry` asks for all of them again.
+ * `revalidateTemplateLists` refreshes the pages loaded.
+ */
+export const useTemplatePages = (options: Omit<UseTemplatesOptions, "page"> = {}, enabled = true) => {
+  const { data, error, isLoading, size, setSize, mutate: refresh } = useSWRInfinite(
+    (index: number, previous: TemplatesPage | null) => {
+      if (!enabled || (previous && index >= (previous.totalPages || 1))) return null;
+      return templatesEndpoint({ ...options, page: index + 1 });
+    },
+    (url: string) => swrFetcher(url) as Promise<TemplatesPage>,
+    { revalidateFirstPage: false, revalidateOnFocus: false }
+  );
+
+  useEffect(() => {
+    const refreshPages = () => refresh();
+    pagedListRefreshers.add(refreshPages);
+    return () => {
+      pagedListRefreshers.delete(refreshPages);
+    };
+  }, [refresh]);
+
+  const templates = useMemo(() => {
+    const seen = new Set<string>();
+    const list: TemplateListItem[] = [];
+    for (const page of data ?? []) {
+      for (const template of Array.isArray(page?.data) ? page.data : []) {
+        if (seen.has(template.id)) continue;
+        seen.add(template.id);
+        list.push(template);
+      }
+    }
+    rememberTemplateImages(list);
+    return list;
+  }, [data]);
+
+  const last = data?.[data.length - 1];
+  const hasMore = enabled && !!last && (last.page || data.length) < (last.totalPages || 1);
+  const loadingMore = !error && size > 0 && !!data && typeof data[size - 1] === "undefined";
+  const loadMore = () => {
+    if (hasMore && !loadingMore && !error) void setSize(size + 1);
+  };
+
+  return { templates, isLoading, loadingMore, error, hasMore, loadMore, retry: () => void refresh() };
+};
+
+/** The user's most used templates (`GET /templates/most-used`): list items with `cv_count`, ranked by how many of their CVs use each. */
+export const useMostUsedTemplates = (limit: number, enabled = true) => {
+  const { data, error, isLoading, mutate: refresh } = useSWR(enabled ? `/api/v1/templates/most-used?limit=${limit}` : null, swrFetcher);
+  const templates = useMemo(() => {
+    const list = Array.isArray(data) ? (data as TemplateListItem[]) : [];
+    rememberTemplateImages(list);
+    return list;
+  }, [data]);
+  return { templates, isLoading, error, mutate: refresh };
 };
 
 interface UseTemplateRowsOptions {

@@ -195,6 +195,8 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
       canvasMuted: theme.palette.text.secondary,
       accent: theme.palette.primary.main,
       shadow: theme.tokens.shadow.lg,
+      scrollbarThumb: theme.palette.text.disabled,
+      scrollbarThumbHover: theme.palette.text.secondary,
     }),
     [theme]
   );
@@ -267,6 +269,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
       "generated-styles": StyleGenerator.generateCSS(styles), // Generated overrides (higher priority)
       "inline-editor-styles": StyleGenerator.generateInlineEditCSS(enableInlineEdit),
       "page-break-styles": StyleGenerator.generatePageBreakCSS(showPageBreaks, pageTheme),
+      "scrollbar-styles": StyleGenerator.generateScrollbarCSS(pageTheme),
       "zoom-styles": StyleGenerator.generateZoomCSS(zoomLevel),
       "additional-styles": additionalCSS,
     };

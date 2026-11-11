@@ -55,6 +55,8 @@ describe("IframeRenderer", () => {
       expect(styles["page-break-styles"]).toContain(`--curri-hover: ${theme.tokens.paper.hover};`);
       expect(styles["page-break-styles"]).toContain(`--curri-accent: ${theme.palette.primary.main};`);
       expect(styles["a4-constraints"]).toContain("--curri-page-mt: var(--layout-page-margin-top, 20mm);");
+      expect(styles["scrollbar-styles"]).toContain(`background-color: ${theme.palette.text.disabled};`);
+      expect(styles["scrollbar-styles"]).toContain(`background-color: ${theme.palette.text.secondary};`);
       expect(styles["zoom-styles"]).toContain("--curri-zoom: 0.8;");
       expect(styles["inline-editor-styles"]).toContain("@media (prefers-reduced-motion: reduce)");
 

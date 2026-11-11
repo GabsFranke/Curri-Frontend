@@ -2,6 +2,9 @@ import { AVAILABLE_FONTS, FontDefinition } from "@/config/fonts";
 import { StyleVariables } from "@/types/style.types";
 import type { DesignTokens } from "@/styles/tokens";
 
+/** The width of the frame's scrollbar (`generateScrollbarCSS`); `PagePlaceholder` measures its gutter with the same rule. */
+export const FRAME_SCROLLBAR_PX = 10;
+
 /** The gap between two sheets while page breaks show, in CSS px of the page. */
 export const PAGE_GAP_PX = 60;
 
@@ -26,6 +29,9 @@ export interface PageTheme {
   accent: string;
   /** The sheets' shadow. */
   shadow: string;
+  /** The scrollbar thumb at rest (`text.disabled`) and under the pointer (`text.secondary`). */
+  scrollbarThumb: string;
+  scrollbarThumbHover: string;
 }
 
 /** A page setting that may be stored as a boolean or as text ("false" is off, not on). */
@@ -400,6 +406,56 @@ export class StyleGenerator {
         z-index: 2;
         border-top: 1px dashed ${paper.pageRule};
         pointer-events: none;
+      }
+    `;
+  }
+
+  /**
+   * The slim scrollbar the app's own scroll areas have (`thinScrollbarSx`), for every scroller in
+   * the frame, the document's own included: a 10px track, a pill thumb inset by a transparent
+   * border, no arrow buttons. The standard `scrollbar-width` and `scrollbar-color` stay inside
+   * `@supports not selector(::-webkit-scrollbar)`, because Chromium 121+ ignores the
+   * `::-webkit-scrollbar` rules on an element that sets either of them. Screen only: it is sent
+   * to the on-screen frame and is not part of the CV's PDF or its server render.
+   */
+  static generateScrollbarCSS(theme: PageTheme): string {
+    return `
+      ::-webkit-scrollbar {
+        width: ${FRAME_SCROLLBAR_PX}px;
+        height: ${FRAME_SCROLLBAR_PX}px;
+      }
+
+      ::-webkit-scrollbar-track {
+        background-color: transparent;
+      }
+
+      /* The transparent border insets the thumb: the visible pill is about 6px */
+      ::-webkit-scrollbar-thumb {
+        background-color: ${theme.scrollbarThumb};
+        border: 2px solid transparent;
+        background-clip: padding-box;
+        border-radius: 5px;
+      }
+
+      ::-webkit-scrollbar-thumb:hover {
+        background-color: ${theme.scrollbarThumbHover};
+      }
+
+      ::-webkit-scrollbar-button {
+        display: none;
+        width: 0;
+        height: 0;
+      }
+
+      ::-webkit-scrollbar-corner {
+        background-color: transparent;
+      }
+
+      @supports not selector(::-webkit-scrollbar) {
+        html {
+          scrollbar-width: thin;
+          scrollbar-color: ${theme.scrollbarThumb} transparent;
+        }
       }
     `;
   }

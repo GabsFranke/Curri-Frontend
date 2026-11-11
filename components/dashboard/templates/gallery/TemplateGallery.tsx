@@ -8,12 +8,15 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import ButtonBase from "@mui/material/ButtonBase";
 import Collapse from "@mui/material/Collapse";
+import IconButton from "@mui/material/IconButton";
 import Skeleton from "@mui/material/Skeleton";
 import { useTheme } from "@mui/material/styles";
 import Typography from "@mui/material/Typography";
 import {
   AddCommentOutlined as AddToChatIcon,
   ArrowBack as ArrowBackIcon,
+  ChevronLeft as ChevronLeftIcon,
+  ChevronRight as ChevronRightIcon,
   ContentCopyOutlined as DuplicateIcon,
   DashboardOutlined as TemplatesIcon,
   ExpandMore as ExpandMoreIcon,
@@ -133,42 +136,209 @@ function CountPill({ count }: { count: number }) {
   );
 }
 
+/** What a row's page of the group's list is doing, and how many cards it has. */
+interface PageState {
+  status: "idle" | "loading" | "done" | "error";
+  n: number;
+}
+
+/**
+ * One page of a row's group (the same list `TemplatePage` reads, so See all and
+ * the preview share the cache): its cards at their place in the whole list, then
+ * skeletons while it loads, or a Retry when it failed. Page 1 shows the row's
+ * first cards until it has its own, so they never blink out.
+ */
+function RowPage({
+  list,
+  page,
+  enabled,
+  fallback,
+  skeletons,
+  renderCard,
+  onState,
+}: {
+  list: PreviewList;
+  page: number;
+  enabled: boolean;
+  fallback: TemplateListItem[];
+  skeletons: number;
+  renderCard: RenderCard;
+  onState: (page: number, status: PageState["status"], n: number) => void;
+}) {
+  const { templates, isLoading, error, mutate } = useTemplates(
+    { group: list.group, sort: list.sort, photo: list.photo, styleIds: list.styleIds, page, limit: PREVIEW_PAGE_SIZE },
+    enabled
+  );
+  const failed = enabled && Boolean(error) && templates.length === 0;
+  const status = !enabled ? "idle" : isLoading ? "loading" : failed ? "error" : "done";
+  useEffect(() => {
+    onState(page, status, templates.length);
+  }, [onState, page, status, templates.length]);
+  const cards = templates.length > 0 ? templates : fallback;
+  return (
+    <>
+      {cards.map((template, i) => renderCard(template, (page - 1) * PREVIEW_PAGE_SIZE + i, list))}
+      {status === "loading" && skeletons > 0 && <TemplateSkeletons count={skeletons} hold={false} />}
+      {failed && (
+        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <Button size="small" color="inherit" onClick={() => void mutate()} sx={{ fontWeight: 600 }}>
+            Retry
+          </Button>
+        </Box>
+      )}
+    </>
+  );
+}
+
+/** A row's identity: another group, sort or filter is another row, with its own pages. */
+const rowKey = (list: PreviewList) => [list.group, list.sort, list.photo, list.styleIds?.join(",")].join("|");
+
 /**
  * A group: the CV gallery's heading (collapse button, label, count, a rule to
- * the edge) over one row of cards, with See all only while some don't fit.
- * Opening and closing animate with `Collapse`, and a collapsed group stays
- * collapsed (kept in the browser, per group).
+ * the edge, See all only while some cards don't fit, and Previous and Next
+ * arrows) over one row of cards that scrolls sideways. The arrows slide it by
+ * one set of cards (as many as fit); a touch screen or trackpad scrolls it
+ * too, and the arrows follow. It starts with the cards it was given. The first
+ * Next, or a scroll near its end, loads the group in pages of
+ * `PREVIEW_PAGE_SIZE`, which replace those cards in place, and the next page
+ * is loaded when the end comes within one set. Opening and closing animate with
+ * `Collapse`, and a collapsed group stays collapsed (kept in the browser, per
+ * group).
  */
 function TemplateGroup({
   groupKey,
   label,
-  count,
+  list,
+  initial,
+  renderCard,
   onSeeAll,
-  children,
 }: {
   groupKey: string;
   label: string;
-  count: number;
+  /** The group's whole list: its total is the count. */
+  list: PreviewList;
+  /** The row's first cards; null while they load. */
+  initial: TemplateListItem[] | null;
+  renderCard: RenderCard;
   onSeeAll: () => void;
-  children: React.ReactNode;
 }) {
   const collapsed = useTemplateGalleryStore((state) => state.collapsedGroups.includes(groupKey));
   const toggleCollapsed = useTemplateGalleryStore((state) => state.toggleGroupCollapsed);
-  const [columns, setColumns] = useState(Number.POSITIVE_INFINITY);
+  const [columns, setColumns] = useState<number | null>(null);
+  const [edges, setEdges] = useState({ start: true, end: false });
+  const [wanted, setWanted] = useState(0);
+  const [pages, setPages] = useState<Record<number, PageState>>({});
   const gridId = useId();
-  const gridRef = useRef<HTMLDivElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
   const theme = useTheme();
   const reducedMotion = usePrefersReducedMotion();
+  const gap = parseFloat(theme.spacing(2));
+  const count = list.total;
+  const initialLength = initial?.length ?? 0;
+  const maxPages = Math.ceil(count / PREVIEW_PAGE_SIZE);
+  const loaded = Math.max(
+    initialLength,
+    Object.values(pages).reduce((sum, page) => sum + (page.status === "done" ? page.n : 0), 0)
+  );
+  const lastStatus = wanted > 0 ? (pages[wanted]?.status ?? "loading") : undefined;
+  const more = loaded < count && lastStatus !== "error" && (wanted < maxPages || lastStatus === "loading");
 
+  const syncEdges = () => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    const start = scroller.scrollLeft <= 1;
+    const end = scroller.scrollLeft + scroller.clientWidth >= scroller.scrollWidth - 1;
+    setEdges((before) => (before.start === start && before.end === end ? before : { start, end }));
+  };
+
+  // As many columns as fit, at the width a card has always had; measured again when the row resizes.
   useLayoutEffect(() => {
-    const grid = gridRef.current;
-    if (!grid) return;
-    const measure = () => setColumns(getComputedStyle(grid).gridTemplateColumns.split(" ").length);
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const measure = () => {
+      setColumns(Math.max(1, Math.floor((wrap.clientWidth + gap) / (TEMPLATE_CARD_MIN_WIDTH + gap))));
+      syncEdges();
+    };
     measure();
     const observer = new ResizeObserver(measure);
-    observer.observe(grid);
+    observer.observe(wrap);
     return () => observer.disconnect();
-  }, []);
+  }, [gap]);
+
+  // Pages loading and cards arriving move the end of the row without a scroll event.
+  useLayoutEffect(syncEdges);
+
+  const onState = useCallback(
+    (page: number, status: PageState["status"], n: number) =>
+      setPages((before) => (before[page]?.status === status && before[page].n === n ? before : { ...before, [page]: { status, n } })),
+    []
+  );
+
+  // Within one set of the end of what is loaded.
+  const nearEnd = useCallback(() => {
+    const scroller = scrollerRef.current;
+    const wrap = wrapRef.current;
+    if (!scroller || !wrap) return false;
+    return scroller.scrollWidth - scroller.scrollLeft - scroller.clientWidth <= wrap.clientWidth + gap;
+  }, [gap]);
+
+  const loadMore = useCallback(() => {
+    if (wanted === 0) {
+      if (initialLength < count) setWanted(1);
+    } else if (lastStatus === "done" && wanted < maxPages) {
+      setWanted(wanted + 1);
+    }
+  }, [wanted, lastStatus, maxPages, initialLength, count]);
+
+  useEffect(() => {
+    if (wanted === 0) {
+      // A row wider than its first cards needs the rest to fill it.
+      if (columns !== null && initialLength < Math.min(count, columns)) setWanted(1);
+    } else if (nearEnd()) {
+      loadMore();
+    }
+  }, [wanted, columns, initialLength, count, nearEnd, loadMore]);
+
+  // Where a Next goes once its cards are in the row: they were still on their way when it was pressed.
+  const pendingLeft = useRef<number | null>(null);
+  const behavior: ScrollBehavior = reducedMotion ? "instant" : "smooth";
+  /** Whether the row can scroll to `left`, or nothing more is coming that would let it. */
+  const canReach = (scroller: HTMLElement, left: number) => left <= scroller.scrollWidth - scroller.clientWidth + 1 || !more;
+
+  const slide = (direction: 1 | -1) => {
+    const scroller = scrollerRef.current;
+    const wrap = wrapRef.current;
+    if (!scroller || !wrap) return;
+    // One set is the row's width and a gap. Sets start at fixed places (cards 1, 5, 9 with four columns),
+    // so a swipe, or a Next pressed before the cards came, never shifts the sets after it.
+    const set = wrap.clientWidth + gap;
+    const at = scroller.scrollLeft / set;
+    const left = Math.max(0, direction === 1 ? Math.floor(at + 0.01) + 1 : Math.ceil(at - 0.01) - 1) * set;
+    pendingLeft.current = null;
+    if (direction === 1) loadMore();
+    if (direction === 1 && !canReach(scroller, left)) {
+      pendingLeft.current = left;
+      return;
+    }
+    scroller.scrollTo({ left, behavior });
+  };
+
+  // A waiting Next goes once its set has cards or skeletons, or nothing more is coming.
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    const left = pendingLeft.current;
+    if (!scroller || left === null || !canReach(scroller, left)) return;
+    pendingLeft.current = null;
+    scroller.scrollTo({ left, behavior });
+  });
+
+  const arrows = !collapsed && columns !== null && count > columns;
+  const arrowSx = {
+    color: "text.secondary",
+    "&:hover": { bgcolor: "background.alternate" },
+    "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main" },
+  };
 
   return (
     <Box component="section" aria-label={label} sx={{ ...fullRowSx, mb: 1.5 }}>
@@ -203,16 +373,87 @@ function TemplateGroup({
           </ButtonBase>
         </Typography>
         <Box aria-hidden sx={{ flex: 1, height: "1px", bgcolor: "divider" }} />
-        {!collapsed && count > Math.min(columns, ROW_CARDS) && (
+        {!collapsed && count > Math.min(columns ?? Number.POSITIVE_INFINITY, ROW_CARDS) && (
           <Button size="small" color="inherit" onClick={onSeeAll} sx={{ flexShrink: 0 }}>
             See all {count}
           </Button>
         )}
+        {arrows && (
+          <Box sx={{ display: "flex", flexShrink: 0, gap: 0.5 }}>
+            <IconButton
+              size="small"
+              aria-label={`Previous: ${label}`}
+              aria-controls={gridId}
+              disabled={edges.start}
+              onClick={() => slide(-1)}
+              sx={arrowSx}
+            >
+              <ChevronLeftIcon fontSize="small" />
+            </IconButton>
+            <IconButton
+              size="small"
+              aria-label={`Next: ${label}`}
+              aria-controls={gridId}
+              disabled={edges.end && !more}
+              onClick={() => slide(1)}
+              sx={arrowSx}
+            >
+              <ChevronRightIcon fontSize="small" />
+            </IconButton>
+          </Box>
+        )}
       </Box>
       <Collapse in={!collapsed} timeout={reducedMotion ? 0 : theme.tokens.motion.base}>
-        {/* One row: as many cards as there are columns, and nothing clipped, so a card can lift under the pointer. */}
-        <Box id={gridId} ref={gridRef} sx={TEMPLATE_GRID_SX}>
-          {React.Children.toArray(children).slice(0, columns)}
+        <Box ref={wrapRef}>
+          {/* One row that scrolls sideways. A scroller clips, so it has padding for the card's 2px lift and its shadow and an equal negative margin: the row stays where it was. */}
+          <Box
+            id={gridId}
+            ref={scrollerRef}
+            onScroll={() => {
+              syncEdges();
+              if (nearEnd()) loadMore();
+            }}
+            sx={{
+              display: "grid",
+              gridAutoFlow: "column",
+              // The width a card has in a grid of `columns`.
+              gridAutoColumns: columns === null ? `min(${TEMPLATE_CARD_MIN_WIDTH}px, 100%)` : `calc((100% - ${(columns - 1) * gap}px) / ${columns})`,
+              gap: 2,
+              overflowX: "auto",
+              overflowY: "hidden",
+              scrollSnapType: "x mandatory",
+              scrollPaddingInline: theme.spacing(1),
+              scrollbarWidth: "none",
+              "&::-webkit-scrollbar": { display: "none" },
+              "& > *": { scrollSnapAlign: "start" },
+              mx: -1,
+              px: 1,
+              mt: -1,
+              pt: 1,
+              mb: -3,
+              pb: 3,
+            }}
+          >
+            {initial === null ? (
+              <TemplateSkeletons count={ROW_CARDS} />
+            ) : (
+              Array.from({ length: Math.max(wanted, 1) }, (_, i) => {
+                const page = i + 1;
+                return (
+                  <RowPage
+                    key={page}
+                    list={list}
+                    page={page}
+                    enabled={page <= wanted}
+                    fallback={page === 1 ? initial : []}
+                    skeletons={Math.max(0, Math.min(columns ?? 1, count - (page - 1) * PREVIEW_PAGE_SIZE - (page === 1 ? initialLength : 0)))}
+                    renderCard={renderCard}
+                    onState={onState}
+                  />
+                );
+              })
+            )}
+          </Box>
         </Box>
       </Collapse>
     </Box>
@@ -364,11 +605,17 @@ function TemplateRow({
   const { templates, total, isLoading, error } = useTemplates({ group, limit: ROW_CARDS, ...shape });
   // A group with nothing in it (the user has no templates of their own, or none matches the filters) has no row.
   if (!isLoading && (total === 0 || (error && templates.length === 0))) return null;
-  const list = { group, total, ...shape };
+  const list: PreviewList = { group, total, ...shape };
   return (
-    <TemplateGroup groupKey={group} label={label} count={total} onSeeAll={onSeeAll}>
-      {isLoading ? <TemplateSkeletons count={ROW_CARDS} /> : templates.map((template, i) => renderCard(template, i, list))}
-    </TemplateGroup>
+    <TemplateGroup
+      key={rowKey(list)}
+      groupKey={group}
+      label={label}
+      list={list}
+      initial={isLoading ? null : templates}
+      renderCard={renderCard}
+      onSeeAll={onSeeAll}
+    />
   );
 }
 
@@ -425,9 +672,15 @@ function TemplateRowsBatch({
       {rows.map((row) => {
         const list: PreviewList = { group: row.group, ...shape, total: row.total };
         return (
-          <TemplateGroup key={row.group} groupKey={row.group} label={row.label} count={row.total} onSeeAll={() => onSeeAll(row.group)}>
-            {row.templates.map((template, i) => renderCard(template, i, list))}
-          </TemplateGroup>
+          <TemplateGroup
+            key={rowKey(list)}
+            groupKey={row.group}
+            label={row.label}
+            list={list}
+            initial={row.templates}
+            renderCard={renderCard}
+            onSeeAll={() => onSeeAll(row.group)}
+          />
         );
       })}
       {nextOffset !== null &&

@@ -7,6 +7,7 @@ import useMediaQuery from "@mui/material/useMediaQuery";
 import { useTheme } from "@mui/material/styles";
 import ViewSidebarOutlinedIcon from "@mui/icons-material/ViewSidebarOutlined";
 import SidePanel, { useRememberedOpen } from "./SidePanel";
+import { thinScrollbarSx } from "@/components/jobs/JobsDialog";
 
 /** localStorage key of the viewer's choice to hide or show the inspector, one for every workspace. */
 export const INSPECTOR_OPEN_KEY = "curri_workspace_inspector_open";
@@ -111,16 +112,19 @@ export default function WorkspaceLayout({ inspector, toolbar, children, inspecto
         </Box>
       )}
       <Box
-        sx={{
-          flex: 1,
-          minHeight: 0,
-          overflow: "auto",
-          px: 2.25,
-          pt: 2.75,
-          pb: 5,
-          bgcolor: "background.default",
-          ...(phone && { overflow: "visible", overflowX: "auto", px: 0 }),
-        }}
+        sx={[
+          {
+            flex: 1,
+            minHeight: 0,
+            overflow: "auto",
+            px: 2.25,
+            pt: 2.75,
+            pb: 5,
+            bgcolor: "background.default",
+            ...(phone && { overflow: "visible", overflowX: "auto", px: 0 }),
+          },
+          thinScrollbarSx,
+        ]}
       >
         {children}
       </Box>

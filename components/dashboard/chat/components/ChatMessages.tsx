@@ -14,6 +14,7 @@ import ErrorMessage from "./messages/ErrorMessage";
 import CurriRow, { Spinner } from "./turn/CurriRow";
 import { buildTurns, planAnchorIndex } from "./turn/turnModel";
 import { EMPTY_TURN_STREAM, type TurnStream } from "@/lib/chat/turnStream";
+import { thinScrollbarSx } from "@/components/jobs/JobsDialog";
 
 const NO_TODOS: TodoItem[] = [];
 
@@ -123,15 +124,18 @@ const ChatMessages: React.FC<ChatMessagesProps> = ({
     <Box
       ref={containerRef}
       data-testid="chat-messages"
-      sx={{
-        flex: 1,
-        minHeight: 0,
-        overflowY: "auto",
-        display: "flex",
-        flexDirection: "column",
-        gap: 1.5,
-        p: 2,
-      }}
+      sx={[
+        {
+          flex: 1,
+          minHeight: 0,
+          overflowY: "auto",
+          display: "flex",
+          flexDirection: "column",
+          gap: 1.5,
+          p: 2,
+        },
+        thinScrollbarSx,
+      ]}
     >
       {turns.length === 0 && !isAgentProcessing && !notice && (
         <Typography variant="body2" sx={{ m: "auto", maxWidth: "18rem", textAlign: "center", color: "text.secondary" }}>
