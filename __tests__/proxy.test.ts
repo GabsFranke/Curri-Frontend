@@ -80,7 +80,7 @@ describe("matcher", () => {
 
   it("leaves the home page's sample files out, so a visitor without a session can read them", () => {
     expect(matcher.test("/landing-sample/arjun-mehta.json")).toBe(false);
-    expect(matcher.test("/landing-sample/arjun-mehta/spec-sheet.webp")).toBe(false);
+    expect(matcher.test("/landing-sample/arjun-mehta/ats-corporate.webp")).toBe(false);
     expect(matcher.test("/landing-sample")).toBe(true);
   });
 
