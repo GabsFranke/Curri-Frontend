@@ -78,6 +78,7 @@ export const config = {
      * - *.xml (sitemap files)
      * - api (API routes)
      * - videos, images (public assets)
+     * - landing-sample/ (the home page's sample session files: static, public, read by the page)
      * - blog/images/ and features/professional-templates/images/ (rewritten to
      *   the backend's public image redirects). Auth0 re-sets a rolling session's
      *   cookie on every request it sees, and Next forwards a cookie set here
@@ -85,6 +86,6 @@ export const config = {
      *   headers: a signed-in visitor's image request then passed the backend's
      *   16 KB header limit and got a 431, so the image stayed blank.
      */
-    "/((?!_next/static|_next/image|favicon.ico|robots.txt|og-image.png|logo.png|iframe-controller[.]js$|scene-host[.]js$|.*\\.xml|api|videos|images|blog/images/|features/professional-templates/images/).*)",
+    "/((?!_next/static|_next/image|favicon.ico|robots.txt|og-image.png|logo.png|iframe-controller[.]js$|scene-host[.]js$|.*\\.xml|api|videos|images|landing-sample/|blog/images/|features/professional-templates/images/).*)",
   ],
 };

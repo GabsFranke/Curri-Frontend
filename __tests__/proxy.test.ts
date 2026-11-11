@@ -78,6 +78,12 @@ describe("matcher", () => {
     expect(matcher.test(pathname)).toBe(true);
   });
 
+  it("leaves the home page's sample files out, so a visitor without a session can read them", () => {
+    expect(matcher.test("/landing-sample/arjun-mehta.json")).toBe(false);
+    expect(matcher.test("/landing-sample/arjun-mehta/spec-sheet.webp")).toBe(false);
+    expect(matcher.test("/landing-sample")).toBe(true);
+  });
+
   it("keeps the other exclusions", () => {
     expect(matcher.test("/logo.png")).toBe(false);
     expect(matcher.test("/_next/static/chunk.js")).toBe(false);
