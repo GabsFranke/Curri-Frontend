@@ -11,7 +11,7 @@ import { RealTemplatesVisual, TemplatesVisual } from "@/components/features/visu
 import ImportWidget from "@/components/landing/widgets/ImportWidget";
 import { fetchBoardStats, fetchNewestBoardJobs } from "@/lib/jobs/publicJobsServer";
 import { overviewContent, tourContent } from "@/app/features/featureContent";
-import { loadTemplateGallery } from "@/app/features/loadTemplateGallery";
+import { fetchAllPublicTemplates } from "@/lib/templates/publicTemplatesServer";
 
 export const metadata: Metadata = {
   title: "Features tour (development)",
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-/** Three templates for the visual, a 3D one in the middle (the chosen slot) when the gallery has one. */
+/** Three templates for the visual, a 3D one in the middle (the chosen slot) when there is one. */
 function pickThree(templates: PublicTemplate[]): PublicTemplate[] {
   const threeD = templates.find((template) => template.styles.some((style) => style.toLowerCase() === "3d"));
   if (!threeD) return templates.slice(0, 3);
@@ -33,12 +33,12 @@ export default async function FeaturesTourPage() {
   if (process.env.NODE_ENV !== "development") notFound();
 
   // Each read may fail: a failure leaves its visual out or draws the sample.
-  const [gallery, jobs, stats] = await Promise.all([
-    loadTemplateGallery().catch(() => null),
+  const [templates, jobs, stats] = await Promise.all([
+    fetchAllPublicTemplates().catch(() => null),
     fetchNewestBoardJobs().catch(() => []),
     fetchBoardStats().catch(() => null),
   ]);
-  const three = gallery && gallery.data.length >= 3 ? pickThree(gallery.data) : null;
+  const three = templates && templates.length >= 3 ? pickThree(templates) : null;
 
   return (
     <>

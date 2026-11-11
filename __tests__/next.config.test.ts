@@ -84,4 +84,20 @@ describe("next.config redirects", () => {
     // permanent: true is Next's 308.
     expect(redirects).toContainEqual({ source, destination: "/", permanent: true });
   });
+
+  it("sends the old templates feature page to /templates with a 308", async () => {
+    const redirects = await nextConfig.redirects!();
+
+    expect(redirects).toContainEqual({ source: "/features/professional-templates", destination: "/templates", permanent: true });
+  });
+
+  // The redirect's source is the exact page path, so the images under it still reach the rewrite.
+  it("matches only the exact page, not the image paths under it", async () => {
+    withApiUrl("https://api.curri-ai.com/");
+    const redirect = (await nextConfig.redirects!()).find(({ source }) => source === "/features/professional-templates");
+    const rewrites = (await nextConfig.rewrites!()) as Rewrite[];
+
+    expect(redirect?.source).not.toMatch(/[:*(]/);
+    expect(rewrites).toContainEqual(expect.objectContaining({ source: "/features/professional-templates/images/:path*" }));
+  });
 });

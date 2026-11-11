@@ -19,7 +19,7 @@ describe("feature page content", () => {
   );
 
   it.each(Object.entries(allFeatureContent))("%s is its own page in its metadata", (_name, content) => {
-    expect(content.seo.path).toMatch(/^\/features(\/[a-z-]+)?$/);
+    expect(content.seo.path).toMatch(/^\/(features(\/[a-z-]+)?|templates)$/);
     expect(content.seo.title).not.toMatch(/\| Curri$/);
     expect(content.seo.featureList.length).toBeGreaterThan(0);
   });
@@ -35,11 +35,11 @@ describe("feature page content", () => {
     expect(content.faqs.length).toBeGreaterThan(0);
   });
 
-  it("links the overview to the four feature pages", () => {
+  it("links the overview to the four pages", () => {
     expect(overviewContent.cards?.items.map((card) => card.href)).toEqual([
       "/features/resume-builder",
       "/features/ats-optimization",
-      "/features/professional-templates",
+      "/templates",
       "/features/career-coaching",
     ]);
   });

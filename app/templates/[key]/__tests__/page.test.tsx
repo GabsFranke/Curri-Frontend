@@ -135,12 +135,12 @@ describe("TemplatePage", () => {
     expect(screen.queryByRole("img", { name: /page 2/ })).not.toBeInTheDocument();
   });
 
-  it("links only the styles that have a section on /templates, and shows the photo spot", async () => {
+  it("links only the styles that have a filter chip on /templates, and shows the photo spot", async () => {
     await renderPage();
 
     const facts = screen.getByText("Styles").closest("dl") as HTMLElement;
-    // Modern has three templates, so a section; Photo has two, so none.
-    expect(within(facts).getByRole("link", { name: "Modern" })).toHaveAttribute("href", "/templates#style-modern");
+    // Modern has three templates, so a chip; Photo has two, so none.
+    expect(within(facts).getByRole("link", { name: "Modern" })).toHaveAttribute("href", "/templates?style=modern");
     expect(within(facts).queryByRole("link", { name: "Photo" })).not.toBeInTheDocument();
     expect(within(facts).getByText("Styles").nextSibling).toHaveTextContent("Modern, Photo");
     expect(within(facts).getByText("Photo spot").nextSibling).toHaveTextContent("Yes");

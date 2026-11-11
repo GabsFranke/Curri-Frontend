@@ -68,7 +68,8 @@ export interface FeatureSeo {
 /** Everything one feature page shows, apart from its product visual. */
 export interface FeatureContent {
   seo: FeatureSeo;
-  eyebrow: string;
+  /** The small label drawn inside the h1, above the title; left out where the title is the search phrase itself (/templates). */
+  eyebrow?: string;
   title: string;
   lede: string;
   /** The link next to "Start free". */

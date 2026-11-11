@@ -8,7 +8,7 @@ import TemplateSheet from "@/components/dashboard/templates/gallery/TemplateShee
 import type { PublicTemplate } from "./types";
 
 /*
- * The professional templates page's hero visual: one CV in three templates.
+ * The templates page's hero visual: one CV in three templates.
  * The other feature pages headline with the home page's step widgets.
  * Sample data, no motion.
  */

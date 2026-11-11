@@ -44,9 +44,9 @@ export const overviewContent: FeatureContent = {
         href: "/features/ats-optimization",
       },
       {
-        title: "Professional templates",
+        title: "Templates",
         text: "Pick a template, change fonts, colours and spacing, or ask Curri to design one for you.",
-        href: "/features/professional-templates",
+        href: "/templates",
       },
       {
         title: "Career coaching",
@@ -148,10 +148,7 @@ export const tourContent: TourContent = {
         "3D templates, and Curri can write a 3D scene for yours",
         "A design you make can be reused on your other CVs",
       ],
-      links: [
-        { label: "Browse templates", href: "/templates" },
-        { label: "Template designer", href: "/features/professional-templates" },
-      ],
+      links: [{ label: "Browse templates", href: "/templates" }],
     },
     {
       id: "jobs",
@@ -346,12 +343,13 @@ export const atsOptimizationContent: FeatureContent = {
   ctaTitle: "Tailor your next application.",
 };
 
-export const professionalTemplatesContent: FeatureContent = {
+/** /templates: the gallery of every template, then how changing and designing one works. */
+export const templatesContent: FeatureContent = {
   seo: {
-    path: "/features/professional-templates",
-    title: "Resume Template Designer: Customize or Design With AI",
+    path: "/templates",
+    title: "Resume Templates: Pick One or Have Curri Design Yours",
     description:
-      "Change a template's fonts, colours and spacing, or describe a design and Curri writes it. Your content stays the same when you switch templates.",
+      "Every Curri resume template on a sample CV. Switch at any time without touching your content, change fonts and colours, or have Curri design one.",
     featureList: [
       "Template switching without changing content",
       `${AVAILABLE_FONTS.length} fonts`,
@@ -361,9 +359,9 @@ export const professionalTemplatesContent: FeatureContent = {
       "Custom templates reusable on every CV",
     ],
   },
-  eyebrow: "Templates",
-  title: "Change the look without touching the content.",
-  lede: "Pick a template, adjust fonts, colours and spacing, or describe the design you want and let Curri build it. Your content stays the same when you switch.",
+  // No eyebrow: the h1 is the search phrase itself.
+  title: "Resume templates",
+  lede: "Every template Curri offers, shown on a sample CV. Switch at any time without touching your content, change fonts, colours and spacing, or describe a design and Curri writes it.",
   secondary: ALL_FEATURES,
   stepsTitle: "From a template to your design.",
   steps: [
@@ -505,6 +503,6 @@ export const allFeatureContent = {
   overview: overviewContent,
   resumeBuilder: resumeBuilderContent,
   atsOptimization: atsOptimizationContent,
-  professionalTemplates: professionalTemplatesContent,
+  templates: templatesContent,
   careerCoaching: careerCoachingContent,
 };

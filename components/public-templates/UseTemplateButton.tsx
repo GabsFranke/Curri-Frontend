@@ -2,7 +2,7 @@
 
 import { useUser } from "@auth0/nextjs-auth0";
 import Button from "@mui/material/Button";
-import { templateHref } from "@/components/features/TemplatesStrip";
+import { templateHref } from "./templateLinks";
 
 /** Use this template: New CV with the template chosen, through sign-up when the visitor is not signed in. */
 export default function UseTemplateButton({ templateId }: { templateId: string }) {

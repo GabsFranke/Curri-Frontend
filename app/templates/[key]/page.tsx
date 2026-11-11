@@ -93,7 +93,7 @@ export default async function TemplatePage({ params }: TemplatePageProps) {
         template={template}
         more={more}
         moreTitle={sharing.length > 0 ? `More ${style} templates` : "More templates"}
-        sectionStyles={new Set(styleGroups(all ?? []).map((group) => group.style))}
+        filterStyles={new Set(styleGroups(all ?? []).map((group) => group.style))}
       />
     </>
   );

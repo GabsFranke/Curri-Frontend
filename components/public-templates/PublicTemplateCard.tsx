@@ -1,5 +1,6 @@
 "use client";
 
+import type { MouseEvent, ReactNode } from "react";
 import Box from "@mui/material/Box";
 import EntityCard from "@/components/ui/EntityCard";
 import type { PublicTemplate } from "@/components/features/types";
@@ -11,10 +12,14 @@ export interface PublicTemplateCardProps {
   template: PublicTemplate;
   /** Loads the preview at once (the first cards on the page). */
   eager?: boolean;
+  /** Runs on a click on the preview or title; the card stays a link, so the handler decides whether to `preventDefault`. */
+  onOpen?: (event: MouseEvent<HTMLElement>) => void;
+  /** A row under the title, above the tags (the gallery's Use this template). */
+  meta?: ReactNode;
 }
 
 /** One template: the gallery's medium card, its preview and title linking to the template's page. */
-export default function PublicTemplateCard({ template, eager = false }: PublicTemplateCardProps) {
+export default function PublicTemplateCard({ template, eager = false, onOpen, meta }: PublicTemplateCardProps) {
   return (
     <Box
       sx={(theme) => ({
@@ -36,6 +41,8 @@ export default function PublicTemplateCard({ template, eager = false }: PublicTe
       <EntityCard
         title={template.name}
         href={`/templates/${template.key}`}
+        onOpen={onOpen}
+        meta={meta}
         thumbnailSize="medium"
         thumbnail={
           <Box

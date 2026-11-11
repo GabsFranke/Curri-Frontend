@@ -1,35 +1,63 @@
 /**
- * The templates page: its h1, a row per style used by three or more
- * templates, every template in All templates, each card linking to the
- * template's page, and the hero with the closing call when the backend
- * cannot be read.
+ * The templates page: the feature page's layout with a gallery band of every
+ * template, once each, with style chips that filter it through ?style=, a card
+ * that opens the preview on a plain click while staying a link, and the hero,
+ * steps and FAQ from the page's content. Without the backend the page keeps
+ * its drawn hero and loses the gallery.
  */
 
 import React from "react";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
+import { useUser } from "@auth0/nextjs-auth0";
 import { createAppTheme } from "@/styles/theme";
 import type { PublicTemplate } from "@/components/features/types";
 import { fetchAllPublicTemplates } from "@/lib/templates/publicTemplatesServer";
+import { templatesContent } from "../../features/featureContent";
 import TemplatesPage, { metadata, revalidate } from "../page";
 
 jest.mock("@/lib/templates/publicTemplatesServer", () => ({ fetchAllPublicTemplates: jest.fn() }));
+jest.mock("../../features/loadRelatedPosts", () => ({ loadRelatedPosts: jest.fn().mockResolvedValue([]) }));
+jest.mock("@auth0/nextjs-auth0");
+jest.mock("@/hooks/useTemplates", () => ({ useTemplates: () => ({ templates: [], total: 0, isLoading: false }) }));
+
+// The address: a store next/navigation reads and the router writes, as Next keeps them in step.
+let mockSearch = "";
+const mockListeners = new Set<() => void>();
+const mockReplace = jest.fn((url: string) => {
+  mockSearch = url.split("?")[1] ?? "";
+  mockListeners.forEach((listener) => listener());
+});
+jest.mock("next/navigation", () => {
+  const { useSyncExternalStore } = jest.requireActual("react");
+  const subscribe = (listener: () => void) => {
+    mockListeners.add(listener);
+    return () => mockListeners.delete(listener);
+  };
+  return {
+    usePathname: () => "/templates",
+    useRouter: () => ({ replace: mockReplace }),
+    useSearchParams: () => new URLSearchParams(useSyncExternalStore(subscribe, () => mockSearch, () => mockSearch)),
+  };
+});
 
 const mockFetchAll = fetchAllPublicTemplates as jest.Mock;
+const mockUseUser = useUser as jest.Mock;
 const theme = createAppTheme("dark");
 
+const image = (n: number, file: string) => `/features/professional-templates/images/key-${n}/${file}.webp`;
 const template = (n: number, styles: string[]): PublicTemplate => ({
   id: `tpl-${n}`,
   key: `key-${n}`,
   name: `Template ${n}`,
-  description: null,
+  description: `About ${n}`,
   styles,
-  has_photo_spot: false,
-  card: `/features/professional-templates/images/key-${n}/card.webp`,
-  pages: [],
+  has_photo_spot: n === 0,
+  card: image(n, "card"),
+  pages: [image(n, "page-1"), image(n, "page-2")],
 });
 
-/** Four Modern, three 3D, two Photo: Modern and 3D get a section, Photo does not. */
+/** Four Modern, three 3D, two Photo: Modern and 3D get a chip, Photo does not. */
 const LIST = [
   template(0, ["Modern", "3D"]),
   template(1, ["Modern", "3D"]),
@@ -37,102 +65,190 @@ const LIST = [
   template(3, ["Modern", "Photo"]),
 ];
 
+const SIGN_UP = (id: string) =>
+  `/auth/login?screen_hint=signup&returnTo=${encodeURIComponent(`/dashboard/my-cvs/new?templateId=${id}`)}`;
+
 const renderPage = async () => render(<ThemeProvider theme={theme}>{await TemplatesPage()}</ThemeProvider>);
 
-beforeEach(() => mockFetchAll.mockResolvedValue(LIST));
+/** The gallery band, found by its heading. */
+const band = () => screen.getByRole("heading", { level: 2, name: /^\d+ templates\.$/ }).closest("section") as HTMLElement;
+const cards = () => within(band()).getAllByRole("article");
+const chips = () => within(screen.getByRole("group", { name: "Filter by style" }));
+
+beforeEach(() => {
+  mockSearch = "";
+  mockReplace.mockClear();
+  mockFetchAll.mockResolvedValue(LIST);
+  mockUseUser.mockReturnValue({ user: undefined });
+});
 
 describe("TemplatesPage", () => {
-  it("is kept for five minutes and has the brief's metadata", () => {
+  it("is kept for five minutes and takes its metadata from the page's content", () => {
     expect(revalidate).toBe(300);
-    expect(metadata.title).toBe("Resume Templates");
+    expect(metadata.title).toBe(templatesContent.seo.title);
     expect(metadata.alternates?.canonical).toBe("https://curri-ai.com/templates");
-    expect(metadata.openGraph?.title).toBe("Resume Templates");
-    expect(metadata.twitter?.title).toBe("Resume Templates");
-    expect(String(metadata.description)).toMatch(/^Browse every Curri resume template/);
+    expect(metadata.openGraph?.url).toBe("https://curri-ai.com/templates");
   });
 
-  it("has one h1 reading exactly Resume templates", async () => {
+  it("has one h1 reading exactly Resume templates, with no eyebrow", async () => {
     await renderPage();
 
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Resume templates$/);
   });
 
-  it("has a section per style with three or more templates, most used first, with an h2 and an anchor id", async () => {
-    const { container } = await renderPage();
-
-    const h2s = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
-    expect(h2s).toEqual(["Modern resume templates", "3D resume templates", "All templates", "Make a CV with any template."]);
-    expect(container.querySelector("#style-modern")).toBeInTheDocument();
-    expect(container.querySelector("#style-3d")).toBeInTheDocument();
-    expect(container.querySelector("#style-photo")).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Photo resume templates" })).not.toBeInTheDocument();
-  });
-
-  it("links the styles with their counts under the lede", async () => {
+  it("shows three real templates in the hero, a 3D one in the middle", async () => {
+    mockFetchAll.mockResolvedValue([template(5, ["Classic"]), template(6, ["Classic"]), template(7, ["3D"]), template(8, ["Classic"])]);
     await renderPage();
 
-    const nav = screen.getByRole("navigation", { name: "Template styles" });
-    expect(within(nav).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
-      ["Modern4", "#style-modern"],
-      ["3D3", "#style-3d"],
-    ]);
+    expect(
+      screen.getByRole("img", { name: "The same CV in three templates: Template 5, Template 7 and Template 6" })
+    ).toBeInTheDocument();
   });
 
-  it("shows each template in its style rows and in All templates, linking to its page with alt text", async () => {
-    await renderPage();
-
-    const modern = screen.getByRole("region", { name: "Modern templates" });
-    expect(within(modern).getAllByRole("article")).toHaveLength(4);
-    const all = screen.getByRole("heading", { name: "All templates" }).closest("section") as HTMLElement;
-    expect(within(all).getAllByRole("article")).toHaveLength(4);
-    const first = within(all).getAllByRole("article")[0];
-    expect(within(first).getByRole("link", { name: "Template 0" })).toHaveAttribute("href", "/templates/key-0");
-    expect(within(first).getByRole("link", { name: "Open Template 0" })).toHaveAttribute("href", "/templates/key-0");
-    expect(within(first).getByRole("img", { name: "Template 0 resume template" })).toHaveAttribute(
-      "src",
-      "/features/professional-templates/images/key-0/card.webp"
-    );
-  });
-
-  it("loads the first few previews at once and the rest lazily", async () => {
-    await renderPage();
-
-    const images = screen.getAllByRole("img", { name: "Template 0 resume template" });
-    expect(images[0]).toHaveAttribute("loading", "eager");
-    const last = screen.getAllByRole("img", { name: "Template 3 resume template" }).at(-1);
-    expect(last).toHaveAttribute("loading", "lazy");
-  });
-
-  it("ends with the call to start free", async () => {
-    await renderPage();
-
-    expect(screen.getByRole("heading", { level: 2, name: "Make a CV with any template." })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /^Start free with \$\d+ credit$/ })).toHaveAttribute(
-      "href",
-      "/auth/login?screen_hint=signup&returnTo=/dashboard"
-    );
-  });
-
-  it("keeps the hero and the closing call, with a line saying so, when the backend cannot be read", async () => {
-    mockFetchAll.mockResolvedValue(null);
-    await renderPage();
-
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Resume templates");
-    expect(screen.getByText(/could not be loaded/)).toBeInTheDocument();
-    expect(screen.queryByRole("article")).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "All templates" })).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Make a CV with any template." })).toBeInTheDocument();
-  });
-
-  it("has no style rows when no style has three templates", async () => {
+  it("keeps the drawn hero with fewer than three templates, and the gallery band", async () => {
     mockFetchAll.mockResolvedValue([template(0, ["Modern"]), template(1, ["Photo"])]);
     await renderPage();
 
-    expect(screen.queryByRole("navigation", { name: "Template styles" })).not.toBeInTheDocument();
-    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual([
-      "All templates",
-      "Make a CV with any template.",
+    expect(screen.getByRole("img", { name: /Classic, Modern and Compact/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "2 templates." })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Filter by style" })).not.toBeInTheDocument();
+  });
+
+  it("has the drawn hero and no gallery band when the backend cannot be read", async () => {
+    mockFetchAll.mockResolvedValue(null);
+    await renderPage();
+
+    expect(screen.getByRole("img", { name: /Classic, Modern and Compact/ })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /^\d+ templates\.$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Resume templates");
+    expect(screen.getByRole("heading", { level: 2, name: templatesContent.stepsTitle })).toBeInTheDocument();
+  });
+
+  it("shows the steps and the FAQ from the page's content", async () => {
+    await renderPage();
+
+    for (const step of templatesContent.steps) expect(screen.getByText(step.title)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: templatesContent.faqTitle })).toBeInTheDocument();
+    for (const { question } of templatesContent.faqs) expect(screen.getByText(question)).toBeInTheDocument();
+  });
+});
+
+describe("the gallery band", () => {
+  it("heads the band with the number of templates and shows each template once", async () => {
+    await renderPage();
+
+    expect(screen.getByRole("heading", { level: 2, name: "4 templates." })).toBeInTheDocument();
+    expect(cards()).toHaveLength(4);
+    expect(cards().map((card) => card.getAttribute("aria-label"))).toEqual(LIST.map((item) => item.name));
+  });
+
+  it("links each card to its template's page, with alt text on its preview", async () => {
+    await renderPage();
+
+    const first = cards()[0];
+    expect(within(first).getByRole("link", { name: "Template 0" })).toHaveAttribute("href", "/templates/key-0");
+    expect(within(first).getByRole("link", { name: "Open Template 0" })).toHaveAttribute("href", "/templates/key-0");
+    expect(within(first).getByRole("img", { name: "Template 0 resume template" })).toHaveAttribute("src", image(0, "card"));
+    // The first three styles show as tags.
+    expect(within(first).getByRole("list", { name: "Tags" })).toHaveTextContent("Modern3D");
+  });
+
+  it("sends a visitor through sign-up with Use this template", async () => {
+    await renderPage();
+
+    expect(within(cards()[1]).getByRole("link", { name: "Use this template" })).toHaveAttribute("href", SIGN_UP("tpl-1"));
+  });
+
+  it("links Use this template to New CV for a signed-in user", async () => {
+    mockUseUser.mockReturnValue({ user: { sub: "auth0|1" } });
+    await renderPage();
+
+    expect(within(cards()[1]).getByRole("link", { name: "Use this template" })).toHaveAttribute(
+      "href",
+      "/dashboard/my-cvs/new?templateId=tpl-1"
+    );
+  });
+
+  it("loads the first four previews at once and the rest lazily", async () => {
+    mockFetchAll.mockResolvedValue([...LIST, template(4, ["Modern"])]);
+    await renderPage();
+
+    const loading = (n: number) => within(cards()[n]).getByRole("img", { name: `Template ${n} resume template` }).getAttribute("loading");
+    expect([0, 3, 4].map(loading)).toEqual(["eager", "eager", "lazy"]);
+  });
+
+  it("offers All and a chip for each style with three or more templates, most used first, with its count", async () => {
+    await renderPage();
+
+    const buttons = chips().getAllByRole("button");
+    expect(buttons.map((button) => button.textContent)).toEqual(["All", "Modern4", "3D3"]);
+    expect(buttons.map((button) => button.getAttribute("aria-pressed"))).toEqual(["true", "false", "false"]);
+  });
+
+  it("shows only a style's templates when its chip is chosen, and writes ?style= without scrolling", async () => {
+    await renderPage();
+
+    fireEvent.click(chips().getByRole("button", { name: /^3D/ }));
+
+    expect(mockReplace).toHaveBeenCalledWith("/templates?style=3d", { scroll: false });
+    expect(cards().map((card) => card.getAttribute("aria-label"))).toEqual(["Template 0", "Template 1", "Template 2"]);
+    expect(chips().getByRole("button", { name: /^3D/ })).toHaveAttribute("aria-pressed", "true");
+    expect(chips().getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(chips().getByRole("button", { name: "All" }));
+
+    expect(mockReplace).toHaveBeenLastCalledWith("/templates", { scroll: false });
+    expect(cards()).toHaveLength(4);
+  });
+
+  it("starts filtered when the address names a style, and shows all for an unknown one", async () => {
+    mockSearch = "style=3d";
+    const { unmount } = await renderPage();
+
+    expect(cards()).toHaveLength(3);
+    expect(chips().getByRole("button", { name: /^3D/ })).toHaveAttribute("aria-pressed", "true");
+    unmount();
+
+    mockSearch = "style=nonsense";
+    await renderPage();
+
+    expect(cards()).toHaveLength(4);
+    expect(chips().getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("opens the preview on a plain click while the card stays a link, and steps through the filtered list", async () => {
+    mockSearch = "style=3d";
+    await renderPage();
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    const link = within(cards()[1]).getByRole("link", { name: "Template 1" });
+    expect(link).toHaveAttribute("href", "/templates/key-1");
+    fireEvent.click(link);
+
+    const dialog = screen.getByRole("dialog", { name: "Template 1" });
+    expect(within(dialog).getByText("2 of 3")).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "Use this template" })).toHaveAttribute("href", SIGN_UP("tpl-1"));
+    expect(within(dialog).getByRole("link", { name: "Template page" })).toHaveAttribute("href", "/templates/key-1");
+    expect(Array.from(dialog.querySelectorAll("img")).map((img) => img.getAttribute("src"))).toEqual([
+      image(1, "page-1"),
+      image(1, "page-2"),
     ]);
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Next template" }));
+    expect(screen.getByRole("dialog", { name: "Template 2" })).toBeInTheDocument();
+  });
+
+  it("leaves a ctrl, cmd, shift or middle click to the browser", async () => {
+    await renderPage();
+
+    const link = within(cards()[0]).getByRole("link", { name: "Template 0" });
+    for (const modifier of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { button: 1 }]) {
+      // fireEvent returns false when a handler called preventDefault.
+      expect(fireEvent.click(link, modifier)).toBe(true);
+    }
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(fireEvent.click(link)).toBe(false);
   });
 });

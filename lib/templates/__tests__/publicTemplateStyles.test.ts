@@ -1,5 +1,5 @@
 import type { PublicTemplate } from "@/components/features/types";
-import { cutAtWord, styleGroups, styleSectionId, styleSlug } from "../publicTemplateStyles";
+import { cutAtWord, styleGroups, styleSlug } from "../publicTemplateStyles";
 
 const template = (n: number, styles: string[]): PublicTemplate => ({
   id: `tpl-${n}`,
@@ -17,7 +17,6 @@ describe("styleSlug", () => {
     expect(styleSlug("Modern")).toBe("modern");
     expect(styleSlug("3D")).toBe("3d");
     expect(styleSlug("Two  Column!")).toBe("two-column");
-    expect(styleSectionId("ATS")).toBe("style-ats");
   });
 });
 

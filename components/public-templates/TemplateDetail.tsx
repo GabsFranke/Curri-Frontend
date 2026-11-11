@@ -8,7 +8,7 @@ import type { Theme } from "@mui/material/styles";
 import ArrowLink from "@/components/landing/ArrowLink";
 import { DisplayTitle, NARROW, NAV_HEIGHT, PublicSection, WIDE, PRICE_LINE, focusRing } from "@/components/public";
 import type { PublicTemplate } from "@/components/features/types";
-import { styleSectionId } from "@/lib/templates/publicTemplateStyles";
+import { styleSlug } from "@/lib/templates/publicTemplateStyles";
 import PaperImage from "./PaperImage";
 import PublicTemplateCard from "./PublicTemplateCard";
 import UseTemplateButton from "./UseTemplateButton";
@@ -20,8 +20,8 @@ export interface TemplateDetailProps {
   more: PublicTemplate[];
   /** The heading over `more`. */
   moreTitle: string;
-  /** The styles with a section on `/templates`: only these link there. */
-  sectionStyles: ReadonlySet<string>;
+  /** The styles with a filter chip on `/templates`: only these link there. */
+  filterStyles: ReadonlySet<string>;
 }
 
 const linkSx = (theme: Theme) => ({
@@ -56,7 +56,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
  * (title, description, facts, Use this template) that stays in view under the
  * navbar, then other templates. The facts come from the template's data only.
  */
-export default function TemplateDetail({ template, more, moreTitle, sectionStyles }: TemplateDetailProps) {
+export default function TemplateDetail({ template, more, moreTitle, filterStyles }: TemplateDetailProps) {
   const { name } = template;
   // The card stands in for a page that is not generated yet.
   const pages = template.pages.length > 0 ? template.pages.slice(0, 2) : [template.card];
@@ -145,8 +145,8 @@ export default function TemplateDetail({ template, more, moreTitle, sectionStyle
                   {template.styles.map((style, index) => (
                     <span key={style}>
                       {index > 0 && ", "}
-                      {sectionStyles.has(style) ? (
-                        <Box component={NextLink} href={`/templates#${styleSectionId(style)}`} sx={linkSx}>
+                      {filterStyles.has(style) ? (
+                        <Box component={NextLink} href={`/templates?style=${styleSlug(style)}`} sx={linkSx}>
                           {style}
                         </Box>
                       ) : (

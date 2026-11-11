@@ -1,6 +1,6 @@
 import type { PublicTemplate } from "@/components/features/types";
 
-/** A style with at least this many templates gets its own section on `/templates`. */
+/** A style with at least this many templates gets a filter chip on `/templates`. */
 export const MIN_TEMPLATES_PER_SECTION = 3;
 
 /** The address part of a style name: "Modern" is "modern", "3D" is "3d". */
@@ -9,9 +9,6 @@ export const styleSlug = (style: string): string =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-
-/** The id of a style's section, and the anchor `/templates#...` links to. */
-export const styleSectionId = (style: string): string => `style-${styleSlug(style)}`;
 
 export interface StyleGroup {
   style: string;
