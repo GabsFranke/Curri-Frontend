@@ -4,7 +4,7 @@ export function WebsiteStructuredData() {
     "@type": "WebApplication",
     name: "Curri",
     description:
-      "AI-powered CV builder for creating personalized, ATS-friendly resumes tailored to specific job roles. Upload your resume, paste a job description, and get a professional CV in minutes.",
+      "AI CV builder that tailors your CV to each job posting. Upload your resume, pick a job or paste a posting, review each change and download the PDF.",
     url: "https://curri-ai.com",
     applicationCategory: "BusinessApplication",
     operatingSystem: "Web",
@@ -23,6 +23,8 @@ export function WebsiteStructuredData() {
       "Custom templates",
       "Inline editing",
       "Style customization",
+      "Job board with match scores",
+      "Application tracker",
     ],
   };
 

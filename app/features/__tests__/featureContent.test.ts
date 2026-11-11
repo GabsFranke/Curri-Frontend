@@ -3,28 +3,30 @@
  * overview links each feature page, and every page has three steps and a FAQ.
  */
 
-import { allFeatureContent, overviewContent } from "../featureContent";
-
-const BANNED = [
-  /95%/,
-  /thousands of/i,
-  /traditional builders/i,
-  /\d+% of/,
-  /\d[\d,]*\+? (users|job seekers|customers)/i,
-  // Unverifiable or untrue: no timing is measured, template previews use a sample CV,
-  // and the pricing page lists no chat rates.
-  /few minutes/i,
-  /with your own content/i,
-  /pricing page lists/i,
-];
-const DASHES = new RegExp("[\u2013\u2014]");
+import { LONG_DASHES, UNBACKED_CLAIMS } from "../../__tests__/claims.harness";
+import { allFeatureContent, overviewContent, tourContent } from "../featureContent";
 
 describe("feature page content", () => {
-  it.each(Object.entries(allFeatureContent))("%s has no banned claims or long dashes", (_name, content) => {
-    const text = JSON.stringify(content);
+  // The text, the metadata words and the structured data's feature list, all in the content.
+  it.each(Object.entries({ ...allFeatureContent, tour: tourContent }))(
+    "%s has no unbacked claims or long dashes",
+    (_name, content) => {
+      const text = JSON.stringify(content);
 
-    BANNED.forEach((claim) => expect(text).not.toMatch(claim));
-    expect(text).not.toMatch(DASHES);
+      UNBACKED_CLAIMS.forEach((claim) => expect(text).not.toMatch(claim));
+      expect(text).not.toMatch(LONG_DASHES);
+    }
+  );
+
+  it.each(Object.entries(allFeatureContent))("%s is its own page in its metadata", (_name, content) => {
+    expect(content.seo.path).toMatch(/^\/features(\/[a-z-]+)?$/);
+    expect(content.seo.title).not.toMatch(/\| Curri$/);
+    expect(content.seo.featureList.length).toBeGreaterThan(0);
+  });
+
+  it("gives every feature page its own path", () => {
+    const paths = Object.values(allFeatureContent).map((content) => content.seo.path);
+    expect(new Set(paths).size).toBe(paths.length);
   });
 
   it.each(Object.entries(allFeatureContent))("%s has three steps, an example and a FAQ", (_name, content) => {

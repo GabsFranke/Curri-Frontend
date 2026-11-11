@@ -1,4 +1,5 @@
-import type { FeatureContent } from "@/components/features/types";
+import type { FeatureContent, TourContent } from "@/components/features/types";
+import { AVAILABLE_FONTS } from "@/config/fonts";
 import { MODEL_PRICES, SIGNUP_CREDIT, formatMoney } from "@/lib/pricing";
 
 /*
@@ -12,6 +13,19 @@ const claude = MODEL_PRICES.claude;
 const ALL_FEATURES = { label: "All features", href: "/features" };
 
 export const overviewContent: FeatureContent = {
+  seo: {
+    path: "/features",
+    title: "AI Resume Builder Features",
+    description:
+      "Import your CV once, paste a job posting and Curri writes a CV tailored to it. Review every change, pick a template and download the PDF.",
+    featureList: [
+      "Profile built from a PDF or a chat",
+      "CVs tailored to each job posting",
+      "Each requirement checked against your profile",
+      "Templates with editable fonts, colours and spacing",
+      "Career coaching chat that reads your profile",
+    ],
+  },
   eyebrow: "Features",
   title: "One profile. A tailored CV for every job.",
   lede: "Curri keeps your career history in one profile, reads each job posting and writes a CV tailored to it. You review the changes, pick a template and download the PDF.",
@@ -94,7 +108,107 @@ export const overviewContent: FeatureContent = {
   ctaTitle: "Start with the CV you already have.",
 };
 
+/** The features overview as a tour of Curri: one band per part, each with its visual. */
+export const tourContent: TourContent = {
+  eyebrow: "Features",
+  title: "One profile. A tailored CV for every job.",
+  lede: "Curri keeps your career history in one profile, finds jobs that fit it, writes a CV tailored to each posting and keeps track of where you applied.",
+  bands: [
+    {
+      id: "profile",
+      label: "Profile",
+      title: "Start from the CV you already have.",
+      text: "Upload a PDF or answer a few questions in the chat. Curri turns it into one profile, and every CV you make starts from it.",
+      facts: [
+        "Reads a PDF, or text you paste into the chat, for example from LinkedIn",
+        "Experience, education, skills, projects, certifications, languages and more",
+        "Edit any entry in place, or ask the chat to change it",
+      ],
+      links: [{ label: "Resume builder", href: "/features/resume-builder" }],
+    },
+    {
+      id: "tailoring",
+      label: "Tailoring",
+      title: "A CV written for each posting.",
+      text: "Paste a posting or pick a job. Curri lists what it asks for, checks each requirement against your profile and rewrites your CV around the ones you meet.",
+      facts: [
+        "Must-haves and nice-to-haves kept apart",
+        "Every requirement marked met, partial or missing",
+        "Each change shows as a tracked change you accept or undo",
+      ],
+      links: [{ label: "ATS optimization", href: "/features/ats-optimization" }],
+    },
+    {
+      id: "templates",
+      label: "Templates",
+      title: "Pick a design, or ask Curri for one.",
+      text: "Switch templates at any time without touching your content. Change fonts, colours and spacing, or describe the design you want and Curri writes it.",
+      facts: [
+        `${AVAILABLE_FONTS.length} fonts, any colour, your own spacing`,
+        "3D templates, and Curri can write a 3D scene for yours",
+        "A design you make can be reused on your other CVs",
+      ],
+      links: [
+        { label: "Browse templates", href: "/templates" },
+        { label: "Template designer", href: "/features/professional-templates" },
+      ],
+    },
+    {
+      id: "jobs",
+      label: "Jobs",
+      title: "Jobs matched to your profile.",
+      text: "Curri gathers postings from several job boards into one list, updated daily. Each job shows the skills you have and the ones you are missing.",
+      facts: [
+        "A match score: Strong match from 80, Good match from 60",
+        "Tailor a CV to any job from its card",
+        "Save a job, mark it applied, or hide it",
+      ],
+      links: [
+        { label: "Job search", href: "/features/job-search" },
+        { label: "Browse jobs", href: "/jobs" },
+      ],
+    },
+    {
+      id: "applications",
+      label: "Applications",
+      title: "Every application in one place.",
+      text: "Track where you applied and how each application is going, on a board or in a list.",
+      facts: [
+        "Saved, Applied, Interviewing, Offer and Closed",
+        "Flags follow-ups that are due and applications with no reply after three weeks",
+        "A chart of your search, from applied to offer",
+      ],
+      links: [{ label: "Application tracker", href: "/features/application-tracker" }],
+    },
+    {
+      id: "coaching",
+      label: "Coaching",
+      title: "Advice that starts from your profile.",
+      text: "Ask about gaps, positioning, a career change or an interview. Curri reads your profile before it answers, and can write what you tell it into your profile.",
+      facts: [
+        "Points out entries without results and skills a target role expects",
+        "Interview practice built on your own experience",
+        "Advice turns into edits instead of copy and paste",
+      ],
+      links: [{ label: "Career coaching", href: "/features/career-coaching" }],
+    },
+  ],
+};
+
 export const resumeBuilderContent: FeatureContent = {
+  seo: {
+    path: "/features/resume-builder",
+    title: "AI Resume Builder: Turn Your CV Into One Profile",
+    description:
+      "Upload your CV or build your profile in a chat. Curri turns it into one profile of your roles, schools, skills and links, and every CV starts from it.",
+    featureList: [
+      "PDF import into a structured profile",
+      "Profile building in a chat",
+      "Import from text pasted into the chat",
+      "Editing of every entry in place or through the chat",
+      "Experience, education, skills, projects, certifications, awards, publications, volunteer work and languages",
+    ],
+  },
   eyebrow: "Resume builder",
   title: "Your whole career in one profile.",
   lede: "Upload the CV you have, or answer a few questions in the chat. Curri turns it into one profile, and every CV you make starts from it.",
@@ -157,6 +271,20 @@ export const resumeBuilderContent: FeatureContent = {
 };
 
 export const atsOptimizationContent: FeatureContent = {
+  seo: {
+    path: "/features/ats-optimization",
+    title: "ATS Resume Optimization: Tailor Your CV to Each Job",
+    description:
+      "Curri reads each job posting, checks every requirement against your profile and rewrites your CV around the ones you meet, in the employer's own words.",
+    featureList: [
+      "Requirement and keyword extraction from job postings",
+      "Must-haves and nice-to-haves marked apart",
+      "Each requirement checked against your profile",
+      "Tailored rewriting from the facts in your profile",
+      "Keywords placed in sentences, not in keyword lists",
+      "Templates with standard section headings",
+    ],
+  },
   eyebrow: "ATS optimization",
   title: "Written for the posting, readable by the software.",
   lede: "Curri reads each job posting, separates must-haves from nice-to-haves, and tailors your CV to the words the employer uses, in a layout applicant tracking systems can read.",
@@ -219,6 +347,20 @@ export const atsOptimizationContent: FeatureContent = {
 };
 
 export const professionalTemplatesContent: FeatureContent = {
+  seo: {
+    path: "/features/professional-templates",
+    title: "Resume Template Designer: Customize or Design With AI",
+    description:
+      "Change a template's fonts, colours and spacing, or describe a design and Curri writes it. Your content stays the same when you switch templates.",
+    featureList: [
+      "Template switching without changing content",
+      `${AVAILABLE_FONTS.length} fonts`,
+      "Colour, spacing, border and section style controls",
+      "Templates designed by Curri from a description",
+      "3D templates",
+      "Custom templates reusable on every CV",
+    ],
+  },
   eyebrow: "Templates",
   title: "Change the look without touching the content.",
   lede: "Pick a template, adjust fonts, colours and spacing, or describe the design you want and let Curri build it. Your content stays the same when you switch.",
@@ -281,6 +423,19 @@ export const professionalTemplatesContent: FeatureContent = {
 };
 
 export const careerCoachingContent: FeatureContent = {
+  seo: {
+    path: "/features/career-coaching",
+    title: "AI Career Coach: Advice From Your Own Profile",
+    description:
+      "Ask Curri about gaps, positioning, a career change or an interview. It reads your profile before it answers and can turn its advice into edits.",
+    featureList: [
+      "Coaching chat that reads your saved profile",
+      "Profile audit: entries without results and missing sections",
+      "Gaps against a target role",
+      "Interview practice with STAR stories from your own experience",
+      "Advice applied as edits to your profile",
+    ],
+  },
   eyebrow: "Career coaching",
   title: "Advice that starts from your own profile.",
   lede: "Ask Curri about gaps, positioning, a career change or an interview. It reads your profile before it answers, so the advice is about you.",

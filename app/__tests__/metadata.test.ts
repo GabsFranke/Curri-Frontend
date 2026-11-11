@@ -20,6 +20,7 @@ import { metadata as terms } from "../terms/page";
 import { metadata as refund } from "../refund/page";
 import { metadata as invite } from "../invite/layout";
 import { metadata as testAuthBackend } from "../test-auth-backend/layout";
+import { LONG_DASHES, UNBACKED_CLAIMS } from "./claims.harness";
 
 /**
  * The public pages with static metadata. The root layout's title template
@@ -87,6 +88,13 @@ describe("public pages' metadata", () => {
       expect(values.every((value) => typeof value === "string" && value.length > 0)).toBe(true);
       expect(new Set(values).size).toBe(values.length);
     }
+  });
+
+  it.each(Object.entries(templatedPages))("%s makes no unbacked claims in its title, description or share card", (_, metadata) => {
+    const text = JSON.stringify([metadata.title, metadata.description, metadata.openGraph, metadata.twitter]);
+
+    UNBACKED_CLAIMS.forEach((claim) => expect(text).not.toMatch(claim));
+    expect(text).not.toMatch(LONG_DASHES);
   });
 
   it.each(["/privacy", "/terms", "/refund"])("%s is its own canonical", (pagePath) => {

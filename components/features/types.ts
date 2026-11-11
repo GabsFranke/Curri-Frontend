@@ -53,8 +53,21 @@ export interface RelatedPost {
   excerpt: string;
 }
 
+/** What search engines and share cards read about a feature page; the same plain facts as its text. */
+export interface FeatureSeo {
+  /** The page's path, also its canonical URL on curri-ai.com. */
+  path: string;
+  /** The page title, without " | Curri" (the root layout's title template adds it). */
+  title: string;
+  /** About 150 characters. */
+  description: string;
+  /** What the structured data lists the page's features as. */
+  featureList: string[];
+}
+
 /** Everything one feature page shows, apart from its product visual. */
 export interface FeatureContent {
+  seo: FeatureSeo;
   eyebrow: string;
   title: string;
   lede: string;
@@ -95,24 +108,27 @@ export interface PublicTemplates {
   total: number;
 }
 
-/** A template on the public page (`GET /public/templates`): its images are site-relative paths the Next server rewrites. */
-export interface PublicTemplate {
-  id: string;
-  /** The seed key. */
-  key: string;
-  name: string;
-  description: string | null;
-  /** The style names. */
-  styles: string[];
-  has_photo_spot: boolean;
-  /** The card image. */
-  card: string;
-  /** The first page images; fewer than two until they are generated. */
-  pages: string[];
+/** The parts of Curri the features tour walks through, in order; each names its band's anchor and its visual. */
+export type TourBandId = "profile" | "tailoring" | "templates" | "jobs" | "applications" | "coaching";
+
+/** One band of the features tour: a part of Curri, a few facts about it and where to read more. */
+export interface TourBand {
+  id: TourBandId;
+  /** The short name in the hero's index, also the band's eyebrow. */
+  label: string;
+  title: string;
+  /** Two sentences at most. */
+  text: string;
+  /** Two or three short facts, shown as a list. */
+  facts: string[];
+  /** Where to read more; the first is the band's main link. */
+  links: FeatureLink[];
 }
 
-/** The public templates, newest first, and how many qualify in all. */
-export interface PublicTemplates {
-  data: PublicTemplate[];
-  total: number;
+/** The features overview as a tour: the hero's words, then one band per part of Curri. */
+export interface TourContent {
+  eyebrow: string;
+  title: string;
+  lede: string;
+  bands: TourBand[];
 }
