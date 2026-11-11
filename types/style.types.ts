@@ -161,6 +161,12 @@ export interface ComposedTemplate {
   variables: StyleVariables;
   /** The template has 3D pictures, which the server bakes from the style variables. */
   has_scenes?: boolean;
+  /** The scene's source (its `scene.js`), for the browser to draw the pictures. Only with `has_scenes`, and only from a backend that serves the runtime. */
+  scene_js?: string;
+  /** The scale the preview draws the pictures at. */
+  scene_scale?: number;
+  /** The version of the runtime files (three.js and the runner) the scene is drawn with. */
+  scene_runtime_version?: string;
   metadata: {
     emptySections: string[];
     undefinedVariables: string[];

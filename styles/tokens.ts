@@ -39,8 +39,8 @@ export const createTokens = (mode: PaletteMode) => ({
   },
   /**
    * CV paper colours, the same in every theme: the page, its ink, muted text,
-   * hairlines, accent and highlighter mark; the coverage badge (ok); the
-   * home sample's editable lines (`tipBg` focused, `rule` hovered). The editing overlays on the
+   * hairlines, accent and highlighter mark; the coverage badge (ok); `tipBg`
+   * and `rule`, which only archived components still read. The editing overlays on the
    * paper: the hover ring, the edited line's fill, Curri's tracked changes
    * (inserted and deleted text, the Accept and Undo buttons' outline), the
    * skeleton of a section Curri has not written yet and the rule joining

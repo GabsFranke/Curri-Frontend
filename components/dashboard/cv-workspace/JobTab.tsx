@@ -11,28 +11,14 @@ import AddToChatButton from "@/components/ui/AddToChatButton";
 import EmptyState from "@/components/ui/EmptyState";
 import { ErrorAlert } from "@/components/ui/ErrorComponents";
 import MatchRing from "@/components/ui/MatchRing";
-import { RequirementMark } from "@/components/ui/RequirementChip";
 import CompanyTile from "@/components/jobs/CompanyTile";
 import JobFactChips from "@/components/jobs/JobFactChips";
-import { requirementChipEntries, type RequirementChipEntry } from "@/components/jobs/JobRequirementChips";
+import { requirementChipEntries } from "@/components/jobs/JobRequirementChips";
 import { usePostingDetail } from "@/components/dashboard/views/jobs-for-you/hooks/usePostingDetail";
 import { SHELL_PATHS } from "@/components/dashboard/shell/shellRoutes";
 import type { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
-import { postingKeywords, splitByKeywords } from "./jobKeywords";
-
-const STATUS_WORD = { met: "Met", partial: "Partly met", missing: "Missing" } as const;
-
-const visuallyHiddenSx = {
-  position: "absolute",
-  width: "1px",
-  height: "1px",
-  margin: "-1px",
-  padding: 0,
-  border: 0,
-  overflow: "hidden",
-  clip: "rect(0 0 0 0)",
-  whiteSpace: "nowrap",
-} as const;
+import { postingKeywords } from "./jobKeywords";
+import { RequirementRow } from "./RequirementRow";
 
 export interface JobTabProps {
   cv: Pick<CvWithTemplate, "job_title" | "company_name" | "job_description" | "job_post_url" | "posting_id">;
@@ -189,51 +175,6 @@ export default function JobTab({ cv }: JobTabProps) {
         </Button>
       )}
     </>
-  );
-}
-
-/** One requirement of the checklist: its mark, its text with the posting's keywords picked out, and why. */
-function RequirementRow({ entry, keywords, why }: { entry: RequirementChipEntry; keywords: string[]; why: string | null }) {
-  return (
-    <Box component="li" data-status={entry.status} sx={{ display: "grid", gridTemplateColumns: "14px minmax(0, 1fr)", columnGap: 1, alignItems: "start" }}>
-      <Box sx={{ display: "flex", pt: 0.375 }}>
-        <RequirementMark status={entry.status} />
-      </Box>
-      <Typography variant="body2" component="span">
-        <Box component="span" sx={visuallyHiddenSx}>
-          {STATUS_WORD[entry.status]}:{" "}
-        </Box>
-        {splitByKeywords(entry.label, keywords).map((part, index) =>
-          part.hit ? (
-            <Box
-              key={index}
-              component="span"
-              sx={(theme) => ({
-                px: 0.375,
-                borderRadius: `${theme.tokens.radius.sm}px`,
-                bgcolor: "primary.soft",
-                color: "primary.text",
-                boxShadow: `0 0 0 1px ${theme.palette.primary.line}`,
-              })}
-            >
-              {part.text}
-            </Box>
-          ) : (
-            part.text
-          )
-        )}
-      </Typography>
-      {why && (
-        <Typography
-          variant="caption"
-          sx={{
-            color: "text.secondary",
-            gridColumn: 2
-          }}>
-          {why}
-        </Typography>
-      )}
-    </Box>
   );
 }
 

@@ -5,6 +5,7 @@ import { ApiError } from "@/lib/api/client";
 import type { StyleVariables } from "@/types/style.types";
 
 type FrameProps = {
+  scenePictures?: unknown;
   isIframeReady: boolean;
   renderedHtml: string;
   onIframeReady: () => void;
@@ -16,7 +17,7 @@ type FrameProps = {
 };
 
 let frameProps: FrameProps;
-let composed: { html: string; css: string; has_scenes?: boolean } | null = null;
+let composed: { html: string; css: string; has_scenes?: boolean; scene_js?: string; scene_scale?: number; scene_runtime_version?: string } | null = null;
 let composing = false;
 const mockRender = jest.fn();
 // What the Sample tab chose; the zoom selectors read 1 as before
@@ -32,6 +33,17 @@ jest.mock("../IframeRenderer", () => ({
 jest.mock("@/lib/api/templates", () => ({
   renderTemplate: (...args: unknown[]) => mockRender(...args),
 }));
+
+// The browser's drawer: what `draw` answers is up to each test (the real one needs a frame and a Worker).
+const mockDraw = jest.fn();
+const mockDispose = jest.fn();
+jest.mock("@/lib/scenes/sceneHost", () => ({
+  ...jest.requireActual("@/lib/scenes/sceneHost"),
+  createSceneDrawer: () => ({ draw: (...args: unknown[]) => mockDraw(...args), dispose: () => mockDispose() }),
+}));
+
+const SCENE = { scene_js: "export default {}", scene_scale: 0.64, scene_runtime_version: "v1" };
+const PICTURES = (color: string) => ({ cover: { as: "img", url: `data:image/png;base64,${color}` } });
 
 jest.mock("@/hooks/useComposedTemplate", () => ({
   useComposedTemplate: () => ({
@@ -83,7 +95,7 @@ describe("TemplatePreviewContainer", () => {
     await flush();
 
     expect(mockRender).toHaveBeenCalledTimes(1);
-    expect(mockRender).toHaveBeenCalledWith("tpl-1", undefined, undefined, undefined, undefined);
+    expect(mockRender).toHaveBeenCalledWith("tpl-1", undefined, undefined, undefined, undefined, undefined);
     expect(frameProps.renderedHtml).toBe("<p>first</p>");
   });
 
@@ -99,7 +111,7 @@ describe("TemplatePreviewContainer", () => {
     expect(mockRender).toHaveBeenLastCalledWith("tpl-1", undefined, undefined, {
       persona: "maya-chen",
       section_visibility: { languages: true },
-    }, undefined);
+    }, undefined, undefined);
   });
 
   it("keeps inline editing off and has no photo click, so the sample photo shows no ring and no action", async () => {
@@ -158,6 +170,55 @@ describe("TemplatePreviewContainer", () => {
     expect(mockRender).toHaveBeenCalledTimes(2);
     expect(mockRender.mock.calls[1][4]).toEqual({ primary: "#444444" });
     expect(frameProps.renderedHtml).toBe("<p>first</p>");
+  });
+
+  describe("a template with 3D the browser can draw", () => {
+    beforeEach(() => {
+      composed = { html: "<p>first</p>", css: "", has_scenes: true, ...SCENE };
+      mockDraw.mockImplementation(async (_js: string, styles: { primary: string }) => PICTURES(styles.primary));
+    });
+
+    it("renders with scenes: false and no styles, and draws on every style change with no settle delay", async () => {
+      const { rerender } = render(tree({ styles: { primary: "AAAA" } as unknown as StyleVariables }));
+      await flush();
+
+      expect(mockRender).toHaveBeenCalledTimes(1);
+      expect(mockRender.mock.calls[0][4]).toBeUndefined();
+      expect(mockRender.mock.calls[0][5]).toBe(false);
+      expect(frameProps.scenePictures).toEqual(PICTURES("AAAA"));
+
+      rerender(tree({ styles: { primary: "BBBB" } as unknown as StyleVariables }));
+      await flush(10);
+      expect(frameProps.scenePictures).toEqual(PICTURES("BBBB"));
+      await flush(1000);
+      expect(mockRender).toHaveBeenCalledTimes(1);
+      expect(mockDraw).toHaveBeenCalledTimes(2);
+    });
+
+    it("goes back to the server's pictures after a failed draw", async () => {
+      const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+      mockDraw.mockRejectedValue(new Error("no WebGL2"));
+      const first = { primary: "AAAA" } as unknown as StyleVariables;
+      render(tree({ styles: first }));
+      await flush();
+      await flush(500);
+
+      expect(warn).toHaveBeenCalled();
+      expect(mockRender).toHaveBeenCalledTimes(2);
+      expect(mockRender.mock.calls[1][4]).toBe(first);
+      expect(mockRender.mock.calls[1][5]).toBeUndefined();
+      warn.mockRestore();
+    });
+  });
+
+  it("keeps the server's pictures for a template with 3D when the backend sends no scene", async () => {
+    composed = { html: "<p>first</p>", css: "", has_scenes: true };
+    render(tree({ styles: { primary: "AAAA" } as unknown as StyleVariables }));
+    await flush();
+
+    expect(mockDraw).not.toHaveBeenCalled();
+    expect(mockRender.mock.calls[0][4]).toEqual({ primary: "AAAA" });
+    expect(mockRender.mock.calls[0][5]).toBeUndefined();
   });
 
   it("sends no style variables for a template without 3D", async () => {

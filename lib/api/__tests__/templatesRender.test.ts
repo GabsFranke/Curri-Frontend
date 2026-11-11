@@ -24,4 +24,12 @@ describe("renderTemplate", () => {
       style_variables: styles,
     });
   });
+
+  it("sends scenes: false only when it is asked for, so the server draws no 3D pictures", () => {
+    renderTemplate("tpl-1", { n: 1 }, "cv-1", undefined, undefined, false);
+    expect(mockPost).toHaveBeenLastCalledWith("/api/v1/templates/tpl-1/render", { data: { n: 1 }, cvId: "cv-1", scenes: false });
+
+    renderTemplate("tpl-1", { n: 1 }, "cv-1", undefined, undefined, undefined);
+    expect(mockPost).toHaveBeenLastCalledWith("/api/v1/templates/tpl-1/render", { data: { n: 1 }, cvId: "cv-1" });
+  });
 });

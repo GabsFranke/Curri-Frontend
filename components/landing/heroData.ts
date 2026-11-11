@@ -21,8 +21,6 @@ export interface SampleJob {
   total: number;
   requirements: string[];
   cv: SampleCv;
-  /** What Curri says once it has written the CV, in the home page's sample session. */
-  note: string;
 }
 
 export const BASE_CV: SampleCv = {
@@ -63,7 +61,6 @@ export const SAMPLE_JOBS: SampleJob[] = [
       ],
       skills: "React · TypeScript · Web Accessibility · Figma · Tailwind CSS",
     },
-    note: "Done. I led with accessibility and the component library, since the posting asks for both.",
   },
   {
     company: "Ledgerline",
@@ -90,7 +87,6 @@ export const SAMPLE_JOBS: SampleJob[] = [
       ],
       skills: "React · Tailwind CSS · Figma · Sass/SCSS · Git",
     },
-    note: "Done. I moved your design background and Figma work up front, since this role is UI-heavy.",
   },
   {
     company: "OpenShelf",
@@ -117,7 +113,6 @@ export const SAMPLE_JOBS: SampleJob[] = [
       ],
       skills: "HTML5 · CSS3 · Sass/SCSS · Web Accessibility · React",
     },
-    note: "Done. Accessibility and your Lighthouse results come first, since they are the core of this role.",
   },
 ];
 

@@ -63,6 +63,18 @@ describe("next.config CSP", () => {
   it("lets fonts load from data: URIs, which the backend uses to embed template fonts in CV previews", async () => {
     expect(await cspFor("https://api.curri-ai.com/")).toContain("font-src 'self' https://fonts.gstatic.com data:");
   });
+
+  // The scene frame is an srcdoc frame, so it keeps this policy on top of its own.
+  it.each([
+    ["prod's URL, with its trailing slash", "https://api.curri-ai.com/", "https://api.curri-ai.com/api/v1/public/scene-runtime/"],
+    ["a URL with a path prefix", "https://example.com/backend/", "https://example.com/backend/api/v1/public/scene-runtime/"],
+  ])("lets the scene frame start its blob Worker and load the backend's scene runtime for %s", async (_label, apiUrl, runtime) => {
+    const csp = await cspFor(apiUrl);
+    const scriptSrc = csp.split("; ").find((directive) => directive.startsWith("script-src ")) ?? "";
+
+    expect(scriptSrc.split(" ")).toEqual(expect.arrayContaining(["blob:", runtime]));
+    expect(csp).toContain("worker-src 'self' blob:");
+  });
 });
 
 describe("next.config redirects", () => {

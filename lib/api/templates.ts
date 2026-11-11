@@ -236,19 +236,22 @@ export interface SamplePersonas {
  * a persona's sample CV, as `sample` asks. A template that cannot render
  * answers 422 with `{ message, code: "TEMPLATE_RENDER_FAILED" }`. With a
  * `cvId` the page shows that CV's photo, without one the profile photo.
+ * `scenes: false` has the server draw no 3D pictures: the browser draws them.
  */
 export const renderTemplate = (
   templateId: string,
   data?: Record<string, unknown>,
   cvId?: string,
   sample?: SampleOptions,
-  styleVariables?: StyleVariables
+  styleVariables?: StyleVariables,
+  scenes?: false
 ) =>
   axiosInstance.post<{ html: string }>(`/api/v1/templates/${templateId}/render`, {
     ...(data ? { data } : {}),
     ...(cvId ? { cvId } : {}),
     ...(!data && sample ? { sample } : {}),
     ...(styleVariables ? { style_variables: styleVariables } : {}),
+    ...(scenes === false ? { scenes: false } : {}),
   });
 
 // ==================== COMPOSITION ====================

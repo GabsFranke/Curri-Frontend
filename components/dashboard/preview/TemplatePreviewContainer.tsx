@@ -12,9 +12,10 @@ import { selectSample, selectZoom, selectZoomFit } from "@/store/templatePreview
 import type { SampleSettings } from "@/store/templatePreview/templatePreviewStore";
 import { useComposedTemplate } from "@/hooks/useComposedTemplate";
 import { useRenderedHtml } from "@/hooks/useRenderedHtml";
+import { useScenePictures } from "@/hooks/useScenePictures";
 import type { SampleOptions } from "@/lib/api/templates";
 
-/** How long styles must stay unchanged before a template with 3D renders them. */
+/** How long styles must stay unchanged before the server renders a template with 3D that the browser cannot draw. */
 const STYLE_SETTLE_MS = 400;
 
 /** What the server is asked for: only what the user changed, the rest is its default (and the gallery's images). */
@@ -80,9 +81,11 @@ export const TemplatePreviewContainer: React.FC<
   } = useComposedTemplate(templateId);
 
   // The server renders, with a persona's sample CV. A template edit or another
-  // persona or sections render again; a style change does not (unless the template has 3D).
-  // A template with 3D has them baked by the server from the style variables, so its style
-  // changes render too: once, 400 ms after the last one (a slider drag is one render).
+  // persona or sections render again; a style change does not. The 3D pictures of a template are
+  // drawn by the browser from the style variables on every style change, and the render asks for
+  // none (`scenes: false`). When the browser cannot draw them (no WebGL2, a scene error, or a
+  // backend that does not send the scene), the server bakes them from the style variables: a style
+  // change then renders once, 400 ms after the last one (a slider drag is one render).
   const styleJson = useMemo(() => JSON.stringify(styles), [styles]);
   const [settledStyleJson, setSettledStyleJson] = useState(styleJson);
   useEffect(() => {
@@ -90,6 +93,8 @@ export const TemplatePreviewContainer: React.FC<
     return () => clearTimeout(timer);
   }, [styleJson]);
   const hasScenes = Boolean(composedTemplate?.has_scenes);
+  const { browserScenes, pictures: scenePictures } = useScenePictures(templateId, composedTemplate, styles);
+  const serverScenes = hasScenes && !browserScenes;
   const {
     html: renderedHtml,
     error: serverError,
@@ -97,10 +102,11 @@ export const TemplatePreviewContainer: React.FC<
   } = useRenderedHtml(
     composedTemplate ? templateId : null,
     null,
-    `${composedTemplate?.html ?? ""}|${JSON.stringify(askedSample ?? null)}${hasScenes ? `|${settledStyleJson}` : ""}`,
+    `${composedTemplate?.html ?? ""}|${JSON.stringify(askedSample ?? null)}${serverScenes ? `|${settledStyleJson}` : ""}`,
     undefined,
     askedSample,
-    hasScenes ? styles : undefined
+    serverScenes ? styles : undefined,
+    browserScenes ? false : undefined
   );
   const renderError = serverError ?? iframeError;
 
@@ -198,6 +204,7 @@ export const TemplatePreviewContainer: React.FC<
   return (
     <IframeRenderer
       renderedHtml={renderedHtml}
+      scenePictures={scenePictures}
       styles={styles}
       styleRevision={styleRevision}
       baseCSS={composedTemplate?.css ?? ""}
