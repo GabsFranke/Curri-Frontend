@@ -77,6 +77,13 @@ describe("generateMetadata", () => {
 
     await expect(generateMetadata(props("gone"))).resolves.toMatchObject({ robots: { index: false, follow: false } });
   });
+
+  // The page reaches its error page; a rejected metadata would render no robots tag at all.
+  it("is not indexed when the template cannot be read", async () => {
+    mockFetchOne.mockRejectedValue(new Error("Public template request failed with 503"));
+
+    await expect(generateMetadata(props("key-0"))).resolves.toMatchObject({ robots: { index: false, follow: false } });
+  });
 });
 
 describe("TemplatePage", () => {
@@ -128,12 +135,14 @@ describe("TemplatePage", () => {
     expect(screen.queryByRole("img", { name: /page 2/ })).not.toBeInTheDocument();
   });
 
-  it("lists the styles as links to their sections and the photo spot", async () => {
+  it("links only the styles that have a section on /templates, and shows the photo spot", async () => {
     await renderPage();
 
     const facts = screen.getByText("Styles").closest("dl") as HTMLElement;
+    // Modern has three templates, so a section; Photo has two, so none.
     expect(within(facts).getByRole("link", { name: "Modern" })).toHaveAttribute("href", "/templates#style-modern");
-    expect(within(facts).getByRole("link", { name: "Photo" })).toHaveAttribute("href", "/templates#style-photo");
+    expect(within(facts).queryByRole("link", { name: "Photo" })).not.toBeInTheDocument();
+    expect(within(facts).getByText("Styles").nextSibling).toHaveTextContent("Modern, Photo");
     expect(within(facts).getByText("Photo spot").nextSibling).toHaveTextContent("Yes");
     expect(within(facts).queryByText(/3D pictures drawn/)).not.toBeInTheDocument();
     expect(within(facts).queryByText(/applicant tracking/)).not.toBeInTheDocument();
@@ -222,5 +231,19 @@ describe("TemplatePage", () => {
     const { container } = await renderPage();
 
     expect(jsonLd(container)[1].primaryImageOfPage.url).toBe(`https://curri-ai.com${images("key-0")}/card.webp`);
+  });
+
+  // JSON.parse accepts a bare "<", so this reads the raw script text.
+  it("never lets a name or description close a structured data script", async () => {
+    const hostile = "</script><img src=x onerror=alert(1)>";
+    mockFetchOne.mockResolvedValue(template(0, ["Modern"], { name: `Bad ${hostile}`, description: hostile }));
+    const { container } = await renderPage();
+
+    const scripts = [...container.querySelectorAll('script[type="application/ld+json"]')];
+    expect(scripts).toHaveLength(2);
+    for (const script of scripts) {
+      expect(script.innerHTML).not.toMatch(/<\/script/i);
+      expect(JSON.stringify(JSON.parse(script.textContent ?? ""))).toContain(hostile);
+    }
   });
 });

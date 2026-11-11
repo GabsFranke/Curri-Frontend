@@ -20,6 +20,8 @@ export interface TemplateDetailProps {
   more: PublicTemplate[];
   /** The heading over `more`. */
   moreTitle: string;
+  /** The styles with a section on `/templates`: only these link there. */
+  sectionStyles: ReadonlySet<string>;
 }
 
 const linkSx = (theme: Theme) => ({
@@ -54,7 +56,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
  * (title, description, facts, Use this template) that stays in view under the
  * navbar, then other templates. The facts come from the template's data only.
  */
-export default function TemplateDetail({ template, more, moreTitle }: TemplateDetailProps) {
+export default function TemplateDetail({ template, more, moreTitle, sectionStyles }: TemplateDetailProps) {
   const { name } = template;
   // The card stands in for a page that is not generated yet.
   const pages = template.pages.length > 0 ? template.pages.slice(0, 2) : [template.card];
@@ -143,9 +145,13 @@ export default function TemplateDetail({ template, more, moreTitle }: TemplateDe
                   {template.styles.map((style, index) => (
                     <span key={style}>
                       {index > 0 && ", "}
-                      <Box component={NextLink} href={`/templates#${styleSectionId(style)}`} sx={linkSx}>
-                        {style}
-                      </Box>
+                      {sectionStyles.has(style) ? (
+                        <Box component={NextLink} href={`/templates#${styleSectionId(style)}`} sx={linkSx}>
+                          {style}
+                        </Box>
+                      ) : (
+                        style
+                      )}
                     </span>
                   ))}
                 </Fact>

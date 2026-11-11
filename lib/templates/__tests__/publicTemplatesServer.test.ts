@@ -78,12 +78,25 @@ describe("fetchAllPublicTemplates", () => {
   });
 
   it("stops after 20 pages whatever the total says", async () => {
-    fetchMock.mockImplementation(async () => answer({ data: templates(0, 24), total: 100_000 }));
+    fetchMock.mockImplementation(async (url: string) =>
+      answer({ data: templates(Number(new URL(url).searchParams.get("offset")), 24), total: 100_000 })
+    );
 
     const all = await fetchAllPublicTemplates();
 
     expect(fetchMock).toHaveBeenCalledTimes(20);
     expect(all).toHaveLength(480);
+  });
+
+  // Pages kept from different moments overlap by one after a template is added.
+  it("lists a template once when two pages both hold it", async () => {
+    fetchMock
+      .mockResolvedValueOnce(answer({ data: templates(0, 24), total: 30 }))
+      .mockResolvedValueOnce(answer({ data: templates(23, 6), total: 30 }));
+
+    const all = await fetchAllPublicTemplates();
+
+    expect(all?.map((item) => item.id)).toEqual(templates(0, 29).map((item) => item.id));
   });
 
   it("stops at an empty page", async () => {
@@ -124,11 +137,19 @@ describe("fetchPublicTemplate", () => {
     await expect(fetchPublicTemplate("gone")).resolves.toBeNull();
   });
 
-  it("throws on any other failure, so a built page keeps its last good copy", async () => {
+  it("throws on any other failure, so the page shows its error page instead of a 404", async () => {
     fetchMock.mockResolvedValueOnce(answer({}, 503));
     await expect(fetchPublicTemplate("key-2")).rejects.toThrow("503");
 
     fetchMock.mockRejectedValueOnce(new Error("offline"));
     await expect(fetchPublicTemplate("key-3")).rejects.toThrow("offline");
   });
+
+  it.each(["", "Modern", "a_b", "a b", "../x", "a".repeat(81)])(
+    "is null for the key %j without asking the backend",
+    async (key) => {
+      await expect(fetchPublicTemplate(key)).resolves.toBeNull();
+      expect(fetchMock).not.toHaveBeenCalled();
+    }
+  );
 });

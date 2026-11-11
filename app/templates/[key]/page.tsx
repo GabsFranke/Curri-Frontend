@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, unstable_rethrow } from "next/navigation";
+import type { PublicTemplate } from "@/components/features/types";
 import { BreadcrumbStructuredData } from "@/components/common/BreadcrumbStructuredData";
 import TemplateDetail from "@/components/public-templates/TemplateDetail";
-import { cutAtWord } from "@/lib/templates/publicTemplateStyles";
+import { cutAtWord, styleGroups } from "@/lib/templates/publicTemplateStyles";
 import { fetchAllPublicTemplates, fetchPublicTemplate } from "@/lib/templates/publicTemplatesServer";
 
-/** The template and the others under it are read from the backend, kept by the Next server as long as its answers. */
+/*
+ * Rendered on each request (no generateStaticParams), like a blog post: a
+ * build without the backend caches nothing, and a failure is never kept. The
+ * backend's answers are kept by the Next server for `revalidate` seconds.
+ */
 export const revalidate = 300;
 
 const SITE = "https://curri-ai.com";
@@ -20,7 +25,14 @@ interface TemplatePageProps {
 
 export async function generateMetadata({ params }: TemplatePageProps): Promise<Metadata> {
   const { key } = await params;
-  const template = await fetchPublicTemplate(key);
+  let template: PublicTemplate | null;
+  try {
+    template = await fetchPublicTemplate(key);
+  } catch (error) {
+    // The page reaches its error page; a rejected metadata would render no robots tag at all.
+    unstable_rethrow(error);
+    return { title: "Resume Templates", robots: { index: false, follow: false } };
+  }
   if (!template) return { title: "Template not found", robots: { index: false, follow: false } };
   const title = `${template.name} Resume Template`;
   const description = cutAtWord(
@@ -81,6 +93,7 @@ export default async function TemplatePage({ params }: TemplatePageProps) {
         template={template}
         more={more}
         moreTitle={sharing.length > 0 ? `More ${style} templates` : "More templates"}
+        sectionStyles={new Set(styleGroups(all ?? []).map((group) => group.style))}
       />
     </>
   );

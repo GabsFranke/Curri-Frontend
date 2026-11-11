@@ -50,13 +50,16 @@ export async function fetchPublicTemplatesPage(offset: number): Promise<PublicTe
  */
 export const fetchAllPublicTemplates = cache(async (): Promise<PublicTemplate[] | null> => {
   try {
-    const all: PublicTemplate[] = [];
+    // By id: pages kept from different moments can overlap after a template is added.
+    const all = new Map<string, PublicTemplate>();
+    let read = 0;
     for (let page = 0; page < MAX_PAGES; page += 1) {
       const { data, total } = await fetchPublicTemplatesPage(page * PAGE_SIZE);
-      all.push(...data);
-      if (data.length === 0 || all.length >= total) break;
+      for (const template of data) all.set(template.id, template);
+      read += data.length;
+      if (data.length === 0 || read >= total) break;
     }
-    return all;
+    return [...all.values()];
   } catch (error) {
     unstable_rethrow(error);
     logError("Public templates failed; the page lists none", error);
@@ -64,12 +67,17 @@ export const fetchAllPublicTemplates = cache(async (): Promise<PublicTemplate[] 
   }
 });
 
+/** The shape of a seed key, as the backend checks it: anything else is no template. */
+const SEED_KEY = /^[a-z0-9-]{1,80}$/;
+
 /**
- * One public template by its seed key. Null when it does not exist (a 404);
- * any other failure throws, so a page that was built keeps its last good copy
- * instead of turning into a 404 on a backend blip. Shared per request.
+ * One public template by its seed key. Null when it does not exist (a 404,
+ * or a key of another shape, without asking the backend); any other failure
+ * throws, so the page shows its error page instead of a 404 that would drop
+ * the template from search results. Shared per request.
  */
 export const fetchPublicTemplate = cache(async (key: string): Promise<PublicTemplate | null> => {
+  if (!SEED_KEY.test(key)) return null;
   const response = await get(`/${encodeURIComponent(key)}`);
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`Public template request failed with ${response.status}`);

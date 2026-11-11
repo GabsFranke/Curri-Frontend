@@ -15,7 +15,7 @@ export function BreadcrumbStructuredData({ items }: { items: { name: string; url
     <script
       type="application/ld+json"
       // A "<" in a name must not close the script tag.
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\u003c") }}
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
     />
   );
 }
