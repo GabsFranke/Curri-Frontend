@@ -22,4 +22,4 @@ export { default as Segmented } from "./Segmented";
 export type { SegmentedOption, SegmentedProps } from "./Segmented";
 export { default as CostEstimate } from "./CostEstimate";
 export type { CostEstimateProps } from "./CostEstimate";
-export { NARROW, WIDE, NAV_HEIGHT, START_FREE_HREF, LOG_IN_HREF, focusRing } from "./constants";
+export { NARROW, WIDE, NAV_HEIGHT, START_FREE_HREF, START_FREE_LABEL, PRICE_LINE, LOG_IN_HREF, focusRing } from "./constants";

@@ -11,12 +11,11 @@ import { newCvPath } from "@/components/dashboard/cv-management/cvRoutes";
 import TemplatePreview from "@/components/dashboard/templates/gallery/TemplatePreview";
 import TemplateSheet from "@/components/dashboard/templates/gallery/TemplateSheet";
 import ArrowLink from "@/components/landing/ArrowLink";
-import { Marquee, PublicContainer, PublicSection, SectionHead, START_FREE_HREF } from "@/components/public";
+import { Marquee, PublicContainer, PublicSection, SectionHead, START_FREE_HREF, START_FREE_LABEL } from "@/components/public";
 import EntityCard from "@/components/ui/EntityCard";
 import { signUpHref } from "@/lib/jobs/boardUrlState";
 import { REDUCED_MOTION } from "@/lib/motion";
 import type { TemplateListItem } from "@/types/style.types";
-import { START_FREE_LABEL } from "./FeaturePage";
 import type { PublicTemplate, PublicTemplates } from "./types";
 
 /** Seconds the loop takes per card: 12 cards take about 70 s, and the speed stays as the catalogue grows. */
@@ -129,6 +128,7 @@ export default function TemplatesStrip({ templates }: TemplatesStripProps) {
             >
               {paused ? "Play" : "Pause"}
             </Button>
+            <ArrowLink href="/templates">See all templates</ArrowLink>
             <ArrowLink href={START_FREE_HREF}>{START_FREE_LABEL}</ArrowLink>
           </Box>
         </Box>

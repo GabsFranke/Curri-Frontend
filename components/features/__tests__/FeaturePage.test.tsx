@@ -9,8 +9,8 @@ import { render, screen, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import type { BlogPostSummary } from "@/types/blog.types";
-import { PublicSection } from "@/components/public";
-import FeaturePage, { START_FREE_LABEL } from "../FeaturePage";
+import { PublicSection, START_FREE_LABEL } from "@/components/public";
+import FeaturePage from "../FeaturePage";
 import { RealTemplatesVisual, TemplatesVisual } from "../visuals";
 import { MAX_RELATED_POSTS, pickRelatedPosts } from "../pickRelatedPosts";
 import type { FeatureContent, PublicTemplate, RelatedPost } from "../types";
@@ -19,6 +19,7 @@ const theme = createAppTheme("dark");
 const renderUi = (ui: React.ReactElement) => render(<ThemeProvider theme={theme}>{ui}</ThemeProvider>);
 
 const CONTENT: FeatureContent = {
+  seo: { path: "/features/sample", title: "Sample feature", description: "A sample description.", featureList: ["Sample"] },
   eyebrow: "Sample feature",
   title: "A sample hero title.",
   lede: "A sample lede.",

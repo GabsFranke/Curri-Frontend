@@ -1,0 +1,52 @@
+"use client";
+
+import Box from "@mui/material/Box";
+import EntityCard from "@/components/ui/EntityCard";
+import type { PublicTemplate } from "@/components/features/types";
+import { REDUCED_MOTION } from "@/lib/motion";
+import PaperImage from "./PaperImage";
+import { THUMBNAIL_WIDTH } from "./sizes";
+
+export interface PublicTemplateCardProps {
+  template: PublicTemplate;
+  /** Loads the preview at once (the first cards on the page). */
+  eager?: boolean;
+}
+
+/** One template: the gallery's medium card, its preview and title linking to the template's page. */
+export default function PublicTemplateCard({ template, eager = false }: PublicTemplateCardProps) {
+  return (
+    <Box
+      sx={(theme) => ({
+        display: "flex",
+        flexDirection: "column",
+        minWidth: 0,
+        "& > article": {
+          flex: 1,
+          transition: `border-color ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}, box-shadow ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}, transform ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
+        },
+        "&:hover > article, &:focus-within > article": {
+          transform: "translateY(-2px)",
+          borderColor: theme.palette.primary.line,
+          boxShadow: theme.tokens.shadow.md,
+        },
+        [REDUCED_MOTION]: { "& > article": { transition: "none", transform: "none !important" } },
+      })}
+    >
+      <EntityCard
+        title={template.name}
+        href={`/templates/${template.key}`}
+        thumbnailSize="medium"
+        thumbnail={
+          <Box
+            sx={(theme) => ({ width: THUMBNAIL_WIDTH, flex: "none", boxShadow: theme.tokens.shadow.md, pointerEvents: "none" })}
+          >
+            <PaperImage src={template.card} alt={`${template.name} resume template`} eager={eager} />
+          </Box>
+        }
+        tags={template.styles}
+        maxTags={3}
+      />
+    </Box>
+  );
+}

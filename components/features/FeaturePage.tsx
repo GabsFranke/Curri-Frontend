@@ -14,11 +14,12 @@ import {
   NARROW,
   PublicSection,
   SectionHead,
+  PRICE_LINE,
   START_FREE_HREF,
+  START_FREE_LABEL,
   focusRing,
 } from "@/components/public";
 import { FAQStructuredData } from "@/components/common/StructuredData";
-import { MODEL_PRICES, SIGNUP_CREDIT, formatMoney } from "@/lib/pricing";
 import { blogPostPath } from "@/app/blog/blogSeo";
 import type { FeatureContent, FeatureExample, RelatedPost } from "./types";
 
@@ -31,9 +32,6 @@ export interface FeaturePageProps {
   /** A band right after the hero (the templates gallery), drawn on the alternate ground: it takes the first alternation, and the bands after it keep alternating. */
   afterHero?: ReactNode;
 }
-
-export const START_FREE_LABEL = `Start free with $${SIGNUP_CREDIT} credit`;
-const MICRO = `No subscription needed. About ${formatMoney(MODEL_PRICES.glm.cv)} per CV with ${MODEL_PRICES.glm.label}.`;
 
 const ids = {
   hero: "feature-title",
@@ -264,7 +262,7 @@ export default function FeaturePage({ content, visual, relatedPosts, afterHero }
               sx={[{
                 color: "text.secondary"
               }, (theme) => ({ fontFamily: theme.tokens.font.mono, fontWeight: 400, lineHeight: 1.5 })]}>
-              {MICRO}
+              {PRICE_LINE}
             </Typography>
           </Box>
           {/* Every hero visual (a step widget or the templates visual) in the same frame: at least 300px, the large shadow. */}
@@ -418,7 +416,7 @@ export default function FeaturePage({ content, visual, relatedPosts, afterHero }
         titleId={ids.cta}
         buttonLabel={START_FREE_LABEL}
         href={START_FREE_HREF}
-        micro={MICRO}
+        micro={PRICE_LINE}
       />
     </>
   );

@@ -21,7 +21,7 @@ const COLUMNS = [
     title: "Resources",
     links: [
       { label: "Blog", href: "/blog" },
-      { label: "Templates", href: "/features/professional-templates" },
+      { label: "Templates", href: "/templates" },
       { label: "Career coaching", href: "/features/career-coaching" },
       { label: "Contact", href: "mailto:contact@curri-ai.com" },
     ],

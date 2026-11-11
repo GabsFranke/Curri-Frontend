@@ -17,6 +17,7 @@ import { BOARD_PATH, carryOverPath, logInHref, parseBoardUrlState } from "@/lib/
 const LINKS = [
   { label: "Jobs", href: "/jobs" },
   { label: "Features", href: "/features" },
+  { label: "Templates", href: "/templates" },
   { label: "Pricing", href: "/pricing" },
   { label: "Blog", href: "/blog" },
 ];

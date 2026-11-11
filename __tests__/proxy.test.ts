@@ -33,7 +33,14 @@ describe("isPublicPath", () => {
     }
   );
 
-  it.each(["/jobs-x", "/jobsx", "/jobs-board/1", "/dashboard/jobs-for-you", "/blogx", "/blog-admin"])(
+  it.each(["/templates", "/templates/", "/templates/term-sheet"])(
+    "treats the template pages' %s as public",
+    (pathname) => {
+      expect(isPublicPath(pathname)).toBe(true);
+    }
+  );
+
+  it.each(["/jobs-x", "/jobsx", "/jobs-board/1", "/dashboard/jobs-for-you", "/blogx", "/blog-admin", "/templatesx", "/dashboard/cv-templates"])(
     "keeps %s protected",
     (pathname) => {
       expect(isPublicPath(pathname)).toBe(false);

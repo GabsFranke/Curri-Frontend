@@ -73,6 +73,12 @@ describe("TemplatesStrip", () => {
     expect(cards[0].querySelector("img")).toHaveAttribute("src", "/features/professional-templates/images/key-0/card.webp");
   });
 
+  it("links to the templates page from its heading row", () => {
+    renderStrip(3, 40);
+
+    expect(screen.getByRole("link", { name: "See all templates" })).toHaveAttribute("href", "/templates");
+  });
+
   it("links straight to New CV when the visitor is signed in", () => {
     mockUseUser.mockReturnValue({ user: { sub: "auth0|1" } });
     renderStrip(2);

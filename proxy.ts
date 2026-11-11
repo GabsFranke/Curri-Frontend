@@ -13,12 +13,13 @@ const publicPaths = [
 
 // Public sections matched on a path boundary: "/jobs" and "/jobs/..." are
 // public, "/jobs-x" is not (a plain startsWith would expose it). "/blog"
-// covers its posts (its images skip the proxy, see the matcher). "/dev" (the
-// /dev/ui component gallery) is public in development only; the page
-// itself 404s everywhere else.
+// covers its posts (its images skip the proxy, see the matcher), "/templates"
+// each template's page. "/dev" (the /dev/ui component gallery) is public in
+// development only; the page itself 404s everywhere else.
 const publicSections = [
   "/jobs",
   "/blog",
+  "/templates",
   ...(process.env.NODE_ENV === "development" ? ["/dev"] : []),
 ];
 

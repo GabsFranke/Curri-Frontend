@@ -45,6 +45,7 @@ const START_FREE = "/auth/login?screen_hint=signup&returnTo=/dashboard";
 const LINKS = [
   ["Jobs", "/jobs"],
   ["Features", "/features"],
+  ["Templates", "/templates"],
   ["Pricing", "/pricing"],
   ["Blog", "/blog"],
 ];
@@ -67,7 +68,7 @@ describe("Navbar: links", () => {
   it.each([
     ["a visitor", VISITOR],
     ["a signed-in user", MEMBER],
-  ])("links the logo home and Jobs, Features, Pricing and Blog for %s", (_label, user) => {
+  ])("links the logo home and Jobs, Features, Templates, Pricing and Blog for %s", (_label, user) => {
     mockUseUser.mockReturnValue(user);
 
     render(app());
@@ -173,7 +174,7 @@ describe("Navbar: signed in", () => {
 });
 
 describe("Navbar: the phone menu", () => {
-  it("opens below the bar with the four links and Log in, and closes again", () => {
+  it("opens below the bar with the five links and Log in, and closes again", () => {
     render(app());
     const button = menuButton();
     expect(button).toHaveAttribute("aria-expanded", "false");

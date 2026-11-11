@@ -92,7 +92,7 @@ describe("Footer: links", () => {
 
     expect(columnLinks("Resources")).toEqual([
       ["Blog", "/blog"],
-      ["Templates", "/features/professional-templates"],
+      ["Templates", "/templates"],
       ["Career coaching", "/features/career-coaching"],
       ["Contact", "mailto:contact@curri-ai.com"],
     ]);

@@ -15,6 +15,7 @@ import { metadata as resumeBuilder } from "../features/resume-builder/page";
 import { metadata as atsOptimization } from "../features/ats-optimization/page";
 import { metadata as careerCoaching } from "../features/career-coaching/page";
 import { metadata as professionalTemplates } from "../features/professional-templates/page";
+import { metadata as templates } from "../templates/page";
 import { metadata as privacy } from "../privacy/page";
 import { metadata as terms } from "../terms/page";
 import { metadata as refund } from "../refund/page";
@@ -35,6 +36,7 @@ const templatedPages: Record<string, Metadata> = {
   "/features/ats-optimization": atsOptimization,
   "/features/career-coaching": careerCoaching,
   "/features/professional-templates": professionalTemplates,
+  "/templates": templates,
   "/privacy": privacy,
   "/terms": terms,
   "/refund": refund,
