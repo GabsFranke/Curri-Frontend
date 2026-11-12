@@ -833,7 +833,8 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
     [cvId]
   );
 
-  const error = cvError as Error | null;
+  // A failed refetch keeps the CV in hand (SWR retries on its own): the error counts only when there is no CV.
+  const error = cvData ? null : (cvError as Error | null);
   const editingLine = !!line && !!inlineEdit?.isEditingMode && inlineEdit.currentEditElement === line.elementId;
 
   // A selected line no longer in edit mode (after Tab) keeps the toolbar while the CV is as the line last saw it.
@@ -847,7 +848,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
 
   // The workspace mounts at once, so the page's sheet is in its place while the CV loads; only a CV that
   // failed to load or does not exist replaces it.
-  if (!isLoading && (error || !cvData)) {
+  if (!isLoading && !cvData) {
     return (
       <CvSwrWrapper isLoading={false} error={error} cvData={cvData || null} onRetry={() => mutateCvData()}>
         {null}

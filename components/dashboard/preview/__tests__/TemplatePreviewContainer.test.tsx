@@ -19,6 +19,7 @@ type FrameProps = {
 let frameProps: FrameProps;
 let composed: { html: string; css: string; has_scenes?: boolean; scene_js?: string; scene_scale?: number; scene_runtime_version?: string } | null = null;
 let composing = false;
+let composeError: Error | null = null;
 const mockRender = jest.fn();
 // What the Sample tab chose; the zoom selectors read 1 as before
 let mockSample = { persona: null as string | null, section_visibility: {} as Record<string, boolean>, section_order: [] as string[] };
@@ -49,7 +50,7 @@ jest.mock("@/hooks/useComposedTemplate", () => ({
   useComposedTemplate: () => ({
     composedTemplate: composed,
     isLoading: composing,
-    error: null,
+    error: composeError,
   }),
 }));
 
@@ -82,6 +83,7 @@ describe("TemplatePreviewContainer", () => {
     jest.clearAllMocks();
     composed = { html: "<p>first</p>", css: "" };
     composing = false;
+    composeError = null;
     mockSample = { persona: null, section_visibility: {}, section_order: [] };
     echoServer();
   });
@@ -226,6 +228,22 @@ describe("TemplatePreviewContainer", () => {
     await flush();
 
     expect(mockRender.mock.calls[0][4]).toBeUndefined();
+  });
+
+  it("keeps the page when a refetch of the composed template fails, and shows the error when there is none", async () => {
+    composeError = new Error("Network Error");
+    const { rerender } = render(tree());
+    await flush();
+
+    expect(screen.queryByText("Preview error")).toBeNull();
+    expect(frameProps.renderedHtml).toBe("<p>first</p>");
+
+    composed = null;
+    rerender(tree());
+    await flush();
+
+    expect(screen.getByText("Preview error")).toBeTruthy();
+    expect(screen.getByText("Network Error")).toBeTruthy();
   });
 
   it("shows the server's message in the Preview error panel when the template cannot render", async () => {
