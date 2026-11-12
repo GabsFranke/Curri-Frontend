@@ -20,6 +20,11 @@ describe('Skills Schema Validation', () => {
         'Project Management',
         'Public Speaking',
         'Data Analysis',
+        'C',
+        'R',
+        'CI/CD',
+        'Node.js / TypeScript',
+        'Ünity',
       ];
 
       validSkills.forEach(skill => {
@@ -28,17 +33,13 @@ describe('Skills Schema Validation', () => {
       });
     });
 
-    it('should reject invalid skill names', () => {
-      const invalidSkills = [
-        'Skill@@@',
-        'Tech!!!',
-        '',
-      ];
+    it('should reject an empty value', () => {
+      expect(validateField(field, '').success).toBe(false);
+    });
 
-      invalidSkills.forEach(skill => {
-        const result = validateField(field, skill);
-        expect(result.success).toBe(false);
-      });
+    it('should reject a value over its length limit', () => {
+      const max = field.validation!.find(rule => rule.type === 'maxLength')!.value as number;
+      expect(validateField(field, 'a'.repeat(max + 1)).success).toBe(false);
     });
   });
 });

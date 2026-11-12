@@ -24,17 +24,13 @@ describe('Education Schema Validation', () => {
       });
     });
 
-    it('should reject invalid institution names', () => {
-      const invalidNames = [
-        'School@@@',
-        'University!!!',
-        '',
-      ];
+    it('should reject an empty value', () => {
+      expect(validateField(field, '').success).toBe(false);
+    });
 
-      invalidNames.forEach(name => {
-        const result = validateField(field, name);
-        expect(result.success).toBe(false);
-      });
+    it('should reject a value over its length limit', () => {
+      const max = field.validation!.find(rule => rule.type === 'maxLength')!.value as number;
+      expect(validateField(field, 'a'.repeat(max + 1)).success).toBe(false);
     });
   });
 
@@ -56,16 +52,9 @@ describe('Education Schema Validation', () => {
       });
     });
 
-    it('should reject invalid degree names', () => {
-      const invalidDegrees = [
-        'Degree@@@',
-        'B.S.!!!',
-      ];
-
-      invalidDegrees.forEach(degree => {
-        const result = validateField(field, degree);
-        expect(result.success).toBe(false);
-      });
+    it('should reject a value over its length limit', () => {
+      const max = field.validation!.find(rule => rule.type === 'maxLength')!.value as number;
+      expect(validateField(field, 'a'.repeat(max + 1)).success).toBe(false);
     });
   });
 
@@ -86,16 +75,9 @@ describe('Education Schema Validation', () => {
       });
     });
 
-    it('should reject invalid fields of study', () => {
-      const invalidFields = [
-        'Field@@@',
-        'Study!!!',
-      ];
-
-      invalidFields.forEach(fieldOfStudy => {
-        const result = validateField(field, fieldOfStudy);
-        expect(result.success).toBe(false);
-      });
+    it('should reject a value over its length limit', () => {
+      const max = field.validation!.find(rule => rule.type === 'maxLength')!.value as number;
+      expect(validateField(field, 'a'.repeat(max + 1)).success).toBe(false);
     });
   });
 });

@@ -54,11 +54,6 @@ const aboutMeFields: FieldDefinition[] = [
         value: 100,
         message: 'First name must not exceed 100 characters',
       },
-      {
-        type: 'pattern',
-        value: /^[a-zA-ZÀ-ÿ\s'-]+$/,
-        message: 'First name can only contain letters, spaces, hyphens, and apostrophes',
-      },
     ],
   },
   {
@@ -85,11 +80,6 @@ const aboutMeFields: FieldDefinition[] = [
         type: 'maxLength',
         value: 100,
         message: 'Last name must not exceed 100 characters',
-      },
-      {
-        type: 'pattern',
-        value: /^[a-zA-ZÀ-ÿ\s'-]+$/,
-        message: 'Last name can only contain letters, spaces, hyphens, and apostrophes',
       },
     ],
   },
@@ -152,11 +142,6 @@ const aboutMeFields: FieldDefinition[] = [
         type: 'maxLength',
         value: 255,
         message: 'Location must not exceed 255 characters',
-      },
-      {
-        type: 'pattern',
-        value: /^[a-zA-ZÀ-ÿ0-9\s,.-]+$/,
-        message: 'Location can only contain letters, numbers, spaces, commas, periods, and hyphens',
       },
     ],
   },
@@ -277,12 +262,6 @@ export const aboutMeSchema: SectionSchema<AboutMeItem> = {
         message: 'First name is required',
         rule: 'required' as const,
       });
-    } else if (!/^[a-zA-ZÀ-ÿ\s'-]+$/.test(item.name)) {
-      errors.push({
-        field: 'name',
-        message: 'First name can only contain letters, spaces, hyphens, and apostrophes',
-        rule: 'pattern' as const,
-      });
     }
     
     if (!item.lastName || item.lastName.trim().length === 0) {
@@ -290,12 +269,6 @@ export const aboutMeSchema: SectionSchema<AboutMeItem> = {
         field: 'lastName',
         message: 'Last name is required',
         rule: 'required' as const,
-      });
-    } else if (!/^[a-zA-ZÀ-ÿ\s'-]+$/.test(item.lastName)) {
-      errors.push({
-        field: 'lastName',
-        message: 'Last name can only contain letters, spaces, hyphens, and apostrophes',
-        rule: 'pattern' as const,
       });
     }
     
@@ -307,17 +280,6 @@ export const aboutMeSchema: SectionSchema<AboutMeItem> = {
           field: 'email',
           message: 'Please enter a valid email address',
           rule: 'email' as const,
-        });
-      }
-    }
-    
-    // Validate location format
-    if (item.location) {
-      if (!/^[a-zA-ZÀ-ÿ0-9\s,.-]+$/.test(item.location)) {
-        errors.push({
-          field: 'location',
-          message: 'Location can only contain letters, numbers, spaces, commas, periods, and hyphens',
-          rule: 'pattern' as const,
         });
       }
     }

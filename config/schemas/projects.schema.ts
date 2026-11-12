@@ -52,11 +52,6 @@ const projectsFields: FieldDefinition[] = [
         value: 255,
         message: 'Project name must not exceed 255 characters',
       },
-      {
-        type: 'pattern',
-        value: /^[a-zA-ZÀ-ÿ0-9\s.,'&()\-:]+$/,
-        message: 'Project name contains invalid characters',
-      },
     ],
   },
   {
@@ -74,15 +69,6 @@ const projectsFields: FieldDefinition[] = [
         type: 'maxLength',
         value: 255,
         message: 'Role must not exceed 255 characters',
-      },
-      {
-        type: 'pattern',
-        value: /^[a-zA-ZÀ-ÿ0-9\s.,'&()\-/]+$/,
-        message: 'Role contains invalid characters',
-        validator: (value: unknown) => {
-          if (!value || typeof value !== 'string') return true;
-          return /^[a-zA-ZÀ-ÿ0-9\s.,'&()\-/]+$/.test(value);
-        },
       },
     ],
   },

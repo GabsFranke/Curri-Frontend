@@ -55,15 +55,6 @@ const volunteerExperienceFields: FieldDefinition[] = [
         value: 255,
         message: 'Role must not exceed 255 characters',
       },
-      {
-        type: 'pattern',
-        value: /^[a-zA-ZÀ-ÿ0-9\s.,'&()\-/]+$/,
-        message: 'Role contains invalid characters',
-        validator: (value: unknown) => {
-          if (!value || typeof value !== 'string') return true;
-          return /^[a-zA-ZÀ-ÿ0-9\s.,'&()\-/]+$/.test(value);
-        },
-      },
     ],
   },
   {
@@ -91,11 +82,6 @@ const volunteerExperienceFields: FieldDefinition[] = [
         value: 255,
         message: 'Organization must not exceed 255 characters',
       },
-      {
-        type: 'pattern',
-        value: /^[a-zA-ZÀ-ÿ0-9\s.,'&()\-]+$/,
-        message: 'Organization contains invalid characters',
-      },
     ],
   },
   {
@@ -113,11 +99,6 @@ const volunteerExperienceFields: FieldDefinition[] = [
         type: 'maxLength',
         value: 255,
         message: 'Cause must not exceed 255 characters',
-      },
-      {
-        type: 'pattern',
-        value: /^[a-zA-ZÀ-ÿ0-9\s.,'&()\-]+$/,
-        message: 'Cause contains invalid characters',
       },
     ],
   },

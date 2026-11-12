@@ -26,17 +26,13 @@ describe('Experience Schema Validation', () => {
       });
     });
 
-    it('should reject invalid job titles', () => {
-      const invalidTitles = [
-        'Title@@@',
-        'Job!!!',
-        '',
-      ];
+    it('should reject an empty value', () => {
+      expect(validateField(field, '').success).toBe(false);
+    });
 
-      invalidTitles.forEach(title => {
-        const result = validateField(field, title);
-        expect(result.success).toBe(false);
-      });
+    it('should reject a value over its length limit', () => {
+      const max = field.validation!.find(rule => rule.type === 'maxLength')!.value as number;
+      expect(validateField(field, 'a'.repeat(max + 1)).success).toBe(false);
     });
   });
 
@@ -58,17 +54,13 @@ describe('Experience Schema Validation', () => {
       });
     });
 
-    it('should reject invalid company names', () => {
-      const invalidNames = [
-        'Company@@@',
-        'Corp!!!',
-        '',
-      ];
+    it('should reject an empty value', () => {
+      expect(validateField(field, '').success).toBe(false);
+    });
 
-      invalidNames.forEach(name => {
-        const result = validateField(field, name);
-        expect(result.success).toBe(false);
-      });
+    it('should reject a value over its length limit', () => {
+      const max = field.validation!.find(rule => rule.type === 'maxLength')!.value as number;
+      expect(validateField(field, 'a'.repeat(max + 1)).success).toBe(false);
     });
   });
 
@@ -89,16 +81,9 @@ describe('Experience Schema Validation', () => {
       });
     });
 
-    it('should reject invalid locations', () => {
-      const invalidLocations = [
-        'Location@@@',
-        'Place!!!',
-      ];
-
-      invalidLocations.forEach(location => {
-        const result = validateField(field, location);
-        expect(result.success).toBe(false);
-      });
+    it('should reject a value over its length limit', () => {
+      const max = field.validation!.find(rule => rule.type === 'maxLength')!.value as number;
+      expect(validateField(field, 'a'.repeat(max + 1)).success).toBe(false);
     });
   });
 });

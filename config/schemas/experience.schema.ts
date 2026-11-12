@@ -41,11 +41,6 @@ const experienceFields: FieldDefinition[] = [
         value: 100,
         message: 'Job title must not exceed 100 characters',
       },
-      {
-        type: 'pattern',
-        value: /^[a-zA-ZÀ-ÿ0-9\s.,'&()\-/+]+$/,
-        message: 'Job title contains invalid characters',
-      },
     ],
   },
   {
@@ -72,11 +67,6 @@ const experienceFields: FieldDefinition[] = [
         type: 'maxLength',
         value: 100,
         message: 'Company name must not exceed 100 characters',
-      },
-      {
-        type: 'pattern',
-        value: /^[a-zA-ZÀ-ÿ0-9\s.,'&()\-]+$/,
-        message: 'Company name contains invalid characters',
       },
     ],
   },
@@ -162,11 +152,6 @@ const experienceFields: FieldDefinition[] = [
         type: 'maxLength',
         value: 100,
         message: 'Location must not exceed 100 characters',
-      },
-      {
-        type: 'pattern',
-        value: /^[a-zA-ZÀ-ÿ0-9\s,.-]+$/,
-        message: 'Location contains invalid characters',
       },
     ],
   },

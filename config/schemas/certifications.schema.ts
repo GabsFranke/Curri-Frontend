@@ -53,11 +53,6 @@ const certificationsFields: FieldDefinition[] = [
         value: 255,
         message: 'Certification name must not exceed 255 characters',
       },
-      {
-        type: 'pattern',
-        value: /^[a-zA-ZÀ-ÿ0-9\s.,'&()\-:]+$/,
-        message: 'Certification name contains invalid characters',
-      },
     ],
   },
   {
@@ -84,11 +79,6 @@ const certificationsFields: FieldDefinition[] = [
         type: 'maxLength',
         value: 255,
         message: 'Issuing organization must not exceed 255 characters',
-      },
-      {
-        type: 'pattern',
-        value: /^[a-zA-ZÀ-ÿ0-9\s.,'&()\-]+$/,
-        message: 'Issuing organization contains invalid characters',
       },
     ],
   },
@@ -155,11 +145,6 @@ const certificationsFields: FieldDefinition[] = [
         type: 'maxLength',
         value: 255,
         message: 'Credential ID must not exceed 255 characters',
-      },
-      {
-        type: 'pattern',
-        value: /^[a-zA-Z0-9\s\-]+$/,
-        message: 'Credential ID can only contain letters, numbers, spaces, and hyphens',
       },
     ],
   },

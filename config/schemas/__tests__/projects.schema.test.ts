@@ -23,17 +23,13 @@ describe('Projects Schema Validation', () => {
       });
     });
 
-    it('should reject invalid project names', () => {
-      const invalidNames = [
-        'Project@@@',
-        'Name!!!',
-        '',
-      ];
+    it('should reject an empty value', () => {
+      expect(validateField(field, '').success).toBe(false);
+    });
 
-      invalidNames.forEach(name => {
-        const result = validateField(field, name);
-        expect(result.success).toBe(false);
-      });
+    it('should reject a value over its length limit', () => {
+      const max = field.validation!.find(rule => rule.type === 'maxLength')!.value as number;
+      expect(validateField(field, 'a'.repeat(max + 1)).success).toBe(false);
     });
   });
 
@@ -54,16 +50,9 @@ describe('Projects Schema Validation', () => {
       });
     });
 
-    it('should reject invalid roles', () => {
-      const invalidRoles = [
-        'Role@@@',
-        'Position!!!',
-      ];
-
-      invalidRoles.forEach(role => {
-        const result = validateField(field, role);
-        expect(result.success).toBe(false);
-      });
+    it('should reject a value over its length limit', () => {
+      const max = field.validation!.find(rule => rule.type === 'maxLength')!.value as number;
+      expect(validateField(field, 'a'.repeat(max + 1)).success).toBe(false);
     });
   });
 });

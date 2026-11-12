@@ -54,11 +54,6 @@ const publicationsFields: FieldDefinition[] = [
         value: 500,
         message: 'Title must not exceed 500 characters',
       },
-      {
-        type: 'pattern',
-        value: /^[a-zA-ZÀ-ÿ0-9\s.,'&()\-:?!]+$/,
-        message: 'Title contains invalid characters',
-      },
     ],
   },
   {
@@ -76,11 +71,6 @@ const publicationsFields: FieldDefinition[] = [
         type: 'maxLength',
         value: 255,
         message: 'Publisher must not exceed 255 characters',
-      },
-      {
-        type: 'pattern',
-        value: /^[a-zA-ZÀ-ÿ0-9\s.,'&()\-:]+$/,
-        message: 'Publisher contains invalid characters',
       },
     ],
   },
