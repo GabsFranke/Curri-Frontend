@@ -12,6 +12,7 @@ import { boardCollectionPage } from "@/app/jobs/boardSeo";
 import Footer from "@/components/layout/Footer";
 import PricingSection from "@/components/landing/PricingSection";
 import { createAppTheme } from "@/styles/theme";
+import { UNBACKED_CLAIMS } from "@/app/__tests__/claims.harness";
 import { FeatureStructuredData } from "../FeatureStructuredData";
 import { OrganizationStructuredData, WebsiteStructuredData } from "../StructuredData";
 
@@ -46,6 +47,12 @@ const featurePage = () =>
   );
 
 describe("home page WebApplication", () => {
+  it("makes no unbacked claims", () => {
+    const text = JSON.stringify(jsonLdOf(<WebsiteStructuredData />));
+
+    UNBACKED_CLAIMS.forEach((claim) => expect(text).not.toMatch(claim));
+  });
+
   it("has no offer: the prices are the backend's Lemon Squeezy variants, set at deploy time", () => {
     expect(jsonLdOf(<WebsiteStructuredData />)).not.toHaveProperty("offers");
   });

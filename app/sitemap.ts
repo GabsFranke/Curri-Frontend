@@ -1,5 +1,6 @@
 import { MetadataRoute } from 'next';
 import { fetchBlogSitemapEntries } from '@/lib/blog/blogServer';
+import { fetchAllPublicTemplates } from '@/lib/templates/publicTemplatesServer';
 
 // Regenerated at most hourly, with the blog's posts; one built without the backend lists no
 // posts until then.
@@ -7,8 +8,8 @@ export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = 'https://curri-ai.com';
-  // [] when the backend fails: the sitemap keeps every static page.
-  const posts = await fetchBlogSitemapEntries();
+  // [] and null when the backend fails: the sitemap keeps every static page.
+  const [posts, templates] = await Promise.all([fetchBlogSitemapEntries(), fetchAllPublicTemplates()]);
   const newestUpdate = posts.length > 0 ? Math.max(...posts.map((post) => Date.parse(post.updatedAt))) : null;
   
   return [
@@ -43,15 +44,27 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8,
     },
     {
-      url: `${baseUrl}/features/professional-templates`,
+      url: `${baseUrl}/features/career-coaching`,
       lastModified: new Date(),
       changeFrequency: 'monthly',
       priority: 0.8,
     },
     {
-      url: `${baseUrl}/features/career-coaching`,
+      url: `${baseUrl}/features/job-search`,
       lastModified: new Date(),
       changeFrequency: 'monthly',
+      priority: 0.8,
+    },
+    {
+      url: `${baseUrl}/features/application-tracker`,
+      lastModified: new Date(),
+      changeFrequency: 'monthly',
+      priority: 0.8,
+    },
+    {
+      url: `${baseUrl}/templates`,
+      lastModified: new Date(),
+      changeFrequency: 'weekly',
       priority: 0.8,
     },
     {
@@ -90,6 +103,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: new Date(post.updatedAt),
       changeFrequency: 'monthly',
       priority: 0.7,
+    })),
+    ...(templates ?? []).map((template): MetadataRoute.Sitemap[number] => ({
+      url: `${baseUrl}/templates/${template.key}`,
+      lastModified: new Date(),
+      changeFrequency: 'monthly',
+      priority: 0.6,
     })),
   ];
 }

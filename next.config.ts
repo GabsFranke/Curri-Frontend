@@ -77,6 +77,8 @@ const nextConfig: NextConfig = {
       // The changelog and roadmap pages are archived; old links land on the home page (308).
       { source: '/changelog', destination: '/', permanent: true },
       { source: '/roadmap', destination: '/', permanent: true },
+      // The templates feature page became /templates. Exact source: the gallery's image rewrite below sits under the same prefix.
+      { source: '/features/professional-templates', destination: '/templates', permanent: true },
     ];
   },
   // Blog and template gallery images live on the site's own URLs; the backend answers each with a redirect to the stored file
@@ -90,7 +92,7 @@ const nextConfig: NextConfig = {
         source: '/blog/images/:path*',
         destination: `${apiBase}/api/v1/blog/images/:path*`,
       },
-      // The same for the templates gallery on /features/professional-templates.
+      // The same for the public templates' images, which keep the path of the old feature page.
       {
         source: '/features/professional-templates/images/:path*',
         destination: `${apiBase}/api/v1/public/templates/images/:path*`,

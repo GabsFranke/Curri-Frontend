@@ -9,16 +9,18 @@ import { render, screen, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import type { BlogPostSummary } from "@/types/blog.types";
-import { PublicSection } from "@/components/public";
-import FeaturePage, { START_FREE_LABEL } from "../FeaturePage";
+import { PublicSection, START_FREE_LABEL } from "@/components/public";
+import { featurePages } from "@/app/features/featureContent";
+import FeaturePage from "../FeaturePage";
 import { RealTemplatesVisual, TemplatesVisual } from "../visuals";
 import { MAX_RELATED_POSTS, pickRelatedPosts } from "../pickRelatedPosts";
-import type { FeatureContent, PublicTemplate, RelatedPost } from "../types";
+import type { FeatureContent, FeatureDetails, PublicTemplate, RelatedPost } from "../types";
 
 const theme = createAppTheme("dark");
 const renderUi = (ui: React.ReactElement) => render(<ThemeProvider theme={theme}>{ui}</ThemeProvider>);
 
 const CONTENT: FeatureContent = {
+  seo: { path: "/features/sample", title: "Sample feature", description: "A sample description.", featureList: ["Sample"] },
   eyebrow: "Sample feature",
   title: "A sample hero title.",
   lede: "A sample lede.",
@@ -50,6 +52,14 @@ const POSTS: RelatedPost[] = [
   { slug: "choosing-a-resume-template", title: "Choosing a Resume Template", excerpt: "Pick one for the reader." },
 ];
 
+const DETAILS: FeatureDetails = {
+  title: "How the sample works.",
+  sections: [
+    { title: "First part", paragraphs: ["First paragraph.", "Second paragraph."] },
+    { title: "Second part", paragraphs: ["Only paragraph."] },
+  ],
+};
+
 const sectionTitles = () =>
   screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
 
@@ -64,6 +74,7 @@ describe("FeaturePage", () => {
       CONTENT.example.title,
       "Related reading",
       CONTENT.faqTitle,
+      "Other features",
       CONTENT.ctaTitle,
     ]);
 
@@ -119,20 +130,114 @@ describe("FeaturePage", () => {
 
     expect(screen.queryByRole("heading", { name: "Related reading" })).not.toBeInTheDocument();
   });
+});
 
-  it("shows the overview's feature cards only when given", () => {
-    const cards = {
-      title: "Four parts.",
-      items: [{ title: "Resume builder", text: "Import a PDF.", href: "/features/resume-builder" }],
-    };
-    renderUi(<FeaturePage content={{ ...CONTENT, cards }} visual={null} relatedPosts={[]} />);
+describe("FeaturePage details", () => {
+  it("shows the in detail section between the example and the related reading", () => {
+    renderUi(<FeaturePage content={{ ...CONTENT, details: DETAILS }} visual={null} relatedPosts={POSTS} />);
 
-    const grid = screen.getByRole("region", { name: "Four parts." });
-    expect(within(grid).getByRole("link", { name: /Resume builder/ })).toHaveAttribute("href", "/features/resume-builder");
+    expect(sectionTitles()).toEqual([
+      CONTENT.stepsTitle,
+      CONTENT.example.title,
+      DETAILS.title,
+      "Related reading",
+      CONTENT.faqTitle,
+      "Other features",
+      CONTENT.ctaTitle,
+    ]);
+    const details = screen.getByRole("region", { name: DETAILS.title });
+    expect(within(details).getByText("In detail")).toBeInTheDocument();
+    expect(within(details).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual([
+      "First part",
+      "Second part",
+    ]);
+    ["First paragraph.", "Second paragraph.", "Only paragraph."].forEach((text) =>
+      expect(within(details).getByText(text)).toBeInTheDocument()
+    );
+  });
+
+  it("leaves the section out when the page has no details", () => {
+    renderUi(<FeaturePage content={CONTENT} visual={null} relatedPosts={[]} />);
+
+    expect(screen.queryByText("In detail")).not.toBeInTheDocument();
   });
 });
 
-/** Whether each band after the hero, up to the FAQ, is on the alternate ground (`PublicSection alt` fills it and rules it above and below). */
+describe("FeaturePage other features", () => {
+  it("links every other page in order and not the current one", () => {
+    renderUi(<FeaturePage content={{ ...CONTENT, seo: { ...CONTENT.seo, path: "/templates" } }} visual={null} relatedPosts={[]} />);
+
+    const section = screen.getByRole("region", { name: "Other features" });
+    expect(within(section).getByText("More from Curri")).toBeInTheDocument();
+    const others = featurePages.filter((page) => page.href !== "/templates");
+    expect(others).toHaveLength(featurePages.length - 1);
+    const links = within(section).getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(others.map((page) => page.href));
+    expect(within(section).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual(
+      others.map((page) => page.title)
+    );
+    others.forEach((page) => expect(within(section).getByText(page.text)).toBeInTheDocument());
+    expect(within(section).getAllByText("Read more")).toHaveLength(others.length);
+  });
+
+  it("lists every page when the current one is not among them", () => {
+    renderUi(<FeaturePage content={CONTENT} visual={null} relatedPosts={[]} />);
+
+    const section = screen.getByRole("region", { name: "Other features" });
+    expect(within(section).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(
+      featurePages.map((page) => page.href)
+    );
+  });
+});
+
+const breadcrumb = (container: HTMLElement) => {
+  const script = Array.from(container.querySelectorAll('script[type="application/ld+json"]')).find((element) =>
+    element.innerHTML.includes("BreadcrumbList")
+  );
+  return { script, data: JSON.parse(script?.innerHTML ?? "{}") };
+};
+
+describe("FeaturePage breadcrumb data", () => {
+  it("lists Home, Features and the page for a path under /features", () => {
+    const content = { ...CONTENT, seo: { ...CONTENT.seo, path: "/features/job-search" } };
+    const { container } = renderUi(<FeaturePage content={content} visual={null} relatedPosts={[]} />);
+
+    const { data } = breadcrumb(container);
+    expect(data["@type"]).toBe("BreadcrumbList");
+    expect(data.itemListElement).toEqual([
+      { "@type": "ListItem", position: 1, name: "Home", item: "https://curri-ai.com" },
+      { "@type": "ListItem", position: 2, name: "Features", item: "https://curri-ai.com/features" },
+      { "@type": "ListItem", position: 3, name: "Job search", item: "https://curri-ai.com/features/job-search" },
+    ]);
+  });
+
+  it("lists Home and Templates for /templates", () => {
+    const content = { ...CONTENT, seo: { ...CONTENT.seo, path: "/templates" } };
+    const { container } = renderUi(<FeaturePage content={content} visual={null} relatedPosts={[]} />);
+
+    expect(breadcrumb(container).data.itemListElement).toEqual([
+      { "@type": "ListItem", position: 1, name: "Home", item: "https://curri-ai.com" },
+      { "@type": "ListItem", position: 2, name: "Templates", item: "https://curri-ai.com/templates" },
+    ]);
+  });
+
+  it("never lets a hostile title close the script tag", () => {
+    const content = { ...CONTENT, seo: { ...CONTENT.seo, title: "</script><b>x</b>" } };
+    const { container } = renderUi(<FeaturePage content={content} visual={null} relatedPosts={[]} />);
+
+    const { script, data } = breadcrumb(container);
+    expect(script?.innerHTML).not.toContain("</script");
+    expect(data.itemListElement[2].name).toBe("</script><b>x</b>");
+  });
+
+  it("draws no visible breadcrumb", () => {
+    renderUi(<FeaturePage content={CONTENT} visual={null} relatedPosts={[]} />);
+
+    expect(screen.queryByRole("navigation", { name: /breadcrumb/i })).not.toBeInTheDocument();
+  });
+});
+
+/** Whether each band after the hero, up to the last before the closing band, is on the alternate ground (`PublicSection alt` fills it and rules it above and below). */
 const bandGrounds = () =>
   Array.from(document.querySelectorAll("section"))
     .slice(1, -1)
@@ -155,15 +260,22 @@ describe("FeaturePage afterHero", () => {
 
     const sections = Array.from(document.querySelectorAll("section")).map((section) => section.getAttribute("aria-labelledby"));
     expect(sections.slice(0, 3)).toEqual(["feature-title", "Gallery", "feature-steps-title"]);
-    // Gallery (alt, its own), then steps, example, related, FAQ: plain, alt, plain, alt.
-    expect(bandGrounds()).toEqual([true, false, true, false, true]);
+    // Gallery (alt, its own), then steps, example, related, FAQ, other features: plain, alt, plain, alt, plain.
+    expect(bandGrounds()).toEqual([true, false, true, false, true, false]);
   });
 
   it("leaves the alternation as it was without the band", () => {
     renderUi(<FeaturePage content={CONTENT} visual={null} relatedPosts={POSTS} />);
 
-    // Steps, example, related, FAQ: alt, plain, alt, plain.
-    expect(bandGrounds()).toEqual([true, false, true, false]);
+    // Steps, example, related, FAQ, other features: alt, plain, alt, plain, alt.
+    expect(bandGrounds()).toEqual([true, false, true, false, true]);
+  });
+
+  it("keeps alternating with the details and without the related posts", () => {
+    renderUi(<FeaturePage content={{ ...CONTENT, details: DETAILS }} visual={null} relatedPosts={[]} />);
+
+    // Steps, example, details, FAQ, other features.
+    expect(bandGrounds()).toEqual([true, false, true, false, true]);
   });
 });
 

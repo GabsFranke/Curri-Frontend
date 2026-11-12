@@ -1,49 +1,74 @@
-import type { Metadata } from "next";
-import FeaturePage from "@/components/features/FeaturePage";
-import DiffWidget from "@/components/landing/widgets/DiffWidget";
-import { overviewContent } from "./featureContent";
+import { FeatureStructuredData } from "@/components/common/FeatureStructuredData";
+import { FaqSection, RelatedReadingSection } from "@/components/features/sections";
+import { pickThree } from "@/components/features/pickThree";
+import FeaturesTour from "@/components/features/tour/FeaturesTour";
+import ApplicationsVisual from "@/components/features/tour/ApplicationsVisual";
+import CoachingVisual from "@/components/features/tour/CoachingVisual";
+import JobsVisual from "@/components/features/tour/JobsVisual";
+import TailoringVisual from "@/components/features/tour/TailoringVisual";
+import { RealTemplatesVisual, TemplatesVisual } from "@/components/features/visuals";
+import ImportWidget from "@/components/landing/widgets/ImportWidget";
+import { CtaBand, PRICE_LINE, START_FREE_HREF, START_FREE_LABEL } from "@/components/public";
+import { fetchBoardStats, fetchNewestBoardJobs } from "@/lib/jobs/publicJobsServer";
+import { fetchAllPublicTemplates } from "@/lib/templates/publicTemplatesServer";
+import { tourContent } from "./featureContent";
+import { featureMetadata } from "./featureMetadata";
 import { loadRelatedPosts } from "./loadRelatedPosts";
 
-export const metadata: Metadata = {
-  title: 'Features - AI Resume Builder Tools',
-  description: 'Explore Curri\'s AI-powered resume building features: profile builder, ATS optimization, professional templates, and career coaching. Everything you need to land your next job.',
-  keywords: [
-    'AI resume builder',
-    'resume builder',
-    'CV builder',
-    'ATS optimization',
-    'resume templates',
-    'career coaching',
-  ],
-  alternates: {
-    canonical: 'https://curri-ai.com/features',
-  },
-  openGraph: {
-    siteName: 'Curri',
-    title: 'Curri Features - AI Resume Builder Tools',
-    description: 'AI-powered resume building, ATS optimization, professional templates, and career coaching.',
-    url: 'https://curri-ai.com/features',
-    images: [
-      {
-        url: '/og-image.png',
-        width: 1200,
-        height: 630,
-        alt: 'Curri - AI-Powered CV Builder',
-      }
-    ],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'Curri Features - AI Resume Builder Tools',
-    description: 'AI-powered resume building, ATS optimization, and career coaching.',
-    images: ['/og-image.png'],
-  },
-};
+export const metadata = featureMetadata(tourContent);
 
-/** Related posts are read from the blog, kept by the Next server as long as its answers. */
+/** The related posts, the templates, the newest jobs and the board's size are kept by the Next server as long as their answers. */
 export const revalidate = 300;
 
+/**
+ * The features overview as a tour: the hero, one band per part of Curri drawn
+ * with the app's own components, the related reading, the FAQ and the closing
+ * call to action. Each read fails soft (it returns nothing and logs), so a
+ * failure leaves its part out or draws the sample and never breaks the page.
+ */
 export default async function FeaturesPage() {
-  const relatedPosts = await loadRelatedPosts(overviewContent.blogKeywords);
-  return <FeaturePage content={overviewContent} visual={<DiffWidget />} relatedPosts={relatedPosts} />;
+  const [relatedPosts, templates, jobs, stats] = await Promise.all([
+    loadRelatedPosts(tourContent.blogKeywords),
+    fetchAllPublicTemplates(),
+    fetchNewestBoardJobs(),
+    fetchBoardStats(),
+  ]);
+  // The sample dates of the applications board count from this day, the same on the server and in the browser.
+  const today = new Date().toISOString();
+  const { seo } = tourContent;
+
+  const visuals = {
+    profile: <ImportWidget />,
+    tailoring: <TailoringVisual />,
+    templates:
+      templates && templates.length >= 3 ? <RealTemplatesVisual templates={pickThree(templates)} /> : <TemplatesVisual />,
+    jobs: jobs.length > 0 ? <JobsVisual jobs={jobs} stats={stats} /> : undefined,
+    applications: <ApplicationsVisual today={today} />,
+    coaching: <CoachingVisual />,
+  };
+
+  // The hero is on the plain ground and the bands alternate from the first; the sections after them carry on.
+  let band = tourContent.bands.filter((item) => visuals[item.id] != null).length;
+  const nextAlt = () => band++ % 2 === 0;
+
+  return (
+    <>
+      <FeatureStructuredData
+        name={seo.title}
+        description={seo.description}
+        url={`https://curri-ai.com${seo.path}`}
+        featureList={seo.featureList}
+      />
+      <FeaturesTour content={tourContent} visuals={visuals} />
+      <RelatedReadingSection posts={relatedPosts} alt={relatedPosts.length > 0 && nextAlt()} />
+      <FaqSection title={tourContent.faqTitle} faqs={tourContent.faqs} alt={nextAlt()} />
+      <CtaBand
+        title={tourContent.ctaTitle}
+        titleId="feature-cta-title"
+        buttonLabel={START_FREE_LABEL}
+        href={START_FREE_HREF}
+        micro={PRICE_LINE}
+      />
+    </>
+  );
 }

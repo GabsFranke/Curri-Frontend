@@ -2,20 +2,13 @@ import type { Metadata } from "next";
 import { fetchBoardStats, fetchNewestBoardJobs } from "@/lib/jobs/publicJobsServer";
 import HomePageClient from "./HomePageClient";
 
+const TITLE = 'AI Resume Builder That Tailors Your CV to Each Job';
+const DESCRIPTION =
+  'Upload your CV, pick a job from the board or paste a posting, and Curri writes a CV tailored to it. Review each change, then download the PDF.';
+
 export const metadata: Metadata = {
-  title: 'AI Resume Builder | Create ATS-Friendly Professional Resumes',
-  description: 'Create job-winning resumes in minutes with AI. Upload your resume, paste a job description, and get a perfectly tailored, ATS-optimized CV. No forms, no templates to fill. Just results.',
-  keywords: [
-    'AI resume builder',
-    'resume builder',
-    'CV builder',
-    'ATS resume builder',
-    'ATS-friendly resume',
-    'resume maker',
-    'tailored resume',
-    'resume generator',
-    'ATS optimization',
-  ],
+  title: TITLE,
+  description: DESCRIPTION,
   authors: [{ name: 'Curri' }],
   alternates: {
     canonical: 'https://curri-ai.com',
@@ -23,8 +16,8 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    title: 'Curri - AI Resume Builder | Create ATS-Friendly Professional Resumes',
-    description: 'Create job-winning resumes in minutes with AI. Upload your resume, paste a job description, and get a perfectly tailored, ATS-optimized CV. Powered by advanced multi-agent AI technology.',
+    title: `${TITLE} | Curri`,
+    description: DESCRIPTION,
     url: 'https://curri-ai.com',
     siteName: 'Curri',
     images: [
@@ -32,14 +25,14 @@ export const metadata: Metadata = {
         url: '/og-image.png',
         width: 1200,
         height: 630,
-        alt: 'Curri AI Resume Builder - Create Professional ATS-Friendly Resumes',
+        alt: 'Curri, the AI CV builder',
       }
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Curri - AI Resume Builder | ATS-Optimized Resumes',
-    description: 'Create job-winning resumes in minutes. Upload your resume, paste a job description, get a perfectly tailored CV. Powered by advanced AI.',
+    title: TITLE,
+    description: DESCRIPTION,
     images: ['/og-image.png'],
   },
   robots: {

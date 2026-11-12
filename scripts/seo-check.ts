@@ -45,7 +45,7 @@ const PAGES_TO_CHECK: PageConfig[] = [
   { url: '/features/resume-builder', name: 'Resume Builder', metadataPath: 'app/features/resume-builder/page.tsx' },
   { url: '/features/career-coaching', name: 'Career Coaching', metadataPath: 'app/features/career-coaching/page.tsx' },
   { url: '/features/ats-optimization', name: 'ATS Optimization', metadataPath: 'app/features/ats-optimization/page.tsx' },
-  { url: '/features/professional-templates', name: 'Professional Templates', metadataPath: 'app/features/professional-templates/page.tsx' },
+  { url: '/templates', name: 'Templates', metadataPath: 'app/templates/page.tsx' },
   { url: '/pricing', name: 'Pricing', metadataPath: 'app/pricing/page.tsx' },
 ];
 

@@ -1,58 +1,43 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
+import type { MouseEvent } from "react";
 import { useUser } from "@auth0/nextjs-auth0";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import PauseIcon from "@mui/icons-material/Pause";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import { GALLERY_THUMBNAIL_WIDTH } from "@/components/dashboard/cv-gallery/CVGalleryGroup";
-import { newCvPath } from "@/components/dashboard/cv-management/cvRoutes";
 import TemplatePreview from "@/components/dashboard/templates/gallery/TemplatePreview";
-import TemplateSheet from "@/components/dashboard/templates/gallery/TemplateSheet";
+import type { PublicTemplate } from "@/components/features/types";
 import ArrowLink from "@/components/landing/ArrowLink";
-import { Marquee, PublicContainer, PublicSection, SectionHead, START_FREE_HREF } from "@/components/public";
+import { isPlainClick } from "@/components/jobs/plainClick";
+import { Marquee, PublicContainer, PublicSection, SectionHead, START_FREE_HREF, START_FREE_LABEL } from "@/components/public";
 import EntityCard from "@/components/ui/EntityCard";
-import { signUpHref } from "@/lib/jobs/boardUrlState";
 import { REDUCED_MOTION } from "@/lib/motion";
-import type { TemplateListItem } from "@/types/style.types";
-import { START_FREE_LABEL } from "./FeaturePage";
-import type { PublicTemplate, PublicTemplates } from "./types";
+import PaperImage from "./PaperImage";
+import { templateHref, toListItem } from "./templateLinks";
 
 /** Seconds the loop takes per card: 12 cards take about 70 s, and the speed stays as the catalogue grows. */
 const SECONDS_PER_CARD = 70 / 12;
+/** How many cards, from the start of the first copy, load their previews at once. */
+const EAGER_CARDS = 4;
 
-/** Where Use this template goes: New CV with that template chosen, through sign-up when the visitor is not signed in. */
-export const templateHref = (templateId: string, signedIn: boolean): string => {
-  const path = newCvPath(null, null, templateId);
-  return signedIn ? path : signUpHref(path);
-};
+interface StripCardProps {
+  template: PublicTemplate;
+  eager: boolean;
+  signedIn: boolean;
+  onOpen: (event: MouseEvent<HTMLElement>) => void;
+}
 
-/** The preview's template, in the shape the gallery's preview takes. */
-const toListItem = (template: PublicTemplate): TemplateListItem => ({
-  id: template.id,
-  name: template.name,
-  description: template.description ?? undefined,
-  styleIds: template.styles,
-  styles: template.styles.map((name) => ({ id: name, name })),
-  has_photo_spot: template.has_photo_spot,
-  is_public: true,
-  auth0_user_id: null,
-  preview_image_url: null,
-  thumbnailUrl: template.card,
-  previewPageUrls: template.pages,
-  check: null,
-  created_at: "",
-  updated_at: "",
-});
-
-/** One template: the gallery's card in a compact size, with the same soft button as a job card's Tailor CV. */
-function StripCard({ template, href, onPreview }: { template: PublicTemplate; href: string; onPreview: () => void }) {
+/** One template: a compact card whose preview and title link to the template's page, with the soft Use this template button. */
+function StripCard({ template, eager, signedIn, onOpen }: StripCardProps) {
   return (
     <Box sx={{ width: 244, flex: "none", display: "flex", "& > article": { flex: 1 } }}>
       <EntityCard
         title={template.name}
-        onOpen={onPreview}
+        href={`/templates/${template.key}`}
+        onOpen={onOpen}
         thumbnail={
           <Box
             sx={(theme) => ({
@@ -62,12 +47,12 @@ function StripCard({ template, href, onPreview }: { template: PublicTemplate; hr
               pointerEvents: "none",
             })}
           >
-            <TemplateSheet src={template.card} />
+            <PaperImage src={template.card} alt={`${template.name} resume template`} eager={eager} />
           </Box>
         }
         meta={
           <Button
-            href={href}
+            href={templateHref(template.id, signedIn)}
             size="small"
             fullWidth
             sx={(theme) => ({
@@ -86,16 +71,16 @@ function StripCard({ template, href, onPreview }: { template: PublicTemplate; hr
 }
 
 export interface TemplatesStripProps {
-  templates: PublicTemplates;
+  templates: PublicTemplate[];
 }
 
 /**
- * The templates band of the features page, on the job board band's pattern
- * (`JobsStrip`): how many templates there are, a link onward, and a marquee
- * of cards that pauses on hover and focus and with its Pause button. A card
- * opens the gallery's preview, which steps through the same cards. Use this
- * template goes to New CV with the template chosen, through sign-up when the
- * visitor is not signed in.
+ * The templates band of /templates: how many templates there are, a Pause
+ * button and a marquee of cards that stops on hover and focus. Each card is a
+ * link to the template's own page (so search engines find every page); a plain
+ * click opens the large preview instead, which steps through the same cards.
+ * Use this template goes to New CV with the template chosen, through sign-up
+ * when the visitor is not signed in.
  */
 export default function TemplatesStrip({ templates }: TemplatesStripProps) {
   const [paused, setPaused] = useState(false);
@@ -104,7 +89,8 @@ export default function TemplatesStrip({ templates }: TemplatesStripProps) {
   const marqueeId = useId();
   const { user } = useUser();
   const signedIn = Boolean(user);
-  const items = useMemo(() => templates.data.map(toListItem), [templates.data]);
+  const items = useMemo(() => templates.map(toListItem), [templates]);
+  const keyById = useMemo(() => new Map(templates.map((template) => [template.id, template.key])), [templates]);
 
   return (
     <PublicSection id="templates" alt bleed labelledBy="templates-title">
@@ -112,7 +98,7 @@ export default function TemplatesStrip({ templates }: TemplatesStripProps) {
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 2, flexWrap: "wrap" }}>
           <SectionHead
             eyebrow="Gallery"
-            title={`${templates.total} templates.`}
+            title={`${templates.length} templates.`}
             titleId="templates-title"
             text="Pick one, then change fonts, colours and spacing, or ask Curri to redesign it."
             sx={{ mb: 0 }}
@@ -138,15 +124,19 @@ export default function TemplatesStrip({ templates }: TemplatesStripProps) {
         label="Templates"
         testId="templates-marquee"
         paused={paused}
-        duration={templates.data.length * SECONDS_PER_CARD}
+        duration={templates.length * SECONDS_PER_CARD}
       >
-        {() =>
-          templates.data.map((template, position) => (
+        {(copy) =>
+          templates.map((template, position) => (
             <StripCard
               key={template.id}
               template={template}
-              href={templateHref(template.id, signedIn)}
-              onPreview={() => {
+              eager={!copy && position < EAGER_CARDS}
+              signedIn={signedIn}
+              onOpen={(event) => {
+                // A ctrl, cmd, shift or middle click is the browser's: the template's page opens in a new tab.
+                if (!isPlainClick(event)) return;
+                event.preventDefault();
                 setIndex(position);
                 setPreviewing(true);
               }}
@@ -162,9 +152,14 @@ export default function TemplatesStrip({ templates }: TemplatesStripProps) {
         onIndexChange={setIndex}
         onClose={() => setPreviewing(false)}
         actions={(template) => (
-          <Button size="small" variant="contained" href={templateHref(template.id, signedIn)} sx={{ whiteSpace: "nowrap" }}>
-            Use this template
-          </Button>
+          <>
+            <Button size="small" color="inherit" href={`/templates/${keyById.get(template.id)}`} sx={{ whiteSpace: "nowrap" }}>
+              Template page
+            </Button>
+            <Button size="small" variant="contained" href={templateHref(template.id, signedIn)} sx={{ whiteSpace: "nowrap" }}>
+              Use this template
+            </Button>
+          </>
         )}
       />
     </PublicSection>

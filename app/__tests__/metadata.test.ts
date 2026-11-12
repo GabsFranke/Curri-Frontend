@@ -14,12 +14,15 @@ import { metadata as features } from "../features/page";
 import { metadata as resumeBuilder } from "../features/resume-builder/page";
 import { metadata as atsOptimization } from "../features/ats-optimization/page";
 import { metadata as careerCoaching } from "../features/career-coaching/page";
-import { metadata as professionalTemplates } from "../features/professional-templates/page";
+import { metadata as jobSearch } from "../features/job-search/page";
+import { metadata as applicationTracker } from "../features/application-tracker/page";
+import { metadata as templates } from "../templates/page";
 import { metadata as privacy } from "../privacy/page";
 import { metadata as terms } from "../terms/page";
 import { metadata as refund } from "../refund/page";
 import { metadata as invite } from "../invite/layout";
 import { metadata as testAuthBackend } from "../test-auth-backend/layout";
+import { LONG_DASHES, UNBACKED_CLAIMS } from "./claims.harness";
 
 /**
  * The public pages with static metadata. The root layout's title template
@@ -33,7 +36,9 @@ const templatedPages: Record<string, Metadata> = {
   "/features/resume-builder": resumeBuilder,
   "/features/ats-optimization": atsOptimization,
   "/features/career-coaching": careerCoaching,
-  "/features/professional-templates": professionalTemplates,
+  "/features/job-search": jobSearch,
+  "/features/application-tracker": applicationTracker,
+  "/templates": templates,
   "/privacy": privacy,
   "/terms": terms,
   "/refund": refund,
@@ -80,6 +85,14 @@ describe("public pages' metadata", () => {
     }
   });
 
+  // The generated `opengraph-image` of /features, each feature page and /templates is their share image: a metadata image would replace it.
+  it.each(Object.entries({ features, resumeBuilder, atsOptimization, careerCoaching, jobSearch, applicationTracker, templates }))(
+    "%s names no share image, so its generated one is used",
+    (_, metadata) => {
+      expect(shareImages(metadata)).toEqual([]);
+    }
+  );
+
   it("each have their own title and description", () => {
     const pages = Object.values(templatedPages);
     for (const key of ["title", "description"] as const) {
@@ -87,6 +100,13 @@ describe("public pages' metadata", () => {
       expect(values.every((value) => typeof value === "string" && value.length > 0)).toBe(true);
       expect(new Set(values).size).toBe(values.length);
     }
+  });
+
+  it.each(Object.entries(templatedPages))("%s makes no unbacked claims in its title, description or share card", (_, metadata) => {
+    const text = JSON.stringify([metadata.title, metadata.description, metadata.openGraph, metadata.twitter]);
+
+    UNBACKED_CLAIMS.forEach((claim) => expect(text).not.toMatch(claim));
+    expect(text).not.toMatch(LONG_DASHES);
   });
 
   it.each(["/privacy", "/terms", "/refund"])("%s is its own canonical", (pagePath) => {
@@ -116,7 +136,7 @@ describe("test-auth-backend page's metadata", () => {
 describe("pricing and feature pages' metadata", () => {
   // A page's own openGraph replaces the root layout's, so each names the site itself.
   it.each(
-    Object.entries({ pricing, features, resumeBuilder, atsOptimization, careerCoaching, professionalTemplates })
+    Object.entries({ pricing, features, resumeBuilder, atsOptimization, careerCoaching, jobSearch, applicationTracker, templates })
   )("%s names the site in its share card", (_, metadata) => {
     expect(metadata.openGraph).toMatchObject({ siteName: "Curri" });
   });

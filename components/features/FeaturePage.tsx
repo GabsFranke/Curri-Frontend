@@ -5,22 +5,22 @@ import NextLink from "next/link";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
-import type { Theme } from "@mui/material/styles";
 import {
   CtaBand,
   DisplayTitle,
-  FaqList,
   Lede,
   NARROW,
   PublicSection,
   SectionHead,
+  PRICE_LINE,
   START_FREE_HREF,
+  START_FREE_LABEL,
   focusRing,
 } from "@/components/public";
-import { FAQStructuredData } from "@/components/common/StructuredData";
-import { MODEL_PRICES, SIGNUP_CREDIT, formatMoney } from "@/lib/pricing";
-import { blogPostPath } from "@/app/blog/blogSeo";
-import type { FeatureContent, FeatureExample, RelatedPost } from "./types";
+import { BreadcrumbStructuredData } from "@/components/common/BreadcrumbStructuredData";
+import { featurePages } from "@/app/features/featureContent";
+import { FaqSection, OtherFeaturesSection, RelatedReadingSection } from "./sections";
+import type { FeatureContent, FeatureDetails, FeatureExample, RelatedPost } from "./types";
 
 export interface FeaturePageProps {
   content: FeatureContent;
@@ -32,47 +32,13 @@ export interface FeaturePageProps {
   afterHero?: ReactNode;
 }
 
-export const START_FREE_LABEL = `Start free with $${SIGNUP_CREDIT} credit`;
-const MICRO = `No subscription needed. About ${formatMoney(MODEL_PRICES.glm.cv)} per CV with ${MODEL_PRICES.glm.label}.`;
-
 const ids = {
   hero: "feature-title",
-  cards: "feature-cards-title",
   steps: "feature-steps-title",
   example: "feature-example-title",
-  related: "feature-related-title",
-  faq: "feature-faq-title",
+  details: "feature-details-title",
   cta: "feature-cta-title",
 };
-
-/** A card that links somewhere: a bordered panel that lights its border on hover. */
-const linkCardSx = (theme: Theme) => ({
-  display: "flex",
-  flexDirection: "column" as const,
-  gap: 1,
-  minWidth: 0,
-  p: 3,
-  bgcolor: "background.paper",
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: `${theme.tokens.radius.lg}px`,
-  color: "text.primary",
-  textDecoration: "none",
-  transition: `border-color ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
-  "&:hover": { borderColor: theme.palette.primary.line },
-  "&:focus-visible": focusRing(theme),
-});
-
-/** "Read more" with the accent arrow, at the foot of a link card. */
-function ArrowLabel({ children }: { children: ReactNode }) {
-  return (
-    <Typography variant="body2" component="span" sx={{ mt: "auto", pt: 1, fontWeight: 600 }}>
-      {children}{" "}
-      <Box component="span" aria-hidden sx={{ color: "primary.text" }}>
-        →
-      </Box>
-    </Typography>
-  );
-}
 
 /** `text` with each of `marks` under the highlighter. */
 function marked(text: string, marks: string[]): ReactNode[] {
@@ -200,11 +166,47 @@ function ExampleVisual({ example }: { example: FeatureExample }) {
   );
 }
 
+const SITE = "https://curri-ai.com";
+
+/** Home, then Features (for a page under /features), then the page: the breadcrumb of a feature page for search engines. */
+function breadcrumbItems(content: FeatureContent) {
+  const { path } = content.seo;
+  const name = featurePages.find((page) => page.href === path)?.title ?? content.seo.title;
+  return [
+    { name: "Home", url: SITE },
+    ...(path.startsWith("/features/") ? [{ name: "Features", url: `${SITE}/features` }] : []),
+    { name, url: `${SITE}${path}` },
+  ];
+}
+
+/** The longer read: each section's h3 and paragraphs in one left-aligned column of readable line length. */
+function DetailsSection({ details, alt }: { details: FeatureDetails; alt: boolean }) {
+  return (
+    <PublicSection labelledBy={ids.details} alt={alt}>
+      <SectionHead eyebrow="In detail" title={details.title} titleId={ids.details} />
+      <Box sx={{ display: "flex", flexDirection: "column", gap: 5, maxWidth: "72ch" }}>
+        {details.sections.map((section) => (
+          <Box key={section.title} sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+            <Typography variant="h3" component="h3">
+              {section.title}
+            </Typography>
+            {section.paragraphs.map((paragraph) => (
+              <Typography key={paragraph} variant="body1" component="p">
+                {paragraph}
+              </Typography>
+            ))}
+          </Box>
+        ))}
+      </Box>
+    </PublicSection>
+  );
+}
+
 /**
- * The one template of the features overview and the four feature pages:
- * hero with a product visual, (the overview's feature grid), three steps, one
- * concrete example, related blog posts, the FAQ (with its structured data)
- * and the closing call to action.
+ * The one template of the feature pages: hero with a product visual, three
+ * steps, one concrete example, the longer read when the page has one, related
+ * blog posts, the FAQ (with its structured data), links to the other feature
+ * pages, the closing call to action and the page's breadcrumb data.
  */
 export default function FeaturePage({ content, visual, relatedPosts, afterHero }: FeaturePageProps) {
   // Bands after the hero alternate grounds, whichever optional ones are shown.
@@ -264,7 +266,7 @@ export default function FeaturePage({ content, visual, relatedPosts, afterHero }
               sx={[{
                 color: "text.secondary"
               }, (theme) => ({ fontFamily: theme.tokens.font.mono, fontWeight: 400, lineHeight: 1.5 })]}>
-              {MICRO}
+              {PRICE_LINE}
             </Typography>
           </Box>
           {/* Every hero visual (a step widget or the templates visual) in the same frame: at least 300px, the large shadow. */}
@@ -273,38 +275,6 @@ export default function FeaturePage({ content, visual, relatedPosts, afterHero }
       </PublicSection>
 
       {afterHero}
-
-      {content.cards && (
-        <PublicSection labelledBy={ids.cards} alt={nextAlt()}>
-          <SectionHead eyebrow="Features" title={content.cards.title} titleId={ids.cards} />
-          <Box
-            component="ul"
-            sx={{
-              m: 0,
-              p: 0,
-              listStyle: "none",
-              display: "grid",
-              gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-              gap: 2,
-              [NARROW]: { gridTemplateColumns: "minmax(0, 1fr)" },
-            }}
-          >
-            {content.cards.items.map((card) => (
-              <Box component="li" key={card.href} sx={{ display: "flex", minWidth: 0 }}>
-                <Box component={NextLink} href={card.href} sx={(theme) => ({ ...linkCardSx(theme), flex: 1 })}>
-                  <Typography variant="h6" component="h3">
-                    {card.title}
-                  </Typography>
-                  <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                    {card.text}
-                  </Typography>
-                  <ArrowLabel>Read more</ArrowLabel>
-                </Box>
-              </Box>
-            ))}
-          </Box>
-        </PublicSection>
-      )}
 
       <PublicSection labelledBy={ids.steps} alt={nextAlt()}>
         <SectionHead eyebrow="How it works" title={content.stepsTitle} titleId={ids.steps} />
@@ -354,72 +324,26 @@ export default function FeaturePage({ content, visual, relatedPosts, afterHero }
         <ExampleVisual example={content.example} />
       </PublicSection>
 
-      {relatedPosts.length > 0 && (
-        <PublicSection labelledBy={ids.related} alt={nextAlt()}>
-          <SectionHead eyebrow="From the blog" title="Related reading" titleId={ids.related} />
-          <Box
-            component="ul"
-            sx={{
-              m: 0,
-              p: 0,
-              listStyle: "none",
-              display: "grid",
-              gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-              gap: 2,
-              [NARROW]: { gridTemplateColumns: "minmax(0, 1fr)" },
-            }}
-          >
-            {relatedPosts.map((post) => (
-              <Box component="li" key={post.slug} sx={{ display: "flex", minWidth: 0 }}>
-                <Box
-                  component={NextLink}
-                  href={blogPostPath(post.slug)}
-                  sx={(theme) => ({ ...linkCardSx(theme), flex: 1 })}
-                >
-                  <Typography variant="h6" component="h3">
-                    {post.title}
-                  </Typography>
-                  <Typography
-                    variant="body2"
-                    sx={{
-                      color: "text.secondary",
-                      display: "-webkit-box",
-                      WebkitLineClamp: 3,
-                      WebkitBoxOrient: "vertical",
-                      overflow: "hidden"
-                    }}>
-                    {post.excerpt}
-                  </Typography>
-                  <ArrowLabel>Read the post</ArrowLabel>
-                </Box>
-              </Box>
-            ))}
-          </Box>
-        </PublicSection>
-      )}
+      {content.details && <DetailsSection details={content.details} alt={nextAlt()} />}
 
-      <PublicSection labelledBy={ids.faq} alt={nextAlt()}>
-        <Box
-          sx={{
-            display: "grid",
-            gridTemplateColumns: "minmax(0, 0.8fr) minmax(0, 1.2fr)",
-            gap: 6,
-            [NARROW]: { gridTemplateColumns: "minmax(0, 1fr)", gap: 2 },
-          }}
-        >
-          <SectionHead eyebrow="FAQ" title={content.faqTitle} titleId={ids.faq} />
-          <FaqList items={content.faqs} defaultOpen={0} />
-        </Box>
-        <FAQStructuredData faqs={content.faqs} />
-      </PublicSection>
+      <RelatedReadingSection posts={relatedPosts} alt={relatedPosts.length > 0 && nextAlt()} />
+
+      <FaqSection title={content.faqTitle} faqs={content.faqs} alt={nextAlt()} />
+
+      <OtherFeaturesSection
+        pages={featurePages.filter((page) => page.href !== content.seo.path)}
+        alt={nextAlt()}
+      />
 
       <CtaBand
         title={content.ctaTitle}
         titleId={ids.cta}
         buttonLabel={START_FREE_LABEL}
         href={START_FREE_HREF}
-        micro={MICRO}
+        micro={PRICE_LINE}
       />
+
+      <BreadcrumbStructuredData items={breadcrumbItems(content)} />
     </>
   );
 }
