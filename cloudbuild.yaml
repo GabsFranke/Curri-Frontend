@@ -38,7 +38,6 @@ steps:
           --build-arg "NEXT_PUBLIC_AUTH0_CLIENT_ID=$$NEXT_PUBLIC_AUTH0_CLIENT_ID" \
           --build-arg "NEXT_PUBLIC_AUTH0_AUDIENCE=$$NEXT_PUBLIC_AUTH0_AUDIENCE" \
           --build-arg "NEXT_PUBLIC_LEMON_SQUEEZY_STORE_ID=$$NEXT_PUBLIC_LEMON_SQUEEZY_STORE_ID" \
-          --build-arg "NEXT_PUBLIC_WAITLIST_ENABLED=$$NEXT_PUBLIC_WAITLIST_ENABLED" \
           --build-arg "NEXT_PUBLIC_GA_TRACKING_ID=$$NEXT_PUBLIC_GA_TRACKING_ID" \
           -t "us-central1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/curri-frontend:$COMMIT_SHA" \
           .
