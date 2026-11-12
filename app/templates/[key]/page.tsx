@@ -40,13 +40,12 @@ export async function generateMetadata({ params }: TemplatePageProps): Promise<M
     MAX_DESCRIPTION
   );
   const url = `${SITE}/templates/${template.key}`;
-  const image = `${SITE}${template.pages[0] ?? template.card}`;
   return {
     title,
     description,
     alternates: { canonical: url },
-    openGraph: { siteName: "Curri", title, description, url, images: [{ url: image, alt: `${template.name} resume template` }] },
-    twitter: { card: "summary_large_image", title, description, images: [image] },
+    openGraph: { siteName: "Curri", title, description, url },
+    twitter: { card: "summary_large_image", title, description },
   };
 }
 

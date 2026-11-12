@@ -85,6 +85,14 @@ describe("public pages' metadata", () => {
     }
   });
 
+  // The generated `opengraph-image` of /features, each feature page and /templates is their share image: a metadata image would replace it.
+  it.each(Object.entries({ features, resumeBuilder, atsOptimization, careerCoaching, jobSearch, applicationTracker, templates }))(
+    "%s names no share image, so its generated one is used",
+    (_, metadata) => {
+      expect(shareImages(metadata)).toEqual([]);
+    }
+  );
+
   it("each have their own title and description", () => {
     const pages = Object.values(templatedPages);
     for (const key of ["title", "description"] as const) {
