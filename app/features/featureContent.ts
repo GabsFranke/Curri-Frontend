@@ -571,7 +571,7 @@ export const jobSearchContent: FeatureContent = {
     ],
   },
   eyebrow: "AI job search",
-  title: "Jobs that fit the profile you already have.",
+  title: "Jobs that fit your profile.",
   lede: "Search postings from job boards and companies' own careers pages in one list, updated daily. Curri scores the jobs against your profile and shows the skills you have and the ones you are missing.",
   secondary: { label: "Browse jobs", href: "/jobs" },
   stepsTitle: "From a search to an application.",
