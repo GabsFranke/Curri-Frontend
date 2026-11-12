@@ -3,7 +3,7 @@ import { notFound, unstable_rethrow } from "next/navigation";
 import type { PublicTemplate } from "@/components/features/types";
 import { BreadcrumbStructuredData } from "@/components/common/BreadcrumbStructuredData";
 import TemplateDetail from "@/components/public-templates/TemplateDetail";
-import { cutAtWord, styleGroups } from "@/lib/templates/publicTemplateStyles";
+import { cutAtWord } from "@/lib/templates/publicTemplateStyles";
 import { fetchAllPublicTemplates, fetchPublicTemplate } from "@/lib/templates/publicTemplatesServer";
 
 /*
@@ -93,7 +93,6 @@ export default async function TemplatePage({ params }: TemplatePageProps) {
         template={template}
         more={more}
         moreTitle={sharing.length > 0 ? `More ${style} templates` : "More templates"}
-        filterStyles={new Set(styleGroups(all ?? []).map((group) => group.style))}
       />
     </>
   );

@@ -2,7 +2,7 @@ import FeaturePage from "@/components/features/FeaturePage";
 import { RealTemplatesVisual, TemplatesVisual } from "@/components/features/visuals";
 import type { PublicTemplate } from "@/components/features/types";
 import { FeatureStructuredData } from "@/components/common/FeatureStructuredData";
-import TemplatesGallery from "@/components/public-templates/TemplatesGallery";
+import TemplatesStrip from "@/components/public-templates/TemplatesStrip";
 import { fetchAllPublicTemplates } from "@/lib/templates/publicTemplatesServer";
 import { templatesContent } from "../features/featureContent";
 import { featureMetadata } from "../features/featureMetadata";
@@ -44,7 +44,7 @@ export default async function TemplatesPage() {
         content={templatesContent}
         visual={templates && templates.length >= 3 ? <RealTemplatesVisual templates={pickThree(templates)} /> : <TemplatesVisual />}
         relatedPosts={relatedPosts}
-        afterHero={templates && templates.length > 0 ? <TemplatesGallery templates={templates} /> : undefined}
+        afterHero={templates && templates.length > 0 ? <TemplatesStrip templates={templates} /> : undefined}
       />
     </>
   );

@@ -1,33 +1,3 @@
-import type { PublicTemplate } from "@/components/features/types";
-
-/** A style with at least this many templates gets a filter chip on `/templates`. */
-export const MIN_TEMPLATES_PER_SECTION = 3;
-
-/** The address part of a style name: "Modern" is "modern", "3D" is "3d". */
-export const styleSlug = (style: string): string =>
-  style
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-
-export interface StyleGroup {
-  style: string;
-  /** Its templates, in the order given. */
-  templates: PublicTemplate[];
-}
-
-/** The styles used by `MIN_TEMPLATES_PER_SECTION` or more templates, most used first (ties by name). */
-export function styleGroups(templates: PublicTemplate[]): StyleGroup[] {
-  const groups = new Map<string, PublicTemplate[]>();
-  for (const template of templates) {
-    for (const style of new Set(template.styles)) groups.set(style, [...(groups.get(style) ?? []), template]);
-  }
-  return [...groups.entries()]
-    .filter(([, list]) => list.length >= MIN_TEMPLATES_PER_SECTION)
-    .map(([style, list]) => ({ style, templates: list }))
-    .sort((a, b) => b.templates.length - a.templates.length || a.style.localeCompare(b.style));
-}
-
 /** `text` cut at a word boundary to at most `max` characters, with nothing added. */
 export function cutAtWord(text: string, max: number): string {
   const clean = text.replace(/\s+/g, " ").trim();
