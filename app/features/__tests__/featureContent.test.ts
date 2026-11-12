@@ -1,10 +1,10 @@
 /**
  * The feature pages' words: none of the invented claims of the old pages, the
- * overview links each feature page, and every page has three steps and a FAQ.
+ * tour's bands link their pages in order, and every page has three steps and a FAQ.
  */
 
 import { LONG_DASHES, UNBACKED_CLAIMS } from "../../__tests__/claims.harness";
-import { allFeatureContent, overviewContent, tourContent } from "../featureContent";
+import { allFeatureContent, tourContent } from "../featureContent";
 
 describe("feature page content", () => {
   // The text, the metadata words and the structured data's feature list, all in the content.
@@ -35,12 +35,21 @@ describe("feature page content", () => {
     expect(content.faqs.length).toBeGreaterThan(0);
   });
 
-  it("links the overview to the four pages", () => {
-    expect(overviewContent.cards?.items.map((card) => card.href)).toEqual([
+  it("links the tour's bands to their pages in order", () => {
+    expect(tourContent.bands.map((band) => band.links[0].href)).toEqual([
       "/features/resume-builder",
       "/features/ats-optimization",
       "/templates",
+      "/features/job-search",
+      "/features/application-tracker",
       "/features/career-coaching",
     ]);
+  });
+
+  it("is its own page in its metadata and has a FAQ", () => {
+    expect(tourContent.seo.path).toBe("/features");
+    expect(tourContent.seo.title).not.toMatch(/\| Curri$/);
+    expect(tourContent.seo.featureList.length).toBeGreaterThan(0);
+    expect(tourContent.faqs.length).toBeGreaterThan(0);
   });
 });

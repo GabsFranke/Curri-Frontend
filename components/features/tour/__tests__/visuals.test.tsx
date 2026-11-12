@@ -43,23 +43,49 @@ const item = (id: string): FeedItem =>
 const stats: BoardStats = { jobs: 21509, companies: 1966, checkedAt: null, computedAt: "2026-11-01T00:00:00.000Z" };
 
 describe("TailoringVisual", () => {
-  it("draws the posting, its match and the requirements in two groups", () => {
+  it("draws the Job tab: the posting, its facts, the match and one requirements list", () => {
+    const { container } = renderIn(<TailoringVisual />);
+
+    const picture = screen.getByRole("img", { name: /The Job tab of a CV/ });
+    expect(picture.querySelector("[inert]")).not.toBeNull();
+    expect(screen.getByText("Bloom Health Tech · Remote")).toBeInTheDocument();
+    expect(screen.getByText("Frontend Developer")).toBeInTheDocument();
+    expect(screen.getByText("3d ago")).toBeInTheDocument();
+    expect(screen.getByText("Remote")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "78% Good match" })).toBeInTheDocument();
+    expect(screen.getByText("Requirements")).toBeInTheDocument();
+    // One list in the tab's order (must-haves, experience, nice-to-haves); only the experience is partly met.
+    const rows = Array.from(container.querySelectorAll("li[data-status]"));
+    expect(rows.map((row) => row.getAttribute("data-status"))).toEqual(["met", "met", "met", "partial", "met", "missing"]);
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "Met: React and TypeScript",
+      "Met: Accessible interfaces (WCAG 2.1 AA)",
+      "Met: CI/CD with GitHub Actions",
+      "Partly met: 3+ years" + "you have 2 years",
+      "Met: Docker",
+      "Missing: GraphQL" + "Not found in your profile",
+    ]);
+    expect(screen.queryByText("Must-have")).not.toBeInTheDocument();
+    expect(screen.queryByText("Nice-to-have")).not.toBeInTheDocument();
+    expect(screen.getByText("Requirements you meet")).toBeInTheDocument();
+    expect(screen.getByText("4/6")).toBeInTheDocument();
+    expect(screen.getByText("Description")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View the full posting" })).toBeInTheDocument();
+    ["Job", "Design", "Outline"].forEach((name) => expect(screen.getByRole("tab", { name })).toBeInTheDocument());
+  });
+
+  it("adds no heading to the page's outline", () => {
     renderIn(<TailoringVisual />);
 
-    expect(screen.getByRole("heading", { name: "Frontend Developer" })).toBeInTheDocument();
-    expect(screen.getByText("Bloom Health Tech")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "78% Good match" })).toBeInTheDocument();
-    const must = screen.getByRole("heading", { name: "Must-have" }).nextElementSibling as HTMLElement;
-    expect(within(must).getAllByRole("listitem").map((row) => row.getAttribute("data-status"))).toEqual(["met", "met", "partial"]);
-    const nice = screen.getByRole("heading", { name: "Nice-to-have" }).nextElementSibling as HTMLElement;
-    expect(within(nice).getAllByRole("listitem").map((row) => row.getAttribute("data-status"))).toEqual(["met", "missing"]);
-    expect(screen.getByText("3/5")).toBeInTheDocument();
+    expect(screen.queryAllByRole("heading")).toHaveLength(0);
   });
 });
 
 describe("ApplicationsVisual", () => {
+  const TODAY = "2026-11-11T10:30:00.000Z";
+
   it("draws Applied, Interviewing and Offer with four cards and one late follow-up, inert", () => {
-    const { container } = renderIn(<ApplicationsVisual />);
+    const { container } = renderIn(<ApplicationsVisual today={TODAY} />);
 
     const picture = screen.getByRole("img", { name: /applications board/ });
     expect(picture.querySelector("[inert]")).not.toBeNull();
@@ -70,6 +96,35 @@ describe("ApplicationsVisual", () => {
     expect(container).toHaveTextContent("Follow-up 3 days late");
     // Once as the company, once in the name of the CV it was sent with.
     expect(container.textContent?.match(/Bloom Health Tech/g)).toHaveLength(2);
+  });
+
+  it("titles its columns without headings, so the page's outline holds only the band titles", () => {
+    const { container } = renderIn(<ApplicationsVisual today={TODAY} />);
+
+    expect(screen.queryAllByRole("heading", { level: 2 })).toHaveLength(0);
+    expect(container.querySelector('[data-board-column="APPLIED"] p')).toHaveTextContent("Applied");
+  });
+
+  it("counts every sample date from the day it is given, not from the clock", () => {
+    jest.useFakeTimers().setSystemTime(new Date("2031-01-01T00:00:00.000Z"));
+    try {
+      const { container } = renderIn(<ApplicationsVisual today={TODAY} />);
+
+      // Applied 2, 9, 14 and 27 days before 11 Nov 2026; the flagged follow-up is due 8 Nov.
+      expect(container).toHaveTextContent("Applied Nov 9");
+      expect(container).toHaveTextContent("Applied Nov 2");
+      expect(container).toHaveTextContent("Applied Oct 28");
+      expect(container).toHaveTextContent("Applied Oct 15");
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("moves the dates with the day it is given", () => {
+    const { container } = renderIn(<ApplicationsVisual today="2026-12-01" />);
+
+    expect(container).toHaveTextContent("Applied Nov 29");
+    expect(container).toHaveTextContent("Applied Nov 22");
   });
 });
 

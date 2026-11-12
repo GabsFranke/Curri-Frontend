@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import type { FeatureContent } from "@/components/features/types";
+import type { FeatureSeo } from "@/components/features/types";
 
 const SITE = "https://curri-ai.com";
 
-/** A feature page's metadata, from the words in its content: title, description, canonical and share card. */
-export function featureMetadata({ seo }: FeatureContent): Metadata {
+/** A feature page's metadata, from the words in its content (anything with `seo`, the tour too): title, description, canonical and share card. */
+export function featureMetadata({ seo }: { seo: FeatureSeo }): Metadata {
   const url = `${SITE}${seo.path}`;
   return {
     title: seo.title,

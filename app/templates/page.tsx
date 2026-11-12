@@ -1,6 +1,6 @@
 import FeaturePage from "@/components/features/FeaturePage";
 import { RealTemplatesVisual, TemplatesVisual } from "@/components/features/visuals";
-import type { PublicTemplate } from "@/components/features/types";
+import { pickThree } from "@/components/features/pickThree";
 import { FeatureStructuredData } from "@/components/common/FeatureStructuredData";
 import TemplatesStrip from "@/components/public-templates/TemplatesStrip";
 import { fetchAllPublicTemplates } from "@/lib/templates/publicTemplatesServer";
@@ -12,14 +12,6 @@ export const metadata = featureMetadata(templatesContent);
 
 /** The templates and the related posts are read from the backend, kept by the Next server as long as its answers. */
 export const revalidate = 300;
-
-/** Three templates for the hero's visual, a 3D one in the middle (the chosen slot) when there is one. */
-function pickThree(templates: PublicTemplate[]): PublicTemplate[] {
-  const threeD = templates.find((template) => template.styles.some((style) => style.toLowerCase() === "3d"));
-  if (!threeD) return templates.slice(0, 3);
-  const others = templates.filter((template) => template !== threeD).slice(0, 2);
-  return [others[0], threeD, others[1]];
-}
 
 /**
  * Every public template: the feature page's layout with a gallery of real

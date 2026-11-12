@@ -3,7 +3,7 @@ import { AVAILABLE_FONTS } from "@/config/fonts";
 import { MODEL_PRICES, SIGNUP_CREDIT, formatMoney } from "@/lib/pricing";
 
 /*
- * The words of the features overview and the four feature pages. Plain facts
+ * The words of the features overview (the tour) and the feature pages. Plain facts
  * about what Curri does: no user counts, success rates, ratings or borrowed
  * statistics (a test checks for the usual ones).
  */
@@ -12,79 +12,26 @@ const glm = MODEL_PRICES.glm;
 const claude = MODEL_PRICES.claude;
 const ALL_FEATURES = { label: "All features", href: "/features" };
 
-export const overviewContent: FeatureContent = {
+/** The features overview (/features) as a tour of Curri: one band per part, each with its visual. */
+export const tourContent: TourContent = {
   seo: {
     path: "/features",
     title: "AI Resume Builder Features",
     description:
-      "Import your CV once, paste a job posting and Curri writes a CV tailored to it. Review every change, pick a template and download the PDF.",
+      "Curri keeps your career in one profile, finds jobs that fit it, writes a CV tailored to each posting and tracks where you applied.",
     featureList: [
       "Profile built from a PDF or a chat",
       "CVs tailored to each job posting",
       "Each requirement checked against your profile",
       "Templates with editable fonts, colours and spacing",
+      "Job board with match scores",
+      "Application tracker",
       "Career coaching chat that reads your profile",
     ],
   },
   eyebrow: "Features",
   title: "One profile. A tailored CV for every job.",
-  lede: "Curri keeps your career history in one profile, reads each job posting and writes a CV tailored to it. You review the changes, pick a template and download the PDF.",
-  secondary: { label: "See pricing", href: "/pricing" },
-  cards: {
-    title: "Four parts of one workflow.",
-    items: [
-      {
-        title: "Resume builder",
-        text: "Import a PDF or build your profile in a chat. Every CV you make starts from it.",
-        href: "/features/resume-builder",
-      },
-      {
-        title: "ATS optimization",
-        text: "Curri reads the posting, finds its requirements and keywords, and tailors your CV to them.",
-        href: "/features/ats-optimization",
-      },
-      {
-        title: "Templates",
-        text: "Pick a template, change fonts, colours and spacing, or ask Curri to design one for you.",
-        href: "/templates",
-      },
-      {
-        title: "Career coaching",
-        text: "Ask about gaps, positioning and interviews. The answers start from your own profile.",
-        href: "/features/career-coaching",
-      },
-    ],
-  },
-  stepsTitle: "From your old CV to a tailored one.",
-  steps: [
-    {
-      title: "Import your CV",
-      text: "Upload a PDF and Curri fills your profile with your roles, schools, skills and links.",
-    },
-    {
-      title: "Tailor it to the posting",
-      text: "Paste a job posting and Curri rewrites the wording and the order using the facts in your profile.",
-    },
-    {
-      title: "Review and download",
-      text: "Check each change, edit anything in place, pick a template and download the PDF.",
-    },
-  ],
-  example: {
-    eyebrow: "Example",
-    title: "One requirement, one tailored line.",
-    text: "Curri finds what the posting asks for and rewrites your experience to answer it, using what your profile says.",
-    input: {
-      label: "From the posting",
-      lines: ["Experience building accessible interfaces (WCAG 2.1 AA)", "React and TypeScript"],
-    },
-    output: {
-      label: "Your tailored CV",
-      heading: "Experience",
-      text: "Built patient booking screens in React and TypeScript, bringing every form to WCAG 2.1 AA.",
-      marks: ["React and TypeScript", "WCAG 2.1 AA"],
-    },
-  },
+  lede: "Curri keeps your career history in one profile, finds jobs that fit it, writes a CV tailored to each posting and keeps track of where you applied.",
   blogKeywords: ["tailor", "ats", "template", "versions"],
   faqTitle: "Questions people ask first.",
   faqs: [
@@ -106,13 +53,6 @@ export const overviewContent: FeatureContent = {
     },
   ],
   ctaTitle: "Start with the CV you already have.",
-};
-
-/** The features overview as a tour of Curri: one band per part, each with its visual. */
-export const tourContent: TourContent = {
-  eyebrow: "Features",
-  title: "One profile. A tailored CV for every job.",
-  lede: "Curri keeps your career history in one profile, finds jobs that fit it, writes a CV tailored to each posting and keeps track of where you applied.",
   bands: [
     {
       id: "profile",
@@ -133,7 +73,7 @@ export const tourContent: TourContent = {
       text: "Paste a posting or pick a job. Curri lists what it asks for, checks each requirement against your profile and rewrites your CV around the ones you meet.",
       facts: [
         "Must-haves and nice-to-haves kept apart",
-        "Every requirement marked met, partial or missing",
+        "Each requirement marked met or missing, and your years of experience checked",
         "Each change shows as a tracked change you accept or undo",
       ],
       links: [{ label: "ATS optimization", href: "/features/ats-optimization" }],
@@ -498,11 +438,167 @@ export const careerCoachingContent: FeatureContent = {
   ctaTitle: "Ask your first question.",
 };
 
+/** The backend's FREE_SCORES (jobs-dashboard.constants.ts): the scores every account gets before scores are paid. */
+const FREE_SCORES = 25;
+
+export const jobSearchContent: FeatureContent = {
+  seo: {
+    path: "/features/job-search",
+    title: "AI Job Search: Jobs Matched to Your Profile",
+    description:
+      "Search jobs from job boards and company careers pages in one list, updated daily. Curri scores them against your profile and tailors a CV to any of them.",
+    featureList: [
+      "Jobs from job boards and company careers pages, updated daily",
+      "Match score against your profile",
+      "The skills you have and the ones you are missing, for each job",
+      "Filters for place, remote work, title, keywords and companies",
+      "A tailored CV from any job",
+      "Saved and applied jobs in the application tracker",
+    ],
+  },
+  eyebrow: "Job search",
+  title: "Jobs that fit the profile you already have.",
+  lede: "Search postings from job boards and companies' own careers pages in one list, updated daily. Curri scores the jobs against your profile and shows the skills you have and the ones you are missing.",
+  secondary: { label: "Browse jobs", href: "/jobs" },
+  stepsTitle: "From a search to an application.",
+  steps: [
+    {
+      title: "Search",
+      text: "Type a role and a place. Results arrive as they are found, from job boards and companies' careers pages.",
+    },
+    {
+      title: "See the match",
+      text: "Each job gets a score against your profile, with the requirements you meet and the ones you miss.",
+    },
+    {
+      title: "Tailor and apply",
+      text: "Tailor a CV to the job from its card, apply on the company's site and mark it applied to track it.",
+    },
+  ],
+  example: {
+    eyebrow: "Example",
+    title: "A posting, checked against your profile.",
+    text: "Curri lists what the job asks for and marks each requirement against what your profile says.",
+    input: {
+      label: "From the posting",
+      lines: ["Must have: React and TypeScript", "Must have: CI/CD with GitHub Actions", "Nice to have: GraphQL"],
+    },
+    output: {
+      label: "Your match",
+      heading: "Good match · 78",
+      text: "You meet React and TypeScript and CI/CD with GitHub Actions. GraphQL is not found in your profile.",
+      marks: ["React and TypeScript", "CI/CD with GitHub Actions", "GraphQL"],
+    },
+  },
+  blogKeywords: ["job", "apply", "posting", "requirement"],
+  faqTitle: "Questions about job search.",
+  faqs: [
+    {
+      question: "Where do the jobs come from?",
+      answer: "From job boards and from the careers pages of companies that publish their openings online. The list is updated daily, and a search adds new results as they are found.",
+    },
+    {
+      question: "Do I need an account to browse jobs?",
+      answer: "No. The job board is open to everyone. Scoring, tailoring, saving and tracking need an account.",
+    },
+    {
+      question: "What does the match score mean?",
+      answer: "How much of what a job asks for your profile shows, out of 100. Strong match starts at 80, Good match at 60, and anything lower is a Stretch.",
+    },
+    {
+      question: "What does scoring cost?",
+      answer: `Every account gets ${FREE_SCORES} free scores. After that a score is paid from your credit, and automatic scoring stops at a limit you set for each search.`,
+    },
+    {
+      question: "Can I search in any country?",
+      answer: "Yes. Filter by city or area, by the countries a job is open to, or for remote work.",
+    },
+  ],
+  ctaTitle: "Find the next job worth tailoring for.",
+};
+
+export const applicationTrackerContent: FeatureContent = {
+  seo: {
+    path: "/features/application-tracker",
+    title: "Job Application Tracker: Board, List and Follow-Ups",
+    description:
+      "Track every job application on a board or in a list: its status, the CV you sent, notes, contacts and follow-up dates, with the ones waiting on you flagged.",
+    featureList: [
+      "Board with Saved, Applied, Interviewing, Offer and Closed",
+      "List view with moves and deletes for many applications at once",
+      "Follow-up dates and no-reply flags",
+      "The CV sent with each application",
+      "Notes, contacts, links and priority",
+      "A summary of outcomes as a chart or a table",
+    ],
+  },
+  eyebrow: "Application tracker",
+  title: "Every application, and what to do next.",
+  lede: "Keep each application on a board or in a list with the CV you sent, your notes and a follow-up date. Curri points out the ones waiting on you.",
+  secondary: ALL_FEATURES,
+  stepsTitle: "How tracking works.",
+  steps: [
+    {
+      title: "Save or apply",
+      text: "Save a job from the job list or mark it applied. Add any other application by hand.",
+    },
+    {
+      title: "Move it along",
+      text: "Drag a card from Applied to Interviewing to Offer, or move many at once from the list.",
+    },
+    {
+      title: "Follow up",
+      text: "Set a follow-up date. Late follow-ups and applications with no reply after three weeks show under Needs attention.",
+    },
+  ],
+  example: {
+    eyebrow: "Example",
+    title: "An application that needs a nudge.",
+    text: "Needs attention lists the open applications waiting on you, with the reason.",
+    input: {
+      label: "On your board",
+      lines: ["Bloom Health Tech, Frontend Developer", "Applied 23 days ago, no answer yet"],
+    },
+    output: {
+      label: "Needs attention",
+      heading: "Bloom Health Tech",
+      text: "No reply in 23 days. Follow up, or move it to Closed if you have heard back elsewhere.",
+      marks: ["No reply in 23 days"],
+    },
+  },
+  blogKeywords: ["follow", "interview", "offer", "application"],
+  faqTitle: "Questions about tracking.",
+  faqs: [
+    {
+      question: "What can I keep with each application?",
+      answer: "The company, the role, the date you applied, its status, the CV you sent, notes, the posting's link, a contact person, a follow-up date, a priority and its source. Every status change is kept in its history.",
+    },
+    {
+      question: "Do I need a CV made in Curri?",
+      answer: "No. An application can be tracked with or without one of your Curri CVs.",
+    },
+    {
+      question: "How does Needs attention work?",
+      answer: "An open application shows there when its follow-up date is today or past, or when it has had no reply for three weeks. Following up, or any change to it, puts the no-reply flag off for a week.",
+    },
+    {
+      question: "Does tracking cost anything?",
+      answer: "No. The tracker uses no credit. Credit pays for what Curri's AI does, such as tailoring a CV or scoring a job.",
+    },
+    {
+      question: "Can I see how my search is going?",
+      answer: "Yes. The summary shows how many applications reached each stage and how they closed, as a chart or a table.",
+    },
+  ],
+  ctaTitle: "Start tracking your applications.",
+};
+
 /** Every page's content, for the content checks. */
 export const allFeatureContent = {
-  overview: overviewContent,
   resumeBuilder: resumeBuilderContent,
   atsOptimization: atsOptimizationContent,
   templates: templatesContent,
+  jobSearch: jobSearchContent,
+  applicationTracker: applicationTrackerContent,
   careerCoaching: careerCoachingContent,
 };

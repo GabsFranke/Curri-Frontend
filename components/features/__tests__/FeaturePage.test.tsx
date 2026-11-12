@@ -120,17 +120,6 @@ describe("FeaturePage", () => {
 
     expect(screen.queryByRole("heading", { name: "Related reading" })).not.toBeInTheDocument();
   });
-
-  it("shows the overview's feature cards only when given", () => {
-    const cards = {
-      title: "Four parts.",
-      items: [{ title: "Resume builder", text: "Import a PDF.", href: "/features/resume-builder" }],
-    };
-    renderUi(<FeaturePage content={{ ...CONTENT, cards }} visual={null} relatedPosts={[]} />);
-
-    const grid = screen.getByRole("region", { name: "Four parts." });
-    expect(within(grid).getByRole("link", { name: /Resume builder/ })).toHaveAttribute("href", "/features/resume-builder");
-  });
 });
 
 /** Whether each band after the hero, up to the FAQ, is on the alternate ground (`PublicSection alt` fills it and rules it above and below). */

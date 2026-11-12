@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import LinearProgress from "@mui/material/LinearProgress";
@@ -18,6 +17,7 @@ import { usePostingDetail } from "@/components/dashboard/views/jobs-for-you/hook
 import { SHELL_PATHS } from "@/components/dashboard/shell/shellRoutes";
 import type { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import { postingKeywords } from "./jobKeywords";
+import JobDescription from "./JobDescription";
 import { RequirementRow } from "./RequirementRow";
 
 export interface JobTabProps {
@@ -159,7 +159,7 @@ export default function JobTab({ cv }: JobTabProps) {
         </>
       )}
 
-      {description && <Description text={description} />}
+      {description && <JobDescription text={description} />}
 
       {url && (
         <Button
@@ -175,36 +175,5 @@ export default function JobTab({ cv }: JobTabProps) {
         </Button>
       )}
     </>
-  );
-}
-
-/** The job description as stored on the CV, 12 lines until opened. */
-function Description({ text }: { text: string }) {
-  const [expanded, setExpanded] = useState(false);
-  return (
-    <Box>
-      <Typography
-        variant="caption"
-        component="h3"
-        sx={{
-          color: "text.secondary",
-          fontWeight: 600,
-          mb: 0.5
-        }}>
-        Description
-      </Typography>
-      <Typography
-        variant="body2"
-        sx={{
-          whiteSpace: "pre-wrap",
-          ...(expanded ? {} : { display: "-webkit-box", WebkitLineClamp: 12, WebkitBoxOrient: "vertical", overflow: "hidden" }),
-        }}
-      >
-        {text}
-      </Typography>
-      <Button size="small" variant="text" onClick={() => setExpanded((value) => !value)} sx={{ mt: 0.5, px: 0 }}>
-        {expanded ? "Show less" : "Show more"}
-      </Button>
-    </Box>
   );
 }

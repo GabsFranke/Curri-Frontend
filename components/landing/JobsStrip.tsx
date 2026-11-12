@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import NextLink from "next/link";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import type { SxProps, Theme } from "@mui/material/styles";
 import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import PauseIcon from "@mui/icons-material/Pause";
@@ -19,8 +20,16 @@ import { REDUCED_MOTION } from "./motion";
 /** Seconds one trip of the job marquee takes. */
 const LOOP_SECONDS = 70;
 
-/** One job; `copy` is the loop's second, hidden copy, whose titles are not headings. */
-function StripCard({ item, copy }: { item: FeedItem; copy: boolean }) {
+export interface StripCardProps {
+  item: FeedItem;
+  /** The loop's second, hidden copy, whose titles are not headings. */
+  copy?: boolean;
+  /** Overrides the card's size (330px wide). */
+  sx?: SxProps<Theme>;
+}
+
+/** One job as the board's own card without its description, with Tailor CV and Apply. */
+export function StripCard({ item, copy = false, sx }: StripCardProps) {
   const href = getPublicJobPath(item.job);
   const applyUrl = isHttpUrl(item.job.url) ? item.job.url : null;
   return (
@@ -31,7 +40,7 @@ function StripCard({ item, copy }: { item: FeedItem; copy: boolean }) {
       // No description here, so no note that it is only the source's short one.
       hasCustomDescription
       titleComponent={copy ? "p" : "h3"}
-      sx={{ width: 330, flex: "none", height: "auto" }}
+      sx={[{ width: 330, flex: "none", height: "auto" }, ...(Array.isArray(sx) ? sx : [sx])]}
       actions={
         <>
           <Button

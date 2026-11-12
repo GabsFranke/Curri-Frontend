@@ -32,6 +32,8 @@ export interface ColumnShellProps {
   /** Before the title: the column's dot. */
   marker: React.ReactNode;
   count: number;
+  /** The title's element: a heading by default, a paragraph where the board is only a picture. */
+  titleComponent?: "h2" | "p";
   /** At the end of the header, after the count. */
   action?: React.ReactNode;
   /** In place of the cards while there are none ("No applications"); null for nothing. */
@@ -49,7 +51,7 @@ export interface ColumnShellProps {
  * tallest column): the page scrolls, not the column.
  */
 const ColumnShell = forwardRef<HTMLElement, ColumnShellProps>(function ColumnShell(
-  { id, title, marker, count, action, empty = "No applications", highlighted = false, overlay, children },
+  { id, title, marker, count, titleComponent = "h2", action, empty = "No applications", highlighted = false, overlay, children },
   ref
 ) {
   const headingId = useId();
@@ -81,7 +83,7 @@ const ColumnShell = forwardRef<HTMLElement, ColumnShellProps>(function ColumnShe
           id={headingId}
           // Focus can land here when the column's last card goes from under it.
           tabIndex={-1}
-          component="h2"
+          component={titleComponent}
           variant="body2"
           sx={{
             flex: 1,

@@ -2,7 +2,6 @@
 
 import { useMemo } from "react";
 import Box from "@mui/material/Box";
-import { format, subDays } from "date-fns";
 import type { Application } from "@/lib/api/applications";
 import { ApplicationStatuses, type ApplicationStatus } from "@/components/dashboard/cv-management/types";
 import { statusDotColor } from "@/components/dashboard/applications/applicationStatus";
@@ -61,11 +60,11 @@ const COLUMNS: Array<{ status: ApplicationStatus; title: string; applications: S
   },
 ];
 
-/** A calendar day as the application form sends it. */
-const dayValue = (today: Date, daysAgo: number) => format(subDays(today, daysAgo), "yyyy-MM-dd");
+/** The calendar day `daysAgo` before `today` as the application form sends it ("yyyy-MM-dd"), counted in UTC so every time zone gets the same string. */
+const dayValue = (today: string, daysAgo: number) =>
+  new Date(Date.parse(`${today.slice(0, 10)}T00:00:00Z`) - daysAgo * 86_400_000).toISOString().slice(0, 10);
 
-function toApplication(sample: SampleApplication, today: Date): Application {
-  const moment = today.toISOString();
+function toApplication(sample: SampleApplication, today: string): Application {
   return {
     id: sample.id,
     auth0_user_id: "",
@@ -82,33 +81,40 @@ function toApplication(sample: SampleApplication, today: Date): Application {
     follow_up_date: sample.followUpDaysAgo === undefined ? null : dayValue(today, sample.followUpDaysAgo),
     priority: null,
     source: null,
-    created_at: moment,
-    updated_at: moment,
+    created_at: today,
+    updated_at: today,
     cv: { id: `cv-${sample.id}`, cv_name: `${sample.title} at ${sample.company}` },
   };
+}
+
+export interface ApplicationsVisualProps {
+  /** The day the sample is counted from, an ISO date or moment. The server page passes it so the server and the browser draw the same days. */
+  today: string;
 }
 
 /**
  * The applications board as the Applications page draws it: its columns
  * (`ColumnShell`) and cards (`ApplicationCardFace`) on sample data, one card
  * flagged with a late follow-up. A picture: it is hidden from assistive tech
- * and inert, so no card can be focused, dragged or opened. Drawn at the
- * board's width and scaled down on phones.
+ * and inert, so no card can be focused, dragged or opened, and its column
+ * titles are not headings, so the page's outline holds only the band titles.
+ * Drawn at the board's width and scaled down on phones.
  */
-export default function ApplicationsVisual() {
-  // Days are counted from today, so the sample never reads as old.
-  const columns = useMemo(() => {
-    const today = new Date();
-    return COLUMNS.map((column) => ({
-      ...column,
-      applications: column.applications.map((sample) => {
-        const application = toApplication(sample, today);
-        const flag: AttentionItem | null =
-          sample.followUpDaysAgo === undefined ? null : { application, reason: "follow-up-late", days: sample.followUpDaysAgo };
-        return { application, flag };
-      }),
-    }));
-  }, []);
+export default function ApplicationsVisual({ today }: ApplicationsVisualProps) {
+  // Days are counted from the day given, never from the clock, so the sample never reads as old.
+  const columns = useMemo(
+    () =>
+      COLUMNS.map((column) => ({
+        ...column,
+        applications: column.applications.map((sample) => {
+          const application = toApplication(sample, today);
+          const flag: AttentionItem | null =
+            sample.followUpDaysAgo === undefined ? null : { application, reason: "follow-up-late", days: sample.followUpDaysAgo };
+          return { application, flag };
+        }),
+      })),
+    [today]
+  );
 
   return (
     <Box
@@ -125,6 +131,7 @@ export default function ApplicationsVisual() {
               title={column.title}
               marker={<ColumnDot color={statusDotColor(column.status)} />}
               count={column.applications.length}
+              titleComponent="p"
             >
               {column.applications.map(({ application, flag }) => (
                 <li key={application.id}>

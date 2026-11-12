@@ -13,13 +13,6 @@ export interface FeatureStep {
   text: string;
 }
 
-/** A feature page in the overview's grid. */
-export interface FeatureCard {
-  title: string;
-  text: string;
-  href: string;
-}
-
 /**
  * The page's one concrete example: what goes in (a posting requirement, a
  * profile entry, a request) and what Curri makes of it, drawn on CV paper.
@@ -74,8 +67,6 @@ export interface FeatureContent {
   lede: string;
   /** The link next to "Start free". */
   secondary: FeatureLink;
-  /** The overview's grid of the four feature pages; left out on a feature page. */
-  cards?: { title: string; items: FeatureCard[] };
   stepsTitle: string;
   steps: [FeatureStep, FeatureStep, FeatureStep];
   example: FeatureExample;
@@ -128,8 +119,15 @@ export interface TourBand {
 
 /** The features overview as a tour: the hero's words, then one band per part of Curri. */
 export interface TourContent {
+  seo: FeatureSeo;
   eyebrow: string;
   title: string;
   lede: string;
+  /** Words that pick related blog posts, as on a feature page. */
+  blogKeywords: string[];
+  faqTitle: string;
+  /** Shown exactly as given, and the same strings go to the FAQ structured data. */
+  faqs: FaqItem[];
+  ctaTitle: string;
   bands: TourBand[];
 }
