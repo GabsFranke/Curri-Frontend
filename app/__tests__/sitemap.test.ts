@@ -23,6 +23,8 @@ const STATIC_URLS = [
   "https://curri-ai.com/features/resume-builder",
   "https://curri-ai.com/features/ats-optimization",
   "https://curri-ai.com/features/career-coaching",
+  "https://curri-ai.com/features/job-search",
+  "https://curri-ai.com/features/application-tracker",
   "https://curri-ai.com/templates",
   "https://curri-ai.com/jobs",
   "https://curri-ai.com/terms",

@@ -14,6 +14,8 @@ const COLUMNS = [
       { label: "Features", href: "/features" },
       { label: "Resume builder", href: "/features/resume-builder" },
       { label: "ATS optimization", href: "/features/ats-optimization" },
+      { label: "Job search", href: "/features/job-search" },
+      { label: "Application tracker", href: "/features/application-tracker" },
       { label: "Pricing", href: "/pricing" },
     ],
   },

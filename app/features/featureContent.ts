@@ -562,7 +562,7 @@ export const applicationTrackerContent: FeatureContent = {
     output: {
       label: "Needs attention",
       heading: "Bloom Health Tech",
-      text: "No reply in 23 days. Follow up, or move it to Closed if you have heard back elsewhere.",
+      text: "No reply in 23 days. Send a follow-up, or move it to Closed.",
       marks: ["No reply in 23 days"],
     },
   },

@@ -3,6 +3,7 @@
  * the app's own components as the visual, the related reading, the FAQ with its
  * structured data and the closing call to action. Each feature page headlines
  * with its product visual: the home page's diff widget or its import widget.
+ * The job search and application tracker pages carry the tour's visuals as their hero.
  * The templates page's hero is tested with that page (`app/templates`).
  */
 
@@ -15,11 +16,16 @@ import { START_FREE_LABEL } from "@/components/public";
 import { fetchBoardStats, fetchNewestBoardJobs } from "@/lib/jobs/publicJobsServer";
 import { fetchAllPublicTemplates } from "@/lib/templates/publicTemplatesServer";
 import type { BoardStats, FeedItem } from "@/types/jobs.types";
-import { tourContent } from "../featureContent";
+import { applicationTrackerContent, jobSearchContent, tourContent } from "../featureContent";
 import { loadRelatedPosts } from "../loadRelatedPosts";
 import FeaturesPage, { metadata, revalidate } from "../page";
 import AtsOptimizationPage from "../ats-optimization/page";
+import ApplicationTrackerPage, {
+  metadata as applicationTrackerMetadata,
+  revalidate as applicationTrackerRevalidate,
+} from "../application-tracker/page";
 import CareerCoachingPage from "../career-coaching/page";
+import JobSearchPage, { metadata as jobSearchMetadata, revalidate as jobSearchRevalidate } from "../job-search/page";
 import ResumeBuilderPage from "../resume-builder/page";
 
 jest.mock("../loadRelatedPosts", () => ({ loadRelatedPosts: jest.fn() }));
@@ -245,6 +251,114 @@ describe("features overview", () => {
     mockRelated.mockResolvedValue(POSTS);
     const noJobs = await renderPage(FeaturesPage);
     expect(grounds(noJobs.container).slice(0, -1)).toEqual([false, true, false, true, false, true, false, true]);
+  });
+});
+
+describe.each([
+  ["job search", JobSearchPage, jobSearchMetadata, jobSearchRevalidate, jobSearchContent],
+  ["application tracker", ApplicationTrackerPage, applicationTrackerMetadata, applicationTrackerRevalidate, applicationTrackerContent],
+])("%s page", (_name, Page, pageMetadata, pageRevalidate, content) => {
+  it("is kept for five minutes and takes its metadata from its content", () => {
+    expect(pageRevalidate).toBe(300);
+    expect(pageMetadata.title).toBe(content.seo.title);
+    expect(pageMetadata.description).toBe(content.seo.description);
+    expect(pageMetadata.alternates?.canonical).toBe(`https://curri-ai.com${content.seo.path}`);
+    expect(pageMetadata.openGraph?.url).toBe(`https://curri-ai.com${content.seo.path}`);
+  });
+
+  it("has one h1 with the eyebrow and the title", async () => {
+    await renderPage(Page);
+
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(content.eyebrow).toBeTruthy();
+    expect(heading).toHaveTextContent(content.eyebrow as string);
+    expect(heading).toHaveTextContent(content.title);
+  });
+
+  it("shows its three steps and its example", async () => {
+    await renderPage(Page);
+
+    const steps = within(screen.getByRole("region", { name: content.stepsTitle })).getAllByRole("listitem");
+    expect(steps.map((step) => step.querySelector("h3")?.textContent)).toEqual(content.steps.map((step) => step.title));
+    const example = screen.getByRole("region", { name: content.example.title });
+    content.example.input.lines.forEach((line) => expect(example).toHaveTextContent(line));
+    expect(example).toHaveTextContent(content.example.output.heading);
+  });
+
+  it("shows the related reading when there are posts and leaves it out otherwise", async () => {
+    mockRelated.mockResolvedValue(POSTS);
+    const { unmount } = await renderPage(Page);
+
+    expect(mockRelated).toHaveBeenCalledWith(content.blogKeywords);
+    const related = screen.getByRole("region", { name: "Related reading" });
+    expect(within(related).getByRole("link", { name: /ATS, Explained/ })).toHaveAttribute("href", "/blog/ats-explained");
+    unmount();
+
+    mockRelated.mockResolvedValue([]);
+    await renderPage(Page);
+    expect(screen.queryByRole("heading", { name: "Related reading" })).not.toBeInTheDocument();
+  });
+
+  it("emits FAQ structured data with exactly the visible questions and answers, and the page's own", async () => {
+    const { container } = await renderPage(Page);
+
+    const data = Array.from(container.querySelectorAll('script[type="application/ld+json"]')).map((script) =>
+      JSON.parse(script.innerHTML)
+    );
+    const page = data.find((entry) => entry["@type"] === "WebPage");
+    expect(page).toMatchObject({ name: content.seo.title, url: `https://curri-ai.com${content.seo.path}` });
+    expect(page.about.featureList).toEqual(content.seo.featureList);
+
+    const faq = data.find((entry) => entry["@type"] === "FAQPage");
+    const structured = faq.mainEntity.map((entry: { name: string; acceptedAnswer: { text: string } }) => ({
+      question: entry.name,
+      answer: entry.acceptedAnswer.text,
+    }));
+    expect(structured).toEqual(content.faqs);
+    const section = screen.getByRole("region", { name: content.faqTitle });
+    const visible = Array.from(section.querySelectorAll("details")).map((item) => ({
+      question: item.querySelector("summary")?.textContent,
+      answer: item.querySelector("p")?.textContent,
+    }));
+    expect(visible).toEqual(structured);
+  });
+});
+
+describe("job search page's hero", () => {
+  it("shows the newest jobs and the board's size", async () => {
+    const { container } = await renderPage(JobSearchPage);
+
+    expect(screen.getAllByRole("article")).toHaveLength(3);
+    expect(container).toHaveTextContent("21,509 open jobs from 1,966 companies.");
+    expect(container).not.toHaveTextContent("Requirements you meet");
+  });
+
+  it("shows a scored job's requirements when there are no jobs, so the hero is never empty", async () => {
+    mockJobs.mockResolvedValue([]);
+    const { container } = await renderPage(JobSearchPage);
+
+    expect(screen.queryAllByRole("article")).toHaveLength(0);
+    expect(container).toHaveTextContent("Requirements you meet");
+    expect(screen.getByRole("img", { name: /overall match of 78%/ })).toBeInTheDocument();
+  });
+
+  it("leaves out the board's size when it cannot be read", async () => {
+    mockStats.mockResolvedValue(null);
+    const { container } = await renderPage(JobSearchPage);
+
+    expect(screen.getAllByRole("article")).toHaveLength(3);
+    expect(container).not.toHaveTextContent("open jobs");
+  });
+});
+
+describe("application tracker page's hero", () => {
+  it("shows the applications board", async () => {
+    await renderPage(ApplicationTrackerPage);
+
+    const board = screen.getByRole("img", { name: /applications board/ });
+    expect(board).toHaveTextContent("Bloom Health Tech");
+    expect(board).toHaveTextContent("Interviewing");
   });
 });
 

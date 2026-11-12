@@ -14,6 +14,8 @@ import { metadata as features } from "../features/page";
 import { metadata as resumeBuilder } from "../features/resume-builder/page";
 import { metadata as atsOptimization } from "../features/ats-optimization/page";
 import { metadata as careerCoaching } from "../features/career-coaching/page";
+import { metadata as jobSearch } from "../features/job-search/page";
+import { metadata as applicationTracker } from "../features/application-tracker/page";
 import { metadata as templates } from "../templates/page";
 import { metadata as privacy } from "../privacy/page";
 import { metadata as terms } from "../terms/page";
@@ -34,6 +36,8 @@ const templatedPages: Record<string, Metadata> = {
   "/features/resume-builder": resumeBuilder,
   "/features/ats-optimization": atsOptimization,
   "/features/career-coaching": careerCoaching,
+  "/features/job-search": jobSearch,
+  "/features/application-tracker": applicationTracker,
   "/templates": templates,
   "/privacy": privacy,
   "/terms": terms,
@@ -124,7 +128,7 @@ describe("test-auth-backend page's metadata", () => {
 describe("pricing and feature pages' metadata", () => {
   // A page's own openGraph replaces the root layout's, so each names the site itself.
   it.each(
-    Object.entries({ pricing, features, resumeBuilder, atsOptimization, careerCoaching, templates })
+    Object.entries({ pricing, features, resumeBuilder, atsOptimization, careerCoaching, jobSearch, applicationTracker, templates })
   )("%s names the site in its share card", (_, metadata) => {
     expect(metadata.openGraph).toMatchObject({ siteName: "Curri" });
   });

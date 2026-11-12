@@ -75,7 +75,7 @@ describe("Footer: links", () => {
     expect(screen.getByText("AI resume builder and free job board.")).toBeInTheDocument();
   });
 
-  it("lists Product: Jobs, Features, Resume builder, ATS optimization, Pricing", () => {
+  it("lists Product: Jobs, Features, Resume builder, ATS optimization, Job search, Application tracker, Pricing", () => {
     render(app());
 
     expect(columnLinks("Product")).toEqual([
@@ -83,6 +83,8 @@ describe("Footer: links", () => {
       ["Features", "/features"],
       ["Resume builder", "/features/resume-builder"],
       ["ATS optimization", "/features/ats-optimization"],
+      ["Job search", "/features/job-search"],
+      ["Application tracker", "/features/application-tracker"],
       ["Pricing", "/pricing"],
     ]);
   });
