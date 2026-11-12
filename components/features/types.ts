@@ -70,12 +70,27 @@ export interface FeatureContent {
   stepsTitle: string;
   steps: [FeatureStep, FeatureStep, FeatureStep];
   example: FeatureExample;
+  /** The longer read under the example: how the feature works, in a few short sections. Left out where a page has none. */
+  details?: FeatureDetails;
   /** Words that pick related blog posts (matched at the start of words in a post's title, excerpt and slug). */
   blogKeywords: string[];
   faqTitle: string;
   /** Shown exactly as given, and the same strings go to the FAQ structured data. */
   faqs: FaqItem[];
   ctaTitle: string;
+}
+
+/** A feature page's "In detail" section: a title (h2), then sections with an h3 and their paragraphs. */
+export interface FeatureDetails {
+  title: string;
+  sections: { title: string; paragraphs: string[] }[];
+}
+
+/** One public feature page as the other pages link to it: its name, one sentence, its path. */
+export interface FeaturePageLink {
+  title: string;
+  text: string;
+  href: string;
 }
 
 /** A template on the public page (`GET /public/templates`): its images are site-relative paths the Next server rewrites. */

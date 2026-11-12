@@ -1,5 +1,5 @@
 import FeaturePage from "@/components/features/FeaturePage";
-import DiffWidget from "@/components/landing/widgets/DiffWidget";
+import TailoringVisual from "@/components/features/tour/TailoringVisual";
 import { FeatureStructuredData } from "@/components/common/FeatureStructuredData";
 import { atsOptimizationContent } from "../featureContent";
 import { featureMetadata } from "../featureMetadata";
@@ -21,7 +21,7 @@ export default async function AtsOptimizationPage() {
         url={`https://curri-ai.com${seo.path}`}
         featureList={seo.featureList}
       />
-      <FeaturePage content={atsOptimizationContent} visual={<DiffWidget />} relatedPosts={relatedPosts} />
+      <FeaturePage content={atsOptimizationContent} visual={<TailoringVisual />} relatedPosts={relatedPosts} />
     </>
   );
 }

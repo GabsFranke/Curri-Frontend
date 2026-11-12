@@ -1,5 +1,5 @@
 import FeaturePage from "@/components/features/FeaturePage";
-import DiffWidget from "@/components/landing/widgets/DiffWidget";
+import CoachingVisual from "@/components/features/tour/CoachingVisual";
 import { FeatureStructuredData } from "@/components/common/FeatureStructuredData";
 import { careerCoachingContent } from "../featureContent";
 import { featureMetadata } from "../featureMetadata";
@@ -21,7 +21,7 @@ export default async function CareerCoachingPage() {
         url={`https://curri-ai.com${seo.path}`}
         featureList={seo.featureList}
       />
-      <FeaturePage content={careerCoachingContent} visual={<DiffWidget />} relatedPosts={relatedPosts} />
+      <FeaturePage content={careerCoachingContent} visual={<CoachingVisual />} relatedPosts={relatedPosts} />
     </>
   );
 }

@@ -2,8 +2,8 @@
  * The features overview is the tour: its hero, one band per part of Curri with
  * the app's own components as the visual, the related reading, the FAQ with its
  * structured data and the closing call to action. Each feature page headlines
- * with its product visual: the home page's diff widget or its import widget.
- * The job search and application tracker pages carry the tour's visuals as their hero.
+ * with its product visual: the import widget, or one of the tour's visuals on
+ * the ATS, coaching, job search and application tracker pages.
  * The templates page's hero is tested with that page (`app/templates`).
  */
 
@@ -365,14 +365,19 @@ describe("application tracker page's hero", () => {
 describe("feature page visuals", () => {
   beforeEach(() => mockRelated.mockResolvedValue([]));
 
-  it.each([
-    ["ATS optimization", AtsOptimizationPage],
-    ["career coaching", CareerCoachingPage],
-  ])("%s shows the tailoring diff widget", async (_name, Page) => {
-    await renderPage(Page);
+  it("ATS optimization shows the tailoring visual and no diff widget", async () => {
+    await renderPage(AtsOptimizationPage);
 
-    expect(screen.getByRole("tablist", { name: "Compare versions" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Changes" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("img", { name: /The Job tab of a CV/ })).toBeInTheDocument();
+    expect(screen.queryByRole("tablist", { name: "Compare versions" })).not.toBeInTheDocument();
+  });
+
+  it("career coaching shows the coaching visual and no diff widget", async () => {
+    const { container } = await renderPage(CareerCoachingPage);
+
+    expect(container).toHaveTextContent("Northside Clinic");
+    expect(screen.queryByRole("tablist", { name: "Compare versions" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /The Job tab of a CV/ })).not.toBeInTheDocument();
   });
 
   it("the resume builder shows the PDF import widget", async () => {

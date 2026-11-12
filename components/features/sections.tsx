@@ -9,7 +9,7 @@ import { FaqList, NARROW, PublicSection, SectionHead, focusRing } from "@/compon
 import type { FaqItem } from "@/components/public";
 import { FAQStructuredData } from "@/components/common/StructuredData";
 import { blogPostPath } from "@/app/blog/blogSeo";
-import type { RelatedPost } from "./types";
+import type { FeaturePageLink, RelatedPost } from "./types";
 
 /*
  * The sections the feature pages and the features tour have in common, so the
@@ -19,6 +19,7 @@ import type { RelatedPost } from "./types";
 const ids = {
   related: "feature-related-title",
   faq: "feature-faq-title",
+  other: "feature-other-title",
 };
 
 /** A card that links somewhere: a bordered panel that lights its border on hover. */
@@ -94,6 +95,49 @@ export function RelatedReadingSection({ posts, alt }: RelatedReadingSectionProps
                 {post.excerpt}
               </Typography>
               <ArrowLabel>Read the post</ArrowLabel>
+            </Box>
+          </Box>
+        ))}
+      </Box>
+    </PublicSection>
+  );
+}
+
+export interface OtherFeaturesSectionProps {
+  /** The pages to link, in order; the caller leaves out the page it is on. */
+  pages: FeaturePageLink[];
+  /** The alternate ground. */
+  alt: boolean;
+}
+
+/** The other feature pages as link cards, three to a row. */
+export function OtherFeaturesSection({ pages, alt }: OtherFeaturesSectionProps) {
+  if (pages.length === 0) return null;
+  return (
+    <PublicSection labelledBy={ids.other} alt={alt}>
+      <SectionHead eyebrow="More from Curri" title="Other features" titleId={ids.other} />
+      <Box
+        component="ul"
+        sx={{
+          m: 0,
+          p: 0,
+          listStyle: "none",
+          display: "grid",
+          gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+          gap: 2,
+          [NARROW]: { gridTemplateColumns: "minmax(0, 1fr)" },
+        }}
+      >
+        {pages.map((page) => (
+          <Box component="li" key={page.href} sx={{ display: "flex", minWidth: 0 }}>
+            <Box component={NextLink} href={page.href} sx={(theme) => ({ ...linkCardSx(theme), flex: 1 })}>
+              <Typography variant="h6" component="h3">
+                {page.title}
+              </Typography>
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                {page.text}
+              </Typography>
+              <ArrowLabel>Read more</ArrowLabel>
             </Box>
           </Box>
         ))}

@@ -17,8 +17,10 @@ import {
   START_FREE_LABEL,
   focusRing,
 } from "@/components/public";
-import { FaqSection, RelatedReadingSection } from "./sections";
-import type { FeatureContent, FeatureExample, RelatedPost } from "./types";
+import { BreadcrumbStructuredData } from "@/components/common/BreadcrumbStructuredData";
+import { featurePages } from "@/app/features/featureContent";
+import { FaqSection, OtherFeaturesSection, RelatedReadingSection } from "./sections";
+import type { FeatureContent, FeatureDetails, FeatureExample, RelatedPost } from "./types";
 
 export interface FeaturePageProps {
   content: FeatureContent;
@@ -34,6 +36,7 @@ const ids = {
   hero: "feature-title",
   steps: "feature-steps-title",
   example: "feature-example-title",
+  details: "feature-details-title",
   cta: "feature-cta-title",
 };
 
@@ -163,10 +166,47 @@ function ExampleVisual({ example }: { example: FeatureExample }) {
   );
 }
 
+const SITE = "https://curri-ai.com";
+
+/** Home, then Features (for a page under /features), then the page: the breadcrumb of a feature page for search engines. */
+function breadcrumbItems(content: FeatureContent) {
+  const { path } = content.seo;
+  const name = featurePages.find((page) => page.href === path)?.title ?? content.seo.title;
+  return [
+    { name: "Home", url: SITE },
+    ...(path.startsWith("/features/") ? [{ name: "Features", url: `${SITE}/features` }] : []),
+    { name, url: `${SITE}${path}` },
+  ];
+}
+
+/** The longer read: each section's h3 and paragraphs in one left-aligned column of readable line length. */
+function DetailsSection({ details, alt }: { details: FeatureDetails; alt: boolean }) {
+  return (
+    <PublicSection labelledBy={ids.details} alt={alt}>
+      <SectionHead eyebrow="In detail" title={details.title} titleId={ids.details} />
+      <Box sx={{ display: "flex", flexDirection: "column", gap: 5, maxWidth: "72ch" }}>
+        {details.sections.map((section) => (
+          <Box key={section.title} sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+            <Typography variant="h3" component="h3">
+              {section.title}
+            </Typography>
+            {section.paragraphs.map((paragraph) => (
+              <Typography key={paragraph} variant="body1" component="p">
+                {paragraph}
+              </Typography>
+            ))}
+          </Box>
+        ))}
+      </Box>
+    </PublicSection>
+  );
+}
+
 /**
  * The one template of the feature pages: hero with a product visual, three
- * steps, one concrete example, related blog posts, the FAQ (with its
- * structured data) and the closing call to action.
+ * steps, one concrete example, the longer read when the page has one, related
+ * blog posts, the FAQ (with its structured data), links to the other feature
+ * pages, the closing call to action and the page's breadcrumb data.
  */
 export default function FeaturePage({ content, visual, relatedPosts, afterHero }: FeaturePageProps) {
   // Bands after the hero alternate grounds, whichever optional ones are shown.
@@ -284,9 +324,16 @@ export default function FeaturePage({ content, visual, relatedPosts, afterHero }
         <ExampleVisual example={content.example} />
       </PublicSection>
 
+      {content.details && <DetailsSection details={content.details} alt={nextAlt()} />}
+
       <RelatedReadingSection posts={relatedPosts} alt={relatedPosts.length > 0 && nextAlt()} />
 
       <FaqSection title={content.faqTitle} faqs={content.faqs} alt={nextAlt()} />
+
+      <OtherFeaturesSection
+        pages={featurePages.filter((page) => page.href !== content.seo.path)}
+        alt={nextAlt()}
+      />
 
       <CtaBand
         title={content.ctaTitle}
@@ -295,6 +342,8 @@ export default function FeaturePage({ content, visual, relatedPosts, afterHero }
         href={START_FREE_HREF}
         micro={PRICE_LINE}
       />
+
+      <BreadcrumbStructuredData items={breadcrumbItems(content)} />
     </>
   );
 }
