@@ -72,11 +72,32 @@ describe("PlanChangeDialog", () => {
     expect(screen.getByRole("dialog", { name: "Switch to Premium" })).toBeInTheDocument();
     // (30 - 10) * 20 / 30 = 13.33; credits at $1.10 per dollar = 14.67.
     expect(screen.getByRole("dialog")).toHaveTextContent(
-      "You pay about $13.33 now (the difference for the 20 days left in this period, plus tax if any), " +
-        "and about $14.67 of credits are added once the payment goes through."
+      "You pay $13.33 now (the difference for the 20 days left in this period), plus tax if any, " +
+        "and $14.67 of credits are added once the payment goes through."
     );
     expect(screen.getByRole("dialog")).toHaveTextContent("From Dec 1, 2026 you pay $30.00 a month.");
-    expect(screen.getByRole("dialog")).toHaveTextContent("estimates");
+    expect(screen.getByRole("dialog")).toHaveTextContent("final charge");
+  });
+
+  it("prorates by the exact time left, as Lemon Squeezy does", () => {
+    // 37 minutes into the period: (30 - 10) * (30 days - 37 min) / 30 days = 19.98, as Lemon Squeezy
+    // charged in a test upgrade; credits at $1.10 per dollar = 21.98, as the webhook granted.
+    render(
+      <ThemeProvider theme={createAppTheme()}>
+        <PlanChangeDialog
+          variantId="v-premium"
+          tiers={TIERS}
+          onClose={onClose}
+          onError={onError}
+          now={new Date("2026-11-01T12:37:00Z")}
+        />
+      </ThemeProvider>
+    );
+
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "You pay $19.98 now (the difference for the 30 days left in this period), plus tax if any, " +
+        "and $21.98 of credits are added once the payment goes through."
+    );
   });
 
   it("shows a downgrade as free now, with the lower price from the renewal date", () => {
@@ -87,7 +108,7 @@ describe("PlanChangeDialog", () => {
     expect(screen.getByRole("dialog", { name: "Switch to Basic" })).toBeInTheDocument();
     expect(screen.getByRole("dialog")).toHaveTextContent("Nothing is charged now and your credits stay.");
     expect(screen.getByRole("dialog")).toHaveTextContent("From Dec 1, 2026 you pay $10.00 a month.");
-    expect(screen.getByRole("dialog")).not.toHaveTextContent("estimates");
+    expect(screen.getByRole("dialog")).not.toHaveTextContent("final charge");
   });
 
   it("sends nothing before Confirm, and Cancel closes without sending", () => {

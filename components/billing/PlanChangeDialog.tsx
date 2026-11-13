@@ -63,16 +63,17 @@ export default function PlanChangeDialog({ variantId, tiers, onClose, onError, n
   const renewal = subscription?.current_period_end ? formatShortDate(subscription.current_period_end) : null;
   const isUpgrade = !!target && !!current && target.totalPrice > current.totalPrice;
 
-  // Days left over days in the period, both whole days.
+  // Lemon Squeezy prorates by the exact time left in the period, so the share is taken the same way;
+  // the whole days are only for the text.
   let payNow: number | null = null;
   let daysLeft = 0;
   if (isUpgrade && target && current && subscription) {
     const start = new Date(subscription.current_period_start).getTime();
     const end = new Date(subscription.current_period_end).getTime();
-    const periodDays = Math.round((end - start) / DAY_MS);
-    if (periodDays > 0) {
-      daysLeft = Math.min(periodDays, Math.max(0, Math.ceil((end - (now ?? new Date()).getTime()) / DAY_MS)));
-      payNow = ((target.totalPrice - current.totalPrice) * daysLeft) / periodDays;
+    const left = Math.min(end - start, Math.max(0, end - (now ?? new Date()).getTime()));
+    if (end > start) {
+      daysLeft = Math.ceil(left / DAY_MS);
+      payNow = ((target.totalPrice - current.totalPrice) * left) / (end - start);
     }
   }
   const creditsNow = payNow !== null && target ? (payNow * target.totalCreditsCents) / 100 / target.totalPrice : null;
@@ -130,11 +131,11 @@ export default function PlanChangeDialog({ variantId, tiers, onClose, onError, n
               {isUpgrade ? (
                 payNow !== null && creditsNow !== null ? (
                   <Typography variant="body2">
-                    You pay about{" "}
+                    You pay{" "}
                     <Box component="span" sx={(theme) => ({ fontFamily: theme.tokens.font.mono })}>
                       {dollars(payNow)}
                     </Box>{" "}
-                    now (the difference for the {daysLeft === 1 ? "1 day" : `${daysLeft} days`} left in this period, plus tax if any), and about{" "}
+                    now (the difference for the {daysLeft === 1 ? "1 day" : `${daysLeft} days`} left in this period), plus tax if any, and{" "}
                     <Box component="span" sx={(theme) => ({ fontFamily: theme.tokens.font.mono })}>
                       {dollars(creditsNow)}
                     </Box>{" "}
@@ -158,7 +159,7 @@ export default function PlanChangeDialog({ variantId, tiers, onClose, onError, n
               </Typography>
               {isUpgrade && (
                 <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                  These amounts are estimates. Lemon Squeezy works out the real charge.
+                  Lemon Squeezy makes the final charge and adds tax where it applies, so it can differ by a cent.
                 </Typography>
               )}
             </Box>
