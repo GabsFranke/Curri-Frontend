@@ -43,14 +43,6 @@ export const swrArrayFetcher = async (url: string): Promise<unknown[]> => {
 };
 
 /**
- * SWR fetcher for conditional requests
- * Returns null if the condition is not met, preventing the request
- */
-export const conditionalSwrFetcher = (condition: boolean) => {
-  return condition ? swrFetcher : null;
-};
-
-/**
  * SWR fetcher specifically for chat sessions endpoint
  * Ensures consistent handling of session data
  */

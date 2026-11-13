@@ -5,9 +5,7 @@
 import type { LemonSqueezyEventType, LemonSqueezyEventCallback } from '../lemon-squeezy';
 
 describe('Lemon Squeezy Client', () => {
-  let initializeLemonSqueezy: () => void;
   let openLemonSqueezyCheckout: (url: string) => void;
-  let isLemonSqueezyAvailable: () => boolean;
   let subscribeToLemonSqueezyEvent: (
     eventType: LemonSqueezyEventType,
     callback: LemonSqueezyEventCallback
@@ -24,57 +22,8 @@ describe('Lemon Squeezy Client', () => {
     
     // Re-import functions after reset
     const lemonSqueezyModule = await import('../lemon-squeezy');
-    initializeLemonSqueezy = lemonSqueezyModule.initializeLemonSqueezy;
     openLemonSqueezyCheckout = lemonSqueezyModule.openLemonSqueezyCheckout;
-    isLemonSqueezyAvailable = lemonSqueezyModule.isLemonSqueezyAvailable;
     subscribeToLemonSqueezyEvent = lemonSqueezyModule.subscribeToLemonSqueezyEvent;
-  });
-
-  describe('initializeLemonSqueezy', () => {
-    it('should call createLemonSqueezy if available', () => {
-      const createMock = jest.fn();
-      const setupMock = jest.fn();
-      (window as unknown as Record<string, unknown>).createLemonSqueezy = createMock;
-      (window as unknown as Record<string, unknown>).LemonSqueezy = {
-        Setup: setupMock,
-        Url: { Open: jest.fn() },
-      };
-
-      initializeLemonSqueezy();
-
-      expect(createMock).toHaveBeenCalled();
-    });
-
-    it('should setup event handler when LemonSqueezy is available', () => {
-      const setupMock = jest.fn();
-      (window as unknown as Record<string, unknown>).createLemonSqueezy = jest.fn();
-      (window as unknown as Record<string, unknown>).LemonSqueezy = {
-        Setup: setupMock,
-        Url: { Open: jest.fn() },
-      };
-
-      initializeLemonSqueezy();
-
-      expect(setupMock).toHaveBeenCalledWith({
-        eventHandler: expect.any(Function),
-      });
-    });
-
-    it('should not initialize twice', () => {
-      const setupMock = jest.fn();
-      const createMock = jest.fn();
-      (window as unknown as Record<string, unknown>).createLemonSqueezy = createMock;
-      (window as unknown as Record<string, unknown>).LemonSqueezy = {
-        Setup: setupMock,
-        Url: { Open: jest.fn() },
-      };
-
-      initializeLemonSqueezy();
-      initializeLemonSqueezy();
-
-      expect(createMock).toHaveBeenCalledTimes(1);
-      expect(setupMock).toHaveBeenCalledTimes(1);
-    });
   });
 
   describe('openLemonSqueezyCheckout', () => {
@@ -119,21 +68,6 @@ describe('Lemon Squeezy Client', () => {
     });
   });
 
-  describe('isLemonSqueezyAvailable', () => {
-    it('should return true when LemonSqueezy is loaded', () => {
-      (window as unknown as Record<string, unknown>).LemonSqueezy = {
-        Setup: jest.fn(),
-        Url: { Open: jest.fn() },
-      };
-
-      expect(isLemonSqueezyAvailable()).toBe(true);
-    });
-
-    it('should return false when LemonSqueezy is not loaded', () => {
-      expect(isLemonSqueezyAvailable()).toBe(false);
-    });
-  });
-
   describe('subscribeToLemonSqueezyEvent', () => {
     let setupMock: jest.Mock;
     let eventHandler: (data: { event: string; data?: unknown }) => void;
@@ -148,7 +82,8 @@ describe('Lemon Squeezy Client', () => {
         Url: { Open: jest.fn() },
       };
 
-      initializeLemonSqueezy();
+      // Opening a checkout sets up the event handler
+      openLemonSqueezyCheckout('https://example.lemonsqueezy.com/checkout/test');
     });
 
     it('should call callback when event is dispatched', () => {

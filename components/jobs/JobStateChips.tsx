@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import { Chip } from "@mui/material";
 import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
 import BookmarkIcon from "@mui/icons-material/Bookmark";

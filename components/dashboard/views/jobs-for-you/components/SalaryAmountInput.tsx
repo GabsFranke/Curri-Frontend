@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Autocomplete, Box, InputAdornment, TextField, Typography } from "@mui/material";
 import { jobsPaperSx } from "@/components/jobs/JobsDialog";
 import { formatSalaryAmount, getJobsErrorMessage } from "@/lib/jobs/jobUtils";

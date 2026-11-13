@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import { Chip } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import type { MatchTier } from "@/types/jobs.types";

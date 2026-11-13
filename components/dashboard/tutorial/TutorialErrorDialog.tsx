@@ -101,33 +101,3 @@ export const TutorialErrorDialog: React.FC<TutorialErrorDialogProps> = ({
 };
 
 export default TutorialErrorDialog;
-
-/**
- * Hook to manage tutorial error dialog state
- */
-export function useTutorialErrorDialog() {
-  const [error, setError] = React.useState<TutorialError | null>(null);
-  const [isOpen, setIsOpen] = React.useState(false);
-
-  const showError = React.useCallback((err: TutorialError) => {
-    setError(err);
-    setIsOpen(true);
-  }, []);
-
-  const hideError = React.useCallback(() => {
-    setIsOpen(false);
-  }, []);
-
-  const clearError = React.useCallback(() => {
-    setError(null);
-    setIsOpen(false);
-  }, []);
-
-  return {
-    error,
-    isOpen,
-    showError,
-    hideError,
-    clearError,
-  };
-}

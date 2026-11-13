@@ -270,40 +270,6 @@ export const createInlineEditSlice: SliceCreator<InlineEditSlice> = (
   set,
   get
 ) => ({
-  // Toolbar management
-  showToolbar: (
-    docId: DocumentId,
-    elementId: string,
-    position: { x: number; y: number },
-    isDeletable?: boolean,
-    deletableElementId?: string
-  ) => {
-    set((state) => {
-      const docState = state.documents.get(docId);
-      if (docState && docState.inlineEdit) {
-        docState.inlineEdit.toolbarVisible = true;
-        docState.inlineEdit.toolbarPosition = position;
-        docState.inlineEdit.targetElementId = elementId;
-        docState.inlineEdit.isDeletable = isDeletable;
-        docState.inlineEdit.deletableElementId = deletableElementId;
-      }
-    });
-  },
-
-  hideToolbar: (docId: DocumentId) => {
-    set((state) => {
-      const docState = state.documents.get(docId);
-      if (docState && docState.inlineEdit) {
-        docState.inlineEdit.toolbarVisible = false;
-        docState.inlineEdit.toolbarPosition = null;
-        docState.inlineEdit.targetElementId = null;
-        docState.inlineEdit.isDeletable = false;
-        docState.inlineEdit.deletableElementId = null;
-        // Don't clear edit mode state when hiding toolbar
-      }
-    });
-  },
-
   // Edit operations
   startEdit: (
     docId: DocumentId,
@@ -519,9 +485,8 @@ export const createInlineEditSlice: SliceCreator<InlineEditSlice> = (
         // If we're currently editing this element or a child of this element, cancel the edit
         const currentEditElement =
           currentDocState.inlineEdit.currentEditElement;
-        const targetElement = currentDocState.inlineEdit.targetElementId;
 
-        // Check if the current edit element or target element is the same as or a child of the element being deleted
+        // Check if the current edit element is the same as or a child of the element being deleted
         if (
           currentEditElement &&
           (currentEditElement === elementId ||
@@ -530,17 +495,6 @@ export const createInlineEditSlice: SliceCreator<InlineEditSlice> = (
           currentDocState.inlineEdit.isEditingMode = false;
           currentDocState.inlineEdit.currentEditElement = null;
           currentDocState.inlineEdit.originalContent = null;
-        }
-
-        // Hide toolbar if it's targeting the element being deleted or a child of it
-        if (
-          targetElement &&
-          (targetElement === elementId ||
-            targetElement.startsWith(elementId + "."))
-        ) {
-          currentDocState.inlineEdit.toolbarVisible = false;
-          currentDocState.inlineEdit.toolbarPosition = null;
-          currentDocState.inlineEdit.targetElementId = null;
         }
       }
     });

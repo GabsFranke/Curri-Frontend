@@ -2,14 +2,12 @@ import { headers } from "next/headers";
 import {
   BOARD_FEED_TIMEOUT_MS,
   JOB_DETAIL_TIMEOUT_MS,
-  PublicJobsRequestError,
   fetchBoardFeed,
   fetchBoardStats,
   fetchJobSitemapCount,
   fetchJobSitemapUrls,
   fetchNewestBoardJobs,
   fetchPublicJob,
-  fetchPublicJobs,
   JOB_SITEMAP_REVALIDATE_S,
   MAX_JOB_SITEMAPS,
 } from "../publicJobsServer";
@@ -65,31 +63,11 @@ const lastCall = () => {
   return { url: url as string, init: init as RequestInit & { headers: Record<string, string> } };
 };
 
-describe("fetchPublicJobs", () => {
-  it("builds the URL, disables caching and sends the SSR identity headers", async () => {
-    const body = { jobs: [job], total: 1, page: 2, limit: 20, hasMore: false, degraded: false, providers: ["jsearch"] };
-    mockFetch.mockResolvedValue(jsonResponse(200, body));
-
-    await expect(
-      fetchPublicJobs({ q: "  react dev ", page: 2, limit: 20, remote: false, source: "jsearch" })
-    ).resolves.toEqual(body);
-
-    const { url, init } = lastCall();
-    expect(url).toBe(
-      "http://api.test/api/v1/jobs/search?q=react+dev&page=2&limit=20&remote=false&source=jsearch"
-    );
-    expect(init.cache).toBe("no-store");
-    expect(init.headers).toEqual({
-      Accept: "application/json",
-      "x-curri-client-ip": "203.0.113.9",
-      "x-curri-ssr-key": "ssr-secret",
-    });
-  });
-
+describe("request headers and errors", () => {
   it("never forwards x-forwarded-for itself", async () => {
     mockFetch.mockResolvedValue(jsonResponse(200, {}));
 
-    await fetchPublicJobs({ q: "x" });
+    await fetchPublicJob("jsearch", "abc");
     expect(lastCall().init.headers).not.toHaveProperty("x-forwarded-for");
   });
 
@@ -97,7 +75,7 @@ describe("fetchPublicJobs", () => {
     mockHeaders.mockResolvedValue(requestHeaders({ "x-forwarded-for": "198.51.100.7" }));
     mockFetch.mockResolvedValue(jsonResponse(200, {}));
 
-    await fetchPublicJobs({ q: "x" });
+    await fetchPublicJob("jsearch", "abc");
     expect(lastCall().init.headers["x-curri-client-ip"]).toBe("198.51.100.7");
   });
 
@@ -106,34 +84,8 @@ describe("fetchPublicJobs", () => {
     mockHeaders.mockResolvedValue(requestHeaders({}));
     mockFetch.mockResolvedValue(jsonResponse(200, {}));
 
-    await fetchPublicJobs();
-    expect(lastCall().url).toBe("http://api.test/api/v1/jobs/search");
+    await fetchPublicJob("jsearch", "abc");
     expect(lastCall().init.headers).toEqual({ Accept: "application/json" });
-  });
-
-  it("clamps params to the backend limits and drops an invalid source", async () => {
-    mockFetch.mockResolvedValue(jsonResponse(200, {}));
-
-    await fetchPublicJobs({ q: "a".repeat(250), page: 999, limit: 0.5, source: "Bad Source" });
-    const url = new URL(lastCall().url);
-    expect(url.searchParams.get("q")).toHaveLength(200);
-    expect(url.searchParams.get("page")).toBe("50");
-    expect(url.searchParams.get("limit")).toBe("1");
-    expect(url.searchParams.has("source")).toBe(false);
-    expect(url.searchParams.has("remote")).toBe(false);
-  });
-
-  it("throws PublicJobsRequestError with status and code on non-OK", async () => {
-    mockFetch.mockResolvedValue(
-      jsonResponse(400, {
-        statusCode: 400,
-        message: { statusCode: 400, error: "Bad Request", code: "UNKNOWN_SOURCE", message: "Unknown source" },
-      })
-    );
-
-    const error = await fetchPublicJobs({ q: "x", source: "nope" }).catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(PublicJobsRequestError);
-    expect(error).toMatchObject({ status: 400, code: "UNKNOWN_SOURCE" });
   });
 
   it("throws on 429 with a non-JSON body", async () => {
@@ -143,13 +95,13 @@ describe("fetchPublicJobs", () => {
       json: jest.fn().mockRejectedValue(new SyntaxError("Unexpected token")),
     });
 
-    await expect(fetchPublicJobs({ q: "x" })).rejects.toMatchObject({ status: 429, code: null });
+    await expect(fetchPublicJob("jsearch", "abc")).rejects.toMatchObject({ status: 429, code: null });
   });
 
   it("throws when NEXT_PUBLIC_API_URL is missing", async () => {
     delete process.env.NEXT_PUBLIC_API_URL;
 
-    await expect(fetchPublicJobs({ q: "x" })).rejects.toThrow("NEXT_PUBLIC_API_URL is not set");
+    await expect(fetchPublicJob("jsearch", "abc")).rejects.toThrow("NEXT_PUBLIC_API_URL is not set");
     expect(mockFetch).not.toHaveBeenCalled();
   });
 });

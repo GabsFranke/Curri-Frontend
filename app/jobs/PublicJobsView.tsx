@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SWRConfig, unstable_serialize } from "swr";
 import { useUser } from "@auth0/nextjs-auth0";
 import { Alert, Box, CircularProgress, Tab, Tabs, Typography } from "@mui/material";

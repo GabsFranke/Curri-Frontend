@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import { Chip, Tooltip } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";

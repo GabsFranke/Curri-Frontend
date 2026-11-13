@@ -151,9 +151,6 @@ export const PLAN_TOOL = "write_todo";
 
 const PLAN_TOOLS = [PLAN_TOOL, "read_todo"];
 
-/** `metadata.type` of the note the chat adds when the user stops a run. */
-export const STOPPED_NOTE_TYPE = "stopped_note";
-
 export const STOPPED_NOTE_TEXT = "Stopped. Nothing after the last finished step was kept.";
 
 /** `metadata.type` of the system rows shown as a line between turns. */

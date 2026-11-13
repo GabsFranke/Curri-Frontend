@@ -157,35 +157,6 @@ describe("History and Inline Edit Integration Tests", () => {
       );
       expect(docState?.history.past.length).toBe(0); // No history should be created
     });
-
-    it("should handle toolbar visibility during editing workflow", () => {
-      const { showToolbar, hideToolbar, startEdit, saveEdit } =
-        store.getState();
-
-      // Show toolbar
-      showToolbar(docId, "summary", { x: 100, y: 100 });
-      let docState = getCvDocumentState(store, docId);
-      expect(docState?.inlineEdit.toolbarVisible).toBe(true);
-      expect(docState?.inlineEdit.targetElementId).toBe("summary");
-
-      // Start editing (toolbar should remain visible)
-      startEdit(docId, "summary", "Original summary");
-      docState = getCvDocumentState(store, docId);
-      expect(docState?.inlineEdit.toolbarVisible).toBe(true);
-      expect(docState?.inlineEdit.isEditingMode).toBe(true);
-
-      // Save edit (toolbar state should be preserved)
-      saveEdit(docId, "summary", "Updated summary");
-      docState = getCvDocumentState(store, docId);
-      expect(docState?.inlineEdit.toolbarVisible).toBe(true);
-      expect(docState?.inlineEdit.isEditingMode).toBe(false);
-
-      // Hide toolbar
-      hideToolbar(docId);
-      docState = getCvDocumentState(store, docId);
-      expect(docState?.inlineEdit.toolbarVisible).toBe(false);
-      expect(docState?.inlineEdit.targetElementId).toBe(null);
-    });
   });
 
   describe("Complex Editing Scenarios", () => {
@@ -376,38 +347,17 @@ describe("History and Inline Edit Integration Tests", () => {
       expect(docState?.inlineEdit.currentEditElement).toBe(null);
       expect(docState?.current.preview_content?.summary).toBeUndefined();
     });
-
-    it("should hide toolbar when deleting the targeted element", () => {
-      const { showToolbar, deleteElement } = store.getState();
-
-      // Show toolbar for summary
-      showToolbar(docId, "summary", { x: 100, y: 100 });
-
-      let docState = getCvDocumentState(store, docId);
-      expect(docState?.inlineEdit.toolbarVisible).toBe(true);
-      expect(docState?.inlineEdit.targetElementId).toBe("summary");
-
-      // Delete the summary element
-      deleteElement(docId, "summary");
-
-      // Verify toolbar was hidden
-      docState = getCvDocumentState(store, docId);
-      expect(docState?.inlineEdit.toolbarVisible).toBe(false);
-      expect(docState?.inlineEdit.targetElementId).toBe(null);
-    });
   });
 
   describe("Document Cleanup Integration", () => {
     it("should properly clean up all inline edit state when document is removed", () => {
-      const { startEdit, showToolbar, cleanupDocument } = store.getState();
+      const { startEdit, cleanupDocument } = store.getState();
 
-      // Set up various inline edit states
-      showToolbar(docId, "summary", { x: 100, y: 100 });
+      // Set up an inline edit state
       startEdit(docId, "summary", "Original summary");
 
-      // Verify states are set
+      // Verify the state is set
       let docState = getCvDocumentState(store, docId);
-      expect(docState?.inlineEdit.toolbarVisible).toBe(true);
       expect(docState?.inlineEdit.isEditingMode).toBe(true);
 
       // Cleanup document

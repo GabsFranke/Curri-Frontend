@@ -34,8 +34,6 @@ export interface CvSuggestionState {
   suggest: (cvId: string, change: CvFieldChange) => void;
   /** Curri is writing this CV in this session's run (FOCUS_CV, or a tailor that starts on a new CV). */
   markWriting: (cvId: string, sessionId: string) => void;
-  /** Curri is no longer writing this CV. */
-  endWriting: (cvId: string) => void;
   /** The session's run ended: Curri is no longer writing, or writing to, its CVs. */
   endRun: (sessionId: string) => void;
   /** Parks the suggestions whose path no longer holds their `after` text in `content`, and brings back those it holds again. */
@@ -149,9 +147,6 @@ export const useCvSuggestionStore = create<CvSuggestionState>((set) => ({
             wrote: without(state.wrote, cvId),
           }
     ),
-
-  endWriting: (cvId) =>
-    set((state) => (state.writing[cvId] ? { writing: without(state.writing, cvId) } : state)),
 
   endRun: (sessionId) =>
     set((state) => {

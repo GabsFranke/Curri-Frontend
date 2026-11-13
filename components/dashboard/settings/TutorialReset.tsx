@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Typography, Alert } from "@mui/material";
 import { RestartAlt as RestartIcon } from "@mui/icons-material";
 import { useTutorialStore } from "@/store/tutorial/tutorialStore";

@@ -46,12 +46,6 @@ export const useApiClient = () => {
   const methods = useMemo(
     () => ({
       // CVs
-      fetchCvs: (params?: Record<string, unknown>) =>
-        callApiWrapper(apiClient.fetchCvs, params),
-      fetchCvById: (cvId: string) =>
-        callApiWrapper(apiClient.fetchCvById, cvId),
-      fetchCvWithTemplate: (cvId: string) =>
-        callApiWrapper(apiClient.fetchCvWithTemplate, cvId),
       finalizeCvPdf: (cvId: string) =>
         callApiWrapper(apiClient.finalizeCvPdf, cvId),
       getCvDownloadUrl: (cvId: string) =>
@@ -96,9 +90,6 @@ export const useApiClient = () => {
         callApiWrapper(apiClient.updateCvStatus, cvId, status),
 
       // Templates
-      fetchTemplates: () => callApiWrapper(apiClient.fetchTemplates),
-      fetchTemplateById: (templateId: string) =>
-        callApiWrapper(apiClient.fetchTemplateById, templateId),
       updateTemplate: (templateId: string, data: Record<string, unknown>, options?: { keepalive?: boolean }) =>
         callApiWrapper(apiClient.updateTemplate, templateId, data, options),
       deleteTemplate: (templateId: string) =>
@@ -142,15 +133,6 @@ export const useApiClient = () => {
         callApiWrapper(apiClient.getActiveTaskForSession, sessionId),
       getTaskStatus: (taskId: string) =>
         callApiWrapper(apiClient.getTaskStatus, taskId),
-
-      // Summarization
-      summarizeSession: (sessionId: string, activeModelId?: string) =>
-        callApiWrapper(apiClient.summarizeSessionApi, sessionId, activeModelId),
-      getLatestSessionId: (sessionId: string) =>
-        callApiWrapper(apiClient.getLatestSessionIdApi, sessionId),
-
-      seedSession: (targetPercentage: number) =>
-        callApiWrapper(apiClient.seedSessionApi, targetPercentage),
 
       // Model Configuration (public endpoint, no auth required)
       getAvailableModels: () => apiClient.getAvailableModels(),

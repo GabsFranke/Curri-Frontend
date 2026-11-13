@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import { Chip, Tooltip } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import EventBusyOutlinedIcon from "@mui/icons-material/EventBusyOutlined";

@@ -5,7 +5,7 @@
 
 import {
   validateFile,
-  uploadProfileFile,
+  handleFileUpload,
   MAX_FILE_SIZE,
 } from '../fileUploadHandler';
 
@@ -62,13 +62,13 @@ describe('File Upload Error Handling', () => {
     });
   });
 
-  describe('uploadProfileFile', () => {
+  describe('handleFileUpload', () => {
     it('should create chat session with valid file successfully', async () => {
       const file = new File(['content'], 'resume.pdf', {
         type: 'application/pdf',
       });
 
-      const result = await uploadProfileFile(
+      const result = await handleFileUpload(
         file,
         mockCreateSession,
         mockModelGroup,
@@ -97,7 +97,7 @@ describe('File Upload Error Handling', () => {
         throw new Error('Session creation failed');
       });
 
-      const result = await uploadProfileFile(
+      const result = await handleFileUpload(
         file,
         mockCreateSession,
         mockModelGroup,
@@ -117,7 +117,7 @@ describe('File Upload Error Handling', () => {
         type: 'image/jpeg',
       });
 
-      const result = await uploadProfileFile(
+      const result = await handleFileUpload(
         file,
         mockCreateSession,
         mockModelGroup,
@@ -136,7 +136,7 @@ describe('File Upload Error Handling', () => {
         type: 'application/pdf',
       });
 
-      const result = await uploadProfileFile(
+      const result = await handleFileUpload(
         file,
         mockCreateSession,
         mockModelGroup,
@@ -155,7 +155,7 @@ describe('File Upload Error Handling', () => {
         type: 'application/pdf',
       });
 
-      const result = await uploadProfileFile(
+      const result = await handleFileUpload(
         file,
         mockCreateSession,
         mockModelGroup,

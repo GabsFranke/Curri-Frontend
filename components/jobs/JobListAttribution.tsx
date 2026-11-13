@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import { Box, Link, Typography } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import { EXCHANGE_RATES_CREDIT, isConvertedSalary } from "@/lib/jobs/jobUtils";

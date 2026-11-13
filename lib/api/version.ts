@@ -8,7 +8,6 @@
 import { axiosInstance } from './client';
 import {
   ProfileItem,
-  ConflictGroup,
   VersionHistory,
   CreatorType,
   ProfileDataResponse,
@@ -51,16 +50,6 @@ export const getSectionData = async <T = unknown>(
 };
 
 /**
- * Get version history for an item
- */
-export const getVersionHistory = async <T = unknown>(
-  canonicalId: string
-): Promise<VersionHistory<T>> => {
-  const response = await axiosInstance.get(`/api/v1/profile/versions/${canonicalId}`);
-  return response.data;
-};
-
-/**
  * Get version history for multiple items (bulk)
  */
 export const getBulkVersionHistory = async <T = unknown>(
@@ -69,18 +58,6 @@ export const getBulkVersionHistory = async <T = unknown>(
   const response = await axiosInstance.post(`/api/v1/profile/versions/bulk`, {
     canonicalIds,
   });
-  return response.data;
-};
-
-/**
- * Get conflicts for a section or all sections
- */
-export const getConflicts = async <T = unknown>(
-  sectionType?: string
-): Promise<ConflictGroup<T>[]> => {
-  const backendSectionType = sectionType ? toBackendSectionType(sectionType) : undefined;
-  const params = backendSectionType ? `?sectionType=${backendSectionType}` : '';
-  const response = await axiosInstance.get(`/api/v1/profile/conflicts${params}`);
   return response.data;
 };
 
@@ -248,25 +225,4 @@ export const bulkDeleteDrafts = async (
     errors.push(...response.data.errors);
   }
   return { successCount, errors };
-};
-
-/**
- * Bulk accept all drafts in a section
- */
-export const acceptAllDrafts = async (
-  sectionType: string,
-  draftVersionIds: string[]
-): Promise<ProfileItem[]> => {
-  const { results } = await bulkPromoteDrafts(draftVersionIds);
-  return results;
-};
-
-/**
- * Bulk reject all drafts in a section
- */
-export const rejectAllDrafts = async (
-  sectionType: string,
-  draftVersionIds: string[]
-): Promise<void> => {
-  await bulkDeleteDrafts(draftVersionIds);
 };

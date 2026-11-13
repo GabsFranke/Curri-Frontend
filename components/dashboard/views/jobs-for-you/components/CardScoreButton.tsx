@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import NextLink from "next/link";
 import { Box, Button, CircularProgress, Tooltip, Typography } from "@mui/material";
 import InsightsIcon from "@mui/icons-material/Insights";

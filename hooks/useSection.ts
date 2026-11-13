@@ -148,31 +148,6 @@ export async function revalidateSection(sectionType: string, includeDrafts = tru
 }
 
 /**
- * Optimistically update section data without waiting for server
- * 
- * @param sectionType - Section type to update
- * @param updater - Function to update the data
- * @param includeDrafts - Whether to include drafts
- * 
- * @example
- * ```tsx
- * // Optimistically add new item
- * updateSectionOptimistic('experience', (current) => ({
- *   active: [...(current?.active || []), newItem],
- *   drafts: current?.drafts || [],
- * }));
- * ```
- */
-export function updateSectionOptimistic<T = unknown>(
-  sectionType: string,
-  updater: (current: ProfileDataResponse<T> | undefined) => ProfileDataResponse<T>,
-  includeDrafts = true
-) {
-  const cacheKey = getSectionCacheKey(sectionType, includeDrafts);
-  return mutate(cacheKey, updater, { revalidate: false });
-}
-
-/**
  * Clear section cache (force refetch on next access)
  * 
  * @param sectionType - Section type to clear (if undefined, clears all sections)

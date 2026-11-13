@@ -28,7 +28,6 @@ interface ChatSessionActions {
   openSession: (sessionId: string) => void;
   closeSession: (sessionId: string) => void;
   closeAllSessions: () => void;
-  isSessionActive: (sessionId: string) => boolean;
   createSessionWithInitialAction: (
     payload: Omit<InvokeAgentPayload, "session_id">,
     file?: File,
@@ -101,10 +100,6 @@ export const useChatSessionStore = create<
           activeSessionIds: [],
           focusedSessionId: null,
         });
-      },
-
-      isSessionActive: (sessionId: string) => {
-        return get().activeSessionIds.includes(sessionId);
       },
 
       createSessionWithInitialAction: (payload, file, files) => {

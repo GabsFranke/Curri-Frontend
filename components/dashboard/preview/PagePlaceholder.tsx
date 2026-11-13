@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import Box from "@mui/material/Box";
 import TemplateSheet from "@/components/dashboard/templates/gallery/TemplateSheet";
 import { FRAME_SCROLLBAR_PX } from "./StyleGenerator";

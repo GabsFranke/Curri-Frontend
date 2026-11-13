@@ -25,11 +25,9 @@ import {
   getMatchRun,
   deletePostingDescription,
   getPosting,
-  getPublicJob,
   getSalaryOptions,
   getScoreSettings,
   getSearchDraft,
-  getSearchRun,
   getSearchStatus,
   hidePosting,
   importBoardJobs,
@@ -42,7 +40,6 @@ import {
   putSearchDraft,
   savePosting,
   scorePosting,
-  searchPublicJobs,
   startMatchRun,
   startSearchRun,
   suggestDraftQueries,
@@ -75,10 +72,6 @@ const mockPublicGet = publicAxiosInstance.get as jest.Mock;
 const BASE = "/api/v1/dashboard/jobs";
 const POSTING_ID = "3f2a9c4e-8b1d-4e6f-9a0b-1c2d3e4f5a6b";
 const RUN_ID = "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a";
-
-// JSearch ids are base64-like and may contain "/" and "=".
-const RAW_ID = "abc/def==";
-const ENCODED_ID = "abc%2Fdef%3D%3D";
 
 const draft: SearchDraft = {
   queries: ["react developer"],
@@ -424,15 +417,11 @@ describe("Jobs API client", () => {
       expect(mockPost.mock.calls[0][1]).toStrictEqual({ refresh: true });
     });
 
-    it("reads the latest run and a run by id", async () => {
+    it("reads the latest run", async () => {
       mockGet.mockResolvedValue({ data: { run: null } });
 
       await expect(getLatestSearchRun()).resolves.toEqual({ run: null });
       expect(mockGet).toHaveBeenCalledWith(`${BASE}/search-runs/latest`);
-
-      mockGet.mockResolvedValue({ data: { id: RUN_ID } });
-      await expect(getSearchRun(RUN_ID)).resolves.toEqual({ id: RUN_ID });
-      expect(mockGet).toHaveBeenLastCalledWith(`${BASE}/search-runs/${RUN_ID}`);
     });
   });
 
@@ -587,16 +576,6 @@ describe("Jobs API client", () => {
   });
 
   describe("public endpoints", () => {
-    it("searchPublicJobs uses the unauthenticated client with params", async () => {
-      const result = { jobs: [], total: 0, page: 1, limit: 20, hasMore: false, degraded: false, providers: ["fixture"] };
-      mockPublicGet.mockResolvedValue({ data: result });
-
-      const params = { q: "react", page: 2, remote: false, source: "fixture" };
-      await expect(searchPublicJobs(params)).resolves.toEqual(result);
-      expect(mockPublicGet).toHaveBeenCalledWith("/api/v1/jobs/search", { params });
-      expect(mockGet).not.toHaveBeenCalled();
-    });
-
     it("getBoardFeed asks the board's feed without a key it refuses, lists as repeated keys", async () => {
       const page = { items: [], total: 0, page: 1, limit: 20, hasMore: false };
       mockPublicGet.mockResolvedValue({ data: page });
@@ -637,14 +616,6 @@ describe("Jobs API client", () => {
       await expect(getBoardPosting(POSTING_ID)).resolves.toEqual(item);
       expect(mockPublicGet).toHaveBeenLastCalledWith(`/api/v1/job-board/postings/${POSTING_ID}`);
       expect(mockGet).not.toHaveBeenCalled();
-    });
-
-    it("getPublicJob encodes the path and unwraps the job", async () => {
-      const job = { id: RAW_ID, source: "jsearch", title: "Dev" };
-      mockPublicGet.mockResolvedValue({ data: { job } });
-
-      await expect(getPublicJob("jsearch", RAW_ID)).resolves.toEqual(job);
-      expect(mockPublicGet).toHaveBeenCalledWith(`/api/v1/jobs/jsearch/${ENCODED_ID}`);
     });
   });
 });

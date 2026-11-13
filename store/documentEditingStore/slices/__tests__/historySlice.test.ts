@@ -391,24 +391,6 @@ describe("History Slice with Inline Edit Integration", () => {
       expect(docState).toBeUndefined();
     });
 
-    it("should hide toolbar when cleaning up document", () => {
-      const { showToolbar, cleanupDocument } = store.getState();
-
-      // Show toolbar
-      showToolbar(docId, "summary", { x: 100, y: 100 });
-
-      // Verify toolbar is visible
-      let docState = getCvDocumentState(store, docId);
-      expect(docState?.inlineEdit.toolbarVisible).toBe(true);
-
-      // Cleanup document
-      cleanupDocument(docId);
-
-      // Verify document is removed
-      docState = getCvDocumentState(store, docId);
-      expect(docState).toBeUndefined();
-    });
-
     it("should handle cleanup of non-existent document gracefully", () => {
       const { cleanupDocument } = store.getState();
 

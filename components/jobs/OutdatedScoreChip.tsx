@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import { Chip, Tooltip } from "@mui/material";
 import UpdateOutlinedIcon from "@mui/icons-material/UpdateOutlined";
 import { OUTDATED_REASON_TEXT } from "@/lib/jobs/jobUtils";

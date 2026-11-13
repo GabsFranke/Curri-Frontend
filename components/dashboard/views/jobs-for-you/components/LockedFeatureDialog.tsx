@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef } from "react";
+import { useRef } from "react";
 import { Button, Typography } from "@mui/material";
 import { openJobsText } from "@/components/jobs/BoardStatsLine";
 import JobsDialog from "@/components/jobs/JobsDialog";

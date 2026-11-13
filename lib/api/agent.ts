@@ -21,16 +21,6 @@ export interface UiAction {
   payload?: Record<string, unknown>;
 }
 
-export interface AgentResponse {
-  sessionId: string;
-  agentMessages: ApiChatMessage[];
-  status: string;
-  suggestionData?: unknown;
-  profileImportData?: unknown;
-  activeAgent?: "Orchestrator" | "CVWriterAgent";
-  uiAction?: UiAction;
-}
-
 export interface ActiveContext {
   cvId?: string | null;
   cvName?: string | null;
@@ -162,42 +152,6 @@ export const createStreamTicket = async (taskId: string): Promise<string> => {
   return response.data.ticket;
 };
 
-export const getUserChatSessions = async (): Promise<ApiSessionSummary[]> => {
-  const response = await axiosInstance.get<ApiSessionSummary[]>(
-    "/api/v1/chat/sessions"
-  );
-  return response.data;
-};
-
-export const getChatMessagesForSession = async (
-  sessionId: string
-): Promise<ApiChatMessage[]> => {
-  const response = await axiosInstance.get<ApiChatMessage[]>(
-    `/api/v1/chat/sessions/${sessionId}`
-  );
-  return response.data;
-};
-
-export const summarizeSessionApi = async (
-  sessionId: string,
-  activeModelId?: string
-): Promise<{ newSessionId: string }> => {
-  const response = await axiosInstance.post<{ newSessionId: string }>(
-    "/api/v1/agent/tasks/summarize",
-    { session_id: sessionId, active_model_id: activeModelId }
-  );
-  return response.data;
-};
-
-export const getLatestSessionIdApi = async (
-  sessionId: string
-): Promise<{ sessionId: string }> => {
-  const response = await axiosInstance.get<{ sessionId: string }>(
-    `/api/v1/chat/sessions/${sessionId}/latest`
-  );
-  return response.data;
-};
-
 export interface TodoItem {
   id: string;
   content: string;
@@ -224,15 +178,6 @@ export const getAttachmentUrl = async (storageKey: string): Promise<string> => {
     { params: { key: storageKey } }
   );
   return response.data.url;
-};
-
-export const seedSessionApi = async (
-  targetPercentage: number
-): Promise<{ sessionId: string }> => {
-  const response = await axiosInstance.post("/api/v1/testing/seed-session", {
-    targetPercentage,
-  });
-  return response.data;
 };
 
 // Task reconnection APIs

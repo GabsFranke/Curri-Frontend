@@ -13,16 +13,16 @@ React's `useSyncExternalStore` (which Zustand uses internally) requires that sel
 ### ❌ Inline Object Selectors
 ```tsx
 // BAD: Creates new object on every render
-const { zoom, showToolbar } = useTemplatePreviewStore(state => ({
+const { zoom, zoomFit } = useTemplatePreviewStore(state => ({
   zoom: state.zoom,
-  showToolbar: state.showToolbar
+  zoomFit: state.zoomFit
 }));
 
 // BAD: useCallback with empty deps doesn't help
-const { zoom, showToolbar } = useTemplatePreviewStore(
+const { zoom, zoomFit } = useTemplatePreviewStore(
   useCallback(state => ({
     zoom: state.zoom,
-    showToolbar: state.showToolbar
+    zoomFit: state.zoomFit
   }), []) // Empty deps still creates new object each time
 );
 ```
@@ -39,19 +39,16 @@ const items = useStore(state => [state.item1, state.item2, state.item3]);
 ```tsx
 // GOOD: Each selector returns a primitive value
 const zoom = useTemplatePreviewStore(state => state.zoom);
-const showToolbar = useTemplatePreviewStore(state => state.showToolbar);
+const zoomFit = useTemplatePreviewStore(state => state.zoomFit);
 ```
 
 ### ✅ Use Pre-built Optimized Selectors
 ```tsx
 // GOOD: Use selectors from the selectors.ts file
-import { selectZoom, selectShowToolbar, selectUIState } from '@/store/templatePreview/selectors';
+import { selectZoom, selectZoomFit } from '@/store/templatePreview/selectors';
 
 const zoom = useTemplatePreviewStore(selectZoom);
-const showToolbar = useTemplatePreviewStore(selectShowToolbar);
-
-// For multiple values, use the combined selector
-const uiState = useTemplatePreviewStore(selectUIState);
+const zoomFit = useTemplatePreviewStore(selectZoomFit);
 ```
 
 ### ✅ Memoize Complex Selectors
@@ -87,18 +84,7 @@ store/
 ```tsx
 // selectors.ts
 export const selectZoom = (state: Store) => state.zoom;
-export const selectShowToolbar = (state: Store) => state.showToolbar;
-
-export const selectUIState = (state: Store) => ({
-  zoom: state.zoom,
-  showToolbar: state.showToolbar,
-});
-
-export const selectZoomActions = (state: Store) => ({
-  setZoom: state.setZoom,
-  zoomIn: state.zoomIn,
-  zoomOut: state.zoomOut,
-});
+export const selectZoomFit = (state: Store) => state.zoomFit;
 ```
 
 ## Debugging Infinite Loops
@@ -120,10 +106,10 @@ export const selectZoomActions = (state: Store) => ({
 ```tsx
 // BEFORE (causes infinite loop)
 const TemplatePreview = () => {
-  const { zoom, showToolbar } = useTemplatePreviewStore(
+  const { zoom, zoomFit } = useTemplatePreviewStore(
     useCallback(state => ({
       zoom: state.zoom,
-      showToolbar: state.showToolbar,
+      zoomFit: state.zoomFit,
     }), [])
   );
   // ...
@@ -132,7 +118,7 @@ const TemplatePreview = () => {
 // AFTER (stable selectors)
 const TemplatePreview = () => {
   const zoom = useTemplatePreviewStore(selectZoom);
-  const showToolbar = useTemplatePreviewStore(selectShowToolbar);
+  const zoomFit = useTemplatePreviewStore(selectZoomFit);
   // ...
 };
 ```
@@ -141,18 +127,12 @@ const TemplatePreview = () => {
 
 ### Unit Tests
 ```tsx
-// Test that selectors return stable references
-it('should return same reference for unchanged state', () => {
-  const state1 = { zoom: 1, showToolbar: true, otherProp: 'a' };
-  const state2 = { zoom: 1, showToolbar: true, otherProp: 'b' };
-  
-  const result1 = selectUIState(state1);
-  const result2 = selectUIState(state2);
-  
-  // Should be different objects (otherProp changed)
-  expect(result1).not.toBe(result2);
-  // But should have same values
-  expect(result1).toEqual(result2);
+// A primitive selector gives the same value when only other state changed
+it('should return the same value for unchanged state', () => {
+  const state1 = { zoom: 1, otherProp: 'a' };
+  const state2 = { zoom: 1, otherProp: 'b' };
+
+  expect(selectZoom(state1)).toBe(selectZoom(state2));
 });
 ```
 

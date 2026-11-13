@@ -1,6 +1,6 @@
 "use client";
 
-import React, { use } from "react";
+import { use } from "react";
 import { notFound } from "next/navigation";
 import logger from "@/lib/logger";
 import { getDynamicViewComponents } from "@/components/dashboard/dashboard.config";

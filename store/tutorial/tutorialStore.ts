@@ -10,7 +10,6 @@ export interface TutorialState {
   activeTour: 'onboarding' | null;
   currentError: TutorialError | null;
   isErrorDialogOpen: boolean;
-  isImporting: boolean; // Track if user is currently importing
   devMode: boolean; // Dev mode bypasses orchestrator guards
   mockUserData: { hasCredits: boolean; hasProfile: boolean; creditBalance: number } | null; // Mock data for testing
   isInitialized: boolean; // Track if tutorial progress has been loaded
@@ -28,7 +27,6 @@ export interface TutorialState {
   openErrorDialog: (error: TutorialError) => void;
   closeErrorDialog: () => void;
   clearError: () => void;
-  setIsImporting: (isImporting: boolean) => void;
   setDevMode: (devMode: boolean) => void;
   setMockUserData: (data: { hasCredits: boolean; hasProfile: boolean; creditBalance: number } | null) => void;
 
@@ -46,7 +44,6 @@ export const useTutorialStore = create<TutorialState>((set, get) => ({
   activeTour: null,
   currentError: null,
   isErrorDialogOpen: false,
-  isImporting: false,
   devMode: false,
   mockUserData: null,
   isInitialized: false,
@@ -121,8 +118,6 @@ export const useTutorialStore = create<TutorialState>((set, get) => ({
       currentError: null,
       isErrorDialogOpen: false,
     }),
-
-  setIsImporting: (isImporting) => set({ isImporting }),
 
   setDevMode: (devMode) => set({ devMode }),
 

@@ -46,13 +46,6 @@ export interface BillingConfig {
 }
 
 /**
- * DTO for creating checkout
- */
-export interface CreateCheckoutDto {
-  variantId: string;
-}
-
-/**
  * Transaction type
  */
 export type TransactionType =

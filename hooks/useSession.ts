@@ -118,34 +118,3 @@ export const findSessionById = (
   if (!sessionId) return undefined;
   return sessions.find((session) => session.id === sessionId);
 };
-
-/**
- * Helper function to get the most recent session
- * @param sessions Array of session data
- * @returns SessionData or undefined if no sessions
- */
-export const getMostRecentSession = (
-  sessions: SessionData[]
-): SessionData | undefined => {
-  if (sessions.length === 0) return undefined;
-
-  return sessions.reduce((mostRecent, current) => {
-    const currentActivity = new Date(current.lastActivity);
-    const mostRecentActivity = new Date(mostRecent.lastActivity);
-
-    return currentActivity > mostRecentActivity ? current : mostRecent;
-  });
-};
-
-/**
- * Helper function to filter sessions by agent type
- * @param sessions Array of session data
- * @param agentType Agent type to filter by
- * @returns Filtered array of sessions
- */
-export const filterSessionsByAgentType = (
-  sessions: SessionData[],
-  agentType: string
-): SessionData[] => {
-  return sessions.filter((session) => session.lastAgentType === agentType);
-};

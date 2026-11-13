@@ -37,16 +37,6 @@ type JobKeySource =
   | { source: string; jobId: string };
 
 /**
- * Stable provider key `${source}:${jobId}` (public board list keys).
- * Accepts a `JobListing` (uses `id`) or anything carrying `jobId`
- * (`JobMatchScore`; `jobId` wins over a row `id`).
- */
-export function jobKey(item: JobKeySource): string {
-  const jobId = "jobId" in item ? item.jobId : item.id;
-  return `${item.source}:${jobId}`;
-}
-
-/**
  * Case- and whitespace-insensitive query identity, the same as the backend
  * `queryKey` (`SearchDraft.aiQueryKeys` holds these).
  */

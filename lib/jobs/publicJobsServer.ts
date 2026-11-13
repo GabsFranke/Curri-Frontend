@@ -11,8 +11,6 @@ import type {
   JobDetailResponse,
   JobListing,
   JobsErrorCode,
-  PublicJobSearchParams,
-  PublicJobSearchResponse,
 } from "@/types/jobs.types";
 import { toBoardStats } from "./boardStats";
 import { logError } from "@/lib/logger";
@@ -54,9 +52,6 @@ export const JOB_SITEMAP_TIMEOUT_MS = 15000;
 /** At most this many job sitemaps (45 million jobs), whatever the backend says. */
 export const MAX_JOB_SITEMAPS = 1000;
 const SOURCE_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
-const MAX_QUERY_LENGTH = 200;
-const MAX_PAGE = 50;
-const MAX_LIMIT = 50;
 const MAX_JOB_ID_LENGTH = 512;
 
 /** Non-OK response from the public jobs API (other than the detail not-found cases). */
@@ -113,34 +108,6 @@ async function toRequestError(
   return new PublicJobsRequestError(response.status, code, path);
 }
 
-const clampInt = (
-  value: number | undefined,
-  min: number,
-  max: number
-): number | undefined =>
-  value === undefined || !Number.isFinite(value)
-    ? undefined
-    : Math.min(max, Math.max(min, Math.trunc(value)));
-
-/**
- * Builds the search query string within the backend's validation limits, so
- * hand-edited URLs (`?page=999`) do not turn into 400 error pages.
- */
-function toSearchQuery(params: PublicJobSearchParams): string {
-  const query = new URLSearchParams();
-  const q = params.q?.trim().slice(0, MAX_QUERY_LENGTH);
-  if (q) query.set("q", q);
-  const page = clampInt(params.page, 1, MAX_PAGE);
-  if (page !== undefined) query.set("page", String(page));
-  const limit = clampInt(params.limit, 1, MAX_LIMIT);
-  if (limit !== undefined) query.set("limit", String(limit));
-  if (params.remote !== undefined) query.set("remote", String(params.remote));
-  if (params.source && SOURCE_PATTERN.test(params.source)) {
-    query.set("source", params.source);
-  }
-  return query.toString();
-}
-
 function isValidJobId(jobId: string): boolean {
   if (jobId.length < 1 || jobId.length > MAX_JOB_ID_LENGTH) return false;
   for (let i = 0; i < jobId.length; i += 1) {
@@ -148,20 +115,6 @@ function isValidJobId(jobId: string): boolean {
     if (code < 32 || code === 127) return false;
   }
   return true;
-}
-
-/**
- * GET /api/v1/jobs/search. Throws `PublicJobsRequestError` on any non-OK
- * status (400 UNKNOWN_SOURCE, 429, 5xx).
- */
-export async function fetchPublicJobs(
-  params: PublicJobSearchParams = {}
-): Promise<PublicJobSearchResponse> {
-  const query = toSearchQuery(params);
-  const path = `/search${query ? `?${query}` : ""}`;
-  const response = await getPublic(path);
-  if (!response.ok) throw await toRequestError(response, path);
-  return (await response.json()) as PublicJobSearchResponse;
 }
 
 /**

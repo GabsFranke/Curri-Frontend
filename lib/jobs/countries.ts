@@ -78,11 +78,6 @@ export function countryName(code: string): string {
   }
 }
 
-/** "Argentina, Brazil, Chile" in the given order. */
-export function formatCountryList(codes: readonly string[]): string {
-  return codes.map(countryName).join(", ");
-}
-
 /** The codes sorted by English name. */
 export function sortByCountryName(codes: readonly string[]): string[] {
   return [...codes].sort((a, b) => countryName(a).localeCompare(countryName(b), "en"));

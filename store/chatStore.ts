@@ -441,9 +441,6 @@ export const selectStreamState =
   (sessionId: string) => (state: ChatStoreState) =>
     state.sessions[sessionId]?.streamState || "idle";
 
-export const selectMessages = (sessionId: string) => (state: ChatStoreState) =>
-  state.sessions[sessionId]?.messages || EMPTY_MESSAGES;
-
 export const selectTodos = (sessionId: string) => (state: ChatStoreState) =>
   state.sessions[sessionId]?.todos || EMPTY_TODOS;
 

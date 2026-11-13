@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef } from "react";
+import { useRef } from "react";
 import { Box, Divider, ToggleButton, ToggleButtonGroup } from "@mui/material";
 import {
   DescriptionOutlined as CvIcon,

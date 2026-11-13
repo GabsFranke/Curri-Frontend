@@ -3,7 +3,7 @@
  * This file consolidates all type definitions for easy importing throughout the application
  */
 
-import { CVMetadata, StyleVariables, Template } from "./style.types";
+import { StyleVariables, Template } from "./style.types";
 
 // ==================== STYLE TYPES ====================
 export type {
@@ -18,7 +18,6 @@ export type {
   TemplateSections,
   TemplateSectionCss,
   ComposedTemplate,
-  SectionStatus,
 
   // Enums and unions
   StyleSection,
@@ -297,21 +296,6 @@ export function isTemplate(value: unknown): value is Template {
   return hasBasicFields && hasNewFields;
 }
 
-/**
- * Type guard to check if a value is a valid CVMetadata object
- */
-export function isCVMetadata(value: unknown): value is CVMetadata {
-  if (!value || typeof value !== "object") return false;
-
-  const obj = value as Record<string, unknown>;
-  return (
-    typeof obj.id === "string" &&
-    typeof obj.auth0_user_id === "string" &&
-    typeof obj.template_id === "string" &&
-    typeof obj.status === "string"
-  );
-}
-
 // ==================== UTILITY TYPES ====================
 
 /**
@@ -320,122 +304,3 @@ export function isCVMetadata(value: unknown): value is CVMetadata {
 export type DeepPartial<T> = {
   [P in keyof T]?: T[P] extends object ? DeepPartial<T[P]> : T[P];
 };
-
-/**
- * Make specific keys required in a type
- */
-export type RequireKeys<T, K extends keyof T> = T & Required<Pick<T, K>>;
-
-/**
- * Make specific keys optional in a type
- */
-export type OptionalKeys<T, K extends keyof T> = Omit<T, K> &
-  Partial<Pick<T, K>>;
-
-/**
- * Extract the value type from a style variables path
- * Limited to 2 levels deep to prevent infinite recursion
- */
-export type StyleVariablePath =
-  | keyof StyleVariables
-  | "typography.fontFamily"
-  | "typography.fontSize.base"
-  | "typography.fontSize.heading1"
-  | "typography.fontSize.heading2"
-  | "typography.fontSize.heading3"
-  | "typography.fontSize.small"
-  | "typography.fontWeight.normal"
-  | "typography.fontWeight.bold"
-  | "typography.fontWeight.light"
-  | "typography.lineHeight"
-  | "typography.letterSpacing"
-  | "colors.theme.primary"
-  | "colors.theme.secondary"
-  | "colors.theme.accent"
-  | "colors.text.primary"
-  | "colors.text.secondary"
-  | "colors.text.disabled"
-  | "colors.backgrounds.primary"
-  | "colors.backgrounds.secondary"
-  | "colors.backgrounds.paper"
-  | "colors.border"
-  | "layout.margins.page"
-  | "layout.margins.section"
-  | "layout.margins.element"
-  | "layout.paddings.page"
-  | "layout.paddings.section"
-  | "layout.paddings.element"
-  | "layout.spacing.xs"
-  | "layout.spacing.sm"
-  | "layout.spacing.md"
-  | "layout.spacing.lg"
-  | "layout.spacing.xl"
-  | "layout.borders.radius"
-  | "layout.borders.width"
-  | "breakpoints.tablet"
-  | "breakpoints.desktop";
-
-/**
- * Create a union type of all possible error contexts
- */
-export type ErrorContext =
-  | "template-load"
-  | "template-save"
-  | "template-delete"
-  | "cv-load"
-  | "cv-save"
-  | "style-validation"
-  | "preview-render"
-  | "api-request"
-  | "authentication";
-
-/**
- * Common API error structure
- */
-export interface APIError {
-  context: ErrorContext;
-  message: string;
-  code?: string;
-  details?: Record<string, unknown>;
-  timestamp: Date;
-}
-
-// ==================== CONSTANTS ====================
-
-/**
- * Editor-related constants
- */
-export const EDITOR_CONSTANTS = {
-  /** Maximum zoom level for preview */
-  MAX_ZOOM: 200,
-  /** Minimum zoom level for preview */
-  MIN_ZOOM: 25,
-  /** Default zoom level */
-  DEFAULT_ZOOM: 100,
-  /** Maximum undo history size */
-  MAX_HISTORY_SIZE: 50,
-  /** Debounce delay for style changes */
-  STYLE_CHANGE_DEBOUNCE: 300,
-} as const;
-
-/**
- * Validation constants
- */
-export const VALIDATION_CONSTANTS = {
-  /** Template name constraints */
-  TEMPLATE_NAME: {
-    MIN_LENGTH: 1,
-    MAX_LENGTH: 100,
-  },
-  /** Template description constraints */
-  TEMPLATE_DESCRIPTION: {
-    MAX_LENGTH: 500,
-  },
-  /** CSS value validation patterns */
-  CSS_PATTERNS: {
-    COLOR: /^#[0-9A-Fa-f]{6}$/,
-    SIZE: /^\d+(\.\d+)?(px|pt|em|rem|cm|mm|in|%)?$/,
-    FONT_WEIGHT:
-      /^(100|200|300|400|500|600|700|800|900|normal|bold|lighter|bolder)$/,
-  },
-} as const;

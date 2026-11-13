@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Box, Chip, Typography } from "@mui/material";
 import Toolbar from "@/components/ui/Toolbar";
 import { thinScrollbarSx } from "@/components/jobs/JobsDialog";

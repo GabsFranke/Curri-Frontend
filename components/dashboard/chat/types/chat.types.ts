@@ -53,23 +53,3 @@ export interface ActiveContext {
   jobDescription?: string | null;
   jobPostUrl?: string | null;
 }
-
-/**
- * Agent Task - represents a logical unit of work performed by an agent
- * Tasks are created by grouping messages between routing boundaries
- */
-export interface AgentTask {
-  id: string;
-  title: string; // from routing reasoning
-  messages: ChatMessage[];
-  startIndex: number;
-  endIndex: number;
-  completionStatus?: string;
-  isWaiting?: boolean;
-  
-  // Development mode metadata
-  agentName?: string;
-  tier?: string;
-  namespace?: string[];
-  prompt?: string;
-}

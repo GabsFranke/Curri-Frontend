@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { JobStackBar } from "@/components/jobs";
 import type { FeedItem } from "@/types/jobs.types";
 import type { FeedStackView, useFeedStacks } from "./useFeedStacks";

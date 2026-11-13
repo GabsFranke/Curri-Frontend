@@ -16,7 +16,6 @@ jest.mock("@/hooks/useSection", () => ({
 }));
 jest.mock("@/hooks/useVersionHistory", () => ({
   useBulkVersionHistory: () => ({ data: undefined }),
-  revalidateVersionHistory: jest.fn().mockResolvedValue(undefined),
 }));
 
 const ABOUT: ProfileData = {

@@ -108,14 +108,6 @@ The markdown renderer includes consistent styling for:
 | `enableGFM` | `boolean` | `true` | Enable GitHub Flavored Markdown |
 | `style` | `CSSProperties` | `{}` | Inline styles for container |
 
-### Utility Functions
-
-- `sanitizeMarkdownContent(content: string)`: Sanitizes markdown content
-- `extractPlainText(markdown: string, maxLength?: number)`: Extracts plain text
-- `hasMarkdownSyntax(content: string)`: Checks if content contains markdown
-- `estimateMarkdownComplexity(content: string)`: Estimates rendering complexity
-- `truncateMarkdown(content: string, maxLength: number)`: Truncates while preserving structure
-
 ## Examples
 
 ### Code Highlighting

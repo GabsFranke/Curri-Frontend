@@ -15,16 +15,12 @@ import type {
   FeedQuery,
   FeedResponse,
   FeedView,
-  JobDetailResponse,
-  JobListing,
   JobStateResponse,
   LatestSearchRunResponse,
   ManualPostingScoreResponse,
   MatchRun,
   PostingDetailResponse,
   PostingScoreResponse,
-  PublicJobSearchParams,
-  PublicJobSearchResponse,
   PutPostingDescriptionRequest,
   PutScoreSettingsRequest,
   PutScoreSettingsResponse,
@@ -54,9 +50,6 @@ export const JOBS_PUBLIC_API = "/api/v1/jobs";
 
 /** Base path of the public board's feed (no auth): the dashboard's feed paths, for visitors. */
 export const JOB_BOARD_API = "/api/v1/job-board";
-
-const jobPath = (base: string, source: string, jobId: string) =>
-  `${base}/${encodeURIComponent(source)}/${encodeURIComponent(jobId)}`;
 
 const postingPath = (postingId: string) =>
   `${JOBS_DASHBOARD_API}/postings/${encodeURIComponent(postingId)}`;
@@ -398,14 +391,6 @@ export const getLatestSearchRun = async (): Promise<LatestSearchRunResponse> => 
   return response.data;
 };
 
-/** GET /dashboard/jobs/search-runs/:runId (may reject with 404 RUN_NOT_FOUND) */
-export const getSearchRun = async (runId: string): Promise<SearchRun> => {
-  const response = await axiosInstance.get<SearchRun>(
-    `${JOBS_DASHBOARD_API}/search-runs/${encodeURIComponent(runId)}`
-  );
-  return response.data;
-};
-
 // ==================== DASHBOARD (JWT): MATCH RUNS ====================
 
 /**
@@ -594,17 +579,6 @@ export const applySavedSearch = async (id: string): Promise<SearchDraft> => {
 // Server components use `lib/jobs/publicJobsServer.ts` instead, which forwards
 // the client IP for rate limiting.
 
-/** GET /jobs/search */
-export const searchPublicJobs = async (
-  params: PublicJobSearchParams
-): Promise<PublicJobSearchResponse> => {
-  const response = await publicAxiosInstance.get<PublicJobSearchResponse>(
-    `${JOBS_PUBLIC_API}/search`,
-    { params }
-  );
-  return response.data;
-};
-
 /**
  * GET /job-board/feed: a page of the public board, the latest jobs or a
  * visitor's search (`q`, `where`). Sends only the keys the board takes
@@ -663,15 +637,4 @@ export const getBoardPosting = async (postingId: string): Promise<FeedItem> => {
     `${JOB_BOARD_API}/postings/${encodeURIComponent(postingId)}`
   );
   return response.data.item;
-};
-
-/** GET /jobs/:source/:jobId (full description) */
-export const getPublicJob = async (
-  source: string,
-  jobId: string
-): Promise<JobListing> => {
-  const response = await publicAxiosInstance.get<JobDetailResponse>(
-    jobPath(JOBS_PUBLIC_API, source, jobId)
-  );
-  return response.data.job;
 };

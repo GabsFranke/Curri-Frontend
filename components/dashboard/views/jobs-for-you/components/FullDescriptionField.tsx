@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import { useState } from "react";
 import { Box, Link, TextField } from "@mui/material";
 import {
   CUSTOM_DESCRIPTION_MAX_LENGTH,

@@ -43,7 +43,6 @@ import {
   isOutcomeUnknown,
   isSearchRunActive,
   isStaleJob,
-  jobKey,
   needsFullDescription,
   OUTDATED_REASON_TEXT,
   nothingToScoreMessage,
@@ -94,27 +93,6 @@ describe("formatEstimatedCost", () => {
     [0, "$0.00"],
   ])("writes %p cents as %p", (cents, text) => {
     expect(formatEstimatedCost(cents)).toBe(text);
-  });
-});
-
-describe("jobKey", () => {
-  it("uses id for a listing", () => {
-    expect(jobKey(baseJob)).toBe("jsearch:abc/def==");
-  });
-
-  it("uses jobId for refs and match scores", () => {
-    expect(jobKey({ source: "fixture", jobId: "42" })).toBe("fixture:42");
-    const score = { source: "jsearch", jobId: "j-1" } as JobMatchScore;
-    expect(jobKey(score)).toBe("jsearch:j-1");
-  });
-
-  it("prefers jobId over a row id", () => {
-    const row = {
-      id: "11111111-2222-3333-4444-555555555555",
-      source: "jsearch",
-      jobId: "j-9",
-    };
-    expect(jobKey(row)).toBe("jsearch:j-9");
   });
 });
 

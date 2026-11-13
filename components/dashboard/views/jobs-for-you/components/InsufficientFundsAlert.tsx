@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import NextLink from "next/link";
 import { Alert, AlertTitle, Button } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
