@@ -418,9 +418,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const handleStop = useCallback(async () => {
     const stopped = await stopStreaming();
     if (!stopped || !sessionId) return;
-    const turn = messages.filter((message) => message.role === "USER").length;
+    // Read at call time: a dependency on the messages would give the composer a new handler on every streamed frame.
+    const turn = useChatStore.getState().getSessionState(sessionId).messages.filter((message) => message.role === "USER").length;
     if (turn > 0) setStoppedTurns(saveStoppedTurn(sessionId, turn));
-  }, [stopStreaming, sessionId, messages]);
+  }, [stopStreaming, sessionId]);
+  const onStopSending = useCallback(() => void handleStop(), [handleStop]);
+  const onInputError = useCallback((message: string) => showSnackbar(message, "error"), [showSnackbar]);
 
   // What went wrong with the stream, apart from Curri's text
   const streamNotice = useChatStore((state) => (sessionId ? state.sessions[sessionId]?.streamNotice : "") || "");
@@ -495,14 +498,14 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       <Box sx={{ px: 2, pt: 1.25, pb: "max(14px, env(safe-area-inset-bottom, 0px))" }}>
         <ChatInput
           onSendMessage={handleSendMessage}
-          onStopSending={() => void handleStop()}
+          onStopSending={onStopSending}
           isSending={isAgentProcessing}
           disabled={chatInputDisabled}
           placeholder={chatInputPlaceholder}
           onSendFile={handleSendFile}
           returned={returned}
           onReturnedTaken={takeReturned}
-          onError={(message) => showSnackbar(message, "error")}
+          onError={onInputError}
           selectedModelGroup={model_group}
           onModelGroupChange={setModelGroup}
           selectedFastModelId={fastModelId}

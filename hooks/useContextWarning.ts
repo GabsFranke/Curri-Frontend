@@ -29,19 +29,17 @@ const findLatestTokenMetadata = (messages: ChatMessage[]) => {
 
 export const useContextWarning = () => {
   const sessionId = useCurrentSession();
-  const { sessions } = useChatStore();
   const { getModelById } = useModelConfig();
 
-  const session = sessionId ? sessions[sessionId] : undefined;
-  const { modelId: activeModelId } = useActiveModel(
-    session?.model_group || "fast",
-    session?.fastModelId,
-    session?.qualityModelId,
-    session?.bestModelId
-  );
+  // Scalars and the rows array, not the whole session: its text and elements change on every stream frame.
+  const modelGroup = useChatStore((state) => (sessionId ? state.sessions[sessionId]?.model_group : undefined));
+  const fastModelId = useChatStore((state) => (sessionId ? state.sessions[sessionId]?.fastModelId : undefined));
+  const qualityModelId = useChatStore((state) => (sessionId ? state.sessions[sessionId]?.qualityModelId : undefined));
+  const bestModelId = useChatStore((state) => (sessionId ? state.sessions[sessionId]?.bestModelId : undefined));
+  const messages = useChatStore((state) => (sessionId ? state.sessions[sessionId]?.messages : undefined));
+  const { modelId: activeModelId } = useActiveModel(modelGroup || "fast", fastModelId, qualityModelId, bestModelId);
 
   const model = activeModelId ? getModelById(activeModelId) : undefined;
-  const messages = session?.messages;
 
   if (!model || !messages || messages.length === 0 || !model.maxContextLength) {
     return {

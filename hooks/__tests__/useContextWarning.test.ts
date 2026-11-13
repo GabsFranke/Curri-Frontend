@@ -11,7 +11,7 @@ jest.mock("../useModelConfig", () => ({
   useModelConfig: () => ({ getModelById: () => ({ maxContextLength: 200000 }) }),
 }));
 jest.mock("@/store/chatStore", () => ({
-  useChatStore: () => ({ sessions: { s1: { messages, model_group: "fast" } } }),
+  useChatStore: (select: (state: unknown) => unknown) => select({ sessions: { s1: { messages, model_group: "fast" } } }),
 }));
 jest.mock("../useCurrentSession", () => ({ useCurrentSession: () => "s1" }));
 jest.mock("../useActiveModel", () => ({ useActiveModel: () => ({ modelId: "m1" }) }));

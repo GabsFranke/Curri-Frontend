@@ -141,95 +141,62 @@ describe("the streamed reply and its AGENT row", () => {
   });
 });
 
-describe("the live thinking text", () => {
-  const rowWithReasoning = (metadata: Record<string, unknown>) => ({
-    id: "t1",
-    role: "TOOL_CALL",
-    content: "",
-    timestamp: "2026-11-02T10:00:01Z",
-    agent_type: null,
-    metadata: { tool_name: "read_file", ...metadata },
-  });
+describe("one store write per frame", () => {
+  const CURRI = { name: "Curri", parentToolCallId: null };
+  const sendWithId = (id: number, event: string, data: unknown) =>
+    latest().onmessage?.({ data: JSON.stringify({ event, data }), lastEventId: String(id) } as MessageEvent);
 
-  it("gathers the thinking deltas of a frame into one store update", async () => {
+  it("writes the streamed text and the turn's elements in one update", async () => {
     await startRun();
     const updates = jest.fn();
     const unsubscribe = useChatStore.subscribe(updates);
 
     act(() => {
-      latest().send({ event: "reasoning", data: { text: "Let me " } });
-      latest().send({ event: "reasoning", data: { text: "think" } });
+      sendWithId(1, "block_start", { key: "c1:0", callId: "c1", blockIndex: 0, kind: "text", agent: CURRI });
+      sendWithId(2, "block_delta", { key: "c1:0", text: "Hel" });
+      sendWithId(3, "token", { text: "Hel" });
+      sendWithId(4, "block_delta", { key: "c1:0", text: "lo" });
+      sendWithId(5, "token", { text: "lo" });
     });
     expect(updates).not.toHaveBeenCalled();
     await nextFrame();
     unsubscribe();
 
     expect(updates).toHaveBeenCalledTimes(1);
-    expect(session().liveReasoning).toBe("Let me think");
+    expect(session().streamingMessage).toBe("Hello");
+    expect(session().turnStream.elements[0].text).toBe("Hello");
   });
 
-  it("flushes the waiting deltas before a row is handled, then clears when the row holds the thinking", async () => {
+  it("writes a thinking frame once, and keeps no copy of the thinking text outside the turn's elements", async () => {
     await startRun();
+    const updates = jest.fn();
+    const unsubscribe = useChatStore.subscribe(updates);
 
     act(() => {
-      latest().send({ event: "reasoning", data: { text: "Weighing it" } });
-      latest().send({ event: "message", data: rowWithReasoning({ reasoning: "Weighing it", reasoning_seconds: 2 }) });
-    });
-    expect(session().liveReasoning).toBe("");
-    await nextFrame();
-    expect(session().liveReasoning).toBe("");
-  });
-
-  it("keeps the thinking when a row without it arrives", async () => {
-    await startRun();
-
-    act(() => {
-      latest().send({ event: "reasoning", data: { text: "Still going" } });
-      latest().send({ event: "message", data: rowWithReasoning({}) });
-    });
-
-    expect(session().liveReasoning).toBe("Still going");
-  });
-
-  it("keeps Curri's thinking when a started Curri's row arrives", async () => {
-    await startRun();
-
-    act(() => {
-      latest().send({ event: "reasoning", data: { text: "Mine" } });
-      latest().send({ event: "message", data: rowWithReasoning({ reasoning: "Theirs", parent_tool_call_id: "c1" }) });
-    });
-
-    expect(session().liveReasoning).toBe("Mine");
-  });
-
-  it("clears on end", async () => {
-    await startRun();
-
-    act(() => {
-      latest().send({ event: "reasoning", data: { text: "Almost" } });
+      sendWithId(1, "block_start", { key: "c1:0", callId: "c1", blockIndex: 0, kind: "thinking", agent: CURRI });
+      sendWithId(2, "block_delta", { key: "c1:0", text: "Let me " });
+      sendWithId(3, "reasoning", { text: "Let me " });
+      sendWithId(4, "block_delta", { key: "c1:0", text: "think" });
+      sendWithId(5, "reasoning", { text: "think" });
     });
     await nextFrame();
-    expect(session().liveReasoning).toBe("Almost");
+    unsubscribe();
 
-    act(() => {
-      latest().send({ event: "end", data: {} });
-    });
-    expect(session().liveReasoning).toBe("");
+    expect(updates).toHaveBeenCalledTimes(1);
+    expect(session().turnStream.elements[0].text).toBe("Let me think");
+    expect(session()).not.toHaveProperty("liveReasoning");
   });
 
-  it("clears on error and drops the deltas still waiting", async () => {
+  it("drops what is gathered when the run fails", async () => {
     await startRun();
 
     act(() => {
-      latest().send({ event: "reasoning", data: { text: "Almost" } });
-    });
-    await nextFrame();
-    act(() => {
-      latest().send({ event: "reasoning", data: { text: " more" } });
+      latest().send({ event: "token", data: { text: "Almost" } });
       latest().send({ event: "error", data: { message: "Boom" } });
     });
     await nextFrame();
 
-    expect(session().liveReasoning).toBe("");
+    expect(session().streamingMessage).toBe("");
+    expect(session().streamNotice).toBe("Boom");
   });
 });

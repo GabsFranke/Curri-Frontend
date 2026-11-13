@@ -5,9 +5,11 @@ import { useUserSettingsStore } from "@/store/userSettingsStore";
 import type { ThinkingLevel } from "@/types/modelConfig";
 
 export const useChatSessionState = (sessionId: string | null) => {
-  const session = useChatStore((state) =>
-    sessionId ? state.sessions[sessionId] : null
-  );
+  // Scalars, not the whole session: the session object changes on every stream frame.
+  const modelGroup = useChatStore((state) => (sessionId ? state.sessions[sessionId]?.model_group : undefined)) || "fast";
+  const fastModelId = useChatStore((state) => (sessionId ? state.sessions[sessionId]?.fastModelId : undefined));
+  const qualityModelId = useChatStore((state) => (sessionId ? state.sessions[sessionId]?.qualityModelId : undefined));
+  const bestModelId = useChatStore((state) => (sessionId ? state.sessions[sessionId]?.bestModelId : undefined));
   const setModelGroup = useChatStore((state) => state.setModelGroup);
   const setFastModel = useChatStore((state) => state.setFastModel);
   const setQualityModel = useChatStore((state) => state.setQualityModel);
@@ -15,12 +17,7 @@ export const useChatSessionState = (sessionId: string | null) => {
   const setStoredThinkingLevel = useUserSettingsStore((state) => state.setThinkingLevel);
 
   // The thinking level is the user's choice for the active model, kept across reloads and chats.
-  const modelGroup = session?.model_group || "fast";
-  const activeModelId = modelIdForGroup(modelGroup, {
-    fastModelId: session?.fastModelId,
-    qualityModelId: session?.qualityModelId,
-    bestModelId: session?.bestModelId,
-  });
+  const activeModelId = modelIdForGroup(modelGroup, { fastModelId, qualityModelId, bestModelId });
   const thinkingLevel = useUserSettingsStore((state) =>
     activeModelId ? state.thinkingLevels[activeModelId] : undefined
   );
@@ -28,9 +25,9 @@ export const useChatSessionState = (sessionId: string | null) => {
   return useMemo(() => {
     const state = {
       model_group: modelGroup,
-      fastModelId: session?.fastModelId,
-      qualityModelId: session?.qualityModelId,
-      bestModelId: session?.bestModelId,
+      fastModelId,
+      qualityModelId,
+      bestModelId,
       thinkingLevel,
       setThinkingLevel: (level: ThinkingLevel | undefined) => {
         if (activeModelId) {
@@ -61,8 +58,10 @@ export const useChatSessionState = (sessionId: string | null) => {
     return state;
   }, [
     sessionId,
-    session,
     modelGroup,
+    fastModelId,
+    qualityModelId,
+    bestModelId,
     activeModelId,
     thinkingLevel,
     setModelGroup,

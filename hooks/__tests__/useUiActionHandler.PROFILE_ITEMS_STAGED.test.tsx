@@ -55,9 +55,9 @@ describe('useUiActionHandler - PROFILE_ITEMS_STAGED', () => {
       // versionStore methods if needed
     });
 
-    (useUiStore as unknown as jest.Mock).mockReturnValue({
-      showSnackbar: mockShowSnackbar,
-    });
+    (useUiStore as unknown as jest.Mock).mockImplementation((select: (state: unknown) => unknown) =>
+      select({ showSnackbar: mockShowSnackbar })
+    );
   });
 
   it('should handle PROFILE_ITEMS_STAGED with created items', async () => {

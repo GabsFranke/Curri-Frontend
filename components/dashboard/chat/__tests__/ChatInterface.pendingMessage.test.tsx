@@ -160,6 +160,9 @@ describe("ChatInterface sending", () => {
   it("keeps the input open while Curri works, and Stop cancels the run and closes the turn with a note", async () => {
     mockStreamState = "streaming";
     mockMessages = [{ id: "u1", role: "USER" }, { id: "a1", role: "AGENT" }, { id: "u2", role: "USER" }];
+    // Stop counts the turns in the store when it is pressed, not from the rows the chat last rendered.
+    useChatStore.getState().createNewSession("session-1", "fast");
+    useChatStore.getState().setMessages("session-1", mockMessages as never);
     mockStopStreaming.mockResolvedValue(true);
     renderChat();
 
@@ -177,6 +180,8 @@ describe("ChatInterface sending", () => {
   it("adds no note when there was no run to stop", async () => {
     mockStreamState = "connecting";
     mockMessages = [{ id: "u1", role: "USER" }];
+    useChatStore.getState().createNewSession("session-1", "fast");
+    useChatStore.getState().setMessages("session-1", mockMessages as never);
     mockStopStreaming.mockResolvedValue(false);
     renderChat();
 

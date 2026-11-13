@@ -221,7 +221,7 @@ function EventRow({ event }: { event: Exclude<TurnEvent, { kind: "divider" }> })
  * them, streaming in place, then the result cards, with the turn's divider
  * lines, summaries, errors and Stopped note around them.
  */
-export default function ChatTurn({ turn, plan, notice, streamState, animateRow }: ChatTurnProps) {
+function ChatTurn({ turn, plan, notice, streamState, animateRow }: ChatTurnProps) {
   const running = turn.status === "running";
   const context = { animate: (key: string) => running && animateRow(key), ordinals: ordinalsOf(turnItems(turn)) };
 
@@ -297,3 +297,6 @@ export default function ChatTurn({ turn, plan, notice, streamState, animateRow }
     </TurnContext.Provider>
   );
 }
+
+// A settled turn keeps the same props while others stream, so it does not render again.
+export default React.memo(ChatTurn);

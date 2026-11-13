@@ -32,8 +32,8 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({
 
   const { sessions: existingSessions, isLoading: isLoadingSessions } =
     useSession();
-  const { setFetchedMessages, getSessionState } =
-    useChatStore();
+  const setFetchedMessages = useChatStore((state) => state.setFetchedMessages);
+  const getSessionState = useChatStore((state) => state.getSessionState);
   const { getInitialMessage } = useChatSessionStore();
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const hasAttemptedReconnect = useRef(false);

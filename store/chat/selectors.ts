@@ -26,10 +26,6 @@ export const selectSessionState =
 export const selectUiAction = (sessionId: string) => (state: ChatStoreState) =>
   state.sessions[sessionId]?.uiAction;
 
-export const selectLiveReasoning =
-  (sessionId: string) => (state: ChatStoreState) =>
-    state.sessions[sessionId]?.liveReasoning || "";
-
 export const selectStreamingMessage =
   (sessionId: string) => (state: ChatStoreState) =>
     state.sessions[sessionId]?.streamingMessage;

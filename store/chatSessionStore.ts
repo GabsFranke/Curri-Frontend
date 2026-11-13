@@ -156,12 +156,6 @@ export const useChatSessionStore = create<
                 : null,
           };
           addMessage(newSessionId, optimisticMessage);
-          // Optimistically update the messages for the new session
-          mutate(
-            `/api/v1/chat/sessions/${newSessionId}/messages`,
-            [optimisticMessage],
-            { revalidate: false }
-          );
         }
 
         set((state) => ({

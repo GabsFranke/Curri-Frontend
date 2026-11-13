@@ -930,25 +930,68 @@ export interface BuildTurnsOptions {
 
 const NO_ELEMENTS: TurnElement[] = [];
 
+/** A settled turn with what it was built from: it stands while its messages, its results and its Stopped note do. */
+interface SettledTurn {
+  segment: ChatMessage[];
+  results: Array<ChatMessage | undefined>;
+  stopped: boolean;
+  turn: Turn;
+}
+
+/** Settled turns kept between calls, so a stream frame rebuilds only the last turn. */
+export interface TurnCache {
+  turns: SettledTurn[];
+}
+
+/** The results a segment's tool calls pair with: a result landing in a later turn must rebuild this one. */
+function resultsOfSegment(segment: ChatMessage[], results: Map<string, ChatMessage>): Array<ChatMessage | undefined> {
+  const found: Array<ChatMessage | undefined> = [];
+  for (const message of segment) {
+    const meta = message.metadata;
+    if (meta?.call_id != null) found.push(results.get(String(meta.call_id)));
+    if (meta?.tool_call_id != null) found.push(results.get(String(meta.tool_call_id)));
+  }
+  return found;
+}
+
+const sameItems = <T>(a: T[], b: T[]) => a.length === b.length && a.every((item, index) => item === b[index]);
+
 /**
  * The turns of a conversation. Tool calls pair with their results by
  * `tool_call_id` across all messages; the legacy routing and specialist rows
- * of old chats stay out of the turns.
+ * of old chats stay out of the turns. With a `cache`, a turn before the last
+ * is built again only when its messages, results or Stopped note changed.
  */
-export function buildTurns(messages: ChatMessage[], { lastTurnRunning = true, stoppedTurns = [], stream = NO_ELEMENTS }: BuildTurnsOptions = {}): Turn[] {
+export function buildTurns(
+  messages: ChatMessage[],
+  { lastTurnRunning = true, stoppedTurns = [], stream = NO_ELEMENTS }: BuildTurnsOptions = {},
+  cache?: TurnCache
+): Turn[] {
   const results = resultsByCallId(messages);
   const all = segments(messages);
+  const settled: SettledTurn[] = [];
   let userCount = 0;
-  return all.map((segment, turnIndex) => {
+  const turns = all.map((segment, turnIndex) => {
     if (segment[0].role === "USER") userCount++;
     const isLast = turnIndex === all.length - 1;
-    return buildTurn(segment, results, {
+    const stopped = segment[0].role === "USER" && stoppedTurns.includes(userCount);
+    const segmentResults = isLast ? [] : resultsOfSegment(segment, results);
+    const kept = cache?.turns[turnIndex];
+    if (!isLast && kept && kept.stopped === stopped && sameItems(kept.segment, segment) && sameItems(kept.results, segmentResults)) {
+      settled.push(kept);
+      return kept.turn;
+    }
+    const turn = buildTurn(segment, results, {
       running: lastTurnRunning && isLast,
-      stopped: segment[0].role === "USER" && stoppedTurns.includes(userCount),
+      stopped,
       turnIndex,
       stream: isLast ? stream : NO_ELEMENTS,
     });
+    if (!isLast) settled.push({ segment, results: segmentResults, stopped, turn });
+    return turn;
   });
+  if (cache) cache.turns = settled;
+  return turns;
 }
 
 /** What Curri does now in the conversation's last turn: the work line's text and the top bar's. */
