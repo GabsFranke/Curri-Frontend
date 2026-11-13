@@ -1,15 +1,14 @@
 "use client";
 
 import React, { useRef } from "react";
-import { Box, Divider, IconButton, InputBase, ToggleButton, ToggleButtonGroup } from "@mui/material";
+import { Box, Divider, ToggleButton, ToggleButtonGroup } from "@mui/material";
 import {
-  Clear as ClearIcon,
   DescriptionOutlined as CvIcon,
-  Search as SearchIcon,
   ViewKanbanOutlined as BoardIcon,
   ViewListOutlined as ListIcon,
 } from "@mui/icons-material";
 import type { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
+import Toolbar from "@/components/ui/Toolbar";
 import FilterPill from "../views/jobs-for-you/components/FilterPill";
 import { getCvLabel } from "../views/jobs-for-you/components/cvOptions";
 import { ChoiceItem, MenuButton } from "../cv-gallery/CVGalleryToolbar";
@@ -65,124 +64,97 @@ export default function ApplicationsToolbar({
   view,
   onViewChange,
 }: ApplicationsToolbarProps) {
-  const searchRef = useRef<HTMLInputElement>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
   return (
-    <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
-      <Box
-        sx={(theme) => ({
-          display: "flex",
-          alignItems: "center",
-          gap: 1,
-          height: 34,
-          flex: "1 1 15rem",
-          maxWidth: "24rem",
-          minWidth: 0,
-          pl: 1.25,
-          pr: 0.5,
-          borderRadius: `${theme.tokens.radius.md}px`,
-          border: 1,
-          borderColor: "divider",
-          bgcolor: "background.paper",
-          color: "text.secondary",
-          transition: `border-color ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
-          "&:focus-within": { borderColor: "primary.main" },
-        })}
-      >
-        <SearchIcon fontSize="small" aria-hidden />
-        <InputBase
-          value={search}
-          onChange={(event) => onSearchChange(event.target.value)}
-          inputRef={searchRef}
-          placeholder="Search by company, job title or CV"
-          inputProps={{ "aria-label": "Search applications" }}
-          sx={{ flex: 1, minWidth: 0, color: "text.primary", typography: "body2" }}
-        />
-        {search && (
-          <IconButton size="small" aria-label="Clear search" onClick={() => onSearchChange("")} sx={{ p: 0.5 }}>
-            <ClearIcon fontSize="small" />
-          </IconButton>
-        )}
-      </Box>
-
-      <MenuButton
-        label="CV"
-        value={cvFilterLabel(cvFilter, cvs, cvFilterName)}
-        icon={<CvIcon />}
-        menuLabel="Show applications sent with"
-        sx={{ height: 34 }}
-      >
-        {(close) => {
-          const choose = (next: string | null) => () => {
-            onCvFilterChange(next);
-            close();
-          };
-          return [
-            <ChoiceItem key="all" checked={cvFilter === null} label="All CVs" onClick={choose(null)} />,
-            <ChoiceItem key="none" checked={cvFilter === NO_CV_FILTER} label="No CV" onClick={choose(NO_CV_FILTER)} />,
-            ...((cvs ?? []).length > 0 ? [<Divider key="divider" />] : []),
-            ...(cvs ?? []).map((cv) => (
-              <ChoiceItem key={cv.id} checked={cvFilter === cv.id} label={getCvLabel(cv)} onClick={choose(cv.id)} />
-            )),
-          ];
+    <Box ref={rowRef}>
+      <Toolbar
+        search={{
+          value: search,
+          onChange: onSearchChange,
+          placeholder: "Search by company, job title or CV",
+          label: "Search applications",
+          onClear: () => onSearchChange(""),
         }}
-      </MenuButton>
-
-      {chartFilter && (
-        <FilterPill
-          label={`Chart: ${flowNodeFullLabel(chartFilter)}`}
-          removeLabel="Remove the chart filter"
-          onRemove={() => {
-            onClearChartFilter();
-            // The pill goes away with its button: focus stays in the toolbar.
-            searchRef.current?.focus();
-          }}
-        />
-      )}
-
-      <ToggleButtonGroup
-        exclusive
-        size="small"
-        value={view}
-        onChange={(_event, next: ApplicationsViewMode | null) => next && onViewChange(next)}
-        aria-label="Show the applications as"
-        sx={(theme) => ({
-          ml: "auto",
-          p: 0.375,
-          gap: 0.25,
-          borderRadius: `${theme.tokens.radius.md - 1}px`,
-          border: 1,
-          borderColor: "divider",
-          bgcolor: "background.default",
-          "& .MuiToggleButton-root": {
-            height: 26,
-            px: 1.25,
-            gap: 0.75,
-            border: 0,
-            borderRadius: `${theme.tokens.radius.sm}px !important`,
-            textTransform: "none",
-            typography: "caption",
-            fontWeight: 500,
-            "& .MuiSvgIcon-root": { fontSize: theme.typography.body2.fontSize },
-            // The chosen view reads strongest (the theme's default action colour is brighter than its text in some dark themes).
-            color: "text.secondary",
-            transition: `background-color ${theme.tokens.motion.base}ms ${theme.tokens.motion.easing}`,
-            "&.Mui-selected, &.Mui-selected:hover": {
-              color: "text.primary",
-              bgcolor: "background.alternate",
-              boxShadow: `0 0 0 1px ${theme.palette.divider}`,
-            },
-          },
-        })}
       >
-        <ToggleButton value="board">
-          <BoardIcon fontSize="small" />
-          Board
-        </ToggleButton>
-        <ToggleButton value="list">
-          <ListIcon fontSize="small" />
-          List
-        </ToggleButton>
-      </ToggleButtonGroup>
+        <MenuButton
+          label="CV"
+          value={cvFilterLabel(cvFilter, cvs, cvFilterName)}
+          icon={<CvIcon />}
+          menuLabel="Show applications sent with"
+        >
+          {(close) => {
+            const choose = (next: string | null) => () => {
+              onCvFilterChange(next);
+              close();
+            };
+            return [
+              <ChoiceItem key="all" checked={cvFilter === null} label="All CVs" onClick={choose(null)} />,
+              <ChoiceItem key="none" checked={cvFilter === NO_CV_FILTER} label="No CV" onClick={choose(NO_CV_FILTER)} />,
+              ...((cvs ?? []).length > 0 ? [<Divider key="divider" />] : []),
+              ...(cvs ?? []).map((cv) => (
+                <ChoiceItem key={cv.id} checked={cvFilter === cv.id} label={getCvLabel(cv)} onClick={choose(cv.id)} />
+              )),
+            ];
+          }}
+        </MenuButton>
+
+        {chartFilter && (
+          <FilterPill
+            label={`Chart: ${flowNodeFullLabel(chartFilter)}`}
+            removeLabel="Remove the chart filter"
+            onRemove={() => {
+              onClearChartFilter();
+              // The pill goes away with its button: focus stays in the toolbar.
+              rowRef.current?.querySelector("input")?.focus();
+            }}
+          />
+        )}
+
+        <ToggleButtonGroup
+          exclusive
+          size="small"
+          value={view}
+          onChange={(_event, next: ApplicationsViewMode | null) => next && onViewChange(next)}
+          aria-label="Show the applications as"
+          sx={(theme) => ({
+            ml: "auto",
+            p: 0.375,
+            gap: 0.25,
+            borderRadius: `${theme.tokens.radius.md - 1}px`,
+            border: 1,
+            borderColor: "divider",
+            bgcolor: "background.default",
+            "& .MuiToggleButton-root": {
+              height: 26,
+              px: 1.25,
+              gap: 0.75,
+              border: 0,
+              borderRadius: `${theme.tokens.radius.sm}px !important`,
+              textTransform: "none",
+              typography: "caption",
+              fontWeight: 500,
+              "& .MuiSvgIcon-root": { fontSize: theme.typography.body2.fontSize },
+              // The chosen view reads strongest (the theme's default action colour is brighter than its text in some dark themes).
+              color: "text.secondary",
+              transition: `background-color ${theme.tokens.motion.base}ms ${theme.tokens.motion.easing}`,
+              "&.Mui-selected, &.Mui-selected:hover": {
+                color: "text.primary",
+                bgcolor: "background.alternate",
+                boxShadow: `0 0 0 1px ${theme.palette.divider}`,
+              },
+            },
+          })}
+        >
+          <ToggleButton value="board">
+            <BoardIcon fontSize="small" />
+            Board
+          </ToggleButton>
+          <ToggleButton value="list">
+            <ListIcon fontSize="small" />
+            List
+          </ToggleButton>
+        </ToggleButtonGroup>
+      </Toolbar>
     </Box>
   );
 }

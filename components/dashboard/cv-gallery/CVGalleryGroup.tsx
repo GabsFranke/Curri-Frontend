@@ -4,6 +4,7 @@ import React, { useId } from "react";
 import { Box, ButtonBase, Checkbox, Typography } from "@mui/material";
 import { ExpandMore as ExpandMoreIcon } from "@mui/icons-material";
 import { CvMetadata } from "../cv-view/types/cv.types";
+import { REDUCED_MOTION } from "@/lib/motion";
 import type { CvGroup } from "./groupCvs";
 
 /** The narrowest card before the grid drops a column (the collection's). */
@@ -82,15 +83,19 @@ const CVGalleryGroup: React.FC<CVGalleryGroupProps> = ({
     >
       {showHeader && (
         <Box
-          sx={{
+          sx={(theme) => ({
             display: "flex",
             alignItems: "center",
             gap: 1.5,
             mb: 1.5,
-            "& .cv-group-select": { opacity: checkboxVisible ? 1 : 0, transition: "opacity 0.15s ease" },
+            "& .cv-group-select": {
+              opacity: checkboxVisible ? 1 : 0,
+              transition: `opacity ${theme.tokens.motion.fast}ms ${theme.tokens.motion.easing}`,
+              [REDUCED_MOTION]: { transition: "none" },
+            },
             "&:hover .cv-group-select, &:focus-within .cv-group-select": { opacity: 1 },
             "@media (hover: none)": { "& .cv-group-select": { opacity: 1 } },
-          }}
+          })}
         >
           <Typography variant="subtitle1" component="h3" sx={{ fontWeight: 600, lineHeight: 1.4 }}>
             <ButtonBase
@@ -110,11 +115,12 @@ const CVGalleryGroup: React.FC<CVGalleryGroupProps> = ({
             >
               <ExpandMoreIcon
                 fontSize="small"
-                sx={{
+                sx={(theme) => ({
                   color: "text.secondary",
-                  transition: "transform 0.2s ease-in-out",
+                  transition: `transform ${theme.tokens.motion.base}ms ${theme.tokens.motion.easing}`,
                   transform: collapsed ? "rotate(-90deg)" : "rotate(0deg)",
-                }}
+                  [REDUCED_MOTION]: { transition: "none" },
+                })}
               />
               <span>{group.label}</span>
               <Box
@@ -123,7 +129,7 @@ const CVGalleryGroup: React.FC<CVGalleryGroupProps> = ({
                   minWidth: 22,
                   height: 20,
                   px: 0.75,
-                  borderRadius: "999px",
+                  borderRadius: `${theme.tokens.radius.pill}px`,
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",

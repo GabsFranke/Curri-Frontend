@@ -50,7 +50,8 @@ const mockToggleFavorite = jest.fn().mockResolvedValue(undefined);
 const mockFinalizeCv = jest.fn().mockResolvedValue(undefined);
 const mockSwrFetcher = jest.fn();
 const mockPush = jest.fn();
-const mockCreateApplication = jest.fn().mockResolvedValue({ application: { id: "app-1" }, created: true });
+const mockCreateApplication = jest.fn();
+const mockUpdateApplication = jest.fn();
 let previewProps: LivePreviewProps;
 
 jest.mock("next/navigation", () => ({
@@ -113,6 +114,7 @@ jest.mock("@/components/dashboard/editor/controls", () => ({
 jest.mock("@/lib/api/applications", () => ({
   ...jest.requireActual("@/lib/api/applications"),
   createApplication: (...args: unknown[]) => mockCreateApplication(...args),
+  updateApplication: (...args: unknown[]) => mockUpdateApplication(...args),
 }));
 // The Jobs posting the CV was tailored for: its keywords are marked on the page.
 jest.mock("@/components/dashboard/views/jobs-for-you/hooks/usePostingDetail", () => ({
@@ -213,6 +215,8 @@ beforeEach(() => {
   mockCvData = CV;
   mockCvError = null;
   mockSwrFetcher.mockResolvedValue(CV);
+  mockCreateApplication.mockResolvedValue({ application: { id: "app-1", cv_metadata_id: CV_ID }, created: true });
+  mockUpdateApplication.mockResolvedValue({});
   useUiStore.getState().hideSnackbar();
   useDocumentEditingStore.getState().cleanupDocument(CV_ID);
   useCvSuggestionStore.setState({ byCv: {}, parked: {}, writing: {}, runs: {}, wrote: {} });
@@ -713,6 +717,53 @@ describe("CVWorkspace", () => {
     expect(applyAndTrack()).not.toBeInTheDocument();
   });
 
+  describe("Apply and track when the job already has an application", () => {
+    const readyToApply = () => {
+      setRunning(true);
+      renderWorkspace();
+      spyOnPage();
+      act(() => useCvSuggestionStore.getState().markWriting(CV_ID, "session-1"));
+      agentUpdate({ summary: "Tailored summary" });
+      setRunning(false);
+    };
+    const clickApply = () =>
+      act(async () => {
+        fireEvent.click(applyAndTrack()!);
+      });
+
+    it("moves the application it already had to this CV and says it was already there", async () => {
+      mockCreateApplication.mockResolvedValue({ application: { id: "app-9", cv_metadata_id: "cv-other" }, created: false });
+      readyToApply();
+
+      await clickApply();
+
+      expect(mockUpdateApplication).toHaveBeenCalledWith("app-9", { cv_id: CV_ID });
+      expect(mockShowSnackbar).toHaveBeenCalledWith("This job was already in Applications. It now has this CV.", "success");
+      expect(mockPush).toHaveBeenCalledWith("/dashboard/applications?cv=cv-1");
+    });
+
+    it("leaves an application that already has this CV alone", async () => {
+      mockCreateApplication.mockResolvedValue({ application: { id: "app-9", cv_metadata_id: CV_ID }, created: false });
+      readyToApply();
+
+      await clickApply();
+
+      expect(mockUpdateApplication).not.toHaveBeenCalled();
+    });
+
+    it("says so and stays when the application cannot be moved to this CV", async () => {
+      mockCreateApplication.mockResolvedValue({ application: { id: "app-9", cv_metadata_id: null }, created: false });
+      mockUpdateApplication.mockRejectedValueOnce(new Error("offline"));
+      readyToApply();
+
+      await clickApply();
+
+      expect(mockShowSnackbar).toHaveBeenCalledWith(expect.stringContaining("could not switch it to this CV"), "warning");
+      expect(mockPush).not.toHaveBeenCalled();
+      expect(applyAndTrack()).toBeInTheDocument();
+    });
+  });
+
   it("a run that ends without writing to the CV (Curri asked a question) offers nothing", () => {
     setRunning(true);
     renderWorkspace();
@@ -1194,7 +1245,89 @@ describe("CVWorkspace", () => {
     expect(state.serverUpdatedAt).toBe(savedAt);
     expect(doc().status).toBe("FINALIZED");
     expect(doc().preview_content?.summary).toBe("Typed");
-    expect(state.isDirty).toBe(true);
+    // What was typed went to the server before the export, so the version it left is the one saved.
+    expect(mockUpdateCvContent).toHaveBeenCalledTimes(1);
+    expect(state.isDirty).toBe(false);
+  });
+
+  describe("saving around Finalize and Favorite", () => {
+    it("Finalize saves the pending changes first and holds the autosave while the PDF is made", async () => {
+      jest.useFakeTimers();
+      try {
+        let done: () => void = () => undefined;
+        mockFinalizeCv.mockImplementationOnce(() => new Promise<void>((resolve) => (done = resolve)));
+        renderWorkspace();
+        spyOnPage();
+        act(() => useDocumentEditingStore.getState().updateDocument(CV_ID, { preview_content: { summary: "Typed" } }));
+
+        await act(async () => {
+          fireEvent.click(within(canvasToolbar()).getByRole("button", { name: "Finalize and PDF" }));
+        });
+        // The save went before the export, without waiting for the autosave delay.
+        expect(mockUpdateCvContent).toHaveBeenCalledTimes(1);
+        expect(mockUpdateCvContent.mock.invocationCallOrder[0]).toBeLessThan(mockFinalizeCv.mock.invocationCallOrder[0]);
+
+        // A change typed during the export waits for it to end.
+        act(() => useDocumentEditingStore.getState().updateDocument(CV_ID, { preview_content: { summary: "Later" } }));
+        await act(async () => {
+          jest.advanceTimersByTime(2000);
+        });
+        expect(mockUpdateCvContent).toHaveBeenCalledTimes(1);
+
+        await act(async () => done());
+        expect(mockUpdateCvContent).toHaveBeenCalledTimes(2);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it("Finalize waits for a line still being edited, so its save carries the line", async () => {
+      renderWorkspace();
+      spyOnPage();
+      act(() => useDocumentEditingStore.getState().startEdit(CV_ID, "summary", "Before"));
+
+      await act(async () => {
+        fireEvent.click(within(canvasToolbar()).getByRole("button", { name: "Finalize and PDF" }));
+      });
+      expect(mockUpdateCvContent).not.toHaveBeenCalled();
+      expect(mockFinalizeCv).not.toHaveBeenCalled();
+
+      // The page reports the line's text a moment after the click
+      await act(async () => {
+        useDocumentEditingStore.getState().saveEdit(CV_ID, "summary", "Typed before Finalize");
+      });
+
+      expect(mockUpdateCvContent).toHaveBeenCalledTimes(1);
+      expect(JSON.stringify(mockUpdateCvContent.mock.calls[0])).toContain("Typed before Finalize");
+      expect(mockUpdateCvContent.mock.invocationCallOrder[0]).toBeLessThan(mockFinalizeCv.mock.invocationCallOrder[0]);
+    });
+
+    it("Finalize does not start when the save before it fails", async () => {
+      mockUpdateCvContent.mockRejectedValueOnce(new Error("offline"));
+      renderWorkspace();
+      spyOnPage();
+      act(() => useDocumentEditingStore.getState().updateDocument(CV_ID, { preview_content: { summary: "Typed" } }));
+
+      await act(async () => {
+        fireEvent.click(within(canvasToolbar()).getByRole("button", { name: "Finalize and PDF" }));
+      });
+
+      expect(mockFinalizeCv).not.toHaveBeenCalled();
+      expect(within(canvasToolbar()).getByRole("status")).toHaveTextContent("Not saved");
+    });
+
+    it("Favorite saves the pending changes before it changes the CV", async () => {
+      renderWorkspace();
+      spyOnPage();
+      act(() => useDocumentEditingStore.getState().updateDocument(CV_ID, { preview_content: { summary: "Typed" } }));
+
+      await act(async () => {
+        fireEvent.click(within(canvasToolbar()).getByRole("button", { name: "Favorite" }));
+      });
+
+      expect(mockUpdateCvContent).toHaveBeenCalledTimes(1);
+      expect(mockUpdateCvContent.mock.invocationCallOrder[0]).toBeLessThan(mockToggleFavorite.mock.invocationCallOrder[0]);
+    });
   });
 
   it("says so when the last changes are not saved as the workspace closes, but stays quiet when the page unloads", async () => {

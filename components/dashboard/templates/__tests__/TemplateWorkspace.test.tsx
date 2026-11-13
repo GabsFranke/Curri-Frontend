@@ -196,6 +196,8 @@ describe("TemplateWorkspace: a Curri template", () => {
     expect(layout(mockTemplates[COPY.id].style_variables)).toEqual({ allow_item_breaks: true, show_dividers: false });
     expect(window.location.pathname).toBe("/dashboard/cv-templates/tpl-copy");
     expect(mockReplace).not.toHaveBeenCalled();
+    // The page composes the copy, not the template it was made from.
+    expect((previewProps?.content as Template).id).toBe("tpl-copy");
     expect(screen.getByText("Editing Classic (mine). Changes save as you go.")).toBeInTheDocument();
     expect(screen.getByRole("searchbox", { name: "Search settings" })).toHaveValue("layout");
 

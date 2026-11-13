@@ -407,6 +407,10 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
     );
   };
 
+  // The editing document keeps the id the workspace opened with. The page and the Sample tab show the
+  // template in use, so after a Curri template's first change they follow the copy, not the source.
+  const shown = useMemo(() => (doc ? { ...doc, id: activeId } : null), [doc, activeId]);
+
   // The canvas around the page follows the theme.
   const canvasCss = useMemo(() => `body{background:${theme.palette.background.default};}`, [theme]);
 
@@ -449,7 +453,7 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
             </Box>
             <Box sx={{ display: tab === "sample" ? "contents" : "none" }}>
               {/* The id the preview renders, so the default person here is the one on the page. */}
-              {sampleOpened && <TemplateSampleTab templateId={doc?.id ?? activeId} />}
+              {sampleOpened && <TemplateSampleTab templateId={activeId} />}
             </Box>
             <Box sx={{ display: tab === "info" ? "contents" : "none" }}>
               <TemplateInfoTab template={template} curri={curri} onSave={(changes) => void saveDetails(changes)} />
@@ -478,7 +482,7 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
         <Box sx={{ display: "flex", flexDirection: "column", height: "100%", minHeight: "70vh" }}>
           {/* Mounted at once: the page boots behind the sheet while the template loads. */}
           <LivePreview
-            content={doc}
+            content={shown}
             styles={doc?.style_variables ?? NO_STYLES}
             styleRevision={styleRevision}
             previewType="template"
