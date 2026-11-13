@@ -26,6 +26,16 @@ describe("ConsentModal", () => {
     }
   );
 
+  it("names the providers production uses: Amazon Bedrock models, storage on Google Cloud", () => {
+    renderModal("dark");
+    const note = screen.getByText(/^By accepting, you acknowledge/);
+
+    expect(note).toHaveTextContent("Amazon Web Services (Amazon Bedrock)");
+    expect(note).toHaveTextContent("Anthropic (Claude) and Z.ai (GLM)");
+    expect(note).toHaveTextContent("stored on Google Cloud");
+    expect(note).not.toHaveTextContent(/OpenAI|Gemini|Azure/);
+  });
+
   it("enables Accept and Continue once both policies are accepted", () => {
     renderModal("dark");
     fireEvent.click(screen.getByRole("checkbox", { name: /Terms of Service/ }));

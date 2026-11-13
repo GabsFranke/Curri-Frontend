@@ -24,10 +24,13 @@ export default function RootLayoutClient({
   const isDashboard = pathname?.startsWith("/dashboard");
   const [isLemonSqueezyLoaded, setIsLemonSqueezyLoaded] = useState(false);
 
+  // The checkout script is needed only where a checkout opens.
+  const needsLemonSqueezy = pathname === "/pricing" || !!pathname?.startsWith("/dashboard/billing");
+
   // Load Lemon Squeezy script dynamically
   useEffect(() => {
-    // Skip if already loaded
-    if (isLemonSqueezyLoaded) {
+    // Skip if already loaded or not needed here
+    if (isLemonSqueezyLoaded || !needsLemonSqueezy) {
       return;
     }
 
@@ -57,7 +60,7 @@ export default function RootLayoutClient({
       // Note: The global createLemonSqueezy function remains in memory
       // This is expected behavior as the script may be needed again
     };
-  }, [isLemonSqueezyLoaded]);
+  }, [isLemonSqueezyLoaded, needsLemonSqueezy]);
 
   return (
     <Auth0Provider>

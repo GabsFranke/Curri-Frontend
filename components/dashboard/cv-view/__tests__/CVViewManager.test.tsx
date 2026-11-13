@@ -24,20 +24,20 @@ beforeEach(() => {
 });
 
 describe("CVViewManager", () => {
-  it("shows the gallery on My CVs, with no tab strip even with CVs open", () => {
+  it("shows the gallery on My CVs, with no tab strip even with CVs open", async () => {
     (usePathname as jest.Mock).mockReturnValue(MY_CVS_PATH);
     render(<CVViewManager />);
 
-    expect(screen.getByTestId("gallery")).toBeInTheDocument();
+    expect(await screen.findByTestId("gallery")).toBeInTheDocument();
     expect(screen.queryByTestId("preview")).not.toBeInTheDocument();
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
   });
 
-  it("shows the focused CV's workspace on its page", () => {
+  it("shows the focused CV's workspace on its page", async () => {
     (usePathname as jest.Mock).mockReturnValue(cvPath("cv-1"));
     render(<CVViewManager />);
 
-    expect(screen.getByTestId("preview")).toHaveTextContent("cv-1");
+    expect(await screen.findByTestId("preview")).toHaveTextContent("cv-1");
     expect(screen.queryByTestId("gallery")).not.toBeInTheDocument();
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
   });

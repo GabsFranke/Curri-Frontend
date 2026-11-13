@@ -3,7 +3,7 @@ import { GLM_SAVING_PERCENT } from "@/lib/pricing";
 
 /** What every account gets, whatever it pays. */
 export const INCLUDED = [
-  "Both AI models: Claude Sonnet and GLM",
+  "Three AI levels: Fast, Standard and Best",
   "Every CV template",
   "Importing your profile from a PDF",
   "Your own custom templates",
@@ -46,6 +46,7 @@ export const FAQS: FaqItem[] = [
   },
   {
     question: "Can I switch between AI models?",
-    answer: "Yes. Change your model any time in your dashboard settings. The features stay the same; only the price per CV changes.",
+    answer:
+      "Yes. Pick Fast, Standard or Best in your dashboard settings, and change it any time. The features stay the same; only the price per CV changes. The prices on this page are for Standard, which runs Claude Sonnet or GLM.",
   },
 ];

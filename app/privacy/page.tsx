@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPolicyPage() {
   return (
-    <LegalPage title="Privacy Policy" updated="Last Updated: October 20, 2026">
+    <LegalPage title="Privacy Policy" updated="Last Updated: November 13, 2026">
       <section>
         <Typography variant="h3" component="h2" gutterBottom>
           1. Introduction
@@ -89,7 +89,7 @@ export default function PrivacyPolicyPage() {
         <Typography component="ul" sx={{ pl: 4 }}>
           <li><strong>Service Delivery:</strong> Generate CVs, provide AI assistance, store your data</li>
           <li><strong>Account Management:</strong> Create and maintain your account, authenticate access</li>
-          <li><strong>AI Processing:</strong> Send your data to AI providers (OpenAI, Google, Anthropic) for content generation</li>
+          <li><strong>AI Processing:</strong> Send your data to Amazon Web Services (Amazon Bedrock) to run AI models (Anthropic Claude, Z.ai GLM) for content generation</li>
           <li><strong>Payment Processing:</strong> Process subscriptions and purchases via Lemon Squeezy</li>
           <li><strong>Communication:</strong> Send service updates, respond to inquiries</li>
           <li><strong>Improvement:</strong> Analyze usage to improve features and user experience</li>
@@ -123,31 +123,16 @@ export default function PrivacyPolicyPage() {
             </Link>
           </li>
           <li>
-            <strong>OpenAI:</strong> Processes prompts for AI content generation.{' '}
-            <Link href="https://openai.com/privacy" target="_blank" rel="noopener">
-              OpenAI Privacy Policy
-            </Link>
-          </li>
-          <li>
-            <strong>Google (Gemini AI):</strong> Processes prompts for AI content generation.{' '}
-            <Link href="https://policies.google.com/privacy" target="_blank" rel="noopener">
-              Google Privacy Policy
-            </Link>
-          </li>
-          <li>
-            <strong>Anthropic (Claude AI via AWS Bedrock):</strong> Processes prompts for AI content generation.{' '}
-            <Link href="https://www.anthropic.com/privacy" target="_blank" rel="noopener">
-              Anthropic Privacy Policy
-            </Link>
-            {' | '}
+            <strong>Amazon Web Services (Amazon Bedrock):</strong> Runs the AI models (Anthropic Claude, Z.ai GLM) and
+            the embedding model that process prompts for AI content generation, job matching and profile search.{' '}
             <Link href="https://aws.amazon.com/privacy/" target="_blank" rel="noopener">
               AWS Privacy
             </Link>
           </li>
           <li>
-            <strong>Microsoft Azure Storage:</strong> Stores generated PDF files and uploaded documents.{' '}
-            <Link href="https://privacy.microsoft.com/en-us/privacystatement" target="_blank" rel="noopener">
-              Microsoft Privacy Statement
+            <strong>Google Cloud Storage:</strong> Stores generated PDF files and uploaded documents.{' '}
+            <Link href="https://policies.google.com/privacy" target="_blank" rel="noopener">
+              Google Privacy Policy
             </Link>
           </li>
         </Typography>
@@ -191,17 +176,11 @@ export default function PrivacyPolicyPage() {
           5. AI Data Processing
         </Typography>
         <Typography variant="body1" sx={{ marginBottom: "16px" }}>
-          <strong>Important:</strong> When you use our AI features, your profile data and prompts are sent to third-party 
-          AI providers (OpenAI, Google, Anthropic) for processing. These providers:
-        </Typography>
-        <Typography component="ul" sx={{ pl: 4 }}>
-          <li>Process your data to generate CV content and suggestions</li>
-          <li>May temporarily store your data for up to 30 days for abuse monitoring</li>
-          <li>Do not use your data to train their models (per API terms)</li>
-          <li>Are bound by their respective privacy policies</li>
+          <strong>Important:</strong> When you use our AI features, your profile data and prompts are sent to Amazon Web
+          Services (Amazon Bedrock), which runs the AI models that generate CV content and suggestions.
         </Typography>
         <Typography variant="body1" sx={{ marginBottom: "16px" }}>
-          Jobs For You uses the same providers: your profile and a job&apos;s description to score how well you match the
+          Jobs For You uses the same provider: your profile and a job&apos;s description to score how well you match the
           job, your profile and current search words to suggest new searches, and job descriptions (including any you
           paste) to read a job&apos;s requirements.
         </Typography>

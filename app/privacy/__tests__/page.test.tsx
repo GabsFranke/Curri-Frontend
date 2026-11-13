@@ -18,12 +18,12 @@ const theme = createAppTheme("dark");
 const render = (ui: React.ReactElement) => rtlRender(<ThemeProvider theme={theme}>{ui}</ThemeProvider>);
 
 describe("privacy policy", () => {
-  it("is dated October 20, 2026, in the page and in the sitemap", async () => {
+  it("is dated November 13, 2026, in the page and in the sitemap", async () => {
     render(<PrivacyPolicyPage />);
 
-    expect(screen.getByText("Last Updated: October 20, 2026")).toBeInTheDocument();
+    expect(screen.getByText("Last Updated: November 13, 2026")).toBeInTheDocument();
     const entry = (await sitemap()).find(({ url }) => url === "https://curri-ai.com/privacy");
-    expect(entry?.lastModified).toEqual(new Date("2026-10-20"));
+    expect(entry?.lastModified).toEqual(new Date("2026-11-13"));
   });
 
   it("lists what Jobs For You stores, exported and deleted with the account", () => {

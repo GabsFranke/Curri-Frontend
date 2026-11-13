@@ -11,11 +11,6 @@ const SyntaxHighlighter = lazy(() =>
   }))
 );
 
-// Lazy load the theme
-const oneDarkPromise = import("react-syntax-highlighter/dist/cjs/styles/prism").then(
-  (mod) => mod.oneDark
-);
-
 /**
  * Base markdown configuration for consistent styling and security
  */
@@ -97,8 +92,15 @@ const CodeBlock = ({
 }) => {
   const [style, setStyle] = React.useState<{ [key: string]: React.CSSProperties } | null>(null);
 
+  // Only the one theme in use, loaded with the first code block.
   React.useEffect(() => {
-    oneDarkPromise.then(setStyle);
+    let active = true;
+    import("react-syntax-highlighter/dist/esm/styles/prism/one-dark").then((mod) => {
+      if (active) setStyle(mod.default);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   if (!style) {

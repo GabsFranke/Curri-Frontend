@@ -15,8 +15,8 @@ export function WebsiteStructuredData() {
       "AI-powered content generation",
       "Professional CV templates",
       "ATS-friendly formatting",
-      // The models the home page's pricing toggle names.
-      "Multiple AI models (GLM, Claude Sonnet)",
+      // The levels the settings offer, and the model families the pricing toggle names.
+      "Fast, Standard and Best AI levels (Claude and GLM)",
       "Profile optimization",
       "Job-specific CV tailoring",
       "PDF generation",

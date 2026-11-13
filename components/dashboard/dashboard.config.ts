@@ -2,10 +2,7 @@ import React from "react";
 import dynamic from "next/dynamic";
 
 import ProfileView from "@/components/dashboard/views/ProfileView";
-import MyCVsView from "@/components/dashboard/views/MyCVsView";
 import CVTemplatesView from "@/components/dashboard/views/CVTemplatesView";
-import BillingView from "@/components/dashboard/views/BillingView";
-import SettingsView from "@/components/dashboard/views/SettingsView";
 
 import AccountCircleIcon from "@mui/icons-material/AccountCircle";
 import StyleIcon from "@mui/icons-material/Style";
@@ -15,6 +12,12 @@ import ViewListIcon from "@mui/icons-material/ViewList";
 import WorkIcon from "@mui/icons-material/Work";
 import SendIcon from "@mui/icons-material/Send";
 import { APPLICATIONS_PATH } from "@/components/dashboard/cv-management/cvRoutes";
+
+// The dashboard's [view] route never renders My CVs, Billing or Settings (each has its own page), so
+// their code, the CV editor included, stays out of the route's bundle.
+const MyCVsView = dynamic(() => import("@/components/dashboard/views/MyCVsView"), { ssr: false });
+const BillingView = dynamic(() => import("@/components/dashboard/views/BillingView"), { ssr: false });
+const SettingsView = dynamic(() => import("@/components/dashboard/views/SettingsView"), { ssr: false });
 
 // Loaded on demand: the jobs view and its dialogs are only needed on its route.
 const JobsForYouView = dynamic(

@@ -31,10 +31,15 @@ const visuallyHidden = {
   whiteSpace: "nowrap",
 } as const;
 
-// Loaded after the page: the chat (its markdown renderer) and the CV view are not in the home page's first bundle.
-// Until then the panes are empty and keep their size and look.
-const SampleCanvas = dynamic(() => import("./sample/SampleCanvas"), { ssr: false, loading: () => <Box sx={{ height: "100%" }} /> });
-const SampleChat = dynamic(() => import("./sample/SampleChat"), { ssr: false, loading: () => <Box sx={{ flex: 1, minHeight: 0 }} /> });
+// The chat (its markdown renderer) and the CV view are not in the home page's first bundle, and they load only
+// once the section nears the viewport. Until then the panes are empty and keep their size and look.
+const CanvasPlaceholder = () => <Box sx={{ height: "100%" }} />;
+const ChatPlaceholder = () => <Box sx={{ flex: 1, minHeight: 0 }} />;
+const SampleCanvas = dynamic(() => import("./sample/SampleCanvas"), { ssr: false, loading: CanvasPlaceholder });
+const SampleChat = dynamic(() => import("./sample/SampleChat"), { ssr: false, loading: ChatPlaceholder });
+
+/** How far below the viewport the section is when its files and chunks start loading. */
+const NEAR_MARGIN = "200px";
 
 /** The share of the sample in view that starts it. It pauses only once none of it is. */
 const START_SHARE = 0.35;
@@ -61,8 +66,9 @@ const templateKey = (personId: string, slug: string) => `${personId}/${slug}`;
  * The files of the person shown: its own file and its templates, read when needed
  * (the person's file and its own template as the section mounts, another template
  * when it is picked). `template` is the one picked, or the one shown until it has loaded.
+ * Nothing is read until `enabled`.
  */
-function useSampleFiles(personId: string, picked: string | null) {
+function useSampleFiles(personId: string, picked: string | null, enabled: boolean) {
   const [persona, setPersona] = useState<PersonaFile | null>(null);
   const [templates, setTemplates] = useState<Record<string, TemplateFile>>({});
   const [shown, setShown] = useState<string | null>(null);
@@ -71,6 +77,7 @@ function useSampleFiles(personId: string, picked: string | null) {
   const slug = picked ?? file?.templates[0]?.slug ?? null;
 
   useEffect(() => {
+    if (!enabled) return;
     let current = true;
     setFailed(false);
     loadPersona(personId).then(
@@ -80,10 +87,10 @@ function useSampleFiles(personId: string, picked: string | null) {
     return () => {
       current = false;
     };
-  }, [personId]);
+  }, [personId, enabled]);
 
   useEffect(() => {
-    if (!slug) return;
+    if (!enabled || !slug) return;
     let current = true;
     loadTemplate(personId, slug).then(
       (loaded) => {
@@ -96,7 +103,7 @@ function useSampleFiles(personId: string, picked: string | null) {
     return () => {
       current = false;
     };
-  }, [personId, slug]);
+  }, [personId, slug, enabled]);
 
   const template = (slug && templates[templateKey(personId, slug)]) || (shown?.startsWith(`${personId}/`) ? templates[shown] : null) || null;
   return { persona: file, template, slug, failed };
@@ -253,8 +260,28 @@ export default function LiveSample() {
   const pausedRef = useRef(false);
   const appRef = useRef<HTMLDivElement>(null);
   const person = SAMPLE_PEOPLE[personIndex];
-  const { persona, template, slug, failed } = useSampleFiles(person.id, picked);
+  /** Set once the section is within NEAR_MARGIN of the viewport (at once without IntersectionObserver). */
+  const [near, setNear] = useState(false);
+  const { persona, template, slug, failed } = useSampleFiles(person.id, picked, near);
   const keywords = useMemo(() => sampleKeywords(person), [person]);
+
+  useEffect(() => {
+    const app = appRef.current;
+    if (!app || typeof IntersectionObserver === "undefined") {
+      setNear(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        setNear(true);
+        observer.disconnect();
+      },
+      { rootMargin: NEAR_MARGIN }
+    );
+    observer.observe(app);
+    return () => observer.disconnect();
+  }, []);
 
   // The run's end, for the first paint and reduced motion: its rows are stamped from now.
   useEffect(() => {
@@ -388,16 +415,20 @@ export default function LiveSample() {
             <SampleInspector person={person} file={persona} tab={tab} onTab={setTab} scored={state.scored} slug={slug} onTemplate={setPicked} />
           </div>
           <div className="canvas">
-            <SampleCanvas
-              key={`${person.id}:${run}`}
-              personId={person.id}
-              persona={persona}
-              template={template}
-              frame={frame}
-              writing={state.writing}
-              editable={state.done && !playing}
-              keywords={keywords}
-            />
+            {near ? (
+              <SampleCanvas
+                key={`${person.id}:${run}`}
+                personId={person.id}
+                persona={persona}
+                template={template}
+                frame={frame}
+                writing={state.writing}
+                editable={state.done && !playing}
+                keywords={keywords}
+              />
+            ) : (
+              <CanvasPlaceholder />
+            )}
           </div>
           <section className="chat" id={sheetId} aria-label="Chat" data-collapsed={collapsed || undefined}>
             <div className="chat-top">Chat</div>
@@ -405,7 +436,7 @@ export default function LiveSample() {
               <span className="bar" />
               Chat
             </ButtonBase>
-            <SampleChat state={state} playing={playing && !paused} cvName={cvName} collapsed={collapsed} />
+            {near ? <SampleChat state={state} playing={playing && !paused} cvName={cvName} collapsed={collapsed} /> : <ChatPlaceholder />}
           </section>
         </div>
       </Box>
