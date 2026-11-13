@@ -17,14 +17,6 @@ jest.mock("@/store/billingStore", () => ({
 jest.mock("@/hooks/useBillingActions", () => ({
   useBillingActions: () => ({ cancelSubscription, reactivateSubscription, getManagementUrl, isLoading: false }),
 }));
-jest.mock("@/hooks/useBillingConfig", () => ({
-  useBillingConfig: () => ({
-    tiers: [
-      { tier: "BASIC", variantId: "v-basic" },
-      { tier: "PREMIUM", variantId: "v-premium" },
-    ],
-  }),
-}));
 jest.mock("@/hooks/useSnackbar", () => ({
   useSnackbar: () => ({ showSnackbar }),
 }));
@@ -188,16 +180,5 @@ describe("BalancePanel", () => {
     expect(screen.getByText("Trial")).toBeInTheDocument();
     expect(screen.getByText("Trial ends")).toBeInTheDocument();
     expect(screen.getByText("Nov 2, 2026")).toBeInTheDocument();
-  });
-
-  it("says when a scheduled downgrade starts, and shows nothing of it otherwise", () => {
-    const { unmount } = renderPanel({
-      subscription: subscription({ tier: "PREMIUM", plan_id: "v-basic" }),
-    });
-    expect(screen.getByText("Premium until Nov 17, 2026, then Basic")).toBeInTheDocument();
-    unmount();
-
-    renderPanel({ subscription: subscription({ tier: "PREMIUM", plan_id: "v-premium" }) });
-    expect(screen.queryByText(/until .*, then/)).not.toBeInTheDocument();
   });
 });

@@ -75,10 +75,14 @@ jest.mock("@/hooks/useBillingConfig", () => ({
 
 const mockSubscribeToPlan = jest.fn();
 const mockPurchaseCredits = jest.fn();
+const mockCancelSubscription = jest.fn();
+const mockReactivateSubscription = jest.fn();
 jest.mock("@/hooks/useBillingActions", () => ({
   useBillingActions: () => ({
     subscribeToPlan: mockSubscribeToPlan,
     purchaseCredits: mockPurchaseCredits,
+    cancelSubscription: mockCancelSubscription,
+    reactivateSubscription: mockReactivateSubscription,
     isLoading: false,
   }),
 }));
@@ -86,6 +90,7 @@ jest.mock("@/hooks/useBillingActions", () => ({
 let mockSubscription: {
   tier: string;
   plan_id?: string;
+  cancel_at_period_end?: boolean;
   current_period_start?: string;
   current_period_end?: string;
 } | null = null;
@@ -366,45 +371,48 @@ describe("PricingPageClient", () => {
 
     fireEvent.click(within(card("Monthly")).getByRole("button", { name: "Switch plan" }));
     expect(screen.getByRole("dialog", { name: "Switch to Basic" })).toHaveTextContent(
-      "You keep Standard and your credits until Dec 1, 2026. From then you pay $10.00 a month. Nothing is charged now."
+      "Your Standard plan stays active, with its credits, until Dec 1, 2026, then ends. " +
+        "Nothing is charged or refunded. After that, subscribe to Basic here. You can resume Standard until then."
     );
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
-    await waitFor(() => expect(mockSubscribeToPlan).toHaveBeenLastCalledWith("variant-monthly", "BASIC"));
-    expect(mockSubscribeToPlan).toHaveBeenCalledTimes(2);
+    // A lower plan cancels the current one; it never changes the plan.
+    await waitFor(() => expect(mockCancelSubscription).toHaveBeenCalledTimes(1));
+    expect(mockSubscribeToPlan).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     // No primary Subscribe for someone who already has a plan.
     expect(screen.getAllByRole("article").flatMap((plan) => [...plan.querySelectorAll(".MuiButton-contained")])).toHaveLength(0);
   });
 
-  it("with a downgrade pending, says when it starts, offers Keep and shows the lower plan as scheduled", async () => {
+  it("while the plan is cancelled, offers Resume on it, a disabled From button on lower plans and Upgrade on higher ones", async () => {
     mockUser = { sub: "auth0|1" };
     mockSubscription = {
       tier: "STANDARD",
-      plan_id: "variant-monthly",
+      plan_id: "variant-quarterly",
+      cancel_at_period_end: true,
       current_period_start: "2026-11-01T12:00:00Z",
       current_period_end: "2026-12-01T12:00:00Z",
     };
-    mockSubscribeToPlan.mockResolvedValue(undefined);
+    mockReactivateSubscription.mockResolvedValue(undefined);
 
     renderPage();
 
-    expect(within(card("Monthly")).getByText("Scheduled")).toBeInTheDocument();
-    expect(within(card("Monthly")).queryByRole("button")).not.toBeInTheDocument();
-    expect(within(card("Quarterly")).getByText("Standard until Dec 1, 2026, then Basic")).toBeInTheDocument();
     expect(within(card("Quarterly")).queryByText("Active plan")).not.toBeInTheDocument();
-    const keep = within(card("Quarterly")).getByRole("button", { name: "Keep Standard" });
-    await waitFor(() => expect(keep).toBeEnabled());
+    const resume = within(card("Quarterly")).getByRole("button", { name: "Resume Standard" });
+    await waitFor(() => expect(resume).toBeEnabled());
+    expect(within(card("Monthly")).getByRole("button", { name: "From Dec 1, 2026" })).toBeDisabled();
+    await waitFor(() => expect(within(card("Yearly")).getByRole("button", { name: "Upgrade" })).toBeEnabled());
 
-    fireEvent.click(keep);
+    fireEvent.click(resume);
 
-    expect(screen.getByRole("dialog", { name: "Stay on Standard" })).toHaveTextContent(
-      "Your switch to Basic on Dec 1, 2026 is cancelled. Nothing is charged now."
+    expect(screen.getByRole("dialog", { name: "Resume Standard" })).toHaveTextContent(
+      "Standard renews on Dec 1, 2026 at $30.00 a quarter, as before. Nothing is charged now."
     );
-    expect(mockSubscribeToPlan).not.toHaveBeenCalled();
+    expect(mockReactivateSubscription).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
 
-    await waitFor(() => expect(mockSubscribeToPlan).toHaveBeenCalledWith("variant-quarterly", "STANDARD"));
+    await waitFor(() => expect(mockReactivateSubscription).toHaveBeenCalledTimes(1));
+    expect(mockSubscribeToPlan).not.toHaveBeenCalled();
   });
 
   it("has one contained button among the plans: Monthly's", () => {

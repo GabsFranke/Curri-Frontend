@@ -5,7 +5,7 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import { NARROW, START_FREE_HREF, Segmented } from "@/components/public";
-import PlanChangeDialog, { pendingDowngrade, tierName } from "@/components/billing/PlanChangeDialog";
+import PlanChangeDialog, { tierName } from "@/components/billing/PlanChangeDialog";
 import { useBillingActions } from "@/hooks/useBillingActions";
 import { useBillingConfig } from "@/hooks/useBillingConfig";
 import { useBillingStore } from "@/store/billingStore";
@@ -92,9 +92,8 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
         }))
       : [{ months: 1, price: MONTHLY_PLAN.price, credits: MONTHLY_PLAN.credits }];
   const currentIndex = subscription ? plans.findIndex((plan) => plan.tier === subscription.tier) : -1;
-  // A lower plan the subscriber has scheduled for the next renewal: they keep the paid plan until then.
-  const pending = pendingDowngrade(subscription, tiers);
-  const pendingIndex = pending ? plans.findIndex((plan) => plan.tier === pending.tier) : -1;
+  // A cancelled plan stays active until the period ends; it can be resumed, and a lower plan waits for the end.
+  const cancelling = !!subscription?.cancel_at_period_end;
 
   const topUps = config?.fundingOptions ?? [];
   const sortedTopUps = [...topUps].sort((a, b) => a.amountCents - b.amountCents);
@@ -125,40 +124,32 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
   const planBusy = busy || (isAuthenticated && (!subscriptionChecked || !!subscriptionError));
 
   const planAction = (plan: Plan, index: number) => {
-    if (index === currentIndex && !pending) return <QuietLabel>Active plan</QuietLabel>;
-    if (index === pendingIndex) return <QuietLabel>Scheduled</QuietLabel>;
-    const keeping = index === currentIndex;
-    const label = keeping
-      ? `Keep ${tierName(plan.tier ?? "")}`
-      : currentIndex === -1
-        ? "Subscribe"
-        : currentIndex < index
-          ? "Upgrade"
-          : "Switch plan";
-    const button = (
+    const resuming = cancelling && index === currentIndex;
+    if (index === currentIndex && !cancelling) return <QuietLabel>Active plan</QuietLabel>;
+    const waiting = cancelling && currentIndex !== -1 && index < currentIndex;
+    const label = resuming
+      ? `Resume ${tierName(plan.tier ?? "")}`
+      : waiting
+        ? `From ${formatShortDate(subscription?.current_period_end ?? "")}`
+        : currentIndex === -1
+          ? "Subscribe"
+          : currentIndex < index
+            ? "Upgrade"
+            : "Switch plan";
+    return (
       <Button
         // The one primary button: the first plan's Subscribe, for visitors and accounts without a plan.
         variant={currentIndex === -1 && index === 0 ? "contained" : "outlined"}
         size="large"
         fullWidth
         // Without the tiers there is nothing to subscribe to yet; visitors can still log in.
-        disabled={planBusy || (isAuthenticated && !plan.variantId)}
+        disabled={planBusy || waiting || (isAuthenticated && !plan.variantId)}
         {...(isAuthenticated
           ? { onClick: () => plan.variantId && buy(plan.variantId, plan.tier) }
           : { href: loginHref(plan.variantId) })}
       >
         {label}
       </Button>
-    );
-    if (!keeping || !pending || !subscription) return button;
-    return (
-      <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-        <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          {tierName(subscription.tier)} until {formatShortDate(subscription.current_period_end)}, then{" "}
-          {tierName(pending.tier)}
-        </Typography>
-        {button}
-      </Box>
     );
   };
 

@@ -9,13 +9,13 @@ import Typography from "@mui/material/Typography";
 import type { Theme } from "@mui/material/styles";
 import { mutate } from "swr";
 import SettingsSection from "@/components/ui/SettingsSection";
-import { formatCredit } from "@/lib/formatters";
+import { formatCredit, formatShortDate } from "@/lib/formatters";
 import { useBillingActions } from "@/hooks/useBillingActions";
 import { useBillingConfig } from "@/hooks/useBillingConfig";
 import { subscribeToLemonSqueezyEvent } from "@/lib/lemon-squeezy";
 import logger from "@/lib/logger";
 import { useBillingStore } from "@/store/billingStore";
-import PlanChangeDialog, { pendingDowngrade, tierName } from "./PlanChangeDialog";
+import PlanChangeDialog, { tierName } from "./PlanChangeDialog";
 
 /** The one-time amount marked Popular. */
 const POPULAR_AMOUNT_CENTS = 2500;
@@ -165,8 +165,8 @@ export function AddCredit({ preselectedPriceId, onPurchaseSuccess, onPurchaseErr
 
     const currentTier = subscription?.tier || "FREE";
     const currentTierIndex = tiers.findIndex((tier) => tier.tier === currentTier);
-    // A lower plan scheduled for the next renewal: the paid plan stays current until then.
-    const pending = pendingDowngrade(subscription, tiers);
+    // A cancelled plan stays active until the period ends; it can be resumed, and a lower plan waits for the end.
+    const cancelling = !!subscription?.cancel_at_period_end;
 
     return (
       <>
@@ -182,9 +182,9 @@ export function AddCredit({ preselectedPriceId, onPurchaseSuccess, onPurchaseErr
           <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 1.5 }}>
             {tiers.map((tier, tierIndex) => {
               const isCurrent = tier.tier === currentTier;
-              const isPending = tier.tier === pending?.tier;
               const isUpgrade = currentTierIndex < tierIndex;
               const isDowngrade = currentTierIndex > tierIndex && currentTierIndex !== -1;
+              const waiting = cancelling && isDowngrade;
               const period = billingPeriod(tier.billingIntervalMonths);
               const priceCents = Math.round(tier.totalPrice * 100);
               const bonusCents = tier.totalCreditsCents - priceCents;
@@ -218,7 +218,7 @@ export function AddCredit({ preselectedPriceId, onPurchaseSuccess, onPurchaseErr
                     in credits per {period}
                     {bonusCents > 0 && <>, includes {formatCredit(bonusCents)} bonus</>}
                   </Typography>
-                  {(isCurrent && !pending) || isPending ? (
+                  {isCurrent && !cancelling ? (
                     <Typography
                       variant="body2"
                       sx={{
@@ -226,23 +226,25 @@ export function AddCredit({ preselectedPriceId, onPurchaseSuccess, onPurchaseErr
                         mt: "auto",
                         fontWeight: 600
                       }}>
-                      {isPending ? "Scheduled" : "Active plan"}
+                      Active plan
                     </Typography>
                   ) : (
                     <Button
                       variant="outlined"
                       size="small"
-                      disabled={isActionLoading}
+                      disabled={isActionLoading || waiting}
                       onClick={() => handlePurchase(tier.variantId, tier.tier)}
                       sx={{ mt: "auto", alignSelf: "flex-start" }}
                     >
                       {isCurrent
-                        ? `Keep ${tierName(tier.tier)}`
-                        : isUpgrade
-                          ? "Upgrade"
-                          : isDowngrade
-                            ? "Switch plan"
-                            : "Subscribe"}
+                        ? `Resume ${tierName(tier.tier)}`
+                        : waiting
+                          ? `From ${formatShortDate(subscription?.current_period_end ?? "")}`
+                          : isUpgrade
+                            ? "Upgrade"
+                            : isDowngrade
+                              ? "Switch plan"
+                              : "Subscribe"}
                     </Button>
                   )}
                 </Box>
