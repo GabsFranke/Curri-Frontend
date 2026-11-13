@@ -113,6 +113,40 @@ describe("AddCredit", () => {
     expect(within(plan).queryByRole("button")).not.toBeInTheDocument();
   });
 
+  it("with a downgrade pending, offers Keep on the paid plan and shows the lower plan as scheduled", async () => {
+    mockTiers = [
+      ...TIERS,
+      { ...TIERS[0], tier: "PREMIUM", variantId: "v-premium", totalCreditsCents: 9000, billingIntervalMonths: 3, totalPrice: 30 },
+    ];
+    billingState.subscription = {
+      tier: "PREMIUM",
+      plan_id: "v-basic",
+      status: "ACTIVE",
+      current_period_start: "2026-11-01T12:00:00Z",
+      current_period_end: "2026-12-01T12:00:00Z",
+    } as Subscription;
+    subscribeToPlan.mockResolvedValue(undefined);
+    renderAddCredit();
+
+    const scheduled = screen.getByRole("article", { name: "Monthly" });
+    expect(within(scheduled).getByText("Scheduled")).toBeInTheDocument();
+    expect(within(scheduled).queryByRole("button")).not.toBeInTheDocument();
+
+    const paid = screen.getByRole("article", { name: "Quarterly" });
+    expect(within(paid).getByText("Current")).toBeInTheDocument();
+    expect(within(paid).queryByText("Active plan")).not.toBeInTheDocument();
+    fireEvent.click(within(paid).getByRole("button", { name: "Keep Premium" }));
+
+    expect(screen.getByRole("dialog", { name: "Stay on Premium" })).toHaveTextContent(
+      "Your switch to Basic on Dec 1, 2026 is cancelled. Nothing is charged now."
+    );
+    expect(subscribeToPlan).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+    await waitFor(() => expect(subscribeToPlan).toHaveBeenCalledWith("v-premium", "PREMIUM"));
+  });
+
   it("buys a one-time top-up, with $25.00 marked popular", () => {
     renderAddCredit();
 

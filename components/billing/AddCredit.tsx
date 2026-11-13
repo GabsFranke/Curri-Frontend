@@ -15,7 +15,7 @@ import { useBillingConfig } from "@/hooks/useBillingConfig";
 import { subscribeToLemonSqueezyEvent } from "@/lib/lemon-squeezy";
 import logger from "@/lib/logger";
 import { useBillingStore } from "@/store/billingStore";
-import PlanChangeDialog from "./PlanChangeDialog";
+import PlanChangeDialog, { pendingDowngrade, tierName } from "./PlanChangeDialog";
 
 /** The one-time amount marked Popular. */
 const POPULAR_AMOUNT_CENTS = 2500;
@@ -165,6 +165,8 @@ export function AddCredit({ preselectedPriceId, onPurchaseSuccess, onPurchaseErr
 
     const currentTier = subscription?.tier || "FREE";
     const currentTierIndex = tiers.findIndex((tier) => tier.tier === currentTier);
+    // A lower plan scheduled for the next renewal: the paid plan stays current until then.
+    const pending = pendingDowngrade(subscription, tiers);
 
     return (
       <>
@@ -180,6 +182,7 @@ export function AddCredit({ preselectedPriceId, onPurchaseSuccess, onPurchaseErr
           <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 1.5 }}>
             {tiers.map((tier, tierIndex) => {
               const isCurrent = tier.tier === currentTier;
+              const isPending = tier.tier === pending?.tier;
               const isUpgrade = currentTierIndex < tierIndex;
               const isDowngrade = currentTierIndex > tierIndex && currentTierIndex !== -1;
               const period = billingPeriod(tier.billingIntervalMonths);
@@ -215,7 +218,7 @@ export function AddCredit({ preselectedPriceId, onPurchaseSuccess, onPurchaseErr
                     in credits per {period}
                     {bonusCents > 0 && <>, includes {formatCredit(bonusCents)} bonus</>}
                   </Typography>
-                  {isCurrent ? (
+                  {(isCurrent && !pending) || isPending ? (
                     <Typography
                       variant="body2"
                       sx={{
@@ -223,7 +226,7 @@ export function AddCredit({ preselectedPriceId, onPurchaseSuccess, onPurchaseErr
                         mt: "auto",
                         fontWeight: 600
                       }}>
-                      Active plan
+                      {isPending ? "Scheduled" : "Active plan"}
                     </Typography>
                   ) : (
                     <Button
@@ -233,7 +236,13 @@ export function AddCredit({ preselectedPriceId, onPurchaseSuccess, onPurchaseErr
                       onClick={() => handlePurchase(tier.variantId, tier.tier)}
                       sx={{ mt: "auto", alignSelf: "flex-start" }}
                     >
-                      {isUpgrade ? "Upgrade" : isDowngrade ? "Switch plan" : "Subscribe"}
+                      {isCurrent
+                        ? `Keep ${tierName(tier.tier)}`
+                        : isUpgrade
+                          ? "Upgrade"
+                          : isDowngrade
+                            ? "Switch plan"
+                            : "Subscribe"}
                     </Button>
                   )}
                 </Box>

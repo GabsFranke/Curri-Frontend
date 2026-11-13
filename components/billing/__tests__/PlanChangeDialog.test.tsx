@@ -43,9 +43,10 @@ const TIERS = [BASIC, PREMIUM];
 
 // A 30 day period; with the clock at 11 November noon, 20 days are left.
 const NOW = new Date("2026-11-11T12:00:00Z");
-const subscriptionOn = (tier: "BASIC" | "PREMIUM"): Subscription =>
+const subscriptionOn = (tier: "BASIC" | "PREMIUM", planId?: string): Subscription =>
   ({
     tier,
+    plan_id: planId ?? (tier === "BASIC" ? "v-basic" : "v-premium"),
     status: "ACTIVE",
     current_period_start: "2026-11-01T12:00:00Z",
     current_period_end: "2026-12-01T12:00:00Z",
@@ -100,15 +101,29 @@ describe("PlanChangeDialog", () => {
     );
   });
 
-  it("shows a downgrade as free now, with the lower price from the renewal date", () => {
+  it("schedules a downgrade for the renewal date: the paid plan stays, nothing is charged now", () => {
     billingState.subscription = subscriptionOn("PREMIUM");
 
     renderDialog("v-basic");
 
     expect(screen.getByRole("dialog", { name: "Switch to Basic" })).toBeInTheDocument();
-    expect(screen.getByRole("dialog")).toHaveTextContent("Nothing is charged now and your credits stay.");
-    expect(screen.getByRole("dialog")).toHaveTextContent("From Dec 1, 2026 you pay $10.00 a month.");
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "You keep Premium and your credits until Dec 1, 2026. From then you pay $10.00 a month. Nothing is charged now."
+    );
     expect(screen.getByRole("dialog")).not.toHaveTextContent("final charge");
+  });
+
+  it("cancels a pending downgrade when the paid plan is picked again", () => {
+    billingState.subscription = subscriptionOn("PREMIUM", "v-basic");
+
+    renderDialog("v-premium");
+
+    expect(screen.getByRole("dialog", { name: "Stay on Premium" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "Your switch to Basic on Dec 1, 2026 is cancelled. Nothing is charged now."
+    );
+    expect(screen.getByRole("dialog")).not.toHaveTextContent("From then you pay");
+    expect(subscribeToPlan).not.toHaveBeenCalled();
   });
 
   it("sends nothing before Confirm, and Cancel closes without sending", () => {
@@ -143,14 +158,28 @@ describe("PlanChangeDialog", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("confirms a downgrade with a plain message", async () => {
+  it("confirms a downgrade by saying when the plan switches", async () => {
     billingState.subscription = subscriptionOn("PREMIUM");
     subscribeToPlan.mockResolvedValue(undefined);
     renderDialog("v-basic");
 
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
 
-    await waitFor(() => expect(showSnackbar).toHaveBeenCalledWith("Your plan has changed.", "success"));
+    await waitFor(() => expect(subscribeToPlan).toHaveBeenCalledWith("v-basic", "BASIC"));
+    await waitFor(() =>
+      expect(showSnackbar).toHaveBeenCalledWith("Your plan switches to Basic on Dec 1, 2026.", "success")
+    );
+  });
+
+  it("confirms keeping the plan", async () => {
+    billingState.subscription = subscriptionOn("PREMIUM", "v-basic");
+    subscribeToPlan.mockResolvedValue(undefined);
+    renderDialog("v-premium");
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+    await waitFor(() => expect(subscribeToPlan).toHaveBeenCalledWith("v-premium", "PREMIUM"));
+    await waitFor(() => expect(showSnackbar).toHaveBeenCalledWith("You stay on Premium.", "success"));
   });
 
   it("reports a failed change and closes", async () => {

@@ -9,7 +9,7 @@ import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import Typography from "@mui/material/Typography";
-import type { SubscriptionTierConfig } from "@/types/billing.types";
+import type { Subscription, SubscriptionTier, SubscriptionTierConfig } from "@/types/billing.types";
 import { formatCurrency, formatShortDate } from "@/lib/formatters";
 import logger from "@/lib/logger";
 import { useBillingActions } from "@/hooks/useBillingActions";
@@ -19,7 +19,23 @@ import { useBillingStore } from "@/store/billingStore";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** "PREMIUM" as "Premium". */
-const tierName = (tier: string) => tier.charAt(0) + tier.slice(1).toLowerCase();
+export const tierName = (tier: string) => tier.charAt(0) + tier.slice(1).toLowerCase();
+
+/** The tier order the backend uses; a plan's rank, not its price, says whether a change is an upgrade. */
+const TIER_ORDER: SubscriptionTier[] = ["FREE", "BASIC", "STANDARD", "PREMIUM", "PRO"];
+
+/**
+ * The lower plan a subscriber has scheduled for their next renewal, if any: the plan their
+ * subscription will renew on (`plan_id`) ranks below the plan they paid for (`tier`).
+ */
+export function pendingDowngrade(
+  subscription: Subscription | null,
+  tiers: SubscriptionTierConfig[]
+): SubscriptionTierConfig | undefined {
+  if (!subscription?.plan_id) return undefined;
+  const planned = tiers.find((tier) => tier.variantId === subscription.plan_id);
+  return planned && TIER_ORDER.indexOf(planned.tier) < TIER_ORDER.indexOf(subscription.tier) ? planned : undefined;
+}
 
 /** "a month", "a quarter", "a year" for a billing interval in months. */
 const perPeriod = (months: number) =>
@@ -42,8 +58,10 @@ export interface PlanChangeDialogProps {
 
 /**
  * Asks before a plan change is sent. An upgrade shows the prorated charge and
- * the credits it brings (estimates: Lemon Squeezy computes the real charge), a
- * downgrade shows that nothing is charged now. Nothing is sent until Confirm.
+ * the credits it brings (estimates: Lemon Squeezy computes the real charge). A
+ * downgrade is scheduled for the end of the period and charges nothing now, and
+ * picking the paid plan again while one is scheduled cancels it. Nothing is
+ * sent until Confirm.
  */
 export default function PlanChangeDialog({ variantId, tiers, onClose, onError, now }: PlanChangeDialogProps) {
   const subscription = useBillingStore((state) => state.subscription);
@@ -61,7 +79,13 @@ export default function PlanChangeDialog({ variantId, tiers, onClose, onError, n
   const current = subscription ? tiers.find((tier) => tier.tier === subscription.tier) : undefined;
 
   const renewal = subscription?.current_period_end ? formatShortDate(subscription.current_period_end) : null;
-  const isUpgrade = !!target && !!current && target.totalPrice > current.totalPrice;
+  const targetRank = target ? TIER_ORDER.indexOf(target.tier) : -1;
+  const currentRank = subscription ? TIER_ORDER.indexOf(subscription.tier) : -1;
+  const isUpgrade = !!target && !!subscription && targetRank > currentRank;
+  const isKeep = !!target && !!subscription && targetRank === currentRank;
+  const scheduled = pendingDowngrade(subscription, tiers);
+  const paidName = subscription ? tierName(subscription.tier) : "";
+  const renewalText = renewal ?? "your next renewal";
 
   // Lemon Squeezy prorates by the exact time left in the period, so the share is taken the same way;
   // the whole days are only for the text.
@@ -87,7 +111,9 @@ export default function PlanChangeDialog({ variantId, tiers, onClose, onError, n
       showSnackbar(
         isUpgrade
           ? "Your plan has changed. The added credits appear once the payment goes through."
-          : "Your plan has changed.",
+          : isKeep
+            ? `You stay on ${paidName}.`
+            : `Your plan switches to ${tierName(target.tier)} on ${renewalText}.`,
         "success"
       );
     } catch (error) {
@@ -125,38 +151,53 @@ export default function PlanChangeDialog({ variantId, tiers, onClose, onError, n
     >
       {target && (
         <>
-          <DialogTitle id="plan-change-title">Switch to {tierName(target.tier)}</DialogTitle>
+          <DialogTitle id="plan-change-title">
+            {isKeep ? `Stay on ${paidName}` : `Switch to ${tierName(target.tier)}`}
+          </DialogTitle>
           <DialogContent>
             <Box id="plan-change-text" sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-              {isUpgrade ? (
-                payNow !== null && creditsNow !== null ? (
+              {isKeep ? (
+                <Typography variant="body2">
+                  {scheduled && `Your switch to ${tierName(scheduled.tier)} on ${renewalText} is cancelled. `}
+                  Nothing is charged now.
+                </Typography>
+              ) : isUpgrade ? (
+                <>
+                  {payNow !== null && creditsNow !== null ? (
+                    <Typography variant="body2">
+                      You pay{" "}
+                      <Box component="span" sx={(theme) => ({ fontFamily: theme.tokens.font.mono })}>
+                        {dollars(payNow)}
+                      </Box>{" "}
+                      now (the difference for the {daysLeft === 1 ? "1 day" : `${daysLeft} days`} left in this period), plus tax if any, and{" "}
+                      <Box component="span" sx={(theme) => ({ fontFamily: theme.tokens.font.mono })}>
+                        {dollars(creditsNow)}
+                      </Box>{" "}
+                      of credits are added once the payment goes through.
+                    </Typography>
+                  ) : (
+                    <Typography variant="body2">
+                      You pay the difference for the days left in this period now, plus tax if any, and credits for it are
+                      added once the payment goes through.
+                    </Typography>
+                  )}
                   <Typography variant="body2">
-                    You pay{" "}
+                    {renewal ? `From ${renewal} you` : "From your next renewal you"} pay{" "}
                     <Box component="span" sx={(theme) => ({ fontFamily: theme.tokens.font.mono })}>
-                      {dollars(payNow)}
+                      {dollars(target.totalPrice)}
                     </Box>{" "}
-                    now (the difference for the {daysLeft === 1 ? "1 day" : `${daysLeft} days`} left in this period), plus tax if any, and{" "}
-                    <Box component="span" sx={(theme) => ({ fontFamily: theme.tokens.font.mono })}>
-                      {dollars(creditsNow)}
-                    </Box>{" "}
-                    of credits are added once the payment goes through.
+                    {perPeriod(target.billingIntervalMonths)}.
                   </Typography>
-                ) : (
-                  <Typography variant="body2">
-                    You pay the difference for the days left in this period now, plus tax if any, and credits for it are
-                    added once the payment goes through.
-                  </Typography>
-                )
+                </>
               ) : (
-                <Typography variant="body2">Nothing is charged now and your credits stay.</Typography>
+                <Typography variant="body2">
+                  You keep {paidName} and your credits until {renewalText}. From then you pay{" "}
+                  <Box component="span" sx={(theme) => ({ fontFamily: theme.tokens.font.mono })}>
+                    {dollars(target.totalPrice)}
+                  </Box>{" "}
+                  {perPeriod(target.billingIntervalMonths)}. Nothing is charged now.
+                </Typography>
               )}
-              <Typography variant="body2">
-                {renewal ? `From ${renewal} you` : "From your next renewal you"} pay{" "}
-                <Box component="span" sx={(theme) => ({ fontFamily: theme.tokens.font.mono })}>
-                  {dollars(target.totalPrice)}
-                </Box>{" "}
-                {perPeriod(target.billingIntervalMonths)}.
-              </Typography>
               {isUpgrade && (
                 <Typography variant="caption" sx={{ color: "text.secondary" }}>
                   Lemon Squeezy makes the final charge and adds tax where it applies, so it can differ by a cent.

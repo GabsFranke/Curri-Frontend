@@ -5,11 +5,12 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import { NARROW, START_FREE_HREF, Segmented } from "@/components/public";
-import PlanChangeDialog from "@/components/billing/PlanChangeDialog";
+import PlanChangeDialog, { pendingDowngrade, tierName } from "@/components/billing/PlanChangeDialog";
 import { useBillingActions } from "@/hooks/useBillingActions";
 import { useBillingConfig } from "@/hooks/useBillingConfig";
 import { useBillingStore } from "@/store/billingStore";
 import { MONTHLY_PLAN, SIGNUP_CREDIT, TOP_UP_AMOUNTS, cvsFor, formatMoney, type PricedModel } from "@/lib/pricing";
+import { formatShortDate } from "@/lib/formatters";
 import logger from "@/lib/logger";
 
 export interface PlanCardsProps {
@@ -91,6 +92,9 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
         }))
       : [{ months: 1, price: MONTHLY_PLAN.price, credits: MONTHLY_PLAN.credits }];
   const currentIndex = subscription ? plans.findIndex((plan) => plan.tier === subscription.tier) : -1;
+  // A lower plan the subscriber has scheduled for the next renewal: they keep the paid plan until then.
+  const pending = pendingDowngrade(subscription, tiers);
+  const pendingIndex = pending ? plans.findIndex((plan) => plan.tier === pending.tier) : -1;
 
   const topUps = config?.fundingOptions ?? [];
   const sortedTopUps = [...topUps].sort((a, b) => a.amountCents - b.amountCents);
@@ -121,9 +125,17 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
   const planBusy = busy || (isAuthenticated && (!subscriptionChecked || !!subscriptionError));
 
   const planAction = (plan: Plan, index: number) => {
-    if (index === currentIndex) return <QuietLabel>Active plan</QuietLabel>;
-    const label = currentIndex === -1 ? "Subscribe" : currentIndex < index ? "Upgrade" : "Switch plan";
-    return (
+    if (index === currentIndex && !pending) return <QuietLabel>Active plan</QuietLabel>;
+    if (index === pendingIndex) return <QuietLabel>Scheduled</QuietLabel>;
+    const keeping = index === currentIndex;
+    const label = keeping
+      ? `Keep ${tierName(plan.tier ?? "")}`
+      : currentIndex === -1
+        ? "Subscribe"
+        : currentIndex < index
+          ? "Upgrade"
+          : "Switch plan";
+    const button = (
       <Button
         // The one primary button: the first plan's Subscribe, for visitors and accounts without a plan.
         variant={currentIndex === -1 && index === 0 ? "contained" : "outlined"}
@@ -137,6 +149,16 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
       >
         {label}
       </Button>
+    );
+    if (!keeping || !pending || !subscription) return button;
+    return (
+      <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          {tierName(subscription.tier)} until {formatShortDate(subscription.current_period_end)}, then{" "}
+          {tierName(pending.tier)}
+        </Typography>
+        {button}
+      </Box>
     );
   };
 

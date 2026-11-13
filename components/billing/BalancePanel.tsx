@@ -17,7 +17,9 @@ import SettingsSection from "@/components/ui/SettingsSection";
 import InlineConfirm from "@/components/ui/InlineConfirm";
 import { useBillingStore } from "@/store/billingStore";
 import { useBillingActions } from "@/hooks/useBillingActions";
+import { useBillingConfig } from "@/hooks/useBillingConfig";
 import { useSnackbar } from "@/hooks/useSnackbar";
+import { pendingDowngrade, tierName } from "./PlanChangeDialog";
 
 type StatusTone = "success" | "info" | "warning" | "error" | "default";
 
@@ -31,9 +33,6 @@ const STATUS: Record<SubscriptionStatus, { label: string; tone: StatusTone }> = 
 };
 
 const monoSx = (theme: Theme) => ({ fontFamily: theme.tokens.font.mono });
-
-/** "STANDARD" as "Standard". */
-const tierName = (tier: string) => tier.charAt(0) + tier.slice(1).toLowerCase();
 
 /** A subscription status as a small soft label in its status colour. */
 function StatusLabel({ status }: { status: SubscriptionStatus }) {
@@ -101,6 +100,7 @@ export function BalancePanel({
   const { fetchSubscription } = useBillingStore();
   const { cancelSubscription, reactivateSubscription, getManagementUrl, isLoading: isActionLoading } = useBillingActions();
   const { showSnackbar } = useSnackbar();
+  const { tiers } = useBillingConfig({ enabled: true });
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -142,6 +142,8 @@ export function BalancePanel({
   const isActive = subscription?.status === "ACTIVE";
   const canCancel = !!subscription && !subscription.cancel_at_period_end && isActive;
   const canReactivate = !!subscription && subscription.cancel_at_period_end;
+  // A lower plan scheduled for the next renewal: the paid plan is the current one until then.
+  const pending = pendingDowngrade(subscription, tiers);
 
   return (
     <SettingsSection
@@ -192,6 +194,12 @@ export function BalancePanel({
           </Typography>
           {subscription && <StatusLabel status={subscription.status} />}
         </Box>
+        {subscription && pending && (
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
+            {tierName(subscription.tier)} until {formatShortDate(subscription.current_period_end)}, then{" "}
+            {tierName(pending.tier)}
+          </Typography>
+        )}
 
         {!subscription ? (
           tierConfig?.description && (
