@@ -1,5 +1,5 @@
 import { useUser } from "@auth0/nextjs-auth0";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import * as apiClient from "@/lib/api";
 import { updateCvContent as updateCvContentApi } from "@/lib/api";
 import logger from "@/lib/logger";
@@ -11,8 +11,12 @@ import type {
 
 export const useApiClient = () => {
   const { user, error: authError, isLoading: isAuthLoading } = useUser();
-  // isAuthenticated will be derived dynamically within callApiWrapper
-  // to ensure the latest user state from the hook is used.
+  // The wrapper reads the auth state at call time, so a method kept by a
+  // callback, an effect or a ref works once auth has resolved, and the methods
+  // keep one identity. The ref is written during render so that a child's
+  // effect, which runs before this component's own, already sees it.
+  const auth = useRef({ user, isAuthLoading });
+  auth.current = { user, isAuthLoading };
 
   // Helper function to wrap API calls with auth checks
   const callApiWrapper = useCallback(
@@ -21,49 +25,25 @@ export const useApiClient = () => {
       ...args: A
     ): Promise<R> => {
       // Don't make API calls while auth is still loading
-      if (isAuthLoading) {
+      if (auth.current.isAuthLoading) {
         logger.debug("useApiClient: Auth is still loading, deferring API call");
         throw new Error("AuthLoading");
       }
 
       // Check if user is authenticated
-      if (!user) {
+      if (!auth.current.user) {
         logger.error("useApiClient: User is not authenticated. API call aborted.");
         throw new Error("UserNotAuthenticated");
       }
 
-      try {
-        // Token is now handled by the interceptor in apiClient.ts
-        // No need to fetch or pass the token here.
-        return await apiFunc(...args);
-      } catch (error: unknown) {
-        // The response interceptor in apiClient.ts will have already logged details.
-        // This catch block in the hook can be used for UI-specific error handling
-        // or to transform the error further if needed by components.
-        // For now, we'll log that it was caught here and re-throw.
-        logger.error(
-          `useApiClient: Error caught after calling apiFunc '${
-            (apiFunc as { name?: string }).name || "unknownFunction"
-          }':`,
-          error
-        );
-
-        // Example: if you want to attach additional context from the hook
-        // if (error instanceof Error) {
-        //   error.message = `API Call via useApiClient failed: ${error.message}`;
-        // }
-        throw error; // Re-throw the error for the component to handle
-      }
+      // The token is fetched per request by the interceptor in lib/api/client.ts,
+      // which also logs a failed request.
+      return apiFunc(...args);
     },
-    [isAuthLoading, user]
+    []
   );
 
-  // Wrapped API functions
-  // Note: The 'any' types for data/params should ideally be replaced with
-  // specific DTO types if available for better type safety.
-  // Specific DTO types are now imported in apiClient.ts and should be used here.
-  // For example, CreateExperienceItemDto, UpdateExperienceItemDto from '@/store/profileSlices/types'
-  return useMemo(
+  const methods = useMemo(
     () => ({
       // CVs
       fetchCvs: (params?: Record<string, unknown>) =>
@@ -169,8 +149,6 @@ export const useApiClient = () => {
       getLatestSessionId: (sessionId: string) =>
         callApiWrapper(apiClient.getLatestSessionIdApi, sessionId),
 
-      // Test function
-      fetchTestProtected: () => callApiWrapper(apiClient.fetchTestProtected),
       seedSession: (targetPercentage: number) =>
         callApiWrapper(apiClient.seedSessionApi, targetPercentage),
 
@@ -190,13 +168,19 @@ export const useApiClient = () => {
         callApiWrapper(apiClient.exportUserData),
       deleteUserAccount: (): Promise<void> =>
         callApiWrapper(apiClient.deleteUserAccount),
+    }),
+    [callApiWrapper]
+  );
 
+  return useMemo(
+    () => ({
+      ...methods,
       // Auth state from useUser if needed by components
       isAuthLoading,
       authError,
       user, // Expose the user object directly
       isAuthenticated: !!user, // Provide a direct boolean for convenience
     }),
-    [callApiWrapper, isAuthLoading, authError, user]
+    [methods, isAuthLoading, authError, user]
   );
 };

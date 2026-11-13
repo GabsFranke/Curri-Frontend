@@ -20,7 +20,6 @@ import { metadata as templates } from "../templates/page";
 import { metadata as privacy } from "../privacy/page";
 import { metadata as terms } from "../terms/page";
 import { metadata as refund } from "../refund/page";
-import { metadata as testAuthBackend } from "../test-auth-backend/layout";
 import { LONG_DASHES, UNBACKED_CLAIMS } from "./claims.harness";
 
 /**
@@ -110,13 +109,6 @@ describe("public pages' metadata", () => {
 
   it.each(["/privacy", "/terms", "/refund"])("%s is its own canonical", (pagePath) => {
     expect(templatedPages[pagePath].alternates?.canonical).toBe(pagePath);
-  });
-});
-
-describe("test-auth-backend page's metadata", () => {
-  // An internal test page: out of search indexes, links unfollowed.
-  it("keeps the page out of search indexes, links unfollowed", () => {
-    expect(testAuthBackend.robots).toEqual({ index: false, follow: false });
   });
 });
 

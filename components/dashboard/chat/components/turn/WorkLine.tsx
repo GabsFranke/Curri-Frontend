@@ -3,14 +3,9 @@
 import React, { useEffect, useState } from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
-import { formatCurrencyValue, formatElapsedTime } from "@/lib/formatters";
+import { formatCurrency, formatElapsedTime } from "@/lib/formatters";
 import { Spinner } from "./CurriRow";
 import { monoSx } from "./parts";
-
-/** Cents as dollars and cents; a cost under a cent reads "<$0.01". */
-export function formatCost(cents: number): string {
-  return cents > 0 && cents < 1 ? "<$0.01" : `$${formatCurrencyValue(cents)}`;
-}
 
 /** "3:06". */
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, "0")}`;
@@ -43,7 +38,7 @@ interface WorkLineProps {
 export function workedText({ seconds, steps, cost }: Pick<WorkLineProps, "seconds" | "steps" | "cost">): string {
   const parts = [seconds ? `Worked ${formatElapsedTime(seconds)}` : "Worked"];
   if (steps > 0) parts.push(`${steps} ${steps === 1 ? "step" : "steps"}`);
-  if (cost !== null) parts.push(formatCost(cost));
+  if (cost !== null) parts.push(formatCurrency(cost));
   return parts.join(" · ");
 }
 

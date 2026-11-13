@@ -23,6 +23,7 @@ import PaletteOutlinedIcon from "@mui/icons-material/PaletteOutlined";
 import TuneIcon from "@mui/icons-material/Tune";
 import { SHELL_PATHS } from "@/components/dashboard/shell/shellRoutes";
 import { formatCredit } from "@/lib/formatters";
+import { clearSignedInStorage } from "@/lib/signedInStorage";
 import { useBillingStore } from "@/store/billingStore";
 import { useUiStore } from "@/store/uiStore";
 import { categoryOf, themeMenuItems, themeName, type ThemeCategory } from "./ThemeMenuItems";
@@ -116,7 +117,7 @@ export default function UserProfileMenu({
   if (!user) {
     return (
       <Button variant="contained" color="primary" component="a" href={loginHref} sx={sx}>
-        Login
+        Log in
       </Button>
     );
   }
@@ -262,7 +263,10 @@ export default function UserProfileMenu({
                 // A full page load: the client router would run the Auth0 logout handler in a background fetch.
                 component="a"
                 href="/auth/logout"
-                onClick={close}
+                onClick={() => {
+                  clearSignedInStorage();
+                  close();
+                }}
                 sx={itemSx}
               >
                 <ListItemIcon>

@@ -278,6 +278,37 @@ describe("keepalive saves", () => {
     expect(sent).toContain("authorization");
     expect(sent).not.toContain("user-agent");
   });
+
+  it("use the cached token past its cache time while it has not expired, without a refetch", async () => {
+    const reply = { ok: true, status: 200, statusText: "OK", headers: {}, json: async () => ({}), text: async () => "{}" };
+    const fetchMock = jest.fn(async (_url: string, _init: RequestInit) => reply);
+    global.fetch = fetchMock as unknown as typeof fetch;
+    const cached = jwt(T0 + 24 * 60 * MINUTE, "cached");
+    mockGetAccessToken.mockResolvedValueOnce(cached).mockResolvedValue(jwt(T0 + 24 * 60 * MINUTE, "new"));
+    await getAuthToken();
+
+    // 11 minutes on: the 10 minute cache is over, the token itself is valid.
+    jest.setSystemTime(T0 + 11 * MINUTE);
+    await updateCvMetadata("cv-1", { cv_name: "CV" }, { keepalive: true });
+
+    expect(mockGetAccessToken).toHaveBeenCalledTimes(1);
+    const headers = fetchMock.mock.calls[0][1].headers as Record<string, string>;
+    expect(headers.Authorization ?? headers.authorization).toBe(`Bearer ${cached}`);
+  });
+
+  it("fetch a token when the cached one has expired", async () => {
+    const reply = { ok: true, status: 200, statusText: "OK", headers: {}, json: async () => ({}), text: async () => "{}" };
+    global.fetch = jest.fn(async () => reply) as unknown as typeof fetch;
+    mockGetAccessToken
+      .mockResolvedValueOnce(jwt(T0 + 5 * MINUTE, "old"))
+      .mockResolvedValue(jwt(T0 + 60 * MINUTE, "new"));
+    await getAuthToken();
+
+    jest.setSystemTime(T0 + 6 * MINUTE);
+    await updateCvMetadata("cv-1", { cv_name: "CV" }, { keepalive: true });
+
+    expect(mockGetAccessToken).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("error messages", () => {
@@ -304,6 +335,18 @@ describe("error messages", () => {
     expect(error).toBeInstanceOf(ApiError);
     expect(error.message).toBe("This template needs your photo to export.");
     expect(error.errorData.message).toEqual(body.message);
+  });
+
+  it("joins the reasons of a validation error", async () => {
+    mockGetAccessToken.mockResolvedValue(jwt(T0 + 60 * MINUTE, "t"));
+    axiosInstance.defaults.adapter = answering(400, {
+      statusCode: 400,
+      message: ["name must be a string", "tags must be an array"],
+    });
+
+    const error = await axiosInstance.post("/api/v1/templates", {}).catch((caught) => caught);
+
+    expect(error.message).toBe("name must be a string. tags must be an array");
   });
 
   it("still reads a plain message", async () => {

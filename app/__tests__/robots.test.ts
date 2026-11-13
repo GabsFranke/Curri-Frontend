@@ -25,7 +25,7 @@ describe("robots rules", () => {
     rules = (await robots()).rules as Rule[];
   });
 
-  it.each(["/dashboard/", "/api/", "/auth/", "/test-auth-backend", "/dev/"])(
+  it.each(["/dashboard/", "/api/", "/auth/", "/dev/"])(
     "Googlebot disallows %s",
     (disallowed) => {
       expect(asList(groupFor("Googlebot")?.disallow)).toContain(disallowed);

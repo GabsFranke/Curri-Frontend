@@ -25,7 +25,7 @@ export interface UseBillingActionsReturn {
 
 export function useBillingActions(): UseBillingActionsReturn {
   const [isLoading, setIsLoading] = useState(false);
-  const { subscription, fetchBalance, fetchSubscription } = useBillingStore();
+  const { subscription, subscriptionError, fetchBalance, fetchSubscription } = useBillingStore();
   const { showSnackbar } = useSnackbar();
 
   /**
@@ -40,6 +40,10 @@ export function useBillingActions(): UseBillingActionsReturn {
         );
 
         if (!subscription) {
+          // A failed read says nothing about the plan: a subscriber would start a second subscription.
+          if (subscriptionError) {
+            throw new Error('Could not load your subscription. Reload the page and try again.');
+          }
           // Create new subscription
           const response = await createSubscriptionCheckout(variantId);
           logger.debug(
@@ -65,7 +69,7 @@ export function useBillingActions(): UseBillingActionsReturn {
         setIsLoading(false);
       }
     },
-    [subscription, fetchBalance, fetchSubscription, showSnackbar]
+    [subscription, subscriptionError, fetchBalance, fetchSubscription, showSnackbar]
   );
 
   /**

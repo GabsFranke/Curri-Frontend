@@ -3,30 +3,17 @@
  */
 
 /**
- * Formats amount in cents to USD currency string with $ symbol
- * Note: Backend stores fractional cents (e.g., 999.8086 cents) for precision
- * @param amountCents - Amount in cents (may include fractional cents up to 4 decimal places)
- * @returns Formatted USD string (e.g., "$10.50" or "$9.9981" with precision)
+ * An amount in dollars and cents, like `$4.82` or `$1,234.56`: rounded to the
+ * nearest cent, and "<$0.01" when it is above zero but under a cent. The one
+ * way a charge, a cost or a price is written; balances use `formatCredit`,
+ * which rounds down.
+ * @param amountCents - Amount in cents (may carry fractional cents up to 4 decimal places)
  */
-export const formatCurrency = (
-  amountCents: number
-): string => {
-  // Backend stores values in cents with up to 4 decimal places (e.g., 999.8086 cents = $9.998086)
-  // Convert to dollars: cents / 100
-  const dollars = amountCents / 100;
-
-  // Always show up to 4 decimal places to display exact fractional cents
-  // This ensures transparency: $9.9990 instead of rounding to $10.00
-  const maxDecimals = 4;
-
-  const formatted = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: maxDecimals,
-  }).format(dollars);
-
-  return formatted;
+export const formatCurrency = (amountCents: number): string => {
+  // To the backend's four decimals first, so float noise does not tip a cent.
+  const exact = Math.round(amountCents * 10000) / 10000;
+  if (exact > 0 && exact < 1) return "<$0.01";
+  return (Math.round(exact) / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
 };
 
 /**
@@ -55,41 +42,6 @@ export const formatCreditCompact = (cents: number): string => {
   if (dollars < 1000) return `$${dollars}`;
   if (dollars < 10000) return `$${Math.floor(dollars / 100) / 10}k`;
   return `$${Math.floor(dollars / 1000)}k`;
-};
-
-/**
- * Formats amount in cents to USD currency string without $ symbol
- * @param amountCents - Amount in cents
- * @returns Formatted number string (e.g., "10.50")
- */
-export const formatCurrencyValue = (amountCents: number): string => {
-  const dollars = amountCents / 100;
-  return dollars.toFixed(2);
-};
-
-/**
- * Formats amount in cents to USD currency string with +/- prefix
- * Used for transaction amounts
- * Note: Backend stores fractional cents (e.g., 0.096 cents) for micro-cost precision
- * @param amountCents - Amount in cents (positive or negative, may include fractional cents)
- * @returns Formatted USD string with sign (e.g., "+$10.50" or "-$0.0010")
- */
-export const formatTransactionAmount = (amountCents: number): string => {
-  // Backend stores values in cents (e.g., 0.096 cents = $0.00096)
-  const dollars = Math.abs(amountCents) / 100;
-
-  // For very small amounts (less than 1 cent), show up to 5 decimal places for clarity
-  // This ensures users can see micro-costs like $0.00096 instead of rounding to $0.001
-  const maxDecimals = Math.abs(amountCents) < 1 ? 5 : 2;
-
-  const formatted = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: maxDecimals,
-  }).format(dollars);
-
-  return amountCents < 0 ? `-${formatted}` : `+${formatted}`;
 };
 
 /**
@@ -128,12 +80,11 @@ export const formatShortDate = (dateString: string): string => {
  * @returns Formatted time string (e.g., "1m 23s", "45s", "2m 0s")
  */
 export const formatElapsedTime = (seconds: number): string => {
-  if (seconds < 60) {
-    return `${Math.round(seconds)}s`;
+  // Round once, then split: rounding the parts apart printed "1m 60s".
+  const total = Math.round(seconds);
+  if (total < 60) {
+    return `${total}s`;
   }
-  
-  const minutes = Math.floor(seconds / 60);
-  const remainingSeconds = Math.round(seconds % 60);
-  
-  return `${minutes}m ${remainingSeconds}s`;
+
+  return `${Math.floor(total / 60)}m ${total % 60}s`;
 };

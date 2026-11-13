@@ -12,6 +12,7 @@ import DeleteForeverIcon from '@mui/icons-material/DeleteForever';
 import { useApiClient } from '@/hooks/useApiClient';
 import { SettingRow } from '@/components/ui/SettingsSection';
 import InlineConfirm from '@/components/ui/InlineConfirm';
+import { clearSignedInStorage } from '@/lib/signedInStorage';
 
 export default function AccountDeletion() {
   const { deleteUserAccount } = useApiClient();
@@ -41,6 +42,7 @@ export default function AccountDeletion() {
       await deleteUserAccount();
 
       // Redirect to logout
+      clearSignedInStorage();
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- the Auth0 /auth routes are handled by the proxy, not App Router pages, so they need a full page load
       window.location.href = '/auth/logout';
     } catch (err) {

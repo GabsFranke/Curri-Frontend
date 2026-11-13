@@ -53,12 +53,14 @@ const loginHref = (variantId?: string) =>
 export default function PlanCards({ model, preselectedPriceId, isAuthenticated, isAuthLoading, onError }: PlanCardsProps) {
   const subscription = useBillingStore((state) => state.subscription);
   const fetchSubscription = useBillingStore((state) => state.fetchSubscription);
+  const subscriptionError = useBillingStore((state) => state.subscriptionError);
   const { subscribeToPlan, purchaseCredits, isLoading: isBuying } = useBillingActions();
   // Public endpoints. The cards render from the constants until (or unless) these load.
   const { config, tiers } = useBillingConfig({ enabled: true });
 
   // A subscriber who pressed Subscribe would start a second subscription, so
-  // the plan buttons wait until the current subscription is known.
+  // the plan buttons wait until the current subscription is known, and stay
+  // off when reading it failed.
   const [subscriptionChecked, setSubscriptionChecked] = useState(false);
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -70,6 +72,12 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
       active = false;
     };
   }, [isAuthenticated, fetchSubscription]);
+
+  useEffect(() => {
+    if (subscriptionError) {
+      onError("Could not load your subscription, so plans cannot be changed right now. Reload the page to try again.");
+    }
+  }, [subscriptionError, onError]);
 
   const plans: Plan[] =
     tiers.length > 0
@@ -102,7 +110,7 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
   };
 
   const busy = isBuying || isAuthLoading;
-  const planBusy = busy || (isAuthenticated && !subscriptionChecked);
+  const planBusy = busy || (isAuthenticated && (!subscriptionChecked || !!subscriptionError));
 
   const planAction = (plan: Plan, index: number) => {
     if (index === currentIndex) return <QuietLabel>Active plan</QuietLabel>;

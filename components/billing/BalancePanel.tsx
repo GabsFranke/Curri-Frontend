@@ -24,7 +24,7 @@ type StatusTone = "success" | "info" | "warning" | "error" | "default";
 const STATUS: Record<SubscriptionStatus, { label: string; tone: StatusTone }> = {
   ACTIVE: { label: "Active", tone: "success" },
   TRIALING: { label: "Trial", tone: "info" },
-  CANCELED: { label: "Canceled", tone: "error" },
+  CANCELED: { label: "Cancelled", tone: "error" },
   PASTDUE: { label: "Past due", tone: "warning" },
   PAUSED: { label: "Paused", tone: "warning" },
   INCOMPLETE: { label: "Incomplete", tone: "default" },
@@ -109,7 +109,7 @@ export function BalancePanel({
       await cancelSubscription();
       setConfirmingCancel(false);
       await fetchSubscription();
-      showSnackbar("Subscription will be canceled at the end of your billing period", "success");
+      showSnackbar("Subscription will be cancelled at the end of your billing period", "success");
     } catch (err) {
       setConfirmingCancel(false);
       showSnackbar(err instanceof Error ? err.message : "Failed to cancel subscription", "error");

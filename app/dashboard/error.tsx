@@ -1,12 +1,14 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlined";
 import EmptyState from "@/components/ui/EmptyState";
 import Page from "@/components/ui/patterns/Page";
+import { logError } from "@/lib/logger";
+import { clearSignedInStorage } from "@/lib/signedInStorage";
 
 export default function DashboardError({
   error,
@@ -15,6 +17,10 @@ export default function DashboardError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  useEffect(() => {
+    logError("Dashboard page failed", error);
+  }, [error]);
+
   return (
     <Page>
       <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, py: { xs: 2, md: 6 } }}>
@@ -36,7 +42,9 @@ export default function DashboardError({
           <Button variant="contained" onClick={reset}>
             Try again
           </Button>
-          <Button href="/auth/logout">Log out</Button>
+          <Button href="/auth/logout" onClick={clearSignedInStorage}>
+            Log out
+          </Button>
           <Button href="/">Go home</Button>
         </Box>
       </Box>

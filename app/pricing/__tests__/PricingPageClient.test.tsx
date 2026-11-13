@@ -84,10 +84,21 @@ jest.mock("@/hooks/useBillingActions", () => ({
 }));
 
 let mockSubscription: { tier: string } | null = null;
+let mockSubscriptionError: string | null = null;
 const mockFetchSubscription = jest.fn(() => Promise.resolve());
 jest.mock("@/store/billingStore", () => ({
-  useBillingStore: (select: (state: { subscription: unknown; fetchSubscription: () => Promise<void> }) => unknown) =>
-    select({ subscription: mockSubscription, fetchSubscription: mockFetchSubscription }),
+  useBillingStore: (
+    select: (state: {
+      subscription: unknown;
+      subscriptionError: string | null;
+      fetchSubscription: () => Promise<void>;
+    }) => unknown
+  ) =>
+    select({
+      subscription: mockSubscription,
+      subscriptionError: mockSubscriptionError,
+      fetchSubscription: mockFetchSubscription,
+    }),
 }));
 
 const mockCheckoutHandlers: Record<string, (data?: unknown) => void> = {};
@@ -116,6 +127,7 @@ beforeEach(() => {
   mockSearchPending = false;
   mockBillingLoaded = true;
   mockSubscription = null;
+  mockSubscriptionError = null;
   jest.clearAllMocks();
 });
 
@@ -306,6 +318,17 @@ describe("PricingPageClient", () => {
     fireEvent.click(within(card("One-time")).getByRole("button", { name: "Buy $10.00" }));
     expect(mockPurchaseCredits).toHaveBeenCalledWith("variant-10");
     expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it("keeps the plan buttons off and says so when reading the subscription failed", async () => {
+    mockUser = { sub: "auth0|1" };
+    mockSubscriptionError = "Network Error";
+
+    renderPage();
+
+    await act(async () => {});
+    expect(within(card("Monthly")).getByRole("button", { name: "Subscribe" })).toBeDisabled();
+    expect(screen.getByText(/Could not load your subscription/)).toBeInTheDocument();
   });
 
   it("shows the active plan to its subscriber, with Upgrade and Switch plan on the others", async () => {

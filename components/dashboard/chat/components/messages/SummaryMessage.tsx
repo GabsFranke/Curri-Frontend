@@ -39,7 +39,7 @@ const SummaryMessage: React.FC<SummaryMessageProps> = ({
   const getLabel = () => {
     switch (state) {
       case "loading":
-        return "Summarizing Conversation...";
+        return "Summarizing conversation...";
       case "success":
         return "Conversation Summary";
       case "error":

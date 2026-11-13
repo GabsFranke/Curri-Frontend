@@ -1359,7 +1359,7 @@ describe("RunProgressBanner", () => {
         })]}
       />
     );
-    expect(screen.getByText("Scored 3 jobs. 1 could not be analyzed. Charged $0.042.")).toBeInTheDocument();
+    expect(screen.getByText("Scored 3 jobs. 1 could not be analyzed. Charged $0.04.")).toBeInTheDocument();
 
     rerender(
       <RunProgressBanner

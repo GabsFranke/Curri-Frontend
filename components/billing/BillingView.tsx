@@ -67,15 +67,15 @@ export const BillingView: React.FC<BillingViewProps> = ({
   const displayPurchasedBalanceCents = purchasedBalanceCents;
   const displaySubscription = subscription;
 
-  // Use the transactions hook with category filter - fetch more than needed for pagination
+  // One page from the server, with one row more than shown: it tells whether another page follows.
   const {
     transactions,
     isLoading: transactionsLoading,
     error: transactionsError,
     refresh: refreshTransactions,
   } = useTransactions({
-    limit: 100, // Fetch enough for client-side pagination
-    offset: 0,
+    limit: rowsPerPage + 1,
+    offset: page * rowsPerPage,
     category: transactionCategory,
     revalidateOnFocus: false,
   });

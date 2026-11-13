@@ -2,7 +2,7 @@
 
 import React from "react";
 import { useUiStore } from "@/store/uiStore";
-import Toast, { TOAST_DURATION_MS } from "./Toast";
+import Toast from "./Toast";
 
 /**
  * The `showSnackbar` message, in the toast stack's top layer (over dialogs,
@@ -13,13 +13,8 @@ const GlobalSnackbar = () => {
 
   if (!snackbar.isOpen) return null;
   return (
-    <Toast
-      key={snackbar.id}
-      layer="top"
-      severity={snackbar.severity}
-      onClose={hideSnackbar}
-      autoHideDuration={TOAST_DURATION_MS}
-    >
+    // No autoHideDuration: the Toast keeps an error or a warning longer than a success.
+    <Toast key={snackbar.id} layer="top" severity={snackbar.severity} onClose={hideSnackbar}>
       {snackbar.message}
     </Toast>
   );
