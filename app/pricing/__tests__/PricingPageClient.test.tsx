@@ -83,7 +83,7 @@ jest.mock("@/hooks/useBillingActions", () => ({
   }),
 }));
 
-let mockSubscription: { tier: string } | null = null;
+let mockSubscription: { tier: string; current_period_start?: string; current_period_end?: string } | null = null;
 let mockSubscriptionError: string | null = null;
 const mockFetchSubscription = jest.fn(() => Promise.resolve());
 jest.mock("@/store/billingStore", () => ({
@@ -333,7 +333,12 @@ describe("PricingPageClient", () => {
 
   it("shows the active plan to its subscriber, with Upgrade and Switch plan on the others", async () => {
     mockUser = { sub: "auth0|1" };
-    mockSubscription = { tier: "STANDARD" };
+    mockSubscription = {
+      tier: "STANDARD",
+      current_period_start: "2026-11-01T12:00:00Z",
+      current_period_end: "2026-12-01T12:00:00Z",
+    };
+    mockSubscribeToPlan.mockResolvedValue(undefined);
 
     renderPage();
 
@@ -341,10 +346,25 @@ describe("PricingPageClient", () => {
     expect(screen.queryByRole("button", { name: "Subscribe" })).not.toBeInTheDocument();
     const upgrade = within(card("Yearly")).getByRole("button", { name: "Upgrade" });
     await waitFor(() => expect(upgrade).toBeEnabled());
+    // A plan change asks first and is sent only on Confirm.
     fireEvent.click(upgrade);
-    expect(mockSubscribeToPlan).toHaveBeenLastCalledWith("variant-yearly", "PREMIUM");
+    expect(screen.getByRole("dialog", { name: "Switch to Premium" })).toBeInTheDocument();
+    expect(mockSubscribeToPlan).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(mockSubscribeToPlan).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    fireEvent.click(upgrade);
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(mockSubscribeToPlan).toHaveBeenLastCalledWith("variant-yearly", "PREMIUM"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
     fireEvent.click(within(card("Monthly")).getByRole("button", { name: "Switch plan" }));
-    expect(mockSubscribeToPlan).toHaveBeenLastCalledWith("variant-monthly", "BASIC");
+    expect(screen.getByRole("dialog", { name: "Switch to Basic" })).toHaveTextContent("Nothing is charged now");
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(mockSubscribeToPlan).toHaveBeenLastCalledWith("variant-monthly", "BASIC"));
+    expect(mockSubscribeToPlan).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     // No primary Subscribe for someone who already has a plan.
     expect(screen.getAllByRole("article").flatMap((plan) => [...plan.querySelectorAll(".MuiButton-contained")])).toHaveLength(0);
   });

@@ -1,0 +1,151 @@
+import React from "react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { createAppTheme } from "@/styles/theme";
+import type { Subscription, SubscriptionTierConfig } from "@/types/billing.types";
+import PlanChangeDialog from "../PlanChangeDialog";
+
+const subscribeToPlan = jest.fn();
+const showSnackbar = jest.fn();
+const billingState: { subscription: Subscription | null } = { subscription: null };
+
+jest.mock("@/store/billingStore", () => ({
+  useBillingStore: (selector: (state: typeof billingState) => unknown) => selector(billingState),
+}));
+jest.mock("@/hooks/useBillingActions", () => ({
+  useBillingActions: () => ({ subscribeToPlan }),
+}));
+jest.mock("@/hooks/useSnackbar", () => ({
+  useSnackbar: () => ({ showSnackbar }),
+}));
+jest.mock("@/lib/logger", () => ({ __esModule: true, default: { debug: jest.fn(), info: jest.fn(), error: jest.fn() } }));
+
+const BASIC: SubscriptionTierConfig = {
+  tier: "BASIC",
+  monthlyCreditsCents: 1100,
+  pricePerMonth: 10,
+  variantId: "v-basic",
+  description: "",
+  totalCreditsCents: 1100,
+  billingIntervalMonths: 1,
+  totalPrice: 10,
+};
+const PREMIUM: SubscriptionTierConfig = {
+  ...BASIC,
+  tier: "PREMIUM",
+  monthlyCreditsCents: 3300,
+  pricePerMonth: 30,
+  variantId: "v-premium",
+  totalCreditsCents: 3300,
+  totalPrice: 30,
+};
+const TIERS = [BASIC, PREMIUM];
+
+// A 30 day period; with the clock at 11 November noon, 20 days are left.
+const NOW = new Date("2026-11-11T12:00:00Z");
+const subscriptionOn = (tier: "BASIC" | "PREMIUM"): Subscription =>
+  ({
+    tier,
+    status: "ACTIVE",
+    current_period_start: "2026-11-01T12:00:00Z",
+    current_period_end: "2026-12-01T12:00:00Z",
+  }) as Subscription;
+
+const onClose = jest.fn();
+const onError = jest.fn();
+const renderDialog = (variantId: string | null) =>
+  render(
+    <ThemeProvider theme={createAppTheme()}>
+      <PlanChangeDialog variantId={variantId} tiers={TIERS} onClose={onClose} onError={onError} now={NOW} />
+    </ThemeProvider>
+  );
+
+describe("PlanChangeDialog", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    billingState.subscription = subscriptionOn("BASIC");
+  });
+
+  it("shows an upgrade's estimated charge and credits, then the new price from the renewal date", () => {
+    renderDialog("v-premium");
+
+    expect(screen.getByRole("dialog", { name: "Switch to Premium" })).toBeInTheDocument();
+    // (30 - 10) * 20 / 30 = 13.33; credits at $1.10 per dollar = 14.67.
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "You pay about $13.33 now (the difference for the 20 days left in this period, plus tax if any), " +
+        "and about $14.67 of credits are added once the payment goes through."
+    );
+    expect(screen.getByRole("dialog")).toHaveTextContent("From Dec 1, 2026 you pay $30.00 a month.");
+    expect(screen.getByRole("dialog")).toHaveTextContent("estimates");
+  });
+
+  it("shows a downgrade as free now, with the lower price from the renewal date", () => {
+    billingState.subscription = subscriptionOn("PREMIUM");
+
+    renderDialog("v-basic");
+
+    expect(screen.getByRole("dialog", { name: "Switch to Basic" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toHaveTextContent("Nothing is charged now and your credits stay.");
+    expect(screen.getByRole("dialog")).toHaveTextContent("From Dec 1, 2026 you pay $10.00 a month.");
+    expect(screen.getByRole("dialog")).not.toHaveTextContent("estimates");
+  });
+
+  it("sends nothing before Confirm, and Cancel closes without sending", () => {
+    renderDialog("v-premium");
+
+    expect(subscribeToPlan).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(subscribeToPlan).not.toHaveBeenCalled();
+  });
+
+  it("sends the change once on a double click, then says credits come with the payment", async () => {
+    let finish = () => {};
+    subscribeToPlan.mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)));
+    renderDialog("v-premium");
+
+    const confirm = screen.getByRole("button", { name: "Confirm" });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+
+    expect(subscribeToPlan).toHaveBeenCalledTimes(1);
+    expect(subscribeToPlan).toHaveBeenCalledWith("v-premium", "PREMIUM");
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
+
+    await act(async () => finish());
+
+    expect(showSnackbar).toHaveBeenCalledWith(
+      "Your plan has changed. The added credits appear once the payment goes through.",
+      "success"
+    );
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("confirms a downgrade with a plain message", async () => {
+    billingState.subscription = subscriptionOn("PREMIUM");
+    subscribeToPlan.mockResolvedValue(undefined);
+    renderDialog("v-basic");
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+    await waitFor(() => expect(showSnackbar).toHaveBeenCalledWith("Your plan has changed.", "success"));
+  });
+
+  it("reports a failed change and closes", async () => {
+    subscribeToPlan.mockRejectedValue(new Error("Lemon Squeezy refused"));
+    renderDialog("v-premium");
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+    await waitFor(() => expect(onError).toHaveBeenCalledWith(new Error("Lemon Squeezy refused")));
+    expect(showSnackbar).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays closed without a plan picked", () => {
+    renderDialog(null);
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});

@@ -5,6 +5,7 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import { NARROW, START_FREE_HREF, Segmented } from "@/components/public";
+import PlanChangeDialog from "@/components/billing/PlanChangeDialog";
 import { useBillingActions } from "@/hooks/useBillingActions";
 import { useBillingConfig } from "@/hooks/useBillingConfig";
 import { useBillingStore } from "@/store/billingStore";
@@ -99,7 +100,14 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
   const smallestTopUp = sortedTopUps.length > 0 ? sortedTopUps[0].amountCents / 100 : TOP_UP_AMOUNTS[0];
   const topUpDollars = topUp ? topUp.amountCents / 100 : smallestTopUp;
 
+  const [changingTo, setChangingTo] = useState<string | null>(null);
+
   const buy = async (variantId: string, tier?: string) => {
+    // A subscriber's plan change asks first; the dialog sends it on Confirm.
+    if (tier && subscription) {
+      setChangingTo(variantId);
+      return;
+    }
     try {
       if (tier) await subscribeToPlan(variantId, tier);
       else await purchaseCredits(variantId);
@@ -215,6 +223,12 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
             </Button>
           </Box>
         }
+      />
+      <PlanChangeDialog
+        variantId={changingTo}
+        tiers={tiers}
+        onClose={() => setChangingTo(null)}
+        onError={(error) => onError(error.message)}
       />
     </Box>
   );

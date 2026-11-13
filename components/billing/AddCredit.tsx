@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -15,6 +15,7 @@ import { useBillingConfig } from "@/hooks/useBillingConfig";
 import { subscribeToLemonSqueezyEvent } from "@/lib/lemon-squeezy";
 import logger from "@/lib/logger";
 import { useBillingStore } from "@/store/billingStore";
+import PlanChangeDialog from "./PlanChangeDialog";
 
 /** The one-time amount marked Popular. */
 const POPULAR_AMOUNT_CENTS = 2500;
@@ -80,6 +81,7 @@ export function AddCredit({ preselectedPriceId, onPurchaseSuccess, onPurchaseErr
   const subscription = useBillingStore((state) => state.subscription);
   const { subscribeToPlan, purchaseCredits, isLoading: isActionLoading } = useBillingActions();
   const { config, tiers, isLoading, error } = useBillingConfig({ enabled: true });
+  const [changingTo, setChangingTo] = useState<string | null>(null);
 
   // The checkout overlay reports back here.
   useEffect(() => {
@@ -129,6 +131,11 @@ export function AddCredit({ preselectedPriceId, onPurchaseSuccess, onPurchaseErr
   }, [onPurchaseSuccess, onPurchaseError]);
 
   const handlePurchase = async (variantId: string, tier?: string) => {
+    // A subscriber's plan change asks first; the dialog sends it on Confirm.
+    if (tier && subscription) {
+      setChangingTo(variantId);
+      return;
+    }
     try {
       if (tier) {
         await subscribeToPlan(variantId, tier);
@@ -284,6 +291,12 @@ export function AddCredit({ preselectedPriceId, onPurchaseSuccess, onPurchaseErr
   return (
     <SettingsSection id="add-credit" title="Add credit">
       {body()}
+      <PlanChangeDialog
+        variantId={changingTo}
+        tiers={tiers}
+        onClose={() => setChangingTo(null)}
+        onError={(planError) => onPurchaseError?.(planError)}
+      />
     </SettingsSection>
   );
 }

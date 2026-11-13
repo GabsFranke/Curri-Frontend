@@ -34,9 +34,12 @@ const CONFIG = {
   lowBalanceThresholdCents: 500,
 };
 
+let mockTiers = TIERS;
 jest.mock("@/hooks/useBillingConfig", () => ({
-  useBillingConfig: () => ({ config: CONFIG, tiers: TIERS, isLoading: false, error: undefined }),
+  useBillingConfig: () => ({ config: CONFIG, tiers: mockTiers, isLoading: false, error: undefined }),
 }));
+jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: jest.fn() }) }));
+jest.mock("@/lib/logger", () => ({ __esModule: true, default: { debug: jest.fn(), info: jest.fn(), error: jest.fn() } }));
 jest.mock("@/lib/lemon-squeezy", () => ({
   subscribeToLemonSqueezyEvent: (event: string, callback: (data?: unknown) => void) => {
     listeners[event] = callback;
@@ -54,6 +57,7 @@ const renderAddCredit = (props: AddCreditProps = {}) =>
 describe("AddCredit", () => {
   beforeEach(() => {
     billingState.subscription = null;
+    mockTiers = TIERS;
     jest.clearAllMocks();
   });
 
@@ -72,6 +76,31 @@ describe("AddCredit", () => {
     fireEvent.click(within(screen.getByRole("article", { name: "Monthly" })).getByRole("button", { name: "Upgrade" }));
 
     expect(subscribeToPlan).toHaveBeenCalledWith("v-basic", "BASIC");
+  });
+
+  it("asks a subscriber to confirm a plan change, and sends it only on Confirm", async () => {
+    mockTiers = [
+      ...TIERS,
+      { ...TIERS[0], tier: "PREMIUM", variantId: "v-premium", totalCreditsCents: 9000, billingIntervalMonths: 3, totalPrice: 30 },
+    ];
+    billingState.subscription = {
+      tier: "BASIC",
+      status: "ACTIVE",
+      current_period_start: "2026-11-01T12:00:00Z",
+      current_period_end: "2026-12-01T12:00:00Z",
+    } as Subscription;
+    subscribeToPlan.mockResolvedValue(undefined);
+    renderAddCredit();
+
+    fireEvent.click(within(screen.getByRole("article", { name: "Quarterly" })).getByRole("button", { name: "Upgrade" }));
+
+    expect(screen.getByRole("dialog", { name: "Switch to Premium" })).toBeInTheDocument();
+    expect(subscribeToPlan).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+    await waitFor(() => expect(subscribeToPlan).toHaveBeenCalledWith("v-premium", "PREMIUM"));
+    expect(subscribeToPlan).toHaveBeenCalledTimes(1);
   });
 
   it("marks the current plan instead of offering it", () => {
