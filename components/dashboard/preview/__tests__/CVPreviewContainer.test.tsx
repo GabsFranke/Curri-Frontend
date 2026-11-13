@@ -47,12 +47,13 @@ const PICTURES = (color: string) => ({ cover: { as: "img", url: `data:image/png;
 // What the real hook gives: no data for a template that is still loading, never another template's
 let mockComposed: { html: string; css: string; has_scenes?: boolean; scene_js?: string; scene_scale?: number; scene_runtime_version?: string } | null = { html: "<p>{{name}}</p>", css: "" };
 let mockComposing = false;
+let mockComposeError: Error | null = null;
 
 jest.mock("@/hooks/useComposedTemplate", () => ({
   useComposedTemplate: () => ({
     composedTemplate: mockComposed,
     isLoading: mockComposing,
-    error: null,
+    error: mockComposeError,
   }),
 }));
 
@@ -95,6 +96,7 @@ describe("CVPreviewContainer", () => {
     jest.clearAllMocks();
     mockComposed = { html: "<p>{{name}}</p>", css: "" };
     mockComposing = false;
+    mockComposeError = null;
     mockRender.mockImplementation(async (_id: string, data: { section_order?: string[] }) => ({
       data: { html: `<p>${(data.section_order ?? []).join(",")}</p>` },
     }));
@@ -333,6 +335,22 @@ describe("CVPreviewContainer", () => {
   });
 
   describe("a failed render", () => {
+    it("keeps the page when a refetch of the composed template fails, and shows the error when there is none", async () => {
+      mockComposeError = new Error("Network Error");
+      const { rerender } = render(tree());
+      await flush();
+
+      expect(screen.queryByText("Preview error")).toBeNull();
+      expect(frameProps.renderedHtml).not.toBe("");
+
+      mockComposed = null;
+      rerender(tree());
+      await flush();
+
+      expect(screen.getByText("Preview error")).toBeInTheDocument();
+      expect(screen.getByText("Network Error")).toBeInTheDocument();
+    });
+
     it("shows the error with a Try again button that renders again", async () => {
       mockRender.mockRejectedValueOnce(new ApiError("Server error", 500));
       render(tree());

@@ -17,6 +17,9 @@ describe('About Me Schema Validation', () => {
         'Jean-Pierre',
         'José',
         'François',
+        'Łukasz',
+        'İstanbul',
+        'J. R.',
       ];
 
       validNames.forEach(name => {
@@ -25,19 +28,13 @@ describe('About Me Schema Validation', () => {
       });
     });
 
-    it('should reject invalid names', () => {
-      const invalidNames = [
-        '127397312',
-        'John123',
-        'John@Doe',
-        'John#Smith',
-        '',
-      ];
+    it('should reject an empty value', () => {
+      expect(validateField(field, '').success).toBe(false);
+    });
 
-      invalidNames.forEach(name => {
-        const result = validateField(field, name);
-        expect(result.success).toBe(false);
-      });
+    it('should reject a value over its length limit', () => {
+      const max = field.validation!.find(rule => rule.type === 'maxLength')!.value as number;
+      expect(validateField(field, 'a'.repeat(max + 1)).success).toBe(false);
     });
   });
 
@@ -51,6 +48,8 @@ describe('About Me Schema Validation', () => {
         "O'Connor",
         'Smith-Jones',
         'García',
+        'Nowak-Wiśniewski',
+        'Jr.',
       ];
 
       validNames.forEach(name => {
@@ -59,18 +58,9 @@ describe('About Me Schema Validation', () => {
       });
     });
 
-    it('should reject invalid last names', () => {
-      const invalidNames = [
-        '127397312',
-        'Doe123',
-        'Smith@',
-        'Jones$',
-      ];
-
-      invalidNames.forEach(name => {
-        const result = validateField(field, name);
-        expect(result.success).toBe(false);
-      });
+    it('should reject a value over its length limit', () => {
+      const max = field.validation!.find(rule => rule.type === 'maxLength')!.value as number;
+      expect(validateField(field, 'a'.repeat(max + 1)).success).toBe(false);
     });
   });
 
@@ -158,6 +148,8 @@ describe('About Me Schema Validation', () => {
         'London, UK',
         'Remote',
         '123 Main St.',
+        'Łódź, Polska',
+        'İstanbul (Kadıköy)',
       ];
 
       validLocations.forEach(location => {
@@ -166,17 +158,9 @@ describe('About Me Schema Validation', () => {
       });
     });
 
-    it('should reject invalid locations', () => {
-      const invalidLocations = [
-        'Location@#$',
-        'City!!!',
-        'Place***',
-      ];
-
-      invalidLocations.forEach(location => {
-        const result = validateField(field, location);
-        expect(result.success).toBe(false);
-      });
+    it('should reject a value over its length limit', () => {
+      const max = field.validation!.find(rule => rule.type === 'maxLength')!.value as number;
+      expect(validateField(field, 'a'.repeat(max + 1)).success).toBe(false);
     });
   });
 
@@ -192,6 +176,16 @@ describe('About Me Schema Validation', () => {
 
       const errors = aboutMeSchema.validate!(validItem);
       expect(errors).toHaveLength(0);
+    });
+
+    it('should accept names and a location the old whitelist refused', () => {
+      const item: AboutMeItem = {
+        name: 'Łukasz',
+        lastName: 'J. R.',
+        location: 'İstanbul',
+      };
+
+      expect(aboutMeSchema.validate!(item)).toHaveLength(0);
     });
 
     it('should catch missing required fields', () => {

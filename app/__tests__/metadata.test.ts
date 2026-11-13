@@ -20,7 +20,6 @@ import { metadata as templates } from "../templates/page";
 import { metadata as privacy } from "../privacy/page";
 import { metadata as terms } from "../terms/page";
 import { metadata as refund } from "../refund/page";
-import { metadata as invite } from "../invite/layout";
 import { metadata as testAuthBackend } from "../test-auth-backend/layout";
 import { LONG_DASHES, UNBACKED_CLAIMS } from "./claims.harness";
 
@@ -111,18 +110,6 @@ describe("public pages' metadata", () => {
 
   it.each(["/privacy", "/terms", "/refund"])("%s is its own canonical", (pagePath) => {
     expect(templatedPages[pagePath].alternates?.canonical).toBe(pagePath);
-  });
-});
-
-describe("invite pages' metadata", () => {
-  // An invite URL carries a one-time token: no invite page belongs in a search index.
-  it("keeps every invite page out of search indexes, links unfollowed", () => {
-    expect(invite.robots).toEqual({ index: false, follow: false });
-  });
-
-  it("names no canonical, so none points at a token", () => {
-    expect(invite.alternates).toBeUndefined();
-    expect(root.alternates).toBeUndefined();
   });
 });
 

@@ -76,9 +76,12 @@ export const TemplatePreviewContainer: React.FC<
   // Fetch composed template using the new hook
   const {
     composedTemplate,
-    error: compositionError,
+    error: composeFailure,
     mutate: reloadComposed,
   } = useComposedTemplate(templateId);
+  // A failed refetch keeps the template in hand (SWR retries on its own): the error replaces the page
+  // only when there is nothing to show.
+  const compositionError = composedTemplate ? undefined : composeFailure;
 
   // The server renders, with a persona's sample CV. A template edit or another
   // persona or sections render again; a style change does not. The 3D pictures of a template are

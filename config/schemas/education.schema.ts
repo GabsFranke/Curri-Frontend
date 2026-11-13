@@ -55,11 +55,6 @@ const educationFields: FieldDefinition[] = [
         value: 255,
         message: 'Institution name must not exceed 255 characters',
       },
-      {
-        type: 'pattern',
-        value: /^[a-zA-ZÀ-ÿ0-9\s.,'&()\-]+$/,
-        message: 'Institution name contains invalid characters',
-      },
     ],
   },
   {
@@ -78,11 +73,6 @@ const educationFields: FieldDefinition[] = [
         value: 255,
         message: 'Degree name must not exceed 255 characters',
       },
-      {
-        type: 'pattern',
-        value: /^[a-zA-ZÀ-ÿ0-9\s.,'&()\-]+$/,
-        message: 'Degree name contains invalid characters',
-      },
     ],
   },
   {
@@ -100,11 +90,6 @@ const educationFields: FieldDefinition[] = [
         type: 'maxLength',
         value: 255,
         message: 'Field of study must not exceed 255 characters',
-      },
-      {
-        type: 'pattern',
-        value: /^[a-zA-ZÀ-ÿ0-9\s.,'&()\-]+$/,
-        message: 'Field of study contains invalid characters',
       },
     ],
   },

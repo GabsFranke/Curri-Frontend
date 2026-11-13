@@ -43,6 +43,8 @@ const mockUpdateCvContent = jest.fn().mockResolvedValue({});
 const mockShowSnackbar = jest.fn();
 // The CV as the server has it: Favorite and Finalize change it.
 let mockCvData: CvWithTemplate = CV;
+// What SWR sets when a load or a revalidation fails: it keeps the data and sets this.
+let mockCvError: Error | null = null;
 const mockMutateCvData = jest.fn((..._args: unknown[]) => Promise.resolve(mockCvData));
 const mockToggleFavorite = jest.fn().mockResolvedValue(undefined);
 const mockFinalizeCv = jest.fn().mockResolvedValue(undefined);
@@ -56,7 +58,7 @@ jest.mock("next/navigation", () => ({
   usePathname: () => "/dashboard/my-cvs/cv-1",
 }));
 jest.mock("@/hooks/useCvData", () => ({
-  useCvData: () => ({ data: mockCvData, isLoading: false, error: null, mutate: mockMutateCvData }),
+  useCvData: () => ({ data: mockCvData, isLoading: false, error: mockCvError, mutate: mockMutateCvData }),
 }));
 jest.mock("@/hooks/useCvActions", () => ({
   isPhotoRequired: () => false,
@@ -209,6 +211,7 @@ const setRunning = (running: boolean) => setRun(running ? "streaming" : "done");
 beforeEach(() => {
   jest.clearAllMocks();
   mockCvData = CV;
+  mockCvError = null;
   mockSwrFetcher.mockResolvedValue(CV);
   useUiStore.getState().hideSnackbar();
   useDocumentEditingStore.getState().cleanupDocument(CV_ID);
@@ -220,6 +223,24 @@ beforeEach(() => {
 });
 
 describe("CVWorkspace", () => {
+  it("keeps the editor open when a refetch fails while the CV is in hand", () => {
+    mockCvError = new Error("Network Error");
+    renderWorkspace();
+
+    expect(screen.getByTitle("CV Preview")).toBeInTheDocument();
+    expect(previewProps.error).toBeNull();
+    expect(screen.queryByText(/failed to load/i)).toBeNull();
+  });
+
+  it("shows the error card, not the editor, when the CV never loaded", () => {
+    mockCvData = undefined as unknown as CvWithTemplate;
+    mockCvError = new Error("Network Error");
+    renderWorkspace();
+
+    expect(screen.queryByTitle("CV Preview")).toBeNull();
+    expect(screen.getByText(/failed to load/i)).toBeInTheDocument();
+  });
+
   it("shows the Job, Design and Outline tabs", () => {
     renderWorkspace();
 

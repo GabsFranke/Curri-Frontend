@@ -41,18 +41,13 @@ const skillsFields: FieldDefinition[] = [
       },
       {
         type: 'minLength',
-        value: 2,
-        message: 'Skill name must be at least 2 characters',
+        value: 1,
+        message: 'Skill name must be at least 1 character',
       },
       {
         type: 'maxLength',
         value: 255,
         message: 'Skill name must not exceed 255 characters',
-      },
-      {
-        type: 'pattern',
-        value: /^[a-zA-ZÀ-ÿ0-9\s.,'&()\-+#]+$/,
-        message: 'Skill name contains invalid characters',
       },
     ],
   },

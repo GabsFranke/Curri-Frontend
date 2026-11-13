@@ -90,7 +90,7 @@ export default function CVHeaderCard({ cvId }: { cvId: string }) {
   const { showSnackbar } = useSnackbar();
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [isFinalizing, setIsFinalizing] = useState(false);
-  const { cv, error, isLoading, refresh: refreshCv } = useCvMetadata(cvId);
+  const { cv, isLoading, refresh: refreshCv } = useCvMetadata(cvId);
 
   if (isLoading && !cv) {
     return (
@@ -104,7 +104,8 @@ export default function CVHeaderCard({ cvId }: { cvId: string }) {
     );
   }
 
-  if (error || !cv) {
+  // A failed refetch keeps the CV in hand (SWR retries on its own): only a CV that never loaded shows the alert.
+  if (!cv) {
     return (
       <Alert
         severity="error"
