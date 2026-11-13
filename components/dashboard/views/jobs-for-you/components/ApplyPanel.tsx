@@ -47,6 +47,8 @@ export interface ApplyPanelProps {
   trackedCvId?: string | null;
   /** The application was recorded with this CV, "" without one (the caller keeps it as `trackedCvId`). */
   onTracked?: (cvId: string) => void;
+  /** This panel's request made the job's application (it had none): its id, for the caller to delete when the answer is undone. */
+  onCreated?: (applicationId: string) => void;
   /** Recording or marking failed, with the text the panel shows (the caller can say it when the panel is gone). */
   onError?: (message: string) => void;
   /** The job was already marked applied (e.g. from the drawer): the panel confirms instead of asking. */
@@ -98,6 +100,7 @@ export default function ApplyPanel({
   onApplied,
   trackedCvId = null,
   onTracked,
+  onCreated,
   onError,
   applied: alreadyApplied = false,
   pending = false,
@@ -202,7 +205,10 @@ export default function ApplyPanel({
         setRecordedCvId(recordedCv);
         onTracked?.(recordedCv);
         // Made now, it marked the job applied in the same request (a first mark stays, as on the server).
-        if (created) appliedState = { ...item.state, appliedAt: item.state.appliedAt ?? application.created_at };
+        if (created) {
+          onCreated?.(application.id);
+          appliedState = { ...item.state, appliedAt: item.state.appliedAt ?? application.created_at };
+        }
       }
       if (!appliedState) {
         step = "mark";

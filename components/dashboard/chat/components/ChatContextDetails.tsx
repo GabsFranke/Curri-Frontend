@@ -3,6 +3,7 @@
 import React from "react";
 import { Box, Typography, useTheme } from "@mui/material";
 import { ChatContextItem } from "@/store/chatContextStore";
+import { isHttpUrl } from "@/lib/jobs/jobUtils";
 
 const DESCRIPTION_TRUNCATION_LENGTH = 150;
 
@@ -95,7 +96,7 @@ const ChatContextDetails: React.FC<ChatContextDetailsProps> = ({
               : (item.data.jobDescription as string)}
           </Typography>
         )}
-        {item.data.jobPostUrl && (
+        {typeof item.data.jobPostUrl === "string" && isHttpUrl(item.data.jobPostUrl) && (
           <Typography
             variant="caption"
             component="a"
@@ -160,7 +161,7 @@ const ChatContextDetails: React.FC<ChatContextDetailsProps> = ({
               : (item.data.jobDescription as string)}
           </Typography>
         )}
-        {item.data.jobPostUrl && (
+        {typeof item.data.jobPostUrl === "string" && isHttpUrl(item.data.jobPostUrl) && (
           <Typography
             variant="caption"
             component="a"

@@ -22,7 +22,8 @@ export interface TutorialState {
   startTour: (tour: 'onboarding') => void;
   completeTour: () => void;
   skipTutorial: () => void;
-  resetTutorial: () => void;
+  /** Resolves false when the new step could not be saved. */
+  resetTutorial: () => Promise<boolean>;
   setError: (error: TutorialError | null) => void;
   openErrorDialog: (error: TutorialError) => void;
   closeErrorDialog: () => void;
@@ -32,7 +33,8 @@ export interface TutorialState {
   setMockUserData: (data: { hasCredits: boolean; hasProfile: boolean; creditBalance: number } | null) => void;
 
   // Async actions
-  saveTutorialProgress: () => Promise<void>;
+  /** Resolves false when the save failed. */
+  saveTutorialProgress: () => Promise<boolean>;
   loadTutorialProgress: () => Promise<void>;
 }
 
@@ -101,7 +103,7 @@ export const useTutorialStore = create<TutorialState>((set, get) => ({
       currentError: null,
       isErrorDialogOpen: false,
     });
-    get().saveTutorialProgress();
+    return get().saveTutorialProgress();
   },
 
   setError: (error) => set({ currentError: error }),
@@ -132,8 +134,10 @@ export const useTutorialStore = create<TutorialState>((set, get) => ({
       await axiosInstance.patch('/api/v1/users/me/preferences', {
         tutorial: { currentStep },
       });
+      return true;
     } catch (error) {
       console.error('Failed to save tutorial progress:', error);
+      return false;
     }
   },
 

@@ -16,6 +16,7 @@ import { requirementChipEntries } from "@/components/jobs/JobRequirementChips";
 import { usePostingDetail } from "@/components/dashboard/views/jobs-for-you/hooks/usePostingDetail";
 import { SHELL_PATHS } from "@/components/dashboard/shell/shellRoutes";
 import type { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
+import { isHttpUrl } from "@/lib/jobs/jobUtils";
 import { postingKeywords } from "./jobKeywords";
 import JobDescription from "./JobDescription";
 import { RequirementRow } from "./RequirementRow";
@@ -161,7 +162,7 @@ export default function JobTab({ cv }: JobTabProps) {
 
       {description && <JobDescription text={description} />}
 
-      {url && (
+      {url && isHttpUrl(url) && (
         <Button
           size="small"
           variant="outlined"

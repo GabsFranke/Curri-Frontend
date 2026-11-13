@@ -12,7 +12,11 @@ import Toast, { TOAST_DURATION_MS } from "@/components/common/Toast";
 import type { EmptyStateProps } from "@/components/ui/EmptyState";
 import PageHeader from "@/components/ui/PageHeader";
 import Page from "@/components/ui/patterns/Page";
+import { APPLICATIONS_KEY } from "@/hooks/useApplications";
+import { isCvListKey } from "@/hooks/useCvList";
+import { SAVED_JOBS_KEY } from "@/hooks/useSavedJobs";
 import { useSnackbar } from "@/hooks/useSnackbar";
+import { deleteApplication } from "@/lib/api/applications";
 import type { JobsTab } from "@/lib/jobs/feedUrlState";
 import { filtersInView, normalizeFilters } from "@/lib/jobs/jobFilters";
 import {
@@ -90,6 +94,8 @@ interface Notice {
 interface UndoTarget {
   kind: "hidden" | "applied";
   item: FeedItem;
+  /** An "applied" answer that made the job's application: Undo deletes it too. */
+  applicationId?: string | null;
 }
 
 /** The control a left card's place focuses next: the same action, on the job that takes its place. */
@@ -612,7 +618,7 @@ export default function JobsForYouView() {
     drawerPostingId: drawerJob,
     onApplied: handleApplied,
     // Its card left the list (All) under "Marked as applied", or its panel had gone: a toast with Undo says it.
-    onAppliedUnseen: (item) => setUndo({ kind: "applied", item }),
+    onAppliedUnseen: (item, applicationId) => setUndo({ kind: "applied", item, applicationId }),
   });
   const { forgetApplied } = applyQuestions;
 
@@ -629,11 +635,32 @@ export default function JobsForYouView() {
     [unmarkApplied, forgetApplied, showSnackbar]
   );
 
+  /** Undo of an answer that made the job's application: the application goes too, then the job comes back to All. */
+  const handleUndoApplied = useCallback(
+    (item: FeedItem, applicationId: string) => {
+      deleteApplication(applicationId).then(
+        () => {
+          // The next answer records a new application.
+          forgetApplied(item.postingId, true);
+          void mutate(APPLICATIONS_KEY);
+          void mutate(SAVED_JOBS_KEY);
+          void mutate(isCvListKey);
+          handleUnmarkApplied(item);
+        },
+        (err: unknown) => showSnackbar(getJobsErrorMessage(err, "Could not undo the application."), "error")
+      );
+    },
+    [forgetApplied, handleUnmarkApplied, mutate, showSnackbar]
+  );
+
   const handleUndo = () => {
     const target = undo;
     setUndo(null);
     if (target?.kind === "hidden") handleUnhide(target.item);
-    else if (target?.kind === "applied") handleUnmarkApplied(target.item);
+    else if (target?.kind === "applied") {
+      if (target.applicationId) handleUndoApplied(target.item, target.applicationId);
+      else handleUnmarkApplied(target.item);
+    }
   };
 
   const startMatch = async (selection: ScoreSelection, options: StartMatchRunOptions) => {

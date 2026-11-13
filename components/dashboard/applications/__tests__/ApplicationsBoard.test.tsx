@@ -549,6 +549,14 @@ describe("ApplicationsBoard with saved jobs", () => {
     expect(saved.onOpen).toHaveBeenLastCalledWith(RAMP);
   });
 
+  it("offers no Open posting link for a saved job whose URL is not http or https", () => {
+    renderSavedBoard({ jobs: [{ ...RAMP, url: "ftp://files.example.com/p2" }], total: 1 });
+
+    fireEvent.click(screen.getByRole("button", { name: "More for Ramp" }));
+
+    expect(within(screen.getByRole("menu", { name: "Ramp" })).queryByRole("menuitem", { name: "Open posting" })).not.toBeInTheDocument();
+  });
+
   /**
    * The board as the page holds it: a saved job's card is pending in its new
    * column at once and leaves Saved; `make` stands for the server's answer.

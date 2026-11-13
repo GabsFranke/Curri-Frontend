@@ -17,8 +17,8 @@ export interface SkillRowProps {
   /** Some skill is selected, so every checkbox shows. */
   selecting: boolean;
   onSelectedChange: (selected: boolean) => void;
-  /** Saves the skill; resolves once the section shows the saved data. */
-  onSave: (data: SkillItem) => Promise<void>;
+  /** Saves a change to the skill; resolves once the section shows the saved data. */
+  onSave: (change: Partial<SkillItem>) => Promise<void>;
   onDelete: () => void;
   proficiencyOptions: OptionMenuOption[];
   /** The categories it can move to, "" for none. */
@@ -52,7 +52,7 @@ export default function SkillRow({
     const next = { ...data, ...change };
     setSaving(next);
     try {
-      await onSave(next);
+      await onSave(change);
     } finally {
       setSaving((current) => (current === next ? null : current));
     }

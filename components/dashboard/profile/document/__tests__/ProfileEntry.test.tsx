@@ -469,6 +469,23 @@ describe("ProfileEntry", () => {
       expect(accept).toBe(true);
     });
 
+    it("ignores Accept of a part while another part's Undo is still saving", async () => {
+      const draft = draftOf({ ...DATA, location: "Berlin", description: "Owned the web app" });
+      const entry = entryWith({ drafts: [draft] });
+      const { section } = renderEntry(entry);
+      let finish: () => void = () => {};
+      section.reviseDraft.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)));
+
+      fireEvent.click(screen.getAllByRole("button", { name: "Undo" })[0]);
+      await waitFor(() => expect(section.reviseDraft).toHaveBeenCalledTimes(1));
+      fireEvent.click(screen.getAllByRole("button", { name: "Accept" })[1]);
+      expect(screen.queryByText(/Accepted, saved once/)).not.toBeInTheDocument();
+
+      await act(async () => finish());
+      fireEvent.click(screen.getAllByRole("button", { name: "Accept" })[1]);
+      expect(screen.getByText(/Accepted, saved once/)).toBeInTheDocument();
+    });
+
     it("undoing one change of several keeps the others pending", async () => {
       const draft = draftOf({ ...DATA, location: "Berlin", description: "Owned the web app" });
       const entry = entryWith({ drafts: [draft] });

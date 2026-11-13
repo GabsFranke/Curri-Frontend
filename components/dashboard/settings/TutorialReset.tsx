@@ -56,7 +56,7 @@ const TutorialReset = () => {
 
     try {
       // Reset tutorial state (this also saves to backend)
-      resetTutorial();
+      if (!(await resetTutorial())) throw new Error("The reset was not saved.");
 
       setSuccess(true);
 
