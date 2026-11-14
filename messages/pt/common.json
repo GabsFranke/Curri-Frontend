@@ -179,7 +179,12 @@
     "settings": "Configurações",
     "billing": "Cobrança",
     "theme": "Tema",
+    "language": "Idioma",
     "logOut": "Sair"
+  },
+  "languageMenu": {
+    "label": "Idioma: {language} ({code})",
+    "saveFailed": "Não foi possível salvar seu idioma. Tente de novo."
   },
   "footer": {
     "tagline": "Criador de currículo com IA e site de vagas gratuito.",

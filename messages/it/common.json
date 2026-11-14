@@ -179,7 +179,12 @@
     "settings": "Impostazioni",
     "billing": "Fatturazione",
     "theme": "Tema",
+    "language": "Lingua",
     "logOut": "Esci"
+  },
+  "languageMenu": {
+    "label": "Lingua: {language} ({code})",
+    "saveFailed": "Impossibile salvare la lingua. Riprova."
   },
   "footer": {
     "tagline": "Creatore di CV con IA e bacheca di offerte di lavoro gratuita.",

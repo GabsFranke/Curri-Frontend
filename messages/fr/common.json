@@ -179,7 +179,12 @@
     "settings": "Paramètres",
     "billing": "Facturation",
     "theme": "Thème",
+    "language": "Langue",
     "logOut": "Se déconnecter"
+  },
+  "languageMenu": {
+    "label": "Langue : {language} ({code})",
+    "saveFailed": "Impossible d'enregistrer votre langue. Réessayez."
   },
   "footer": {
     "tagline": "Créateur de CV avec IA et offres d'emploi gratuites.",

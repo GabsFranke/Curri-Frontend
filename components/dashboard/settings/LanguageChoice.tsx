@@ -1,17 +1,13 @@
 "use client";
 
-import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import { visuallyHidden } from "@mui/utils";
-import { usePathname } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
-import { setLanguagePreference } from "@/lib/api/users";
+import { useLanguageSwitch } from "@/hooks/useLanguageSwitch";
 import { nativeName } from "@/lib/i18n/languages";
-import { loadPage } from "@/lib/i18n/loadPage";
-import { localePath } from "@/lib/i18n/seo";
 
 /**
  * The Language setting: every live locale by its native name, as radio cards. Choosing one saves it as
@@ -20,25 +16,10 @@ import { localePath } from "@/lib/i18n/seo";
 export default function LanguageChoice() {
   const t = useTranslations("app.settings.language");
   const locale = useLocale();
-  // Without the locale prefix, which localePath adds for its own locale.
-  const pathname = usePathname();
-  const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
+  // Settings is signed in: the choice is the account's.
+  const { switchTo: choose, saving, failed } = useLanguageSwitch(true);
 
   if (routing.locales.length < 2) return null;
-
-  const choose = async (code: string) => {
-    if (saving || code === locale) return;
-    setSaving(true);
-    setFailed(false);
-    try {
-      await setLanguagePreference(code);
-      loadPage(localePath(code, `${pathname}${window.location.search}`));
-    } catch {
-      setFailed(true);
-      setSaving(false);
-    }
-  };
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>

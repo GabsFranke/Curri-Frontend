@@ -19,18 +19,26 @@ import { useTheme } from "@mui/material/styles";
 import type { SxProps, Theme } from "@mui/material/styles";
 import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalanceWalletOutlined";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import CheckIcon from "@mui/icons-material/Check";
+import LanguageIcon from "@mui/icons-material/Language";
 import LogoutIcon from "@mui/icons-material/Logout";
 import PaletteOutlinedIcon from "@mui/icons-material/PaletteOutlined";
 import TuneIcon from "@mui/icons-material/Tune";
 import { logInToDashboardHref } from "@/components/public";
 import { SHELL_PATHS } from "@/components/dashboard/shell/shellRoutes";
+import { routing } from "@/i18n/routing";
+import { useLanguageSwitch } from "@/hooks/useLanguageSwitch";
 import { formatCredit } from "@/lib/formatters";
+import { nativeName } from "@/lib/i18n/languages";
 import { clearSignedInStorage } from "@/lib/signedInStorage";
 import { useBillingStore } from "@/store/billingStore";
 import { useUiStore } from "@/store/uiStore";
 import { categoryOf, themeMenuItems, themeName, type ThemeCategory } from "./ThemeMenuItems";
 
 type MenuPlacement = "up" | "right" | "down";
+
+/** What the menu shows: the account items, or the list Theme or Language turned it into. */
+type View = "account" | "themes" | "languages";
 
 interface UserProfileMenuProps {
   /** Where the menu opens from its trigger: above it, on its right, or under it. */
@@ -70,8 +78,10 @@ const SignedInHeader = Object.assign(
 
 /**
  * The account menu: who is signed in, Settings, Billing (with the credit
- * balance), Theme (the menu turns into the list of themes, under a Back row)
- * and Log out. Its trigger is the avatar. Signed out, it is a Login button.
+ * balance), Theme (the menu turns into the list of themes, under a Back row),
+ * Language (likewise; a choice is saved as the account's language, then the
+ * page loads in it) and Log out. Its trigger is the avatar. Signed out, it is
+ * a Login button.
  */
 export default function UserProfileMenu({
   menuPlacement = "down",
@@ -88,10 +98,12 @@ export default function UserProfileMenu({
   const currentTheme = useUiStore((state) => state.theme);
   const setTheme = useUiStore((state) => state.setTheme);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const [view, setView] = useState<"account" | "themes">("account");
+  const [view, setView] = useState<View>("account");
   const [expanded, setExpanded] = useState<ThemeCategory | null>(null);
-  // Set when Back returns to the account view, so focus lands on the Theme item it came from.
-  const [returned, setReturned] = useState(false);
+  // Set when Back returns to the account view, so focus lands on the item it came from.
+  const [returnedFrom, setReturnedFrom] = useState<View | null>(null);
+  // The menu is only open for someone signed in: a language choice is the account's.
+  const { switchTo, failed: languageFailed, clearFailure: clearLanguageFailure } = useLanguageSwitch(true);
   const popover = useRef<PopoverActions>(null);
   const menuId = useId();
   const triggerId = useId();
@@ -134,10 +146,15 @@ export default function UserProfileMenu({
     setExpanded(categoryOf(currentTheme));
     setView("themes");
   };
+  const showLanguages = () => {
+    clearLanguageFailure();
+    setView("languages");
+  };
   const showAccount = () => {
-    setReturned(true);
+    setReturnedFrom(view);
     setView("account");
   };
+  const languages = routing.locales.length > 1;
   const { anchor: anchorOrigin, transform: transformOrigin, gap } = ORIGINS[menuPlacement];
 
   const avatar = (size: number) => (
@@ -152,7 +169,7 @@ export default function UserProfileMenu({
         id={triggerId}
         onClick={(event) => {
           setView("account");
-          setReturned(false);
+          setReturnedFrom(null);
           setAnchor(event.currentTarget);
         }}
         aria-label={t("profileMenu.accountLabel", { name })}
@@ -175,8 +192,8 @@ export default function UserProfileMenu({
         id={menuId}
         anchorEl={anchor}
         open={open}
-        // Escape in the theme list goes back to the account view; anywhere else it closes the menu.
-        onClose={(_event, reason) => (view === "themes" && reason === "escapeKeyDown" ? showAccount() : close())}
+        // Escape in a list goes back to the account view; anywhere else it closes the menu.
+        onClose={(_event, reason) => (view !== "account" && reason === "escapeKeyDown" ? showAccount() : close())}
         action={popover}
         anchorOrigin={anchorOrigin}
         transformOrigin={transformOrigin}
@@ -196,7 +213,7 @@ export default function UserProfileMenu({
           },
         }}
       >
-        {view === "themes"
+        {view !== "account"
           ? [
               <MenuItem key="back" onClick={showAccount} sx={itemSx}>
                 <ListItemIcon>
@@ -205,13 +222,44 @@ export default function UserProfileMenu({
                 {t("profileMenu.back")}
               </MenuItem>,
               <Divider key="back-divider" sx={{ my: 0.75 }} />,
-              ...themeMenuItems({
-                currentTheme,
-                expanded,
-                onToggle: (category) => setExpanded((prev) => (prev === category ? null : category)),
-                onSelect: setTheme,
-                t,
-              }),
+              ...(view === "themes"
+                ? themeMenuItems({
+                    currentTheme,
+                    expanded,
+                    onToggle: (category) => setExpanded((prev) => (prev === category ? null : category)),
+                    onSelect: setTheme,
+                    t,
+                  })
+                : [
+                    ...routing.locales.map((code) => {
+                      const selected = code === locale;
+                      return (
+                        <MenuItem
+                          key={`language-${code}`}
+                          role="menuitemradio"
+                          aria-checked={selected}
+                          selected={selected}
+                          // As in the theme list: focus lands on the current language when the menu turns into the list.
+                          autoFocus={selected}
+                          lang={code}
+                          onClick={() => (selected ? close() : void switchTo(code))}
+                          sx={(theme: Theme) => ({ ...itemSx(theme), justifyContent: "space-between" })}
+                        >
+                          {nativeName(code)}
+                          <CheckIcon fontSize="small" color="primary" sx={{ visibility: selected ? "visible" : "hidden" }} />
+                        </MenuItem>
+                      );
+                    }),
+                    ...(languageFailed
+                      ? [
+                          <Box key="language-failed" component="li" role="none" sx={{ px: 2, pt: 1, pb: 0.5 }}>
+                            <Typography role="alert" variant="caption" component="p" sx={{ color: "error.main" }}>
+                              {t("languageMenu.saveFailed")}
+                            </Typography>
+                          </Box>,
+                        ]
+                      : []),
+                  ]),
             ]
           : [
               // Who is signed in: not an item, so the arrow keys skip it.
@@ -251,13 +299,32 @@ export default function UserProfileMenu({
               </MenuItem>,
               ...(showTheme
                 ? [
-                    <MenuItem key="theme" onClick={showThemes} autoFocus={returned} aria-haspopup="menu" sx={itemSx}>
+                    <MenuItem key="theme" onClick={showThemes} autoFocus={returnedFrom === "themes"} aria-haspopup="menu" sx={itemSx}>
                       <ListItemIcon>
                         <PaletteOutlinedIcon fontSize="small" />
                       </ListItemIcon>
                       {t("profileMenu.theme")}
                       <Box component="span" sx={{ ml: "auto", pl: 2, typography: "caption", color: "text.secondary" }}>
                         {themeName(currentTheme)}
+                      </Box>
+                    </MenuItem>,
+                  ]
+                : []),
+              ...(languages
+                ? [
+                    <MenuItem
+                      key="language"
+                      onClick={showLanguages}
+                      autoFocus={returnedFrom === "languages"}
+                      aria-haspopup="menu"
+                      sx={itemSx}
+                    >
+                      <ListItemIcon>
+                        <LanguageIcon fontSize="small" />
+                      </ListItemIcon>
+                      {t("profileMenu.language")}
+                      <Box component="span" sx={{ ml: "auto", pl: 2, typography: "caption", color: "text.secondary" }}>
+                        {nativeName(locale)}
                       </Box>
                     </MenuItem>,
                   ]

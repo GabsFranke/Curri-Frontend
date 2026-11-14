@@ -179,7 +179,12 @@
     "settings": "Ajustes",
     "billing": "Facturación",
     "theme": "Tema",
+    "language": "Idioma",
     "logOut": "Cerrar sesión"
+  },
+  "languageMenu": {
+    "label": "Idioma: {language} ({code})",
+    "saveFailed": "No se pudo guardar tu idioma. Inténtalo de nuevo."
   },
   "footer": {
     "tagline": "Creador de currículum con IA y bolsa de empleo gratuita.",

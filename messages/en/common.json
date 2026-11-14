@@ -179,7 +179,12 @@
     "settings": "Settings",
     "billing": "Billing",
     "theme": "Theme",
+    "language": "Language",
     "logOut": "Log out"
+  },
+  "languageMenu": {
+    "label": "Language: {language} ({code})",
+    "saveFailed": "Could not save your language. Please try again."
   },
   "footer": {
     "tagline": "AI resume builder and free job board.",
