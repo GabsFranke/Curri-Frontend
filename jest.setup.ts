@@ -2,7 +2,34 @@
 import "@testing-library/jest-dom";
 
 // Components read the locale with `useLocale`, which needs a provider; tests run in English.
-jest.mock("next-intl", () => ({ ...jest.requireActual("next-intl"), useLocale: () => "en" }));
+// Components read their text from messages/en with no provider around them: the hooks and the server
+// functions answer in English from the real message files, so a test asserts the English the page shows.
+// A test that mocks next-intl or next-intl/server itself replaces these.
+jest.mock("next-intl", () => {
+  const actual = jest.requireActual("next-intl");
+  const messages = jest.requireActual("./messages/en").default;
+  return {
+    ...actual,
+    useLocale: () => "en",
+    useMessages: () => messages,
+    useTranslations: (namespace?: string) => actual.createTranslator({ locale: "en", messages, namespace }),
+    useFormatter: () => actual.createFormatter({ locale: "en" }),
+  };
+});
+jest.mock("next-intl/server", () => {
+  const actual = jest.requireActual("next-intl");
+  const messages = jest.requireActual("./messages/en").default;
+  const namespaceOf = (options?: string | { namespace?: string }) =>
+    typeof options === "string" ? options : options?.namespace;
+  return {
+    ...jest.requireActual("next-intl/server"),
+    getLocale: async () => "en",
+    getMessages: async () => messages,
+    getTranslations: async (options?: string | { namespace?: string }) =>
+      actual.createTranslator({ locale: "en", messages, namespace: namespaceOf(options) }),
+    getFormatter: async () => actual.createFormatter({ locale: "en" }),
+  };
+});
 
 // Mock ResizeObserver for tests
 global.ResizeObserver = jest.fn().mockImplementation(() => ({
