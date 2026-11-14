@@ -41,7 +41,7 @@ const post: BlogPost = {
   ],
 };
 
-const props = (slug: string) => ({ params: Promise.resolve({ slug }) });
+const props = (slug: string) => ({ params: Promise.resolve({ locale: "en", slug }) });
 
 const summary = (slug: string, day: number): BlogPostSummary => ({
   slug,

@@ -7,7 +7,7 @@ import { jobSearchContent } from "../featureContent";
 import { featureMetadata } from "../featureMetadata";
 import { loadRelatedPosts } from "../loadRelatedPosts";
 
-export const metadata = featureMetadata(jobSearchContent);
+export const generateMetadata = featureMetadata(jobSearchContent);
 
 /** Related posts, the newest jobs and the board's size are kept by the Next server as long as their answers. */
 export const revalidate = 300;
@@ -28,7 +28,7 @@ export default async function JobSearchPage() {
       <FeatureStructuredData
         name={seo.title}
         description={seo.description}
-        url={`https://curri-ai.com${seo.path}`}
+        path={seo.path}
         featureList={seo.featureList}
       />
       <FeaturePage

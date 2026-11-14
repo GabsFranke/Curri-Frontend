@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { mutate, preload } from "swr";
 import cloneDeep from "lodash/cloneDeep";
 import get from "lodash/get";

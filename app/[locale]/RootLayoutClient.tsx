@@ -12,7 +12,7 @@ import WebVitals from "../../components/common/WebVitals";
 import Box from "@mui/material/Box";
 import { Auth0Provider } from "@auth0/nextjs-auth0";
 import SwrProvider from "../../components/providers/SwrProvider";
-import { usePathname } from "next/navigation";
+import { usePathname } from "@/i18n/navigation";
 import logger from "../../lib/logger";
 
 export default function RootLayoutClient({

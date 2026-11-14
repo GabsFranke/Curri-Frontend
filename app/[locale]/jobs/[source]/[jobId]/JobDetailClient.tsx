@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import NextLink from "next/link";
+import { useLocale } from "next-intl";
 import { Box, Button, Link, Typography } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
@@ -10,7 +10,8 @@ import type { JobListing } from "@/types/jobs.types";
 import { JobDescriptionText, JobDetailHeader, JobFactsGrid } from "@/components/jobs";
 import { NARROW, PublicContainer } from "@/components/public";
 import { SHORT_DESCRIPTION_NOTE, hasShortDescription, isHttpUrl } from "@/lib/jobs/jobUtils";
-import { SIGN_UP_HREF } from "../../jobsRoutes";
+import { Link as LocaleLink } from "@/i18n/navigation";
+import { jobSignUpHref } from "../../jobsRoutes";
 
 export interface JobDetailClientProps {
   /** The listing with its full plain-text description. */
@@ -30,12 +31,13 @@ export default function JobDetailClient({ job }: JobDetailClientProps) {
   const attributionUrl = attribution && isHttpUrl(attribution.url) ? attribution.url : null;
   const applyUrl = attributionUrl ?? (isHttpUrl(job.url) ? job.url : null);
   const descriptionId = useId();
+  const locale = useLocale();
 
   return (
     <PublicContainer component="article" sx={{ pt: 6, pb: 12, [NARROW]: { pt: 3, pb: 8 } }}>
       <Box sx={{ maxWidth: "52rem" }}>
         <Link
-          component={NextLink}
+          component={LocaleLink}
           href="/jobs"
           underline="hover"
           sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, mb: 3 }}
@@ -101,7 +103,7 @@ export default function JobDetailClient({ job }: JobDetailClientProps) {
               Get a match score, the skills you are missing and a CV tailored to this role.
             </Typography>
           </Box>
-          <Button variant="outlined" href={SIGN_UP_HREF} sx={{ flexShrink: 0 }}>
+          <Button variant="outlined" href={jobSignUpHref(locale)} sx={{ flexShrink: 0 }}>
             Sign up free
           </Button>
         </Box>

@@ -1,3 +1,4 @@
+import { useLocale } from "next-intl";
 import { boardBreadcrumb, boardCollectionPage } from "@/app/[locale]/jobs/boardSeo";
 import { serializeJsonLd } from "@/lib/jobs/jobUtils";
 import JsonLdScript from "../JsonLdScript";
@@ -9,10 +10,11 @@ import JsonLdScript from "../JsonLdScript";
  * job's own page has it.
  */
 export default function JobBoardStructuredData() {
+  const locale = useLocale();
   return (
     <>
-      <JsonLdScript json={serializeJsonLd(boardCollectionPage())} />
-      <JsonLdScript json={serializeJsonLd(boardBreadcrumb())} />
+      <JsonLdScript json={serializeJsonLd(boardCollectionPage(locale))} />
+      <JsonLdScript json={serializeJsonLd(boardBreadcrumb(locale))} />
     </>
   );
 }

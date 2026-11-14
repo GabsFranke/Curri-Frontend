@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import NextLink from "next/link";
+import { Link as LocaleLink } from "@/i18n/navigation";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import type { SxProps, Theme } from "@mui/material/styles";
@@ -44,7 +44,7 @@ export function StripCard({ item, copy = false, sx }: StripCardProps) {
       actions={
         <>
           <Button
-            component={NextLink}
+            component={LocaleLink}
             href={href}
             size="small"
             startIcon={<AutoAwesomeOutlinedIcon />}

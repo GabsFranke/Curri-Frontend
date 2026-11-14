@@ -6,10 +6,11 @@ import EmptyState from "@/components/ui/EmptyState";
 import { NARROW, PublicContainer } from "@/components/public";
 import { PublicJobsRequestError, fetchPublicJob } from "@/lib/jobs/publicJobsServer";
 import { decodeJobIdParam, getPublicJobPath, isIndexableJob } from "@/lib/jobs/jobUtils";
+import { defaultLocaleAlternates, localePath } from "@/lib/i18n/seo";
 import JobDetailClient from "./JobDetailClient";
 
 interface JobDetailPageProps {
-  params: Promise<{ source: string; jobId: string }>;
+  params: Promise<{ locale: string; source: string; jobId: string }>;
 }
 
 const META_DESCRIPTION_LENGTH = 160;
@@ -49,7 +50,8 @@ export async function generateMetadata({ params }: JobDetailPageProps): Promise<
   return {
     title,
     description: toMetaDescription(job.description) || `${title}. Apply on the employer's site.`,
-    alternates: { canonical: getPublicJobPath(ref) },
+    // One URL for the job in every locale.
+    alternates: defaultLocaleAlternates(getPublicJobPath(ref)),
     // Indexed (the root's robots) when the source allows it, the description
     // is complete and the job is not "May be closed"; otherwise kept out,
     // links still followable.
@@ -64,6 +66,7 @@ export async function generateMetadata({ params }: JobDetailPageProps): Promise<
  * failure reaches `error.tsx`.
  */
 export default async function JobDetailPage({ params }: JobDetailPageProps) {
+  const { locale } = await params;
   const ref = await readJobRef(params);
   let job: JobListing | null;
   try {
@@ -76,7 +79,7 @@ export default async function JobDetailPage({ params }: JobDetailPageProps) {
           icon={<ScheduleIcon />}
           title="Too many requests right now"
           description="Please try again in a minute."
-          action={{ label: "Back to jobs", href: "/jobs" }}
+          action={{ label: "Back to jobs", href: localePath(locale, "/jobs") }}
         />
       </PublicContainer>
     );

@@ -1,7 +1,7 @@
 import React from "react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
-import { START_FREE_HREF } from "@/components/public";
+import { startFreeHref } from "@/components/public";
 import { fetcherCvs } from "@/lib/swrFetchers";
 import { markWords } from "@/components/dashboard/cv-workspace/jobKeywords";
 import { createAppTheme } from "@/styles/theme";
@@ -220,7 +220,7 @@ describe("LiveSample", () => {
     expect(within(card).getByText(`${ARJUN.posting.title} at ${ARJUN.posting.company}`)).toBeInTheDocument();
     expect(fetcherCvs).not.toHaveBeenCalled();
     expect(fetchMock.mock.calls.every(([url]) => String(url).startsWith("/landing-sample/"))).toBe(true);
-    expect(within(card).getByRole("link", { name: "Open CV" })).toHaveAttribute("href", START_FREE_HREF);
+    expect(within(card).getByRole("link", { name: "Open CV" })).toHaveAttribute("href", startFreeHref("en"));
   });
 
   it("opens and closes the Fold of the finished turn", async () => {

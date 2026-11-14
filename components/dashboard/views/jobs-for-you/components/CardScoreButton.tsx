@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import NextLink from "next/link";
+import { Link as NextLink } from "@/i18n/navigation";
 import { Box, Button, CircularProgress, Tooltip, Typography } from "@mui/material";
 import InsightsIcon from "@mui/icons-material/Insights";
 import PostAddIcon from "@mui/icons-material/PostAdd";

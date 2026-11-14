@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type ChangeEvent, type MouseEvent, type ReactNode } from "react";
-import NextLink from "next/link";
+import { Link as LocaleLink } from "@/i18n/navigation";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
 import Checkbox from "@mui/material/Checkbox";
@@ -96,8 +96,8 @@ export default function EntityCard({
   const selectable = selected !== undefined;
   const opens = Boolean(onOpen || href);
   // A link when the card has an address; a button otherwise.
-  const thumbnailTarget = href ? { component: NextLink, href } : { component: "div" as const };
-  const titleTarget = href ? { component: NextLink, href } : { component: "button" as const, type: "button" as const };
+  const thumbnailTarget = href ? { component: LocaleLink, href } : { component: "div" as const };
+  const titleTarget = href ? { component: LocaleLink, href } : { component: "button" as const, type: "button" as const };
   const shownTags = maxTags === undefined ? (tags ?? []) : (tags ?? []).slice(0, maxTags);
   const hiddenTags = maxTags === undefined ? [] : (tags ?? []).slice(maxTags);
   // The full title shows in a tooltip only when the clamp cut it.

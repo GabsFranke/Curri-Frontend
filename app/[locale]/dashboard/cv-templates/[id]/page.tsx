@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, use } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname } from "@/i18n/navigation";
 import { useActiveDocumentStore } from "@/store/activeDocumentStore";
 import { getShellRoute } from "@/components/dashboard/shell/shellRoutes";
 import TemplateWorkspace from "@/components/dashboard/templates/TemplateWorkspace";

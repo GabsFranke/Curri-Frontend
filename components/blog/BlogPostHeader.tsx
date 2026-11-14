@@ -1,6 +1,6 @@
 "use client";
 
-import NextLink from "next/link";
+import { Link as LocaleLink } from "@/i18n/navigation";
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
@@ -35,7 +35,7 @@ export default function BlogPostHeader({ title, publishedAt, updatedAt, minutes 
       }}
     >
       <Link
-        component={NextLink}
+        component={LocaleLink}
         href={BLOG_PATH}
         variant="overline"
         underline="hover"

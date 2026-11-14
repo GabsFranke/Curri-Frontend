@@ -1,24 +1,30 @@
+import { useLocale } from "next-intl";
+import { inLanguage, localizedUrl } from "@/lib/i18n/seo";
+
+/** The feature page at `path` (its site path) as a schema.org WebPage of the site, in the visitor's locale. */
 export function FeatureStructuredData({
   name,
   description,
-  url,
+  path,
   featureList,
 }: {
   name: string;
   description: string;
-  url: string;
+  path: string;
   featureList: string[];
 }) {
+  const locale = useLocale();
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "WebPage",
     name,
     description,
-    url,
+    url: localizedUrl(locale, path),
+    ...inLanguage(locale),
     isPartOf: {
       "@type": "WebSite",
       name: "Curri",
-      url: "https://curri-ai.com",
+      url: localizedUrl(locale, "/"),
     },
     about: {
       "@type": "SoftwareApplication",

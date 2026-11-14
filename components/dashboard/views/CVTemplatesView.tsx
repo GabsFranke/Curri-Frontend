@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
-import NextLink from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Link as NextLink } from "@/i18n/navigation";
+import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "@/i18n/navigation";
 import { Box, Button } from "@mui/material";
 import { Add as AddIcon } from "@mui/icons-material";
 import PageHeader from "@/components/ui/PageHeader";

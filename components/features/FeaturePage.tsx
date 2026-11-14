@@ -1,7 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
-import NextLink from "next/link";
+import { useLocale } from "next-intl";
+import { Link } from "@/i18n/navigation";
+import { localizedUrl } from "@/lib/i18n/seo";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
@@ -13,7 +15,7 @@ import {
   PublicSection,
   SectionHead,
   PRICE_LINE,
-  START_FREE_HREF,
+  startFreeHref,
   START_FREE_LABEL,
   focusRing,
 } from "@/components/public";
@@ -166,16 +168,14 @@ function ExampleVisual({ example }: { example: FeatureExample }) {
   );
 }
 
-const SITE = "https://curri-ai.com";
-
 /** Home, then Features (for a page under /features), then the page: the breadcrumb of a feature page for search engines. */
-function breadcrumbItems(content: FeatureContent) {
+function breadcrumbItems(content: FeatureContent, locale: string) {
   const { path } = content.seo;
   const name = featurePages.find((page) => page.href === path)?.title ?? content.seo.title;
   return [
-    { name: "Home", url: SITE },
-    ...(path.startsWith("/features/") ? [{ name: "Features", url: `${SITE}/features` }] : []),
-    { name, url: `${SITE}${path}` },
+    { name: "Home", url: localizedUrl(locale, "/") },
+    ...(path.startsWith("/features/") ? [{ name: "Features", url: localizedUrl(locale, "/features") }] : []),
+    { name, url: localizedUrl(locale, path) },
   ];
 }
 
@@ -209,6 +209,7 @@ function DetailsSection({ details, alt }: { details: FeatureDetails; alt: boolea
  * pages, the closing call to action and the page's breadcrumb data.
  */
 export default function FeaturePage({ content, visual, relatedPosts, afterHero }: FeaturePageProps) {
+  const locale = useLocale();
   // Bands after the hero alternate grounds, whichever optional ones are shown.
   let band = 0;
   const nextAlt = () => band++ % 2 === 0;
@@ -233,11 +234,11 @@ export default function FeaturePage({ content, visual, relatedPosts, afterHero }
             </DisplayTitle>
             <Lede>{content.lede}</Lede>
             <Box sx={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", alignItems: "center" }}>
-              <Button variant="contained" size="large" href={START_FREE_HREF} sx={{ height: 48, px: 2.5 }}>
+              <Button variant="contained" size="large" href={startFreeHref(locale)} sx={{ height: 48, px: 2.5 }}>
                 {START_FREE_LABEL}
               </Button>
               <Box
-                component={NextLink}
+                component={Link}
                 href={content.secondary.href}
                 sx={(theme) => ({
                   display: "inline-flex",
@@ -339,11 +340,10 @@ export default function FeaturePage({ content, visual, relatedPosts, afterHero }
         title={content.ctaTitle}
         titleId={ids.cta}
         buttonLabel={START_FREE_LABEL}
-        href={START_FREE_HREF}
         micro={PRICE_LINE}
       />
 
-      <BreadcrumbStructuredData items={breadcrumbItems(content)} />
+      <BreadcrumbStructuredData items={breadcrumbItems(content, locale)} />
     </>
   );
 }

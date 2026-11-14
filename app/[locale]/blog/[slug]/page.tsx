@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, unstable_rethrow } from "next/navigation";
 import Box from "@mui/material/Box";
 import type { BlogPost, BlogPostSummary } from "@/types/blog.types";
-import { CtaBand, NAV_HEIGHT, PublicContainer, START_FREE_HREF } from "@/components/public";
+import { CtaBand, NAV_HEIGHT, PublicContainer } from "@/components/public";
 import BlogMarkdown from "@/components/blog/BlogMarkdown";
 import BlogPostHeader from "@/components/blog/BlogPostHeader";
 import BlogPostNav from "@/components/blog/BlogPostNav";
@@ -11,7 +11,8 @@ import { fetchBlogPost, fetchBlogPosts } from "@/lib/blog/blogServer";
 import { readingMinutes } from "@/lib/blog/readingTime";
 import { SIGNUP_CREDIT } from "@/lib/pricing";
 import { logError } from "@/lib/logger";
-import { BLOG_SHARE_IMAGE, BLOG_TITLE, absoluteUrl, blogPostPath, coverImageOf } from "../blogSeo";
+import { localizedUrl, pageAlternates, pageOgLocale } from "@/lib/i18n/seo";
+import { BLOG_LOCALES, BLOG_SHARE_IMAGE, BLOG_TITLE, absoluteUrl, blogContentLocale, blogPostPath, coverImageOf } from "../blogSeo";
 
 /*
  * Rendered on each request (no generateStaticParams), like the list: a
@@ -20,11 +21,11 @@ import { BLOG_SHARE_IMAGE, BLOG_TITLE, absoluteUrl, blogPostPath, coverImageOf }
  */
 
 interface BlogPostPageProps {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ locale: string; slug: string }>;
 }
 
 export async function generateMetadata({ params }: BlogPostPageProps): Promise<Metadata> {
-  const { slug } = await params;
+  const { locale, slug } = await params;
   let post: BlogPost | null;
   try {
     post = await fetchBlogPost(slug);
@@ -36,18 +37,19 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
   if (!post) {
     return { title: "Post not found", robots: { index: false, follow: false } };
   }
-  const url = absoluteUrl(blogPostPath(post.slug));
+  const path = blogPostPath(post.slug);
   const cover = coverImageOf(post);
   const image = cover ? { ...cover, url: absoluteUrl(cover.url) } : BLOG_SHARE_IMAGE;
   // No robots: the root layout's (indexed, large image previews) applies.
   return {
     title: post.title,
     description: post.description,
-    alternates: { canonical: url },
+    alternates: pageAlternates(path, locale, BLOG_LOCALES),
     openGraph: {
       type: "article",
       siteName: "Curri",
-      url,
+      ...pageOgLocale(blogContentLocale(locale)),
+      url: localizedUrl(blogContentLocale(locale), path),
       title: post.title,
       description: post.description,
       publishedTime: post.publishedAt,
@@ -140,7 +142,6 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
         title="Tailor your next CV to the job."
         titleId="blog-cta-title"
         buttonLabel={`Start free with $${SIGNUP_CREDIT} credit`}
-        href={START_FREE_HREF}
         micro="No subscription needed"
       />
     </>

@@ -1,7 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import NextLink from "next/link";
+import { useLocale } from "next-intl";
+import { Link as LocaleLink } from "@/i18n/navigation";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
@@ -13,7 +14,7 @@ import {
   NARROW,
   NAV_HEIGHT,
   PublicSection,
-  START_FREE_HREF,
+  startFreeHref,
   WIDE,
   focusRing,
 } from "@/components/public";
@@ -130,7 +131,7 @@ function BandText({ band }: { band: TourBand }) {
           {others.map((link) => (
             <Box
               key={link.href}
-              component={NextLink}
+              component={LocaleLink}
               href={link.href}
               sx={(theme) => ({
                 py: 1.5,
@@ -159,6 +160,7 @@ function BandText({ band }: { band: TourBand }) {
  * phones). The FAQ and the closing call to action belong to the page.
  */
 export default function FeaturesTour({ content, visuals }: FeaturesTourProps) {
+  const locale = useLocale();
   const bands = content.bands.filter((band) => visuals[band.id] != null);
 
   return (
@@ -170,7 +172,7 @@ export default function FeaturesTour({ content, visuals }: FeaturesTourProps) {
           </DisplayTitle>
           <Lede>{content.lede}</Lede>
           <Box sx={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", alignItems: "center" }}>
-            <Button variant="contained" size="large" href={START_FREE_HREF} sx={{ height: 48, px: 2.5 }}>
+            <Button variant="contained" size="large" href={startFreeHref(locale)} sx={{ height: 48, px: 2.5 }}>
               {START_FREE_LABEL}
             </Button>
             <ArrowLink href="/pricing">See pricing</ArrowLink>

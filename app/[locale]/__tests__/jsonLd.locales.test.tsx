@@ -1,0 +1,90 @@
+/**
+ * The JSON-LD with two live locales (en, es): page and breadcrumb URLs follow the visitor's locale,
+ * `inLanguage` is stated outside the default locale, a job posting keeps its one URL, and the blog,
+ * written in English only, names its English URLs to every visitor.
+ */
+
+import { renderToStaticMarkup } from "react-dom/server";
+import type { BlogPost } from "@/types/blog.types";
+import { FeatureStructuredData } from "@/components/common/FeatureStructuredData";
+import { WebsiteStructuredData } from "@/components/common/StructuredData";
+import { blogBreadcrumb, blogPostBreadcrumb, blogPostingJsonLd } from "../blog/blogSeo";
+import { boardBreadcrumb, boardCollectionPage, jobBreadcrumb } from "../jobs/boardSeo";
+
+jest.mock("@/i18n/routing", () => ({ routing: jest.requireActual("@/lib/i18n/__tests__/twoLocales.harness").twoLocaleRouting }));
+jest.mock("@/i18n/navigation", () => jest.requireActual("@/lib/i18n/__tests__/twoLocales.harness").twoLocaleNavigation);
+jest.mock("next-intl", () => ({ ...jest.requireActual("next-intl"), useLocale: () => mockLocale }));
+
+let mockLocale = "es";
+
+const post = { slug: "tailor-your-cv", title: "Tailor your CV", description: "How.", publishedAt: "2026-10-19", updatedAt: "2026-10-20" } as BlogPost;
+
+const items = (breadcrumb: Record<string, unknown>) =>
+  (breadcrumb.itemListElement as { item: string }[]).map(({ item }) => item);
+
+/** The one JSON-LD block `ui` renders, parsed. */
+const jsonLdOf = (ui: React.ReactElement) =>
+  JSON.parse(/<script[^>]*>([\s\S]*)<\/script>/.exec(renderToStaticMarkup(ui))?.[1] ?? "");
+
+describe("blog JSON-LD", () => {
+  it("names the English URLs of the list and a post for a Spanish visitor, and states no language", () => {
+    expect(items(blogBreadcrumb("es"))).toEqual(["https://curri-ai.com", "https://curri-ai.com/blog"]);
+    expect(items(blogPostBreadcrumb(post, "es"))).toEqual([
+      "https://curri-ai.com",
+      "https://curri-ai.com/blog",
+      "https://curri-ai.com/blog/tailor-your-cv",
+    ]);
+    const posting = blogPostingJsonLd(post, "es");
+    expect(posting).toMatchObject({
+      url: "https://curri-ai.com/blog/tailor-your-cv",
+      mainEntityOfPage: { "@id": "https://curri-ai.com/blog/tailor-your-cv" },
+    });
+    expect(posting).not.toHaveProperty("inLanguage");
+  });
+
+  it("keeps the English URLs, and states no language", () => {
+    expect(items(blogBreadcrumb("en"))).toEqual(["https://curri-ai.com", "https://curri-ai.com/blog"]);
+    expect(blogPostingJsonLd(post, "en")).not.toHaveProperty("inLanguage");
+  });
+});
+
+describe("job board JSON-LD", () => {
+  it("names the board in the visitor's locale and a job at its one URL", () => {
+    expect(boardCollectionPage("es")).toMatchObject({
+      url: "https://curri-ai.com/es/jobs",
+      inLanguage: "es",
+      isPartOf: { url: "https://curri-ai.com/es" },
+    });
+    expect(items(boardBreadcrumb("es"))).toEqual(["https://curri-ai.com/es", "https://curri-ai.com/es/jobs"]);
+    expect(items(jobBreadcrumb("React Developer", "https://curri-ai.com/jobs/jsearch/abc", "es"))).toEqual([
+      "https://curri-ai.com/es",
+      "https://curri-ai.com/es/jobs",
+      "https://curri-ai.com/jobs/jsearch/abc",
+    ]);
+  });
+});
+
+describe("page JSON-LD", () => {
+  it("names a feature page and its site in the visitor's locale", () => {
+    mockLocale = "es";
+    const feature = <FeatureStructuredData name="Resume Builder" description="Build." path="/features/resume-builder" featureList={[]} />;
+
+    expect(jsonLdOf(feature)).toMatchObject({
+      url: "https://curri-ai.com/es/features/resume-builder",
+      inLanguage: "es",
+      isPartOf: { url: "https://curri-ai.com/es" },
+    });
+    expect(jsonLdOf(<WebsiteStructuredData />)).toMatchObject({ url: "https://curri-ai.com/es", inLanguage: "es" });
+  });
+
+  it("keeps the English URLs", () => {
+    mockLocale = "en";
+    const feature = <FeatureStructuredData name="Resume Builder" description="Build." path="/features/resume-builder" featureList={[]} />;
+
+    expect(jsonLdOf(feature)).toMatchObject({
+      url: "https://curri-ai.com/features/resume-builder",
+      isPartOf: { url: "https://curri-ai.com" },
+    });
+    expect(jsonLdOf(feature)).not.toHaveProperty("inLanguage");
+  });
+});

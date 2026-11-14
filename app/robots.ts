@@ -1,4 +1,5 @@
 import { MetadataRoute } from 'next';
+import { SITE_URL } from '@/lib/i18n/seo';
 import { fetchJobSitemapCount } from '@/lib/jobs/publicJobsServer';
 
 // Rebuilt at most hourly, with the job sitemaps of the hour; one built without the backend lists
@@ -6,7 +7,6 @@ import { fetchJobSitemapCount } from '@/lib/jobs/publicJobsServer';
 export const revalidate = 3600;
 
 export default async function robots(): Promise<MetadataRoute.Robots> {
-  const baseUrl = 'https://curri-ai.com';
   // 0 when the backend fails: the page sitemap stays.
   const jobSitemaps = await fetchJobSitemapCount();
 
@@ -46,8 +46,8 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
     // The page sitemap first, then each job sitemap (app/jobs/sitemap.ts): Google reads every
     // Sitemap line, so no sitemap index is needed.
     sitemap: [
-      `${baseUrl}/sitemap.xml`,
-      ...Array.from({ length: jobSitemaps }, (_, id) => `${baseUrl}/jobs/sitemap/${id}.xml`),
+      `${SITE_URL}/sitemap.xml`,
+      ...Array.from({ length: jobSitemaps }, (_, id) => `${SITE_URL}/jobs/sitemap/${id}.xml`),
     ],
   };
 }

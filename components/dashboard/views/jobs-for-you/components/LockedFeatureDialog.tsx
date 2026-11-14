@@ -1,9 +1,11 @@
 "use client";
 
 import { useRef } from "react";
+import { useLocale } from "next-intl";
 import { Button, Typography } from "@mui/material";
 import { openJobsText } from "@/components/jobs/BoardStatsLine";
 import JobsDialog from "@/components/jobs/JobsDialog";
+import { getPathname } from "@/i18n/navigation";
 import { logInHref, signUpHref } from "@/lib/jobs/boardUrlState";
 import type { BoardStats } from "@/types/jobs.types";
 import type { LockedFeature } from "../context/JobsAccessContext";
@@ -12,7 +14,7 @@ import { LOCKED_FEATURES } from "./lockedFeatures";
 export interface LockedFeatureDialogProps {
   /** The feature whose locked control was pressed; null while closed. */
   feature: LockedFeature | null;
-  /** Where signing up (or in) lands: Jobs For You with the board's search (`carryOverPath`). */
+  /** Where signing up (or in) lands: Jobs For You with the board's search (`carryOverPath`), as a path without the locale prefix. */
   returnTo: string;
   /** Already signed in: one link straight to `returnTo` instead of sign-up and log-in. */
   signedIn: boolean;
@@ -38,12 +40,14 @@ export default function LockedFeatureDialog({
   stats = null,
   onClose,
 }: LockedFeatureDialogProps) {
+  const locale = useLocale();
   // The words stay while the dialog fades out.
   const shownRef = useRef<{ feature: LockedFeature; returnTo: string } | null>(null);
   if (feature) shownRef.current = { feature, returnTo };
   const shown = shownRef.current;
   const copy = shown ? LOCKED_FEATURES[shown.feature] : null;
-  const target = shown?.returnTo ?? returnTo;
+  // The prefixed address, for the link and for Auth0 to come back to.
+  const target = getPathname({ href: shown?.returnTo ?? returnTo, locale });
 
   return (
     <JobsDialog

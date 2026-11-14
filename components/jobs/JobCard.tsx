@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useId } from "react";
-import NextLink from "next/link";
+import { Link as LocaleLink } from "@/i18n/navigation";
 import { Box, Button, Card, CardActions, CardContent, Chip, Divider, Link, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import type { SxProps, Theme } from "@mui/material/styles";
@@ -181,7 +181,7 @@ export default function JobCard({
         }
       : undefined;
     title = (
-      <Link component={NextLink} href={href} onClick={handleLinkClick} underline="hover" sx={stretchedTitleSx}>
+      <Link component={LocaleLink} href={href} onClick={handleLinkClick} underline="hover" sx={stretchedTitleSx}>
         {job.title}
       </Link>
     );

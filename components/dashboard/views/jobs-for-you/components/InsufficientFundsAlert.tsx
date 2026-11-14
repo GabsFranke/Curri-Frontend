@@ -1,6 +1,6 @@
 "use client";
 
-import NextLink from "next/link";
+import { Link as NextLink } from "@/i18n/navigation";
 import { Alert, AlertTitle, Button } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import Toast from "@/components/common/Toast";

@@ -31,6 +31,10 @@ const config: Config = {
     // https://jestjs.io/docs/webpack#handling-static-assets
     "^.+\\.(png|jpg|jpeg|gif|webp|avif|ico|bmp|svg)$": `<rootDir>/__mocks__/fileMock.js`, // Corrected path for XML
 
+    // Locale-aware navigation: tests get an English-only stand-in built on Next's own
+    "(^@/|/)i18n/navigation$": "<rootDir>/__mocks__/i18nNavigation.tsx",
+    "^@/i18n/(.*)$": "<rootDir>/i18n/$1",
+
     // Handle module aliases
     "^@/components/(.*)$": "<rootDir>/components/$1", // Corrected path for XML
     "^@/app/(.*)$": "<rootDir>/app/$1", // Corrected path for XML

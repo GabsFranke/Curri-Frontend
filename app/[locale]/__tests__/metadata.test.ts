@@ -8,15 +8,15 @@ import { existsSync } from "fs";
 import path from "path";
 import type { Metadata } from "next";
 import { rootMetadata } from "../rootMetadata";
-import { metadata as home } from "../page";
-import { metadata as pricing } from "../pricing/page";
-import { metadata as features } from "../features/page";
-import { metadata as resumeBuilder } from "../features/resume-builder/page";
-import { metadata as atsOptimization } from "../features/ats-optimization/page";
-import { metadata as careerCoaching } from "../features/career-coaching/page";
-import { metadata as jobSearch } from "../features/job-search/page";
-import { metadata as applicationTracker } from "../features/application-tracker/page";
-import { metadata as templates } from "../templates/page";
+import { generateMetadata as home } from "../page";
+import { generateMetadata as pricing } from "../pricing/page";
+import { generateMetadata as features } from "../features/page";
+import { generateMetadata as resumeBuilder } from "../features/resume-builder/page";
+import { generateMetadata as atsOptimization } from "../features/ats-optimization/page";
+import { generateMetadata as careerCoaching } from "../features/career-coaching/page";
+import { generateMetadata as jobSearch } from "../features/job-search/page";
+import { generateMetadata as applicationTracker } from "../features/application-tracker/page";
+import { generateMetadata as templates } from "../templates/page";
 import { metadata as privacy } from "../privacy/page";
 import { metadata as terms } from "../terms/page";
 import { metadata as refund } from "../refund/page";
@@ -24,27 +24,51 @@ import { LONG_DASHES, UNBACKED_CLAIMS } from "./claims.harness";
 
 const root = rootMetadata("en");
 
+/** The route params of an English request, which the pages' `generateMetadata` read the locale from. */
+const englishParams = { params: Promise.resolve({ locale: "en" }) };
+
 /**
- * The public pages with static metadata. The root layout's title template
- * applies to every one, the home page's included: its served title ended
- * in " | Curri | Curri".
+ * The public pages' metadata, resolved for English once before the tests: the home, pricing and
+ * feature pages generate theirs from the locale; the legal pages have static metadata.
+ * The root layout's title template applies to every one, the home page's included: its served
+ * title ended in " | Curri | Curri".
  */
-const templatedPages: Record<string, Metadata> = {
-  "/": home,
-  "/pricing": pricing,
-  "/features": features,
-  "/features/resume-builder": resumeBuilder,
-  "/features/ats-optimization": atsOptimization,
-  "/features/career-coaching": careerCoaching,
-  "/features/job-search": jobSearch,
-  "/features/application-tracker": applicationTracker,
-  "/templates": templates,
-  "/privacy": privacy,
-  "/terms": terms,
-  "/refund": refund,
+const generators: Record<string, () => Metadata | Promise<Metadata>> = {
+  "/": () => home(englishParams),
+  "/pricing": () => pricing(englishParams),
+  "/features": () => features(englishParams),
+  "/features/resume-builder": () => resumeBuilder(englishParams),
+  "/features/ats-optimization": () => atsOptimization(englishParams),
+  "/features/career-coaching": () => careerCoaching(englishParams),
+  "/features/job-search": () => jobSearch(englishParams),
+  "/features/application-tracker": () => applicationTracker(englishParams),
+  "/templates": () => templates(englishParams),
+  "/privacy": () => privacy,
+  "/terms": () => terms,
+  "/refund": () => refund,
 };
 
-const allMetadata: Record<string, Metadata> = { root, ...templatedPages };
+const templatedPages: Record<string, Metadata> = {};
+const allMetadata: Record<string, Metadata> = { root };
+
+beforeAll(async () => {
+  for (const [path, generate] of Object.entries(generators)) {
+    templatedPages[path] = await generate();
+    allMetadata[path] = templatedPages[path];
+  }
+});
+
+const pagePaths = Object.keys(generators);
+const generatedSharePaths = [
+  "/features",
+  "/features/resume-builder",
+  "/features/ats-optimization",
+  "/features/career-coaching",
+  "/features/job-search",
+  "/features/application-tracker",
+  "/templates",
+];
+const siteNamedPaths = ["/pricing", ...generatedSharePaths];
 
 type ImageEntry = string | URL | { url: string | URL };
 
@@ -80,31 +104,28 @@ describe("root layout metadata by locale", () => {
 
 describe("home page metadata", () => {
   it("names no Twitter account: the site links none", () => {
-    expect(home.twitter).not.toHaveProperty("site");
-    expect(home.twitter).not.toHaveProperty("creator");
+    expect(templatedPages["/"].twitter).not.toHaveProperty("site");
+    expect(templatedPages["/"].twitter).not.toHaveProperty("creator");
   });
 });
 
 describe("public pages' metadata", () => {
-  it.each(Object.entries(templatedPages))("%s leaves the ' | Curri' suffix to the title template", (_, metadata) => {
+  it.each(pagePaths)("%s leaves the ' | Curri' suffix to the title template", (pagePath) => {
     expect(root.title).toMatchObject({ template: "%s | Curri" });
-    expect(metadata.title).not.toMatch(/\| Curri$/);
+    expect(templatedPages[pagePath].title).not.toMatch(/\| Curri$/);
   });
 
-  it.each(Object.entries(allMetadata))("%s shares only images the site serves", (_, metadata) => {
-    for (const url of shareImages(metadata)) {
+  it.each(["root", ...pagePaths])("%s shares only images the site serves", (key) => {
+    for (const url of shareImages(allMetadata[key])) {
       const file = path.join(process.cwd(), "public", new URL(url, "https://curri-ai.com").pathname);
       expect([url, existsSync(file)]).toEqual([url, true]);
     }
   });
 
   // The generated `opengraph-image` of /features, each feature page and /templates is their share image: a metadata image would replace it.
-  it.each(Object.entries({ features, resumeBuilder, atsOptimization, careerCoaching, jobSearch, applicationTracker, templates }))(
-    "%s names no share image, so its generated one is used",
-    (_, metadata) => {
-      expect(shareImages(metadata)).toEqual([]);
-    }
-  );
+  it.each(generatedSharePaths)("%s names no share image, so its generated one is used", (pagePath) => {
+    expect(shareImages(templatedPages[pagePath])).toEqual([]);
+  });
 
   it("each have their own title and description", () => {
     const pages = Object.values(templatedPages);
@@ -115,7 +136,8 @@ describe("public pages' metadata", () => {
     }
   });
 
-  it.each(Object.entries(templatedPages))("%s makes no unbacked claims in its title, description or share card", (_, metadata) => {
+  it.each(pagePaths)("%s makes no unbacked claims in its title, description or share card", (pagePath) => {
+    const metadata = templatedPages[pagePath];
     const text = JSON.stringify([metadata.title, metadata.description, metadata.openGraph, metadata.twitter]);
 
     UNBACKED_CLAIMS.forEach((claim) => expect(text).not.toMatch(claim));
@@ -129,9 +151,7 @@ describe("public pages' metadata", () => {
 
 describe("pricing and feature pages' metadata", () => {
   // A page's own openGraph replaces the root layout's, so each names the site itself.
-  it.each(
-    Object.entries({ pricing, features, resumeBuilder, atsOptimization, careerCoaching, jobSearch, applicationTracker, templates })
-  )("%s names the site in its share card", (_, metadata) => {
-    expect(metadata.openGraph).toMatchObject({ siteName: "Curri" });
+  it.each(siteNamedPaths)("%s names the site in its share card", (pagePath) => {
+    expect(templatedPages[pagePath].openGraph).toMatchObject({ siteName: "Curri" });
   });
 });

@@ -1,11 +1,12 @@
 import { Typography, Link } from '@mui/material';
 import LegalPage from '../_legal/LegalPage';
 import type { Metadata } from 'next';
+import { defaultLocaleAlternates } from '@/lib/i18n/seo';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy',
   description: 'Privacy Policy for Curri - How we collect, use, and protect your data',
-  alternates: { canonical: '/privacy' },
+  alternates: defaultLocaleAlternates('/privacy'),
 };
 
 export default function PrivacyPolicyPage() {

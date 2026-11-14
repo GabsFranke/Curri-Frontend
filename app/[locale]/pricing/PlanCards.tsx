@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { useLocale } from "next-intl";
+import { localePath } from "@/lib/i18n/seo";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
-import { NARROW, START_FREE_HREF, Segmented } from "@/components/public";
+import { NARROW, startFreeHref, Segmented } from "@/components/public";
 import PlanChangeDialog, { tierName } from "@/components/billing/PlanChangeDialog";
 import { useBillingActions } from "@/hooks/useBillingActions";
 import { useBillingConfig } from "@/hooks/useBillingConfig";
@@ -44,8 +46,8 @@ function interval(months: number): { name: string; per: string; period: string }
  * Log in, then come back to this page with the variant chosen. Visitors get a
  * plain link: the Auth0 /auth routes need a full page load, not the client router.
  */
-const loginHref = (variantId?: string) =>
-  `/auth/login?returnTo=${encodeURIComponent(variantId ? `/pricing?priceId=${variantId}` : "/pricing")}`;
+const loginHref = (locale: string, variantId?: string) =>
+  `/auth/login?returnTo=${encodeURIComponent(localePath(locale, variantId ? `/pricing?priceId=${variantId}` : "/pricing"))}`;
 
 /**
  * Free, every subscription plan the billing config sells and One-time, side
@@ -53,6 +55,7 @@ const loginHref = (variantId?: string) =>
  * subscriber sees their plan as active and can switch to another.
  */
 export default function PlanCards({ model, preselectedPriceId, isAuthenticated, isAuthLoading, onError }: PlanCardsProps) {
+  const locale = useLocale();
   const subscription = useBillingStore((state) => state.subscription);
   const fetchSubscription = useBillingStore((state) => state.fetchSubscription);
   const subscriptionError = useBillingStore((state) => state.subscriptionError);
@@ -146,7 +149,7 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
         disabled={planBusy || waiting || (isAuthenticated && !plan.variantId)}
         {...(isAuthenticated
           ? { onClick: () => plan.variantId && buy(plan.variantId, plan.tier) }
-          : { href: loginHref(plan.variantId) })}
+          : { href: loginHref(locale, plan.variantId) })}
       >
         {label}
       </Button>
@@ -173,7 +176,7 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
           isAuthenticated ? (
             <QuietLabel>Given at sign-up</QuietLabel>
           ) : (
-            <Button variant="outlined" size="large" fullWidth href={START_FREE_HREF} disabled={isAuthLoading}>
+            <Button variant="outlined" size="large" fullWidth href={startFreeHref(locale)} disabled={isAuthLoading}>
               Start free
             </Button>
           )
@@ -230,7 +233,7 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
               disabled={busy || (isAuthenticated && !topUp)}
               {...(isAuthenticated
                 ? { onClick: () => topUp && buy(topUp.variantId) }
-                : { href: loginHref(topUp?.variantId) })}
+                : { href: loginHref(locale, topUp?.variantId) })}
             >
               {topUp ? `Buy ${formatMoney(topUp.amountCents / 100)}` : "Buy credits"}
             </Button>

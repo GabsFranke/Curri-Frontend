@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import NextLink from "next/link";
+import { Link as LocaleLink } from "@/i18n/navigation";
 import { Box, Pagination as MuiPagination, PaginationItem, Typography } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import { isPlainClick } from "./plainClick";
@@ -79,7 +79,7 @@ export default function Pagination({
         renderItem={(item) =>
           getPageHref && item.page !== null && !item.disabled ? (
             <PaginationItem
-              component={NextLink}
+              component={LocaleLink}
               href={getPageHref(item.page)}
               {...item}
               onClick={

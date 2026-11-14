@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 import NextLink from "next/link";
+import { Link as LocaleLink } from "@/i18n/navigation";
 import Box from "@mui/material/Box";
 import { focusRing } from "@/components/public";
+import { isLocalizablePath } from "@/lib/i18n/seo";
 
 export interface ArrowLinkProps {
   href: string;
@@ -12,7 +14,7 @@ export interface ArrowLinkProps {
 export default function ArrowLink({ href, children }: ArrowLinkProps) {
   return (
     <Box
-      component={NextLink}
+      component={isLocalizablePath(href) ? LocaleLink : NextLink}
       href={href}
       sx={(theme) => ({
         display: "inline-flex",

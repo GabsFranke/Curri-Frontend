@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo } from "react";
+import { useLocale } from "next-intl";
 import { SWRConfig } from "swr";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
@@ -9,7 +10,7 @@ import ChatTurn from "@/components/dashboard/chat/components/turn/ChatTurn";
 import { buildTurns, planAnchorIndex } from "@/components/dashboard/chat/components/turn/turnModel";
 import type { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
 import { thinScrollbarSx } from "@/components/jobs/JobsDialog";
-import { START_FREE_HREF } from "@/components/public";
+import { startFreeHref } from "@/components/public";
 import { CV_LIST_KEY } from "@/hooks/useCvList";
 import { useSmartScroll } from "@/hooks/useSmartScroll";
 import { useTodoState } from "@/hooks/useTodoState";
@@ -37,6 +38,7 @@ export interface SampleChatProps {
  * and its link goes to sign-up instead of the dashboard.
  */
 export default function SampleChat({ state, playing, cvName, collapsed = false }: SampleChatProps) {
+  const locale = useLocale();
   const { containerRef, scrollToBottom } = useSmartScroll();
   const motion = !usePrefersReducedMotion();
   const { rows, stream, done } = state;
@@ -45,9 +47,9 @@ export default function SampleChat({ state, playing, cvName, collapsed = false }
     () =>
       buildTurns(rows, { lastTurnRunning: !done, stream: stream.elements }).map((turn) => ({
         ...turn,
-        results: turn.results.map((card) => ({ ...card, href: START_FREE_HREF })),
+        results: turn.results.map((card) => ({ ...card, href: startFreeHref(locale) })),
       })),
-    [rows, stream.elements, done]
+    [rows, stream.elements, done, locale]
   );
   const todos = useTodoState(rows);
   const anchor = planAnchorIndex(turns, todos);

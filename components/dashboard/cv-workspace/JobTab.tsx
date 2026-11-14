@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "next-intl";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import LinearProgress from "@mui/material/LinearProgress";
@@ -15,6 +16,7 @@ import JobFactChips from "@/components/jobs/JobFactChips";
 import { requirementChipEntries } from "@/components/jobs/JobRequirementChips";
 import { usePostingDetail } from "@/components/dashboard/views/jobs-for-you/hooks/usePostingDetail";
 import { SHELL_PATHS } from "@/components/dashboard/shell/shellRoutes";
+import { getPathname } from "@/i18n/navigation";
 import type { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import { isHttpUrl } from "@/lib/jobs/jobUtils";
 import { postingKeywords } from "./jobKeywords";
@@ -32,6 +34,7 @@ export interface JobTabProps {
  * otherwise the job as stored on the CV.
  */
 export default function JobTab({ cv }: JobTabProps) {
+  const locale = useLocale();
   const { job_title: storedTitle, company_name: storedCompany, job_description: description, job_post_url: storedUrl } = cv;
   const { item, error: postingError, notFound, refresh } = usePostingDetail(cv.posting_id ?? null);
 
@@ -45,7 +48,7 @@ export default function JobTab({ cv }: JobTabProps) {
         icon={<WorkOutlineIcon />}
         title="This CV is not tied to a job"
         description="Tailor a CV from a job on the Jobs page and its posting shows here."
-        action={{ label: "Pick from Jobs", href: SHELL_PATHS.jobs }}
+        action={{ label: "Pick from Jobs", href: getPathname({ href: SHELL_PATHS.jobs, locale }) }}
       />
     );
   }

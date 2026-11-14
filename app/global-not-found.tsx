@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { AppRouterCacheProvider } from "@mui/material-nextjs/v16-appRouter";
+import DefaultLocaleProvider from "../components/common/DefaultLocaleProvider";
 import RootLayoutClient from "./[locale]/RootLayoutClient";
 import NotFound from "./[locale]/not-found";
 import { fontClassNames } from "../styles/fonts";
@@ -20,9 +21,12 @@ export default function GlobalNotFound() {
       </head>
       <body className={fontClassNames}>
         <AppRouterCacheProvider>
-          <RootLayoutClient>
-            <NotFound />
-          </RootLayoutClient>
+          {/* No locale in the URL to read: the default locale's site. */}
+          <DefaultLocaleProvider>
+            <RootLayoutClient>
+              <NotFound />
+            </RootLayoutClient>
+          </DefaultLocaleProvider>
         </AppRouterCacheProvider>
       </body>
     </html>

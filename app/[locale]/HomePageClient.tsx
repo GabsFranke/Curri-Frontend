@@ -1,6 +1,6 @@
 "use client";
 
-import { CtaBand, START_FREE_HREF } from "@/components/public";
+import { CtaBand } from "@/components/public";
 import { OrganizationStructuredData, WebsiteStructuredData } from "@/components/common/StructuredData";
 import HeroSection from "@/components/landing/HeroSection";
 import HomeFaq from "@/components/landing/HomeFaq";
@@ -34,7 +34,6 @@ export default function HomePageClient({ boardStats = null, newestJobs = [] }: H
         title="Your next application, tailored."
         titleId="cta-title"
         buttonLabel={`Start free with $${SIGNUP_CREDIT} credit`}
-        href={START_FREE_HREF}
         micro="No subscription needed"
       />
     </>

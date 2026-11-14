@@ -8,14 +8,14 @@ import JobsVisual from "@/components/features/tour/JobsVisual";
 import TailoringVisual from "@/components/features/tour/TailoringVisual";
 import { RealTemplatesVisual, TemplatesVisual } from "@/components/features/visuals";
 import ImportWidget from "@/components/landing/widgets/ImportWidget";
-import { CtaBand, PRICE_LINE, START_FREE_HREF, START_FREE_LABEL } from "@/components/public";
+import { CtaBand, PRICE_LINE, START_FREE_LABEL } from "@/components/public";
 import { fetchBoardStats, fetchNewestBoardJobs } from "@/lib/jobs/publicJobsServer";
 import { fetchAllPublicTemplates } from "@/lib/templates/publicTemplatesServer";
 import { tourContent } from "./featureContent";
 import { featureMetadata } from "./featureMetadata";
 import { loadRelatedPosts } from "./loadRelatedPosts";
 
-export const metadata = featureMetadata(tourContent);
+export const generateMetadata = featureMetadata(tourContent);
 
 /** The related posts, the templates, the newest jobs and the board's size are kept by the Next server as long as their answers. */
 export const revalidate = 300;
@@ -56,7 +56,7 @@ export default async function FeaturesPage() {
       <FeatureStructuredData
         name={seo.title}
         description={seo.description}
-        url={`https://curri-ai.com${seo.path}`}
+        path={seo.path}
         featureList={seo.featureList}
       />
       <FeaturesTour content={tourContent} visuals={visuals} />
@@ -66,7 +66,6 @@ export default async function FeaturesPage() {
         title={tourContent.ctaTitle}
         titleId="feature-cta-title"
         buttonLabel={START_FREE_LABEL}
-        href={START_FREE_HREF}
         micro={PRICE_LINE}
       />
     </>

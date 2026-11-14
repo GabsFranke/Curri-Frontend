@@ -1,7 +1,8 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { useUser } from "@auth0/nextjs-auth0";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -17,7 +18,6 @@ import {
   NARROW,
   PublicSection,
   SectionHead,
-  START_FREE_HREF,
   Segmented,
 } from "@/components/public";
 import { subscribeToLemonSqueezyEvent } from "@/lib/lemon-squeezy";
@@ -215,7 +215,6 @@ export default function PricingPageClient() {
         title={`Start with $${SIGNUP_CREDIT} of free credit.`}
         titleId="pricing-cta-title"
         buttonLabel="Start free"
-        href={START_FREE_HREF}
         micro="No subscription needed"
       />
     </>

@@ -106,6 +106,7 @@ The public pages (home, features, pricing, blog) are built from `components/publ
 | `FaqList` | Questions that open to their answers; pages pass the same items to `FAQStructuredData` |
 | `CtaBand` | A page's closing band: a title and one primary button |
 | `Logo`, `LogoMark` | The mark and the name linking home; the mark alone |
+| `LanguageMenu` | The footer's language button and its menu: each live locale by its native name, a link to the page being read in that locale with its query string kept. Draws nothing while one locale is live |
 | `Marquee` | An endless row of cards under an edge mask (the job band, the templates band): `children(copy)` draws the items, called twice, the second copy hidden and `inert`; `duration` in seconds per loop, `paused` for the page's Pause button. It also pauses on hover and focus, and with reduced motion it scrolls by hand and shows each item once |
 | `Segmented` | A single choice as a row of segments (a radiogroup; arrow keys move the choice): the pricing model, top-up amounts |
 | `CostEstimate` | What a first month costs, on home and /pricing: model, CVs and import controls, a mono total, a credit meter and the lines. Pass `model` when the page has its own model control |

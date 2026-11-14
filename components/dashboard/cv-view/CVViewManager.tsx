@@ -1,6 +1,6 @@
 import React from "react";
 import dynamic from "next/dynamic";
-import { usePathname } from "next/navigation";
+import { usePathname } from "@/i18n/navigation";
 import { useActiveDocumentStore } from "@/store/activeDocumentStore";
 import { MY_CVS_PATH } from "@/components/dashboard/cv-management/cvRoutes";
 import { Box } from "@mui/material";

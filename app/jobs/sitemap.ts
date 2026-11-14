@@ -1,7 +1,8 @@
 import type { MetadataRoute } from "next";
 import { getPublicJobPath } from "@/lib/jobs/jobUtils";
 import { fetchJobSitemapCount, fetchJobSitemapUrls } from "@/lib/jobs/publicJobsServer";
-import { SITE_URL } from "../[locale]/jobs/jobsRoutes";
+import { localizedUrl } from "@/lib/i18n/seo";
+import { routing } from "@/i18n/routing";
 
 /**
  * The job sitemaps, `/jobs/sitemap/0.xml` onwards (listed in robots.txt):
@@ -23,7 +24,8 @@ export async function generateSitemaps(): Promise<Array<{ id: number }>> {
 export default async function sitemap(props: { id: Promise<string> }): Promise<MetadataRoute.Sitemap> {
   const urls = await fetchJobSitemapUrls(Number(await props.id));
   return urls.map(({ source, externalId, lastModified }) => ({
-    url: `${SITE_URL}${getPublicJobPath({ source, jobId: externalId })}`,
+    // One URL per job, the default locale's.
+    url: localizedUrl(routing.defaultLocale, getPublicJobPath({ source, jobId: externalId })),
     lastModified,
   }));
 }

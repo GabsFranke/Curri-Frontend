@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { useLocale } from "next-intl";
+import { getPathname, usePathname, useRouter } from "@/i18n/navigation";
 import {
   FILTER_URL_KEYS,
   MAX_FEED_PAGE,
@@ -90,6 +92,7 @@ export function useJobsUrlState({
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
+  const locale = useLocale();
 
   const search = searchParams.toString();
   const state = useMemo(() => parseFeedUrlState(new URLSearchParams(search)), [search]);
@@ -157,12 +160,14 @@ export function useJobsUrlState({
         .join("&");
       const href = query ? `${pathname}?${query}` : pathname;
       if (shallow) {
-        if (mode === "push") window.history.pushState(null, "", href);
-        else window.history.replaceState(null, "", href);
+        // The browser address keeps the locale prefix that `pathname` leaves out.
+        const shown = getPathname({ href, locale });
+        if (mode === "push") window.history.pushState(null, "", shown);
+        else window.history.replaceState(null, "", shown);
       } else if (mode === "push") router.push(href, { scroll: false });
       else router.replace(href, { scroll: false });
     },
-    [pathname, router, search, shallow, extra, extraKeys, dropKeys]
+    [pathname, router, locale, search, shallow, extra, extraKeys, dropKeys]
   );
 
   /** Writes `patch` over the current state; a no-op when the URL would not change. */

@@ -35,7 +35,7 @@ const template = (n: number, styles: string[], extra: Partial<PublicTemplate> = 
   ...extra,
 });
 
-const props = (key: string) => ({ params: Promise.resolve({ key }) });
+const props = (key: string) => ({ params: Promise.resolve({ locale: "en", key }) });
 const renderPage = async (key = "key-0") =>
   render(<ThemeProvider theme={theme}>{await TemplatePage(props(key))}</ThemeProvider>);
 

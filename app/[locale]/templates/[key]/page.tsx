@@ -3,6 +3,7 @@ import { notFound, unstable_rethrow } from "next/navigation";
 import type { PublicTemplate } from "@/components/features/types";
 import { BreadcrumbStructuredData } from "@/components/common/BreadcrumbStructuredData";
 import TemplateDetail from "@/components/public-templates/TemplateDetail";
+import { SITE_URL, localizedUrl, pageAlternates, pageOgLocale, inLanguage } from "@/lib/i18n/seo";
 import { cutAtWord } from "@/lib/templates/publicTemplateStyles";
 import { fetchAllPublicTemplates, fetchPublicTemplate } from "@/lib/templates/publicTemplatesServer";
 
@@ -13,18 +14,17 @@ import { fetchAllPublicTemplates, fetchPublicTemplate } from "@/lib/templates/pu
  */
 export const revalidate = 300;
 
-const SITE = "https://curri-ai.com";
 /** The longest meta description search results show in full. */
 const MAX_DESCRIPTION = 160;
 /** How many other templates are shown under a template. */
 const MORE_TEMPLATES = 6;
 
 interface TemplatePageProps {
-  params: Promise<{ key: string }>;
+  params: Promise<{ locale: string; key: string }>;
 }
 
 export async function generateMetadata({ params }: TemplatePageProps): Promise<Metadata> {
-  const { key } = await params;
+  const { locale, key } = await params;
   let template: PublicTemplate | null;
   try {
     template = await fetchPublicTemplate(key);
@@ -39,12 +39,12 @@ export async function generateMetadata({ params }: TemplatePageProps): Promise<M
     template.description || `Preview the ${template.name} resume template on a sample CV, then use it for your own CV with Curri.`,
     MAX_DESCRIPTION
   );
-  const url = `${SITE}/templates/${template.key}`;
+  const path = `/templates/${template.key}`;
   return {
     title,
     description,
-    alternates: { canonical: url },
-    openGraph: { siteName: "Curri", title, description, url },
+    alternates: pageAlternates(path, locale),
+    openGraph: { siteName: "Curri", ...pageOgLocale(locale), title, description, url: localizedUrl(locale, path) },
     twitter: { card: "summary_large_image", title, description },
   };
 }
@@ -55,7 +55,7 @@ export async function generateMetadata({ params }: TemplatePageProps): Promise<M
  * newest). An unknown key is a 404; a failure to read it reaches `error.tsx`.
  */
 export default async function TemplatePage({ params }: TemplatePageProps) {
-  const { key } = await params;
+  const { locale, key } = await params;
   const [template, all] = await Promise.all([fetchPublicTemplate(key), fetchAllPublicTemplates()]);
   if (!template) notFound();
 
@@ -63,23 +63,24 @@ export default async function TemplatePage({ params }: TemplatePageProps) {
   const style = template.styles[0];
   const sharing = style ? others.filter((other) => other.styles.includes(style)) : [];
   const more = (sharing.length > 0 ? sharing : others).slice(0, MORE_TEMPLATES);
-  const url = `${SITE}/templates/${template.key}`;
+  const url = localizedUrl(locale, `/templates/${template.key}`);
   const webPage = {
     "@context": "https://schema.org",
     "@type": "WebPage",
     name: `${template.name} Resume Template`,
     ...(template.description && { description: template.description }),
     url,
-    isPartOf: { "@type": "WebSite", name: "Curri", url: SITE },
-    primaryImageOfPage: { "@type": "ImageObject", url: `${SITE}${template.pages[0] ?? template.card}` },
+    ...inLanguage(locale),
+    isPartOf: { "@type": "WebSite", name: "Curri", url: localizedUrl(locale, "/") },
+    primaryImageOfPage: { "@type": "ImageObject", url: `${SITE_URL}${template.pages[0] ?? template.card}` },
   };
 
   return (
     <>
       <BreadcrumbStructuredData
         items={[
-          { name: "Home", url: SITE },
-          { name: "Templates", url: `${SITE}/templates` },
+          { name: "Home", url: localizedUrl(locale, "/") },
+          { name: "Templates", url: localizedUrl(locale, "/templates") },
           { name: template.name, url },
         ]}
       />

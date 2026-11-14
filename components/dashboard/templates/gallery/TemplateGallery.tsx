@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { useUser } from "@auth0/nextjs-auth0";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";

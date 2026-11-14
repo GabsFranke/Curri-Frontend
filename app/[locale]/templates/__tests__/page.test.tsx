@@ -13,7 +13,7 @@ import { createAppTheme } from "@/styles/theme";
 import type { PublicTemplate } from "@/components/features/types";
 import { fetchAllPublicTemplates } from "@/lib/templates/publicTemplatesServer";
 import { templatesContent } from "../../features/featureContent";
-import TemplatesPage, { metadata, revalidate } from "../page";
+import TemplatesPage, { generateMetadata, revalidate } from "../page";
 
 jest.mock("@/lib/templates/publicTemplatesServer", () => ({ fetchAllPublicTemplates: jest.fn() }));
 jest.mock("../../features/loadRelatedPosts", () => ({ loadRelatedPosts: jest.fn().mockResolvedValue([]) }));
@@ -49,7 +49,8 @@ beforeEach(() => {
 });
 
 describe("TemplatesPage", () => {
-  it("is kept for five minutes and takes its metadata from the page's content", () => {
+  it("is kept for five minutes and takes its metadata from the page's content", async () => {
+    const metadata = await generateMetadata({ params: Promise.resolve({ locale: "en" }) });
     expect(revalidate).toBe(300);
     expect(metadata.title).toBe(templatesContent.seo.title);
     expect(metadata.alternates?.canonical).toBe("https://curri-ai.com/templates");

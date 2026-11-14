@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useId, useRef, useState } from "react";
-import Link from "next/link";
+import { useLocale } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { useUser } from "@auth0/nextjs-auth0";
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
@@ -21,6 +22,7 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import LogoutIcon from "@mui/icons-material/Logout";
 import PaletteOutlinedIcon from "@mui/icons-material/PaletteOutlined";
 import TuneIcon from "@mui/icons-material/Tune";
+import { logInToDashboardHref } from "@/components/public";
 import { SHELL_PATHS } from "@/components/dashboard/shell/shellRoutes";
 import { formatCredit } from "@/lib/formatters";
 import { clearSignedInStorage } from "@/lib/signedInStorage";
@@ -34,7 +36,7 @@ interface UserProfileMenuProps {
   /** Where the menu opens from its trigger: above it, on its right, or under it. */
   menuPlacement?: MenuPlacement;
   sx?: SxProps<Theme>;
-  /** Where Login goes when signed out; the dashboard by default. */
+  /** Where Login goes when signed out; the visitor's dashboard by default. */
   loginHref?: string;
   /** Show the Theme item. Off on the public pages, which always use the default theme. */
   showTheme?: boolean;
@@ -74,10 +76,11 @@ const SignedInHeader = Object.assign(
 export default function UserProfileMenu({
   menuPlacement = "down",
   sx,
-  loginHref = "/auth/login?returnTo=/dashboard",
+  loginHref,
   showTheme = true,
 }: UserProfileMenuProps) {
   const { user, isLoading } = useUser();
+  const locale = useLocale();
   const muiTheme = useTheme();
   const balanceCents = useBillingStore((state) => state.balanceCents);
   const fetchBalance = useBillingStore((state) => state.fetchBalance);
@@ -116,7 +119,7 @@ export default function UserProfileMenu({
 
   if (!user) {
     return (
-      <Button variant="contained" color="primary" component="a" href={loginHref} sx={sx}>
+      <Button variant="contained" color="primary" component="a" href={loginHref ?? logInToDashboardHref(locale)} sx={sx}>
         Log in
       </Button>
     );

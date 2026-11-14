@@ -5,8 +5,19 @@
  * server-only imports here).
  */
 import type { BlogImage, BlogPost } from "@/types/blog.types";
-import { SITE_URL } from "@/app/[locale]/jobs/jobsRoutes";
-import { HOME_CRUMB, breadcrumbList, type Crumb } from "@/app/[locale]/jobs/boardSeo";
+import { routing } from "@/i18n/routing";
+import { SITE_URL, canonicalLocale, inLanguage, localizedUrl } from "@/lib/i18n/seo";
+import { breadcrumbList, homeCrumb, type Crumb } from "@/app/[locale]/jobs/boardSeo";
+
+/**
+ * The languages the blog's posts are written in. A blog page read in another locale names the page in
+ * one of these as its canonical, share card URL and JSON-LD, so its English posts are never announced as
+ * another language's.
+ */
+export const BLOG_LOCALES: readonly string[] = [routing.defaultLocale];
+
+/** The locale of a blog page's canonical, share card and JSON-LD, for a visitor reading in `locale`. */
+export const blogContentLocale = (locale: string) => canonicalLocale(locale, BLOG_LOCALES);
 
 export const BLOG_PATH = "/blog";
 export const BLOG_TITLE = "Blog";
@@ -27,7 +38,7 @@ export const blogPageHref = (page: number) => (page > 1 ? `${BLOG_PATH}?page=${p
 
 export const blogPostPath = (slug: string) => `${BLOG_PATH}/${slug}`;
 
-/** A site path as an absolute production URL (share cards and JSON-LD need one). */
+/** A site path as an absolute production URL, for the files and images that have no locale (share cards and JSON-LD need one). */
 export const absoluteUrl = (path: string) => new URL(path, SITE_URL).toString();
 
 /** A post's date as the blog shows it: "October 26, 2026", the UTC day, so the server and the browser agree. */
@@ -46,26 +57,37 @@ export function coverImageOf(post: BlogPost): (Pick<BlogImage, "url" | "alt"> & 
   };
 }
 
-const BLOG_CRUMB: Crumb = { name: BLOG_TITLE, url: `${SITE_URL}${BLOG_PATH}` };
+const blogCrumb = (locale: string): Crumb => ({ name: BLOG_TITLE, url: localizedUrl(locale, BLOG_PATH) });
 
-/** The list's breadcrumb: Home > Blog. */
-export const blogBreadcrumb = () => breadcrumbList([HOME_CRUMB, BLOG_CRUMB]);
+/** The list's breadcrumb: Home > Blog, in the blog's language for a visitor reading in `locale`. */
+export const blogBreadcrumb = (locale: string) => {
+  const content = blogContentLocale(locale);
+  return breadcrumbList([homeCrumb(content), blogCrumb(content)]);
+};
 
 /** A post's breadcrumb: Home > Blog > the post's title, at its canonical URL. */
-export const blogPostBreadcrumb = (post: Pick<BlogPost, "slug" | "title">) =>
-  breadcrumbList([HOME_CRUMB, BLOG_CRUMB, { name: post.title, url: absoluteUrl(blogPostPath(post.slug)) }]);
+export const blogPostBreadcrumb = (post: Pick<BlogPost, "slug" | "title">, locale: string) => {
+  const content = blogContentLocale(locale);
+  return breadcrumbList([
+    homeCrumb(content),
+    blogCrumb(content),
+    { name: post.title, url: localizedUrl(content, blogPostPath(post.slug)) },
+  ]);
+};
 
 const CURRI = { "@type": "Organization", name: "Curri", url: SITE_URL };
 
-/** The post as a schema.org BlogPosting by Curri. */
-export function blogPostingJsonLd(post: BlogPost): Record<string, unknown> {
-  const url = absoluteUrl(blogPostPath(post.slug));
+/** The post as a schema.org BlogPosting by Curri, at its canonical URL. */
+export function blogPostingJsonLd(post: BlogPost, locale: string): Record<string, unknown> {
+  const content = blogContentLocale(locale);
+  const url = localizedUrl(content, blogPostPath(post.slug));
   return {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
     headline: post.title,
     description: post.description,
     url,
+    ...inLanguage(content),
     mainEntityOfPage: { "@type": "WebPage", "@id": url },
     datePublished: post.publishedAt,
     dateModified: post.updatedAt,

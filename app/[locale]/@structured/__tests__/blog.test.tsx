@@ -41,7 +41,7 @@ function jsonLd(html: string): Record<string, unknown>[] {
 
 async function renderPostSlot(slug: string): Promise<string> {
   mockPathname = `/blog/${slug}`;
-  const element = await BlogPostStructuredData({ params: Promise.resolve({ slug }) });
+  const element = await BlogPostStructuredData({ params: Promise.resolve({ locale: "en", slug }) });
   return element ? renderToStaticMarkup(element) : "";
 }
 
@@ -118,13 +118,13 @@ describe("@structured blog post slot", () => {
   it("renders nothing for an unknown post", async () => {
     mockFetchBlogPost.mockResolvedValue(null);
 
-    await expect(BlogPostStructuredData({ params: Promise.resolve({ slug: "missing" }) })).resolves.toBeNull();
+    await expect(BlogPostStructuredData({ params: Promise.resolve({ locale: "en", slug: "missing" }) })).resolves.toBeNull();
   });
 
   it("renders nothing when the backend fails (the page reports the error)", async () => {
     mockFetchBlogPost.mockRejectedValue(new Error("503"));
 
-    await expect(BlogPostStructuredData({ params: Promise.resolve({ slug: "a" }) })).resolves.toBeNull();
+    await expect(BlogPostStructuredData({ params: Promise.resolve({ locale: "en", slug: "a" }) })).resolves.toBeNull();
   });
 
   it("rethrows Next.js control-flow errors", async () => {
@@ -136,6 +136,6 @@ describe("@structured blog post slot", () => {
     }
     mockFetchBlogPost.mockRejectedValue(controlFlowError);
 
-    await expect(BlogPostStructuredData({ params: Promise.resolve({ slug: "a" }) })).rejects.toBe(controlFlowError);
+    await expect(BlogPostStructuredData({ params: Promise.resolve({ locale: "en", slug: "a" }) })).rejects.toBe(controlFlowError);
   });
 });

@@ -4,11 +4,11 @@
  * The board's own URL state is `lib/jobs/boardUrlState.ts`.
  */
 
-/** Production origin; matches `metadataBase` in the root layout. */
-export const SITE_URL = "https://curri-ai.com";
+import { localePath } from "@/lib/i18n/seo";
 
 /** Where a job page's sign-up link sends the visitor afterwards. */
 export const JOBS_DASHBOARD_PATH = "/dashboard/jobs-for-you";
-export const SIGN_UP_HREF = `/auth/login?screen_hint=signup&returnTo=${JOBS_DASHBOARD_PATH}`;
+export const jobSignUpHref = (locale: string) =>
+  `/auth/login?screen_hint=signup&returnTo=${localePath(locale, JOBS_DASHBOARD_PATH)}`;
 
 export type RawSearchParams = Record<string, string | string[] | undefined>;

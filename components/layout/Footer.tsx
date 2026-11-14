@@ -1,9 +1,9 @@
 "use client";
 
-import NextLink from "next/link";
+import { Link as LocaleLink } from "@/i18n/navigation";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
-import { focusRing, Logo, NARROW, PublicContainer } from "@/components/public";
+import { focusRing, LanguageMenu, Logo, NARROW, PublicContainer } from "@/components/public";
 import { useHydrated } from "@/hooks/useHydrated";
 
 const COLUMNS = [
@@ -75,6 +75,7 @@ export default function Footer() {
             }, (theme) => ({ mt: 2, fontFamily: theme.tokens.font.mono, fontWeight: 400 })]}>
             {`©${year} Curri`}
           </Typography>
+          <LanguageMenu />
         </Box>
         {COLUMNS.map((column) => (
           <Box key={column.title}>
@@ -98,7 +99,7 @@ export default function Footer() {
               {column.links.map((link) => (
                 <li key={link.href}>
                   <Box
-                    component={link.href.startsWith("/") ? NextLink : "a"}
+                    component={link.href.startsWith("/") ? LocaleLink : "a"}
                     href={link.href}
                     sx={(theme) => ({
                       typography: "body2",

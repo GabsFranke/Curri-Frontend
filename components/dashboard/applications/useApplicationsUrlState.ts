@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "@/i18n/navigation";
 import { CV_FILTER_PARAM, withParams } from "../cv-management/cvRoutes";
 
 /** The application open in the drawer: `?application=<id>`. */

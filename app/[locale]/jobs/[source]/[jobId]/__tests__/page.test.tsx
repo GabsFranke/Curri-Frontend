@@ -55,7 +55,7 @@ const himalayasJob: JobListing = {
 };
 
 const props = (jobId: string, source = "jsearch") => ({
-  params: Promise.resolve({ source, jobId }),
+  params: Promise.resolve({ locale: "en", source, jobId }),
 });
 
 const theme = createAppTheme("dark");

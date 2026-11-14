@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect } from "react";
+import { useLocale } from "next-intl";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlined";
 import EmptyState from "@/components/ui/EmptyState";
 import Page from "@/components/ui/patterns/Page";
+import { getPathname } from "@/i18n/navigation";
 import { logError } from "@/lib/logger";
 import { clearSignedInStorage } from "@/lib/signedInStorage";
 
@@ -17,6 +19,8 @@ export default function DashboardError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const locale = useLocale();
+
   useEffect(() => {
     logError("Dashboard page failed", error);
   }, [error]);
@@ -45,7 +49,7 @@ export default function DashboardError({
           <Button href="/auth/logout" onClick={clearSignedInStorage}>
             Log out
           </Button>
-          <Button href="/">Go home</Button>
+          <Button href={getPathname({ href: "/", locale })}>Go home</Button>
         </Box>
       </Box>
     </Page>

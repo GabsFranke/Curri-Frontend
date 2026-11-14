@@ -1,19 +1,10 @@
 import type { Metadata } from "next";
-
-/** The Open Graph locale of each site locale. */
-const OG_LOCALES: Record<string, string> = {
-  en: "en_US",
-  es: "es_ES",
-  pt: "pt_BR",
-  fr: "fr_FR",
-  de: "de_DE",
-  it: "it_IT",
-};
+import { SITE_URL, ogLocale } from "@/lib/i18n/seo";
 
 /** The root layout's metadata, which every page inherits. */
 export function rootMetadata(locale: string): Metadata {
   return {
-    metadataBase: new URL('https://curri-ai.com'), // Primary domain (no www)
+    metadataBase: new URL(SITE_URL), // Primary domain (no www)
     title: {
       default: 'Curri - AI-Powered CV Builder | Create Professional Resumes',
       template: '%s | Curri'
@@ -32,11 +23,11 @@ export function rootMetadata(locale: string): Metadata {
     // filled in by Next. No URL: it would name the home page on every such page.
     openGraph: {
       type: 'website',
-      locale: OG_LOCALES[locale] ?? OG_LOCALES.en,
+      locale: ogLocale(locale),
       siteName: 'Curri',
       images: [
         {
-          url: 'https://curri-ai.com/og-image.png',
+          url: `${SITE_URL}/og-image.png`,
           width: 1200,
           height: 630,
           alt: 'Curri - AI-Powered CV Builder',
@@ -45,7 +36,7 @@ export function rootMetadata(locale: string): Metadata {
     },
     twitter: {
       card: 'summary_large_image',
-      images: ['https://curri-ai.com/og-image.png'],
+      images: [`${SITE_URL}/og-image.png`],
     },
     robots: {
       index: true,

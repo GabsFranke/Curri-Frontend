@@ -1,11 +1,16 @@
+import { useLocale } from "next-intl";
+import { SITE_URL, inLanguage, localizedUrl } from "@/lib/i18n/seo";
+
 export function WebsiteStructuredData() {
+  const locale = useLocale();
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "WebApplication",
     name: "Curri",
     description:
       "AI CV builder that tailors your CV to each job posting. Upload your resume, pick a job or paste a posting, review each change and download the PDF.",
-    url: "https://curri-ai.com",
+    url: localizedUrl(locale, "/"),
+    ...inLanguage(locale),
     applicationCategory: "BusinessApplication",
     operatingSystem: "Web",
     browserRequirements: "Requires JavaScript. Requires HTML5.",
@@ -41,8 +46,8 @@ export function OrganizationStructuredData() {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: "Curri",
-    url: "https://curri-ai.com",
-    logo: "https://curri-ai.com/logo.png",
+    url: SITE_URL,
+    logo: `${SITE_URL}/logo.png`,
     // No sameAs: the site links no social profile of its own.
     contactPoint: {
       "@type": "ContactPoint",

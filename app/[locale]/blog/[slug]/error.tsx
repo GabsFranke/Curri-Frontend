@@ -1,8 +1,7 @@
 "use client";
 
 import { startTransition, useEffect } from "react";
-import NextLink from "next/link";
-import { useRouter } from "next/navigation";
+import { Link as LocaleLink, useRouter } from "@/i18n/navigation";
 import { Box, Link } from "@mui/material";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlined";
 import EmptyState from "@/components/ui/EmptyState";
@@ -42,7 +41,7 @@ export default function BlogPostError({ error, reset }: BlogPostErrorProps) {
         action={{ label: "Try again", onClick: retry }}
       />
       <Box sx={{ textAlign: "center" }}>
-        <Link component={NextLink} href="/blog" underline="hover" sx={{ color: "primary.text" }}>
+        <Link component={LocaleLink} href="/blog" underline="hover" sx={{ color: "primary.text" }}>
           Back to the blog
         </Link>
       </Box>

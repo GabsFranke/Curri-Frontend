@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { useUiStore } from "@/store/uiStore";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
 import { useCvViewStore } from "@/store/cvViewStore";

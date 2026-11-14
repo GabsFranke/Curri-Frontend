@@ -10,8 +10,9 @@ import BlogPostCard from "@/components/blog/BlogPostCard";
 import BlogPagination from "@/components/blog/BlogPagination";
 import { BLOG_MAX_PAGE, fetchBlogPosts } from "@/lib/blog/blogServer";
 import { logError } from "@/lib/logger";
-import { SITE_URL, type RawSearchParams } from "@/app/[locale]/jobs/jobsRoutes";
-import { BLOG_DESCRIPTION, BLOG_SHARE_IMAGE, BLOG_TITLE, blogPageHref } from "./blogSeo";
+import type { RawSearchParams } from "@/app/[locale]/jobs/jobsRoutes";
+import { localePath, localizedUrl, pageAlternates, pageOgLocale } from "@/lib/i18n/seo";
+import { BLOG_DESCRIPTION, BLOG_LOCALES, BLOG_SHARE_IMAGE, BLOG_TITLE, blogContentLocale, blogPageHref } from "./blogSeo";
 
 /*
  * Rendered on each request (reading `searchParams` makes it dynamic), never
@@ -21,6 +22,7 @@ import { BLOG_DESCRIPTION, BLOG_SHARE_IMAGE, BLOG_TITLE, blogPageHref } from "./
  */
 
 interface BlogPageProps {
+  params: Promise<{ locale: string }>;
   searchParams: Promise<RawSearchParams>;
 }
 
@@ -30,13 +32,14 @@ function parsePage(raw: RawSearchParams[string]): number {
   return Number.isSafeInteger(page) && page > 1 ? page : 1;
 }
 
-export async function generateMetadata({ searchParams }: BlogPageProps): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: BlogPageProps): Promise<Metadata> {
+  const { locale } = await params;
   const page = parsePage((await searchParams).page);
   if (page > BLOG_MAX_PAGE) notFound();
   const title = page > 1 ? `${BLOG_TITLE}: Page ${page}` : BLOG_TITLE;
   // The root layout's template adds " | Curri" to the title; the share cards name the site themselves.
   const shareTitle = `Curri ${title}`;
-  const canonical = `${SITE_URL}${blogPageHref(page)}`;
+  const path = blogPageHref(page);
   let failed = false;
   try {
     await fetchBlogPosts(page);
@@ -48,11 +51,12 @@ export async function generateMetadata({ searchParams }: BlogPageProps): Promise
   return {
     title,
     description: BLOG_DESCRIPTION,
-    alternates: { canonical },
+    alternates: pageAlternates(path, locale, BLOG_LOCALES),
     openGraph: {
       type: "website",
       siteName: "Curri",
-      url: canonical,
+      ...pageOgLocale(blogContentLocale(locale)),
+      url: localizedUrl(blogContentLocale(locale), path),
       title: shareTitle,
       description: BLOG_DESCRIPTION,
       images: [BLOG_SHARE_IMAGE],
@@ -94,7 +98,8 @@ const GRID_SX = {
  * one featured above the grid. A page past the last one is a 404, and so is
  * one past the backend's largest (no request).
  */
-export default async function BlogPage({ searchParams }: BlogPageProps) {
+export default async function BlogPage({ params, searchParams }: BlogPageProps) {
+  const { locale } = await params;
   const page = parsePage((await searchParams).page);
   if (page > BLOG_MAX_PAGE) notFound();
   const data = await loadPosts(page);
@@ -130,7 +135,7 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
           icon={<ArticleOutlinedIcon />}
           title="No posts yet"
           description="Guides and career advice are on their way. In the meantime, see what Curri can do."
-          action={{ label: "Explore features", href: "/features" }}
+          action={{ label: "Explore features", href: localePath(locale, "/features") }}
         />
       ) : (
         <>

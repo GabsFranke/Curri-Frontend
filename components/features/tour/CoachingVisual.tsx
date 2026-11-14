@@ -1,11 +1,12 @@
 "use client";
 
 import { useMemo } from "react";
+import { useLocale } from "next-intl";
 import Box from "@mui/material/Box";
 import ChatTurn from "@/components/dashboard/chat/components/turn/ChatTurn";
 import { buildTurns } from "@/components/dashboard/chat/components/turn/turnModel";
 import type { ChatMessage } from "@/components/dashboard/chat/types/chat.types";
-import { START_FREE_HREF } from "@/components/public";
+import { startFreeHref } from "@/components/public";
 import { FitWidth, tourFrameSx } from "./parts";
 
 /** The chat panel's width in the workspace with a little more room for the answer. */
@@ -78,13 +79,14 @@ const animateRow = () => false;
  * and scaled down on phones.
  */
 export default function CoachingVisual() {
+  const locale = useLocale();
   const turns = useMemo(
     () =>
       buildTurns(ROWS, { lastTurnRunning: false }).map((turn) => ({
         ...turn,
-        results: turn.results.map((card) => ({ ...card, href: START_FREE_HREF })),
+        results: turn.results.map((card) => ({ ...card, href: startFreeHref(locale) })),
       })),
-    []
+    [locale]
   );
 
   return (

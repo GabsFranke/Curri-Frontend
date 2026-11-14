@@ -47,7 +47,10 @@ const list = (items: BlogPostSummary[], page = 1, total = items.length): BlogPos
   total,
 });
 
-const props = (search: Record<string, string | string[]> = {}) => ({ searchParams: Promise.resolve(search) });
+const props = (search: Record<string, string | string[]> = {}) => ({
+  params: Promise.resolve({ locale: "en" }),
+  searchParams: Promise.resolve(search),
+});
 
 describe("blog list generateMetadata", () => {
   it("titles the first page Blog, canonical /blog, with the site's share cards", async () => {

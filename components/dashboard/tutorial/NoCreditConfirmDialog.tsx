@@ -1,6 +1,6 @@
 import React from 'react';
 import { Button, Typography } from '@mui/material';
-import { useRouter } from 'next/navigation';
+import { useRouter } from "@/i18n/navigation";
 import JobsDialog from '@/components/jobs/JobsDialog';
 
 interface NoCreditConfirmDialogProps {

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import NextLink from "next/link";
+import { Link as NextLink } from "@/i18n/navigation";
 import { Box, Button, LinearProgress, Typography } from "@mui/material";
 import Toast from "@/components/common/Toast";
 import type { AlertColor } from "@mui/material";

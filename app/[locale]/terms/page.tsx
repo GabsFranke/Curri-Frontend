@@ -1,11 +1,12 @@
 import { Typography, Link } from '@mui/material';
 import LegalPage from '../_legal/LegalPage';
 import type { Metadata } from 'next';
+import { defaultLocaleAlternates } from '@/lib/i18n/seo';
 
 export const metadata: Metadata = {
   title: 'Terms of Service',
   description: 'Terms of Service for Curri - AI-powered CV builder platform',
-  alternates: { canonical: '/terms' },
+  alternates: defaultLocaleAlternates('/terms'),
 };
 
 export default function TermsOfServicePage() {

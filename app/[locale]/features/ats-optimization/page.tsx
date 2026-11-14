@@ -5,7 +5,7 @@ import { atsOptimizationContent } from "../featureContent";
 import { featureMetadata } from "../featureMetadata";
 import { loadRelatedPosts } from "../loadRelatedPosts";
 
-export const metadata = featureMetadata(atsOptimizationContent);
+export const generateMetadata = featureMetadata(atsOptimizationContent);
 
 /** Related posts are read from the blog, kept by the Next server as long as its answers. */
 export const revalidate = 300;
@@ -18,7 +18,7 @@ export default async function AtsOptimizationPage() {
       <FeatureStructuredData
         name={seo.title}
         description={seo.description}
-        url={`https://curri-ai.com${seo.path}`}
+        path={seo.path}
         featureList={seo.featureList}
       />
       <FeaturePage content={atsOptimizationContent} visual={<TailoringVisual />} relatedPosts={relatedPosts} />

@@ -41,7 +41,7 @@ const featurePage = () =>
     <FeatureStructuredData
       name="Resume Builder - Curri"
       description="Build your resume."
-      url="https://curri-ai.com/features/resume-builder"
+      path="/features/resume-builder"
       featureList={[]}
     />
   );
@@ -99,6 +99,6 @@ describe("Organization", () => {
 
 describe("feature pages' WebPage", () => {
   it("is part of the same WebSite as the job board", () => {
-    expect(featurePage().isPartOf).toEqual(boardCollectionPage().isPartOf);
+    expect(featurePage().isPartOf).toEqual(boardCollectionPage("en").isPartOf);
   });
 });

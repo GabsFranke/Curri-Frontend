@@ -1,6 +1,6 @@
 import React from 'react';
 import { Box, Typography, Button } from '@mui/material';
-import { useRouter } from 'next/navigation';
+import { useRouter } from "@/i18n/navigation";
 import { formatCredit } from '@/lib/formatters';
 
 interface CreditCheckStepProps {

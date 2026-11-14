@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import NextLink from "next/link";
+import { Link as LocaleLink } from "@/i18n/navigation";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import type { Theme } from "@mui/material/styles";
@@ -69,13 +69,13 @@ export default function TemplateDetail({ template, more, moreTitle }: TemplateDe
             sx={{ display: "flex", flexWrap: "wrap", gap: 1, m: 0, p: 0, listStyle: "none", typography: "body2", color: "text.secondary" }}
           >
             <li>
-              <Box component={NextLink} href="/" sx={linkSx}>
+              <Box component={LocaleLink} href="/" sx={linkSx}>
                 Home
               </Box>
             </li>
             <li aria-hidden>/</li>
             <li>
-              <Box component={NextLink} href="/templates" sx={linkSx}>
+              <Box component={LocaleLink} href="/templates" sx={linkSx}>
                 Templates
               </Box>
             </li>

@@ -1,6 +1,9 @@
 // Learn more: https://github.com/testing-library/jest-dom
 import "@testing-library/jest-dom";
 
+// Components read the locale with `useLocale`, which needs a provider; tests run in English.
+jest.mock("next-intl", () => ({ ...jest.requireActual("next-intl"), useLocale: () => "en" }));
+
 // Mock ResizeObserver for tests
 global.ResizeObserver = jest.fn().mockImplementation(() => ({
   observe: jest.fn(),

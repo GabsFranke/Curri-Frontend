@@ -78,6 +78,7 @@ const BOARD: BoardFeedResponse = {
 };
 
 const props = (searchParams: Record<string, string | string[]>) => ({
+  params: Promise.resolve({ locale: "en" }),
   searchParams: Promise.resolve(searchParams),
 });
 

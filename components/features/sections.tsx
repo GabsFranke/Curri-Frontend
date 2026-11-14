@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import NextLink from "next/link";
+import { Link as LocaleLink } from "@/i18n/navigation";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import type { Theme } from "@mui/material/styles";
@@ -78,7 +78,7 @@ export function RelatedReadingSection({ posts, alt }: RelatedReadingSectionProps
       >
         {posts.map((post) => (
           <Box component="li" key={post.slug} sx={{ display: "flex", minWidth: 0 }}>
-            <Box component={NextLink} href={blogPostPath(post.slug)} sx={(theme) => ({ ...linkCardSx(theme), flex: 1 })}>
+            <Box component={LocaleLink} href={blogPostPath(post.slug)} sx={(theme) => ({ ...linkCardSx(theme), flex: 1 })}>
               <Typography variant="h6" component="h3">
                 {post.title}
               </Typography>
@@ -130,7 +130,7 @@ export function OtherFeaturesSection({ pages, alt }: OtherFeaturesSectionProps) 
       >
         {pages.map((page) => (
           <Box component="li" key={page.href} sx={{ display: "flex", minWidth: 0 }}>
-            <Box component={NextLink} href={page.href} sx={(theme) => ({ ...linkCardSx(theme), flex: 1 })}>
+            <Box component={LocaleLink} href={page.href} sx={(theme) => ({ ...linkCardSx(theme), flex: 1 })}>
               <Typography variant="h6" component="h3">
                 {page.title}
               </Typography>

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname } from "@/i18n/navigation";
 import useSWR from "swr";
 import Badge from "@mui/material/Badge";
 import Box from "@mui/material/Box";

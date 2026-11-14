@@ -5,7 +5,7 @@ import { applicationTrackerContent } from "../featureContent";
 import { featureMetadata } from "../featureMetadata";
 import { loadRelatedPosts } from "../loadRelatedPosts";
 
-export const metadata = featureMetadata(applicationTrackerContent);
+export const generateMetadata = featureMetadata(applicationTrackerContent);
 
 /** Related posts are read from the blog, kept by the Next server as long as its answers. */
 export const revalidate = 300;
@@ -20,7 +20,7 @@ export default async function ApplicationTrackerPage() {
       <FeatureStructuredData
         name={seo.title}
         description={seo.description}
-        url={`https://curri-ai.com${seo.path}`}
+        path={seo.path}
         featureList={seo.featureList}
       />
       <FeaturePage content={applicationTrackerContent} visual={<ApplicationsVisual today={today} />} relatedPosts={relatedPosts} />

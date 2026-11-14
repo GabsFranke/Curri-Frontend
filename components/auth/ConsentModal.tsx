@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useLocale } from 'next-intl';
 import {
   Button,
   Checkbox,
@@ -11,6 +12,7 @@ import {
   Alert,
 } from '@mui/material';
 import JobsDialog from '@/components/jobs/JobsDialog';
+import { localePath } from '@/lib/i18n/seo';
 
 interface ConsentModalProps {
   open: boolean;
@@ -18,6 +20,7 @@ interface ConsentModalProps {
 }
 
 export default function ConsentModal({ open, onAccept }: ConsentModalProps) {
+  const locale = useLocale();
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -64,7 +67,7 @@ export default function ConsentModal({ open, onAccept }: ConsentModalProps) {
           label={
             <Typography variant="body2">
               I have read and agree to the{' '}
-              <Link href="/terms" target="_blank" rel="noopener" sx={{ fontWeight: 600 }}>
+              <Link href={localePath(locale, '/terms')} target="_blank" rel="noopener" sx={{ fontWeight: 600 }}>
                 Terms of Service
               </Link>
             </Typography>
@@ -81,7 +84,7 @@ export default function ConsentModal({ open, onAccept }: ConsentModalProps) {
           label={
             <Typography variant="body2">
               I have read and agree to the{' '}
-              <Link href="/privacy" target="_blank" rel="noopener" sx={{ fontWeight: 600 }}>
+              <Link href={localePath(locale, '/privacy')} target="_blank" rel="noopener" sx={{ fontWeight: 600 }}>
                 Privacy Policy
               </Link>
             </Typography>

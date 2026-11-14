@@ -18,14 +18,14 @@ import { fetchAllPublicTemplates } from "@/lib/templates/publicTemplatesServer";
 import type { BoardStats, FeedItem } from "@/types/jobs.types";
 import { applicationTrackerContent, jobSearchContent, tourContent } from "../featureContent";
 import { loadRelatedPosts } from "../loadRelatedPosts";
-import FeaturesPage, { metadata, revalidate } from "../page";
+import FeaturesPage, { generateMetadata, revalidate } from "../page";
 import AtsOptimizationPage from "../ats-optimization/page";
 import ApplicationTrackerPage, {
-  metadata as applicationTrackerMetadata,
+  generateMetadata as applicationTrackerMetadata,
   revalidate as applicationTrackerRevalidate,
 } from "../application-tracker/page";
 import CareerCoachingPage from "../career-coaching/page";
-import JobSearchPage, { metadata as jobSearchMetadata, revalidate as jobSearchRevalidate } from "../job-search/page";
+import JobSearchPage, { generateMetadata as jobSearchMetadata, revalidate as jobSearchRevalidate } from "../job-search/page";
 import ResumeBuilderPage from "../resume-builder/page";
 
 jest.mock("../loadRelatedPosts", () => ({ loadRelatedPosts: jest.fn() }));
@@ -94,6 +94,9 @@ beforeEach(() => {
   mockStats.mockResolvedValue(stats);
 });
 
+/** The route params of an English request, which `generateMetadata` reads the locale from. */
+const englishParams = { params: Promise.resolve({ locale: "en" }) };
+
 const bandIds = tourContent.bands.map((band) => band.id);
 
 /** The page's own sections in order (not the ones inside a visual), whether each is on the alternate ground. */
@@ -103,7 +106,8 @@ const grounds = (container: HTMLElement) =>
     .map((section) => getComputedStyle(section).borderBlock !== "");
 
 describe("features overview", () => {
-  it("is kept for five minutes and takes its metadata from the tour's content", () => {
+  it("is kept for five minutes and takes its metadata from the tour's content", async () => {
+    const metadata = await generateMetadata(englishParams);
     expect(revalidate).toBe(300);
     expect(metadata.title).toBe(tourContent.seo.title);
     expect(metadata.description).toBe(tourContent.seo.description);
@@ -258,12 +262,13 @@ describe.each([
   ["job search", JobSearchPage, jobSearchMetadata, jobSearchRevalidate, jobSearchContent],
   ["application tracker", ApplicationTrackerPage, applicationTrackerMetadata, applicationTrackerRevalidate, applicationTrackerContent],
 ])("%s page", (_name, Page, pageMetadata, pageRevalidate, content) => {
-  it("is kept for five minutes and takes its metadata from its content", () => {
+  it("is kept for five minutes and takes its metadata from its content", async () => {
+    const metadata = await pageMetadata(englishParams);
     expect(pageRevalidate).toBe(300);
-    expect(pageMetadata.title).toBe(content.seo.title);
-    expect(pageMetadata.description).toBe(content.seo.description);
-    expect(pageMetadata.alternates?.canonical).toBe(`https://curri-ai.com${content.seo.path}`);
-    expect(pageMetadata.openGraph?.url).toBe(`https://curri-ai.com${content.seo.path}`);
+    expect(metadata.title).toBe(content.seo.title);
+    expect(metadata.description).toBe(content.seo.description);
+    expect(metadata.alternates?.canonical).toBe(`https://curri-ai.com${content.seo.path}`);
+    expect(metadata.openGraph?.url).toBe(`https://curri-ai.com${content.seo.path}`);
   });
 
   it("has one h1 with the eyebrow and the title", async () => {

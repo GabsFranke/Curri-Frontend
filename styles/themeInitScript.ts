@@ -1,3 +1,4 @@
+import { routing } from "../i18n/routing";
 import { APP_ROUTE_PREFIXES } from "./appRoutes";
 import { getDefaultTheme, themeRegistry } from "./themes/registry";
 
@@ -15,6 +16,9 @@ const backgrounds: Record<string, string> = Object.fromEntries(
   themeRegistry.map((theme) => [theme.id, theme.palette.background.default])
 );
 
+/** The URL prefixes of the locales that have one (every live locale but the default). */
+const LOCALE_PREFIXES = routing.locales.filter((locale) => locale !== routing.defaultLocale);
+
 /**
  * Inline script for the root layout's <head>. The server and the first
  * client render use the default theme; ThemeRegistry applies the stored one
@@ -22,11 +26,13 @@ const backgrounds: Record<string, string> = Object.fromEntries(
  * that theme's background) so the default theme never shows in its place.
  * ThemeRegistry shows the page again, or the timeout does. Public pages
  * (not an app route, see `isAppRoute`) always use the default theme, so the
- * script leaves them alone.
+ * script leaves them alone. A locale's prefix is dropped before the path is read.
  */
 export const themeInitScript = `(function(){try{var a=${JSON.stringify(
   APP_ROUTE_PREFIXES
-)},p=location.pathname;if(!a.some(function(r){return p===r||p.indexOf(r+"/")===0}))return;var b=${JSON.stringify(
+)},p=location.pathname,l=${JSON.stringify(
+  LOCALE_PREFIXES
+)};l.forEach(function(x){if(p==="/"+x||p.indexOf("/"+x+"/")===0)p=p.slice(x.length+1)||"/"});if(!a.some(function(r){return p===r||p.indexOf(r+"/")===0}))return;var b=${JSON.stringify(
   backgrounds
 )};var s=JSON.parse(localStorage.getItem(${JSON.stringify(
   UI_STORAGE_KEY

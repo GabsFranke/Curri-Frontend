@@ -1,6 +1,6 @@
 "use client";
 
-import NextLink from "next/link";
+import { Link as LocaleLink } from "@/i18n/navigation";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import type { BlogPostSummary } from "@/types/blog.types";
@@ -19,7 +19,7 @@ export default function BlogPostCard({ post, featured = false }: BlogPostCardPro
   return (
     <Box component="article" sx={{ height: "100%" }}>
       <Box
-        component={NextLink}
+        component={LocaleLink}
         href={blogPostPath(post.slug)}
         sx={(theme) => ({
           height: "100%",

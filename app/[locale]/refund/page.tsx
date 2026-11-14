@@ -1,11 +1,12 @@
 import { Typography, Link } from '@mui/material';
 import LegalPage from '../_legal/LegalPage';
 import type { Metadata } from 'next';
+import { defaultLocaleAlternates } from '@/lib/i18n/seo';
 
 export const metadata: Metadata = {
   title: 'Refund Policy',
   description: 'Refund and cancellation policy for Curri subscriptions and purchases',
-  alternates: { canonical: '/refund' },
+  alternates: defaultLocaleAlternates('/refund'),
 };
 
 export default function RefundPolicyPage() {

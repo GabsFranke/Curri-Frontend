@@ -6,11 +6,12 @@
 import { newCvPath } from "@/components/dashboard/cv-management/cvRoutes";
 import type { PublicTemplate } from "@/components/features/types";
 import { signUpHref } from "@/lib/jobs/boardUrlState";
+import { localePath } from "@/lib/i18n/seo";
 import type { TemplateListItem } from "@/types/style.types";
 
 /** Where Use this template goes: New CV with that template chosen, through sign-up when the visitor is not signed in. */
-export const templateHref = (templateId: string, signedIn: boolean): string => {
-  const path = newCvPath(null, null, templateId);
+export const templateHref = (templateId: string, signedIn: boolean, locale: string): string => {
+  const path = localePath(locale, newCvPath(null, null, templateId));
   return signedIn ? path : signUpHref(path);
 };
 

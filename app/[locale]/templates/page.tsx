@@ -8,7 +8,7 @@ import { templatesContent } from "../features/featureContent";
 import { featureMetadata } from "../features/featureMetadata";
 import { loadRelatedPosts } from "../features/loadRelatedPosts";
 
-export const metadata = featureMetadata(templatesContent);
+export const generateMetadata = featureMetadata(templatesContent);
 
 /** The templates and the related posts are read from the backend, kept by the Next server as long as its answers. */
 export const revalidate = 300;
@@ -29,7 +29,7 @@ export default async function TemplatesPage() {
       <FeatureStructuredData
         name={seo.title}
         description={seo.description}
-        url={`https://curri-ai.com${seo.path}`}
+        path={seo.path}
         featureList={seo.featureList}
       />
       <FeaturePage

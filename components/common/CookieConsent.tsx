@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useLocale } from 'next-intl';
 import {
   Box,
   Button,
@@ -9,6 +10,7 @@ import {
   IconButton,
   Collapse,
 } from '@mui/material';
+import { localePath } from '@/lib/i18n/seo';
 import CloseIcon from '@mui/icons-material/Close';
 import SettingsIcon from '@mui/icons-material/Settings';
 
@@ -21,6 +23,7 @@ interface CookiePreferences {
 }
 
 export default function CookieConsent() {
+  const locale = useLocale();
   const [showBanner, setShowBanner] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
 
@@ -187,11 +190,11 @@ export default function CookieConsent() {
           mb: 0
         }}>
         Read our{' '}
-        <Link href="/privacy" target="_blank" rel="noopener" sx={{ color: 'primary.text' }}>
+        <Link href={localePath(locale, '/privacy')} target="_blank" rel="noopener" sx={{ color: 'primary.text' }}>
           Privacy Policy
         </Link>
         {' '}and{' '}
-        <Link href="/terms" target="_blank" rel="noopener" sx={{ color: 'primary.text' }}>
+        <Link href={localePath(locale, '/terms')} target="_blank" rel="noopener" sx={{ color: 'primary.text' }}>
           Terms of Service
         </Link>
       </Typography>

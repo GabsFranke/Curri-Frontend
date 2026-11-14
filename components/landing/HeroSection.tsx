@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, type PointerEvent } from "react";
+import { useLocale } from "next-intl";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
-import { DisplayTitle, Lede, PublicContainer, START_FREE_HREF } from "@/components/public";
+import { DisplayTitle, Lede, PublicContainer, startFreeHref } from "@/components/public";
 import { formatCount } from "@/components/jobs/BoardStatsLine";
 import { useBoardStats } from "@/components/dashboard/views/jobs-for-you/hooks/useBoardStats";
 import { MODEL_PRICES, SIGNUP_CREDIT, formatMoney } from "@/lib/pricing";
@@ -24,6 +25,7 @@ export interface HeroSectionProps {
 
 /** The home page's first band: the pitch and its two calls to action, the 2.5D scene, over the WebGL field. */
 export default function HeroSection({ boardStats }: HeroSectionProps) {
+  const locale = useLocale();
   // The page's stats can be missing (the backend did not answer in time) or old: a new server
   // instance first serves the page as it was built. Without the countries the globe draws the
   // land only, so the browser then asks for the stats itself.
@@ -131,7 +133,7 @@ export default function HeroSection({ boardStats }: HeroSectionProps) {
               it cost.
             </Lede>
             <Box sx={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", alignItems: "center" }}>
-              <Button variant="contained" size="large" href={START_FREE_HREF} sx={{ height: 48, px: 2.5 }}>
+              <Button variant="contained" size="large" href={startFreeHref(locale)} sx={{ height: 48, px: 2.5 }}>
                 Start free with ${SIGNUP_CREDIT} credit
               </Button>
               <ArrowLink href="/jobs">

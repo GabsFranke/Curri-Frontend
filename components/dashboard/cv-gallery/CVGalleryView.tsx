@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import NextLink from "next/link";
-import { useRouter } from "next/navigation";
+import { useLocale } from "next-intl";
+import { Link as NextLink, getPathname, useRouter } from "@/i18n/navigation";
 import { Alert, Box, Button, Skeleton } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
@@ -48,6 +48,7 @@ const fullRowSx = { gridColumn: "1 / -1", minWidth: 0 } as const;
  */
 const CVGalleryView: React.FC = () => {
   const router = useRouter();
+  const locale = useLocale();
   const { data: cvs, error, isLoading, mutate } = useCvList();
   const gallery = useCVManagementStore((state) => state.gallery);
   const setSelectedCv = useCVManagementStore((state) => state.setSelectedCv);
@@ -241,7 +242,7 @@ const CVGalleryView: React.FC = () => {
               icon={<DescriptionOutlinedIcon />}
               title="No CVs yet"
               description="Create your first CV to get started."
-              action={{ label: "New CV", href: NEW_CV_PATH }}
+              action={{ label: "New CV", href: getPathname({ href: NEW_CV_PATH, locale }) }}
             />
           )}
         </Box>

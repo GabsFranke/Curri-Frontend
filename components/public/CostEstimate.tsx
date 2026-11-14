@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import NextLink from "next/link";
+import { Link as LocaleLink } from "@/i18n/navigation";
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
@@ -280,7 +280,7 @@ export default function CostEstimate({ model: pageModel, plansHref = "/pricing",
             >
               Past your free credit. Monthly gives ${MONTHLY_PLAN.credits} in credits for ${MONTHLY_PLAN.price}, about{" "}
               {estimate.monthlyCvs} CVs with {prices.label}.{" "}
-              <Link component={NextLink} href={plansHref} sx={{ color: "primary.text", fontWeight: 600 }}>
+              <Link component={LocaleLink} href={plansHref} sx={{ color: "primary.text", fontWeight: 600 }}>
                 See the plans
               </Link>
             </Box>

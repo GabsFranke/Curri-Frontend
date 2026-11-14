@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "@/i18n/navigation";
 import { CARRY_OVER_FROM, parseBoardSearch } from "@/lib/jobs/boardUrlState";
 import { parseFeedUrlState, serializeFeedUrlState } from "@/lib/jobs/feedUrlState";
 import { filtersEqual, normalizeFilters } from "@/lib/jobs/jobFilters";

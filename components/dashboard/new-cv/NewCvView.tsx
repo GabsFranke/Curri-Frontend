@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { useLocale } from "next-intl";
 import { Alert, Box, Button, CircularProgress, Divider } from "@mui/material";
 import { visuallyHidden } from "@mui/utils";
 import WorkOutlineIcon from "@mui/icons-material/WorkOutlined";
@@ -8,6 +9,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import EmptyState from "@/components/ui/EmptyState";
 import FlowLayout from "@/components/ui/patterns/FlowLayout";
 import { NEW_CV_PATH } from "@/components/dashboard/cv-management/cvRoutes";
+import { getPathname } from "@/i18n/navigation";
 import { useCardScoring } from "@/components/dashboard/views/jobs-for-you/hooks/useCardScoring";
 import { useMatchRuns } from "@/components/dashboard/views/jobs-for-you/hooks/useMatchRuns";
 import { usePostingDetail } from "@/components/dashboard/views/jobs-for-you/hooks/usePostingDetail";
@@ -47,6 +49,7 @@ const panelSx = {
  * mounted before the job loads, so its first message is read out.
  */
 function PostingSteps({ postingId, runId, templateId }: { postingId: string; runId: string | null; templateId: string | null }) {
+  const locale = useLocale();
   const { item, error, notFound, refresh } = usePostingDetail(postingId);
   const { status: searchStatus, refresh: refreshStatus } = useSearchStatus();
   const [finishedRun, setFinishedRun] = useState<MatchRun | null>(null);
@@ -92,7 +95,7 @@ function PostingSteps({ postingId, runId, templateId }: { postingId: string; run
         icon={<WorkOutlineIcon />}
         title={JOB_NOT_FOUND_MESSAGE}
         description="Paste the job posting to tailor a CV for it."
-        action={{ label: "Paste a posting", href: NEW_CV_PATH }}
+        action={{ label: "Paste a posting", href: getPathname({ href: NEW_CV_PATH, locale }) }}
       />
     );
   } else if (!item && error) {

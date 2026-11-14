@@ -19,6 +19,7 @@ jest.mock("@/lib/jobs/publicJobsServer", () => ({ fetchPublicJob: jest.fn() }));
 // The provider reads the request's messages on the server; the layout's markup does not depend on it.
 jest.mock("next-intl", () => ({
   ...jest.requireActual("next-intl"),
+  useLocale: () => "en",
   NextIntlClientProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 jest.mock("../../RootLayoutClient", () => ({
@@ -49,7 +50,7 @@ const job: JobListing = {
 };
 
 const props = (jobId: string) => ({
-  params: Promise.resolve({ source: "jsearch", jobId }),
+  params: Promise.resolve({ locale: "en", source: "jsearch", jobId }),
 });
 
 /** The markup's JSON-LD scripts' payloads, in order; the markup holds nothing else. */

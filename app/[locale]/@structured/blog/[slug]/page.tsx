@@ -3,11 +3,12 @@ import { unstable_rethrow } from "next/navigation";
 import type { BlogPost } from "@/types/blog.types";
 import { fetchBlogPost } from "@/lib/blog/blogServer";
 import { serializeJsonLd } from "@/lib/jobs/jobUtils";
-import { absoluteUrl, blogPostBreadcrumb, blogPostPath, blogPostingJsonLd } from "@/app/[locale]/blog/blogSeo";
+import { blogPostBreadcrumb, blogPostPath, blogPostingJsonLd } from "@/app/[locale]/blog/blogSeo";
+import { localizedUrl } from "@/lib/i18n/seo";
 import JsonLdScript from "../../JsonLdScript";
 
 interface BlogPostStructuredDataProps {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ locale: string; slug: string }>;
 }
 
 /**
@@ -17,7 +18,7 @@ interface BlogPostStructuredDataProps {
  * backend call. Nothing for an unknown post or a failed read.
  */
 export default async function BlogPostStructuredData({ params }: BlogPostStructuredDataProps) {
-  const { slug } = await params;
+  const { locale, slug } = await params;
 
   let post: BlogPost | null;
   try {
@@ -31,9 +32,9 @@ export default async function BlogPostStructuredData({ params }: BlogPostStructu
 
   // Post text goes through serializeJsonLd, which escapes every `<`, so it cannot close the tag.
   return (
-    <Fragment key={absoluteUrl(blogPostPath(post.slug))}>
-      <JsonLdScript json={serializeJsonLd(blogPostingJsonLd(post))} />
-      <JsonLdScript json={serializeJsonLd(blogPostBreadcrumb(post))} />
+    <Fragment key={localizedUrl(locale, blogPostPath(post.slug))}>
+      <JsonLdScript json={serializeJsonLd(blogPostingJsonLd(post, locale))} />
+      <JsonLdScript json={serializeJsonLd(blogPostBreadcrumb(post, locale))} />
     </Fragment>
   );
 }

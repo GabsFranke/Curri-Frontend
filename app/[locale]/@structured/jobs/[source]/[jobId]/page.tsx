@@ -9,11 +9,12 @@ import {
   serializeJsonLd,
 } from "@/lib/jobs/jobUtils";
 import { jobBreadcrumb } from "@/app/[locale]/jobs/boardSeo";
-import { SITE_URL } from "@/app/[locale]/jobs/jobsRoutes";
+import { localizedUrl } from "@/lib/i18n/seo";
+import { routing } from "@/i18n/routing";
 import JsonLdScript from "../../../JsonLdScript";
 
 interface JobDetailStructuredDataProps {
-  params: Promise<{ source: string; jobId: string }>;
+  params: Promise<{ locale: string; source: string; jobId: string }>;
 }
 
 /**
@@ -24,7 +25,7 @@ interface JobDetailStructuredDataProps {
  * property Google requires (`buildJobPostingJsonLd`); the breadcrumb always.
  */
 export default async function JobDetailStructuredData({ params }: JobDetailStructuredDataProps) {
-  const { source, jobId: rawJobId } = await params;
+  const { locale, source, jobId: rawJobId } = await params;
   const jobId = decodeJobIdParam(rawJobId);
 
   let job: JobListing | null;
@@ -37,13 +38,14 @@ export default async function JobDetailStructuredData({ params }: JobDetailStruc
   }
   if (!job) return null;
 
-  const canonicalUrl = `${SITE_URL}${getPublicJobPath({ source, jobId })}`;
+  // One URL for the job in every locale: the default locale's.
+  const canonicalUrl = localizedUrl(routing.defaultLocale, getPublicJobPath({ source, jobId }));
   const jobPosting = buildJobPostingJsonLd(job, canonicalUrl, Date.now());
   // Job text is third-party: serializeJsonLd escapes every `<`, so it cannot close the tag.
   return (
     <Fragment key={canonicalUrl}>
       {jobPosting && <JsonLdScript json={serializeJsonLd(jobPosting)} />}
-      <JsonLdScript json={serializeJsonLd(jobBreadcrumb(job.title, canonicalUrl))} />
+      <JsonLdScript json={serializeJsonLd(jobBreadcrumb(job.title, canonicalUrl, locale))} />
     </Fragment>
   );
 }

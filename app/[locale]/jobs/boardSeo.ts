@@ -6,7 +6,7 @@
  */
 import { BOARD_PATH } from "@/lib/jobs/boardUrlState";
 import type { BoardStats } from "@/types/jobs.types";
-import { SITE_URL } from "./jobsRoutes";
+import { inLanguage, localizedUrl } from "@/lib/i18n/seo";
 
 /** The bare board's title and description: the indexed `/jobs`. */
 export const BOARD_TITLE = "Free Job Board: Browse the Latest Jobs";
@@ -31,8 +31,8 @@ export interface Crumb {
   url: string;
 }
 
-export const HOME_CRUMB: Crumb = { name: "Home", url: SITE_URL };
-const BOARD_CRUMB: Crumb = { name: "Jobs", url: `${SITE_URL}${BOARD_PATH}` };
+export const homeCrumb = (locale: string): Crumb => ({ name: "Home", url: localizedUrl(locale, "/") });
+const boardCrumb = (locale: string): Crumb => ({ name: "Jobs", url: localizedUrl(locale, BOARD_PATH) });
 
 /** schema.org BreadcrumbList of `trail`, from the home page down (the blog's too). */
 export function breadcrumbList(trail: Crumb[]): Record<string, unknown> {
@@ -49,23 +49,24 @@ export function breadcrumbList(trail: Crumb[]): Record<string, unknown> {
 }
 
 /**
- * The board as a schema.org CollectionPage of the site. No JobPosting: that
+ * The board as a schema.org CollectionPage of the site, in `locale`. No JobPosting: that
  * belongs on each job's own page, never on a list of jobs.
  */
-export function boardCollectionPage(): Record<string, unknown> {
+export function boardCollectionPage(locale: string): Record<string, unknown> {
   return {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
     name: BOARD_TITLE,
     description: BOARD_DESCRIPTION,
-    url: BOARD_CRUMB.url,
-    isPartOf: { "@type": "WebSite", name: "Curri", url: SITE_URL },
+    url: boardCrumb(locale).url,
+    ...inLanguage(locale),
+    isPartOf: { "@type": "WebSite", name: "Curri", url: homeCrumb(locale).url },
   };
 }
 
-/** The board's breadcrumb: Home > Jobs. */
-export const boardBreadcrumb = () => breadcrumbList([HOME_CRUMB, BOARD_CRUMB]);
+/** The board's breadcrumb: Home > Jobs, in `locale`. */
+export const boardBreadcrumb = (locale: string) => breadcrumbList([homeCrumb(locale), boardCrumb(locale)]);
 
-/** A job page's breadcrumb: Home > Jobs > the job's title, at its canonical URL. */
-export const jobBreadcrumb = (title: string, url: string) =>
-  breadcrumbList([HOME_CRUMB, BOARD_CRUMB, { name: title, url }]);
+/** A job page's breadcrumb: Home > Jobs > the job's title, at its canonical URL (the job has one, whatever the locale; Home and Jobs are in `locale`). */
+export const jobBreadcrumb = (title: string, url: string, locale: string) =>
+  breadcrumbList([homeCrumb(locale), boardCrumb(locale), { name: title, url }]);

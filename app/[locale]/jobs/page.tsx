@@ -6,9 +6,11 @@ import { fetchBoardFeed, fetchBoardStats } from "@/lib/jobs/publicJobsServer";
 import { logError } from "@/lib/logger";
 import PublicJobsView from "./PublicJobsView";
 import { BOARD_DESCRIPTION, BOARD_TITLE, boardDescriptionWithStats } from "./boardSeo";
-import { SITE_URL, type RawSearchParams } from "./jobsRoutes";
+import { SITE_URL, languageAlternates, localePath, pageOgLocale } from "@/lib/i18n/seo";
+import type { RawSearchParams } from "./jobsRoutes";
 
 interface JobsPageProps {
+  params: Promise<{ locale: string }>;
   searchParams: Promise<RawSearchParams>;
 }
 
@@ -24,7 +26,8 @@ function toSearchParams(raw: RawSearchParams): URLSearchParams {
 /** The root layout's default share image (its `openGraph` is replaced, not merged, by a page's). */
 const SHARE_IMAGE = { url: `${SITE_URL}/og-image.png`, width: 1200, height: 630, alt: "Curri - AI-Powered CV Builder" };
 
-export async function generateMetadata({ searchParams }: JobsPageProps): Promise<Metadata> {
+export async function generateMetadata({ params: routeParams, searchParams }: JobsPageProps): Promise<Metadata> {
+  const { locale } = await routeParams;
   const params = toSearchParams(await searchParams);
   const state = parseBoardUrlState(params);
   const words = state.q.join(", ");
@@ -40,12 +43,22 @@ export async function generateMetadata({ searchParams }: JobsPageProps): Promise
       ? boardDescriptionWithStats(stats)
       : BOARD_DESCRIPTION;
   // Itself without the open job: a drawer is never its own page.
-  const canonical = boardHref({ ...state, feed: { ...state.feed, job: null } });
+  const path = boardHref({ ...state, feed: { ...state.feed, job: null } });
+  const canonical = localePath(locale, path);
+  const languages = languageAlternates(path);
   return {
     title,
     description,
-    alternates: { canonical },
-    openGraph: { type: "website", siteName: "Curri", url: canonical, title, description, images: [SHARE_IMAGE] },
+    alternates: { canonical, ...(languages && { languages }) },
+    openGraph: {
+      type: "website",
+      siteName: "Curri",
+      ...pageOgLocale(locale),
+      url: canonical,
+      title,
+      description,
+      images: [SHARE_IMAGE],
+    },
     twitter: { card: "summary_large_image", title, description, images: [SHARE_IMAGE.url] },
     // Only the bare board is indexed; searches, filters, sorts, pages and open jobs are followed, not indexed.
     ...(bare ? {} : { robots: { index: false, follow: true } }),

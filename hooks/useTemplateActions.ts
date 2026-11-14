@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { mutate } from "swr";
 import { useApiClient } from "@/hooks/useApiClient";
 import { useUiStore } from "@/store/uiStore";
