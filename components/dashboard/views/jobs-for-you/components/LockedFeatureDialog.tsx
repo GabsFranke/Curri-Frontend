@@ -68,8 +68,8 @@ export default function LockedFeatureDialog({
         ) : (
           <>
             <Button onClick={onClose}>{t("lockedFeatureDialog.notNow")}</Button>
-            <Button href={logInHref(target)}>{t("lockedFeatureDialog.logIn")}</Button>
-            <Button variant="contained" href={signUpHref(target)}>
+            <Button href={logInHref(target, locale)}>{t("lockedFeatureDialog.logIn")}</Button>
+            <Button variant="contained" href={signUpHref(target, locale)}>
               {t("lockedFeatureDialog.signUpFree")}
             </Button>
           </>

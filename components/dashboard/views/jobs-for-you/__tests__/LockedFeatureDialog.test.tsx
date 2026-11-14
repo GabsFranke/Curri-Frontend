@@ -33,8 +33,8 @@ describe("LockedFeatureDialog in another locale", () => {
     renderDialog(false);
 
     const target = `/es${RETURN_TO}`;
-    expect(screen.getByRole("link", { name: "Sign up free" })).toHaveAttribute("href", signUpHref(target));
-    expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute("href", logInHref(target));
+    expect(screen.getByRole("link", { name: "Sign up free" })).toHaveAttribute("href", signUpHref(target, "es"));
+    expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute("href", logInHref(target, "es"));
   });
 
   it("links a signed-in visitor to the prefixed path", () => {

@@ -1,6 +1,7 @@
 import type { Theme } from "@mui/material/styles";
 import { englishCommon, type CommonTranslator } from "@/lib/englishCommon";
 import { MODEL_PRICES, SIGNUP_CREDIT, formatMoney, formatWholeMoney } from "@/lib/pricing";
+import { authUiLocalesQuery } from "@/lib/i18n/authLocale";
 import { localePath } from "@/lib/i18n/seo";
 
 /** The public site's one layout breakpoint (phones), as an sx media key. */
@@ -14,7 +15,7 @@ export const NAV_HEIGHT = 64;
 
 /** Auth0 sign-up, back to the visitor's dashboard: every "Start free" button. */
 export const startFreeHref = (locale: string) =>
-  `/auth/login?screen_hint=signup&returnTo=${localePath(locale, "/dashboard")}`;
+  `/auth/login?screen_hint=signup&returnTo=${localePath(locale, "/dashboard")}${authUiLocalesQuery(locale)}`;
 
 /** The "Start free" button's label on the feature and template pages. A plain module, so server pages read the text. */
 export const startFreeLabel = (t: CommonTranslator, locale: string) =>
@@ -31,7 +32,8 @@ export const START_FREE_LABEL = startFreeLabel(englishCommon, "en");
 export const PRICE_LINE = priceLine(englishCommon, "en");
 
 /** Auth0 log-in, back to the visitor's dashboard. */
-export const logInToDashboardHref = (locale: string) => `/auth/login?returnTo=${localePath(locale, "/dashboard")}`;
+export const logInToDashboardHref = (locale: string) =>
+  `/auth/login?returnTo=${localePath(locale, "/dashboard")}${authUiLocalesQuery(locale)}`;
 
 /** The focus ring of custom links and summaries (`"&:focus-visible": focusRing(theme)`). */
 export const focusRing = (theme: Theme) => ({

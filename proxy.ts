@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import createMiddleware from "next-intl/middleware";
 import { auth0 } from "./lib/auth0";
 import { routing } from "./i18n/routing";
+import { authUiLocalesQuery } from "./lib/i18n/authLocale";
 
 const handleI18nRouting = createMiddleware(routing);
 
@@ -18,6 +19,14 @@ function withoutLocale(pathname: string): string {
     if (pathname.startsWith(`/${locale}/`)) return pathname.slice(locale.length + 1);
   }
   return pathname;
+}
+
+/** The locale prefix of `pathname`: "/es/dashboard" is "es"; no prefix is the default locale. */
+function localeOf(pathname: string): string {
+  const prefix = routing.locales.find(
+    (locale) => pathname === `/${locale}` || pathname.startsWith(`/${locale}/`)
+  );
+  return prefix ?? routing.defaultLocale;
 }
 
 /** True when `pathname` needs a session, with or without a locale prefix. */
@@ -64,8 +73,10 @@ export async function proxy(request: NextRequest) {
 
     if (!session) {
       const returnTo = request.nextUrl.pathname + request.nextUrl.search;
+      // Auth0's login screen opens in the language of the page asked for.
+      const uiLocales = authUiLocalesQuery(localeOf(request.nextUrl.pathname));
       return NextResponse.redirect(
-        `${origin}/auth/login?returnTo=${encodeURIComponent(returnTo)}`
+        `${origin}/auth/login?returnTo=${encodeURIComponent(returnTo)}${uiLocales}`
       );
     }
   }

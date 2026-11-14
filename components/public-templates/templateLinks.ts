@@ -12,7 +12,7 @@ import type { TemplateListItem } from "@/types/style.types";
 /** Where Use this template goes: New CV with that template chosen, through sign-up when the visitor is not signed in. */
 export const templateHref = (templateId: string, signedIn: boolean, locale: string): string => {
   const path = localePath(locale, newCvPath(null, null, templateId));
-  return signedIn ? path : signUpHref(path);
+  return signedIn ? path : signUpHref(path, locale);
 };
 
 /** The preview's template, in the shape the gallery's preview takes. */

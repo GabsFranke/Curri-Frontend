@@ -11,6 +11,7 @@
  * (`carryOverPath`).
  */
 import type { FeedQuery } from "@/types/jobs.types";
+import { authUiLocalesQuery } from "@/lib/i18n/authLocale";
 import { normalizeCountryCodes } from "./countries";
 import {
   parseFeedUrlState,
@@ -201,8 +202,9 @@ export function carryOverPath(state: BoardUrlState): string {
 }
 
 /** Auth0's sign-up, coming back to `returnTo` (a same-origin path). */
-export const signUpHref = (returnTo: string) =>
-  `/auth/login?screen_hint=signup&returnTo=${encodeURIComponent(returnTo)}`;
+export const signUpHref = (returnTo: string, locale = "en") =>
+  `/auth/login?screen_hint=signup&returnTo=${encodeURIComponent(returnTo)}${authUiLocalesQuery(locale)}`;
 
 /** Auth0's log-in, coming back to `returnTo`. */
-export const logInHref = (returnTo: string) => `/auth/login?returnTo=${encodeURIComponent(returnTo)}`;
+export const logInHref = (returnTo: string, locale = "en") =>
+  `/auth/login?returnTo=${encodeURIComponent(returnTo)}${authUiLocalesQuery(locale)}`;

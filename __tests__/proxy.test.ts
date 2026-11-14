@@ -216,6 +216,17 @@ describe("proxy", () => {
     }
   );
 
+  it.each([
+    ["/es/dashboard/applications", "es"],
+    ["/pt/dashboard", "pt-BR"],
+  ])("asks Auth0 for the language of %s", async (pathname, code) => {
+    await proxy(requestFor(`http://localhost:3000${pathname}`));
+
+    expect(mockRedirect).toHaveBeenCalledWith(
+      `http://localhost:3000/auth/login?returnTo=${encodeURIComponent(pathname)}&ui_locales=${code}`
+    );
+  });
+
   it.each(["/dashboard", "/en/dashboard"])("serves %s to a visitor with a session", async (pathname) => {
     mockGetSession.mockResolvedValue({ user: { sub: "u1" } });
 

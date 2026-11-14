@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { authUiLocalesQuery } from "@/lib/i18n/authLocale";
 import { localePath } from "@/lib/i18n/seo";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -39,7 +40,7 @@ interface Plan {
  * plain link: the Auth0 /auth routes need a full page load, not the client router.
  */
 const loginHref = (locale: string, variantId?: string) =>
-  `/auth/login?returnTo=${encodeURIComponent(localePath(locale, variantId ? `/pricing?priceId=${variantId}` : "/pricing"))}`;
+  `/auth/login?returnTo=${encodeURIComponent(localePath(locale, variantId ? `/pricing?priceId=${variantId}` : "/pricing"))}${authUiLocalesQuery(locale)}`;
 
 /**
  * Free, every subscription plan the billing config sells and One-time, side

@@ -33,7 +33,7 @@ function BoardAwareLogInHref({ children }: { children: (href: string) => ReactNo
   const searchParams = useSearchParams();
   const href =
     pathname === BOARD_PATH && searchParams
-      ? logInHref(localePath(locale, carryOverPath(parseBoardUrlState(searchParams))))
+      ? logInHref(localePath(locale, carryOverPath(parseBoardUrlState(searchParams))), locale)
       : logInToDashboardHref(locale);
   return children(href);
 }
