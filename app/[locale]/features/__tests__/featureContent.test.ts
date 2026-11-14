@@ -4,7 +4,7 @@
  */
 
 import { LONG_DASHES, UNBACKED_CLAIMS } from "../../__tests__/claims.harness";
-import { allFeatureContent, tourContent } from "../featureContent";
+import { allFeatureContent, tourContent } from "./englishContent.harness";
 
 describe("feature page content", () => {
   // The text, the metadata words and the structured data's feature list, all in the content.

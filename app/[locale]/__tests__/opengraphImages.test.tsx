@@ -13,7 +13,7 @@ import {
   resumeBuilderContent,
   templatesContent,
   tourContent,
-} from "../features/featureContent";
+} from "../features/__tests__/englishContent.harness";
 import features, * as featuresImage from "../features/opengraph-image";
 import resumeBuilder, * as resumeBuilderImage from "../features/resume-builder/opengraph-image";
 import atsOptimization, * as atsOptimizationImage from "../features/ats-optimization/opengraph-image";
@@ -37,8 +37,8 @@ function texts(node: ReactNode): string[] {
 }
 
 /** The label and the title a route's image draws: the strings after the mark and the name "Curri". */
-async function drawn(image: () => unknown) {
-  const response = (await image()) as { element: ReactElement };
+async function drawn(image: (props: { params: Promise<{ locale: string }> }) => unknown) {
+  const response = (await image({ params: Promise.resolve({ locale: "en" }) })) as { element: ReactElement };
   const [, , label, title] = texts(response.element);
   return { label, title };
 }

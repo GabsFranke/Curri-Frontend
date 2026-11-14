@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useMemo, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import {
   Box,
   IconButton,
@@ -18,6 +19,8 @@ import { useTheme } from "@mui/material/styles";
 import { ExpandMore as ExpandMoreIcon } from "@mui/icons-material";
 import type { Application } from "@/lib/api/applications";
 import { panelSx } from "../attention/NeedsAttentionCard";
+import { intlLocale } from "@/lib/i18n/format";
+import type { ApplicationsT } from "../applicationsT";
 import {
   FLOW_DIM_OPACITY,
   FLOW_LABEL_FONT_SIZE,
@@ -64,12 +67,10 @@ export interface JobSearchSummaryProps {
   emptyMessage?: string;
 }
 
-const applicationCount = (count: number) => `${count.toLocaleString("en-US")} ${count === 1 ? "application" : "applications"}`;
-
 /** "38%", or "<1%" for a share that rounds to nothing. */
-const share = (count: number, total: number) => {
+const share = (count: number, total: number, t: ApplicationsT) => {
   const percent = total > 0 ? Math.round((count / total) * 100) : 0;
-  return percent === 0 && count > 0 ? "<1%" : `${percent}%`;
+  return percent === 0 && count > 0 ? t("summary.shareUnderOne") : t("summary.percent", { value: percent / 100 });
 };
 
 interface NodeFacts {
@@ -80,19 +81,26 @@ interface NodeFacts {
   description: string;
 }
 
-function nodeFacts(node: JobSearchFlowNode, total: number, parent: JobSearchFlowNode | undefined): NodeFacts {
+function nodeFacts(node: JobSearchFlowNode, total: number, parent: JobSearchFlowNode | undefined, t: ApplicationsT): NodeFacts {
   const shares: string[] = [];
-  if (node.column > 0) shares.push(`${share(node.count, total)} of all`);
-  if (node.column > 1 && parent) shares.push(`${share(node.count, parent.count)} of ${parent.label.toLowerCase()}`);
-  return { node, shares, description: [`${node.fullLabel}: ${applicationCount(node.count)}`, ...shares].join(", ") };
+  if (node.column > 0) shares.push(t("summary.shareOfAll", { share: share(node.count, total, t) }));
+  if (node.column > 1 && parent) {
+    shares.push(t("summary.shareOfParent", { share: share(node.count, parent.count, t), parent: parent.id }));
+  }
+  return {
+    node,
+    shares,
+    description: [t("summary.nodeCount", { label: node.fullLabel, count: node.count }), ...shares].join(", "),
+  };
 }
 
 /** Tooltip body: the count leads, the outcome and the shares follow. */
 function NodeTooltip({ facts, color }: { facts: NodeFacts; color: string }) {
+  const t = useTranslations("app.applications");
   return (
     <Box sx={{ py: 0.25 }}>
       <Typography component="div" variant="body2" sx={{ fontWeight: 600 }}>
-        {applicationCount(facts.node.count)}
+        {t("summary.applications", { count: facts.node.count })}
       </Typography>
       <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
         <Box component="span" aria-hidden sx={{ width: 10, height: 2, borderRadius: 1, bgcolor: color, flexShrink: 0 }} />
@@ -178,8 +186,10 @@ export default function JobSearchSummary({
   selectedNodeId,
   onSelectNode,
   caption,
-  emptyMessage = "No applications to show yet.",
+  emptyMessage,
 }: JobSearchSummaryProps) {
+  const t = useTranslations("app.applications");
+  const locale = useLocale();
   const theme = useTheme();
   const titleId = useId();
   const contentId = useId();
@@ -198,14 +208,14 @@ export default function JobSearchSummary({
     writeCollapsed(!collapsed);
   };
 
-  const flow = useMemo(() => buildJobSearchFlow(applications), [applications]);
+  const flow = useMemo(() => buildJobSearchFlow(applications, t), [applications, t]);
   const total = flow.find((node) => node.parentId === null)?.count ?? 0;
   const facts = useMemo(() => {
     const byId = new Map(flow.map((node) => [node.id, node]));
     return new Map(
-      flow.map((node) => [node.id, nodeFacts(node, total, node.parentId ? byId.get(node.parentId) : undefined)])
+      flow.map((node) => [node.id, nodeFacts(node, total, node.parentId ? byId.get(node.parentId) : undefined, t)])
     );
-  }, [flow, total]);
+  }, [flow, total, t]);
   // The table's rows as a tree: each node, then its children (the flow is in column order).
   const treeOrder = useMemo(() => {
     const childrenOf = (id: FlowNodeId | null) => flow.filter((node) => node.parentId === id);
@@ -268,7 +278,7 @@ export default function JobSearchSummary({
     const isRoot = node.parentId === null;
     const selected = selectedNodeId === node.id && !isRoot;
     const dimmed = Boolean(onPath && !onPath.has(node.id));
-    const count = node.count.toLocaleString("en-US");
+    const count = node.count.toLocaleString(intlLocale(locale));
     const centre = (y0 + y1) / 2;
     const hitTop = Math.min(y0, centre - MIN_HIT / 2);
     const hitBottom = Math.max(y1, centre + MIN_HIT / 2);
@@ -378,9 +388,9 @@ export default function JobSearchSummary({
     >
       <TableHead>
         <TableRow>
-          <TableCell>Outcome</TableCell>
-          <TableCell align="right">Applications</TableCell>
-          <TableCell align="right">Share of all</TableCell>
+          <TableCell>{t("summary.outcome")}</TableCell>
+          <TableCell align="right">{t("summary.applicationsHeader")}</TableCell>
+          <TableCell align="right">{t("summary.shareHeader")}</TableCell>
         </TableRow>
       </TableHead>
       <TableBody>
@@ -397,10 +407,10 @@ export default function JobSearchSummary({
               </Box>
             </TableCell>
             <TableCell align="right" sx={{ fontFamily: theme.tokens.font.mono, fontVariantNumeric: "tabular-nums" }}>
-              {node.count.toLocaleString("en-US")}
+              {node.count.toLocaleString(intlLocale(locale))}
             </TableCell>
             <TableCell align="right" sx={{ fontFamily: theme.tokens.font.mono, fontVariantNumeric: "tabular-nums" }}>
-              {share(node.count, total)}
+              {share(node.count, total, t)}
             </TableCell>
           </TableRow>
         ))}
@@ -422,7 +432,7 @@ export default function JobSearchSummary({
           variant="subtitle1"
           sx={{ flex: 1, minWidth: 0, fontWeight: 600, lineHeight: 1.4 }}
         >
-          Job search summary
+          {t("summary.title")}
         </Typography>
         {!collapsed && hasData && chartFits && (
           <ToggleButtonGroup
@@ -430,7 +440,7 @@ export default function JobSearchSummary({
             size="small"
             value={view}
             onChange={(_event, value: SummaryView | null) => value && setView(value)}
-            aria-label="Show the summary as"
+            aria-label={t("summary.showAs")}
             sx={{
               flexShrink: 0,
               p: 0.375,
@@ -459,14 +469,14 @@ export default function JobSearchSummary({
               },
             }}
           >
-            <ToggleButton value="chart">Chart</ToggleButton>
-            <ToggleButton value="table">Table</ToggleButton>
+            <ToggleButton value="chart">{t("summary.chart")}</ToggleButton>
+            <ToggleButton value="table">{t("summary.table")}</ToggleButton>
           </ToggleButtonGroup>
         )}
-        <Tooltip title={collapsed ? "Expand" : "Collapse"} describeChild>
+        <Tooltip title={collapsed ? t("summary.expand") : t("summary.collapse")} describeChild>
           <IconButton
             size="small"
-            aria-label="Job search summary"
+            aria-label={t("summary.title")}
             aria-expanded={!collapsed}
             aria-controls={contentId}
             onClick={toggleCollapsed}
@@ -502,7 +512,7 @@ export default function JobSearchSummary({
         >
           {!hasData ? (
             <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              {emptyMessage}
+              {emptyMessage ?? t("summary.empty")}
             </Typography>
           ) : view === "table" || !chartFits ? (
             table

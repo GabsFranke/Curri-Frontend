@@ -1,11 +1,12 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React from "react";
 import { Box, Skeleton, Typography } from "@mui/material";
 import type { Theme } from "@mui/material/styles";
 import InsertDriveFileOutlinedIcon from "@mui/icons-material/InsertDriveFileOutlined";
 import TemplateThumbnail, { type TemplateTileInfo } from "@/components/dashboard/templates/TemplateThumbnail";
-import TemplatePickerBox, { cvCountLabel, type PickerTile } from "@/components/dashboard/templates/gallery/TemplatePickerBox";
+import TemplatePickerBox, { type PickerTile } from "@/components/dashboard/templates/gallery/TemplatePickerBox";
 import type { useTemplatePicker } from "@/components/dashboard/templates/gallery/useTemplatePicker";
 
 /** A template preview is known (signed URL or stored preview): the picker can show thumbnails. */
@@ -50,6 +51,7 @@ export interface TemplatePickerProps {
  * card comes first and stands for "no template" (`value === ""`).
  */
 export default function TemplatePicker({ picker, value, onChange, disabled = false, labelId, blankLabel }: TemplatePickerProps) {
+  const t = useTranslations("cv.templatePicker");
   const radioSx = (theme: Theme) => ({
     minWidth: 0,
     borderRadius: `${theme.tokens.radius.sm}px`,
@@ -118,7 +120,7 @@ export default function TemplatePicker({ picker, value, onChange, disabled = fal
         </Typography>
         {cvCount !== undefined && (
           <Typography variant="caption" noWrap sx={{ display: "block", textAlign: "center", color: "text.secondary" }}>
-            {cvCountLabel(cvCount)}
+            {t("cvCount", { count: cvCount })}
           </Typography>
         )}
       </Box>

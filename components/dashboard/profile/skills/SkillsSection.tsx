@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import ButtonBase from "@mui/material/ButtonBase";
@@ -15,6 +16,7 @@ import InlineEditable from "@/components/ui/InlineEditable";
 import Suggestion from "@/components/ui/Suggestion";
 import Toolbar from "@/components/ui/Toolbar";
 import { skillsSchema, type SkillItem } from "@/config/schemas/skills.schema";
+import { useLocalizedSchemas } from "../localizeSchema";
 import * as versionApi from "@/lib/api/version";
 import { validateField } from "@/lib/validation/fieldDefinitionToZod";
 import { useVersionStore } from "@/store/versionStore";
@@ -60,14 +62,13 @@ const ALL = "all";
 const TOOLBAR_FROM = 10;
 const ADD_PLACEHOLDER = "TypeScript, React, Leadership, Docker";
 
-const fieldOf = (key: keyof SkillItem) => skillsSchema.fields.find((field) => field.key === key) as FieldDefinition;
-const NAME_FIELD = fieldOf("skill_name");
-const COMPARED_FIELDS = (["skill_name", "category", "proficiency"] as const).map(fieldOf);
-const optionValues = (key: keyof SkillItem) => (fieldOf(key).options ?? []).map((option) => option.value);
+const SKILLS_SCHEMAS = [skillsSchema];
+const fieldIn = (schema: { fields: FieldDefinition[] }, key: keyof SkillItem) => schema.fields.find((field) => field.key === key) as FieldDefinition;
+const optionValues = (key: keyof SkillItem) => (fieldIn(skillsSchema, key).options ?? []).map((option) => option.value);
 
 const categoryOf = (data: SkillItem) => data.category?.trim() ?? "";
 const unique = (values: string[]) => Array.from(new Set(values.filter(Boolean)));
-const errorText = (err: unknown) => (err instanceof Error && err.message ? err.message : "Could not save. Please try again.");
+const errorText = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
 
 /** Names typed or pasted as one text: split on commas and lines, blanks and repeats (any case) left out. */
 function parseSkillNames(text: string): string[] {
@@ -85,8 +86,8 @@ function parseSkillNames(text: string): string[] {
 const skillText = (data: SkillItem) => [data.skill_name, data.proficiency, data.category].filter(Boolean).join(" · ");
 
 /** The fields a suggestion changes, by their names. */
-const changedFields = (before: SkillItem, after: SkillItem) =>
-  COMPARED_FIELDS.filter((field) => (before[field.key as keyof SkillItem] ?? "") !== (after[field.key as keyof SkillItem] ?? "")).map(
+const changedFields = (before: SkillItem, after: SkillItem, comparedFields: FieldDefinition[]) =>
+  comparedFields.filter((field) => (before[field.key as keyof SkillItem] ?? "") !== (after[field.key as keyof SkillItem] ?? "")).map(
     (field) => field.label
   );
 
@@ -127,6 +128,12 @@ const addSx = (theme: Theme) => ({
  * filters.
  */
 export function SkillsSection({ activeItems, draftItems, error: loadError, onRevalidate }: SkillsSectionProps) {
+  const t = useTranslations("app.profile.skills");
+  const tSection = useTranslations("app.profile.section");
+  const tCommon = useTranslations("common");
+  const [localized] = useLocalizedSchemas(SKILLS_SCHEMAS);
+  const NAME_FIELD = fieldIn(localized, "skill_name");
+  const COMPARED_FIELDS = (["skill_name", "category", "proficiency"] as const).map((key) => fieldIn(localized, key));
   const createItem = useVersionStore((state) => state.createItem);
   const updateActiveItem = useVersionStore((state) => state.updateActiveItem);
   const deleteItem = useVersionStore((state) => state.deleteItem);
@@ -178,11 +185,11 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
   const presentProficiencies = unique(allItems.map((item) => item.data.proficiency?.trim() ?? ""));
   // The categories in use first, then the rest of the schema's.
   const categoryOptions: OptionMenuOption[] = [
-    { value: "", label: "No category" },
+    { value: "", label: t("noCategory") },
     ...unique([...presentCategories, ...optionValues("category")]).map((value) => ({ value, label: value })),
   ];
   const proficiencyOptions: OptionMenuOption[] = [
-    { value: "", label: "None" },
+    { value: "", label: t("none") },
     ...unique([...optionValues("proficiency"), ...presentProficiencies]).map((value) => ({ value, label: value })),
   ];
 
@@ -244,7 +251,7 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
     try {
       await action();
     } catch (err) {
-      fail(errorText(err));
+      fail(errorText(err, t("saveFailed")));
     }
     await refresh();
     // The props have this data now, unless a later save queued more.
@@ -261,7 +268,7 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
     try {
       await action();
     } catch (err) {
-      fail(errorText(err));
+      fail(errorText(err, t("saveFailed")));
     } finally {
       // Part of a bulk action may have gone through even when it failed.
       await refresh();
@@ -293,7 +300,7 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
 
   const saveSkill = async (entry: SkillEntry & { active: Skill }, change: Partial<SkillItem>) => {
     if (change.skill_name !== undefined) {
-      const check = validateField(NAME_FIELD, change.skill_name);
+      const check = validateField(NAME_FIELD, change.skill_name, tCommon);
       if (!check.success) return fail(check.error);
     }
     await updateAll([entry], change);
@@ -306,14 +313,14 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
     const fresh = names.filter((name) => !taken.has(name.toLowerCase()));
     const duplicates = names.filter((name) => taken.has(name.toLowerCase()));
     for (const name of fresh) {
-      const check = validateField(NAME_FIELD, name);
-      if (!check.success) return fail(`${name}: ${check.error}`);
+      const check = validateField(NAME_FIELD, name, tCommon);
+      if (!check.success) return fail(t("nameError", { name, error: check.error }));
     }
     void apply(() =>
       Promise.all(fresh.map((name) => createItem<SkillItem>(SECTION, { skill_name: name, category: category || undefined }, "USER")))
     ).then(() => {
       if (duplicates.length > 0) {
-        setNotice(`${duplicates.length} duplicate${duplicates.length === 1 ? "" : "s"} skipped: ${duplicates.join(", ")}`);
+        setNotice(t("duplicates", { count: duplicates.length, names: duplicates.join(", ") }));
       }
     });
   };
@@ -335,20 +342,20 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
         kind === "accept"
           ? await versionApi.bulkPromoteDrafts(ids).then((result) => ({ done: result.results.length, failed: result.errors.length }))
           : await versionApi.bulkDeleteDrafts(ids).then((result) => ({ done: result.successCount, failed: result.errors.length }));
-      if (failed > 0) fail(`Partially completed: ${done} succeeded, ${failed} failed`);
+      if (failed > 0) fail(tSection("partial", { done, failed }));
     });
   };
 
   const activeIds = new Set(activeItems.map((item) => item.version.canonical_id));
   const newCount = draftItems.filter((draft) => !activeIds.has(draft.version.canonical_id)).length;
   const changedCount = draftItems.length - newCount;
-  const pendingText = [newCount > 0 && `${newCount} new`, changedCount > 0 && `${changedCount} ${changedCount === 1 ? "change" : "changes"}`]
+  const pendingText = [newCount > 0 && tSection("newCount", { count: newCount }), changedCount > 0 && tSection("changeCount", { count: changedCount })]
     .filter(Boolean)
     .join(", ");
 
   const selectedCount = selectedEntries.length;
-  const deleteQuestion = `Delete ${selectedCount} ${selectedCount === 1 ? "skill" : "skills"}?`;
-  const undoQuestion = `Undo all ${draftItems.length} suggestions?`;
+  const deleteQuestion = t("deleteSelected", { count: selectedCount });
+  const undoQuestion = tSection("undoQuestion", { count: draftItems.length });
 
   // Nothing to show or add to when the skills did not load: the section shows the error with Retry.
   if (loadError && entries.length === 0) return null;
@@ -357,12 +364,12 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
       {(filtered || entries.length >= TOOLBAR_FROM) && (
         <Toolbar
-          search={{ value: search, onChange: setSearch, placeholder: "Search skills", label: "Search skills" }}
+          search={{ value: search, onChange: setSearch, placeholder: t("search"), label: t("search") }}
           filters={
             proficiencyFilters.length > 0
               ? {
-                  label: "Proficiency",
-                  options: [{ value: ALL, label: "All levels" }, ...proficiencyFilters.map((value) => ({ value, label: value }))],
+                  label: t("proficiencyFilter"),
+                  options: [{ value: ALL, label: t("allLevels") }, ...proficiencyFilters.map((value) => ({ value, label: value }))],
                   value: proficiencyFilter,
                   onChange: setProficiencyFilter,
                 }
@@ -371,21 +378,21 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
         >
           {categoryFilters.length > 0 && (
             <OptionMenu
-              label={`Category: ${categoryFilter === ALL ? "All categories" : categoryFilter}`}
-              options={[{ value: ALL, label: "All categories" }, ...categoryFilters.map((value) => ({ value, label: value }))]}
+              label={t("categoryFilter", { value: categoryFilter === ALL ? t("allCategories") : categoryFilter })}
+              options={[{ value: ALL, label: t("allCategories") }, ...categoryFilters.map((value) => ({ value, label: value }))]}
               value={categoryFilter}
               onSelect={setCategoryFilter}
             >
-              {categoryFilter === ALL ? "All categories" : categoryFilter}
+              {categoryFilter === ALL ? t("allCategories") : categoryFilter}
             </OptionMenu>
           )}
         </Toolbar>
       )}
 
       {selectedCount > 0 && (
-        <Box role="toolbar" aria-label="Selected skills" sx={barSx("neutral")}>
+        <Box role="toolbar" aria-label={t("selectedBar")} sx={barSx("neutral")}>
           <Typography variant="body2" component="span" sx={{ flex: 1, whiteSpace: "nowrap" }}>
-            {selectedCount} selected
+            {t("selectedCount", { count: selectedCount })}
           </Typography>
           {selectedCount < shownEditable.length && (
             <Button
@@ -393,7 +400,7 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
               color="inherit"
               onClick={() => setSelected(new Set([...selected, ...shownEditable.map((entry) => entry.canonicalId)]))}
             >
-              Select all
+              {t("selectAll")}
             </Button>
           )}
           <OptionMenu
@@ -404,7 +411,7 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
             }}
             disabled={busy}
           >
-            Set category
+            {t("setCategory")}
           </OptionMenu>
           <OptionMenu
             options={proficiencyOptions}
@@ -414,15 +421,15 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
             }}
             disabled={busy}
           >
-            Set proficiency
+            {t("setProficiency")}
           </OptionMenu>
           <Button ref={deleteButtonRef} size="small" color="error" disabled={busy} onClick={() => setConfirming("delete")}>
-            Delete
+            {t("delete")}
           </Button>
-          <Tooltip title="Clear selection">
+          <Tooltip title={t("clearSelection")}>
             <IconButton
               size="small"
-              aria-label="Clear selection"
+              aria-label={t("clearSelection")}
               onClick={() => {
                 setSelected(new Set());
                 setConfirming(null);
@@ -443,28 +450,28 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
           actions={
             <>
               <Button size="small" variant="outlined" color="error" onClick={deleteSelected}>
-                Delete
+                {t("delete")}
               </Button>
               <Button size="small" color="inherit" onClick={() => setConfirming(null)}>
-                Keep
+                {tSection("keep")}
               </Button>
             </>
           }
         >
-          <Typography variant="body2">{deleteQuestion} You can&apos;t undo this.</Typography>
+          <Typography variant="body2">{t("deleteConfirmBody", { question: deleteQuestion })}</Typography>
         </InlineConfirm>
       )}
 
       {draftItems.length > 1 && (
         <Box sx={barSx("curri")}>
           <Box component="span" sx={{ flex: 1 }}>
-            Suggested by Curri: {pendingText}
+            {tSection("suggestedBy", { text: pendingText })}
           </Box>
           <Button size="small" variant="outlined" color="inherit" disabled={busy} onClick={() => settleAll("accept")}>
-            Accept all
+            {tSection("acceptAll")}
           </Button>
           <Button ref={undoAllRef} size="small" variant="text" color="inherit" disabled={busy} onClick={() => setConfirming("undo")}>
-            Undo all
+            {tSection("undoAll")}
           </Button>
         </Box>
       )}
@@ -477,10 +484,10 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
           actions={
             <>
               <Button size="small" variant="outlined" color="error" disabled={busy} onClick={() => settleAll("undo")}>
-                Undo all
+                {tSection("undoAll")}
               </Button>
               <Button size="small" color="inherit" onClick={() => setConfirming(null)}>
-                Keep
+                {tSection("keep")}
               </Button>
             </>
           }
@@ -508,7 +515,7 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
           })}
         >
           {groups.map((group) => {
-            const name = group.category || "No category";
+            const name = group.category || t("noCategory");
             return (
               <Box key={`category:${group.category}:${resetKey}`} sx={{ display: "contents" }}>
                 <Box sx={(theme) => ({ minWidth: 0, pt: 0.75, color: "text.secondary", [theme.containerQueries.down(600)]: { pt: 1 } })}>
@@ -521,8 +528,8 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
                         { category: next.trim() || undefined }
                       )
                     }
-                    label="Category"
-                    placeholder="No category"
+                    label={t("category")}
+                    placeholder={t("noCategory")}
                     variant="body2"
                     disabled={!group.rows.some(editable)}
                   />
@@ -531,7 +538,7 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
                   {group.rows.length > 0 && (
                     <Box
                       component="ul"
-                      aria-label={`${name} skills`}
+                      aria-label={t("groupLabel", { name })}
                       sx={{
                         listStyle: "none",
                         m: 0,
@@ -563,26 +570,26 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
                   )}
                   {adding === `group:${group.category}` ? (
                     <InlineAdd
-                      label={`New skills in ${name}`}
+                      label={t("newSkillsIn", { name })}
                       placeholder={ADD_PLACEHOLDER}
                       multiline
                       onAdd={(text) => add(text, group.category)}
                       onCancel={() => setAdding(null)}
                     />
                   ) : (
-                    <ButtonBase sx={addSx} aria-label={`Add skills to ${name}`} onClick={() => setAdding(`group:${group.category}`)}>
-                      + skill
+                    <ButtonBase sx={addSx} aria-label={t("addSkillsTo", { name })} onClick={() => setAdding(`group:${group.category}`)}>
+                      {t("addSkill")}
                     </ButtonBase>
                   )}
                   {group.suggestions.map(({ entry, draft }) => {
-                    const who = draft.version.created_by === "AGENT" ? "Suggested by Curri" : "Your draft";
-                    const fields = entry.active ? changedFields(entry.active.data, draft.data) : [];
+                    const who = draft.version.created_by === "AGENT" ? tSection("byCurri") : tSection("yourDraft");
+                    const fields = entry.active ? changedFields(entry.active.data, draft.data, COMPARED_FIELDS) : [];
                     return (
                       // Focus lands here when the section's suggestions chip shows its first one.
                       <Box
                         key={draft.version.id}
                         role="group"
-                        aria-label={`Suggestion for ${draft.data.skill_name || "a skill"}`}
+                        aria-label={draft.data.skill_name ? t("suggestionFor", { name: draft.data.skill_name }) : t("suggestionForSkill")}
                         tabIndex={-1}
                         data-suggested=""
                         sx={(theme) => ({
@@ -593,7 +600,7 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
                         <Suggestion
                           before={entry.active ? skillText(entry.active.data) : ""}
                           after={skillText(draft.data)}
-                          reason={fields.length > 0 ? `${who} · ${fields.join(", ")}` : who}
+                          reason={fields.length > 0 ? tSection("reason", { who, groups: fields.join(", ") }) : who}
                           onAccept={() => void run(() => acceptDraft(draft.version.id))}
                           onUndo={() => void run(() => rejectDraft(draft.version.id))}
                         />
@@ -606,13 +613,13 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
           })}
         </Box>
       ) : (
-        <Box sx={{ typography: "body2", color: "text.secondary", px: 1.75 }}>{filtered ? "No skills match these filters." : "None yet."}</Box>
+        <Box sx={{ typography: "body2", color: "text.secondary", px: 1.75 }}>{filtered ? t("noMatch") : tSection("none")}</Box>
       )}
 
       {adding === "end" ? (
         <Box sx={{ px: 1.75 }}>
           <InlineAdd
-            label="New skills"
+            label={t("newSkills")}
             placeholder={ADD_PLACEHOLDER}
             multiline
             onAdd={(text) => add(text, "")}
@@ -628,7 +635,7 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
           onClick={() => setAdding("end")}
           sx={{ alignSelf: "flex-start", color: "text.secondary" }}
         >
-          Add skills
+          {t("addSkills")}
         </Button>
       )}
     </Box>

@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useState, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Suggestion from "@/components/ui/Suggestion";
@@ -53,7 +54,8 @@ export function Lines({ lines, breakAfter = false }: { lines: EntryLine[]; break
   );
 }
 
-const whoMade = (draft: ProfileItem<ProfileData>) => (draft.version.created_by === "AGENT" ? "Suggested by Curri" : "Your draft");
+const whoMade = (draft: ProfileItem<ProfileData>, t: ReturnType<typeof useTranslations<"app.profile.suggestions">>) =>
+  draft.version.created_by === "AGENT" ? t("byCurri") : t("yourDraft");
 
 /**
  * The changes of one pending version of an existing entry, each part (a
@@ -64,9 +66,11 @@ const whoMade = (draft: ProfileItem<ProfileData>) => (draft.version.created_by =
  * version, which the server does not keep).
  */
 export function usePendingChanges({ schema, active, drafts, busy = false, onAccept, onUndo, onRevise }: PendingChangesProps): PendingChanges {
+  const t = useTranslations("app.profile.suggestions");
+  const groupNames = { evidence: t("groups.evidence"), facts: t("groups.facts") };
   const [marked, setMarked] = useState<{ draftId: string; units: string[] }>({ draftId: "", units: [] });
   const draft = active && drafts.length === 1 ? drafts[0] : null;
-  const changes = active && draft ? changedUnits(schema, active.data, draft.data) : [];
+  const changes = active && draft ? changedUnits(schema, active.data, draft.data, groupNames) : [];
   // A version that changes nothing shown (only a hidden field) still gets its Accept and Undo from EntrySuggestions.
   const inline = changes.length > 0;
   const accepted = marked.draftId === draft?.version.id ? marked.units : [];
@@ -97,9 +101,9 @@ export function usePendingChanges({ schema, active, drafts, busy = false, onAcce
         component={inline ? "span" : "div"}
         sx={{ display: inline ? "inline-flex" : "flex", alignItems: "center", gap: 0.75, flexWrap: "wrap", color: "text.secondary", typography: "caption" }}
       >
-        <span>{groups.join(", ")} · Accepted, saved once the other changes are settled</span>
-        <Button size="small" variant="text" color="inherit" onClick={() => undo(unit)} aria-label={`Undo ${groups.join(", ")}`}>
-          Undo
+        <span>{t("acceptedNote", { groups: groups.join(", ") })}</span>
+        <Button size="small" variant="text" color="inherit" onClick={() => undo(unit)} aria-label={t("undoGroups", { groups: groups.join(", ") })}>
+          {t("undo")}
         </Button>
       </Box>
     ) : (
@@ -107,7 +111,7 @@ export function usePendingChanges({ schema, active, drafts, busy = false, onAcce
         key={unit}
         before={inline && before.length === 0 ? null : <Lines lines={before} breakAfter={!inline && after.length > 0} />}
         after={inline && after.length === 0 ? null : <Lines lines={after} />}
-        reason={`${whoMade(draft)} · ${groups.join(", ")}`}
+        reason={t("reason", { who: whoMade(draft, t), groups: groups.join(", ") })}
         variant={variant}
         onAccept={() => accept(unit)}
         onUndo={() => undo(unit)}
@@ -127,6 +131,7 @@ export function usePendingChanges({ schema, active, drafts, busy = false, onAcce
  * entry, each version shows whole, and accepting one drops the others.
  */
 export default function EntrySuggestions({ schema, active, drafts, onAccept, onUndo, pending, placed }: EntrySuggestionsProps) {
+  const t = useTranslations("app.profile.suggestions");
   if (pending.inline) {
     const rest = pending.units.filter((unit) => !placed.has(unit));
     return rest.length > 0 ? <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>{rest.map((unit) => pending.at(unit))}</Box> : null;
@@ -134,14 +139,14 @@ export default function EntrySuggestions({ schema, active, drafts, onAccept, onU
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
       {drafts.map((draft) => {
-        const { before, after, groups } = changedLines(schema, active?.data, draft.data);
-        const who = whoMade(draft);
+        const { before, after, groups } = changedLines(schema, active?.data, draft.data, { evidence: t("groups.evidence"), facts: t("groups.facts") });
+        const who = whoMade(draft, t);
         return (
           <Suggestion
             key={draft.version.id}
             before={<Lines lines={before} breakAfter={after.length > 0} />}
             after={<Lines lines={after} />}
-            reason={groups.length > 0 ? `${who} · ${groups.join(", ")}` : who}
+            reason={groups.length > 0 ? t("reason", { who, groups: groups.join(", ") }) : who}
             onAccept={() => onAccept(draft)}
             onUndo={() => onUndo(draft)}
           />

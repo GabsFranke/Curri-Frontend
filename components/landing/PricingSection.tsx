@@ -1,18 +1,36 @@
 import Box from "@mui/material/Box";
+import { useFormatter, useTranslations } from "next-intl";
 import { CostEstimate, DisplayTitle, Eyebrow, Lede, PublicSection } from "@/components/public";
 import { MONTHLY_PLAN, SIGNUP_CREDIT, TOP_UP_AMOUNTS } from "@/lib/pricing";
 
-/** "$10 or $100": the top-up amounts in words. */
-const topUpAmounts = TOP_UP_AMOUNTS.map((amount) => `$${amount}`).join(" or ");
-
-const PLANS = [
-  { name: "Free", text: `$${SIGNUP_CREDIT} credit when you sign up`, price: "$0" },
-  { name: "Monthly", text: `$${MONTHLY_PLAN.credits} in credits each month, cancel any time`, price: `$${MONTHLY_PLAN.price}/mo` },
-  { name: "One-time", text: `Top up ${topUpAmounts}; these credits never expire`, price: `From $${TOP_UP_AMOUNTS[0]}` },
-];
-
 /** Pricing: the plans, and an estimate of a first month beside them. Every number comes from `lib/pricing`. */
 export default function PricingSection() {
+  const t = useTranslations("marketing");
+  const format = useFormatter();
+  // "$10 or $100": the top-up amounts in words.
+  const topUpAmounts = format.list(
+    TOP_UP_AMOUNTS.map((amount) =>
+      format.number(amount, { style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 0 })
+    ),
+    { type: "disjunction" }
+  );
+  const plans = [
+    {
+      name: t("landing.pricing.plans.free.name"),
+      text: t("landing.pricing.plans.free.text", { credit: SIGNUP_CREDIT }),
+      price: t("landing.pricing.plans.free.price", { price: 0 }),
+    },
+    {
+      name: t("landing.pricing.plans.monthly.name"),
+      text: t("landing.pricing.plans.monthly.text", { credits: MONTHLY_PLAN.credits }),
+      price: t("landing.pricing.plans.monthly.price", { price: MONTHLY_PLAN.price }),
+    },
+    {
+      name: t("landing.pricing.plans.oneTime.name"),
+      text: t("landing.pricing.plans.oneTime.text", { amounts: topUpAmounts }),
+      price: t("landing.pricing.plans.oneTime.price", { price: TOP_UP_AMOUNTS[0] }),
+    },
+  ];
   return (
     <PublicSection id="pricing" labelledBy="pricing-title">
       <Box
@@ -25,14 +43,11 @@ export default function PricingSection() {
         })}
       >
         <Box sx={{ display: "flex", flexDirection: "column", gap: "22px", minWidth: 0 }}>
-          <Eyebrow>Pricing</Eyebrow>
+          <Eyebrow>{t("landing.pricing.eyebrow")}</Eyebrow>
           <DisplayTitle level={2} id="pricing-title">
-            Pay for the CVs you make.
+            {t("landing.pricing.title")}
           </DisplayTitle>
-          <Lede>
-            Every account gets every feature. You buy credits, and each CV uses some of them. The model you pick sets the
-            price.
-          </Lede>
+          <Lede>{t("landing.pricing.lede")}</Lede>
           <Box
             component="ul"
             sx={(theme) => ({
@@ -56,7 +71,7 @@ export default function PricingSection() {
               "& .price": { fontFamily: theme.tokens.font.mono },
             })}
           >
-            {PLANS.map((plan) => (
+            {plans.map((plan) => (
               <li key={plan.name}>
                 <b>{plan.name}</b>
                 <span className="text">{plan.text}</span>

@@ -1,4 +1,5 @@
 import React, { useState, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 import {
   Box,
   Typography,
@@ -27,27 +28,28 @@ const ProfileImportStep: React.FC<ProfileImportStepProps> = ({
   hasCredits,
   isCheckingProfile = false,
 }) => {
+  const t = useTranslations('app.tutorial.profileImport');
   const [isDragging, setIsDragging] = useState(false);
   const [showLinkedInInstructions, setShowLinkedInInstructions] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const validateFile = (file: File): boolean => {
+  const validateFile = useCallback((file: File): boolean => {
     const validTypes = ['application/pdf'];
     const maxSize = 2 * 1024 * 1024; // 2MB
 
     if (!validTypes.includes(file.type)) {
-      setError('Please upload a PDF file');
+      setError(t('errors.pdfOnly'));
       return false;
     }
 
     if (file.size > maxSize) {
-      setError('File size must be less than 2MB');
+      setError(t('errors.tooLarge'));
       return false;
     }
 
     setError(null);
     return true;
-  };
+  }, [t]);
 
   const handleFileSelect = useCallback(
     (file: File) => {
@@ -55,7 +57,7 @@ const ProfileImportStep: React.FC<ProfileImportStepProps> = ({
         onUploadStart(file);
       }
     },
-    [onUploadStart]
+    [onUploadStart, validateFile]
   );
 
   const handleDrop = useCallback(
@@ -95,13 +97,13 @@ const ProfileImportStep: React.FC<ProfileImportStepProps> = ({
   return (
     <>
       <Typography variant="subtitle1" component="h3" sx={{ fontWeight: 600 }}>
-        {hasProfile ? "Enhance Your Profile" : "Import Your Profile"}
+        {hasProfile ? t("enhanceTitle") : t("importTitle")}
       </Typography>
 
       <Typography variant="body2" sx={{ color: "text.secondary" }}>
         {hasProfile 
-          ? "Import another CV to add more experience, or continue to explore the platform."
-          : "Upload your existing CV or resume to get started quickly, or skip to build your profile manually."
+          ? t("enhanceBody")
+          : t("importBody")
         }
       </Typography>
 
@@ -147,26 +149,26 @@ const ProfileImportStep: React.FC<ProfileImportStepProps> = ({
 
         {isUploading ? (
           <>
-            <Typography variant="body2">Uploading...</Typography>
+            <Typography variant="body2">{t("uploading")}</Typography>
             <LinearProgress sx={{ width: '100%', maxWidth: 300, mt: 1 }} />
           </>
         ) : isCheckingProfile ? (
           <>
-            <Typography variant="body2">Checking profile...</Typography>
+            <Typography variant="body2">{t("checking")}</Typography>
             <LinearProgress sx={{ width: '100%', maxWidth: 300, mt: 1 }} />
           </>
         ) : !hasCredits ? (
           <>
-            <Typography variant="body2">Credits required to import</Typography>
+            <Typography variant="body2">{t("creditsRequired")}</Typography>
             <Typography variant="caption" sx={{ color: "text.secondary" }}>
-              Go back to get credits or skip to continue
+              {t("creditsHint")}
             </Typography>
           </>
         ) : (
           <>
-            <Typography variant="body2">Drag and drop your file here</Typography>
+            <Typography variant="body2">{t("dropHere")}</Typography>
             <Typography variant="caption" sx={{ color: "text.secondary" }}>
-              or click to browse
+              {t("orBrowse")}
             </Typography>
             <Typography
               variant="caption"
@@ -174,7 +176,7 @@ const ProfileImportStep: React.FC<ProfileImportStepProps> = ({
                 color: "text.secondary",
                 mt: 1
               }}>
-              Supported format: PDF (max 2MB)
+              {t("format")}
             </Typography>
           </>
         )}
@@ -195,7 +197,7 @@ const ProfileImportStep: React.FC<ProfileImportStepProps> = ({
           size="small"
           sx={{ width: '100%', justifyContent: 'space-between' }}
         >
-          How to download from LinkedIn
+          {t("linkedinHow")}
         </Button>
 
         <Collapse in={showLinkedInInstructions}>
@@ -214,10 +216,10 @@ const ProfileImportStep: React.FC<ProfileImportStepProps> = ({
               component="ol"
               sx={{ pl: 2.5, m: 0, '& li:not(:last-child)': { mb: 1 } }}
             >
-              <li>Go to your LinkedIn profile</li>
-              <li>Click the &quot;More&quot; button below your profile picture</li>
-              <li>Select &quot;Save to PDF&quot;</li>
-              <li>Download the PDF and upload it here</li>
+              <li>{t("linkedinSteps.profile")}</li>
+              <li>{t("linkedinSteps.more")}</li>
+              <li>{t("linkedinSteps.save")}</li>
+              <li>{t("linkedinSteps.upload")}</li>
             </Typography>
           </Box>
         </Collapse>

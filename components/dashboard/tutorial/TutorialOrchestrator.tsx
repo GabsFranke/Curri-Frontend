@@ -8,6 +8,7 @@
  */
 
 import React, { useEffect, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 
 import { useTutorialStore } from '@/store/tutorial/tutorialStore';
 import { useChatSessionStore } from '@/store/chatSessionStore';
@@ -37,6 +38,8 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
   ready,
   onComplete,
 }) => {
+  const t = useTranslations('app.tutorial.orchestrator');
+  const tCommon = useTranslations('common');
   const [isUploading, setIsUploading] = React.useState(false);
   const [showNoCreditDialog, setShowNoCreditDialog] = React.useState(false);
 
@@ -174,7 +177,9 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
         createSessionWithInitialAction,
         modelGroup,
         activeModel,
-        hasExistingProfile // Pass the cached value
+        hasExistingProfile, // Pass the cached value
+        undefined,
+        tCommon
       );
       
       if (result.error) {
@@ -190,11 +195,11 @@ const TutorialOrchestrator: React.FC<TutorialOrchestratorProps> = ({
       setIsUploading(false);
       openErrorDialog({
         type: 'upload_failed',
-        message: 'An unexpected error occurred. Please try again.',
+        message: t('unexpectedError'),
         retryable: true,
       });
     }
-  }, [openErrorDialog, createSessionWithInitialAction, modelGroup, activeModel, setChatDrawerOpen, hasExistingProfile, profileCheckLoading]);
+  }, [openErrorDialog, createSessionWithInitialAction, modelGroup, activeModel, setChatDrawerOpen, hasExistingProfile, profileCheckLoading, t, tCommon]);
 
   const handleUploadError = useCallback((error: Error) => {
     setIsUploading(false);

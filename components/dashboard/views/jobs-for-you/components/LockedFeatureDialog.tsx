@@ -1,15 +1,16 @@
 "use client";
 
 import { useRef } from "react";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Button, Typography } from "@mui/material";
 import { openJobsText } from "@/components/jobs/BoardStatsLine";
 import JobsDialog from "@/components/jobs/JobsDialog";
 import { getPathname } from "@/i18n/navigation";
 import { logInHref, signUpHref } from "@/lib/jobs/boardUrlState";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import type { BoardStats } from "@/types/jobs.types";
 import type { LockedFeature } from "../context/JobsAccessContext";
-import { LOCKED_FEATURES } from "./lockedFeatures";
+import { lockedFeatureCopy } from "./lockedFeatures";
 
 export interface LockedFeatureDialogProps {
   /** The feature whose locked control was pressed; null while closed. */
@@ -25,7 +26,7 @@ export interface LockedFeatureDialogProps {
 
 /**
  * The public board's prompt for a feature that needs an account: it names
- * the feature (`LOCKED_FEATURES`), says how big the board is when the stats
+ * the feature (`lockedFeatureCopy`), says how big the board is when the stats
  * are known ("21,509 open jobs from 1,966 companies, free to search."), and
  * offers "Sign up free" and "Log in", both coming back to `returnTo`, or
  * "Not now". A visitor who is signed in gets "Open in Jobs For You"
@@ -40,12 +41,14 @@ export default function LockedFeatureDialog({
   stats = null,
   onClose,
 }: LockedFeatureDialogProps) {
+  const t = useTranslations("jobsForYou");
+  const text = useJobsText();
   const locale = useLocale();
   // The words stay while the dialog fades out.
   const shownRef = useRef<{ feature: LockedFeature; returnTo: string } | null>(null);
   if (feature) shownRef.current = { feature, returnTo };
   const shown = shownRef.current;
-  const copy = shown ? LOCKED_FEATURES[shown.feature] : null;
+  const copy = shown ? lockedFeatureCopy(shown.feature, t) : null;
   // The prefixed address, for the link and for Auth0 to come back to.
   const target = getPathname({ href: shown?.returnTo ?? returnTo, locale });
 
@@ -60,14 +63,14 @@ export default function LockedFeatureDialog({
       actions={
         signedIn ? (
           <Button variant="contained" href={target}>
-            Open in Jobs For You
+            {t("lockedFeatureDialog.openInJobsForYou")}
           </Button>
         ) : (
           <>
-            <Button onClick={onClose}>Not now</Button>
-            <Button href={logInHref(target)}>Log in</Button>
+            <Button onClick={onClose}>{t("lockedFeatureDialog.notNow")}</Button>
+            <Button href={logInHref(target)}>{t("lockedFeatureDialog.logIn")}</Button>
             <Button variant="contained" href={signUpHref(target)}>
-              Sign up free
+              {t("lockedFeatureDialog.signUpFree")}
             </Button>
           </>
         )
@@ -75,7 +78,7 @@ export default function LockedFeatureDialog({
     >
       {stats && (
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          {`${openJobsText(stats)}, free to search.`}
+          {t("lockedFeatureDialog.freeToSearch", { stats: openJobsText(stats, text) })}
         </Typography>
       )}
     </JobsDialog>

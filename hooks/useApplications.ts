@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import { useCallback, useMemo, useRef, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { format } from "date-fns";
@@ -18,7 +19,7 @@ import {
   type UpdateApplicationRequest,
 } from "@/lib/api/applications";
 import { nextApplicationStage } from "@/lib/applications/applicationStage";
-import { APPLICATION_STATUS_LABELS } from "@/components/dashboard/applications/applicationStatus";
+import { statusLabel } from "@/components/dashboard/applications/applicationStatus";
 import type { ApplicationStatus } from "@/components/dashboard/cv-management/types";
 import { isCvListKey } from "@/hooks/useCvList";
 import { SAVED_JOBS_KEY } from "@/hooks/useSavedJobs";
@@ -101,6 +102,10 @@ interface CardMoves {
 export function useApplications() {
   const { cache, mutate: mutateCache } = useSWRConfig();
   const { showSnackbar } = useSnackbar();
+  const t = useTranslations("app.applications");
+  // Read when a move fails, not a dependency: the callbacks below keep their identity.
+  const tRef = useRef(t);
+  tRef.current = t;
   /** The moves of each card that has one on its way. */
   const cardMoves = useRef(new Map<string, CardMoves>());
   const moveCount = useRef(0);
@@ -191,8 +196,12 @@ export function useApplications() {
           // No row of the card is known: the list as the server has it.
           void mutate();
         }
-        const company = onScreen?.company_name ?? back?.company_name ?? "the application";
-        showSnackbar(`Could not move ${company} to ${APPLICATION_STATUS_LABELS[status]}. Please try again.`, "error");
+        const company = onScreen?.company_name ?? back?.company_name;
+        const target = statusLabel(status, tRef.current);
+        showSnackbar(
+          company ? tRef.current("hook.moveFailed", { company, status: target }) : tRef.current("hook.moveFailedUnnamed", { status: target }),
+          "error"
+        );
         return false;
       } finally {
         // The latest move settled last (the saves are in order): nothing of this card is on its way.
@@ -257,7 +266,7 @@ export function useApplications() {
       const today = format(new Date(), "yyyy-MM-dd");
       const card: PendingApplication = {
         posting_id: job.posting_id,
-        company_name: job.company || "Unknown company",
+        company_name: job.company || tRef.current("saved.unknownCompany"),
         job_title: job.title || null,
         application_date: today,
         status,
@@ -275,10 +284,7 @@ export function useApplications() {
           cv_id: job.tailored_cv_id ?? undefined,
         });
       } catch (_error) {
-        showSnackbar(
-          `Could not move ${card.company_name} to ${APPLICATION_STATUS_LABELS[status]}. Please try again.`,
-          "error"
-        );
+        showSnackbar(tRef.current("hook.moveFailed", { company: card.company_name, status: statusLabel(status, tRef.current) }), "error");
         return false;
       } finally {
         setFromSaved((cards) => cards.filter((other) => other !== card));

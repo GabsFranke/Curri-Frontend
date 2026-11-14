@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import ButtonBase from "@mui/material/ButtonBase";
@@ -242,6 +243,7 @@ const chipSx = (theme: Theme) => ({
  * at any time, and once the run ends every line of the CV can be edited.
  */
 export default function LiveSample() {
+  const t = useTranslations("marketing");
   const theme = useTheme();
   const reduced = usePrefersReducedMotion();
   const phone = useMediaQuery(theme.breakpoints.down("md"));
@@ -368,13 +370,13 @@ export default function LiveSample() {
   return (
     <PublicSection id="sample" alt labelledBy="sample-title">
       <SectionHead
-        eyebrow="Sample session"
-        title="Watch Curri tailor a CV."
+        eyebrow={t("landing.sample.eyebrow")}
+        title={t("landing.sample.title")}
         titleId="sample-title"
-        text="Curri reads the job and the profile, then writes the CV in a real template. Pick a sample person. When it finishes, try another template in Design or click any line to edit it."
+        text={t("landing.sample.text")}
       />
       <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1.5, mb: 2 }}>
-        <Box role="group" aria-label="Sample person" sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
+        <Box role="group" aria-label={t("landing.sample.personLabel")} sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
           {SAMPLE_PEOPLE.map((sample, index) => (
             <ButtonBase key={sample.id} aria-pressed={index === personIndex} onClick={() => start(index)} sx={chipSx}>
               {sample.name}&nbsp;<span>· {sample.role}</span>
@@ -395,10 +397,10 @@ export default function LiveSample() {
               "&[aria-disabled='true']:hover": { bgcolor: "transparent" },
             }}
           >
-            {paused ? "Play" : "Pause"}
+            {paused ? t("landing.sample.play") : t("landing.sample.pause")}
           </Button>
           <Button variant="outlined" color="inherit" size="small" startIcon={<ReplayIcon />} onClick={() => start(personIndex)}>
-            Replay
+            {t("landing.sample.replay")}
           </Button>
         </Box>
       </Box>
@@ -406,9 +408,7 @@ export default function LiveSample() {
       <Box ref={appRef} data-testid="sample-app" data-playing={playing || undefined} data-paused={paused || undefined} sx={appSx}>
         <div className="top">
           <LogoMark size="sm" />
-          <span>
-            CVs / <b>{cvName}</b>
-          </span>
+          <span>{t.rich("landing.sample.cvPath", { name: cvName, b: (chunks) => <b>{chunks}</b> })}</span>
         </div>
         <div className="body">
           <div className="inspector">
@@ -430,11 +430,11 @@ export default function LiveSample() {
               <CanvasPlaceholder />
             )}
           </div>
-          <section className="chat" id={sheetId} aria-label="Chat" data-collapsed={collapsed || undefined}>
-            <div className="chat-top">Chat</div>
+          <section className="chat" id={sheetId} aria-label={t("landing.sample.chat")} data-collapsed={collapsed || undefined}>
+            <div className="chat-top">{t("landing.sample.chat")}</div>
             <ButtonBase className="handle" aria-expanded={sheetOpen} aria-controls={sheetId} onClick={() => setSheetOpen((open) => !open)}>
               <span className="bar" />
-              Chat
+              {t("landing.sample.chat")}
             </ButtonBase>
             {near ? <SampleChat state={state} playing={playing && !paused} cvName={cvName} collapsed={collapsed} /> : <ChatPlaceholder />}
           </section>
@@ -442,14 +442,14 @@ export default function LiveSample() {
       </Box>
 
       <Typography variant="body2" sx={{ color: "text.secondary", mt: 1.75 }}>
-        A recorded session with sample data, sped up: no AI runs here. The cost is our estimate for one CV with {MODEL_PRICES.claude.label}.{" "}
+        {t("landing.sample.note", { model: MODEL_PRICES.claude.label })}{" "}
         <Box component="span" sx={{ color: "text.primary", fontWeight: 500, visibility: playing ? "hidden" : "visible" }}>
-          Click any line of the CV to edit it.
+          {t("landing.sample.editHint")}
         </Box>
-        {failed && " The sample files could not be loaded."}
+        {failed && ` ${t("landing.sample.loadFailed")}`}
       </Typography>
       <Box component="p" sx={visuallyHidden}>
-        {sampleSummary(person, persona?.templates[0]?.name)}
+        {sampleSummary(person, persona?.templates[0]?.name, t)}
       </Box>
     </PublicSection>
   );

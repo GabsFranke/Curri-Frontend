@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -63,8 +64,8 @@ function GroupLabel({ id, children }: { id: string; children: React.ReactNode })
   );
 }
 
+/** The billing interval as the key the period messages select on. */
 const billingPeriod = (months: number) => (months === 3 ? "quarter" : months === 12 ? "year" : "month");
-const billingLabel = (months: number) => (months === 3 ? "Quarterly" : months === 12 ? "Yearly" : "Monthly");
 
 export interface AddCreditProps {
   /** A variant from the URL (`?priceId=`): its card is marked. */
@@ -78,6 +79,8 @@ export interface AddCreditProps {
  * when it succeeds, the balance, the plan and every SWR list refresh.
  */
 export function AddCredit({ preselectedPriceId, onPurchaseSuccess, onPurchaseError }: AddCreditProps) {
+  const t = useTranslations("app.billing.addCredit");
+  const locale = useLocale();
   const subscription = useBillingStore((state) => state.subscription);
   const { subscribeToPlan, purchaseCredits, isLoading: isActionLoading } = useBillingActions();
   const { config, tiers, isLoading, error } = useBillingConfig({ enabled: true });
@@ -112,9 +115,9 @@ export function AddCredit({ preselectedPriceId, onPurchaseSuccess, onPurchaseErr
 
     const handleCheckoutError = (data: unknown) => {
       logger.error("[AddCredit] Checkout error:", data);
-      let errorMessage = "Checkout failed. Please try again.";
+      let errorMessage = t("checkoutFailed");
       if (data && typeof data === "object" && "message" in data) {
-        errorMessage = `Checkout failed: ${(data as { message: string }).message}`;
+        errorMessage = t("checkoutFailedWith", { message: (data as { message: string }).message });
       }
       onPurchaseError?.(new Error(errorMessage));
     };
@@ -128,7 +131,7 @@ export function AddCredit({ preselectedPriceId, onPurchaseSuccess, onPurchaseErr
       unsubscribeClose();
       unsubscribeError();
     };
-  }, [onPurchaseSuccess, onPurchaseError]);
+  }, [onPurchaseSuccess, onPurchaseError, t]);
 
   const handlePurchase = async (variantId: string, tier?: string) => {
     // A subscriber's plan change asks first; the dialog sends it on Confirm.
@@ -144,7 +147,7 @@ export function AddCredit({ preselectedPriceId, onPurchaseSuccess, onPurchaseErr
       }
     } catch (purchaseError) {
       logger.error("[AddCredit] Purchase failed:", purchaseError);
-      onPurchaseError?.(purchaseError instanceof Error ? purchaseError : new Error("Purchase failed"));
+      onPurchaseError?.(purchaseError instanceof Error ? purchaseError : new Error(t("purchaseFailed")));
     }
   };
 
@@ -160,7 +163,7 @@ export function AddCredit({ preselectedPriceId, onPurchaseSuccess, onPurchaseErr
       return <Alert severity="error">{(error as Error)?.message || String(error)}</Alert>;
     }
     if (!tiers.length || !config) {
-      return <Alert severity="warning">No pricing options available</Alert>;
+      return <Alert severity="warning">{t("noOptions")}</Alert>;
     }
 
     const currentTier = subscription?.tier || "FREE";
@@ -175,9 +178,9 @@ export function AddCredit({ preselectedPriceId, onPurchaseSuccess, onPurchaseErr
           aria-labelledby="add-credit-plans"
           sx={{ display: "flex", flexDirection: "column", gap: 1 }}
         >
-          <GroupLabel id="add-credit-plans">Plans</GroupLabel>
+          <GroupLabel id="add-credit-plans">{t("plans")}</GroupLabel>
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            Get bonus credits with subscriptions. Cancel anytime.
+            {t("plansHint")}
           </Typography>
           <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 1.5 }}>
             {tiers.map((tier, tierIndex) => {
@@ -200,23 +203,30 @@ export function AddCredit({ preselectedPriceId, onPurchaseSuccess, onPurchaseErr
                 >
                   <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, flexWrap: "wrap" }}>
                     <Typography id={titleId} variant="body1" component="h4" sx={{ fontWeight: 600, mr: "auto" }}>
-                      {billingLabel(tier.billingIntervalMonths)}
+                      {t("intervalLabel", { period })}
                     </Typography>
                     {bonusPercent > 0 && <Box component="span" sx={softLabelSx("success")}>+{bonusPercent}%</Box>}
-                    {isCurrent && <Box component="span" sx={softLabelSx("primary")}>Current</Box>}
+                    {isCurrent && <Box component="span" sx={softLabelSx("primary")}>{t("current")}</Box>}
                   </Box>
                   <Typography variant="h5" component="p" sx={(theme) => ({ ...monoSx(theme), fontWeight: 500 })}>
-                    {formatCredit(priceCents)}
+                    {formatCredit(priceCents, locale)}
                     <Typography component="span" variant="body2" sx={{ color: "text.secondary" }}>
-                      /{period}
+                      {t("pricePer", { period })}
                     </Typography>
                   </Typography>
                   <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                    <Box component="span" sx={(theme) => ({ ...monoSx(theme), color: "text.primary" })}>
-                      {formatCredit(tier.totalCreditsCents)}
-                    </Box>{" "}
-                    in credits per {period}
-                    {bonusCents > 0 && <>, includes {formatCredit(bonusCents)} bonus</>}
+                    {bonusCents > 0
+                      ? t.rich("creditsPerBonus", {
+                          credits: formatCredit(tier.totalCreditsCents, locale),
+                          bonus: formatCredit(bonusCents, locale),
+                          period,
+                          amount: (chunks) => <Box component="span" sx={(theme) => ({ ...monoSx(theme), color: "text.primary" })}>{chunks}</Box>,
+                        })
+                      : t.rich("creditsPer", {
+                          credits: formatCredit(tier.totalCreditsCents, locale),
+                          period,
+                          amount: (chunks) => <Box component="span" sx={(theme) => ({ ...monoSx(theme), color: "text.primary" })}>{chunks}</Box>,
+                        })}
                   </Typography>
                   {isCurrent && !cancelling ? (
                     <Typography
@@ -226,7 +236,7 @@ export function AddCredit({ preselectedPriceId, onPurchaseSuccess, onPurchaseErr
                         mt: "auto",
                         fontWeight: 600
                       }}>
-                      Active plan
+                      {t("activePlan")}
                     </Typography>
                   ) : (
                     <Button
@@ -237,14 +247,14 @@ export function AddCredit({ preselectedPriceId, onPurchaseSuccess, onPurchaseErr
                       sx={{ mt: "auto", alignSelf: "flex-start" }}
                     >
                       {isCurrent
-                        ? `Resume ${tierName(tier.tier)}`
+                        ? t("resume", { plan: tierName(tier.tier) })
                         : waiting
-                          ? `From ${formatShortDate(subscription?.current_period_end ?? "")}`
+                          ? t("from", { date: formatShortDate(subscription?.current_period_end ?? "", locale) })
                           : isUpgrade
-                            ? "Upgrade"
+                            ? t("upgrade")
                             : isDowngrade
-                              ? "Switch plan"
-                              : "Subscribe"}
+                              ? t("switchPlan")
+                              : t("subscribe")}
                     </Button>
                   )}
                 </Box>
@@ -258,13 +268,13 @@ export function AddCredit({ preselectedPriceId, onPurchaseSuccess, onPurchaseErr
           aria-labelledby="add-credit-one-time"
           sx={{ display: "flex", flexDirection: "column", gap: 1 }}
         >
-          <GroupLabel id="add-credit-one-time">One-time</GroupLabel>
+          <GroupLabel id="add-credit-one-time">{t("oneTime")}</GroupLabel>
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            Credits never expire. Use at your own pace.
+            {t("oneTimeHint")}
           </Typography>
           <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 1.5 }}>
             {config.fundingOptions.map((option, index) => {
-              const amount = formatCredit(option.amountCents);
+              const amount = formatCredit(option.amountCents, locale);
               const isPreselected = option.variantId === preselectedPriceId;
               return (
                 <Box
@@ -277,7 +287,7 @@ export function AddCredit({ preselectedPriceId, onPurchaseSuccess, onPurchaseErr
                       {amount}
                     </Typography>
                     {option.amountCents === POPULAR_AMOUNT_CENTS && (
-                      <Box component="span" sx={softLabelSx("primary")}>Popular</Box>
+                      <Box component="span" sx={softLabelSx("primary")}>{t("popular")}</Box>
                     )}
                   </Box>
                   <Button
@@ -285,10 +295,10 @@ export function AddCredit({ preselectedPriceId, onPurchaseSuccess, onPurchaseErr
                     size="small"
                     disabled={isActionLoading}
                     onClick={() => handlePurchase(option.variantId)}
-                    aria-label={`Buy ${amount}`}
+                    aria-label={t("buyAmount", { amount })}
                     sx={{ alignSelf: "flex-start" }}
                   >
-                    Buy
+                    {t("buy")}
                   </Button>
                 </Box>
               );
@@ -300,7 +310,7 @@ export function AddCredit({ preselectedPriceId, onPurchaseSuccess, onPurchaseErr
   };
 
   return (
-    <SettingsSection id="add-credit" title="Add credit">
+    <SettingsSection id="add-credit" title={t("title")}>
       {body()}
       <PlanChangeDialog
         variantId={changingTo}

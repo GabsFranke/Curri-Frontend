@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import LinearProgress from "@mui/material/LinearProgress";
 import Typography from "@mui/material/Typography";
@@ -12,11 +13,6 @@ import TemplateSheet from "@/components/dashboard/templates/gallery/TemplateShee
 import type { SamplePerson } from "../samplePersonas";
 import { thumbnailUrl, type PersonaFile } from "./sampleFiles";
 import { plainText, sampleKeywords } from "./sampleRun";
-
-const TABS = [
-  { value: "job", label: "Job" },
-  { value: "design", label: "Design" },
-];
 
 export interface SampleInspectorProps {
   person: SamplePerson;
@@ -33,8 +29,13 @@ export interface SampleInspectorProps {
 
 /** The workspace's inspector with the tabs a sample needs: Job (as `JobTab` lays it out) and Design (the person's templates). */
 export default function SampleInspector({ person, file, tab, onTab, scored, slug, onTemplate }: SampleInspectorProps) {
+  const t = useTranslations("marketing");
+  const tabs = [
+    { value: "job", label: t("landing.sample.tabs.job") },
+    { value: "design", label: t("landing.sample.tabs.design") },
+  ];
   return (
-    <Inspector tabs={TABS} value={tab} onChange={onTab} label="CV inspector">
+    <Inspector tabs={tabs} value={tab} onChange={onTab} label={t("landing.sample.inspectorLabel")}>
       {tab === "job" ? (
         <JobPanel person={person} scored={scored} />
       ) : (
@@ -45,6 +46,7 @@ export default function SampleInspector({ person, file, tab, onTab, scored, slug
 }
 
 function JobPanel({ person, scored }: { person: SamplePerson; scored: boolean }) {
+  const t = useTranslations("marketing");
   const { posting } = person;
   const keywords = sampleKeywords(person);
   const met = posting.requirements.filter((requirement) => requirement.status === "met").length;
@@ -78,7 +80,7 @@ function JobPanel({ person, scored }: { person: SamplePerson; scored: boolean })
 
       <Box>
         <Typography variant="eyebrow" component="h3" sx={{ color: "text.secondary", mb: 1 }}>
-          Requirements
+          {t("landing.sample.requirements")}
         </Typography>
         <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gap: 1.125 }}>
           {posting.requirements.map((requirement, index) =>
@@ -113,7 +115,7 @@ function JobPanel({ person, scored }: { person: SamplePerson; scored: boolean })
         >
           <Box sx={{ display: "flex", justifyContent: "space-between" }}>
             <Typography variant="body2" id="sample-requirements-met">
-              Requirements you meet
+              {t("landing.sample.requirementsMet")}
             </Typography>
             <Typography variant="body2" sx={(theme) => ({ fontFamily: theme.tokens.font.mono, fontWeight: 500 })}>
               {met}/{total}
@@ -133,6 +135,7 @@ function JobPanel({ person, scored }: { person: SamplePerson; scored: boolean })
 }
 
 function DesignPanel({ person, file, slug, onTemplate }: Pick<SampleInspectorProps, "person" | "file" | "slug" | "onTemplate">) {
+  const t = useTranslations("marketing");
   const templates = file?.templates ?? [];
   const current = slug ?? templates[0]?.slug ?? null;
 
@@ -150,7 +153,7 @@ function DesignPanel({ person, file, slug, onTemplate }: Pick<SampleInspectorPro
   if (templates.length === 0) {
     return (
       <Typography variant="body2" sx={{ color: "text.secondary" }}>
-        Loading templates…
+        {t("landing.sample.loadingTemplates")}
       </Typography>
     );
   }
@@ -158,9 +161,9 @@ function DesignPanel({ person, file, slug, onTemplate }: Pick<SampleInspectorPro
   return (
     <Box>
       <Typography variant="eyebrow" component="h3" sx={{ color: "text.secondary", mb: 1 }}>
-        Template
+        {t("landing.sample.template")}
       </Typography>
-      <Box role="radiogroup" aria-label="Template" onKeyDown={move} sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 1 }}>
+      <Box role="radiogroup" aria-label={t("landing.sample.template")} onKeyDown={move} sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 1 }}>
         {templates.map((template) => {
           const checked = template.slug === current;
           return (

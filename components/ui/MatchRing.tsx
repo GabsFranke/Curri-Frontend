@@ -2,6 +2,7 @@
 
 import Box from "@mui/material/Box";
 import { useTheme, type Theme } from "@mui/material/styles";
+import { useTranslations } from "next-intl";
 import { MATCH_TIER_THRESHOLDS } from "@/lib/jobs/jobUtils";
 
 export type MatchTier = "Strong" | "Good" | "Stretch";
@@ -9,12 +10,6 @@ export type MatchTier = "Strong" | "Good" | "Stretch";
 /** The filter's and the backend's tiers: Strong from 80, Good from 60, Stretch below. */
 export const getMatchTier = (score: number): MatchTier =>
   score >= MATCH_TIER_THRESHOLDS.strong ? "Strong" : score >= MATCH_TIER_THRESHOLDS.moderate ? "Good" : "Stretch";
-
-const TIER_LABEL: Record<MatchTier, string> = {
-  Strong: "Strong match",
-  Good: "Good match",
-  Stretch: "Stretch",
-};
 
 const tierColor = (tier: MatchTier, theme: Theme) =>
   tier === "Strong"
@@ -34,9 +29,10 @@ export interface MatchRingProps {
 /** A job's match score: a ring filled to the score, the number, and Strong match, Good match or Stretch. */
 export default function MatchRing({ score }: MatchRingProps) {
   const theme = useTheme();
+  const t = useTranslations("common");
   const value = Math.round(Math.min(100, Math.max(0, score)));
   const tier = getMatchTier(value);
-  const label = TIER_LABEL[tier];
+  const label = t(`ui.matchRing.${tier}`);
 
   return (
     <Box

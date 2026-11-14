@@ -6,6 +6,8 @@ import type { SxProps, Theme } from "@mui/material/styles";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import RemoveCircleOutlineIcon from "@mui/icons-material/RemoveCircleOutlined";
 import { describeExperienceVerdict, describeMatchExperience, describeRoleVerdict } from "@/lib/jobs/jobUtils";
+import { englishText } from "@/lib/jobs/jobsText";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import type { JobMatchScore, MatchRequirement, MatchRequirementKind } from "@/types/jobs.types";
 
 export interface MatchChecklistProps {
@@ -14,13 +16,13 @@ export interface MatchChecklistProps {
   sx?: SxProps<Theme>;
 }
 
-/** What a missing requirement says when the judge gave no evidence. */
-export const NOT_FOUND_TEXT = "Not found in your profile";
+/** What a missing requirement says when the judge gave no evidence (English). */
+export const NOT_FOUND_TEXT = englishText.t("checklist.notFound");
 
 /** The requirement groups, in this order. */
-const GROUPS: Array<{ kind: MatchRequirementKind; title: string }> = [
-  { kind: "must", title: "Must-have" },
-  { kind: "nice", title: "Nice-to-have" },
+const GROUPS: Array<{ kind: MatchRequirementKind; title: "checklist.mustHave" | "checklist.niceToHave" }> = [
+  { kind: "must", title: "checklist.mustHave" },
+  { kind: "nice", title: "checklist.niceToHave" },
 ];
 
 const visuallyHiddenSx = {
@@ -44,15 +46,16 @@ const listResetSx = { listStyle: "none", p: 0, m: 0, display: "flex", flexDirect
  * evidence).
  */
 function RequirementRow({ requirement }: { requirement: MatchRequirement }) {
+  const { t } = useJobsText();
   const Mark = requirement.met ? CheckCircleIcon : RemoveCircleOutlineIcon;
-  const evidence = requirement.evidence?.trim() || (requirement.met ? null : NOT_FOUND_TEXT);
+  const evidence = requirement.evidence?.trim() || (requirement.met ? null : t("checklist.notFound"));
   return (
     <Box component="li" sx={{ display: "flex", alignItems: "flex-start", gap: 1 }} data-met={requirement.met}>
       <Mark fontSize="small" color={requirement.met ? "success" : "error"} aria-hidden sx={{ mt: 0.25 }} />
       <Box sx={{ minWidth: 0 }}>
         <Typography variant="body2" component="p" sx={{ fontWeight: 500, overflowWrap: "anywhere" }}>
           <Box component="span" sx={visuallyHiddenSx}>
-            {requirement.met ? "Met: " : "Missing: "}
+            {requirement.met ? t("checklist.met") : t("checklist.missing")}
           </Box>
           {requirement.text}
         </Typography>
@@ -119,13 +122,15 @@ function VerdictBlock({ title, verdict, facts }: { title: string; verdict: strin
  * out-of-step backend) shows less, never fails.
  */
 export default function MatchChecklist({ match, sx }: MatchChecklistProps) {
+  const text = useJobsText();
+  const { t } = text;
   const requirements = match.requirements ?? [];
   const groups = GROUPS.map(({ kind, title }) => ({
-    title,
+    title: t(title),
     requirements: requirements.filter((requirement) => requirement.kind === kind),
   })).filter((group) => group.requirements.length > 0);
-  const experience = describeExperienceVerdict(match.experience);
-  const role = describeRoleVerdict(match.role);
+  const experience = describeExperienceVerdict(match.experience, text);
+  const role = describeRoleVerdict(match.role, text);
 
   return (
     <Box sx={[{ display: "flex", flexDirection: "column", gap: 2.5 }, ...(Array.isArray(sx) ? sx : [sx])]}>
@@ -133,9 +138,13 @@ export default function MatchChecklist({ match, sx }: MatchChecklistProps) {
         <RequirementGroup key={group.title} title={group.title} requirements={group.requirements} />
       ))}
       {experience && (
-        <VerdictBlock title="Experience" verdict={experience} facts={describeMatchExperience(match.experience)} />
+        <VerdictBlock
+          title={t("checklist.experience")}
+          verdict={experience}
+          facts={describeMatchExperience(match.experience, text)}
+        />
       )}
-      {role && <VerdictBlock title="Role" verdict={role} />}
+      {role && <VerdictBlock title={t("checklist.role")} verdict={role} />}
     </Box>
   );
 }

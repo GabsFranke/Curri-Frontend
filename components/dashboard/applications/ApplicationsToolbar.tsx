@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import { useTranslations } from "next-intl";
 import { Box, Divider, ToggleButton, ToggleButtonGroup } from "@mui/material";
 import {
   DescriptionOutlined as CvIcon,
@@ -15,6 +16,7 @@ import { ChoiceItem, MenuButton } from "../cv-gallery/CVGalleryToolbar";
 import { NO_CV_FILTER } from "../cv-management/cvRoutes";
 import { flowNodeFullLabel, type FlowNodeId } from "./summary/jobSearchFlow";
 import type { ApplicationsViewMode } from "./useApplicationsUrlState";
+import type { ApplicationsT } from "./applicationsT";
 
 export interface ApplicationsToolbarProps {
   search: string;
@@ -35,11 +37,16 @@ export interface ApplicationsToolbarProps {
 }
 
 /** What the CV filter button says after "CV:". */
-export function cvFilterLabel(cvFilter: string | null, cvs: readonly CvMetadata[] | undefined, fallback?: string) {
-  if (cvFilter === null) return "All CVs";
-  if (cvFilter === NO_CV_FILTER) return "No CV";
+export function cvFilterLabel(
+  cvFilter: string | null,
+  cvs: readonly CvMetadata[] | undefined,
+  t: ApplicationsT,
+  fallback?: string
+) {
+  if (cvFilter === null) return t("toolbar.allCvs");
+  if (cvFilter === NO_CV_FILTER) return t("toolbar.noCv");
   const cv = cvs?.find((item) => item.id === cvFilter);
-  return cv ? getCvLabel(cv) : (fallback ?? "Unknown CV");
+  return cv ? getCvLabel(cv, t("card.untitledCv")) : (fallback ?? t("toolbar.unknownCv"));
 }
 
 /**
@@ -64,6 +71,7 @@ export default function ApplicationsToolbar({
   view,
   onViewChange,
 }: ApplicationsToolbarProps) {
+  const t = useTranslations("app.applications");
   const rowRef = useRef<HTMLDivElement>(null);
   return (
     <Box ref={rowRef}>
@@ -71,16 +79,16 @@ export default function ApplicationsToolbar({
         search={{
           value: search,
           onChange: onSearchChange,
-          placeholder: "Search by company, job title or CV",
-          label: "Search applications",
+          placeholder: t("toolbar.searchPlaceholder"),
+          label: t("toolbar.searchLabel"),
           onClear: () => onSearchChange(""),
         }}
       >
         <MenuButton
-          label="CV"
-          value={cvFilterLabel(cvFilter, cvs, cvFilterName)}
+          label={t("toolbar.cv")}
+          value={cvFilterLabel(cvFilter, cvs, t, cvFilterName)}
           icon={<CvIcon />}
-          menuLabel="Show applications sent with"
+          menuLabel={t("toolbar.cvMenu")}
         >
           {(close) => {
             const choose = (next: string | null) => () => {
@@ -88,11 +96,11 @@ export default function ApplicationsToolbar({
               close();
             };
             return [
-              <ChoiceItem key="all" checked={cvFilter === null} label="All CVs" onClick={choose(null)} />,
-              <ChoiceItem key="none" checked={cvFilter === NO_CV_FILTER} label="No CV" onClick={choose(NO_CV_FILTER)} />,
+              <ChoiceItem key="all" checked={cvFilter === null} label={t("toolbar.allCvs")} onClick={choose(null)} />,
+              <ChoiceItem key="none" checked={cvFilter === NO_CV_FILTER} label={t("toolbar.noCv")} onClick={choose(NO_CV_FILTER)} />,
               ...((cvs ?? []).length > 0 ? [<Divider key="divider" />] : []),
               ...(cvs ?? []).map((cv) => (
-                <ChoiceItem key={cv.id} checked={cvFilter === cv.id} label={getCvLabel(cv)} onClick={choose(cv.id)} />
+                <ChoiceItem key={cv.id} checked={cvFilter === cv.id} label={getCvLabel(cv, t("card.untitledCv"))}onClick={choose(cv.id)} />
               )),
             ];
           }}
@@ -100,8 +108,8 @@ export default function ApplicationsToolbar({
 
         {chartFilter && (
           <FilterPill
-            label={`Chart: ${flowNodeFullLabel(chartFilter)}`}
-            removeLabel="Remove the chart filter"
+            label={t("toolbar.chartPill", { label: flowNodeFullLabel(chartFilter, t) })}
+            removeLabel={t("toolbar.removeChart")}
             onRemove={() => {
               onClearChartFilter();
               // The pill goes away with its button: focus stays in the toolbar.
@@ -115,7 +123,7 @@ export default function ApplicationsToolbar({
           size="small"
           value={view}
           onChange={(_event, next: ApplicationsViewMode | null) => next && onViewChange(next)}
-          aria-label="Show the applications as"
+          aria-label={t("toolbar.viewLabel")}
           sx={(theme) => ({
             ml: "auto",
             p: 0.375,
@@ -147,11 +155,11 @@ export default function ApplicationsToolbar({
         >
           <ToggleButton value="board">
             <BoardIcon fontSize="small" />
-            Board
+            {t("toolbar.board")}
           </ToggleButton>
           <ToggleButton value="list">
             <ListIcon fontSize="small" />
-            List
+            {t("toolbar.list")}
           </ToggleButton>
         </ToggleButtonGroup>
       </Toolbar>

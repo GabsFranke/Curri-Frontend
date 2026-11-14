@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
 import { notFound, unstable_rethrow } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import Box from "@mui/material/Box";
 import type { BlogPost, BlogPostSummary } from "@/types/blog.types";
-import { CtaBand, NAV_HEIGHT, PublicContainer } from "@/components/public";
+import { CtaBand, NAV_HEIGHT, PublicContainer, startFreeLabel } from "@/components/public";
 import BlogMarkdown from "@/components/blog/BlogMarkdown";
 import BlogPostHeader from "@/components/blog/BlogPostHeader";
 import BlogPostNav from "@/components/blog/BlogPostNav";
 import RecentPosts from "@/components/blog/RecentPosts";
 import { fetchBlogPost, fetchBlogPosts } from "@/lib/blog/blogServer";
 import { readingMinutes } from "@/lib/blog/readingTime";
-import { SIGNUP_CREDIT } from "@/lib/pricing";
 import { logError } from "@/lib/logger";
 import { localizedUrl, pageAlternates, pageOgLocale } from "@/lib/i18n/seo";
-import { BLOG_LOCALES, BLOG_SHARE_IMAGE, BLOG_TITLE, absoluteUrl, blogContentLocale, blogPostPath, coverImageOf } from "../blogSeo";
+import { BLOG_LOCALES, absoluteUrl, blogContentLocale, blogPostPath, blogShareImage, coverImageOf } from "../blogSeo";
 
 /*
  * Rendered on each request (no generateStaticParams), like the list: a
@@ -26,20 +26,21 @@ interface BlogPostPageProps {
 
 export async function generateMetadata({ params }: BlogPostPageProps): Promise<Metadata> {
   const { locale, slug } = await params;
+  const t = await getTranslations({ locale, namespace: "pages" });
   let post: BlogPost | null;
   try {
     post = await fetchBlogPost(slug);
   } catch (error) {
     // The page reaches its error page; a rejected metadata would render no robots tag at all.
     unstable_rethrow(error);
-    return { title: BLOG_TITLE, robots: { index: false, follow: false } };
+    return { title: t("blog.title"), robots: { index: false, follow: false } };
   }
   if (!post) {
-    return { title: "Post not found", robots: { index: false, follow: false } };
+    return { title: t("blog.postNotFound"), robots: { index: false, follow: false } };
   }
   const path = blogPostPath(post.slug);
   const cover = coverImageOf(post);
-  const image = cover ? { ...cover, url: absoluteUrl(cover.url) } : BLOG_SHARE_IMAGE;
+  const image = cover ? { ...cover, url: absoluteUrl(cover.url) } : blogShareImage(t);
   // No robots: the root layout's (indexed, large image previews) applies.
   return {
     title: post.title,
@@ -93,7 +94,9 @@ async function loadRecentPosts(slug: string): Promise<BlogPostSummary[]> {
  * the post reaches `error.tsx`.
  */
 export default async function BlogPostPage({ params }: BlogPostPageProps) {
-  const { slug } = await params;
+  const { locale, slug } = await params;
+  const t = await getTranslations({ locale, namespace: "pages" });
+  const tCommon = await getTranslations({ locale, namespace: "common" });
   const [post, recentPosts] = await Promise.all([fetchBlogPost(slug), loadRecentPosts(slug)]);
   if (!post) notFound();
 
@@ -139,10 +142,10 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
         )}
       </PublicContainer>
       <CtaBand
-        title="Tailor your next CV to the job."
+        title={t("blog.cta.title")}
         titleId="blog-cta-title"
-        buttonLabel={`Start free with $${SIGNUP_CREDIT} credit`}
-        micro="No subscription needed"
+        buttonLabel={startFreeLabel(tCommon, locale)}
+        micro={t("blog.cta.micro")}
       />
     </>
   );

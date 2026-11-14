@@ -5,7 +5,7 @@
  */
 
 import type { ReactElement, ReactNode } from "react";
-import { templatesContent } from "@/app/[locale]/features/featureContent";
+import { templatesContent } from "@/app/[locale]/features/__tests__/englishContent.harness";
 import { fetchPublicTemplate } from "@/lib/templates/publicTemplatesServer";
 import Image, { alt, contentType, size } from "../opengraph-image";
 
@@ -28,7 +28,7 @@ function texts(node: ReactNode): string[] {
 
 /** The label and the title the image draws for a key. */
 async function drawn(key: string) {
-  const response = (await Image({ params: Promise.resolve({ key }) })) as unknown as { element: ReactElement };
+  const response = (await Image({ params: Promise.resolve({ locale: "en", key }) })) as unknown as { element: ReactElement };
   const [, , label, title] = texts(response.element);
   return { label, title };
 }

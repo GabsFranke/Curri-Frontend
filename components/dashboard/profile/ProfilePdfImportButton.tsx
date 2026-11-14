@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef } from "react";
+import { useTranslations } from "next-intl";
 import Button from "@mui/material/Button";
 import { useUiStore } from "@/store/uiStore";
 import { useChatSessionStore } from "@/store/chatSessionStore";
@@ -13,6 +14,8 @@ import { useActiveModel } from "@/hooks/useActiveModel";
 import { useHasExistingProfileData, getImportMessage } from "@/lib/tutorial/profileDetection";
 
 const ProfilePdfImportButton: React.FC = () => {
+  const t = useTranslations("app.profile.pdfImport");
+  const tCommon = useTranslations("common");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { setChatDrawerOpen } = useUiStore();
   const createSessionWithInitialAction = useChatSessionStore(
@@ -42,22 +45,19 @@ const ProfilePdfImportButton: React.FC = () => {
 
     if (file.size > 2 * 1024 * 1024) {
       logger.error("File size exceeds 2MB limit.");
-      showSnackbar(
-        "File size exceeds 2MB limit. Please select a smaller file.",
-        "error"
-      );
+      showSnackbar(t("tooLarge"), "error");
       return;
     }
 
     if (file.type !== "application/pdf") {
       logger.error("Invalid file type. Only PDF is allowed.");
-      showSnackbar("Invalid file type. Only PDF files are allowed.", "error");
+      showSnackbar(t("invalidType"), "error");
       return;
     }
 
     try {
       // Re-check at upload time using current cache state
-      const message = getImportMessage(file.name, hasExistingProfile);
+      const message = getImportMessage(file.name, hasExistingProfile, tCommon);
 
       const payload = {
         user_message: message,
@@ -68,7 +68,7 @@ const ProfilePdfImportButton: React.FC = () => {
       setChatDrawerOpen(true);
     } catch (error) {
       logger.error("[ProfilePdfImportButton] Failed to create session:", error);
-      showSnackbar("Failed to start profile import. Please try again.", "error");
+      showSnackbar(t("failed"), "error");
     }
   };
 
@@ -92,7 +92,7 @@ const ProfilePdfImportButton: React.FC = () => {
         onClick={handleButtonClick}
         disabled={isAgentProcessing || profileCheckLoading}
       >
-        {hasExistingProfile ? "Update from a PDF" : "Import from a PDF"}
+        {hasExistingProfile ? t("update") : t("import")}
       </Button>
     </>
   );

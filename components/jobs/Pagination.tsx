@@ -4,6 +4,7 @@ import React from "react";
 import { Link as LocaleLink } from "@/i18n/navigation";
 import { Box, Pagination as MuiPagination, PaginationItem, Typography } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import { isPlainClick } from "./plainClick";
 
 /** Highest page the jobs search endpoints accept (`page` is an int 1..50). */
@@ -29,7 +30,7 @@ export interface PaginationProps {
   maxPages?: number;
   /** Shows "Showing 21 to 40 of 134 jobs" above the pages. Defaults to true. */
   showSummary?: boolean;
-  /** What `total` counts, named in the summary: "jobs" (default) or e.g. "companies" for a stacked list. */
+  /** What `total` counts, named in the summary: "jobs" (the default message) or e.g. "companies" for a stacked list. */
   unit?: string;
   disabled?: boolean;
   sx?: SxProps<Theme>;
@@ -44,10 +45,11 @@ export default function Pagination({
   getPageHref,
   maxPages = MAX_JOB_PAGES,
   showSummary = true,
-  unit = "jobs",
+  unit,
   disabled = false,
   sx,
 }: PaginationProps) {
+  const { t } = useJobsText();
   const pageCount = limit > 0 ? Math.min(Math.ceil(total / limit), maxPages) : 0;
   if (pageCount <= 1) return null;
 
@@ -64,7 +66,7 @@ export default function Pagination({
     >
       {showSummary && (
         <Typography variant="caption" sx={{ color: "text.secondary" }}>
-          {`Showing ${first} to ${last} of ${total} ${unit}`}
+          {t("pagination.summary", { first, last, total, unit: unit ?? t("pagination.unitJobs") })}
         </Typography>
       )}
       <MuiPagination
@@ -73,6 +75,12 @@ export default function Pagination({
         disabled={disabled}
         color="primary"
         shape="rounded"
+        getItemAriaLabel={(type, itemPage, selected) => {
+          if (type === "page") return selected ? t("pagination.page", { page: itemPage ?? 0 }) : t("pagination.goToPage", { page: itemPage ?? 0 });
+          if (type === "first") return t("pagination.goToFirst");
+          if (type === "last") return t("pagination.goToLast");
+          return type === "next" ? t("pagination.goToNext") : t("pagination.goToPrevious");
+        }}
         onChange={(_event, next) => {
           if (next !== current) onPageChange?.(next);
         }}

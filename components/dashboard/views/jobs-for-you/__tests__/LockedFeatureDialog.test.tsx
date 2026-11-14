@@ -6,7 +6,15 @@ import { logInHref, signUpHref } from "@/lib/jobs/boardUrlState";
 import LockedFeatureDialog from "../components/LockedFeatureDialog";
 
 // A visitor reading Spanish: paths gain the locale prefix.
-jest.mock("next-intl", () => ({ useLocale: () => "es" }));
+jest.mock("next-intl", () => {
+  const actual = jest.requireActual("next-intl");
+  const messages = jest.requireActual("../../../../../messages/en").default;
+  return {
+    ...actual,
+    useLocale: () => "es",
+    useTranslations: (namespace?: string) => actual.createTranslator({ locale: "en", messages, namespace }),
+  };
+});
 jest.mock("@/i18n/navigation", () => ({
   getPathname: ({ href, locale }: { href: string; locale: string }) => `/${locale}${href}`,
 }));

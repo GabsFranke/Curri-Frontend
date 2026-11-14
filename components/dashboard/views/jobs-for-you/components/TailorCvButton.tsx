@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "@/i18n/navigation";
+import { useTranslations } from "next-intl";
 import { Button } from "@mui/material";
 import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
@@ -18,6 +19,7 @@ export interface TailorCvButtonProps {
  * makes a new CV instead of reusing the tailored one.
  */
 export default function TailorCvButton({ item }: TailorCvButtonProps) {
+  const t = useTranslations("jobsForYou");
   const router = useRouter();
   const { tailoredCvId } = item.state;
   const openNewCv = () => router.push(newCvPath(item.postingId));
@@ -31,23 +33,23 @@ export default function TailorCvButton({ item }: TailorCvButtonProps) {
           startIcon={<DescriptionOutlinedIcon fontSize="small" />}
           onClick={() => router.push(cvPath(tailoredCvId))}
         >
-          Open tailored CV
+          {t("tailorCvButton.openTailored")}
         </Button>
         <Button
           size="small"
           variant="text"
           startIcon={<AutoAwesomeOutlinedIcon fontSize="small" />}
           onClick={openNewCv}
-          aria-label="Tailor a new CV"
+          aria-label={t("tailorCvButton.newCvLabel")}
         >
-          New CV
+          {t("tailorCvButton.newCv")}
         </Button>
       </>
     );
   }
   return (
     <Button size="small" variant="outlined" startIcon={<AutoAwesomeOutlinedIcon fontSize="small" />} onClick={openNewCv}>
-      Tailor CV
+      {t("tailorCvButton.tailor")}
     </Button>
   );
 }

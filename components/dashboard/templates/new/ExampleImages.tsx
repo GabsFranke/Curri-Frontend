@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
+import { englishCv, type CvText } from "@/components/dashboard/cv-management/cvText";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Box, Button, Typography } from "@mui/material";
 import AddPhotoAlternateOutlinedIcon from "@mui/icons-material/AddPhotoAlternateOutlined";
@@ -19,22 +21,26 @@ const THUMBNAIL_SIZE = 96;
  * the ones left out: the wrong type, over the size limit, or past the limit
  * of images. Pure, so the rules are testable apart from the DOM.
  */
-export function acceptExampleImages(current: File[], offered: File[]): { files: File[]; message: string | null } {
+export function acceptExampleImages(
+  current: File[],
+  offered: File[],
+  { t }: CvText = englishCv
+): { files: File[]; message: string | null } {
   const files = [...current];
   const problems: string[] = [];
   let overLimit = false;
   for (const file of offered) {
     if (!EXAMPLE_IMAGE_TYPES.includes(file.type)) {
-      problems.push(`"${file.name}" is not a PNG, JPEG, WebP or GIF image.`);
+      problems.push(t("exampleImages.notImage", { name: file.name }));
     } else if (file.size > EXAMPLE_IMAGE_MAX_BYTES) {
-      problems.push(`"${file.name}" is larger than ${EXAMPLE_IMAGE_MAX_BYTES / (1024 * 1024)} MB.`);
+      problems.push(t("exampleImages.tooLarge", { name: file.name, size: EXAMPLE_IMAGE_MAX_BYTES / (1024 * 1024) }));
     } else if (files.length >= EXAMPLE_IMAGE_LIMIT) {
       overLimit = true;
     } else {
       files.push(file);
     }
   }
-  if (overLimit) problems.push(`You can add up to ${EXAMPLE_IMAGE_LIMIT} images.`);
+  if (overLimit) problems.push(t("exampleImages.overLimit", { count: EXAMPLE_IMAGE_LIMIT }));
   return { files, message: problems.length > 0 ? problems.join(" ") : null };
 }
 
@@ -51,6 +57,9 @@ export interface ExampleImagesProps {
  * message under the box.
  */
 export default function ExampleImages({ files, onChange, disabled = false }: ExampleImagesProps) {
+  const t = useTranslations("cv.exampleImages");
+  const tCv = useTranslations("cv");
+  const locale = useLocale();
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -61,7 +70,7 @@ export default function ExampleImages({ files, onChange, disabled = false }: Exa
 
   const add = (offered: File[]) => {
     if (disabled || offered.length === 0) return;
-    const result = acceptExampleImages(files, offered);
+    const result = acceptExampleImages(files, offered, { t: tCv, locale });
     setMessage(result.message);
     if (result.files.length !== files.length) onChange(result.files);
   };
@@ -107,10 +116,10 @@ export default function ExampleImages({ files, onChange, disabled = false }: Exa
           onClick={() => inputRef.current?.click()}
           disabled={disabled || full}
         >
-          Choose images
+          {t("choose")}
         </Button>
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          or drop them here. PNG, JPEG, WebP or GIF, up to {EXAMPLE_IMAGE_LIMIT} images.
+          {t("dropHint", { count: EXAMPLE_IMAGE_LIMIT })}
         </Typography>
         <input
           ref={inputRef}
@@ -118,7 +127,7 @@ export default function ExampleImages({ files, onChange, disabled = false }: Exa
           hidden
           multiple
           accept={FILE_ACCEPT}
-          aria-label="Example images"
+          aria-label={t("inputLabel")}
           onChange={(event) => {
             add(Array.from(event.target.files ?? []));
             // The same file can be chosen again after it was removed.
@@ -150,10 +159,10 @@ export default function ExampleImages({ files, onChange, disabled = false }: Exa
                 color="inherit"
                 onClick={() => remove(index)}
                 disabled={disabled}
-                aria-label={`Remove ${file.name}`}
+                aria-label={t("removeLabel", { name: file.name })}
                 sx={{ mt: 0.5, color: "text.secondary" }}
               >
-                Remove
+                {t("remove")}
               </Button>
             </Box>
           ))}

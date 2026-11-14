@@ -1,6 +1,7 @@
 "use client";
 
 import { IconButton, Tooltip } from "@mui/material";
+import { useTranslations } from "next-intl";
 import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
 import type { FeedItem } from "@/types/jobs.types";
 
@@ -16,9 +17,10 @@ export interface HideButtonProps {
 
 /** "Not interested" icon button: moves the job to the Hidden view. */
 export default function HideButton({ item, onHide }: HideButtonProps) {
+  const t = useTranslations("jobsForYou");
   return (
-    <Tooltip title="Not interested">
-      <IconButton size="small" onClick={() => onHide(item)} aria-label="Not interested">
+    <Tooltip title={t("hideButton.label")}>
+      <IconButton size="small" onClick={() => onHide(item)} aria-label={t("hideButton.label")}>
         <VisibilityOffOutlinedIcon fontSize="small" />
       </IconButton>
     </Tooltip>

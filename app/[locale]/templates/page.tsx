@@ -1,14 +1,15 @@
+import { getLocale, getTranslations } from "next-intl/server";
 import FeaturePage from "@/components/features/FeaturePage";
 import { RealTemplatesVisual, TemplatesVisual } from "@/components/features/visuals";
 import { pickThree } from "@/components/features/pickThree";
 import { FeatureStructuredData } from "@/components/common/FeatureStructuredData";
 import TemplatesStrip from "@/components/public-templates/TemplatesStrip";
 import { fetchAllPublicTemplates } from "@/lib/templates/publicTemplatesServer";
-import { templatesContent } from "../features/featureContent";
+import { buildFeatureContent } from "../features/featureContent";
 import { featureMetadata } from "../features/featureMetadata";
 import { loadRelatedPosts } from "../features/loadRelatedPosts";
 
-export const generateMetadata = featureMetadata(templatesContent);
+export const generateMetadata = featureMetadata("templatesContent");
 
 /** The templates and the related posts are read from the backend, kept by the Next server as long as its answers. */
 export const revalidate = 300;
@@ -19,6 +20,7 @@ export const revalidate = 300;
  * keeps its hero with the drawn templates, its steps, FAQ and call to action.
  */
 export default async function TemplatesPage() {
+  const { templatesContent } = buildFeatureContent(await getTranslations("pages"), await getLocale());
   const [templates, relatedPosts] = await Promise.all([
     fetchAllPublicTemplates(),
     loadRelatedPosts(templatesContent.blogKeywords),

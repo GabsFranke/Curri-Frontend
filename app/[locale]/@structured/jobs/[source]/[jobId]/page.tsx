@@ -1,5 +1,6 @@
 import { Fragment } from "react";
 import { unstable_rethrow } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import type { JobListing } from "@/types/jobs.types";
 import { fetchPublicJob } from "@/lib/jobs/publicJobsServer";
 import {
@@ -38,6 +39,7 @@ export default async function JobDetailStructuredData({ params }: JobDetailStruc
   }
   if (!job) return null;
 
+  const text = { t: await getTranslations({ locale, namespace: "jobs" }), locale };
   // One URL for the job in every locale: the default locale's.
   const canonicalUrl = localizedUrl(routing.defaultLocale, getPublicJobPath({ source, jobId }));
   const jobPosting = buildJobPostingJsonLd(job, canonicalUrl, Date.now());
@@ -45,7 +47,7 @@ export default async function JobDetailStructuredData({ params }: JobDetailStruc
   return (
     <Fragment key={canonicalUrl}>
       {jobPosting && <JsonLdScript json={serializeJsonLd(jobPosting)} />}
-      <JsonLdScript json={serializeJsonLd(jobBreadcrumb(job.title, canonicalUrl, locale))} />
+      <JsonLdScript json={serializeJsonLd(jobBreadcrumb(job.title, canonicalUrl, locale, text))} />
     </Fragment>
   );
 }

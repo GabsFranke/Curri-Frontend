@@ -7,6 +7,7 @@ import { ContentSkeleton, LoadingOverlay } from "./SkeletonLoaders";
 import { SessionData } from "@auth0/nextjs-auth0/types";
 import { CvMetadata } from "../dashboard/cv-view/types/cv.types";
 import { responsive } from "@/styles/themeUtils";
+import { useTranslations } from "next-intl";
 
 /**
  * Higher-order component that provides consistent loading and error handling for SWR hooks
@@ -58,7 +59,7 @@ export const SwrWrapper: React.FC<SwrWrapperProps> = ({
 
   // Loading options
   showLoadingOverlay = false,
-  loadingMessage = "Loading...",
+  loadingMessage,
   minHeight = 200,
 
   // Error options
@@ -69,11 +70,12 @@ export const SwrWrapper: React.FC<SwrWrapperProps> = ({
 
   // Empty state options
   showEmptyState = true,
-  emptyMessage = "No data available",
+  emptyMessage,
 
   // Conditional rendering
   renderWhen,
 }) => {
+  const t = useTranslations("common");
   // Handle loading state
   if (isLoading) {
     if (loadingComponent) {
@@ -136,7 +138,7 @@ export const SwrWrapper: React.FC<SwrWrapperProps> = ({
           color: "text.secondary",
         }}
       >
-        {emptyMessage}
+        {emptyMessage ?? t("ui.swr.empty")}
       </Box>
     );
   }
@@ -160,32 +162,35 @@ export const SessionSwrWrapper: React.FC<{
   onRetry?: () => void;
   onCreateNew?: () => void;
   children: React.ReactNode;
-}> = ({ isLoading, error, sessions, onRetry, onCreateNew, children }) => (
-  <SwrWrapper
-    isLoading={isLoading}
-    error={error}
-    data={sessions}
-    onRetry={onRetry}
-    errorTitle="Failed to load sessions"
-    emptyMessage="No chat sessions found"
-    errorComponent={
-      error ? (
-        <ErrorMessage
-          error={error}
-          title="Failed to load sessions"
-          variant="card"
-          onRetry={onRetry}
-        >
-          {onCreateNew && (
-            <button onClick={onCreateNew}>Create New Session</button>
-          )}
-        </ErrorMessage>
-      ) : undefined
-    }
-  >
-    {children}
-  </SwrWrapper>
-);
+}> = ({ isLoading, error, sessions, onRetry, onCreateNew, children }) => {
+  const t = useTranslations("common");
+  return (
+    <SwrWrapper
+      isLoading={isLoading}
+      error={error}
+      data={sessions}
+      onRetry={onRetry}
+      errorTitle={t("ui.errors.sessionsTitle")}
+      emptyMessage={t("ui.swr.noSessions")}
+      errorComponent={
+        error ? (
+          <ErrorMessage
+            error={error}
+            title={t("ui.errors.sessionsTitle")}
+            variant="card"
+            onRetry={onRetry}
+          >
+            {onCreateNew && (
+              <button onClick={onCreateNew}>{t("ui.errors.createSession")}</button>
+            )}
+          </ErrorMessage>
+        ) : undefined
+      }
+    >
+      {children}
+    </SwrWrapper>
+  );
+};
 
 /**
  * Specialized wrapper for CV data
@@ -197,30 +202,33 @@ export const CvSwrWrapper: React.FC<{
   onRetry?: () => void;
   onGoBack?: () => void;
   children: React.ReactNode;
-}> = ({ isLoading, error, cvData, onRetry, onGoBack, children }) => (
-  <SwrWrapper
-    isLoading={isLoading}
-    error={error}
-    data={cvData}
-    onRetry={onRetry}
-    errorTitle="Failed to load CV"
-    emptyMessage="CV not found"
-    errorComponent={
-      error ? (
-        <ErrorMessage
-          error={error}
-          title="Failed to load CV"
-          variant="card"
-          onRetry={onRetry}
-        >
-          {onGoBack && <Button onClick={onGoBack}>Go Back</Button>}
-        </ErrorMessage>
-      ) : undefined
-    }
-  >
-    {children}
-  </SwrWrapper>
-);
+}> = ({ isLoading, error, cvData, onRetry, onGoBack, children }) => {
+  const t = useTranslations("common");
+  return (
+    <SwrWrapper
+      isLoading={isLoading}
+      error={error}
+      data={cvData}
+      onRetry={onRetry}
+      errorTitle={t("ui.errors.cvTitle")}
+      emptyMessage={t("ui.swr.cvNotFound")}
+      errorComponent={
+        error ? (
+          <ErrorMessage
+            error={error}
+            title={t("ui.errors.cvTitle")}
+            variant="card"
+            onRetry={onRetry}
+          >
+            {onGoBack && <Button onClick={onGoBack}>{t("ui.errors.goBack")}</Button>}
+          </ErrorMessage>
+        ) : undefined
+      }
+    >
+      {children}
+    </SwrWrapper>
+  );
+};
 
 /**
  * Hook for consistent SWR state handling
@@ -263,28 +271,28 @@ export const shouldShowRetry = (error: Error): boolean => {
 };
 
 /**
- * Utility function to get user-friendly error messages
+ * Utility function to get user-friendly error messages; `t` is the "common" translator
  */
-export const getErrorMessage = (error: Error): string => {
+export const getErrorMessage = (error: Error, t: ReturnType<typeof useTranslations<"common">>): string => {
   if (error.message.includes("401")) {
-    return "Please sign in to access this resource.";
+    return t("ui.swr.signIn");
   }
 
   if (error.message.includes("403")) {
-    return "You don't have permission to access this resource.";
+    return t("ui.errors.deniedMessage");
   }
 
   if (error.message.includes("404")) {
-    return "The requested resource was not found.";
+    return t("ui.swr.notFound");
   }
 
   if (error.message.includes("500")) {
-    return "A server error occurred. Please try again later.";
+    return t("ui.swr.server");
   }
 
   if (error.message.includes("Network")) {
-    return "Network error. Please check your connection.";
+    return t("ui.swr.network");
   }
 
-  return error.message || "An unexpected error occurred.";
+  return error.message || t("ui.swr.unexpected");
 };

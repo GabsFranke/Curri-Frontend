@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
@@ -20,6 +20,7 @@ export default function DashboardError({
   reset: () => void;
 }) {
   const locale = useLocale();
+  const t = useTranslations("app.dashboardError");
 
   useEffect(() => {
     logError("Dashboard page failed", error);
@@ -30,8 +31,8 @@ export default function DashboardError({
       <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, py: { xs: 2, md: 6 } }}>
         <EmptyState
           icon={<ErrorOutlineIcon />}
-          title="Unable to load the dashboard"
-          description={error.message || "An unexpected error occurred"}
+          title={t("title")}
+          description={error.message || t("fallbackMessage")}
         />
         <Typography
           variant="body2"
@@ -40,16 +41,16 @@ export default function DashboardError({
             color: "text.secondary",
             maxWidth: "26rem"
           }}>
-          If you just signed up, your account may not be fully set up yet. Please try logging out and logging back in.
+          {t("signedUpHint")}
         </Typography>
         <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", justifyContent: "center" }}>
           <Button variant="contained" onClick={reset}>
-            Try again
+            {t("tryAgain")}
           </Button>
           <Button href="/auth/logout" onClick={clearSignedInStorage}>
-            Log out
+            {t("logOut")}
           </Button>
-          <Button href={getPathname({ href: "/", locale })}>Go home</Button>
+          <Button href={getPathname({ href: "/", locale })}>{t("goHome")}</Button>
         </Box>
       </Box>
     </Page>

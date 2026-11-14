@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import type { MouseEvent } from "react";
 import { useUser } from "@auth0/nextjs-auth0";
 import Box from "@mui/material/Box";
@@ -13,7 +13,7 @@ import TemplatePreview from "@/components/dashboard/templates/gallery/TemplatePr
 import type { PublicTemplate } from "@/components/features/types";
 import ArrowLink from "@/components/landing/ArrowLink";
 import { isPlainClick } from "@/components/jobs/plainClick";
-import { Marquee, PublicContainer, PublicSection, SectionHead, startFreeHref, START_FREE_LABEL } from "@/components/public";
+import { Marquee, PublicContainer, PublicSection, SectionHead, startFreeHref, startFreeLabel } from "@/components/public";
 import EntityCard from "@/components/ui/EntityCard";
 import { REDUCED_MOTION } from "@/lib/motion";
 import PaperImage from "./PaperImage";
@@ -35,6 +35,7 @@ interface StripCardProps {
 /** One template: a compact card whose preview and title link to the template's page, with the soft Use this template button. */
 function StripCard({ template, eager, signedIn, onOpen }: StripCardProps) {
   const locale = useLocale();
+  const t = useTranslations("pages");
   return (
     <Box sx={{ width: 244, flex: "none", display: "flex", "& > article": { flex: 1 } }}>
       <EntityCard
@@ -50,7 +51,7 @@ function StripCard({ template, eager, signedIn, onOpen }: StripCardProps) {
               pointerEvents: "none",
             })}
           >
-            <PaperImage src={template.card} alt={`${template.name} resume template`} eager={eager} />
+            <PaperImage src={template.card} alt={t("publicTemplates.card.alt", { name: template.name })} eager={eager} />
           </Box>
         }
         meta={
@@ -65,7 +66,7 @@ function StripCard({ template, eager, signedIn, onOpen }: StripCardProps) {
               "&:hover": { bgcolor: "primary.soft", borderColor: "primary.main" },
             })}
           >
-            Use this template
+            {t("publicTemplates.strip.useTemplate")}
           </Button>
         }
       />
@@ -87,6 +88,8 @@ export interface TemplatesStripProps {
  */
 export default function TemplatesStrip({ templates }: TemplatesStripProps) {
   const locale = useLocale();
+  const t = useTranslations("pages");
+  const tCommon = useTranslations("common");
   const [paused, setPaused] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [index, setIndex] = useState(0);
@@ -101,10 +104,10 @@ export default function TemplatesStrip({ templates }: TemplatesStripProps) {
       <PublicContainer>
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 2, flexWrap: "wrap" }}>
           <SectionHead
-            eyebrow="Gallery"
-            title={`${templates.length} templates.`}
+            eyebrow={t("publicTemplates.strip.gallery")}
+            title={t("publicTemplates.strip.count", { count: templates.length })}
             titleId="templates-title"
-            text="Pick one, then change fonts, colours and spacing, or ask Curri to redesign it."
+            text={t("publicTemplates.strip.text")}
             sx={{ mb: 0 }}
           />
           <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
@@ -117,15 +120,15 @@ export default function TemplatesStrip({ templates }: TemplatesStripProps) {
               onClick={() => setPaused((value) => !value)}
               sx={{ borderColor: "divider", [REDUCED_MOTION]: { display: "none" } }}
             >
-              {paused ? "Play" : "Pause"}
+              {paused ? t("publicTemplates.strip.play") : t("publicTemplates.strip.pause")}
             </Button>
-            <ArrowLink href={startFreeHref(locale)}>{START_FREE_LABEL}</ArrowLink>
+            <ArrowLink href={startFreeHref(locale)}>{startFreeLabel(tCommon, locale)}</ArrowLink>
           </Box>
         </Box>
       </PublicContainer>
       <Marquee
         id={marqueeId}
-        label="Templates"
+        label={t("publicTemplates.strip.marquee")}
         testId="templates-marquee"
         paused={paused}
         duration={templates.length * SECONDS_PER_CARD}
@@ -158,10 +161,10 @@ export default function TemplatesStrip({ templates }: TemplatesStripProps) {
         actions={(template) => (
           <>
             <Button size="small" color="inherit" href={localePath(locale, `/templates/${keyById.get(template.id)}`)} sx={{ whiteSpace: "nowrap" }}>
-              Template page
+              {t("publicTemplates.strip.templatePage")}
             </Button>
             <Button size="small" variant="contained" href={templateHref(template.id, signedIn, locale)} sx={{ whiteSpace: "nowrap" }}>
-              Use this template
+              {t("publicTemplates.strip.useTemplate")}
             </Button>
           </>
         )}

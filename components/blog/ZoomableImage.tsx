@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
 import Modal from "@mui/material/Modal";
@@ -23,6 +24,7 @@ type ZoomableImageProps = React.ImgHTMLAttributes<HTMLImageElement> & {
  * its parent styles its size; this rounds its corners.
  */
 export default function ZoomableImage({ src, alt, ...imgProps }: ZoomableImageProps) {
+  const t = useTranslations("pages");
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
 
@@ -30,7 +32,7 @@ export default function ZoomableImage({ src, alt, ...imgProps }: ZoomableImagePr
     <>
       <ButtonBase
         onClick={() => setOpen(true)}
-        aria-label={`Open image full size${alt ? `: ${alt}` : ""}`}
+        aria-label={alt ? t("blog.zoom.openWithAlt", { alt }) : t("blog.zoom.open")}
         sx={{
           display: "block",
           width: "100%",
@@ -47,7 +49,7 @@ export default function ZoomableImage({ src, alt, ...imgProps }: ZoomableImagePr
         <Box
           role="dialog"
           aria-modal="true"
-          aria-label={alt || "Image"}
+          aria-label={alt || t("blog.zoom.image")}
           tabIndex={-1}
           onClick={close}
           onWheel={close}

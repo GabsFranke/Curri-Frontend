@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { Alert, Box, Button, CircularProgress, MenuItem, TextField, Typography } from "@mui/material";
@@ -26,17 +27,17 @@ import ExampleImages from "./ExampleImages";
 import StylePicker from "./StylePicker";
 
 const TEMPLATE_NAME_MAX_LENGTH = 120;
-/** The name a template gets when the user leaves the field empty. */
+/** The name a template gets when the user leaves the field empty, in English; the page uses its message of the same words. */
 export const DEFAULT_TEMPLATE_NAME = "New template";
 
 /**
  * The first free default name, "New template", "New template 2", ... : the
  * backend rejects a name the user already has.
  */
-export const nextDefaultTemplateName = (takenNames: string[]) => {
+export const nextDefaultTemplateName = (takenNames: string[], baseName = DEFAULT_TEMPLATE_NAME) => {
   const taken = new Set(takenNames);
-  let name = DEFAULT_TEMPLATE_NAME;
-  for (let n = 2; taken.has(name); n += 1) name = `${DEFAULT_TEMPLATE_NAME} ${n}`;
+  let name = baseName;
+  for (let n = 2; taken.has(name); n += 1) name = `${baseName} ${n}`;
   return name;
 };
 
@@ -59,8 +60,6 @@ const sectionSx = { display: "flex", flexDirection: "column", gap: 1.5 } as cons
 /** The character count shows from here on, as the instructions near the limit. */
 const COUNT_FROM = TEMPLATE_INSTRUCTIONS_MAX_LENGTH * 0.8;
 
-const formatCount = (count: number) => count.toLocaleString("en-US");
-
 /**
  * The New template page (`FlowLayout`): the user picks the styles they want,
  * optionally a template to start from (Blank by default), up to three example
@@ -74,6 +73,8 @@ const formatCount = (count: number) => count.toLocaleString("en-US");
  * way every input stays off until the page changes.
  */
 export default function NewTemplateView() {
+  const t = useTranslations("cv.newTemplate");
+  const tCommon = useTranslations("common");
   const router = useRouter();
   const { showSnackbar } = useSnackbar();
   const { createTemplate, duplicateTemplate, updateTemplate } = useApiClient();
@@ -112,7 +113,10 @@ export default function NewTemplateView() {
     setSubmitting(true);
     setError(null);
 
-    const templateName = name.trim() || nextDefaultTemplateName(ownTemplates.map((template) => template.name));
+    const templateName = name.trim() || nextDefaultTemplateName(
+        ownTemplates.map((template) => template.name),
+        t("defaultName")
+      );
     const styleFields = styleIds.length > 0 ? { styleIds } : {};
 
     let created: Template;
@@ -124,7 +128,7 @@ export default function NewTemplateView() {
       created = (response as { data: Template }).data;
       if (!created?.id) throw new Error("The new template has no id");
     } catch (err) {
-      setError(serverMessage(err) ?? "Could not create the template. Please try again.");
+      setError(serverMessage(err) ?? t("createFailed"));
       setSubmitting(false);
       return;
     }
@@ -134,17 +138,20 @@ export default function NewTemplateView() {
       try {
         await updateTemplate(created.id, { name: templateName, ...styleFields });
       } catch {
-        showSnackbar("Your template was created, but its name or styles were not saved.", "warning");
+        showSnackbar(t("partlySaved"), "warning");
       }
     }
     void revalidateTemplateLists();
 
     const payload: Omit<InvokeAgentPayload, "session_id"> = {
-      user_message: templateDesignMessage({
-        styles: styleIds.flatMap((styleId) => styles.find((style) => style.id === styleId)?.name ?? []),
-        instructions,
-        imageCount: images.length,
-      }),
+      user_message: templateDesignMessage(
+        {
+          styles: styleIds.flatMap((styleId) => styles.find((style) => style.id === styleId)?.name ?? []),
+          instructions,
+          imageCount: images.length,
+        },
+        tCommon
+      ),
       model_group: modelGroup,
       provider: activeModel.provider,
       context: { templateId: created.id },
@@ -156,18 +163,18 @@ export default function NewTemplateView() {
   };
 
   const renderStyles = () => {
-    if (stylesLoading) return <CircularProgress size={24} aria-label="Loading styles" sx={{ alignSelf: "center" }} />;
+    if (stylesLoading) return <CircularProgress size={24} aria-label={t("loadingStyles")} sx={{ alignSelf: "center" }} />;
     if (stylesError) {
       return (
         <Alert
           severity="error"
           action={
             <Button color="inherit" size="small" onClick={() => void refreshStyles()}>
-              Retry
+              {t("retry")}
             </Button>
           }
         >
-          Could not load the styles. Please try again.
+          {t("stylesFailed")}
         </Alert>
       );
     }
@@ -176,12 +183,12 @@ export default function NewTemplateView() {
 
   const renderTemplates = () => {
     if (templatesLoading) {
-      return <CircularProgress size={24} aria-label="Loading templates" sx={{ alignSelf: "center" }} />;
+      return <CircularProgress size={24} aria-label={t("loadingTemplates")} sx={{ alignSelf: "center" }} />;
     }
     if (templatesError) {
       return (
         <Alert severity="error">
-          Could not load templates. You can start blank, or reload the page to pick one.
+          {t("templatesFailed")}
         </Alert>
       );
     }
@@ -194,7 +201,7 @@ export default function NewTemplateView() {
           onChange={setTemplateId}
           disabled={busy}
           labelId={templateLabelId}
-          blankLabel="Blank"
+          blankLabel={t("blank")}
         />
       );
     }
@@ -215,7 +222,7 @@ export default function NewTemplateView() {
           },
         }}
       >
-        <MenuItem value="">Blank</MenuItem>
+        <MenuItem value="">{t("blank")}</MenuItem>
         {templates.map((template) => (
           <MenuItem key={template.id} value={template.id}>
             {template.name}
@@ -230,15 +237,15 @@ export default function NewTemplateView() {
       <FlowLayout
         header={
           <PageHeader
-            title="New template"
-            description="Choose the styles you want, add example images or instructions, and Curri designs the template in front of you."
+            title={t("title")}
+            description={t("description")}
           />
         }
       >
         <Box sx={[panelSx, (theme) => ({ borderRadius: `${theme.tokens.radius.lg}px` })]}>
           <Box component="section" aria-labelledby={`${id}-styles`} sx={sectionSx}>
             <Typography id={`${id}-styles`} variant="h6" component="h2">
-              Styles
+              {t("styles")}
             </Typography>
             {renderStyles()}
           </Box>
@@ -247,14 +254,14 @@ export default function NewTemplateView() {
             <Box sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 2, flexWrap: "wrap" }}>
               <Box sx={{ minWidth: 0 }}>
                 <Typography id={templateLabelId} variant="h6" component="h2">
-                  Start from (optional)
+                  {t("startFrom")}
                 </Typography>
                 <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                  Curri copies the template you pick, or starts blank.
+                  {t("startFromNote")}
                 </Typography>
               </Box>
               <Button size="small" variant="text" color="inherit" sx={{ flexShrink: 0 }} disabled={busy} onClick={() => setBrowsing(true)}>
-                Browse all templates
+                {t("browseAll")}
               </Button>
             </Box>
             {renderTemplates()}
@@ -264,10 +271,10 @@ export default function NewTemplateView() {
           <Box component="section" aria-labelledby={`${id}-examples`} sx={sectionSx}>
             <Box>
               <Typography id={`${id}-examples`} variant="h6" component="h2">
-                Examples (optional)
+                {t("examples")}
               </Typography>
               <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                Images of designs you like, for Curri to look at.
+                {t("examplesNote")}
               </Typography>
             </Box>
             <ExampleImages files={images} onChange={setImages} disabled={busy} />
@@ -278,14 +285,14 @@ export default function NewTemplateView() {
             multiline
             minRows={2}
             maxRows={6}
-            label="Instructions for the AI (optional)"
-            placeholder="For example: a two-column layout with a dark sidebar"
+            label={t("instructionsLabel")}
+            placeholder={t("instructionsPlaceholder")}
             value={instructions}
             onChange={(event) => setInstructions(event.target.value)}
             disabled={busy}
             helperText={
               instructions.length >= COUNT_FROM
-                ? `${formatCount(instructions.length)} / ${formatCount(TEMPLATE_INSTRUCTIONS_MAX_LENGTH)} characters`
+                ? t("charCount", { count: instructions.length, max: TEMPLATE_INSTRUCTIONS_MAX_LENGTH })
                 : undefined
             }
             slotProps={{
@@ -297,8 +304,8 @@ export default function NewTemplateView() {
 
           <TextField
             fullWidth
-            label="Template name (optional)"
-            placeholder={DEFAULT_TEMPLATE_NAME}
+            label={t("nameLabel")}
+            placeholder={t("defaultName")}
             value={name}
             onChange={(event) => setName(event.target.value)}
             disabled={busy}
@@ -317,12 +324,12 @@ export default function NewTemplateView() {
                 busy ? <CircularProgress size={18} color="inherit" /> : <AutoAwesomeOutlinedIcon fontSize="small" />
               }
             >
-              Create template
+              {t("create")}
             </Button>
             <Typography id={`${id}-hint`} variant="caption" sx={{ color: "text.secondary" }}>
               {hasInput
-                ? "The AI assistant then builds the template in the chat panel. This uses AI credits."
-                : "Choose a style, add an example image or write instructions to continue."}
+                ? t("hintReady")
+                : t("hintEmpty")}
             </Typography>
           </Box>
 

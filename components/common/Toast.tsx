@@ -7,6 +7,7 @@ import type { AlertColor } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import CloseIcon from "@mui/icons-material/Close";
 import { bottomNavHeight } from "@/styles/theme";
+import { useTranslations } from "next-intl";
 
 /** How long a toast without actions stays. */
 export const TOAST_DURATION_MS = 6000;
@@ -41,6 +42,7 @@ const GAP_PX = 8;
  * toasts.
  */
 export function ToastViewport({ children, aboveBottomNav = false }: ToastViewportProps) {
+  const t = useTranslations("common");
   const [page, setPage] = useState<HTMLElement | null>(null);
   const [top, setTop] = useState<HTMLElement | null>(null);
   /** The page layer's height: the top layer sits above its toasts. */
@@ -72,7 +74,7 @@ export function ToastViewport({ children, aboveBottomNav = false }: ToastViewpor
     <ToastViewportContext.Provider value={{ page, top }}>
       {children}
       {/* Not positioned: each layer keeps its own z-index. */}
-      <Box component="section" aria-label="Notifications">
+      <Box component="section" aria-label={t("toast.notifications")}>
         <Box ref={setPage} sx={{ ...layerSx, bottom, zIndex: (theme) => theme.zIndex.drawer - 1 }} />
         <Box
           ref={setTop}
@@ -151,6 +153,7 @@ export default function Toast({
   layer = "page",
   sx,
 }: ToastProps) {
+  const t = useTranslations("common");
   const viewport = useContext(ToastViewportContext)[layer];
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -191,7 +194,7 @@ export default function Toast({
   const actions = (
     <>
       {action}
-      <IconButton ref={closeRef} size="small" color="inherit" aria-label="Close" title="Close" onClick={() => onCloseRef.current("close")}>
+      <IconButton ref={closeRef} size="small" color="inherit" aria-label={t("toast.close")} title={t("toast.close")} onClick={() => onCloseRef.current("close")}>
         <CloseIcon fontSize="small" />
       </IconButton>
     </>

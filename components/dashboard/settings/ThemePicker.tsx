@@ -1,16 +1,13 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import { visuallyHidden } from "@mui/utils";
 import { useUiStore } from "@/store/uiStore";
 import { DEFAULT_THEME_ID, getThemesByCategory, getTint, type ThemeConfig } from "@/styles/themes";
 
-const GROUPS = [
-  { category: "dark", label: "Dark" },
-  { category: "light", label: "Light" },
-  { category: "accessible", label: "Accessible" },
-] as const;
+const GROUPS = ["dark", "light", "accessible"] as const;
 
 /** A theme's colours: its page grey, its main colour and the tint of it (shown on that grey). */
 function Swatches({ config }: { config: ThemeConfig }) {
@@ -47,29 +44,30 @@ function Swatches({ config }: { config: ThemeConfig }) {
  * groups): arrow keys move the choice, and the theme applies at once.
  */
 export default function ThemePicker() {
+  const t = useTranslations("app.settings.theme");
   const current = useUiStore((state) => state.theme);
   const setTheme = useUiStore((state) => state.setTheme);
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-      {GROUPS.map((group) => (
+      {GROUPS.map((category) => (
         <Box
-          key={group.category}
+          key={category}
           role="radiogroup"
-          aria-labelledby={`theme-group-${group.category}`}
+          aria-labelledby={`theme-group-${category}`}
           sx={{ display: "flex", flexDirection: "column", gap: 1 }}
         >
           <Typography
-            id={`theme-group-${group.category}`}
+            id={`theme-group-${category}`}
             variant="caption"
             component="h3"
             sx={[{
               color: "text.secondary"
             }, (theme) => ({ fontFamily: theme.tokens.font.mono, letterSpacing: "0.1em", textTransform: "uppercase" })]}>
-            {group.label}
+            {t(`groups.${category}`)}
           </Typography>
           <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 1 }}>
-            {getThemesByCategory(group.category).map((config) => {
+            {getThemesByCategory(category).map((config) => {
               const checked = config.id === current;
               return (
                 <Box
@@ -109,7 +107,7 @@ export default function ThemePicker() {
                     </Typography>
                     {config.id === DEFAULT_THEME_ID && (
                       <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                        Default
+                        {t("default")}
                       </Typography>
                     )}
                   </Box>

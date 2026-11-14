@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Fragment, useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -30,9 +31,6 @@ export interface PickerTile {
   /** How many of the user's CVs use it, for a tile of "Your most used". */
   cvCount?: number;
 }
-
-/** "1 CV", "3 CVs". */
-export const cvCountLabel = (count: number) => `${count} CV${count === 1 ? "" : "s"}`;
 
 /** Skeleton tiles shown while a page loads. */
 const SKELETON_TILES = 3;
@@ -84,6 +82,7 @@ export default function TemplatePickerBox({
   loadMargin,
   gridSx,
 }: TemplatePickerBoxProps) {
+  const t = useTranslations("cv.templatePicker");
   const radios = useRef<Array<HTMLElement | null>>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -177,8 +176,8 @@ export default function TemplatePickerBox({
   );
   const secondHeadingAt = picker.lead.length + picker.mostUsed.length;
   const tiles = picker.templates.flatMap((template, i) => [
-    ...(picker.sections && i === picker.lead.length ? [heading("most-used", "Your most used")] : []),
-    ...(picker.sections && i === secondHeadingAt ? [heading("more", "More templates")] : []),
+    ...(picker.sections && i === picker.lead.length ? [heading("most-used", t("mostUsed"))] : []),
+    ...(picker.sections && i === secondHeadingAt ? [heading("more", t("more"))] : []),
     tile(template, i + offset),
   ]);
 
@@ -189,7 +188,7 @@ export default function TemplatePickerBox({
       <TextField
         size="small"
         type="search"
-        placeholder="Search templates"
+        placeholder={t("searchPlaceholder")}
         value={picker.query}
         disabled={disabled}
         onChange={(event) => picker.setQuery(event.target.value)}
@@ -200,7 +199,7 @@ export default function TemplatePickerBox({
           }
         }}
         slotProps={{
-          htmlInput: { "aria-label": "Search templates" },
+          htmlInput: { "aria-label": t("searchPlaceholder") },
           input: {
             startAdornment: (
               <InputAdornment position="start">
@@ -251,7 +250,7 @@ export default function TemplatePickerBox({
           {tiles}
           {noMatch && (
             <Typography variant="body2" role="status" sx={{ gridColumn: "1 / -1", color: "text.secondary", py: 1 }}>
-              No template matches &quot;{picker.search}&quot;.
+              {t("noMatch", { search: picker.search })}
             </Typography>
           )}
           {picker.loadingPage &&
@@ -261,10 +260,10 @@ export default function TemplatePickerBox({
           {picker.pageFailed && (
             <Box sx={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", justifyContent: "center", gap: 1 }}>
               <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                Could not load templates.
+                {t("loadFailed")}
               </Typography>
               <Button size="small" variant="text" onClick={picker.retry}>
-                Retry
+                {t("retry")}
               </Button>
             </Box>
           )}

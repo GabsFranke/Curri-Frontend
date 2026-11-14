@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef } from "react";
+import { useTranslations } from "next-intl";
 import { Box, ButtonBase, IconButton } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import CloseIcon from "@mui/icons-material/Close";
@@ -44,6 +45,7 @@ export default function FilterPill({
   disabled = false,
   sx,
 }: FilterPillProps) {
+  const t = useTranslations("jobsForYou");
   return (
     <Box
       component="span"
@@ -90,7 +92,7 @@ export default function FilterPill({
         size="small"
         onClick={onRemove}
         disabled={disabled}
-        aria-label={removeLabel ?? `Remove ${label}`}
+        aria-label={removeLabel ?? t("filterPill.remove", { label })}
         {...{ [REMOVE_BUTTON_ATTR]: "" }}
         sx={{ ml: 0.25, p: 0.25, color: "inherit", flexShrink: 0 }}
       >

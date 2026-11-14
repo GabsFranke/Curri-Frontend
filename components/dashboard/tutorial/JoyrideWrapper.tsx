@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useTranslations } from 'next-intl';
 import { TourProvider, useTour } from '@reactour/tour';
 import { useTheme, useMediaQuery, Button, IconButton } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
@@ -33,6 +34,7 @@ const TourWrapper: React.FC<TourWrapperProps> = ({
   onComplete,
   onSkip,
 }) => {
+  const t = useTranslations('app.tutorial.tourSteps');
   const theme = useTheme();
   // The shell's phone layout (md): a bottom nav, and the chat as a full-screen sheet.
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
@@ -42,7 +44,7 @@ const TourWrapper: React.FC<TourWrapperProps> = ({
     () => [
       {
         selector: isMobile ? '.mobile-bottom-nav' : '.dashboard-sidebar',
-        content: 'Welcome! This is your navigation. Use it to switch between different sections of your dashboard.',
+        content: t('navigation'),
         // Use custom function to force top-right positioning
         position: isMobile 
           ? 'top' 
@@ -55,12 +57,12 @@ const TourWrapper: React.FC<TourWrapperProps> = ({
         ? {
             // The chat is a full-screen sheet here: point at the button that opens it instead.
             selector: `#${CHAT_TOGGLE_ID}`,
-            content: 'Your AI assistant is here to help. The Chat button opens it: ask questions, get suggestions, or request improvements to your profile and CVs.',
+            content: t('chatButton'),
             position: 'bottom',
           }
         : {
             selector: '.chat-panel',
-            content: 'Your AI assistant is here to help. Ask questions, get suggestions, or request improvements to your profile and CVs.',
+            content: t('chatPanel'),
             position: 'left',
             // The panel is closed (0px wide) until this step opens it and its width animates open.
             // The tour re-measures the panel on every size change, so the step settles on its final width.
@@ -69,11 +71,11 @@ const TourWrapper: React.FC<TourWrapperProps> = ({
           },
       {
         selector: '.main-content-area',
-        content: 'This is your main workspace where you\'ll manage your profile, customize CVs, and preview templates.',
+        content: t('workspace'),
         position: 'center',
       },
     ],
-    [isMobile]
+    [isMobile, t]
   );
 
   const steps = onboardingSteps;
@@ -145,7 +147,7 @@ const TourWrapper: React.FC<TourWrapperProps> = ({
           <IconButton
             onClick={onClick}
             size={isMobile ? 'medium' : 'small'}
-            aria-label="Close tour"
+            aria-label={t('close')}
             sx={{
               position: 'absolute',
               top: 8,
@@ -190,7 +192,7 @@ const TourWrapper: React.FC<TourWrapperProps> = ({
             onClick={() => setCurrentStep(Math.max(0, currentStep - 1))}
             color="inherit"
           >
-            Back
+            {t('back')}
           </Button>
         );
       }}
@@ -210,7 +212,7 @@ const TourWrapper: React.FC<TourWrapperProps> = ({
               }
             }}
           >
-            {isLastStep ? 'Finish' : 'Next'}
+            {isLastStep ? t('finish') : t('next')}
           </Button>
         );
       }}

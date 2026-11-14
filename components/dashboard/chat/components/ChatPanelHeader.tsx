@@ -3,6 +3,7 @@
 import React, { useEffect, useRef } from "react";
 import { usePathname } from "@/i18n/navigation";
 import useSWR from "swr";
+import { useTranslations } from "next-intl";
 import Badge from "@mui/material/Badge";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
@@ -37,7 +38,7 @@ export const CHAT_HEADER_HEIGHT = 56;
 function chatKnows(item: ChatContextInput, messages: ChatMessage[], activeContext: unknown): boolean {
   const idField = item.type === "cv" ? "cvId" : "templateId";
   return [activeContext, ...messages.flatMap((message) => [message.metadata?.context, { items: message.metadata?.contextItems }])]
-    .flatMap(contextItemsFrom)
+    .flatMap((context) => contextItemsFrom(context))
     .some((known) => known.type === item.type && known.data[idField] === item.data[idField]);
 }
 
@@ -46,14 +47,16 @@ function chatKnows(item: ChatContextInput, messages: ChatMessage[], activeContex
  * The page's CV or template names the chat only when it is in the chat's context (a chip, or what the chat's messages or saved context say).
  * While the chat shown is empty it carries the page's CV or template as a chip: it follows the page, and a chip the user took out stays out.
  */
-function useChatSubject(): { name: string; kind: string | null } {
+function useChatSubject(): { name: string; kind: "cv" | "template" | null } {
+  const t = useTranslations("chat");
+  const untitledCv = useTranslations("app.chatContext")("untitledCv");
   const route = getShellRoute(usePathname() ?? "");
   const cvId = route.isWorkspace && route.section === "cvs" ? route.entityId : null;
   const templateId = route.isWorkspace && route.section === "templates" ? route.entityId : null;
   const { data: cvs } = useSWR<CvMetadata[]>(cvId ? CV_LIST_KEY : null, fetcherCvs);
   const { template } = useTemplateData(templateId);
   const cv = cvId ? cvs?.find((entry) => entry.id === cvId) : undefined;
-  const item = cv ? cvChatItem(cv) : templateId && template ? templateChatItem(template) : null;
+  const item = cv ? cvChatItem(cv, untitledCv) : templateId && template ? templateChatItem(template) : null;
 
   const items = useChatContextStore((state) => state.items);
   const dismissed = useChatContextStore((state) => state.dismissedPageItems);
@@ -92,24 +95,10 @@ function useChatSubject(): { name: string; kind: string | null } {
   }, [item?.id, focused, empty, items, dismissed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const named = item && (items.some((entry) => entry.id === item.id) || chatKnows(item, messages, savedSession?.activeContext));
-  if (cv && named) return { name: cv.cv_name?.split(" - ")[0] || "Untitled CV", kind: "CV" };
+  if (cv && named) return { name: cv.cv_name?.split(" - ")[0] || t("header.untitledCv"), kind: "cv" };
   if (template && named) return { name: template.name, kind: "template" };
   return { name: "Curri", kind: null };
 }
-
-const LIVE_LABELS: Record<LiveState, string> = {
-  live: "Live",
-  reconnecting: "Reconnecting",
-  offline: "Offline",
-  failed: "Failed",
-};
-
-const LIVE_TITLES: Record<LiveState, string> = {
-  live: "Connected",
-  reconnecting: "Reconnecting to Curri",
-  offline: "Offline: Curri picks up again when you are back online",
-  failed: "The run stopped with an error",
-};
 
 const LIVE_COLORS: Record<LiveState, string> = {
   live: "success.main",
@@ -140,6 +129,7 @@ interface ChatPanelHeaderProps {
  * background) and Close.
  */
 export default function ChatPanelHeader({ onNewChat, historyOpen, onHistoryToggle, onClose, historyButtonRef }: ChatPanelHeaderProps) {
+  const t = useTranslations("chat");
   const title = useChatSubject();
   const { isOnline } = useNetworkStatus();
   const focusedSessionId = useChatSessionStore((state) => state.focusedSessionId);
@@ -173,13 +163,13 @@ export default function ChatPanelHeader({ onNewChat, historyOpen, onHistoryToggl
         </Box>
         {title.kind && (
           <Box component="span" sx={{ flex: "none", color: "text.secondary", fontWeight: 400 }}>
-            {`\u00a0· ${title.kind}`}
+            {t(`header.kind.${title.kind}`)}
           </Box>
         )}
       </Typography>
       <Box
         role="status"
-        title={LIVE_TITLES[live]}
+        title={t(`header.liveTitle.${live}`)}
         data-live={live}
         sx={(theme) => ({
           ...theme.typography.caption,
@@ -204,18 +194,18 @@ export default function ChatPanelHeader({ onNewChat, historyOpen, onHistoryToggl
             transition: `background-color ${theme.tokens.motion.base}ms ${theme.tokens.motion.easing}`,
           })}
         />
-        {LIVE_LABELS[live]}
+        {t(`header.live.${live}`)}
       </Box>
       <Box sx={{ display: "flex", alignItems: "center", flexShrink: 0 }}>
-      <Tooltip title="New chat">
-        <IconButton aria-label="New chat" onClick={onNewChat} sx={iconButtonSx}>
+      <Tooltip title={t("header.newChat")}>
+        <IconButton aria-label={t("header.newChat")} onClick={onNewChat} sx={iconButtonSx}>
           <AddCommentOutlinedIcon fontSize="small" />
         </IconButton>
       </Tooltip>
-      <Tooltip title={backgroundRuns > 0 ? `Chat history: ${backgroundRuns} running` : "Chat history"}>
+      <Tooltip title={backgroundRuns > 0 ? t("header.historyRunningTitle", { count: backgroundRuns }) : t("header.history")}>
         <IconButton
           ref={historyButtonRef}
-          aria-label={backgroundRuns > 0 ? `Chat history, ${backgroundRuns} running in the background` : "Chat history"}
+          aria-label={backgroundRuns > 0 ? t("header.historyRunningLabel", { count: backgroundRuns }) : t("header.history")}
           aria-expanded={historyOpen}
           aria-controls={historyOpen ? "chat-history" : undefined}
           onClick={onHistoryToggle}
@@ -235,8 +225,8 @@ export default function ChatPanelHeader({ onNewChat, historyOpen, onHistoryToggl
           </Badge>
         </IconButton>
       </Tooltip>
-      <Tooltip title="Close chat">
-        <IconButton aria-label="Close chat" onClick={onClose} sx={iconButtonSx}>
+      <Tooltip title={t("header.close")}>
+        <IconButton aria-label={t("header.close")} onClick={onClose} sx={iconButtonSx}>
           <CloseIcon fontSize="small" />
         </IconButton>
       </Tooltip>

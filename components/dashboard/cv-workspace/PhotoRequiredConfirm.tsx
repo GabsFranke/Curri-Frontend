@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, type RefObject } from "react";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
@@ -25,6 +26,7 @@ export interface PhotoRequiredConfirmProps {
  * photo says why inside the confirm, which stays open.
  */
 export default function PhotoRequiredConfirm({ cvId, returnFocusRef, onClose, onUploaded }: PhotoRequiredConfirmProps) {
+  const t = useTranslations("cv.photoRequired");
   const { upload, busy, error } = usePhotoActions(cvId);
   const addRef = useRef<HTMLButtonElement>(null);
   // Set by Not now or Escape only (not by unmounting): a dismissed confirm must not export when the upload ends.
@@ -48,24 +50,24 @@ export default function PhotoRequiredConfirm({ cvId, returnFocusRef, onClose, on
     <>
       {input}
       <InlineConfirm
-        label="Photo needed"
+        label={t("title")}
         onClose={dismiss}
         returnFocusRef={returnFocusRef}
         actions={
           <>
             <Button ref={addRef} size="small" variant="contained" onClick={open} disabled={busy}>
-              Add photo
+              {t("addPhoto")}
             </Button>
             <Button size="small" variant="text" color="inherit" onClick={dismiss} disabled={busy}>
-              Not now
+              {t("notNow")}
             </Button>
           </>
         }
       >
-        <Typography variant="body2">This template has a photo spot, so it needs your photo before it can export.</Typography>
+        <Typography variant="body2">{t("message")}</Typography>
         {busy && (
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            Uploading photo...
+            {t("uploading")}
           </Typography>
         )}
         {error && (

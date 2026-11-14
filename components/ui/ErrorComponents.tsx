@@ -17,6 +17,7 @@ import {
   Warning as WarningIcon,
   Info as InfoIcon,
 } from "@mui/icons-material";
+import { useTranslations } from "next-intl";
 import { responsive } from "@/styles/themeUtils";
 
 /**
@@ -39,17 +40,18 @@ export interface ErrorComponentProps {
 export const ErrorMessage: React.FC<ErrorComponentProps> = ({
   error,
   onRetry,
-  title = "Something went wrong",
+  title,
   message,
   variant = "inline",
   severity = "error",
   showRetry = true,
   children,
 }) => {
+  const t = useTranslations("common");
   const errorMessage =
     message ||
     (error instanceof Error ? error.message : String(error)) ||
-    "An unexpected error occurred";
+    t("ui.errors.unexpected");
 
   const getIcon = () => {
     switch (severity) {
@@ -72,7 +74,7 @@ export const ErrorMessage: React.FC<ErrorComponentProps> = ({
       {getIcon()}
       <Box>
         <Typography variant="h6" gutterBottom>
-          {title}
+          {title ?? t("ui.errors.somethingWrong")}
         </Typography>
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
           {errorMessage}
@@ -85,7 +87,7 @@ export const ErrorMessage: React.FC<ErrorComponentProps> = ({
           onClick={onRetry}
           size="small"
         >
-          Try Again
+          {t("ui.errors.tryAgain")}
         </Button>
       )}
       {children}
@@ -135,10 +137,11 @@ export const ErrorAlert: React.FC<
   closable = false,
   children,
 }) => {
+  const t = useTranslations("common");
   const errorMessage =
     message ||
     (error instanceof Error ? error.message : String(error)) ||
-    "An error occurred";
+    t("ui.errors.generic");
 
   return (
     <Alert
@@ -150,7 +153,7 @@ export const ErrorAlert: React.FC<
             color="inherit"
             size="small"
             onClick={onRetry}
-            aria-label="retry"
+            aria-label={t("ui.errors.retry")}
           >
             <RefreshIcon fontSize="small" />
           </IconButton>
@@ -169,10 +172,11 @@ export const SessionErrorMessage: React.FC<{
   onRetry?: () => void;
   onCreateNew?: () => void;
 }> = ({ error, onRetry, onCreateNew }) => {
+  const t = useTranslations("common");
   return (
     <ErrorMessage
       error={error}
-      title="Failed to load sessions"
+      title={t("ui.errors.sessionsTitle")}
       variant="card"
       onRetry={onRetry}
     >
@@ -183,7 +187,7 @@ export const SessionErrorMessage: React.FC<{
           size="small"
           sx={{ mt: 1 }}
         >
-          Create New Session
+          {t("ui.errors.createSession")}
         </Button>
       )}
     </ErrorMessage>
@@ -196,10 +200,11 @@ export const CvErrorMessage: React.FC<{
   onRetry?: () => void;
   onGoBack?: () => void;
 }> = ({ error, onRetry, onGoBack }) => {
+  const t = useTranslations("common");
   return (
     <ErrorMessage
       error={error}
-      title="Failed to load CV"
+      title={t("ui.errors.cvTitle")}
       variant="card"
       onRetry={onRetry}
     >
@@ -210,7 +215,7 @@ export const CvErrorMessage: React.FC<{
           size="small"
           sx={{ mt: 1 }}
         >
-          Go Back
+          {t("ui.errors.goBack")}
         </Button>
       )}
     </ErrorMessage>
@@ -220,23 +225,27 @@ export const CvErrorMessage: React.FC<{
 // Network error component
 export const NetworkErrorMessage: React.FC<{
   onRetry?: () => void;
-}> = ({ onRetry }) => (
-  <ErrorMessage
-    title="Connection Problem"
-    message="Please check your internet connection and try again."
-    severity="warning"
-    onRetry={onRetry}
-  />
-);
+}> = ({ onRetry }) => {
+  const t = useTranslations("common");
+  return (
+    <ErrorMessage
+      title={t("ui.errors.networkTitle")}
+      message={t("ui.errors.networkMessage")}
+      severity="warning"
+      onRetry={onRetry}
+    />
+  );
+};
 
 // Permission error component
 export const PermissionErrorMessage: React.FC<{
   onLogin?: () => void;
 }> = ({ onLogin }) => {
+  const t = useTranslations("common");
   return (
     <ErrorMessage
-      title="Access Denied"
-      message="You don't have permission to access this resource."
+      title={t("ui.errors.deniedTitle")}
+      message={t("ui.errors.deniedMessage")}
       severity="warning"
       showRetry={false}
     >
@@ -247,7 +256,7 @@ export const PermissionErrorMessage: React.FC<{
           size="small"
           sx={{ mt: 1 }}
         >
-          Sign In
+          {t("ui.errors.signIn")}
         </Button>
       )}
     </ErrorMessage>
@@ -258,11 +267,12 @@ export const PermissionErrorMessage: React.FC<{
 export const NotFoundErrorMessage: React.FC<{
   resource?: string;
   onGoHome?: () => void;
-}> = ({ resource = "resource", onGoHome }) => {
+}> = ({ resource, onGoHome }) => {
+  const t = useTranslations("common");
   return (
     <ErrorMessage
-      title="Not Found"
-      message={`The ${resource} you're looking for doesn't exist or has been removed.`}
+      title={t("ui.errors.notFoundTitle")}
+      message={t("ui.errors.notFoundMessage", { resource: resource ?? t("ui.errors.resource") })}
       severity="info"
       showRetry={false}
     >
@@ -273,7 +283,7 @@ export const NotFoundErrorMessage: React.FC<{
           size="small"
           sx={{ mt: 1 }}
         >
-          Go Home
+          {t("ui.errors.goHome")}
         </Button>
       )}
     </ErrorMessage>
@@ -285,6 +295,7 @@ export const ErrorBoundaryFallback: React.FC<{
   error: Error;
   resetError: () => void;
 }> = ({ error, resetError }) => {
+  const t = useTranslations("common");
   return (
     <Box
       sx={{
@@ -305,11 +316,10 @@ export const ErrorBoundaryFallback: React.FC<{
             }}>
             <ErrorIcon color="error" fontSize="large" />
             <Typography variant="h5" gutterBottom>
-              Application Error
+              {t("ui.errors.appTitle")}
             </Typography>
             <Typography variant="body1" sx={{ color: "text.secondary" }}>
-              Something went wrong in the application. Please try refreshing the
-              page.
+              {t("ui.errors.appMessage")}
             </Typography>
             <Typography
               variant="body2"
@@ -326,13 +336,13 @@ export const ErrorBoundaryFallback: React.FC<{
                 onClick={resetError}
                 startIcon={<RefreshIcon />}
               >
-                Try Again
+                {t("ui.errors.tryAgain")}
               </Button>
               <Button
                 variant="outlined"
                 onClick={() => window.location.reload()}
               >
-                Refresh Page
+                {t("ui.errors.refresh")}
               </Button>
             </Stack>
           </Stack>
@@ -346,11 +356,14 @@ export const ErrorBoundaryFallback: React.FC<{
 export const LoadingTimeoutError: React.FC<{
   onRetry?: () => void;
   timeout?: number;
-}> = ({ onRetry, timeout = 30 }) => (
-  <ErrorMessage
-    title="Loading Timeout"
-    message={`The request is taking longer than expected (${timeout}s). Please try again.`}
-    severity="warning"
-    onRetry={onRetry}
-  />
-);
+}> = ({ onRetry, timeout = 30 }) => {
+  const t = useTranslations("common");
+  return (
+    <ErrorMessage
+      title={t("ui.errors.timeoutTitle")}
+      message={t("ui.errors.timeoutMessage", { seconds: timeout })}
+      severity="warning"
+      onRetry={onRetry}
+    />
+  );
+};

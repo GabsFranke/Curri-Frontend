@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { Link as LocaleLink } from "@/i18n/navigation";
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
@@ -10,7 +11,7 @@ import { visuallyHidden } from "@mui/utils";
 import SliderRow from "@/components/ui/SliderRow";
 import SwitchRow from "@/components/ui/SwitchRow";
 import { REDUCED_MOTION, inBlur } from "@/components/landing/motion";
-import { MODEL_PRICES, MONTHLY_PLAN, SIGNUP_CREDIT, estimateMonth, formatMoney, type PricedModel } from "@/lib/pricing";
+import { MODEL_PRICES, MONTHLY_PLAN, SIGNUP_CREDIT, estimateMonth, formatMoney, formatWholeMoney, type PricedModel } from "@/lib/pricing";
 import Segmented from "./Segmented";
 
 const MODEL_OPTIONS = (Object.keys(MODEL_PRICES) as PricedModel[]).map((key) => ({
@@ -21,9 +22,6 @@ const MIN_CVS = 1;
 const MAX_CVS = 30;
 /** How long the estimate rests before screen readers hear it, in ms: dragging the slider announces only where it stops. */
 const ANNOUNCE_DELAY_MS = 500;
-
-/** "6 CVs" or "1 CV". */
-const cvCount = (cvs: number) => `${cvs} CV${cvs === 1 ? "" : "s"}`;
 
 /** A number that cross-fades in (`inBlur`) each time it changes after the first render. */
 function Changing({ value }: { value: string }) {
@@ -60,6 +58,9 @@ export interface CostEstimateProps {
  * comes from `lib/pricing`; all of it is an estimate.
  */
 export default function CostEstimate({ model: pageModel, plansHref = "/pricing", labelledBy }: CostEstimateProps) {
+  const t = useTranslations("common");
+  const locale = useLocale();
+  const money = (value: number) => formatMoney(value, locale);
   const id = useId();
   const [ownModel, setOwnModel] = useState<PricedModel>("glm");
   const [cvs, setCvs] = useState(6);
@@ -72,11 +73,11 @@ export default function CostEstimate({ model: pageModel, plansHref = "/pricing",
   // The meter spans the credit, or the whole cost once it runs past the credit.
   const span = Math.max(estimate.subtotal, SIGNUP_CREDIT);
   const share = (amount: number) => `${(amount / span) * 100}%`;
-  const credit = `$${SIGNUP_CREDIT}`;
+  const credit = formatWholeMoney(SIGNUP_CREDIT, locale);
   const summary = covered
-    ? `${cvCount(cvs)} with ${prices.label}, covered by your ${credit} credit`
-    : `${cvCount(cvs)} with ${prices.label}, ${formatMoney(estimate.due)} past your ${credit} credit`;
-  const spoken = `${formatMoney(estimate.subtotal)}: ${summary}`;
+    ? t("costEstimate.summaryCovered", { count: cvs, model: prices.label, credit })
+    : t("costEstimate.summaryOver", { count: cvs, model: prices.label, due: money(estimate.due), credit });
+  const spoken = t("costEstimate.spoken", { total: money(estimate.subtotal), summary });
   const [announced, setAnnounced] = useState(spoken);
   useEffect(() => {
     const timer = setTimeout(() => setAnnounced(spoken), ANNOUNCE_DELAY_MS);
@@ -84,11 +85,11 @@ export default function CostEstimate({ model: pageModel, plansHref = "/pricing",
   }, [spoken]);
 
   const lines = [
-    ...(withImport ? [{ id: "import", label: "Profile import", amount: estimate.importCost }] : []),
-    { id: "cvs", label: `${cvCount(cvs)} × ${formatMoney(prices.cv)}`, amount: estimate.cvsCost },
-    { id: "credit", label: "Sign-up credit", amount: -estimate.credit },
-    { id: "due", label: "Due", amount: estimate.due, strong: true },
-    { id: "left", label: "Credit left", amount: estimate.left },
+    ...(withImport ? [{ id: "import", label: t("costEstimate.import"), amount: estimate.importCost }] : []),
+    { id: "cvs", label: t("costEstimate.cvsLine", { count: cvs, price: money(prices.cv) }), amount: estimate.cvsCost },
+    { id: "credit", label: t("costEstimate.signUpCredit"), amount: -estimate.credit },
+    { id: "due", label: t("costEstimate.due"), amount: estimate.due, strong: true },
+    { id: "left", label: t("costEstimate.creditLeft"), amount: estimate.left },
   ];
 
   return (
@@ -127,20 +128,20 @@ export default function CostEstimate({ model: pageModel, plansHref = "/pricing",
           sx={[{
             color: "text.secondary"
           }, (theme) => ({ gridArea: "head", m: 0, fontFamily: theme.tokens.font.mono, letterSpacing: "0.1em", textTransform: "uppercase" })]}>
-          Estimate · first month
+          {t("costEstimate.title")}
         </Typography>
 
         <Box sx={{ gridArea: "controls", display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
           {!pageModel && (
             <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
               <Typography id={`${id}-model`} variant="body2" component="span">
-                Model
+                {t("costEstimate.model")}
               </Typography>
               <Segmented labelledBy={`${id}-model`} value={ownModel} onChange={setOwnModel} options={MODEL_OPTIONS} />
             </Box>
           )}
-          <SliderRow label="CVs this month" value={cvs} min={MIN_CVS} max={MAX_CVS} step={1} onChange={setCvs} />
-          <SwitchRow label="Include my first profile import" checked={withImport} onChange={setWithImport} />
+          <SliderRow label={t("costEstimate.cvsThisMonth")} value={cvs} min={MIN_CVS} max={MAX_CVS} step={1} onChange={setCvs} />
+          <SwitchRow label={t("costEstimate.includeImport")} checked={withImport} onChange={setWithImport} />
         </Box>
 
         <Box sx={{ gridArea: "result", minWidth: 0 }}>
@@ -160,7 +161,7 @@ export default function CostEstimate({ model: pageModel, plansHref = "/pricing",
                 letterSpacing: "-0.03em",
               })}
             >
-              <Changing value={formatMoney(estimate.subtotal)} />
+              <Changing value={money(estimate.subtotal)} />
             </Typography>
             <Typography
               variant="body2"
@@ -174,14 +175,14 @@ export default function CostEstimate({ model: pageModel, plansHref = "/pricing",
 
           <Box
             role="meter"
-            aria-label="Sign-up credit used"
+            aria-label={t("costEstimate.meter")}
             aria-valuemin={0}
             aria-valuemax={SIGNUP_CREDIT}
             aria-valuenow={estimate.credit}
             aria-valuetext={
               covered
-                ? `${formatMoney(estimate.credit)} of ${formatMoney(SIGNUP_CREDIT)}`
-                : `all ${formatMoney(SIGNUP_CREDIT)}, and you'd pay ${formatMoney(estimate.due)}`
+                ? t("costEstimate.meterCovered", { used: money(estimate.credit), total: money(SIGNUP_CREDIT) })
+                : t("costEstimate.meterOver", { total: money(SIGNUP_CREDIT), due: money(estimate.due) })
             }
             sx={(theme) => ({
               display: "flex",
@@ -225,13 +226,13 @@ export default function CostEstimate({ model: pageModel, plansHref = "/pricing",
             })}
           >
             <span>
-              {formatMoney(estimate.credit)} of {formatMoney(SIGNUP_CREDIT)} credit
+              {t("costEstimate.creditUsed", { used: money(estimate.credit), total: money(SIGNUP_CREDIT) })}
             </span>
             {covered ? (
-              <span>{formatMoney(estimate.left)} left</span>
+              <span>{t("costEstimate.left", { left: money(estimate.left) })}</span>
             ) : (
               <Box component="span" sx={{ color: "error.text" }}>
-                you&apos;d pay {formatMoney(estimate.due)}
+                {t("costEstimate.youPay", { due: money(estimate.due) })}
               </Box>
             )}
           </Box>
@@ -252,14 +253,14 @@ export default function CostEstimate({ model: pageModel, plansHref = "/pricing",
             })}
           >
             <Box component="caption" sx={visuallyHidden}>
-              Estimated costs, first month
+              {t("costEstimate.caption")}
             </Box>
             <tbody>
               {lines.map((line) => (
                 <tr key={line.id} data-strong={line.strong || undefined}>
                   <th scope="row">{line.label}</th>
                   <td>
-                    <Changing value={formatMoney(line.amount)} />
+                    <Changing value={money(line.amount)} />
                   </td>
                 </tr>
               ))}
@@ -278,11 +279,17 @@ export default function CostEstimate({ model: pageModel, plansHref = "/pricing",
                 borderColor: "primary.line",
               })}
             >
-              Past your free credit. Monthly gives ${MONTHLY_PLAN.credits} in credits for ${MONTHLY_PLAN.price}, about{" "}
-              {estimate.monthlyCvs} CVs with {prices.label}.{" "}
-              <Link component={LocaleLink} href={plansHref} sx={{ color: "primary.text", fontWeight: 600 }}>
-                See the plans
-              </Link>
+              {t.rich("costEstimate.plan", {
+                credits: formatWholeMoney(MONTHLY_PLAN.credits, locale),
+                price: formatWholeMoney(MONTHLY_PLAN.price, locale),
+                count: estimate.monthlyCvs,
+                model: prices.label,
+                link: (chunks) => (
+                  <Link component={LocaleLink} href={plansHref} sx={{ color: "primary.text", fontWeight: 600 }}>
+                    {chunks}
+                  </Link>
+                ),
+              })}
             </Box>
           )}
         </Box>
@@ -295,7 +302,7 @@ export default function CostEstimate({ model: pageModel, plansHref = "/pricing",
             gridArea: "foot",
             m: 0
           }}>
-          An estimate. What a CV really costs depends on your profile and the length of the posting.
+          {t("costEstimate.note")}
         </Typography>
       </Box>
     </Box>

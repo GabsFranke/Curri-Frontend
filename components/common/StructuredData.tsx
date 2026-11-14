@@ -1,36 +1,23 @@
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { SITE_URL, inLanguage, localizedUrl } from "@/lib/i18n/seo";
 
 export function WebsiteStructuredData() {
   const locale = useLocale();
+  const t = useTranslations("common");
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "WebApplication",
     name: "Curri",
-    description:
-      "AI CV builder that tailors your CV to each job posting. Upload your resume, pick a job or paste a posting, review each change and download the PDF.",
+    description: t("structuredData.description"),
     url: localizedUrl(locale, "/"),
     ...inLanguage(locale),
     applicationCategory: "BusinessApplication",
     operatingSystem: "Web",
-    browserRequirements: "Requires JavaScript. Requires HTML5.",
+    browserRequirements: t("structuredData.browserRequirements"),
     // No offers: the prices are the backend's Lemon Squeezy variants, set at deploy time, so none
     // here could be kept true. No rating either: the site shows no reviews.
-    featureList: [
-      "AI-powered content generation",
-      "Professional CV templates",
-      "ATS-friendly formatting",
-      // The levels the settings offer, and the model families the pricing toggle names.
-      "Fast, Standard and Best AI levels (Claude and GLM)",
-      "Profile optimization",
-      "Job-specific CV tailoring",
-      "PDF generation",
-      "Custom templates",
-      "Inline editing",
-      "Style customization",
-      "Job board with match scores",
-      "Application tracker",
-    ],
+    // The list includes the levels the settings offer and the model families the pricing toggle names.
+    featureList: t.raw("structuredData.featureList") as string[],
   };
 
   return (

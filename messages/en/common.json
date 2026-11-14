@@ -1,1 +1,345 @@
-{}
+{
+  "ui": {
+    "loading": "Loading...",
+    "addToChat": {
+      "added": "Added \"{label}\" to chat context",
+      "tooltip": "Add to chat",
+      "labelled": "Add {label} to chat"
+    },
+    "colorPicker": {
+      "area": "Saturation and brightness",
+      "areaValue": "Saturation {saturation}%, brightness {brightness}%",
+      "hue": "Hue",
+      "hueValue": "{degrees} degrees",
+      "hex": "Hex",
+      "hexError": "Type six hex digits, like 2C5282."
+    },
+    "entityCard": {
+      "select": "Select {title}",
+      "open": "Open {title}",
+      "tags": "Tags",
+      "moreTags": "{count, plural, one {more tag} other {more tags}}"
+    },
+    "entityMenu": {
+      "more": "More actions",
+      "delete": "Delete",
+      "keep": "Keep",
+      "confirm": "Delete this {name}?"
+    },
+    "fontPicker": {
+      "web": "Web fonts",
+      "system": "System fonts",
+      "inUse": "In use"
+    },
+    "inlineEditable": {
+      "edit": "{label}: {value}. Click to edit",
+      "empty": "empty"
+    },
+    "matchRing": {
+      "Strong": "Strong match",
+      "Good": "Good match",
+      "Stretch": "Stretch"
+    },
+    "requirement": {
+      "met": "Met",
+      "partial": "Partly met",
+      "missing": "Missing"
+    },
+    "status": {
+      "Draft": "Draft",
+      "Ready": "Ready",
+      "Finalized": "Finalized",
+      "Archived": "Archived",
+      "Saved": "Saved",
+      "Applied": "Applied",
+      "Interviewing": "Interviewing",
+      "Offer": "Offer",
+      "Closed": "Closed"
+    },
+    "selectRow": {
+      "choose": "Choose"
+    },
+    "sliderRow": {
+      "mixed": "Mixed"
+    },
+    "toolbar": {
+      "clearSearch": "Clear search"
+    },
+    "viewMenu": {
+      "label": "View",
+      "labelWithFilters": "View, {count, plural, one {# filter} other {# filters}} on",
+      "clear": "Clear filters"
+    },
+    "errors": {
+      "somethingWrong": "Something went wrong",
+      "unexpected": "An unexpected error occurred",
+      "generic": "An error occurred",
+      "tryAgain": "Try Again",
+      "retry": "retry",
+      "sessionsTitle": "Failed to load sessions",
+      "createSession": "Create New Session",
+      "cvTitle": "Failed to load CV",
+      "goBack": "Go Back",
+      "networkTitle": "Connection Problem",
+      "networkMessage": "Please check your internet connection and try again.",
+      "deniedTitle": "Access Denied",
+      "deniedMessage": "You don't have permission to access this resource.",
+      "signIn": "Sign In",
+      "notFoundTitle": "Not Found",
+      "notFoundMessage": "The {resource} you're looking for doesn't exist or has been removed.",
+      "resource": "resource",
+      "goHome": "Go Home",
+      "appTitle": "Application Error",
+      "appMessage": "Something went wrong in the application. Please try refreshing the page.",
+      "refresh": "Refresh Page",
+      "timeoutTitle": "Loading Timeout",
+      "timeoutMessage": "The request is taking longer than expected ({seconds}s). Please try again."
+    },
+    "collection": {
+      "bulkActions": "Bulk actions"
+    },
+    "detailPanel": {
+      "loading": "Loading"
+    },
+    "document": {
+      "outline": "Outline",
+      "suggestions": "{count, plural, one {# suggestion} other {# suggestions}}"
+    },
+    "workspace": {
+      "canvas": "Canvas",
+      "panel": "Panel",
+      "inspector": "Inspector"
+    },
+    "suggestion": {
+      "undo": "Undo",
+      "accept": "Accept",
+      "current": "Current text:",
+      "suggested": "Suggested:"
+    },
+    "swr": {
+      "empty": "No data available",
+      "noSessions": "No chat sessions found",
+      "cvNotFound": "CV not found",
+      "signIn": "Please sign in to access this resource.",
+      "notFound": "The requested resource was not found.",
+      "server": "A server error occurred. Please try again later.",
+      "network": "Network error. Please check your connection.",
+      "unexpected": "An unexpected error occurred."
+    }
+  },
+  "structuredData": {
+    "description": "AI CV builder that tailors your CV to each job posting. Upload your resume, pick a job or paste a posting, review each change and download the PDF.",
+    "browserRequirements": "Requires JavaScript. Requires HTML5.",
+    "featureList": [
+      "AI-powered content generation",
+      "Professional CV templates",
+      "ATS-friendly formatting",
+      "Fast, Standard and Best AI levels (Claude and GLM)",
+      "Profile optimization",
+      "Job-specific CV tailoring",
+      "PDF generation",
+      "Custom templates",
+      "Inline editing",
+      "Style customization",
+      "Job board with match scores",
+      "Application tracker"
+    ]
+  },
+  "cookies": {
+    "region": "Cookie settings",
+    "title": "Cookie Settings",
+    "rejectClose": "Reject non-essential cookies",
+    "intro": "We use cookies to improve your experience on our site. Essential cookies are required for the site to function. Analytics cookies help us understand how you use Curri so we can improve it.",
+    "essentialTitle": "Essential Cookies (Always Active)",
+    "essentialBody": "Required for authentication, security, and basic site functionality. These cannot be disabled.",
+    "analyticsTitle": "Analytics Cookies (Optional)",
+    "analyticsBody": "Google Analytics helps us understand how visitors use our site. This data is anonymized and helps us improve Curri.",
+    "acceptAll": "Accept All",
+    "rejectAll": "Reject Non-Essential",
+    "hideDetails": "Hide Details",
+    "showDetails": "Cookie Details",
+    "legal": "Read our <privacy>Privacy Policy</privacy> and <terms>Terms of Service</terms>"
+  },
+  "theme": {
+    "groups": {
+      "light": "Light themes",
+      "dark": "Dark themes",
+      "accessible": "Accessible themes"
+    }
+  },
+  "toast": {
+    "notifications": "Notifications",
+    "close": "Close"
+  },
+  "profileMenu": {
+    "logIn": "Log in",
+    "account": "Your account",
+    "accountLabel": "Account: {name}",
+    "back": "Back",
+    "settings": "Settings",
+    "billing": "Billing",
+    "theme": "Theme",
+    "logOut": "Log out"
+  },
+  "footer": {
+    "tagline": "AI resume builder and free job board.",
+    "copyright": "©{year} Curri",
+    "columns": {
+      "product": "Product",
+      "resources": "Resources",
+      "legal": "Legal"
+    },
+    "links": {
+      "jobs": "Jobs",
+      "features": "Features",
+      "resumeBuilder": "Resume builder",
+      "atsOptimization": "ATS optimization",
+      "jobSearch": "Job search",
+      "applicationTracker": "Application tracker",
+      "pricing": "Pricing",
+      "blog": "Blog",
+      "templates": "Templates",
+      "careerCoaching": "Career coaching",
+      "contact": "Contact",
+      "terms": "Terms",
+      "privacy": "Privacy",
+      "refunds": "Refunds"
+    }
+  },
+  "navbar": {
+    "main": "Main",
+    "menu": "Menu",
+    "openMenu": "Open menu",
+    "dashboard": "Dashboard",
+    "logIn": "Log in",
+    "startFree": "Start free",
+    "links": {
+      "jobs": "Jobs",
+      "features": "Features",
+      "templates": "Templates",
+      "pricing": "Pricing",
+      "blog": "Blog"
+    }
+  },
+  "consent": {
+    "title": "Welcome to Curri!",
+    "subtitle": "Before you get started, please review and accept our policies:",
+    "accept": "Accept and Continue",
+    "processing": "Processing...",
+    "saveFailed": "Failed to save your consent. Please try again.",
+    "terms": "I have read and agree to the <link>Terms of Service</link>",
+    "privacy": "I have read and agree to the <link>Privacy Policy</link>",
+    "notice": "By accepting, you acknowledge that your data will be processed on Amazon Web Services (Amazon Bedrock) by AI models from Anthropic (Claude) and Z.ai (GLM) to generate CV content, and stored on Google Cloud."
+  },
+  "publicCta": {
+    "startFree": "Start free with {credit} credit",
+    "priceLine": "No subscription needed. About {price} per CV with {model}."
+  },
+  "costEstimate": {
+    "title": "Estimate · first month",
+    "model": "Model",
+    "cvsThisMonth": "CVs this month",
+    "includeImport": "Include my first profile import",
+    "summaryCovered": "{count, plural, one {# CV} other {# CVs}} with {model}, covered by your {credit} credit",
+    "summaryOver": "{count, plural, one {# CV} other {# CVs}} with {model}, {due} past your {credit} credit",
+    "spoken": "{total}: {summary}",
+    "import": "Profile import",
+    "cvsLine": "{count, plural, one {# CV} other {# CVs}} × {price}",
+    "signUpCredit": "Sign-up credit",
+    "due": "Due",
+    "creditLeft": "Credit left",
+    "meter": "Sign-up credit used",
+    "meterCovered": "{used} of {total}",
+    "meterOver": "all {total}, and you'd pay {due}",
+    "creditUsed": "{used} of {total} credit",
+    "left": "{left} left",
+    "youPay": "you'd pay {due}",
+    "caption": "Estimated costs, first month",
+    "plan": "Past your free credit. Monthly gives {credits} in credits for {price}, about {count, plural, one {# CV} other {# CVs}} with {model}. <link>See the plans</link>",
+    "note": "An estimate. What a CV really costs depends on your profile and the length of the posting."
+  },
+  "errorBoundary": {
+    "title": "Something went wrong.",
+    "body": "We've been notified and are looking into it."
+  },
+  "notFound": {
+    "metaTitle": "Page not found",
+    "title": "Page not found.",
+    "body": "This page does not exist.",
+    "home": "Go to the home page",
+    "jobs": "Browse jobs"
+  },
+  "routeErrors": {
+    "description": "Something went wrong on our side. Please try again in a moment.",
+    "tryAgain": "Try again",
+    "blog": {
+      "title": "This post could not be loaded",
+      "back": "Back to the blog"
+    },
+    "template": {
+      "title": "This template could not be loaded",
+      "back": "All templates"
+    },
+    "job": {
+      "title": "This job could not be loaded",
+      "back": "Back to jobs"
+    }
+  },
+  "markdown": {
+    "failed": "<strong>Markdown rendering failed.</strong> Displaying as plain text."
+  },
+  "agentMessages": {
+    "tailorRoleAtCompany": "Tailor my CV for the {title} role at {company}",
+    "tailorRole": "Tailor my CV for the {title} role",
+    "tailorCompany": "Tailor my CV for a position at {company}",
+    "tailorJob": "Tailor my CV for this job opportunity",
+    "instructions": "My instructions: {instructions}",
+    "designTemplate": "Design this template.",
+    "designStyles": "Styles: {styles}.",
+    "designImages": "{count, plural, one {Use the attached image as a visual reference for the layout, colours and typography.} other {Use the # attached images as visual references for the layout, colours and typography.}}",
+    "designInstructions": "Instructions: {instructions}",
+    "importExisting": "Add information from this PDF to my existing profile: {fileName}",
+    "import": "Import my profile from this PDF: {fileName}",
+    "chatBusy": "Curri is still working on this chat."
+  },
+  "fileUpload": {
+    "tooLarge": "File size exceeds 2MB limit. Your file is {size, number, ::.00}MB.",
+    "notPdf": "Invalid file type. Only PDF files are allowed.",
+    "startFailed": "Failed to start profile import. Please try again."
+  },
+  "validation": {
+    "email": "Invalid email address",
+    "phone": "Please enter a valid phone number (e.g., +1 555-123-4567)",
+    "urlFormat": "Invalid URL format",
+    "url": "Invalid URL",
+    "date": "Invalid date format (expected YYYY-MM-DD)",
+    "min": "Must be at least {min}",
+    "max": "Must be at most {max}",
+    "labelRequired": "Label is required",
+    "required": "{label} is required",
+    "invalid": "Invalid {label}"
+  },
+  "styleControls": {
+    "enterValue": "Enter value...",
+    "weights": {
+      "100": "Thin",
+      "200": "Extra light",
+      "300": "Light",
+      "400": "Regular",
+      "500": "Medium",
+      "600": "Semibold",
+      "700": "Bold",
+      "800": "Extra bold",
+      "900": "Black"
+    },
+    "sides": {
+      "vertical": "Vertical",
+      "horizontal": "Horizontal",
+      "top": "Top",
+      "right": "Right",
+      "bottom": "Bottom",
+      "left": "Left",
+      "value": "Value"
+    }
+  }
+}

@@ -8,12 +8,20 @@ import "@testing-library/jest-dom";
 jest.mock("next-intl", () => {
   const actual = jest.requireActual("next-intl");
   const messages = jest.requireActual("./messages/en").default;
+  // One translator per namespace, the same on every render, as the real hook's is.
+  const translators = new Map<string, unknown>();
+  const translatorFor = (namespace?: string) => {
+    const key = namespace ?? "";
+    if (!translators.has(key)) translators.set(key, actual.createTranslator({ locale: "en", messages, namespace }));
+    return translators.get(key);
+  };
+  const formatter = actual.createFormatter({ locale: "en" });
   return {
     ...actual,
     useLocale: () => "en",
     useMessages: () => messages,
-    useTranslations: (namespace?: string) => actual.createTranslator({ locale: "en", messages, namespace }),
-    useFormatter: () => actual.createFormatter({ locale: "en" }),
+    useTranslations: translatorFor,
+    useFormatter: () => formatter,
   };
 });
 jest.mock("next-intl/server", () => {

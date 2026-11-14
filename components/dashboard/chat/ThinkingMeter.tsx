@@ -1,20 +1,11 @@
 "use client";
 
 import React, { useId } from "react";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import type { ModelConfig, ThinkingLevel } from "@/types/modelConfig";
-
-export const THINKING_LEVEL_LABELS: Record<ThinkingLevel, string> = {
-  off: "Off",
-  low: "Low",
-  medium: "Medium",
-  high: "High",
-  xhigh: "Extra high",
-  max: "Max",
-  on: "On",
-};
 
 type Thinking = NonNullable<ModelConfig["thinking"]>;
 
@@ -42,6 +33,7 @@ interface ThinkingMeterProps {
  * Arrow keys move the choice.
  */
 export const ThinkingMeter: React.FC<ThinkingMeterProps> = ({ thinking, value, onChange, disabled = false }) => {
+  const t = useTranslations("chat");
   const labelId = useId();
   const { levels } = thinking;
   const current = currentThinkingLevel(thinking, value);
@@ -63,17 +55,17 @@ export const ThinkingMeter: React.FC<ThinkingMeterProps> = ({ thinking, value, o
     <Box>
       <Box sx={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 1, mb: 0.75 }}>
         <Typography id={labelId} variant="eyebrow" component="div" sx={{ color: "text.secondary" }}>
-          Thinking
+          {t("thinkingMeter.title")}
         </Typography>
         <Typography
           variant="caption"
           component="div"
           sx={(theme) => ({ fontFamily: theme.tokens.font.mono, color: "text.primary" })}
         >
-          {THINKING_LEVEL_LABELS[current]}
+          {t(`thinkingMeter.level.${current}`)}
           {current === thinking.default && (
             <Box component="span" sx={{ ml: 0.75, color: "text.secondary" }}>
-              default
+              {t("thinkingMeter.default")}
             </Box>
           )}
         </Typography>
@@ -87,7 +79,7 @@ export const ThinkingMeter: React.FC<ThinkingMeterProps> = ({ thinking, value, o
             raisedSoFar += 1;
             height = SHORTEST_BAR + Math.round((BAR_RANGE * raisedSoFar) / raised);
           }
-          const name = THINKING_LEVEL_LABELS[level];
+          const name = t(`thinkingMeter.level.${level}`);
           return (
             <Tooltip key={level} title={name}>
               <Box component="span" sx={{ display: "flex", flex: 1, minWidth: 0 }}>
@@ -135,7 +127,7 @@ export const ThinkingMeter: React.FC<ThinkingMeterProps> = ({ thinking, value, o
         })}
       </Box>
       <Typography variant="caption" component="p" sx={{ m: 0, mt: 0.75, color: "text.secondary" }}>
-        Higher levels think longer and cost more.
+        {t("thinkingMeter.hint")}
       </Typography>
     </Box>
   );

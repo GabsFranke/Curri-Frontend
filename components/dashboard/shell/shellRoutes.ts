@@ -23,16 +23,6 @@ export const SHELL_PATHS: Record<ShellSection, string> = {
 /** The New template page. */
 export const NEW_TEMPLATE_PATH = `${SHELL_PATHS.templates}/new`;
 
-export const SECTION_LABELS: Record<ShellSection, string> = {
-  jobs: "Jobs",
-  cvs: "CVs",
-  applications: "Applications",
-  profile: "Profile",
-  templates: "Templates",
-  billing: "Billing",
-  settings: "Settings",
-};
-
 export interface ShellRoute {
   /** What the chat's open or closed choice is remembered under. */
   key: string;
@@ -42,7 +32,7 @@ export interface ShellRoute {
   isWorkspace: boolean;
   /** The CV or template a workspace edits. */
   entityId: string | null;
-  /** The name of a plain page under a section (`New CV`), for the breadcrumb. */
+  /** Set on a plain page under a section (`New CV`); the breadcrumb names it from the `app.shell.pages` messages. */
   pageLabel?: string;
 }
 

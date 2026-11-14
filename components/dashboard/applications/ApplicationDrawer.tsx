@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import {
   Alert,
@@ -36,14 +37,30 @@ import { useApplication } from "@/hooks/useApplication";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import InlineConfirm from "@/components/ui/InlineConfirm";
 import DetailPanel, { DetailPanelHeader, DetailSection } from "@/components/ui/patterns/DetailPanel";
-import { APPLICATION_STATUS_LABELS, APPLICATION_STATUS_ORDER, statusDotColor } from "./applicationStatus";
+import { APPLICATION_STATUS_ORDER, statusDotColor, statusLabel } from "./applicationStatus";
 import { calendarDay } from "./applicationDates";
+import type { ApplicationsT } from "./applicationsT";
+import { pickerLocale } from "./pickerLocale";
+import { intlLocale } from "@/lib/i18n/format";
 
-const PRIORITY_LABELS: Record<ApplicationPriority, string> = {
-  [ApplicationPriorities.HIGH]: "High",
-  [ApplicationPriorities.MEDIUM]: "Medium",
-  [ApplicationPriorities.LOW]: "Low",
-};
+const PRIORITIES: ApplicationPriority[] = [
+  ApplicationPriorities.HIGH,
+  ApplicationPriorities.MEDIUM,
+  ApplicationPriorities.LOW,
+];
+
+/** What `save` names when it fails: the key of a field in the `drawer.fields` messages. */
+type SavedField =
+  | "company"
+  | "jobTitle"
+  | "source"
+  | "contactPerson"
+  | "notes"
+  | "dateApplied"
+  | "followUpDate"
+  | "postingLink"
+  | "priority"
+  | "cv";
 
 /** A select's "nothing chosen" value (MUI selects need a string). */
 const NONE = "";
@@ -75,10 +92,10 @@ const isValidUrl = (value: string) => {
 };
 
 /** "Added as Applied", "Moved from Interviewing to Rejected". */
-const describeEvent = ({ from_status, to_status }: ApplicationEvent) =>
+const describeEvent = ({ from_status, to_status }: ApplicationEvent, t: ApplicationsT) =>
   from_status
-    ? `Moved from ${APPLICATION_STATUS_LABELS[from_status]} to ${APPLICATION_STATUS_LABELS[to_status]}`
-    : `Added as ${APPLICATION_STATUS_LABELS[to_status]}`;
+    ? t("drawer.movedFromTo", { from: statusLabel(from_status, t), to: statusLabel(to_status, t) })
+    : t("drawer.addedAs", { status: statusLabel(to_status, t) });
 
 /**
  * The value a select or a date field shows while the server saves it: set at
@@ -160,6 +177,8 @@ function DayField({ label, value, required = false, onSave }: DayFieldProps) {
 }
 
 function History({ applicationId }: { applicationId: string }) {
+  const t = useTranslations("app.applications");
+  const locale = useLocale();
   const { application, error, isLoading, refresh } = useApplication(applicationId);
   if (error && !application) {
     return (
@@ -167,11 +186,11 @@ function History({ applicationId }: { applicationId: string }) {
         severity="error"
         action={
           <Button color="inherit" size="small" onClick={() => void refresh()}>
-            Try again
+            {t("drawer.tryAgain")}
           </Button>
         }
       >
-        Could not load the history.
+        {t("drawer.historyFailed")}
       </Alert>
     );
   }
@@ -211,9 +230,15 @@ function History({ applicationId }: { applicationId: string }) {
             />
           )}
           <Box sx={{ minWidth: 0 }}>
-            <Typography variant="body2">{describeEvent(event)}</Typography>
+            <Typography variant="body2">{describeEvent(event, t)}</Typography>
             <Typography variant="caption" sx={{ color: "text.secondary" }}>
-              {format(new Date(event.created_at), "MMM d, yyyy, h:mm a")}
+              {new Intl.DateTimeFormat(intlLocale(locale), {
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+                hour: "numeric",
+                minute: "2-digit",
+              }).format(new Date(event.created_at))}
             </Typography>
           </Box>
         </Box>
@@ -248,6 +273,7 @@ function AddApplicationForm({
   /** Tells the drawer while a request is in flight, so Escape and a click beside it don't close the panel. */
   onBusyChange: (busy: boolean) => void;
 }) {
+  const t = useTranslations("app.applications");
   const { showSnackbar } = useSnackbar();
   const [cvId, setCvId] = useState(defaultCvId ?? NO_CV);
   const defaultCv = defaultCvId ? cvs?.find((cv) => cv.id === defaultCvId) : undefined;
@@ -256,10 +282,10 @@ function AddApplicationForm({
     onBusyChange(true);
     try {
       const created = await onCreate({ ...data, ...(cvId ? { cv_id: cvId } : {}) });
-      showSnackbar(`Added ${data.company_name}`, "success");
+      showSnackbar(t("drawer.added", { company: data.company_name ?? "" }), "success");
       onCreated(created);
     } catch {
-      showSnackbar("Could not add the application. Please try again.", "error");
+      showSnackbar(t("drawer.addFailed"), "error");
     } finally {
       onBusyChange(false);
     }
@@ -273,7 +299,7 @@ function AddApplicationForm({
           color: "text.secondary",
           mb: 2.5
         }}>
-        A job you applied to, and how it is going.
+        {t("drawer.addIntro")}
       </Typography>
       <ApplicationForm
         id={formId}
@@ -288,17 +314,17 @@ function AddApplicationForm({
         <TextField
           select
           fullWidth
-          label="Sent with"
+          label={t("drawer.sentWith")}
           value={cvId}
           onChange={(event) => setCvId(event.target.value)}
-          helperText="The CV you applied with, if any"
+          helperText={t("drawer.sentWithHint")}
           // "No CV" is a choice of its own: it shows, under the label.
           slotProps={EMPTY_CHOICE_SLOT_PROPS}
         >
-          <MenuItem value={NO_CV}>No CV</MenuItem>
+          <MenuItem value={NO_CV}>{t("drawer.noCv")}</MenuItem>
           {(cvs ?? []).map((cv) => (
             <MenuItem key={cv.id} value={cv.id}>
-              {getCvLabel(cv)}
+              {getCvLabel(cv, t("card.untitledCv"))}
             </MenuItem>
           ))}
         </TextField>
@@ -364,6 +390,8 @@ export default function ApplicationDrawer({
   onCreated,
   onCancelAdd,
 }: ApplicationDrawerProps) {
+  const t = useTranslations("app.applications");
+  const locale = useLocale();
   const router = useRouter();
   const titleId = useId();
   // An open application takes the place of the add form; closing, the panel keeps what it showed.
@@ -403,23 +431,23 @@ export default function ApplicationDrawer({
     if (deleted) setConfirmDeleteId(null);
   };
 
-  const save = async (request: UpdateApplicationRequest, what: string) => {
+  const save = async (request: UpdateApplicationRequest, what: SavedField) => {
     if (!shown) return;
     try {
       await onUpdate(shown.id, request);
     } catch (saveError) {
-      showSnackbar(`Could not save the ${what}. Please try again.`, "error");
+      showSnackbar(t("drawer.saveFailed", { what }), "error");
       throw saveError;
     }
   };
 
   /** For a text field: empty clears it. */
-  const saveText = (field: "job_title" | "source" | "contact_person" | "notes", what: string) => (value: string) =>
+  const saveText = (field: "job_title" | "source" | "contact_person" | "notes", what: SavedField) => (value: string) =>
     save({ [field]: value.trim() || null }, what);
 
   const saveCompany = async (value: string) => {
     if (!value.trim()) {
-      showSnackbar("An application needs a company.", "error");
+      showSnackbar(t("drawer.companyRequired"), "error");
       throw new Error("Company required");
     }
     await save({ company_name: value.trim() }, "company");
@@ -428,10 +456,10 @@ export default function ApplicationDrawer({
   const saveUrl = async (value: string) => {
     const url = value.trim();
     if (url && !isValidUrl(url)) {
-      showSnackbar("Enter the posting's full link, starting with https://", "error");
+      showSnackbar(t("drawer.invalidLink"), "error");
       throw new Error("Invalid URL");
     }
-    await save({ application_url: url || null }, "posting link");
+    await save({ application_url: url || null }, "postingLink");
   };
 
   /** Closes it, unless the add form is saving; a text field being edited loses focus first, so what was typed is saved. */
@@ -445,9 +473,9 @@ export default function ApplicationDrawer({
 
   const sentWith = shown?.cv_metadata_id ? cvs?.find((cv) => cv.id === shown.cv_metadata_id) : undefined;
   // The CV it was sent with stays offered, even when it is not among the CVs loaded.
-  const cvOptions = (cvs ?? []).map((cv) => ({ id: cv.id, name: getCvLabel(cv) }));
+  const cvOptions = (cvs ?? []).map((cv) => ({ id: cv.id, name: getCvLabel(cv, t("card.untitledCv")) }));
   if (shown?.cv && !cvOptions.some((cv) => cv.id === shown.cv?.id)) {
-    cvOptions.unshift({ id: shown.cv.id, name: shown.cv.cv_name?.trim() || "Untitled CV" });
+    cvOptions.unshift({ id: shown.cv.id, name: shown.cv.cv_name?.trim() || t("card.untitledCv") });
   }
 
   // The status and priority selects, in the row under the header.
@@ -457,7 +485,7 @@ export default function ApplicationDrawer({
       <TextField
         select
         size="small"
-        label="Status"
+        label={t("drawer.status")}
         value={shown.status}
         onChange={(event) => onMove(shown.id, event.target.value as ApplicationStatus)}
         slotProps={{ select: { MenuProps: JOBS_SELECT_MENU_PROPS } }}
@@ -467,7 +495,7 @@ export default function ApplicationDrawer({
           <MenuItem key={status} value={status}>
             <Box sx={{ display: "flex", alignItems: "center" }}>
               <StatusDot status={status} />
-              {APPLICATION_STATUS_LABELS[status]}
+              {statusLabel(status, t)}
             </Box>
           </MenuItem>
         ))}
@@ -475,7 +503,7 @@ export default function ApplicationDrawer({
       <TextField
         select
         size="small"
-        label="Priority"
+        label={t("drawer.priority")}
         value={priority}
         onChange={(event) => {
           const next = event.target.value;
@@ -487,10 +515,10 @@ export default function ApplicationDrawer({
         slotProps={EMPTY_CHOICE_SLOT_PROPS}
         sx={{ flex: "1 1 140px", maxWidth: { sm: 180 } }}
       >
-        <MenuItem value={NONE}>Not set</MenuItem>
-        {Object.entries(PRIORITY_LABELS).map(([value, label]) => (
+        <MenuItem value={NONE}>{t("drawer.notSet")}</MenuItem>
+        {PRIORITIES.map((value) => (
           <MenuItem key={value} value={value}>
-            {label}
+            {t(`drawer.priorities.${value}`)}
           </MenuItem>
         ))}
       </TextField>
@@ -502,25 +530,25 @@ export default function ApplicationDrawer({
       open={open}
       onClose={close}
       labelledBy={mode === "add" || shown ? titleId : undefined}
-      label="Application details"
+      label={t("drawer.details")}
       // Another application starts at the top of the panel.
       contentKey={mode === "add" ? "add" : (shown?.id ?? null)}
       // The page puts focus back on the application's card (or Add application), wherever it is now.
       disableRestoreFocus
       header={
         mode === "add" ? (
-          <DetailPanelHeader titleId={titleId} title="Add application" closeLabel="Close Add application" onClose={close} />
+          <DetailPanelHeader titleId={titleId} title={t("drawer.addTitle")} closeLabel={t("drawer.closeAdd")} onClose={close} />
         ) : shown ? (
           <DetailPanelHeader
             titleId={titleId}
             title={shown.job_title || shown.company_name}
             subtitle={shown.job_title ? shown.company_name : undefined}
             tile={<CompanyTile name={shown.company_name} />}
-            closeLabel="Close application details"
+            closeLabel={t("drawer.closeDetails")}
             onClose={close}
           />
         ) : (
-          <DetailPanelHeader title="Application" closeLabel="Close application details" onClose={close} />
+          <DetailPanelHeader title={t("drawer.application")} closeLabel={t("drawer.closeDetails")} onClose={close} />
         )
       }
       actions={actions}
@@ -528,10 +556,10 @@ export default function ApplicationDrawer({
         mode === "add" ? (
           <>
             <Button color="inherit" onClick={close} disabled={addBusy}>
-              Cancel
+              {t("drawer.cancel")}
             </Button>
             <Button type="submit" form={formId} variant="contained" disabled={addBusy}>
-              {addBusy ? "Adding..." : "Add application"}
+              {addBusy ? t("drawer.adding") : t("drawer.addTitle")}
             </Button>
           </>
         ) : undefined
@@ -548,80 +576,80 @@ export default function ApplicationDrawer({
         />
       ) : !shown ? (
         missing ? (
-          <Alert severity="info">This application no longer exists. It may have been deleted.</Alert>
+          <Alert severity="info">{t("drawer.missing")}</Alert>
         ) : (
           <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
-            <CircularProgress aria-label="Loading the application" />
+            <CircularProgress aria-label={t("drawer.loading")} />
           </Box>
         )
       ) : (
         // Keyed by application: a field being edited never carries its text to another one.
-        <LocalizationProvider key={shown.id} dateAdapter={AdapterDayjs}>
-          <DetailSection title="Details">
+        <LocalizationProvider key={shown.id} dateAdapter={AdapterDayjs} {...pickerLocale(locale)}>
+          <DetailSection title={t("drawer.sectionDetails")}>
             <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" }, gap: 2, mb: 1.5 }}>
               <DayField
-                label="Applied on"
+                label={t("drawer.appliedOn")}
                 value={shown.application_date}
                 required
-                onSave={(day) => save({ application_date: day ?? undefined }, "date applied")}
+                onSave={(day) => save({ application_date: day ?? undefined }, "dateApplied")}
               />
               <DayField
-                label="Follow up on"
+                label={t("drawer.followUpOn")}
                 value={shown.follow_up_date}
-                onSave={(day) => save({ follow_up_date: day }, "follow-up date")}
+                onSave={(day) => save({ follow_up_date: day }, "followUpDate")}
               />
             </Box>
             <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" }, columnGap: 2, mx: -0.5 }}>
               <EditableField
-                label="Company"
+                label={t("drawer.company")}
                 value={shown.company_name}
                 onSave={saveCompany}
-                emptyText="No company"
+                emptyText={t("drawer.noCompany")}
                 saveOnBlur
               />
               <EditableField
                 saveOnBlur
-                label="Job title"
+                label={t("drawer.jobTitle")}
                 value={shown.job_title ?? ""}
-                onSave={saveText("job_title", "job title")}
-                placeholder="e.g., Senior Software Engineer"
-                emptyText="No job title"
+                onSave={saveText("job_title", "jobTitle")}
+                placeholder={t("drawer.jobTitlePlaceholder")}
+                emptyText={t("drawer.noJobTitle")}
               />
               <EditableField
                 saveOnBlur
-                label="Source"
+                label={t("drawer.source")}
                 value={shown.source ?? ""}
                 onSave={saveText("source", "source")}
-                placeholder="e.g., LinkedIn, Referral"
-                emptyText="Not set"
+                placeholder={t("drawer.sourcePlaceholder")}
+                emptyText={t("drawer.notSet")}
               />
               <EditableField
                 saveOnBlur
-                label="Contact person"
+                label={t("drawer.contactPerson")}
                 value={shown.contact_person ?? ""}
-                onSave={saveText("contact_person", "contact person")}
-                placeholder="Recruiter or hiring manager"
-                emptyText="Not set"
+                onSave={saveText("contact_person", "contactPerson")}
+                placeholder={t("drawer.contactPlaceholder")}
+                emptyText={t("drawer.notSet")}
               />
               <Box sx={{ gridColumn: "1 / -1" }}>
                 <EditableField
                   saveOnBlur
-                  label="Posting link"
+                  label={t("drawer.postingLink")}
                   value={shown.application_url ?? ""}
                   onSave={saveUrl}
                   placeholder="https://..."
-                  emptyText="No link"
+                  emptyText={t("drawer.noLink")}
                   isUrl
                 />
               </Box>
               <Box sx={{ gridColumn: "1 / -1" }}>
                 <EditableField
                   saveOnBlur
-                  label="Notes"
+                  label={t("drawer.notes")}
                   value={shown.notes ?? ""}
                   onSave={saveText("notes", "notes")}
-                  placeholder="Anything to remember about this application"
-                  emptyText="No notes"
+                  placeholder={t("drawer.notesPlaceholder")}
+                  emptyText={t("drawer.noNotes")}
                   multiline
                   rows={4}
                 />
@@ -629,7 +657,7 @@ export default function ApplicationDrawer({
             </Box>
           </DetailSection>
 
-          <DetailSection title="Sent with">
+          <DetailSection title={t("drawer.sentWith")}>
             <Box sx={{ display: "flex", gap: 2, alignItems: "flex-start" }}>
               {sentWith && (
                 <Box sx={{ p: 1, bgcolor: "action.hover", borderRadius: 1, flexShrink: 0 }}>
@@ -640,17 +668,17 @@ export default function ApplicationDrawer({
                 <TextField
                   select
                   size="small"
-                  label="CV"
+                  label={t("drawer.cv")}
                   value={cvId}
                   onChange={(event) => {
                     const next = event.target.value;
                     setCvId(next);
-                    save({ cv_id: next || null }, "CV").catch(() => setCvId(shown.cv_metadata_id ?? NONE));
+                    save({ cv_id: next || null }, "cv").catch(() => setCvId(shown.cv_metadata_id ?? NONE));
                   }}
                   slotProps={EMPTY_CHOICE_SLOT_PROPS}
                   sx={{ maxWidth: 360 }}
                 >
-                  <MenuItem value={NONE}>No CV</MenuItem>
+                  <MenuItem value={NONE}>{t("drawer.noCv")}</MenuItem>
                   {cvOptions.map((cv) => (
                     <MenuItem key={cv.id} value={cv.id}>
                       {cv.name}
@@ -666,7 +694,7 @@ export default function ApplicationDrawer({
                       onClick={() => router.push(cvPath(shown.cv_metadata_id as string))}
                       sx={{ borderColor: "divider", height: 36 }}
                     >
-                      Open CV
+                      {t("drawer.openCv")}
                     </Button>
                   </Box>
                 )}
@@ -674,7 +702,7 @@ export default function ApplicationDrawer({
             </Box>
           </DetailSection>
 
-          <DetailSection title="History">
+          <DetailSection title={t("drawer.history")}>
             <History applicationId={shown.id} />
           </DetailSection>
 
@@ -686,12 +714,12 @@ export default function ApplicationDrawer({
               onClick={() => setConfirmDeleteId(shown.id)}
               sx={{ mt: 1.5, ml: -1 }}
             >
-              Delete application
+              {t("drawer.delete")}
             </Button>
             {confirmingDelete && (
               <Box sx={{ mt: 1 }}>
                 <InlineConfirm
-                  label={`Delete the application to ${shown.company_name}?`}
+                  label={t("card.deleteQuestion", { company: shown.company_name })}
                   tone="error"
                   onClose={() => !deleting && setConfirmDeleteId(null)}
                   returnFocusRef={deleteButtonRef}
@@ -706,15 +734,15 @@ export default function ApplicationDrawer({
                         aria-disabled={deleting || undefined}
                         startIcon={deleting ? <CircularProgress size={14} color="inherit" /> : undefined}
                       >
-                        Delete
+                        {t("drawer.deleteConfirm")}
                       </Button>
                       <Button size="small" color="inherit" onClick={() => setConfirmDeleteId(null)} disabled={deleting}>
-                        Keep
+                        {t("drawer.keep")}
                       </Button>
                     </>
                   }
                 >
-                  <Typography variant="body2">Its history goes with it. You can&apos;t undo this.</Typography>
+                  <Typography variant="body2">{t("card.deleteNote")}</Typography>
                 </InlineConfirm>
               </Box>
             )}

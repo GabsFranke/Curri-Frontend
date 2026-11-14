@@ -6,6 +6,7 @@
  * Pure (no React); `suggestedCountry` reads `navigator` only when called
  * without arguments, so call it after mount (never during server render).
  */
+import { intlLocale } from "@/lib/i18n/format";
 
 /**
  * Every officially assigned ISO 3166-1 alpha-2 code (249) plus `XK` (Kosovo,
@@ -56,31 +57,38 @@ export function isCountryCode(value: unknown): value is string {
   return typeof value === "string" && CODE_SET.has(value);
 }
 
-let displayNames: Intl.DisplayNames | null | undefined;
+const displayNames = new Map<string, Intl.DisplayNames | null>();
 
-function getDisplayNames(): Intl.DisplayNames | null {
-  if (displayNames === undefined) {
+function getDisplayNames(locale: string): Intl.DisplayNames | null {
+  let names = displayNames.get(locale);
+  if (names === undefined) {
     try {
-      displayNames = new Intl.DisplayNames(["en"], { type: "region" });
+      names = new Intl.DisplayNames([intlLocale(locale)], { type: "region" });
     } catch {
-      displayNames = null;
+      names = null;
     }
+    displayNames.set(locale, names);
   }
-  return displayNames;
+  return names;
 }
 
-/** English name of a country code (`Intl.DisplayNames`), or the code itself when unknown. */
-export function countryName(code: string): string {
+/** The name of a country code in the site locale (`Intl.DisplayNames`), or the code itself when unknown. */
+export function countryNameIn(code: string, locale: string): string {
   try {
-    return getDisplayNames()?.of(code) ?? code;
+    return getDisplayNames(locale)?.of(code) ?? code;
   } catch {
     return code;
   }
 }
 
-/** The codes sorted by English name. */
-export function sortByCountryName(codes: readonly string[]): string[] {
-  return [...codes].sort((a, b) => countryName(a).localeCompare(countryName(b), "en"));
+/** English name of a country code. Takes only the code, so it can be passed to `map` and `getOptionLabel`. */
+export function countryName(code: string): string {
+  return countryNameIn(code, "en");
+}
+
+/** The codes sorted by name in the site locale (English by default). */
+export function sortByCountryName(codes: readonly string[], locale = "en"): string[] {
+  return [...codes].sort((a, b) => countryNameIn(a, locale).localeCompare(countryNameIn(b, locale), intlLocale(locale)));
 }
 
 /**
@@ -110,16 +118,18 @@ function fold(text: string): string {
     .trim();
 }
 
-let searchIndex: Map<string, string> | null = null;
+const searchIndexes = new Map<string, Map<string, string>>();
 
-/** Folded name, aliases and code of every country (built once). */
-function getSearchIndex(): Map<string, string> {
-  if (!searchIndex) {
-    searchIndex = new Map(
-      COUNTRY_CODES.map((code) => [code, fold(`${countryName(code)} ${ALIASES[code] ?? ""}`)])
+/** Folded name, aliases (English) and code of every country in the site locale (built once per locale). */
+function getSearchIndex(locale: string): Map<string, string> {
+  let index = searchIndexes.get(locale);
+  if (!index) {
+    index = new Map(
+      COUNTRY_CODES.map((code) => [code, fold(`${countryNameIn(code, locale)} ${ALIASES[code] ?? ""}`)])
     );
+    searchIndexes.set(locale, index);
   }
-  return searchIndex;
+  return index;
 }
 
 /**
@@ -129,13 +139,17 @@ function getSearchIndex(): Map<string, string> {
  * group by name. A blank query returns every candidate by name.
  * `candidates` defaults to every code.
  */
-export function searchCountries(query: string, candidates: readonly string[] = COUNTRY_CODES): string[] {
+export function searchCountries(
+  query: string,
+  candidates: readonly string[] = COUNTRY_CODES,
+  locale = "en"
+): string[] {
   const needle = fold(query);
-  if (!needle) return sortByCountryName(candidates);
-  const index = getSearchIndex();
+  if (!needle) return sortByCountryName(candidates, locale);
+  const index = getSearchIndex(locale);
   const ranked: Array<{ code: string; rank: number }> = [];
   for (const code of candidates) {
-    const text = index.get(code) ?? fold(countryName(code));
+    const text = index.get(code) ?? fold(countryNameIn(code, locale));
     let rank: number;
     if (text.startsWith(needle) || code.toLowerCase() === needle) rank = 0;
     else if (` ${text}`.includes(` ${needle}`)) rank = 1;
@@ -144,7 +158,11 @@ export function searchCountries(query: string, candidates: readonly string[] = C
     ranked.push({ code, rank });
   }
   return ranked
-    .sort((a, b) => a.rank - b.rank || countryName(a.code).localeCompare(countryName(b.code), "en"))
+    .sort(
+      (a, b) =>
+        a.rank - b.rank ||
+        countryNameIn(a.code, locale).localeCompare(countryNameIn(b.code, locale), intlLocale(locale))
+    )
     .map((item) => item.code);
 }
 

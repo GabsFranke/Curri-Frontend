@@ -1,18 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import type { Theme } from "@mui/material/styles";
 import { REDUCED_MOTION, animate, createLoop, ignoreStop, pop, usePrefersReducedMotion, watchVisibility } from "../motion";
 import { widgetFrameSx } from "./frame";
 
-const FIELDS = [
-  ["Name", "Maya Patel"],
-  ["Headline", "Junior Frontend Developer"],
-  ["Location", "Brooklyn, NY"],
-] as const;
-
-const SKILLS = ["React", "TypeScript", "Figma", "+9 more"];
+/** The sample profile's labels and values (the person, her skills and her city are names and stay as they are). */
+type Fields = (readonly [label: string, value: string])[];
 
 interface ImportState {
   /** Characters shown of each field. */
@@ -23,7 +19,12 @@ interface ImportState {
   popChips: boolean;
 }
 
-const FILLED: ImportState = { typed: FIELDS.map(([, value]) => value.length), chips: SKILLS.length, foot: true, popChips: false };
+const filled = (fields: Fields, skills: string[]): ImportState => ({
+  typed: fields.map(([, value]) => value.length),
+  chips: skills.length,
+  foot: true,
+  popChips: false,
+});
 
 const importSx = (theme: Theme) => {
   const rem = theme.typography.pxToRem;
@@ -102,14 +103,24 @@ const importSx = (theme: Theme) => {
  * runs only while the widget is in view.
  */
 export default function ImportWidget() {
+  const t = useTranslations("marketing");
+  const fields: Fields = [
+    [t("landing.widgets.import.fields.name"), "Maya Patel"],
+    [t("landing.widgets.import.fields.headline"), t("landing.widgets.import.headline")],
+    [t("landing.widgets.import.fields.location"), "Brooklyn, NY"],
+  ];
+  const skills = ["React", "TypeScript", "Figma", t("landing.widgets.import.moreSkills")];
+  // The loop reads the sample through this, so a new translator never restarts it.
+  const sampleRef = useRef({ fields, skills });
+  sampleRef.current = { fields, skills };
   const reduced = usePrefersReducedMotion();
-  const [state, setState] = useState<ImportState>(FILLED);
+  const [state, setState] = useState<ImportState>(() => filled(fields, skills));
   const rootRef = useRef<HTMLDivElement>(null);
   const pdfRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (reduced) {
-      setState(FILLED);
+      setState(filled(sampleRef.current.fields, sampleRef.current.skills));
       return;
     }
     const root = rootRef.current;
@@ -123,21 +134,22 @@ export default function ImportWidget() {
     const run = async () => {
       for (;;) {
         await loop.wait(2800);
-        setState({ typed: FIELDS.map(() => 0), chips: 0, foot: false, popChips: true });
+        const { fields: sampleFields, skills: sampleSkills } = sampleRef.current;
+        setState({ typed: sampleFields.map(() => 0), chips: 0, foot: false, popChips: true });
         const drop = animate(pdf, [{ transform: "translateY(-70px)", opacity: 0 }, { transform: "none", opacity: 1 }], {
           duration: 600,
           easing: "cubic-bezier(.2, .8, .2, 1)",
         });
         if (drop) loop.track(drop);
         await loop.wait(800);
-        for (let field = 0; field < FIELDS.length; field += 1) {
-          for (let shown = 1; shown <= FIELDS[field][1].length; shown += 1) {
+        for (let field = 0; field < sampleFields.length; field += 1) {
+          for (let shown = 1; shown <= sampleFields[field][1].length; shown += 1) {
             setState((current) => ({ ...current, typed: current.typed.map((n, i) => (i === field ? shown : n)) }));
             await loop.wait(24);
           }
           await loop.wait(120);
         }
-        for (let chips = 1; chips <= SKILLS.length; chips += 1) {
+        for (let chips = 1; chips <= sampleSkills.length; chips += 1) {
           setState((current) => ({ ...current, chips }));
           await loop.wait(110);
         }
@@ -160,20 +172,20 @@ export default function ImportWidget() {
         </svg>
         <div>
           <b>Maya_Patel_CV.pdf</b>
-          <span>143.7 KB</span>
+          <span>{t("landing.widgets.import.fileSize", { size: 143.7 })}</span>
         </div>
       </div>
       <dl>
-        {FIELDS.map(([label, value], index) => (
+        {fields.map(([label, value], index) => (
           <div key={label}>
             <dt>{label}</dt>
             <dd>{value.slice(0, state.typed[index])}</dd>
           </div>
         ))}
         <div>
-          <dt>Skills</dt>
+          <dt>{t("landing.widgets.import.fields.skills")}</dt>
           <dd className="chips">
-            {SKILLS.slice(0, state.chips).map((skill) => (
+            {skills.slice(0, state.chips).map((skill) => (
               <span key={skill} className={state.popChips ? "chip pop" : "chip"}>
                 {skill}
               </span>
@@ -182,7 +194,7 @@ export default function ImportWidget() {
         </div>
       </dl>
       <div className="foot" style={{ opacity: state.foot ? 1 : 0 }}>
-        Found 12 skills · 2 roles · 2 schools
+        {t("landing.widgets.import.found")}
       </div>
     </Box>
   );

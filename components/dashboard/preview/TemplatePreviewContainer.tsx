@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { Box, Typography, Alert, Button } from "@mui/material";
 import { Error as ErrorIcon } from "@mui/icons-material";
@@ -55,6 +56,7 @@ export const TemplatePreviewContainer: React.FC<
   additionalCSS = "",
   placeholderSrc,
 }) => {
+  const t = useTranslations("cv.preview");
   // Local state for rendering
   // Errors the iframe reports; the server's render error comes from the hook
   const [iframeError, setIframeError] = useState<string | null>(null);
@@ -163,18 +165,18 @@ export const TemplatePreviewContainer: React.FC<
           sx={{ maxWidth: 600 }}
           action={
             <Button color="inherit" size="small" onClick={compositionError ? reloadComposed : retry}>
-              Try again
+              {t("tryAgain")}
             </Button>
           }
         >
           <Typography variant="h6" gutterBottom>
-            Preview error
+            {t("errorTitle")}
           </Typography>
           <Typography variant="body2">
             {error?.message ||
               compositionError?.message ||
               renderError ||
-              "An unexpected error occurred."}
+              t("unexpected")}
           </Typography>
         </Alert>
       </Box>
@@ -195,10 +197,10 @@ export const TemplatePreviewContainer: React.FC<
         }}
       >
         <Typography variant="h5" gutterBottom sx={{ color: "text.secondary" }}>
-          No Template Selected
+          {t("noTemplateTitle")}
         </Typography>
         <Typography variant="body1" sx={{ color: "text.secondary" }}>
-          Select a template to see a live preview.
+          {t("noTemplateText")}
         </Typography>
       </Box>
     );

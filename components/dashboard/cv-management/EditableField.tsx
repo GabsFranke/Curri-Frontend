@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useState, useRef, useEffect, useId, useLayoutEffect } from "react";
 import { Box, ButtonBase, TextField, Typography, IconButton, Tooltip } from "@mui/material";
 import { getFilledShade } from "@/styles/theme";
@@ -55,11 +56,12 @@ const EditableField: React.FC<EditableFieldProps> = ({
   rows = 1,
   placeholder,
   variant = "body2",
-  emptyText = "Not set",
+  emptyText,
   isUrl = false,
   hideLabel = false,
   saveOnBlur = false,
 }) => {
+  const t = useTranslations("cv.editableField");
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState(value);
   const [isSaving, setIsSaving] = useState(false);
@@ -212,7 +214,7 @@ const EditableField: React.FC<EditableFieldProps> = ({
             }}
           />
           <Box sx={{ display: "flex", gap: 0.5 }}>
-            <Tooltip title="Save">
+            <Tooltip title={t("save")}>
               <IconButton
                 size="small"
                 onClick={handleSave}
@@ -231,7 +233,7 @@ const EditableField: React.FC<EditableFieldProps> = ({
                 <CheckIcon fontSize="inherit" />
               </IconButton>
             </Tooltip>
-            <Tooltip title="Cancel">
+            <Tooltip title={t("cancel")}>
               <IconButton
                 size="small"
                 onClick={handleCancel}
@@ -285,7 +287,7 @@ const EditableField: React.FC<EditableFieldProps> = ({
         }),
       }}
     >
-      {value || emptyText}
+      {value || (emptyText ?? t("notSet"))}
     </Typography>
   );
 
@@ -344,7 +346,7 @@ const EditableField: React.FC<EditableFieldProps> = ({
                 {label}
               </Typography>
               {showLinkIcon && (
-                <Tooltip title="Open link">
+                <Tooltip title={t("openLink")}>
                   <IconButton
                     className="link-icon"
                     size="small"
@@ -375,7 +377,7 @@ const EditableField: React.FC<EditableFieldProps> = ({
           still scroll, and its click (Enter or Space) reaches the box like a click anywhere on the field. */}
       <ButtonBase
         ref={buttonRef}
-        aria-label={`Edit ${label}`}
+        aria-label={t("edit", { label })}
         aria-describedby={valueId}
         disableRipple
         sx={{

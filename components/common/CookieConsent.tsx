@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useLocale } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   Box,
   Button,
@@ -24,6 +24,7 @@ interface CookiePreferences {
 
 export default function CookieConsent() {
   const locale = useLocale();
+  const t = useTranslations('common');
   const [showBanner, setShowBanner] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
 
@@ -96,7 +97,7 @@ export default function CookieConsent() {
   return (
     <Box
       role="region"
-      aria-label="Cookie settings"
+      aria-label={t('cookies.region')}
       sx={(theme) => ({
         position: 'fixed',
         bottom: 16,
@@ -115,21 +116,20 @@ export default function CookieConsent() {
     >
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
         <Typography variant="h6" component="h2">
-          Cookie Settings
+          {t('cookies.title')}
         </Typography>
         <IconButton
           size="small"
           onClick={handleRejectAll}
           sx={{ mr: -0.5 }}
-          aria-label="Reject non-essential cookies"
+          aria-label={t('cookies.rejectClose')}
         >
           <CloseIcon fontSize="small" />
         </IconButton>
       </Box>
 
       <Typography variant="body2" sx={{ color: "text.secondary" }}>
-        We use cookies to improve your experience on our site. Essential cookies are required for the site to function. 
-        Analytics cookies help us understand how you use Curri so we can improve it.
+        {t('cookies.intro')}
       </Typography>
 
       <Collapse in={showDetails}>
@@ -142,7 +142,7 @@ export default function CookieConsent() {
           })}
         >
           <Typography variant="subtitle2" gutterBottom>
-            Essential Cookies (Always Active)
+            {t('cookies.essentialTitle')}
           </Typography>
           <Typography
             variant="body2"
@@ -150,25 +150,25 @@ export default function CookieConsent() {
               color: "text.secondary",
               marginBottom: "16px"
             }}>
-            Required for authentication, security, and basic site functionality. These cannot be disabled.
+            {t('cookies.essentialBody')}
           </Typography>
 
           <Typography variant="subtitle2" gutterBottom>
-            Analytics Cookies (Optional)
+            {t('cookies.analyticsTitle')}
           </Typography>
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            Google Analytics helps us understand how visitors use our site. This data is anonymized and helps us improve Curri.
+            {t('cookies.analyticsBody')}
           </Typography>
         </Box>
       </Collapse>
 
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center', mt: 2.5 }}>
         <Button variant="contained" onClick={handleAcceptAll}>
-          Accept All
+          {t('cookies.acceptAll')}
         </Button>
 
         <Button variant="outlined" onClick={handleRejectAll}>
-          Reject Non-Essential
+          {t('cookies.rejectAll')}
         </Button>
 
         <Button
@@ -177,7 +177,7 @@ export default function CookieConsent() {
           onClick={() => setShowDetails(!showDetails)}
           size="small"
         >
-          {showDetails ? 'Hide Details' : 'Cookie Details'}
+          {showDetails ? t('cookies.hideDetails') : t('cookies.showDetails')}
         </Button>
       </Box>
 
@@ -189,14 +189,18 @@ export default function CookieConsent() {
           mt: 2,
           mb: 0
         }}>
-        Read our{' '}
-        <Link href={localePath(locale, '/privacy')} target="_blank" rel="noopener" sx={{ color: 'primary.text' }}>
-          Privacy Policy
-        </Link>
-        {' '}and{' '}
-        <Link href={localePath(locale, '/terms')} target="_blank" rel="noopener" sx={{ color: 'primary.text' }}>
-          Terms of Service
-        </Link>
+        {t.rich('cookies.legal', {
+          privacy: (chunks) => (
+            <Link href={localePath(locale, '/privacy')} target="_blank" rel="noopener" sx={{ color: 'primary.text' }}>
+              {chunks}
+            </Link>
+          ),
+          terms: (chunks) => (
+            <Link href={localePath(locale, '/terms')} target="_blank" rel="noopener" sx={{ color: 'primary.text' }}>
+              {chunks}
+            </Link>
+          ),
+        })}
       </Typography>
     </Box>
   );

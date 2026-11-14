@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { CtaBand } from "@/components/public";
 import { OrganizationStructuredData, WebsiteStructuredData } from "@/components/common/StructuredData";
 import HeroSection from "@/components/landing/HeroSection";
@@ -20,6 +21,7 @@ export interface HomePageClientProps {
 
 /** The home page: hero, a sample session, how it works, the job board, pricing, FAQ and the closing call to action. */
 export default function HomePageClient({ boardStats = null, newestJobs = [] }: HomePageClientProps) {
+  const t = useTranslations("marketing");
   return (
     <>
       <WebsiteStructuredData />
@@ -31,10 +33,10 @@ export default function HomePageClient({ boardStats = null, newestJobs = [] }: H
       <PricingSection />
       <HomeFaq />
       <CtaBand
-        title="Your next application, tailored."
+        title={t("home.cta.title")}
         titleId="cta-title"
-        buttonLabel={`Start free with $${SIGNUP_CREDIT} credit`}
-        micro="No subscription needed"
+        buttonLabel={t("home.cta.button", { credit: SIGNUP_CREDIT })}
+        micro={t("home.cta.micro")}
       />
     </>
   );

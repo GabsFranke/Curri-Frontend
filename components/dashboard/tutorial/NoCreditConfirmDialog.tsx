@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslations } from 'next-intl';
 import { Button, Typography } from '@mui/material';
 import { useRouter } from "@/i18n/navigation";
 import JobsDialog from '@/components/jobs/JobsDialog';
@@ -17,6 +18,7 @@ const NoCreditConfirmDialog: React.FC<NoCreditConfirmDialogProps> = ({
   onGetCredits,
 }) => {
   const router = useRouter();
+  const t = useTranslations('app.tutorial.noCredit');
 
   const handleGetCredits = () => {
     onGetCredits();
@@ -29,21 +31,21 @@ const NoCreditConfirmDialog: React.FC<NoCreditConfirmDialogProps> = ({
       onClose={onClose}
       maxWidth="xs"
       fullScreen={false}
-      title="Credits Required"
-      subtitle="Profile import requires credits to use our AI assistant. Without credits, you won't be able to import your CV."
+      title={t('title')}
+      subtitle={t('subtitle')}
       actions={
         <>
           <Button onClick={onConfirm} color="inherit">
-            Continue Without Credits
+            {t('continueWithout')}
           </Button>
           <Button onClick={handleGetCredits} variant="contained">
-            Get Credits
+            {t('getCredits')}
           </Button>
         </>
       }
     >
       <Typography variant="body2" sx={{ color: "text.secondary" }}>
-        Would you like to get credits now, or continue to explore the platform manually?
+        {t('question')}
       </Typography>
     </JobsDialog>
   );

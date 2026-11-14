@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useTranslations } from "next-intl";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -30,6 +31,7 @@ interface LevelRowProps {
 
 /** One level as a radio row: its name and what it is for, then its model (a select when there are several) and the model's price. */
 function LevelRow({ level, models, model, checked, onChoose, onModelChange }: LevelRowProps) {
+  const t = useTranslations("app.settings.model");
   const { Icon } = level;
   const price = MODEL_CV_PRICES[model.id];
   // Two providers can offer a model of the same name, so the menu says whose each one is.
@@ -63,10 +65,10 @@ function LevelRow({ level, models, model, checked, onChoose, onModelChange }: Le
         <Icon fontSize="small" sx={{ mt: 0.25, flex: "none", color: checked ? "primary.text" : "text.secondary" }} />
         <Box sx={{ minWidth: 0 }}>
           <Typography variant="body1" sx={{ fontWeight: 600 }}>
-            {level.label}
+            {t(`levels.${level.value}.label`)}
           </Typography>
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            {level.description}
+            {t(`levels.${level.value}.description`)}
           </Typography>
         </Box>
       </Box>
@@ -78,7 +80,7 @@ function LevelRow({ level, models, model, checked, onChoose, onModelChange }: Le
             value={model.id}
             onChange={(event) => onModelChange(event.target.value)}
             slotProps={{
-              htmlInput: { "aria-label": `${level.label} model` },
+              htmlInput: { "aria-label": t("levelModel", { level: t(`levels.${level.value}.label`) }) },
               select: {
                 renderValue: () => model.name,
                 MenuProps: { slotProps: { paper: { sx: { minWidth: "12.5rem" } } } },
@@ -108,7 +110,7 @@ function LevelRow({ level, models, model, checked, onChoose, onModelChange }: Le
         )}
         {price !== undefined && (
           <Typography variant="body2" sx={(theme) => ({ fontFamily: theme.tokens.font.mono })}>
-            about {formatMoney(price)} per CV
+            {t("perCv", { price: formatMoney(price) })}
           </Typography>
         )}
       </Box>
@@ -125,6 +127,7 @@ function LevelRow({ level, models, model, checked, onChoose, onModelChange }: Le
  * send these ids, and moves a stored default level off Best when there is none.
  */
 export default function ModelChoice() {
+  const t = useTranslations("app.settings.model");
   const fastModelId = useUserSettingsStore((state) => state.fastModelId);
   const qualityModelId = useUserSettingsStore((state) => state.qualityModelId);
   const bestModelId = useUserSettingsStore((state) => state.bestModelId);
@@ -174,11 +177,11 @@ export default function ModelChoice() {
   }
 
   if (error) {
-    return <Alert severity="error">Failed to load model configuration. Please try again later.</Alert>;
+    return <Alert severity="error">{t("loadFailed")}</Alert>;
   }
 
   if (models.length === 0) {
-    return <Alert severity="info">No models are currently available. Please contact support.</Alert>;
+    return <Alert severity="info">{t("noModels")}</Alert>;
   }
 
   const setters: Record<ModelGroup, (modelId: string) => void> = {
@@ -195,7 +198,7 @@ export default function ModelChoice() {
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
       <Typography id="default-level-label" variant="body2" sx={{ fontWeight: 600 }}>
-        Default level
+        {t("defaultLevel")}
       </Typography>
       <Box role="radiogroup" aria-labelledby="default-level-label" sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
         {rows.map(({ level, models: ofLevel, model }) => (
@@ -211,7 +214,7 @@ export default function ModelChoice() {
         ))}
       </Box>
       <Typography variant="caption" sx={{ color: "text.secondary" }}>
-        Always the same: rewriting a line in the CV editor uses your Fast model. Job search and matching run on Curri&apos;s own models.
+        {t("alwaysSame")}
       </Typography>
     </Box>
   );

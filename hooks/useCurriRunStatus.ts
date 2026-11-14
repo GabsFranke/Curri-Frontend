@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useTranslations } from "next-intl";
 import { useChatSessionStore } from "@/store/chatSessionStore";
 import { useChatStore, type SessionState, type StreamingAgentState } from "@/store/chatStore";
 import type { ChatMessage } from "@/components/dashboard/chat/types/chat.types";
@@ -35,11 +36,12 @@ export const runOutcome = (session: SessionState | undefined): "done" | "stopped
 
 /** The focused chat session's run state, for the top bar while the chat is closed. */
 export function useCurriRunStatus(): CurriRunStatus {
+  const t = useTranslations("chat");
   const focusedSessionId = useChatSessionStore((state) => state.focusedSessionId);
   const streamState = useChatStore((state) => (focusedSessionId ? state.sessions[focusedSessionId]?.streamState : undefined)) ?? "idle";
   const isRunning = isRunningState(streamState);
   const messages = useChatStore((state) => (focusedSessionId ? state.sessions[focusedSessionId]?.messages : undefined)) ?? NO_MESSAGES;
-  const label = useMemo(() => (isRunning ? runActivity(messages) : null), [isRunning, messages]);
+  const label = useMemo(() => (isRunning ? runActivity(messages, t) : null), [isRunning, messages, t]);
 
   return { isRunning, label };
 }

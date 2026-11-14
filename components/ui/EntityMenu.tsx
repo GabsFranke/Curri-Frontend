@@ -10,6 +10,7 @@ import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import type { Theme } from "@mui/material/styles";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
+import { useTranslations } from "next-intl";
 
 export interface EntityMenuAction {
   label: string;
@@ -83,8 +84,9 @@ export default function EntityMenu({
   onDelete,
   confirmQuestion,
   confirmNote,
-  label = "More actions",
+  label,
 }: EntityMenuProps) {
+  const t = useTranslations("common");
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [confirming, setConfirming] = useState(false);
   const triggerId = useId();
@@ -115,7 +117,7 @@ export default function EntityMenu({
       <IconButton
         id={triggerId}
         size="small"
-        aria-label={label}
+        aria-label={label ?? t("ui.entityMenu.more")}
         aria-haspopup="menu"
         aria-expanded={Boolean(anchor)}
         // The menu is in the page only while open.
@@ -168,7 +170,7 @@ export default function EntityMenu({
         {actions.map((action) => actionItem(action, action.label))}
         {onDelete && !confirming && (
           <MenuItem onClick={() => setConfirming(true)} sx={{ typography: "body2", color: "error.text" }}>
-            Delete
+            {t("ui.entityMenu.delete")}
           </MenuItem>
         )}
         {onDelete && confirming && (
@@ -185,7 +187,7 @@ export default function EntityMenu({
               id={questionId}
               sx={{ flex: "1 1 auto", mr: "auto", color: "text.secondary", typography: "body2", overflowWrap: "anywhere" }}
             >
-              {confirmQuestion ?? `Delete this ${entityName}?`}
+              {confirmQuestion ?? t("ui.entityMenu.confirm", { name: entityName })}
             </Box>
             {confirmNote && (
               <Box
@@ -204,10 +206,10 @@ export default function EntityMenu({
               }}
               sx={(theme) => ({ ...confirmItemSx(theme), ml: "auto", color: "error.text" })}
             >
-              Delete
+              {t("ui.entityMenu.delete")}
             </MenuItem>
             <MenuItem component="div" autoFocus onClick={close} sx={confirmItemSx}>
-              Keep
+              {t("ui.entityMenu.keep")}
             </MenuItem>
           </Box>
         )}

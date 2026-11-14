@@ -4,6 +4,7 @@ import { useId, useState, type KeyboardEvent } from "react";
 import Box from "@mui/material/Box";
 import Slider from "@mui/material/Slider";
 import Typography from "@mui/material/Typography";
+import { useTranslations } from "next-intl";
 
 export interface SliderRowProps {
   label: string;
@@ -33,6 +34,7 @@ const placesOf = (step: number) => (String(step).split(".")[1] ?? "").length;
  * reaches `value` a moment later.
  */
 export default function SliderRow({ label, value, min, max, step, unit, decimals, mixed = false, onChange }: SliderRowProps) {
+  const t = useTranslations("common");
   const labelId = useId();
   const [dragged, setDragged] = useState<number | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
@@ -47,7 +49,7 @@ export default function SliderRow({ label, value, min, max, step, unit, decimals
     decimals === undefined ? String(Number(number.toFixed(places))) : number.toFixed(decimals);
   const shown = dragged ?? value;
   const isMixed = mixed && dragged === null;
-  const text = isMixed ? "Mixed" : `${format(shown)}${unit ? ` ${unit}` : ""}`;
+  const text = isMixed ? t("ui.sliderRow.mixed") : `${format(shown)}${unit ? ` ${unit}` : ""}`;
 
   const set = (number: number) => {
     if (min >= 0 && number < 0) return;
@@ -117,7 +119,7 @@ export default function SliderRow({ label, value, min, max, step, unit, decimals
             aria-valuetext={text}
             autoComplete="off"
             spellCheck={false}
-            placeholder={isMixed ? "Mixed" : undefined}
+            placeholder={isMixed ? t("ui.sliderRow.mixed") : undefined}
             value={draft ?? (isMixed ? "" : format(shown))}
             onChange={(event) => setDraft((event.target as HTMLInputElement).value)}
             onBlur={commit}

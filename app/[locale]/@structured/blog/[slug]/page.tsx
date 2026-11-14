@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { getTranslations } from "next-intl/server";
 import { unstable_rethrow } from "next/navigation";
 import type { BlogPost } from "@/types/blog.types";
 import { fetchBlogPost } from "@/lib/blog/blogServer";
@@ -29,12 +30,13 @@ export default async function BlogPostStructuredData({ params }: BlogPostStructu
     return null;
   }
   if (!post) return null;
+  const t = await getTranslations({ locale, namespace: "pages" });
 
   // Post text goes through serializeJsonLd, which escapes every `<`, so it cannot close the tag.
   return (
     <Fragment key={localizedUrl(locale, blogPostPath(post.slug))}>
       <JsonLdScript json={serializeJsonLd(blogPostingJsonLd(post, locale))} />
-      <JsonLdScript json={serializeJsonLd(blogPostBreadcrumb(post, locale))} />
+      <JsonLdScript json={serializeJsonLd(blogPostBreadcrumb(post, locale, t))} />
     </Fragment>
   );
 }

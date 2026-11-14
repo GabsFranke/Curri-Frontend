@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
 import Typography from "@mui/material/Typography";
@@ -46,7 +47,7 @@ const NULL_WHEN_EMPTY = new Set(["url", "date", "email", "phone"]);
 /** About's facts table offers these as empty rows until it has them. */
 const ABOUT_FACTS = ["Work authorization", "Open to relocation", "Notice period", "Salary expectation", "Languages"];
 
-const errorText = (err: unknown) => (err instanceof Error && err.message ? err.message : "Could not save. Please try again.");
+const errorText = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
 
 const asString = (value: unknown) => (typeof value === "string" ? value : value == null ? "" : String(value));
 
@@ -73,6 +74,8 @@ const quiet = {
  * here, and the field that made it keeps the rejected text.
  */
 export default function ProfileEntry({ schema, sectionType, entry, section, autoEdit = false, onDiscard, headsSection = false }: ProfileEntryProps) {
+  const t = useTranslations("app.profile.entry");
+  const tCommon = useTranslations("common");
   const layout = entryLayout(schema);
   const isAbout = schema.id === "aboutMe";
   const proposed = !entry?.active && (entry?.drafts.length ?? 0) > 0;
@@ -90,7 +93,7 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
   const readOnly = (entry?.drafts.length ?? 0) > 0;
   const label = entryLabel(schema, data);
   // Control names carry the entry's, so each is unique on the page.
-  const named = (text: string) => `${text} in ${label}`;
+  const named = (text: string) => t("named", { text, label });
   const chatItem: ChatContextInput = {
     id: `profile-${entry?.canonicalId ?? schema.id}`,
     type: "profile",
@@ -114,7 +117,7 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
     try {
       await action();
     } catch (err) {
-      setError(errorText(err));
+      setError(errorText(err, t("saveFailed")));
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -148,20 +151,20 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
   /** Saves a change after the entry's earlier saves; resolves whether it was saved. */
   const commit = async (change: ProfileChange): Promise<boolean> => {
     // Curri's version arrived meanwhile: a save now would take its version number.
-    if (readOnly) return refuse("Not saved: accept or undo the pending change first.");
+    if (readOnly) return refuse(t("pendingFirst"));
     setError(null);
     try {
       await section.save(entry, change);
       return true;
     } catch (err) {
-      setError(errorText(err));
+      setError(errorText(err, t("saveFailed")));
       return false;
     }
   };
 
   const saveField = (field: FieldDefinition, raw: unknown) => {
     const value = raw === "" && NULL_WHEN_EMPTY.has(field.type) ? null : raw;
-    const check = validateField(field, value);
+    const check = validateField(field, value, tCommon);
     if (!check.success) return refuse(check.error);
     return commit((current) => ({ ...current, [field.key]: value }));
   };
@@ -172,7 +175,7 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
     // Only a highlight typed or added is checked, so one saved earlier that breaks a rule blocks nothing else.
     const typed = next.filter((text) => !highlights.includes(text));
     if (typed.length > 0) {
-      const check = validateField(field, typed);
+      const check = validateField(field, typed, tCommon);
       if (!check.success) return refuse(check.error);
     }
     return commit((current) => {
@@ -205,10 +208,10 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
     const name = entryName(schema, data);
     askCurri(
       schema.type !== "list"
-        ? `Improve the ${schema.title} section of my profile`
+        ? t("improveSection", { section: schema.title })
         : name
-          ? `Improve the ${schema.title} entry "${name}" in my profile`
-          : `Improve this ${schema.title} entry in my profile`,
+          ? t("improveNamed", { section: schema.title, name })
+          : t("improveEntry", { section: schema.title }),
       toInvokeContext([{ ...chatItem, timestamp: Date.now() }])
     );
   };
@@ -257,7 +260,7 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
             href={value}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label={named(`Open ${field.label}`)}
+            aria-label={named(t("openField", { label: field.label }))}
             sx={{ color: "text.secondary", p: 0.25 }}
           >
             <OpenInNewIcon fontSize="inherit" />
@@ -282,7 +285,7 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
         node: (
           <Box component="span" sx={{ display: "inline-flex", alignItems: "baseline", gap: 0.5 }}>
             {dateField(start)}
-            <span>to</span>
+            <span>{t("dateTo")}</span>
             {dateField(end)}
           </Box>
         ),
@@ -316,7 +319,7 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
       .map((field) => field.key)
   );
   if (!hasUnreadableMetadata(data)) pendingFacts.forEach((unit) => placed.add(unit));
-  const restoreDisabledReason = readOnly ? "Accept or undo the pending change to restore a version." : undefined;
+  const restoreDisabledReason = readOnly ? t("restoreBlocked") : undefined;
 
   return (
     <Box
@@ -412,13 +415,13 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
           >
             <AddToChatButton item={chatItem} label={label} />
             <EntityMenu
-              entityName="entry"
-              label={`More for ${label}`}
+              entityName={t("entityName")}
+              label={t("moreFor", { label })}
               actions={[
-                { label: "Add to chat", icon: <AddCommentOutlinedIcon fontSize="small" />, onClick: () => addToChat(chatItem) },
-                { label: "Improve with Curri", icon: <AutoAwesomeOutlinedIcon fontSize="small" />, onClick: improve },
+                { label: t("addToChat"), icon: <AddCommentOutlinedIcon fontSize="small" />, onClick: () => addToChat(chatItem) },
+                { label: t("improve"), icon: <AutoAwesomeOutlinedIcon fontSize="small" />, onClick: improve },
                 {
-                  label: historyOpen ? "Hide history" : "History",
+                  label: historyOpen ? t("hideHistory") : t("history"),
                   icon: <HistoryIcon fontSize="small" />,
                   onClick: () => setHistoryOpen((open) => !open),
                   disabled: !entry,
@@ -486,11 +489,11 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
             <KeyValueList
               rows={links}
               onChange={(rows) => saveLinks(layout.links!, rows)}
-              rowName="Link"
+              rowName={t("link")}
               owner={label}
-              keyPlaceholder="Label"
+              keyPlaceholder={t("linkLabel")}
               valuePlaceholder="https://"
-              addLabel="Add a link"
+              addLabel={t("addLink")}
               disabled={readOnly}
             />
           )}

@@ -10,6 +10,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -38,6 +39,7 @@ import {
   volunteerExperienceSchema,
 } from "@/config/schemas";
 import type { SectionSchema } from "@/types";
+import { useLocalizedSchemas } from "@/components/dashboard/profile/localizeSchema";
 
 interface SectionConfig {
   /** Backend section type (also the section's SWR key). */
@@ -46,36 +48,46 @@ interface SectionConfig {
   schema: SectionSchema<any>;
   /** The id the outline links to. */
   id: string;
-  /** The outline's name for it. */
-  label: string;
-  /** The add button of a list section. */
-  addLabel?: string;
+  /** The key of its outline name (`app.profile.view.sections.<key>`) and, for a list section, its add button. */
+  messageKey:
+    | "about"
+    | "experience"
+    | "education"
+    | "skillsSummary"
+    | "skills"
+    | "certifications"
+    | "projects"
+    | "publications"
+    | "awards"
+    | "volunteer";
+  /** The key of its add button's message (`app.profile.view.sections.<key>.add`), for a list section. */
+  addKey?: "experience" | "education" | "certifications" | "projects" | "publications" | "awards" | "volunteer";
 }
 
-const ABOUT: SectionConfig = { sectionType: "ABOUT_ME", schema: aboutMeSchema, id: "profile-about", label: "About" };
+const ABOUT: SectionConfig = { sectionType: "ABOUT_ME", schema: aboutMeSchema, id: "profile-about", messageKey: "about" };
 
 // In the order the document shows them.
 const SECTIONS: SectionConfig[] = [
-  { sectionType: "EXPERIENCE", schema: experienceSchema, id: "profile-experience", label: "Experience", addLabel: "Add a role" },
-  { sectionType: "EDUCATION", schema: educationSchema, id: "profile-education", label: "Education", addLabel: "Add education" },
-  { sectionType: "SKILLS_SUMMARY", schema: skillsSummarySchema, id: "profile-skills-summary", label: "Skills Summary" },
-  { sectionType: "SKILLS", schema: skillsSchema, id: "profile-skills", label: "Skills" },
-  { sectionType: "CERTIFICATIONS", schema: certificationsSchema, id: "profile-certifications", label: "Certifications", addLabel: "Add a certification" },
-  { sectionType: "PROJECTS", schema: projectsSchema, id: "profile-projects", label: "Projects", addLabel: "Add a project" },
-  { sectionType: "PUBLICATIONS", schema: publicationsSchema, id: "profile-publications", label: "Publications", addLabel: "Add a publication" },
-  { sectionType: "AWARDS", schema: awardsSchema, id: "profile-awards", label: "Awards & Honors", addLabel: "Add an award" },
-  {
-    sectionType: "VOLUNTEER_EXPERIENCE",
-    schema: volunteerExperienceSchema,
-    id: "profile-volunteer",
-    label: "Volunteer Experience",
-    addLabel: "Add a volunteer role",
-  },
+  { sectionType: "EXPERIENCE", schema: experienceSchema, id: "profile-experience", messageKey: "experience", addKey: "experience" },
+  { sectionType: "EDUCATION", schema: educationSchema, id: "profile-education", messageKey: "education", addKey: "education" },
+  { sectionType: "SKILLS_SUMMARY", schema: skillsSummarySchema, id: "profile-skills-summary", messageKey: "skillsSummary" },
+  { sectionType: "SKILLS", schema: skillsSchema, id: "profile-skills", messageKey: "skills" },
+  { sectionType: "CERTIFICATIONS", schema: certificationsSchema, id: "profile-certifications", messageKey: "certifications", addKey: "certifications" },
+  { sectionType: "PROJECTS", schema: projectsSchema, id: "profile-projects", messageKey: "projects", addKey: "projects" },
+  { sectionType: "PUBLICATIONS", schema: publicationsSchema, id: "profile-publications", messageKey: "publications", addKey: "publications" },
+  { sectionType: "AWARDS", schema: awardsSchema, id: "profile-awards", messageKey: "awards", addKey: "awards" },
+  { sectionType: "VOLUNTEER_EXPERIENCE", schema: volunteerExperienceSchema, id: "profile-volunteer", messageKey: "volunteer", addKey: "volunteer" },
 ];
+
+const ALL_SECTIONS = [ABOUT, ...SECTIONS];
+const ALL_SCHEMAS = ALL_SECTIONS.map((section) => section.schema);
 
 const GAPS_ID = "profile-gaps";
 
 const ProfileView: React.FC = () => {
+  const t = useTranslations("app.profile.view");
+  const schemas = useLocalizedSchemas(ALL_SCHEMAS);
+  const schemaOf = (section: SectionConfig) => schemas[ALL_SECTIONS.indexOf(section)];
   const { user: auth0User, isLoading: isAuthLoading } = useUser();
   const { gaps, error: gapsError, retry: retryGaps } = useSavedGaps();
   // The panel shows while there are gaps, and says so when they did not load.
@@ -100,11 +112,11 @@ const ProfileView: React.FC = () => {
 
   // `pending` is the outline's dot and count for the section's pending suggestions.
   const outline: (DocumentOutlineItem & { pending?: number })[] = [
-    { id: ABOUT.id, label: ABOUT.label, pending: counts[ABOUT.id]?.pending },
-    ...(showGaps ? [{ id: GAPS_ID, label: "Gaps", count: gaps.length }] : []),
+    { id: ABOUT.id, label: t("sections.about.label"), pending: counts[ABOUT.id]?.pending },
+    ...(showGaps ? [{ id: GAPS_ID, label: t("gaps"), count: gaps.length }] : []),
     ...SECTIONS.map((section) => ({
       id: section.id,
-      label: section.label,
+      label: t(`sections.${section.messageKey}.label`),
       count: counts[section.id]?.count,
       pending: counts[section.id]?.pending,
     })),
@@ -114,7 +126,7 @@ const ProfileView: React.FC = () => {
     return (
       <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 2, height: "100%", py: 6 }}>
         <CircularProgress size={24} />
-        <Typography sx={{ color: "text.secondary" }}>Loading profile...</Typography>
+        <Typography sx={{ color: "text.secondary" }}>{t("loading")}</Typography>
       </Box>
     );
   }
@@ -122,7 +134,7 @@ const ProfileView: React.FC = () => {
   if (!auth0User) {
     return (
       <Alert severity="warning" sx={{ m: 2 }}>
-        Please log in to view and manage your profile.
+        {t("loginRequired")}
       </Alert>
     );
   }
@@ -133,8 +145,8 @@ const ProfileView: React.FC = () => {
       <DocumentLayout
         header={
           <PageHeader
-            title="Your profile"
-            description="Everything Curri knows about your work. Every CV is written from it, so it can be longer than any CV."
+            title={t("title")}
+            description={t("description")}
             actions={
               <>
                 <Button
@@ -142,10 +154,10 @@ const ProfileView: React.FC = () => {
                   color="inherit"
                   startIcon={<AddCommentOutlinedIcon />}
                   onClick={() =>
-                    addToChat({ id: "profile", type: "profile", label: "Your profile", data: { type: "profile", entry: "Your profile" } })
+                    addToChat({ id: "profile", type: "profile", label: t("title"), data: { type: "profile", entry: t("title") } })
                   }
                 >
-                  Add to chat
+                  {t("addToChat")}
                 </Button>
                 <ProfilePdfImportButton />
               </>
@@ -155,15 +167,15 @@ const ProfileView: React.FC = () => {
         outline={outline}
       >
         <ProfilePhoto />
-        <ProfileSection sectionType={ABOUT.sectionType} schema={ABOUT.schema} id={ABOUT.id} hideHeading onCount={countSetters[ABOUT.id]} />
+        <ProfileSection sectionType={ABOUT.sectionType} schema={schemaOf(ABOUT)} id={ABOUT.id} hideHeading onCount={countSetters[ABOUT.id]} />
         {showGaps && <GapsPanel gaps={gaps} id={GAPS_ID} error={gapsError} onRetry={retryGaps} />}
         {SECTIONS.map((section) => (
           <ProfileSection
             key={section.sectionType}
             sectionType={section.sectionType}
-            schema={section.schema}
+            schema={schemaOf(section)}
             id={section.id}
-            addLabel={section.addLabel}
+            addLabel={section.addKey ? t(`sections.${section.addKey}.add`) : undefined}
             onCount={countSetters[section.id]}
           />
         ))}

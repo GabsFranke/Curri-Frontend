@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 import { Box, Button, CircularProgress, Typography, type AlertColor } from "@mui/material";
 import FactCheckOutlinedIcon from "@mui/icons-material/FactCheckOutlined";
@@ -8,23 +9,27 @@ import AddToChatButton from "@/components/ui/AddToChatButton";
 import MatchRing from "@/components/ui/MatchRing";
 import JobRequirementChips, { requirementChipEntries } from "@/components/jobs/JobRequirementChips";
 import OutdatedScoreChip from "@/components/jobs/OutdatedScoreChip";
-import {
-  CARD_QUEUED_TOOLTIP,
-  CARD_SCORE_TOOLTIP,
-  CardScoreErrorLine,
-  cardFreeScoreTooltip,
-} from "@/components/dashboard/views/jobs-for-you/components/CardScoreButton";
+import { CardScoreErrorLine } from "@/components/dashboard/views/jobs-for-you/components/CardScoreButton";
+import type { JobsT } from "@/components/dashboard/views/jobs-for-you/jobsT";
+import type { JobsText } from "@/lib/jobs/jobsText";
+import { useJobsText } from "@/lib/jobs/useJobsText";
+import { englishJobsT } from "@/components/dashboard/views/jobs-for-you/jobsT";
 import { describeMatchRun } from "@/components/dashboard/views/jobs-for-you/components/RunProgressBanner";
 import type { CardScoreError } from "@/components/dashboard/views/jobs-for-you/hooks/useCardScoring";
-import { SHORT_DESCRIPTION_NOT_SCORED_NOTE, shownSummary } from "@/lib/jobs/jobUtils";
+import { shownSummary } from "@/lib/jobs/jobUtils";
+import type { CvT } from "@/components/dashboard/cv-management/cvText";
 import type { FeedItem, MatchRun } from "@/types/jobs.types";
 
-/** What the page says while the job is being scored. */
-export const SCORING_MESSAGE = "Scoring the posting against your profile...";
-
 /** What a score costs, as a job card's Score says it: free while free scores are left, else the usual cost. */
-export const scoreCostText = (freeScoresLeft: number): string =>
-  freeScoresLeft > 0 ? cardFreeScoreTooltip(freeScoresLeft) : CARD_SCORE_TOOLTIP;
+export const scoreCostText = (freeScoresLeft: number, t: JobsT = englishJobsT): string =>
+  freeScoresLeft > 0 ? t("cardScore.freeTooltip", { count: freeScoresLeft }) : t("cardScore.tooltip");
+
+/** The translators the page's status line needs: the `cv`, `jobsForYou` and `jobs` ones. */
+export interface ScoreStatusText {
+  cv: CvT;
+  jobsForYou: JobsT;
+  jobs: JobsText;
+}
 
 /** The colour of a finished run's summary: muted when it went well, the status colour when not. */
 const RUN_SUMMARY_COLOR: Record<AlertColor, string> = {
@@ -55,16 +60,21 @@ export interface ScoreStatus {
 }
 
 /** The job's `ScoreStatus`, or null when there is nothing to say. */
-export function scoreStatusOf(item: FeedItem, requesting: boolean, finishedRun: MatchRun | null): ScoreStatus | null {
+export function scoreStatusOf(
+  item: FeedItem,
+  requesting: boolean,
+  finishedRun: MatchRun | null,
+  { cv, jobsForYou, jobs }: ScoreStatusText
+): ScoreStatus | null {
   if (requesting || item.scoring) {
     return {
-      message: item.scoring === "queued" ? CARD_QUEUED_TOOLTIP : SCORING_MESSAGE,
+      message: item.scoring === "queued" ? jobsForYou("cardScore.queuedTooltip") : cv("scoredJob.scoring"),
       busy: true,
       color: "text.secondary",
     };
   }
   if (!finishedRun) return null;
-  const summary = describeMatchRun(runOfJob(finishedRun, item), item.job.title || null);
+  const summary = describeMatchRun(runOfJob(finishedRun, item), item.job.title || null, jobsForYou, jobs);
   return { message: summary.message, busy: false, color: RUN_SUMMARY_COLOR[summary.severity] };
 }
 
@@ -95,8 +105,11 @@ export interface ScoredJobProps {
  * step mounts and when Score goes away, and to the error when Score fails.
  */
 export default function ScoredJob({ item, onScore, requesting, error, status, freeScoresLeft }: ScoredJobProps) {
+  const t = useTranslations("cv.scoredJob");
+  const tJobsForYou = useTranslations("jobsForYou");
+  const jobs = useJobsText();
   const { job, match } = item;
-  const title = job.title || "Job";
+  const title = job.title || t("jobFallback");
   const meta = [job.company, (job.location || "").trim()].filter(Boolean).join(" · ");
   const entries = requirementChipEntries(match);
   const summary = shownSummary(match, item.outdatedReason);
@@ -122,7 +135,7 @@ export default function ScoredJob({ item, onScore, requesting, error, status, fr
   }, [error]);
 
   return (
-    <Box component="section" aria-label="Job" sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+    <Box component="section" aria-label={t("job")} sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
       <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto auto", alignItems: "start", gap: 1.5 }}>
         <Box sx={{ minWidth: 0 }}>
           <Typography
@@ -156,13 +169,13 @@ export default function ScoredJob({ item, onScore, requesting, error, status, fr
               jobDescription: item.customDescription || job.description,
               jobPostUrl: job.url || undefined,
             },
-            label: job.title || job.company || "Job",
+            label: job.title || job.company || t("jobFallback"),
           }}
         />
       </Box>
 
       {entries.length > 0 && (
-        <Box role="group" aria-label="Requirements" sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.75 }}>
+        <Box role="group" aria-label={t("requirements")} sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.75 }}>
           <JobRequirementChips entries={entries} max={entries.length} />
         </Box>
       )}
@@ -198,18 +211,18 @@ export default function ScoredJob({ item, onScore, requesting, error, status, fr
               if (!requesting) onScore();
             }}
           >
-            Score job
+            {t("scoreJob")}
           </Button>
           {freeScoresLeft !== null && (
             <Typography variant="caption" sx={{ color: "text.secondary" }}>
-              {scoreCostText(freeScoresLeft)}
+              {scoreCostText(freeScoresLeft, tJobsForYou)}
             </Typography>
           )}
         </Box>
       )}
       {!match && !busy && item.scorable === false && (
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          {SHORT_DESCRIPTION_NOT_SCORED_NOTE}
+          {jobs.t("shortDescriptionNotScored")}
         </Typography>
       )}
       {error && !busy && !match && (

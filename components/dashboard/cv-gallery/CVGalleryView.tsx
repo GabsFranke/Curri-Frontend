@@ -1,7 +1,7 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useLocale } from "next-intl";
 import { Link as NextLink, getPathname, useRouter } from "@/i18n/navigation";
 import { Alert, Box, Button, Skeleton } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
@@ -47,6 +47,9 @@ const fullRowSx = { gridColumn: "1 / -1", minWidth: 0 } as const;
  * Ctrl/Cmd+A selects every shown CV and Esc clears.
  */
 const CVGalleryView: React.FC = () => {
+  const t = useTranslations("cv.gallery");
+  const tCv = useTranslations("cv");
+  const tJobs = useTranslations("jobs");
   const router = useRouter();
   const locale = useLocale();
   const { data: cvs, error, isLoading, mutate } = useCvList();
@@ -78,8 +81,8 @@ const CVGalleryView: React.FC = () => {
   );
 
   const groups = useMemo(
-    () => groupCvs(shownCvs, gallery.groupBy, gallery.sortBy, new Date()),
-    [shownCvs, gallery.groupBy, gallery.sortBy]
+    () => groupCvs(shownCvs, gallery.groupBy, gallery.sortBy, new Date(), { t: tCv, locale, jobs: { t: tJobs, locale } }),
+    [shownCvs, gallery.groupBy, gallery.sortBy, tCv, tJobs, locale]
   );
   const showHeaders = gallery.groupBy !== "none";
   const collapsedKeys = useMemo(() => new Set(gallery.collapsedGroups), [gallery.collapsedGroups]);
@@ -220,11 +223,11 @@ const CVGalleryView: React.FC = () => {
           sx={fullRowSx}
           action={
             <Button color="inherit" size="small" onClick={() => mutate()} sx={{ fontWeight: 600 }}>
-              Retry
+              {t("retry")}
             </Button>
           }
         >
-          {error.message || "Failed to load CVs. Please try again."}
+          {error.message || t("loadFailed")}
         </Alert>
       );
     }
@@ -234,15 +237,15 @@ const CVGalleryView: React.FC = () => {
           {(cvs?.length ?? 0) > 0 ? (
             <EmptyState
               icon={<DescriptionOutlinedIcon />}
-              title="No CVs match these filters"
-              description="Try adjusting your filters."
+              title={t("noMatchTitle")}
+              description={t("noMatchDescription")}
             />
           ) : (
             <EmptyState
               icon={<DescriptionOutlinedIcon />}
-              title="No CVs yet"
-              description="Create your first CV to get started."
-              action={{ label: "New CV", href: getPathname({ href: NEW_CV_PATH, locale }) }}
+              title={t("emptyTitle")}
+              description={t("emptyDescription")}
+              action={{ label: t("newCv"), href: getPathname({ href: NEW_CV_PATH, locale }) }}
             />
           )}
         </Box>
@@ -301,11 +304,11 @@ const CVGalleryView: React.FC = () => {
           minCardWidth={CV_CARD_MIN_WIDTH}
           header={
             <PageHeader
-              title="CVs"
-              description="Every CV you made, with the job it was for and where you sent it."
+              title={t("title")}
+              description={t("description")}
               actions={
                 <Button component={NextLink} href={NEW_CV_PATH} variant="contained" startIcon={<AddIcon />}>
-                  New CV
+                  {t("newCv")}
                 </Button>
               }
             />

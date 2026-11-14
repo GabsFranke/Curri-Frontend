@@ -1,16 +1,18 @@
+import { getLocale, getTranslations } from "next-intl/server";
 import FeaturePage from "@/components/features/FeaturePage";
 import ImportWidget from "@/components/landing/widgets/ImportWidget";
 import { FeatureStructuredData } from "@/components/common/FeatureStructuredData";
-import { resumeBuilderContent } from "../featureContent";
+import { buildFeatureContent } from "../featureContent";
 import { featureMetadata } from "../featureMetadata";
 import { loadRelatedPosts } from "../loadRelatedPosts";
 
-export const generateMetadata = featureMetadata(resumeBuilderContent);
+export const generateMetadata = featureMetadata("resumeBuilderContent");
 
 /** Related posts are read from the blog, kept by the Next server as long as its answers. */
 export const revalidate = 300;
 
 export default async function ResumeBuilderPage() {
+  const { resumeBuilderContent } = buildFeatureContent(await getTranslations("pages"), await getLocale());
   const relatedPosts = await loadRelatedPosts(resumeBuilderContent.blogKeywords);
   const { seo } = resumeBuilderContent;
   return (

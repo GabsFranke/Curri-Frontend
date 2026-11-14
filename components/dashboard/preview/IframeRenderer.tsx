@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, {
   useRef,
   useEffect,
@@ -137,6 +138,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
   onContainerHover,
   onContainerLeave,
 }) => {
+  const t = useTranslations("cv.preview");
   const theme = useTheme();
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
@@ -367,7 +369,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
       {iframeContent !== null && <iframe
         ref={iframeRef}
         srcDoc={iframeContent}
-        title={`${isTemplate ? "Template" : "CV"} Preview`}
+        title={isTemplate ? t("templateFrameTitle") : t("cvFrameTitle")}
         style={{
           width: "100%",
           height: "100%",

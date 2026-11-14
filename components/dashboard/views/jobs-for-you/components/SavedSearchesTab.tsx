@@ -1,15 +1,17 @@
 "use client";
 
 import React, { useId } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { Alert, Box, Button, Chip, Skeleton, Typography } from "@mui/material";
 import BookmarksOutlinedIcon from "@mui/icons-material/BookmarksOutlined";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import EmptyState from "@/components/ui/EmptyState";
 import EntityMenu from "@/components/ui/EntityMenu";
-import { countryName } from "@/lib/jobs/countries";
-import { SORT_LABELS, describeFilters, groupFilterChips } from "@/lib/jobs/jobFilters";
+import { countryNameIn } from "@/lib/jobs/countries";
+import { SORT_VALUES, describeFilters, groupFilterChips, sortLabels } from "@/lib/jobs/jobFilters";
 import { queryKey } from "@/lib/jobs/jobUtils";
 import { formatShortDate } from "@/lib/formatters";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import type { SavedJobSearch } from "@/types/jobs.types";
 import QueryChip from "./QueryChip";
 
@@ -36,7 +38,9 @@ const chipListSx = { listStyle: "none", p: 0, m: 0, display: "flex", flexWrap: "
  * Nothing without filters.
  */
 function SavedFilters({ search }: { search: SavedJobSearch }) {
-  const chips = groupFilterChips(describeFilters(search.filters));
+  const t = useTranslations("jobsForYou");
+  const text = useJobsText();
+  const chips = groupFilterChips(describeFilters(search.filters, text), text);
   if (chips.length === 0) return null;
   return (
     <Box>
@@ -47,9 +51,9 @@ function SavedFilters({ search }: { search: SavedJobSearch }) {
           color: "text.secondary",
           mb: 0.75
         }}>
-        Filters
+        {t("savedSearches.filters")}
       </Typography>
-      <Box component="ul" aria-label={`Filters in ${search.name}`} sx={chipListSx}>
+      <Box component="ul" aria-label={t("savedSearches.filtersIn", { name: search.name })} sx={chipListSx}>
         {chips.map((chip) => (
           <li key={chip.key}>
             <Chip size="small" variant="outlined" label={chip.label} sx={{ maxWidth: "100%" }} />
@@ -62,6 +66,8 @@ function SavedFilters({ search }: { search: SavedJobSearch }) {
 
 /** The saved Location; without one, running the search keeps the current Location (contract 1.5). */
 function SavedLocation({ search }: { search: SavedJobSearch }) {
+  const t = useTranslations("jobsForYou");
+  const locale = useLocale();
   const locations = search.locations ?? [];
   return (
     <Box>
@@ -72,19 +78,19 @@ function SavedLocation({ search }: { search: SavedJobSearch }) {
           color: "text.secondary",
           mb: 0.75
         }}>
-        Location
+        {t("savedSearches.location")}
       </Typography>
       {locations.length > 0 ? (
-        <Box component="ul" aria-label={`Location of ${search.name}`} sx={chipListSx}>
+        <Box component="ul" aria-label={t("savedSearches.locationOf", { name: search.name })} sx={chipListSx}>
           {locations.map((code) => (
             <li key={code}>
-              <Chip size="small" variant="outlined" label={countryName(code)} sx={{ maxWidth: "100%" }} />
+              <Chip size="small" variant="outlined" label={countryNameIn(code, locale)} sx={{ maxWidth: "100%" }} />
             </li>
           ))}
         </Box>
       ) : (
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          Not saved: runs with your current Location
+          {t("savedSearches.locationNotSaved")}
         </Typography>
       )}
     </Box>
@@ -92,6 +98,7 @@ function SavedLocation({ search }: { search: SavedJobSearch }) {
 }
 
 function SavedQueries({ search }: { search: SavedJobSearch }) {
+  const t = useTranslations("jobsForYou");
   const aiKeys = new Set(search.aiQueryKeys);
   return (
     <Box>
@@ -102,9 +109,9 @@ function SavedQueries({ search }: { search: SavedJobSearch }) {
           color: "text.secondary",
           mb: 0.75
         }}>
-        Searches
+        {t("savedSearches.searches")}
       </Typography>
-      <Box component="ul" aria-label={`Searches in ${search.name}`} sx={chipListSx}>
+      <Box component="ul" aria-label={t("savedSearches.searchesIn", { name: search.name })} sx={chipListSx}>
         {search.queries.map((query) => (
           <li key={query}>
             <QueryChip size="small" query={query} fromAi={aiKeys.has(queryKey(query))} />
@@ -127,9 +134,11 @@ function SavedSearchCard({
   onLoad: (search: SavedJobSearch) => void;
   onDelete: (search: SavedJobSearch) => void;
 }) {
+  const t = useTranslations("jobsForYou");
+  const locale = useLocale();
+  const text = useJobsText();
   const titleId = useId();
-  const sortLabel =
-    search.sort && Object.prototype.hasOwnProperty.call(SORT_LABELS, search.sort) ? SORT_LABELS[search.sort] : undefined;
+  const sort = SORT_VALUES.find((value) => value === search.sort);
   return (
     <Box
       component="article"
@@ -155,17 +164,17 @@ function SavedSearchCard({
               sx={{ display: "flex", flexWrap: "wrap", columnGap: 1.5, mt: 0.25, color: "text.secondary", typography: "caption" }}
             >
               <Box component="span" sx={(theme) => ({ fontFamily: theme.tokens.font.mono })}>
-                {`Updated ${formatShortDate(search.updatedAt)}`}
+                {t("savedSearches.updated", { date: formatShortDate(search.updatedAt, locale) })}
               </Box>
-              {sortLabel && <span>{`Sorted by ${sortLabel}`}</span>}
+              {sort && <span>{t("savedSearches.sortedBy", { sort: sortLabels(text)[sort] })}</span>}
             </Box>
           </Box>
           <EntityMenu
-            label={`More for ${search.name}`}
-            entityName="saved search"
+            label={t("savedSearches.moreFor", { name: search.name })}
+            entityName={t("savedSearches.entityName")}
             actions={[]}
             onDelete={() => onDelete(search)}
-            confirmQuestion={`Delete "${search.name}"?`}
+            confirmQuestion={t("savedSearches.deleteQuestion", { name: search.name })}
           />
         </Box>
         <SavedQueries search={search} />
@@ -182,7 +191,7 @@ function SavedSearchCard({
           disabled={disabled}
           sx={{ height: 30, fontWeight: 600, borderColor: "divider" }}
         >
-          Run search
+          {t("savedSearches.run")}
         </Button>
       </Box>
     </Box>
@@ -204,6 +213,7 @@ export default function SavedSearchesTab({
   disabled = false,
   saveAction,
 }: SavedSearchesTabProps) {
+  const t = useTranslations("jobsForYou");
   const renderList = () => {
     if (isLoading) {
       return (
@@ -225,11 +235,11 @@ export default function SavedSearchesTab({
           severity="error"
           action={
             <Button color="inherit" size="small" onClick={onRetry}>
-              Try again
+              {t("savedSearches.tryAgain")}
             </Button>
           }
         >
-          Could not load your saved searches.
+          {t("savedSearches.loadFailed")}
         </Alert>
       );
     }
@@ -237,15 +247,15 @@ export default function SavedSearchesTab({
       return (
         <EmptyState
           icon={<BookmarksOutlinedIcon />}
-          title="No saved searches yet"
-          description="Set up your searches and filters on the Jobs tab, then use Save search."
+          title={t("savedSearches.emptyTitle")}
+          description={t("savedSearches.emptyDescription")}
         />
       );
     }
     return (
       <Box
         component="ul"
-        aria-label="Saved searches"
+        aria-label={t("savedSearches.list")}
         sx={{
           listStyle: "none",
           p: 0,

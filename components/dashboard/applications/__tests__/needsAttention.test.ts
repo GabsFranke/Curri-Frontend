@@ -1,4 +1,5 @@
 import type { Application } from "@/lib/api/applications";
+import { t } from "./applicationsT.harness";
 import { attentionText, needsAttention, NO_REPLY_DAYS, NO_REPLY_QUIET_DAYS } from "../attention/needsAttention";
 
 const TODAY = new Date(2026, 9, 20);
@@ -116,6 +117,6 @@ describe("attentionText", () => {
     [item("follow-up-today", 0), "Follow-up due today"],
     [item("no-reply", 24), "No reply in 24 days"],
   ])("says %j as %s", (attention, text) => {
-    expect(attentionText(attention)).toBe(text);
+    expect(attentionText(attention, t)).toBe(text);
   });
 });

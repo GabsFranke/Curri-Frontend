@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import { useActiveModel } from "@/hooks/useActiveModel";
@@ -27,12 +28,15 @@ interface LineRewrite extends PageRewrite {
 /** Thrown when the line no longer holds the text Curri rewrote. */
 class LineChangedError extends Error {}
 
-/** Thrown when the CV could not be saved first, so the server can't check the line. */
-class SaveProblemError extends Error {}
+/** Thrown when the CV could not be saved first, so the server can't check the line; `reason` is the key of what it says. */
+class SaveProblemError extends Error {
+  constructor(readonly reason: "changedElsewhere" | "notSaved") {
+    super(reason);
+  }
+}
 
-const LINE_CHANGED = "The line changed while Curri worked. Retry to rewrite its new text.";
-const CHANGED_ELSEWHERE = "This CV changed elsewhere. Reload it, then retry.";
-const NOT_SAVED = "The CV didn't save, so Curri can't rewrite this line yet. Retry once it saves.";
+/** The translator of the `cv.lineRewrite` messages. */
+type LineRewriteT = ReturnType<typeof useTranslations<"cv.lineRewrite">>;
 
 let nextRewriteId = 1;
 
@@ -43,14 +47,14 @@ export function curriWritesCv(cvId: string): boolean {
 }
 
 /** What a failed rewrite says on its line. */
-export function rewriteErrorMessage(error: unknown): string {
-  if (error instanceof LineChangedError) return LINE_CHANGED;
-  if (error instanceof SaveProblemError) return error.message;
+export function rewriteErrorMessage(error: unknown, t: LineRewriteT): string {
+  if (error instanceof LineChangedError) return t("lineChanged");
+  if (error instanceof SaveProblemError) return t(error.reason);
   const status = error instanceof ApiError ? error.statusCode : undefined;
-  if (status === 402) return "Not enough credits to rewrite this line.";
-  if (status === 409) return LINE_CHANGED;
-  if (status === 429) return "Too many rewrites at once. Wait a minute, then retry.";
-  return "Curri couldn't rewrite this line.";
+  if (status === 402) return t("noCredits");
+  if (status === 409) return t("lineChanged");
+  if (status === 429) return t("tooMany");
+  return t("failed");
 }
 
 const without = (all: Record<string, LineRewrite>, path: string) => {
@@ -79,6 +83,9 @@ export function useLineRewrite({ cvId, canvasRef, send }: UseLineRewriteOptions)
   const [rewrites, setRewrites] = useState<Record<string, LineRewrite>>({});
   const rewritesRef = useRef(rewrites);
   rewritesRef.current = rewrites;
+  const t = useTranslations("cv.lineRewrite");
+  const tRef = useRef(t);
+  tRef.current = t;
   const { showSnackbar } = useSnackbar();
   const apiClient = useApiClient();
   const apiClientRef = useRef(apiClient);
@@ -114,16 +121,16 @@ export function useLineRewrite({ cvId, canvasRef, send }: UseLineRewriteOptions)
         // The server checks the line's text, so what was typed is saved first; a CV that
         // doesn't save (or changed elsewhere) says so on the line, without asking the server.
         const store = useDocumentEditingStore.getState();
-        if (store.getDocumentState(cvId)?.conflict) throw new SaveProblemError(CHANGED_ELSEWHERE);
+        if (store.getDocumentState(cvId)?.conflict) throw new SaveProblemError("changedElsewhere");
         if (store.getDocumentState(cvId)?.isDirty) {
           const saved = await store.saveDocument(cvId, "cv", apiClientRef.current, true).then(
             () => true,
             () => false
           );
           if (useDocumentEditingStore.getState().getDocumentState(cvId)?.conflict) {
-            throw new SaveProblemError(CHANGED_ELSEWHERE);
+            throw new SaveProblemError("changedElsewhere");
           }
-          if (!saved) throw new SaveProblemError(NOT_SAVED);
+          if (!saved) throw new SaveProblemError("notSaved");
         }
         if (!current()) return;
         const rewritten = await rewriteCvLine(cvId, {
@@ -137,7 +144,7 @@ export function useLineRewrite({ cvId, canvasRef, send }: UseLineRewriteOptions)
         if (getAtPath(content, path) !== text) throw new LineChangedError();
         setRewrites((all) => without(all, path));
         if (rewritten.trim() === text.trim()) {
-          showSnackbar("Curri kept the line as it is.", "info");
+          showSnackbar(tRef.current("kept"), "info");
           return;
         }
         useDocumentEditingStore
@@ -146,7 +153,7 @@ export function useLineRewrite({ cvId, canvasRef, send }: UseLineRewriteOptions)
         useCvSuggestionStore.getState().suggest(cvId, { path, before: text, after: rewritten });
       } catch (error) {
         if (!mountedRef.current || !current()) return;
-        const failed: LineRewrite = { path, instruction, text, id, status: "error", message: rewriteErrorMessage(error) };
+        const failed: LineRewrite = { path, instruction, text, id, status: "error", message: rewriteErrorMessage(error, tRef.current) };
         rewritesRef.current = { ...rewritesRef.current, [path]: failed };
         setRewrites((all) => ({ ...all, [path]: failed }));
       }

@@ -6,6 +6,7 @@ import { Box, Link } from "@mui/material";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlined";
 import EmptyState from "@/components/ui/EmptyState";
 import { NARROW, PublicContainer } from "@/components/public";
+import { useTranslations } from "next-intl";
 import { logError } from "@/lib/logger";
 
 interface TemplatePageErrorProps {
@@ -21,6 +22,7 @@ interface TemplatePageErrorProps {
  */
 export default function TemplatePageError({ error, reset }: TemplatePageErrorProps) {
   const router = useRouter();
+  const t = useTranslations("common");
 
   useEffect(() => {
     logError("Template page failed", error);
@@ -36,13 +38,13 @@ export default function TemplatePageError({ error, reset }: TemplatePageErrorPro
     <PublicContainer sx={{ pt: 8, pb: 12, [NARROW]: { pt: 5, pb: 8 } }}>
       <EmptyState
         icon={<ErrorOutlineIcon />}
-        title="This template could not be loaded"
-        description="Something went wrong on our side. Please try again in a moment."
-        action={{ label: "Try again", onClick: retry }}
+        title={t("routeErrors.template.title")}
+        description={t("routeErrors.description")}
+        action={{ label: t("routeErrors.tryAgain"), onClick: retry }}
       />
       <Box sx={{ textAlign: "center" }}>
         <Link component={LocaleLink} href="/templates" underline="hover" sx={{ color: "primary.text" }}>
-          All templates
+          {t("routeErrors.template.back")}
         </Link>
       </Box>
     </PublicContainer>

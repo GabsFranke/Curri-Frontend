@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import Box from "@mui/material/Box";
 import { useBulkBarPresence } from "@/store/uiStore";
 import Page from "./Page";
+import { useTranslations } from "next-intl";
 
 export interface CollectionLayoutProps {
   /** A PageHeader. */
@@ -29,6 +30,7 @@ export default function CollectionLayout({
   selectedCount = 0,
   bulkActions,
 }: CollectionLayoutProps) {
+  const t = useTranslations("common");
   useBulkBarPresence(selectedCount > 0 && Boolean(bulkActions));
   return (
     <Page>
@@ -46,7 +48,7 @@ export default function CollectionLayout({
       {selectedCount > 0 && bulkActions && (
         <Box
           role="region"
-          aria-label="Bulk actions"
+          aria-label={t("ui.collection.bulkActions")}
           sx={(theme) => ({
             position: "sticky",
             bottom: 12,

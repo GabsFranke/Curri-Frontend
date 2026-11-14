@@ -8,11 +8,12 @@
 
 import { z } from "zod";
 import { FieldDefinition } from "@/types/profile-schema.types";
+import { englishCommon, type CommonTranslator } from "@/lib/englishCommon";
 
 /**
  * Convert a single FieldDefinition to a Zod schema
  */
-export function fieldDefinitionToZod(field: FieldDefinition): z.ZodTypeAny {
+export function fieldDefinitionToZod(field: FieldDefinition, t: CommonTranslator = englishCommon): z.ZodTypeAny {
   let schema: z.ZodTypeAny;
 
   // Base schema based on field type
@@ -33,7 +34,7 @@ export function fieldDefinitionToZod(field: FieldDefinition): z.ZodTypeAny {
             if (!val || typeof val !== 'string' || val.trim() === '') return !field.required; // Empty allowed for optional
             return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
           },
-          { message: "Invalid email address" }
+          { message: t("validation.email") }
         );
       }
       break;
@@ -51,12 +52,12 @@ export function fieldDefinitionToZod(field: FieldDefinition): z.ZodTypeAny {
             // Check that it only contains valid phone characters
             return /^[\+\d\s\-\(\)\.]+$/.test(val);
           },
-          { message: "Please enter a valid phone number (e.g., +1 555-123-4567)" }
+          { message: t("validation.phone") }
         );
       break;
 
     case "url":
-      schema = z.string().url("Invalid URL format");
+      schema = z.string().url(t("validation.urlFormat"));
       break;
 
     case "date":
@@ -64,7 +65,7 @@ export function fieldDefinitionToZod(field: FieldDefinition): z.ZodTypeAny {
         .string()
         .regex(
           /^\d{4}-\d{2}-\d{2}$/,
-          "Invalid date format (expected YYYY-MM-DD)"
+          t("validation.date")
         );
       break;
 
@@ -74,13 +75,13 @@ export function fieldDefinitionToZod(field: FieldDefinition): z.ZodTypeAny {
           .string()
           .regex(
             /^\d{4}-\d{2}-\d{2}$/,
-            "Invalid date format (expected YYYY-MM-DD)"
+            t("validation.date")
           ),
         end_date: z
           .string()
           .regex(
             /^\d{4}-\d{2}-\d{2}$/,
-            "Invalid date format (expected YYYY-MM-DD)"
+            t("validation.date")
           )
           .optional()
           .nullable(),
@@ -110,13 +111,13 @@ export function fieldDefinitionToZod(field: FieldDefinition): z.ZodTypeAny {
       if (field.min !== undefined) {
         schema = (schema as z.ZodNumber).min(
           Number(field.min),
-          `Must be at least ${field.min}`
+          t("validation.min", { min: Number(field.min) })
         );
       }
       if (field.max !== undefined) {
         schema = (schema as z.ZodNumber).max(
           Number(field.max),
-          `Must be at most ${field.max}`
+          t("validation.max", { max: Number(field.max) })
         );
       }
       break;
@@ -132,8 +133,8 @@ export function fieldDefinitionToZod(field: FieldDefinition): z.ZodTypeAny {
     case "links":
       schema = z.array(
         z.object({
-          key: z.string().min(1, "Label is required"),
-          value: z.string().url("Invalid URL"),
+          key: z.string().min(1, t("validation.labelRequired")),
+          value: z.string().url(t("validation.url")),
         })
       );
       break;
@@ -218,7 +219,7 @@ export function fieldDefinitionToZod(field: FieldDefinition): z.ZodTypeAny {
     schema = schema.optional().nullable();
   } else if (schema instanceof z.ZodString && !field.validation?.some(r => r.type === 'required')) {
     // If required but no explicit required validation rule, add min length check
-    schema = schema.min(1, `${field.label} is required`);
+    schema = schema.min(1, t("validation.required", { label: field.label }));
   }
 
   return schema;
@@ -231,9 +232,10 @@ export function fieldDefinitionToZod(field: FieldDefinition): z.ZodTypeAny {
  */
 export function validateField(
   field: FieldDefinition,
-  value: unknown
+  value: unknown,
+  t: CommonTranslator = englishCommon
 ): { success: true; data: unknown } | { success: false; error: string } {
-  const schema = fieldDefinitionToZod(field);
+  const schema = fieldDefinitionToZod(field, t);
   const result = schema.safeParse(value);
 
   if (result.success) {
@@ -242,7 +244,7 @@ export function validateField(
 
   // Extract the first error message from ZodError
   const errorMessage =
-    result.error.issues[0]?.message || `Invalid ${field.label}`;
+    result.error.issues[0]?.message || t("validation.invalid", { label: field.label });
 
   return { success: false, error: errorMessage };
 }

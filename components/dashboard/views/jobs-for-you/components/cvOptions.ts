@@ -1,6 +1,7 @@
 import type { FeedItem, JobListing } from "@/types/jobs.types";
 import type { CvMetadata } from "@/components/dashboard/cv-view/types/cv.types";
 import { jobsPaperSx } from "@/components/jobs/JobsDialog";
+import { englishJobsT } from "../jobsT";
 
 /** Menu of the jobs CV and template selects: the jobs paper look (D2, D3). */
 export const JOBS_SELECT_MENU_PROPS = { slotProps: { paper: { sx: jobsPaperSx } } } as const;
@@ -20,7 +21,8 @@ export function getPreferredCvId(
   return cvs.find((cv) => cv.job_post_url === item.job.url)?.id ?? "";
 }
 
-export const getCvLabel = (cv: CvMetadata): string => cv.cv_name?.trim() || "Untitled CV";
+/** A CV's name, or `untitledLabel` (`cvOptions.untitledCv`) for one with none; the default (English) is for callers outside the area. */
+export const getCvLabel = (cv: CvMetadata, untitledLabel = englishJobsT("cvOptions.untitledCv")): string => cv.cv_name?.trim() || untitledLabel;
 
 /**
  * "Senior Engineer at Acme", or what is known of it, else "Tailored CV": the

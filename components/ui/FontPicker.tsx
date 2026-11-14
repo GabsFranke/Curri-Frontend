@@ -3,6 +3,7 @@
 import { useEffect, type ReactNode } from "react";
 import SelectRow, { type SelectRowOption } from "@/components/ui/SelectRow";
 import { AVAILABLE_FONTS, type FontDefinition } from "@/config/fonts";
+import { useTranslations } from "next-intl";
 
 export interface FontPickerProps {
   label: ReactNode;
@@ -41,6 +42,7 @@ function useFontFaces(fonts: FontDefinition[]) {
  * shows first, as the one in use.
  */
 export default function FontPicker({ label, value, onChange, fonts = AVAILABLE_FONTS }: FontPickerProps) {
+  const t = useTranslations("common");
   useFontFaces(fonts);
   const current = normalize(value);
   const match =
@@ -51,10 +53,10 @@ export default function FontPicker({ label, value, onChange, fonts = AVAILABLE_F
     value: font.value,
     label: font.label,
     fontFamily: font.value,
-    group: font.provider === "google" ? "Web fonts" : "System fonts",
+    group: font.provider === "google" ? t("ui.fontPicker.web") : t("ui.fontPicker.system"),
   }));
   if (!match && value.trim()) {
-    options.unshift({ value, label: firstFamily(value) || value, fontFamily: value, group: "In use" });
+    options.unshift({ value, label: firstFamily(value) || value, fontFamily: value, group: t("ui.fontPicker.inUse") });
   }
 
   return (

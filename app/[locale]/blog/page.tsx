@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, unstable_rethrow } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import Box from "@mui/material/Box";
 import ArticleOutlinedIcon from "@mui/icons-material/ArticleOutlined";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlined";
@@ -12,7 +13,7 @@ import { BLOG_MAX_PAGE, fetchBlogPosts } from "@/lib/blog/blogServer";
 import { logError } from "@/lib/logger";
 import type { RawSearchParams } from "@/app/[locale]/jobs/jobsRoutes";
 import { localePath, localizedUrl, pageAlternates, pageOgLocale } from "@/lib/i18n/seo";
-import { BLOG_DESCRIPTION, BLOG_LOCALES, BLOG_SHARE_IMAGE, BLOG_TITLE, blogContentLocale, blogPageHref } from "./blogSeo";
+import { BLOG_LOCALES, blogContentLocale, blogPageHref, blogShareImage } from "./blogSeo";
 
 /*
  * Rendered on each request (reading `searchParams` makes it dynamic), never
@@ -36,9 +37,12 @@ export async function generateMetadata({ params, searchParams }: BlogPageProps):
   const { locale } = await params;
   const page = parsePage((await searchParams).page);
   if (page > BLOG_MAX_PAGE) notFound();
-  const title = page > 1 ? `${BLOG_TITLE}: Page ${page}` : BLOG_TITLE;
+  const t = await getTranslations({ locale, namespace: "pages" });
+  const title = page > 1 ? t("blog.pageTitle", { page }) : t("blog.title");
   // The root layout's template adds " | Curri" to the title; the share cards name the site themselves.
-  const shareTitle = `Curri ${title}`;
+  const shareTitle = t("blog.shareTitle", { title });
+  const description = t("blog.description");
+  const shareImage = blogShareImage(t);
   const path = blogPageHref(page);
   let failed = false;
   try {
@@ -50,7 +54,7 @@ export async function generateMetadata({ params, searchParams }: BlogPageProps):
   }
   return {
     title,
-    description: BLOG_DESCRIPTION,
+    description,
     alternates: pageAlternates(path, locale, BLOG_LOCALES),
     openGraph: {
       type: "website",
@@ -58,14 +62,14 @@ export async function generateMetadata({ params, searchParams }: BlogPageProps):
       ...pageOgLocale(blogContentLocale(locale)),
       url: localizedUrl(blogContentLocale(locale), path),
       title: shareTitle,
-      description: BLOG_DESCRIPTION,
-      images: [BLOG_SHARE_IMAGE],
+      description,
+      images: [shareImage],
     },
     twitter: {
       card: "summary_large_image",
       title: shareTitle,
-      description: BLOG_DESCRIPTION,
-      images: [BLOG_SHARE_IMAGE.url],
+      description,
+      images: [shareImage.url],
     },
     ...(failed ? { robots: { index: false, follow: false } } : {}),
   };
@@ -100,6 +104,7 @@ const GRID_SX = {
  */
 export default async function BlogPage({ params, searchParams }: BlogPageProps) {
   const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "pages" });
   const page = parsePage((await searchParams).page);
   if (page > BLOG_MAX_PAGE) notFound();
   const data = await loadPosts(page);
@@ -119,23 +124,23 @@ export default async function BlogPage({ params, searchParams }: BlogPageProps) 
           [NARROW]: { mb: 4 },
         }}
       >
-        <DisplayTitle level={1} eyebrow="Blog">
-          Guides for your job search.
+        <DisplayTitle level={1} eyebrow={t("blog.list.eyebrow")}>
+          {t("blog.list.heading")}
         </DisplayTitle>
-        <Lede>Career advice, resume guides and walkthroughs of Curri, written for job seekers.</Lede>
+        <Lede>{t("blog.list.lede")}</Lede>
       </Box>
       {!data ? (
         <EmptyState
           icon={<ErrorOutlineIcon />}
-          title="The blog could not be loaded"
-          description="Something went wrong on our side. Please try again in a few minutes."
+          title={t("blog.list.loadFailedTitle")}
+          description={t("blog.list.loadFailedText")}
         />
       ) : data.items.length === 0 ? (
         <EmptyState
           icon={<ArticleOutlinedIcon />}
-          title="No posts yet"
-          description="Guides and career advice are on their way. In the meantime, see what Curri can do."
-          action={{ label: "Explore features", href: localePath(locale, "/features") }}
+          title={t("blog.list.emptyTitle")}
+          description={t("blog.list.emptyText")}
+          action={{ label: t("blog.list.emptyAction"), href: localePath(locale, "/features") }}
         />
       ) : (
         <>

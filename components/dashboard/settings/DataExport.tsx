@@ -1,12 +1,14 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Button, Alert } from '@mui/material';
 import DownloadIcon from '@mui/icons-material/Download';
 import { useApiClient } from '@/hooks/useApiClient';
 import { SettingRow } from '@/components/ui/SettingsSection';
 
 export default function DataExport() {
+  const t = useTranslations('app.settings.dataExport');
   const { exportUserData } = useApiClient();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +34,7 @@ export default function DataExport() {
       window.URL.revokeObjectURL(url);
     } catch (err) {
       console.error('Error exporting data:', err);
-      setError('Failed to export data. Please try again.');
+      setError(t('failed'));
     } finally {
       setLoading(false);
     }
@@ -40,8 +42,8 @@ export default function DataExport() {
 
   return (
     <SettingRow
-      title="Export your data"
-      description="Download all your data including profile, CVs, and chat history in JSON format (GDPR compliance)."
+      title={t('title')}
+      description={t('description')}
       control={
         <Button
           variant="outlined"
@@ -50,7 +52,7 @@ export default function DataExport() {
           onClick={handleExport}
           disabled={loading}
         >
-          {loading ? 'Exporting...' : 'Export my data'}
+          {loading ? t('exporting') : t('export')}
         </Button>
       }
     >

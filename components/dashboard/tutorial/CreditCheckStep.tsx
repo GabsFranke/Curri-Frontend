@@ -1,4 +1,5 @@
 import React from 'react';
+import { useLocale, useTranslations } from 'next-intl';
 import { Box, Typography, Button } from '@mui/material';
 import { useRouter } from "@/i18n/navigation";
 import { formatCredit } from '@/lib/formatters';
@@ -12,6 +13,8 @@ const CreditCheckStep: React.FC<CreditCheckStepProps> = ({
   creditBalance,
 }) => {
   const router = useRouter();
+  const t = useTranslations('app.tutorial.credits');
+  const locale = useLocale();
 
   const handleGetCredits = () => {
     router.push('/pricing');
@@ -22,13 +25,13 @@ const CreditCheckStep: React.FC<CreditCheckStepProps> = ({
   return (
     <>
       <Typography variant="subtitle1" component="h3" sx={{ fontWeight: 600 }}>
-        {hasCredits ? "Credits Ready!" : "Get Credits to Start"}
+        {hasCredits ? t("readyTitle") : t("getTitle")}
       </Typography>
 
       <Typography variant="body2" sx={{ color: "text.secondary" }}>
         {hasCredits 
-          ? `You have ${formatCredit(creditBalance)} available for AI-powered CV creation and PDF generation. Need more? You can add credits anytime.`
-          : "Credits power your AI assistant and PDF generation. Get started with our flexible pricing plans."
+          ? t("readyBody", { amount: formatCredit(creditBalance, locale) })
+          : t("getBody")
         }
       </Typography>
 
@@ -47,14 +50,14 @@ const CreditCheckStep: React.FC<CreditCheckStepProps> = ({
             variant="body2"
             sx={(theme) => ({ color: 'success.text', fontFamily: theme.tokens.font.mono })}
           >
-            {formatCredit(creditBalance)} available
+            {t("available", { amount: formatCredit(creditBalance, locale) })}
           </Typography>
         </Box>
       ) : null}
 
       <Box>
         <Button variant="outlined" onClick={handleGetCredits} size="small">
-          {hasCredits ? "Add More Credits" : "View Pricing"}
+          {hasCredits ? t("addMore") : t("viewPricing")}
         </Button>
       </Box>
     </>

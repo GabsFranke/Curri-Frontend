@@ -1,24 +1,23 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { fetchBoardStats, fetchNewestBoardJobs } from "@/lib/jobs/publicJobsServer";
 import { ogLocale, pageAlternates, localizedUrl } from "@/lib/i18n/seo";
 import HomePageClient from "./HomePageClient";
 
-const TITLE = 'AI Resume Builder That Tailors Your CV to Each Job';
-const DESCRIPTION =
-  'Upload your CV, pick a job from the board or paste a posting, and Curri writes a CV tailored to it. Review each change, then download the PDF.';
-
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "marketing" });
+  const description = t("metadata.home.description");
   return {
-    title: TITLE,
-    description: DESCRIPTION,
+    title: t("metadata.home.title"),
+    description,
     authors: [{ name: 'Curri' }],
     alternates: pageAlternates('/', locale),
     openGraph: {
       type: 'website',
       locale: ogLocale(locale),
-      title: `${TITLE} | Curri`,
-      description: DESCRIPTION,
+      title: t("metadata.home.shareTitle"),
+      description,
       url: localizedUrl(locale, '/'),
       siteName: 'Curri',
       images: [
@@ -26,14 +25,14 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
           url: '/og-image.png',
           width: 1200,
           height: 630,
-          alt: 'Curri, the AI CV builder',
+          alt: t("metadata.home.imageAlt"),
         }
       ],
     },
     twitter: {
       card: 'summary_large_image',
-      title: TITLE,
-      description: DESCRIPTION,
+      title: t("metadata.home.title"),
+      description,
       images: ['/og-image.png'],
     },
     robots: {

@@ -14,6 +14,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import { useLocale as useSiteLocale, useTranslations } from "next-intl";
 import { alpha } from "@mui/material/styles";
 import type { Theme } from "@mui/material/styles";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
@@ -21,14 +22,16 @@ import InsightsIcon from "@mui/icons-material/Insights";
 import { jobsPaperSx } from "@/components/jobs/JobsDialog";
 import { matchedTextColor, matchedTintOpacity } from "@/components/jobs/JobSkillChips";
 import { formatCurrency } from "@/lib/formatters";
+import { intlLocale } from "@/lib/i18n/format";
 import type { PutScoreSettingsRequest, ScoreSettings } from "@/types/jobs.types";
+import { englishJobsT, type JobsT } from "../jobsT";
 import { BAR_PILL_HEIGHT } from "./JobSearchBar";
 
-export const AUTO_SCORE_HELP =
-  "After each search, scores the new jobs that pass your filters, best matches first, until the limit. Usually 1 to 2 cents per job.";
+/** What auto-score does, under its options; also the English text for the tests. */
+export const AUTO_SCORE_HELP = englishJobsT("autoScore.help");
 
 /** The caret's tooltip: what its menu holds. */
-export const AUTO_SCORE_OPTIONS_TOOLTIP = "Auto-score options: turn it on or off and set the limit per search";
+export const AUTO_SCORE_OPTIONS_TOOLTIP = englishJobsT("autoScore.optionsTooltip");
 
 /** Wait after the last keystroke before a typed limit is saved. */
 export const LIMIT_SAVE_DEBOUNCE_MS = 800;
@@ -42,11 +45,13 @@ export const LIMIT_SAVE_DEBOUNCE_MS = 800;
 export const TOGGLE_SAVE_DEBOUNCE_MS = 700;
 
 /** The toggle's tooltip: what auto-score does (or would do), its limit, and what a click does. */
-export function describeAutoScoreToggle(settings: Pick<ScoreSettings, "autoScore" | "limitCents">): string {
-  const limit = formatCurrency(settings.limitCents);
-  return settings.autoScore
-    ? `Auto-score is on: after each search, new jobs that pass your filters are scored, up to ${limit} per search. Click to turn it off.`
-    : `Auto-score is off. Click to score new jobs after each search, up to ${limit} per search.`;
+export function describeAutoScoreToggle(
+  settings: Pick<ScoreSettings, "autoScore" | "limitCents">,
+  t: JobsT = englishJobsT,
+  locale = "en"
+): string {
+  const limit = formatCurrency(settings.limitCents, locale);
+  return settings.autoScore ? t("autoScore.toggleOn", { limit }) : t("autoScore.toggleOff", { limit });
 }
 
 /**
@@ -64,16 +69,16 @@ export function parseLimitDollars(text: string): number | null | undefined {
 }
 
 /** A limit with two decimals in the locale ("1.00", "1,00"). */
-export function formatLimitDollars(cents: number, locale = "en-US"): string {
+export function formatLimitDollars(cents: number, locale: string): string {
   const options = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
   try {
     return new Intl.NumberFormat(locale, options).format(cents / 100);
   } catch {
-    return new Intl.NumberFormat("en-US", options).format(cents / 100);
+    return new Intl.NumberFormat(intlLocale("en"), options).format(cents / 100);
   }
 }
 
-const browserLocale = () => (typeof navigator !== "undefined" && navigator.language) || "en-US";
+const browserLocale = (fallback: string) => (typeof navigator !== "undefined" && navigator.language) || fallback;
 
 export interface AutoScoreControlProps {
   /** Undefined while loading (the toggle waits, disabled) or when the load failed (`loadError`). */
@@ -134,7 +139,9 @@ export default function AutoScoreControl({
   anchorRef,
   locale: localeProp,
 }: AutoScoreControlProps) {
-  const locale = useMemo(() => localeProp ?? browserLocale(), [localeProp]);
+  const t = useTranslations("jobsForYou");
+  const siteLocale = useSiteLocale();
+  const locale = useMemo(() => localeProp ?? browserLocale(intlLocale(siteLocale)), [localeProp, siteLocale]);
   const [internalOpen, setInternalOpen] = useState(false);
   const open = openProp ?? internalOpen;
   const segmentRef = useRef<HTMLElement | null>(null);
@@ -237,9 +244,12 @@ export default function AutoScoreControl({
 
   // The bounds read like the field: "$0,10" where the field reads "1,00".
   const bounds = settings
-    ? `$${formatLimitDollars(settings.minLimitCents, locale)} to $${formatLimitDollars(settings.maxLimitCents, locale)}`
+    ? t("autoScore.bounds", {
+        min: `$${formatLimitDollars(settings.minLimitCents, locale)}`,
+        max: `$${formatLimitDollars(settings.maxLimitCents, locale)}`,
+      })
     : "";
-  const rangeMessage = `Type an amount from ${bounds}.`;
+  const rangeMessage = t("autoScore.typeAmount", { bounds });
 
   // A failure is said by the caller (`saveError`).
   const save = (patch: PutScoreSettingsRequest) => {
@@ -318,7 +328,7 @@ export default function AutoScoreControl({
         })}
       >
         <Tooltip
-          title={settings ? describeAutoScoreToggle({ autoScore: on, limitCents: settings.limitCents }) : ""}
+          title={settings ? describeAutoScoreToggle({ autoScore: on, limitCents: settings.limitCents }, t, siteLocale) : ""}
           describeChild
         >
           <IconButton
@@ -329,21 +339,21 @@ export default function AutoScoreControl({
             // No state to tell before the settings are known.
             aria-pressed={settings ? on : undefined}
             // The icon is all that shows: the name stays, the tooltip says what a click does.
-            aria-label="Auto-score"
+            aria-label={t("autoScore.label")}
             // No hover lift (the theme's): the toggle stays inside the search box.
             sx={{ borderRadius: 0, px: 0.75, "&:hover": { transform: "none" } }}
           >
             <InsightsIcon fontSize="small" />
           </IconButton>
         </Tooltip>
-        <Tooltip title={loading ? "" : AUTO_SCORE_OPTIONS_TOOLTIP} describeChild>
+        <Tooltip title={loading ? "" : t("autoScore.optionsTooltip")} describeChild>
           <IconButton
             ref={caretRef}
             size="small"
             color="inherit"
             onClick={() => setOpen(true)}
             disabled={loading}
-            aria-label="Auto-score options"
+            aria-label={t("autoScore.optionsLabel")}
             aria-haspopup="dialog"
             aria-expanded={open}
             sx={{ borderRadius: 0, p: 0, width: 24, "&:hover": { transform: "none" } }}
@@ -370,7 +380,7 @@ export default function AutoScoreControl({
       >
         <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
           <Typography id={titleId} component="h2" variant="subtitle2">
-            Auto-score
+            {t("autoScore.label")}
           </Typography>
           {settings ? (
             <>
@@ -386,12 +396,12 @@ export default function AutoScoreControl({
                     }}
                   />
                 }
-                label="Score new jobs automatically"
+                label={t("autoScore.scoreAutomatically")}
                 sx={{ mr: 0 }}
               />
               <TextField
                 size="small"
-                label="Limit per search"
+                label={t("autoScore.limit")}
                 value={text}
                 onChange={(event) => {
                   const next = event.target.value;
@@ -417,14 +427,14 @@ export default function AutoScoreControl({
                   }
                 }}
                 error={Boolean(limitError)}
-                helperText={limitError ?? `From ${bounds}.`}
+                helperText={limitError ?? t("autoScore.from", { bounds })}
                 slotProps={{
                   htmlInput: { inputMode: "decimal", autoComplete: "off" },
                   input: { startAdornment: <InputAdornment position="start">$</InputAdornment> },
                 }}
               />
               <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                {AUTO_SCORE_HELP}
+                {t("autoScore.help")}
               </Typography>
               {saveError && (
                 <Typography role="alert" variant="body2" sx={{ color: "error.main" }}>
@@ -438,16 +448,16 @@ export default function AutoScoreControl({
               action={
                 onRetryLoad && (
                   <Button color="inherit" size="small" onClick={onRetryLoad}>
-                    Try again
+                    {t("autoScore.tryAgain")}
                   </Button>
                 )
               }
             >
-              Could not load your auto-score settings.
+              {t("autoScore.loadFailed")}
             </Alert>
           )}
           <Button variant="contained" size="small" onClick={() => setOpen(false)} sx={{ alignSelf: "flex-end" }}>
-            Done
+            {t("autoScore.done")}
           </Button>
         </Box>
       </Popover>

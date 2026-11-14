@@ -16,7 +16,7 @@ import { START_FREE_LABEL } from "@/components/public";
 import { fetchBoardStats, fetchNewestBoardJobs } from "@/lib/jobs/publicJobsServer";
 import { fetchAllPublicTemplates } from "@/lib/templates/publicTemplatesServer";
 import type { BoardStats, FeedItem } from "@/types/jobs.types";
-import { applicationTrackerContent, jobSearchContent, tourContent } from "../featureContent";
+import { applicationTrackerContent, jobSearchContent, tourContent } from "./englishContent.harness";
 import { loadRelatedPosts } from "../loadRelatedPosts";
 import FeaturesPage, { generateMetadata, revalidate } from "../page";
 import AtsOptimizationPage from "../ats-optimization/page";

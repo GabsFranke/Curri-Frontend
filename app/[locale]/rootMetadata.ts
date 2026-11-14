@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { SITE_URL, ogLocale } from "@/lib/i18n/seo";
 
 /** The root layout's metadata, which every page inherits. */
-export function rootMetadata(locale: string): Metadata {
+export async function rootMetadata(locale: string): Promise<Metadata> {
+  const t = await getTranslations({ locale, namespace: "marketing" });
   return {
     metadataBase: new URL(SITE_URL), // Primary domain (no www)
     title: {
-      default: 'Curri - AI-Powered CV Builder | Create Professional Resumes',
+      default: t("metadata.root.title"),
       template: '%s | Curri'
     },
-    description: 'Create personalized, professional CVs with AI assistance. Curri helps job seekers build optimized resumes tailored to specific roles using intelligent agents.',
-    keywords: ['CV builder', 'resume builder', 'AI resume', 'AI CV', 'job application', 'career tools', 'professional CV', 'resume templates', 'ATS-friendly resume', 'CV generator'],
+    description: t("metadata.root.description"),
+    keywords: t.raw("metadata.root.keywords") as string[],
     authors: [{ name: 'Curri' }],
     creator: 'Curri',
     publisher: 'Curri',
@@ -30,7 +32,7 @@ export function rootMetadata(locale: string): Metadata {
           url: `${SITE_URL}/og-image.png`,
           width: 1200,
           height: 630,
-          alt: 'Curri - AI-Powered CV Builder',
+          alt: t("metadata.root.imageAlt"),
         }
       ],
     },

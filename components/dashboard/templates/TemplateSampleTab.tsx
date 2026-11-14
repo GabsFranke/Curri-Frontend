@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useId, type KeyboardEvent } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -39,6 +40,7 @@ interface PersonaPickerProps {
  * chosen face; arrow keys move the choice and the focus.
  */
 function PersonaPicker({ labelId, personas, value, onChange }: PersonaPickerProps) {
+  const t = useTranslations("cv.templateSample");
   const index = personas.findIndex((persona) => persona.id === value);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -60,13 +62,13 @@ function PersonaPicker({ labelId, personas, value, onChange }: PersonaPickerProp
       {personas.map((persona, i) => {
         const checked = i === index;
         return (
-          <Tooltip key={persona.id} title={`${persona.full_name}, ${persona.target_job_title}`} disableInteractive>
+          <Tooltip key={persona.id} title={t("personLabel", { name: persona.full_name, title: persona.target_job_title })} disableInteractive>
             <Box
               component="button"
               type="button"
               role="radio"
               aria-checked={checked}
-              aria-label={`${persona.full_name}, ${persona.target_job_title}`}
+              aria-label={t("personLabel", { name: persona.full_name, title: persona.target_job_title })}
               tabIndex={checked || (index === -1 && i === 0) ? 0 : -1}
               onClick={() => onChange(persona.id)}
               sx={(theme) => ({
@@ -116,6 +118,7 @@ export interface TemplateSampleTabProps {
  * changes; the template and its gallery images stay as they are.
  */
 export default function TemplateSampleTab({ templateId }: TemplateSampleTabProps) {
+  const t = useTranslations("cv.templateSample");
   const labelId = useId();
   const { personas, defaultPersona, defaultSections, error } = useSamplePersonas(templateId);
   const sample = useTemplatePreviewStore(selectSample);
@@ -128,12 +131,12 @@ export default function TemplateSampleTab({ templateId }: TemplateSampleTabProps
   return (
     <>
       <Typography variant="body2" sx={{ color: "text.secondary", m: 0 }}>
-        The preview shows a made-up person&apos;s CV. Changes here only change the preview, not your template.
+        {t("intro")}
       </Typography>
 
       <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
         <Typography id={labelId} variant="eyebrow" component="h3" sx={{ color: "text.secondary", m: 0 }}>
-          Person
+          {t("person")}
         </Typography>
         {personas ? (
           <PersonaPicker
@@ -145,7 +148,7 @@ export default function TemplateSampleTab({ templateId }: TemplateSampleTabProps
           />
         ) : error ? (
           <Typography variant="body2" sx={{ color: "text.secondary", m: 0 }}>
-            Could not load the people and sections. The preview keeps this template&apos;s sample.
+            {t("loadFailed")}
           </Typography>
         ) : (
           <Box
@@ -184,7 +187,7 @@ export default function TemplateSampleTab({ templateId }: TemplateSampleTabProps
 
       <Box>
         <Button variant="text" size="small" disabled={!changed} onClick={() => store.getState().setSample(DEFAULT_SAMPLE)}>
-          Back to the template&apos;s sample
+          {t("reset")}
         </Button>
       </Box>
     </>

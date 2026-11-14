@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { useTranslations } from 'next-intl';
 import { Button, Typography } from '@mui/material';
 import JobsDialog from '@/components/jobs/JobsDialog';
 import { TutorialError } from '@/types/tutorial.types';
@@ -28,6 +29,7 @@ export const TutorialErrorDialog: React.FC<TutorialErrorDialogProps> = ({
   onSkip,
   onContactSupport,
 }) => {
+  const t = useTranslations('app.tutorial.errorDialog');
   if (!error) return null;
 
   const handleRetry = () => {
@@ -48,15 +50,15 @@ export const TutorialErrorDialog: React.FC<TutorialErrorDialogProps> = ({
   const getErrorTitle = () => {
     switch (error.type) {
       case 'upload_failed':
-        return 'Upload Failed';
+        return t('titles.uploadFailed');
       case 'import_failed':
-        return 'Import Failed';
+        return t('titles.importFailed');
       case 'navigation_failed':
-        return 'Navigation Error';
+        return t('titles.navigationFailed');
       case 'api_error':
-        return 'Connection Issue';
+        return t('titles.apiError');
       default:
-        return 'Something Went Wrong';
+        return t('titles.default');
     }
   };
 
@@ -71,20 +73,20 @@ export const TutorialErrorDialog: React.FC<TutorialErrorDialogProps> = ({
         <>
           {/* Contact Support - Always available */}
           <Button onClick={handleContactSupport} color="inherit">
-            Contact Support
+            {t('contactSupport')}
           </Button>
 
           {/* Retry - Only for retryable errors */}
           {error.retryable && onRetry && (
             <Button onClick={handleRetry} color="inherit">
-              Retry
+              {t('retry')}
             </Button>
           )}
 
           {/* Skip - Available for all errors */}
           {onSkip && (
             <Button onClick={handleSkip} variant="contained">
-              {error.retryable ? 'Skip This Step' : 'Continue'}
+              {error.retryable ? t('skipStep') : t('continue')}
             </Button>
           )}
         </>
@@ -92,8 +94,7 @@ export const TutorialErrorDialog: React.FC<TutorialErrorDialogProps> = ({
     >
       {!error.retryable && (
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          Don&apos;t worry! You can continue with the tutorial, and we&apos;ll help you
-          resolve this later.
+          {t('reassure')}
         </Typography>
       )}
     </JobsDialog>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
@@ -81,6 +82,7 @@ export interface PhotoFramerProps {
  * they stop; a pending one is sent when this unmounts.
  */
 export default function PhotoFramer({ original, focus, onChange, disabled = false }: PhotoFramerProps) {
+  const t = useTranslations("app.profile.photo");
   const [local, setLocal] = useState<PhotoFocus>(focus);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const localRef = useRef(local);
@@ -241,7 +243,7 @@ export default function PhotoFramer({ original, focus, onChange, disabled = fals
         tabIndex={0}
         role="group"
         aria-disabled={disabled || undefined}
-        aria-label="Your photo. Drag it to position it, or use the arrow keys to move it. Plus and minus change the zoom."
+        aria-label={t("framerLabel")}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={endDrag}
@@ -343,7 +345,7 @@ export default function PhotoFramer({ original, focus, onChange, disabled = fals
       </Box>
       <Box inert={disabled} sx={{ opacity: disabled ? 0.6 : 1 }}>
         <SliderRow
-          label="Zoom"
+          label={t("zoom")}
           value={Math.round(local.zoom * 100)}
           min={MIN_ZOOM * 100}
           max={MAX_ZOOM * 100}
@@ -356,12 +358,12 @@ export default function PhotoFramer({ original, focus, onChange, disabled = fals
         />
       </Box>
       <Typography variant="caption" sx={{ color: "text.secondary" }}>
-        Drag to position it. Zoom out to show more.
+        {t("framerHint")}
       </Typography>
       <Box>
         <Button size="small" variant="text" color="inherit" disabled={!size || disabled}
           onClick={() => size && change(defaultFocusFor(size.width, size.height))}>
-          Reset
+          {t("reset")}
         </Button>
       </Box>
     </Box>

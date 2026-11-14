@@ -22,7 +22,7 @@ import { metadata as terms } from "../terms/page";
 import { metadata as refund } from "../refund/page";
 import { LONG_DASHES, UNBACKED_CLAIMS } from "./claims.harness";
 
-const root = rootMetadata("en");
+let root: Metadata;
 
 /** The route params of an English request, which the pages' `generateMetadata` read the locale from. */
 const englishParams = { params: Promise.resolve({ locale: "en" }) };
@@ -49,9 +49,11 @@ const generators: Record<string, () => Metadata | Promise<Metadata>> = {
 };
 
 const templatedPages: Record<string, Metadata> = {};
-const allMetadata: Record<string, Metadata> = { root };
+const allMetadata: Record<string, Metadata> = {};
 
 beforeAll(async () => {
+  root = await rootMetadata("en");
+  allMetadata.root = root;
   for (const [path, generate] of Object.entries(generators)) {
     templatedPages[path] = await generate();
     allMetadata[path] = templatedPages[path];
@@ -97,8 +99,8 @@ describe("root layout metadata by locale", () => {
     ["fr", "fr_FR"],
     ["de", "de_DE"],
     ["it", "it_IT"],
-  ])("gives %s the Open Graph locale %s", (locale, ogLocale) => {
-    expect(rootMetadata(locale).openGraph).toMatchObject({ locale: ogLocale });
+  ])("gives %s the Open Graph locale %s", async (locale, ogLocale) => {
+    expect((await rootMetadata(locale)).openGraph).toMatchObject({ locale: ogLocale });
   });
 });
 

@@ -9,7 +9,8 @@ import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import type { JobListing } from "@/types/jobs.types";
 import { JobDescriptionText, JobDetailHeader, JobFactsGrid } from "@/components/jobs";
 import { NARROW, PublicContainer } from "@/components/public";
-import { SHORT_DESCRIPTION_NOTE, hasShortDescription, isHttpUrl } from "@/lib/jobs/jobUtils";
+import { hasShortDescription, isHttpUrl } from "@/lib/jobs/jobUtils";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import { Link as LocaleLink } from "@/i18n/navigation";
 import { jobSignUpHref } from "../../jobsRoutes";
 
@@ -32,6 +33,7 @@ export default function JobDetailClient({ job }: JobDetailClientProps) {
   const applyUrl = attributionUrl ?? (isHttpUrl(job.url) ? job.url : null);
   const descriptionId = useId();
   const locale = useLocale();
+  const { t } = useJobsText();
 
   return (
     <PublicContainer component="article" sx={{ pt: 6, pb: 12, [NARROW]: { pt: 3, pb: 8 } }}>
@@ -43,7 +45,7 @@ export default function JobDetailClient({ job }: JobDetailClientProps) {
           sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, mb: 3 }}
         >
           <ArrowBackIcon fontSize="small" aria-hidden />
-          Back to jobs
+          {t("detail.backToJobs")}
         </Link>
 
         <JobDetailHeader job={job} titleComponent="h1" titleVariant="h3" />
@@ -59,11 +61,11 @@ export default function JobDetailClient({ job }: JobDetailClientProps) {
               rel={attribution ? "noopener" : "nofollow noopener noreferrer"}
               endIcon={<OpenInNewIcon />}
             >
-              {attribution ? `View on ${attribution.name}` : "Apply on employer site"}
+              {attribution ? t("detail.viewOn", { name: attribution.name }) : t("detail.applyOnEmployer")}
             </Button>
           ) : (
             <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              This listing has no apply link. Search for the role on the employer&apos;s site.
+              {t("detail.noApplyLink")}
             </Typography>
           )}
           {attribution && (
@@ -74,7 +76,7 @@ export default function JobDetailClient({ job }: JobDetailClientProps) {
                 color: "text.secondary",
                 mt: 1
               }}>
-              {`Job data from ${attribution.name}`}
+              {t("detail.dataFrom", { name: attribution.name })}
             </Typography>
           )}
         </Box>
@@ -97,14 +99,14 @@ export default function JobDetailClient({ job }: JobDetailClientProps) {
           <AutoAwesomeIcon aria-hidden sx={{ color: "primary.text" }} />
           <Box sx={{ flexGrow: 1 }}>
             <Typography variant="h6" component="h2">
-              See how your profile matches
+              {t("detail.ctaTitle")}
             </Typography>
             <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              Get a match score, the skills you are missing and a CV tailored to this role.
+              {t("detail.ctaBody")}
             </Typography>
           </Box>
           <Button variant="outlined" href={jobSignUpHref(locale)} sx={{ flexShrink: 0 }}>
-            Sign up free
+            {t("detail.signUp")}
           </Button>
         </Box>
 
@@ -117,7 +119,7 @@ export default function JobDetailClient({ job }: JobDetailClientProps) {
               color: "text.secondary",
               mb: 2
             }}>
-            Job description
+            {t("detail.descriptionHeading")}
           </Typography>
           {hasShortDescription(job) && (
             <Typography
@@ -127,14 +129,14 @@ export default function JobDetailClient({ job }: JobDetailClientProps) {
                 color: "text.secondary",
                 mb: 1.5
               }}>
-              {SHORT_DESCRIPTION_NOTE}
+              {t("shortDescriptionNote")}
             </Typography>
           )}
           {job.description ? (
             <JobDescriptionText text={job.description} headingComponent="h3" />
           ) : (
             <Typography variant="body1" sx={{ color: "text.secondary" }}>
-              No description was provided for this listing.
+              {t("detail.noDescription")}
             </Typography>
           )}
         </Box>

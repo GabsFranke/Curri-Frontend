@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import { useSWRConfig } from "swr";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { useSnackbar } from "@/hooks/useSnackbar";
@@ -38,6 +39,7 @@ export const useCvActions = () => {
   const router = useRouter();
   const pathname = usePathname();
   const { showSnackbar } = useSnackbar();
+  const t = useTranslations("app.hooks.cv");
   const { closeCvTab } = useCvViewStore();
   const { setActiveDocument, clearActiveDocument } = useActiveDocumentStore();
   const apiClient = useApiClient();
@@ -73,42 +75,39 @@ export const useCvActions = () => {
       await apiClient.updateCvMetadata(cvId, {
         is_favorite: !isFavorite,
       });
-      showSnackbar(
-        `CV ${!isFavorite ? "added to" : "removed from"} favorites`,
-        "success"
-      );
+      showSnackbar(isFavorite ? t("removedFavorite") : t("addedFavorite"), "success");
       revalidateCvs();
       mutate(`/api/v1/cvs/${cvId}/view`);
     } catch (_error) {
-      showSnackbar("Failed to update favorite status", "error");
+      showSnackbar(t("favoriteFailed"), "error");
     }
   };
 
   const duplicateCv = async (cvId: string) => {
     try {
       await apiClient.duplicateCv(cvId);
-      showSnackbar("CV duplicated successfully", "success");
+      showSnackbar(t("duplicated"), "success");
       revalidateCvs();
     } catch (_error) {
-      showSnackbar("Failed to duplicate CV", "error");
+      showSnackbar(t("duplicateFailed"), "error");
     }
   };
 
   const archiveCv = async (cvId: string) => {
     try {
       await apiClient.archiveCv(cvId);
-      showSnackbar("CV archived successfully", "success");
+      showSnackbar(t("archived"), "success");
       await handleCvRemoval(cvId);
       revalidateCvs();
     } catch (_error) {
-      showSnackbar("Failed to archive CV", "error");
+      showSnackbar(t("archiveFailed"), "error");
     }
   };
 
   const deleteCv = async (cvId: string) => {
     try {
       await apiClient.deleteCv(cvId);
-      showSnackbar("CV deleted successfully", "success");
+      showSnackbar(t("deleted"), "success");
       await handleCvRemoval(cvId);
       
       // Clear selected CV in management store if it was the deleted one
@@ -121,14 +120,14 @@ export const useCvActions = () => {
       // Its applications stay, without a CV.
       mutate(isApplicationsKey);
     } catch (_error) {
-      showSnackbar("Failed to delete CV", "error");
+      showSnackbar(t("deleteFailed"), "error");
     }
   };
 
   const finalizeCv = async (cvId: string, { photoPrompt = false }: FinalizeOptions = {}) => {
     try {
       const response = await apiClient.finalizeCvPdf(cvId);
-      showSnackbar("PDF generated successfully", "success");
+      showSnackbar(t("pdfGenerated"), "success");
       revalidateCvs(); // Revalidate the CV list
       mutate(`/api/v1/cvs/${cvId}/view`); // Revalidate the specific CV's data
       mutate(cvPhotoKey(cvId)); // The export pinned the profile photo to this CV
@@ -136,8 +135,8 @@ export const useCvActions = () => {
     } catch (error) {
       const body = refusalBody(error);
       if (body?.code === CHANGED_DURING_EXPORT && typeof body.message === "string") showSnackbar(body.message, "warning");
-      else if (!isPhotoRequired(error)) showSnackbar("Failed to finalize CV", "error");
-      else if (!photoPrompt) showSnackbar(error instanceof Error ? error.message : "Add your photo to export this CV.", "warning");
+      else if (!isPhotoRequired(error)) showSnackbar(t("finalizeFailed"), "error");
+      else if (!photoPrompt) showSnackbar(error instanceof Error ? error.message : t("photoRequired"), "warning");
       throw error;
     }
   };
@@ -148,7 +147,7 @@ export const useCvActions = () => {
       revalidateCvs();
       mutate(`/api/v1/cvs/${cvId}/view`);
     } catch (_error) {
-      showSnackbar("Failed to update CV status", "error");
+      showSnackbar(t("statusFailed"), "error");
       throw _error;
     }
   };
@@ -174,7 +173,7 @@ export const useCvActions = () => {
       link.click();
       document.body.removeChild(link);
     } catch (_error) {
-      showSnackbar("Failed to download CV", "error");
+      showSnackbar(t("downloadFailed"), "error");
     }
   };
 

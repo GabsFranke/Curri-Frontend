@@ -124,8 +124,15 @@ export interface EntryLine {
   text: string;
 }
 
+/** What the lines that belong to no field are called ("Evidence", "Facts"): the site language's words, else English. */
+export interface GroupNames {
+  evidence: string;
+  facts: string;
+}
+const ENGLISH_GROUPS: GroupNames = { evidence: "Evidence", facts: "Facts" };
+
 /** Every non-empty value of an entry as lines, in the order the entry shows them. */
-export function entryLines(schema: SectionSchema, data: Record<string, unknown> | undefined): EntryLine[] {
+export function entryLines(schema: SectionSchema, data: Record<string, unknown> | undefined, names: GroupNames = ENGLISH_GROUPS): EntryLine[] {
   if (!data) return [];
   const layout = entryLayout(schema);
   const lines: EntryLine[] = [];
@@ -155,12 +162,12 @@ export function entryLines(schema: SectionSchema, data: Record<string, unknown> 
   for (const entry of readEvidence(metadata)) {
     const text = [...entry.skills, ...(entry.metric ? [entry.metric] : [])].join(", ");
     const unit = layout.highlights?.key ?? "meta:evidence";
-    if (text) lines.push({ id: `evidence:${entry.highlight}`, unit, group: "Evidence", text });
+    if (text) lines.push({ id: `evidence:${entry.highlight}`, unit, group: names.evidence, text });
   }
   // Every other fact (technologies, team size ...) as "Label: value", About Me's details included.
   for (const [key, value] of Object.entries(metadata)) {
     const text = OWN_METADATA_KEYS.includes(key) ? "" : metadataText(value);
-    if (text) lines.push({ id: `meta:${key}`, unit: `meta:${key}`, group: "Facts", text: `${factLabel(key)}: ${text}` });
+    if (text) lines.push({ id: `meta:${key}`, unit: `meta:${key}`, group: names.facts, text: `${factLabel(key)}: ${text}` });
   }
   return lines;
 }
@@ -169,10 +176,11 @@ export function entryLines(schema: SectionSchema, data: Record<string, unknown> 
 export function changedLines(
   schema: SectionSchema,
   before: Record<string, unknown> | undefined,
-  after: Record<string, unknown> | undefined
+  after: Record<string, unknown> | undefined,
+  names: GroupNames = ENGLISH_GROUPS
 ): { before: EntryLine[]; after: EntryLine[]; groups: string[] } {
-  const beforeLines = entryLines(schema, before);
-  const afterLines = entryLines(schema, after);
+  const beforeLines = entryLines(schema, before, names);
+  const afterLines = entryLines(schema, after, names);
   const beforeById = new Map(beforeLines.map((line) => [line.id, line]));
   const afterById = new Map(afterLines.map((line) => [line.id, line]));
   const changed = (line: EntryLine, other: Map<string, EntryLine>) => other.get(line.id)?.text !== line.text;
@@ -194,9 +202,10 @@ export interface ChangedUnit {
 export function changedUnits(
   schema: SectionSchema,
   before: Record<string, unknown> | undefined,
-  after: Record<string, unknown> | undefined
+  after: Record<string, unknown> | undefined,
+  names: GroupNames = ENGLISH_GROUPS
 ): ChangedUnit[] {
-  const changes = changedLines(schema, before, after);
+  const changes = changedLines(schema, before, after, names);
   const units = [...new Set([...changes.after, ...changes.before].map((line) => line.unit))];
   return units.map((unit) => {
     const own = (lines: EntryLine[]) => lines.filter((line) => line.unit === unit);

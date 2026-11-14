@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import type { Application } from "@/lib/api/applications";
 import { ApplicationStatuses, type ApplicationStatus } from "@/components/dashboard/cv-management/types";
@@ -16,10 +17,13 @@ const BOARD_WIDTH = 3 * 176 + 2 * 12;
 /** How many days late the flagged follow-up is. */
 const LATE_DAYS = 3;
 
+type Translator = ReturnType<typeof useTranslations<"pages">>;
+
 interface SampleApplication {
   id: string;
   company: string;
-  title: string;
+  /** The job title's message, under `features.visuals.applications`. */
+  titleKey: "lumenTitle" | "bloomTitle" | "tidewaterTitle" | "fernwoodTitle";
   status: ApplicationStatus;
   /** Days before today it was sent. */
   appliedDaysAgo: number;
@@ -28,16 +32,16 @@ interface SampleApplication {
 }
 
 /** In the order the board shows them: each column's newest first. */
-const COLUMNS: Array<{ status: ApplicationStatus; title: string; applications: SampleApplication[] }> = [
+const COLUMNS: Array<{ status: ApplicationStatus; titleKey: "applied" | "interviewing" | "offer"; applications: SampleApplication[] }> = [
   {
     status: ApplicationStatuses.APPLIED,
-    title: "Applied",
+    titleKey: "applied",
     applications: [
-      { id: "lumen", company: "Lumen Analytics", title: "React Developer", status: ApplicationStatuses.APPLIED, appliedDaysAgo: 2 },
+      { id: "lumen", company: "Lumen Analytics", titleKey: "lumenTitle", status: ApplicationStatuses.APPLIED, appliedDaysAgo: 2 },
       {
         id: "bloom",
         company: "Bloom Health Tech",
-        title: "Frontend Developer",
+        titleKey: "bloomTitle",
         status: ApplicationStatuses.APPLIED,
         appliedDaysAgo: 9,
         followUpDaysAgo: LATE_DAYS,
@@ -46,16 +50,16 @@ const COLUMNS: Array<{ status: ApplicationStatus; title: string; applications: S
   },
   {
     status: ApplicationStatuses.INTERVIEWING,
-    title: "Interviewing",
+    titleKey: "interviewing",
     applications: [
-      { id: "tidewater", company: "Tidewater Software", title: "Frontend Engineer", status: ApplicationStatuses.INTERVIEWING, appliedDaysAgo: 14 },
+      { id: "tidewater", company: "Tidewater Software", titleKey: "tidewaterTitle", status: ApplicationStatuses.INTERVIEWING, appliedDaysAgo: 14 },
     ],
   },
   {
     status: ApplicationStatuses.OFFER,
-    title: "Offer",
+    titleKey: "offer",
     applications: [
-      { id: "fernwood", company: "Fernwood Labs", title: "UI Engineer", status: ApplicationStatuses.OFFER, appliedDaysAgo: 27 },
+      { id: "fernwood", company: "Fernwood Labs", titleKey: "fernwoodTitle", status: ApplicationStatuses.OFFER, appliedDaysAgo: 27 },
     ],
   },
 ];
@@ -64,14 +68,15 @@ const COLUMNS: Array<{ status: ApplicationStatus; title: string; applications: S
 const dayValue = (today: string, daysAgo: number) =>
   new Date(Date.parse(`${today.slice(0, 10)}T00:00:00Z`) - daysAgo * 86_400_000).toISOString().slice(0, 10);
 
-function toApplication(sample: SampleApplication, today: string): Application {
+function toApplication(sample: SampleApplication, today: string, t: Translator): Application {
+  const title = t(`features.visuals.applications.${sample.titleKey}`);
   return {
     id: sample.id,
     auth0_user_id: "",
     cv_metadata_id: null,
     posting_id: null,
     company_name: sample.company,
-    job_title: sample.title,
+    job_title: title,
     application_date: dayValue(today, sample.appliedDaysAgo),
     status: sample.status,
     stage: sample.status === ApplicationStatuses.APPLIED ? "APPLIED" : sample.status === ApplicationStatuses.INTERVIEWING ? "INTERVIEWING" : "OFFER",
@@ -83,7 +88,7 @@ function toApplication(sample: SampleApplication, today: string): Application {
     source: null,
     created_at: today,
     updated_at: today,
-    cv: { id: `cv-${sample.id}`, cv_name: `${sample.title} at ${sample.company}` },
+    cv: { id: `cv-${sample.id}`, cv_name: t("features.visuals.applications.cvName", { title, company: sample.company }) },
   };
 }
 
@@ -101,25 +106,26 @@ export interface ApplicationsVisualProps {
  * Drawn at the board's width and scaled down on phones.
  */
 export default function ApplicationsVisual({ today }: ApplicationsVisualProps) {
+  const t = useTranslations("pages");
   // Days are counted from the day given, never from the clock, so the sample never reads as old.
   const columns = useMemo(
     () =>
       COLUMNS.map((column) => ({
         ...column,
         applications: column.applications.map((sample) => {
-          const application = toApplication(sample, today);
+          const application = toApplication(sample, today, t);
           const flag: AttentionItem | null =
             sample.followUpDaysAgo === undefined ? null : { application, reason: "follow-up-late", days: sample.followUpDaysAgo };
           return { application, flag };
         }),
       })),
-    [today]
+    [today, t]
   );
 
   return (
     <Box
       role="img"
-      aria-label="The applications board: Applied, Interviewing and Offer columns with four applications, one with a follow-up that is late"
+      aria-label={t("features.visuals.applications.label")}
       sx={tourFrameSx}
     >
       <FitWidth width={BOARD_WIDTH}>
@@ -128,7 +134,7 @@ export default function ApplicationsVisual({ today }: ApplicationsVisualProps) {
             <ColumnShell
               key={column.status}
               id={column.status}
-              title={column.title}
+              title={t(`features.visuals.applications.${column.titleKey}`)}
               marker={<ColumnDot color={statusDotColor(column.status)} />}
               count={column.applications.length}
               titleComponent="p"

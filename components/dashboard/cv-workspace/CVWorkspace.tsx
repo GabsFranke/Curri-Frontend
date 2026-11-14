@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { mutate } from "swr";
@@ -42,7 +43,7 @@ import type { DocumentData } from "@/store/documentEditingStore/types";
 import { CVPreviewProvider } from "@/store/cvPreview/CVPreviewProvider";
 import type { CVPreviewDomainActions } from "@/store/cvPreview/types";
 import { runKey, useCvSuggestionStore } from "@/store/cvSuggestionStore";
-import { CONTEXT_FULL_MESSAGE, useChatContextStore } from "@/store/chatContextStore";
+import { MAX_CONTEXT_ITEMS, useChatContextStore } from "@/store/chatContextStore";
 import { useUiStore } from "@/store/uiStore";
 import CVWorkspaceToolbar, { type CvSaveStatus } from "./CVWorkspaceToolbar";
 import JobTab from "./JobTab";
@@ -53,12 +54,6 @@ import PhotoToolbar from "./PhotoToolbar";
 import { useLineRewrite } from "./useLineRewrite";
 import { keywordCoverage, markWords, postingKeywords } from "./jobKeywords";
 import { getAtPath, setAtPath, type CvFieldChange } from "@/lib/cvDiff";
-
-const TABS = [
-  { value: "job", label: "Job" },
-  { value: "design", label: "Design" },
-  { value: "outline", label: "Outline" },
-];
 
 const NO_CHANGES: CvFieldChange[] = [];
 const NO_KEYWORDS: string[] = [];
@@ -106,10 +101,10 @@ const RESET_FIELDS = [
 
 const noop = () => undefined;
 
-const LINE_TOOLBAR = '[role="toolbar"][aria-label="Line"]';
-const PHOTO_TOOLBAR = '[role="toolbar"][aria-label="Photo"]';
-/** The photo framer of the Design tab. */
-const PHOTO_FRAMER = '[role="group"][aria-label^="Your photo"]';
+const LINE_TOOLBAR = '[role="toolbar"][data-toolbar="line"]';
+const PHOTO_TOOLBAR = '[role="toolbar"][data-toolbar="photo"]';
+/** The photo framer of the Design tab: the group that holds the framed photo. */
+const photoFramer = () => document.querySelector('[data-testid="photo-fill"]')?.closest<HTMLElement>('[role="group"]') ?? null;
 
 interface EditedLine {
   elementId: string;
@@ -146,6 +141,16 @@ export interface CVWorkspaceProps {
  * by section. The CV saves as it changes.
  */
 const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
+  const t = useTranslations("cv.cvWorkspace");
+  const tContext = useTranslations("app.chatContext");
+  // The latest words, for what a timer or the cleanup of an effect says.
+  const tRef = useRef(t);
+  tRef.current = t;
+  const tabs = [
+    { value: "job", label: t("tabs.job") },
+    { value: "design", label: t("tabs.design") },
+    { value: "outline", label: t("tabs.outline") },
+  ];
   const router = useRouter();
   const { showSnackbar } = useSnackbar();
   const [tab, setTab] = useState("job");
@@ -216,7 +221,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   writingRef.current = writing;
   const cvDataRef = useRef(cvData);
   cvDataRef.current = cvData;
-  const cvNameRef = useRef("Untitled CV");
+  const cvNameRef = useRef("");
 
   const addLineToContext = useChatContextStore((state) => state.addLineToContext);
   // Rewrite with Curri runs beside the editor: the line shimmers until its tracked change arrives.
@@ -283,7 +288,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
         ? sendNow().catch(() =>
             useUiStore
               .getState()
-              .showSnackbar(`Your last changes to "${cvNameRef.current}" were not saved.`, "error")
+              .showSnackbar(tRef.current("lastNotSaved", { name: cvNameRef.current }), "error")
           )
         : null;
       store.cleanupDocument(cvId);
@@ -292,7 +297,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   }, [cvId]);
 
   const cv = content ?? cvData ?? null;
-  const cvName = cv?.cv_name || "Untitled CV";
+  const cvName = cv?.cv_name || t("untitledCv");
   cvNameRef.current = cvName;
   const postingId = cv?.posting_id ?? null;
   const { item: posting } = usePostingDetail(postingId);
@@ -332,12 +337,12 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
     try {
       fresh = (await swrFetcher(`/api/v1/cvs/${cvId}/view`)) as CvWithTemplate;
     } catch {
-      showSnackbar("Could not reload the CV. Your changes are still here.", "error");
+      showSnackbar(t("reloadFailed"), "error");
       return;
     }
     useDocumentEditingStore.getState().refreshDocument(cvId, fresh as unknown as DocumentData);
     await mutateCvData(fresh, { revalidate: false });
-  }, [cvId, mutateCvData, showSnackbar]);
+  }, [cvId, mutateCvData, showSnackbar, t]);
 
   // Reset puts the CV back as it opened, as one step that Undo takes back.
   const resetCv = useCallback(() => {
@@ -446,12 +451,12 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
       if (!change || !doc) return;
       // The CV changed there since Curri's edit: putting the old text back would overwrite that.
       if (getAtPath(doc.preview_content, path) !== change.after) {
-        showSnackbar("That part of the CV changed since Curri's edit, so it can't be undone.", "warning");
+        showSnackbar(t("undoBlocked"), "warning");
         return;
       }
       store.updateDocument(cvId, { preview_content: setAtPath(doc.preview_content ?? {}, path, change.before) });
     },
-    [cvId, showSnackbar]
+    [cvId, showSnackbar, t]
   );
 
   // Messages from the page the bridge does not pass on: READY (a new page
@@ -477,9 +482,9 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
         else if (payload.action === "accept") useCvSuggestionStore.getState().resolve(cvId, payload.path);
       } else if (type === "EDIT_CANCEL" && payload?.reason === "content-changed") {
         // The bridge ends the edit; the page says it was a change from outside that dropped the typing.
-        showSnackbar("Curri changed this line while you were editing it.", "info");
+        showSnackbar(t("lineChangedWhileEditing"), "info");
       } else if (type === "EDIT_BLOCKED") {
-        showSnackbar("Curri is still writing this CV. You can edit it when it finishes.", "info");
+        showSnackbar(t("stillWriting"), "info");
       }
     };
     window.addEventListener("message", onMessage);
@@ -495,6 +500,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
     writing,
     undoSuggestion,
     showSnackbar,
+    t,
   ]);
 
   // ---- Ready to send ----
@@ -528,7 +534,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
           await updateApplication(application.id, { cv_id: cvId });
         } catch {
           void mutate(APPLICATIONS_KEY);
-          showSnackbar("This job is already in Applications; could not switch it to this CV. Change it there.", "warning");
+          showSnackbar(t("alreadyTrackedFailed"), "warning");
           return;
         }
       }
@@ -537,16 +543,16 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
       void mutate(isCvListKey);
       void mutateCvData();
       showSnackbar(
-        created ? "Added to Applications with this CV." : "This job was already in Applications. It now has this CV.",
+        created ? t("addedToApplications") : t("alreadyInApplications"),
         "success"
       );
       router.push(applicationsPath(cvId));
     } catch {
-      showSnackbar("Could not add the application. Please try again.", "error");
+      showSnackbar(t("applyFailed"), "error");
     } finally {
       setApplying(false);
     }
-  }, [cv, cvId, cvName, postingId, mutateCvData, router, showSnackbar]);
+  }, [cv, cvId, cvName, postingId, mutateCvData, router, showSnackbar, t]);
 
   // The toolbar follows its line when the page scrolls, and hides while the line is out of view.
   const lineId = line?.elementId;
@@ -602,7 +608,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
         setLine(null);
         const added = addLineToContext({ cvId, cvName, lineText });
         setChatDrawerOpen(true);
-        showSnackbar(added ? "Added the line to the chat" : CONTEXT_FULL_MESSAGE, added ? "success" : "warning");
+        showSnackbar(added ? t("addedLine") : tContext("full", { max: MAX_CONTEXT_ITEMS }), added ? "success" : "warning");
         return;
       }
       if (action === "bullet") {
@@ -637,6 +643,8 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
       showSnackbar,
       rewriteLine,
       setEditMode,
+      t,
+      tContext,
     ]
   );
 
@@ -830,7 +838,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
     const focusFramer = () => {
       const active = document.activeElement;
       if (active && active !== document.body && active.tagName !== "IFRAME") return true;
-      const framer = document.querySelector<HTMLElement>(PHOTO_FRAMER);
+      const framer = photoFramer();
       framer?.focus({ preventScroll: true });
       return !!framer;
     };
@@ -924,14 +932,14 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
           onInspectorOpenChange={setInspectorOpen}
           inspector={
             <Inspector
-              tabs={TABS}
+              tabs={tabs}
               value={tab}
               onChange={(next) => {
                 // Coming back to Design later does not open the Photo group again.
                 setPhotoRequest(0);
                 setTab(next);
               }}
-              label="CV inspector"
+              label={t("inspector")}
             >
               {cv && tab === "job" && <JobTab cv={cv} />}
               {cv && tab === "design" && (

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import ButtonBase from "@mui/material/ButtonBase";
@@ -12,7 +13,7 @@ import Typography from "@mui/material/Typography";
 import CloseIcon from "@mui/icons-material/Close";
 import SearchIcon from "@mui/icons-material/Search";
 import { keyframes } from "@mui/material/styles";
-import { format, isToday } from "date-fns";
+import { isToday } from "date-fns";
 
 import InlineConfirm from "@/components/ui/InlineConfirm";
 import { ErrorAlert } from "@/components/ui/ErrorComponents";
@@ -20,19 +21,12 @@ import { SessionListSkeleton } from "@/components/ui/SkeletonLoaders";
 import type { SessionData } from "@/hooks/useSession";
 import type { StreamingAgentState } from "@/store/chatStore";
 import { sessionActivity, type SessionActivity } from "../sessionStatus";
-
-const NEW_CHAT_TITLE = "New chat";
+import { monthDay, timeOfDay } from "../clockText";
 
 const slideIn = keyframes`
   from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: none; }
 `;
-
-const ACTIVITY_LABELS: Record<Exclude<SessionActivity, null>, string> = {
-  running: "Running",
-  reconnecting: "Reconnecting",
-  failed: "Stopped with an error",
-};
 
 const ACTIVITY_COLORS: Record<Exclude<SessionActivity, null>, string> = {
   running: "success.main",
@@ -46,11 +40,11 @@ const pulse = keyframes`
 `;
 
 /** A session's time: the hour today, else the day. */
-function whenLabel(lastActivity: string | undefined): string {
+function whenLabel(lastActivity: string | undefined, locale: string): string {
   if (!lastActivity) return "";
   const date = new Date(lastActivity);
   if (Number.isNaN(date.getTime())) return "";
-  return isToday(date) ? format(date, "p") : format(date, "MMM d");
+  return isToday(date) ? timeOfDay(date, locale) : monthDay(date, locale);
 }
 
 interface HistoryRow {
@@ -95,6 +89,8 @@ export default function ChatHistory({
   onCloseAll,
   onClose,
 }: ChatHistoryProps) {
+  const t = useTranslations("chat");
+  const locale = useLocale();
   const [query, setQuery] = useState("");
   const [confirming, setConfirming] = useState(false);
   /** The running chat whose x asks before it closes. */
@@ -110,8 +106,8 @@ export default function ChatHistory({
       const saved = byId.get(id);
       return {
         id,
-        title: saved?.titlePreview?.trim() || NEW_CHAT_TITLE,
-        when: whenLabel(saved?.lastActivity),
+        title: saved?.titlePreview?.trim() || t("history.newChatTitle"),
+        when: whenLabel(saved?.lastActivity, locale),
         activity: sessionActivity(streamStates[id]),
       };
     });
@@ -120,12 +116,12 @@ export default function ChatHistory({
       .sort((a, b) => new Date(b.lastActivity).getTime() - new Date(a.lastActivity).getTime())
       .map((session) => ({
         id: session.id,
-        title: session.titlePreview?.trim() || NEW_CHAT_TITLE,
-        when: whenLabel(session.lastActivity),
+        title: session.titlePreview?.trim() || t("history.newChatTitle"),
+        when: whenLabel(session.lastActivity, locale),
         activity: null,
       }));
     return { open: openRows.filter(matches), earlier: earlierRows.filter(matches) };
-  }, [sessions, activeSessionIds, streamStates, query]);
+  }, [sessions, activeSessionIds, streamStates, query, t, locale]);
 
   const confirmCloseAll = () => {
     setConfirming(false);
@@ -172,7 +168,7 @@ export default function ChatHistory({
             <Box
               component="span"
               role={item.activity ? "img" : undefined}
-              aria-label={item.activity ? ACTIVITY_LABELS[item.activity] : undefined}
+              aria-label={item.activity ? t(`history.activity.${item.activity}`) : undefined}
               data-activity={item.activity ?? "idle"}
               sx={{
                 flex: "none",
@@ -192,10 +188,10 @@ export default function ChatHistory({
             </Typography>
           </ButtonBase>
           {closable && (
-            <Tooltip title="Close chat">
+            <Tooltip title={t("history.closeChat")}>
               <IconButton
                 size="small"
-                aria-label={`Close ${item.title}`}
+                aria-label={t("history.closeNamed", { title: item.title })}
                 onClick={(event) => {
                   // A chat Curri still runs in asks first: closing it stops the run.
                   if (!running) return onCloseSession(item.id);
@@ -212,7 +208,7 @@ export default function ChatHistory({
         {confirmingClose === item.id && (
           <Box component="li" sx={{ px: 0.5, mb: 0.5 }}>
             <InlineConfirm
-              label="Close this chat?"
+              label={t("history.closeThisChat")}
               tone="error"
               returnFocusRef={closeButtonRef}
               onClose={() => setConfirmingClose(null)}
@@ -228,15 +224,15 @@ export default function ChatHistory({
                       requestAnimationFrame(() => searchRef.current?.focus());
                     }}
                   >
-                    Close
+                    {t("history.close")}
                   </Button>
                   <Button size="small" variant="text" onClick={() => setConfirmingClose(null)}>
-                    Keep
+                    {t("history.keep")}
                   </Button>
                 </>
               }
             >
-              <Typography variant="body2">Curri is still working in this chat. Closing it stops the run.</Typography>
+              <Typography variant="body2">{t("history.closeRunningNote")}</Typography>
             </InlineConfirm>
           </Box>
         )}
@@ -263,7 +259,7 @@ export default function ChatHistory({
     <Box
       id="chat-history"
       role="region"
-      aria-label="Chat history"
+      aria-label={t("history.label")}
       onKeyDown={(event) => {
         if (event.key === "Escape" && !event.defaultPrevented) {
           event.stopPropagation();
@@ -285,13 +281,13 @@ export default function ChatHistory({
         <TextField
           fullWidth
           size="small"
-          placeholder="Search chats"
+          placeholder={t("history.search")}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           inputRef={searchRef}
           autoFocus
           slotProps={{
-            htmlInput: { "aria-label": "Search chats" },
+            htmlInput: { "aria-label": t("history.search") },
             input: {
               startAdornment: (
                 <InputAdornment position="start">
@@ -306,34 +302,34 @@ export default function ChatHistory({
 
       <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", px: 1, pb: 2, display: "flex", flexDirection: "column", gap: 1.5 }}>
         {open.length > 0 && (
-          <Box component="section" aria-label="Open chats">
+          <Box component="section" aria-label={t("history.openChats")}>
             {heading(
-              "Open",
+              t("history.open"),
               activeSessionIds.length > 1 && !confirming ? (
                 <Button ref={closeAllRef} size="small" variant="text" onClick={() => setConfirming(true)} sx={{ color: "text.secondary", minHeight: 0, py: 0.25 }}>
-                  Close all
+                  {t("history.closeAll")}
                 </Button>
               ) : null
             )}
             {confirming && (
               <Box sx={{ px: 0.5, mb: 1 }}>
                 <InlineConfirm
-                  label="Close all chats?"
+                  label={t("history.closeAllTitle")}
                   tone="error"
                   returnFocusRef={closeAllRef}
                   onClose={() => setConfirming(false)}
                   actions={
                     <>
                       <Button size="small" variant="contained" color="error" onClick={confirmCloseAll}>
-                        Close all
+                        {t("history.closeAll")}
                       </Button>
                       <Button size="small" variant="text" onClick={() => setConfirming(false)}>
-                        Keep
+                        {t("history.keep")}
                       </Button>
                     </>
                   }
                 >
-                  <Typography variant="body2">Every open chat closes, and chats still running stop. Your history stays.</Typography>
+                  <Typography variant="body2">{t("history.closeAllNote")}</Typography>
                 </InlineConfirm>
               </Box>
             )}
@@ -343,8 +339,8 @@ export default function ChatHistory({
           </Box>
         )}
 
-        <Box component="section" aria-label="Earlier chats">
-          {heading("Earlier")}
+        <Box component="section" aria-label={t("history.earlierChats")}>
+          {heading(t("history.earlier"))}
           {isLoading && sessions.length === 0 ? (
             <SessionListSkeleton count={3} />
           ) : error ? (
@@ -357,7 +353,7 @@ export default function ChatHistory({
             </Box>
           ) : (
             <Typography variant="body2" sx={{ px: 1.25, py: 1, color: "text.secondary" }}>
-              {query.trim() ? "No chats match." : "No earlier chats."}
+              {query.trim() ? t("history.noMatch") : t("history.noEarlier")}
             </Typography>
           )}
         </Box>

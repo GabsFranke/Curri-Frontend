@@ -1,6 +1,7 @@
 "use client";
 
 import React, { forwardRef, useCallback, useId, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import {
   Box,
   Card,
@@ -38,6 +39,7 @@ import { jobsPaperSx } from "@/components/jobs/JobsDialog";
 import AddToChatButton from "@/components/ui/AddToChatButton";
 import type { ChatContextInput } from "@/store/chatContextStore";
 import { formatDay } from "../applicationDates";
+import type { ApplicationsT } from "../applicationsT";
 import ColumnShell, { ColumnDot, columnSurface } from "./ColumnShell";
 import {
   CARD_MORE_CLASS,
@@ -70,10 +72,10 @@ export interface SavedJobDragData {
   savedJob: SavedJob;
 }
 
-const companyOf = (job: SavedJob) => job.company || "Unknown company";
+const companyOf = (job: SavedJob, t: ApplicationsT) => job.company || t("saved.unknownCompany");
 
 /** The saved job as chat context, labelled "Role at Company" as an application's card is. */
-export function savedJobChatItem(job: SavedJob): ChatContextInput {
+export function savedJobChatItem(job: SavedJob, t: ApplicationsT): ChatContextInput {
   return {
     id: `job-saved-${job.posting_id}`,
     type: "job",
@@ -83,7 +85,7 @@ export function savedJobChatItem(job: SavedJob): ChatContextInput {
       companyName: job.company || undefined,
       jobPostUrl: job.url || undefined,
     },
-    label: job.title ? `${job.title} at ${companyOf(job)}` : companyOf(job),
+    label: job.title ? t("card.roleAtCompany", { role: job.title, company: companyOf(job, t) }) : companyOf(job, t),
   };
 }
 
@@ -130,6 +132,8 @@ export const SavedJobCardFace = forwardRef<HTMLDivElement, SavedJobCardFaceProps
   { job, titleProps, more, chat, lifted = false, placeholder = false, ...rootProps },
   ref
 ) {
+  const t = useTranslations("app.applications");
+  const locale = useLocale();
   const titleId = useId();
   const location = formatJobLocation({ location: job.location, isRemote: job.is_remote });
   return (
@@ -143,9 +147,9 @@ export const SavedJobCardFace = forwardRef<HTMLDivElement, SavedJobCardFaceProps
       sx={boardCardSx({ lifted, placeholder })}
     >
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
-        <CompanyTile name={companyOf(job)} />
+        <CompanyTile name={companyOf(job, t)} />
         <CardTitle id={titleId} titleProps={lifted ? undefined : (titleProps ?? {})}>
-          {companyOf(job)}
+          {companyOf(job, t)}
         </CardTitle>
         {chat}
         {more}
@@ -156,7 +160,7 @@ export const SavedJobCardFace = forwardRef<HTMLDivElement, SavedJobCardFaceProps
         </Typography>
       )}
       {location && <CardLine icon={<PlaceIcon />}>{location}</CardLine>}
-      <CardLine icon={<DateIcon />}>{`Saved ${formatDay(job.saved_at)}`}</CardLine>
+      <CardLine icon={<DateIcon />}>{t("saved.savedOn", { date: formatDay(job.saved_at, new Date(), locale) })}</CardLine>
       {job.match_tier && (
         <Box
           component="span"
@@ -197,15 +201,16 @@ interface SavedJobActions {
  * posting (a new tab), Open in Jobs For You, Remove from saved.
  */
 function SavedJobCard({ job, onOpen, onUnsave, onApply }: { job: SavedJob } & SavedJobActions) {
+  const t = useTranslations("app.applications");
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const menuId = useId();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
     id: `saved:${job.posting_id}`,
     data: { savedJob: job } satisfies SavedJobDragData,
-    attributes: { roleDescription: "draggable saved job" },
+    attributes: { roleDescription: t("saved.draggable") },
   });
-  const company = companyOf(job);
-  const chatItem = savedJobChatItem(job);
+  const company = companyOf(job, t);
+  const chatItem = savedJobChatItem(job, t);
   const closeMenuAnd = (action: () => void) => () => {
     setMenuAnchor(null);
     action();
@@ -234,10 +239,10 @@ function SavedJobCard({ job, onOpen, onUnsave, onApply }: { job: SavedJob } & Sa
         }
         more={
           <Box component="span" className={CARD_MORE_CLASS} sx={{ ...aboveTitleSx, display: "inline-flex", mr: -0.5 }}>
-            <Tooltip title="More">
+            <Tooltip title={t("saved.more")}>
               <IconButton
                 size="small"
-                aria-label={`More for ${company}`}
+                aria-label={t("card.moreFor", { company })}
                 aria-haspopup="menu"
                 aria-expanded={Boolean(menuAnchor)}
                 aria-controls={menuAnchor ? menuId : undefined}
@@ -264,13 +269,13 @@ function SavedJobCard({ job, onOpen, onUnsave, onApply }: { job: SavedJob } & Sa
       >
         {/* A heading to see: in the menu each item says it ("Add to Offer"). */}
         <ListSubheader aria-hidden sx={{ lineHeight: "32px", bgcolor: "transparent" }}>
-          Add to
+          {t("saved.addTo")}
         </ListSubheader>
         {DROP_TARGETS.map((status) => (
           <MoveToItem
             key={status}
             status={status}
-            aria-label={`Add to ${dropTargetLabel(status)}`}
+            aria-label={t("saved.addToTarget", { target: dropTargetLabel(status, t) })}
             onClick={closeMenuAnd(() => onApply(job, status))}
           />
         ))}
@@ -286,21 +291,21 @@ function SavedJobCard({ job, onOpen, onUnsave, onApply }: { job: SavedJob } & Sa
             <ListItemIcon>
               <OpenPostingIcon fontSize="small" />
             </ListItemIcon>
-            <ListItemText>Open posting</ListItemText>
+            <ListItemText>{t("saved.openPosting")}</ListItemText>
           </MenuItem>
         )}
         <MenuItem onClick={closeMenuAnd(() => onOpen(job))}>
           <ListItemIcon>
             <JobsForYouIcon fontSize="small" />
           </ListItemIcon>
-          <ListItemText>Open in Jobs For You</ListItemText>
+          <ListItemText>{t("saved.openInJobs")}</ListItemText>
         </MenuItem>
         <Divider />
         <MenuItem onClick={closeMenuAnd(() => onUnsave(job))}>
           <ListItemIcon>
             <UnsaveIcon fontSize="small" />
           </ListItemIcon>
-          <ListItemText>Remove from saved</ListItemText>
+          <ListItemText>{t("saved.remove")}</ListItemText>
         </MenuItem>
       </Menu>
     </>
@@ -329,8 +334,6 @@ const srOnlySx = {
   whiteSpace: "nowrap",
 } as const;
 
-const LOAD_FAILED = "Could not load your saved jobs.";
-
 /**
  * The folded column: a narrow rail with its name and count, and the button
  * that opens it. When the saved jobs could not load, an error mark that
@@ -351,6 +354,7 @@ function SavedRail({
   onRetry: () => void;
   toggleRef: React.Ref<HTMLButtonElement>;
 }) {
+  const t = useTranslations("app.applications");
   const headingId = useId();
   return (
     <Box
@@ -372,8 +376,8 @@ function SavedRail({
         pb: 1.5,
       })}
     >
-      <Tooltip title="Show saved jobs" placement="right">
-        <IconButton ref={toggleRef} size="small" aria-label="Show saved jobs" aria-expanded={false} onClick={onExpand}>
+      <Tooltip title={t("saved.show")} placement="right">
+        <IconButton ref={toggleRef} size="small" aria-label={t("saved.show")} aria-expanded={false} onClick={onExpand}>
           <ExpandIcon fontSize="small" />
         </IconButton>
       </Tooltip>
@@ -388,10 +392,10 @@ function SavedRail({
       {failed && (
         <>
           <Box component="span" role="alert" sx={srOnlySx}>
-            {LOAD_FAILED}
+            {t("saved.loadFailed")}
           </Box>
-          <Tooltip title={`${LOAD_FAILED} Retry`} placement="right">
-            <IconButton size="small" aria-label={`${LOAD_FAILED} Retry`} onClick={onRetry} sx={{ color: "error.main" }}>
+          <Tooltip title={t("saved.loadFailedRetry")} placement="right">
+            <IconButton size="small" aria-label={t("saved.loadFailedRetry")} onClick={onRetry} sx={{ color: "error.main" }}>
               <ErrorIcon fontSize="small" />
             </IconButton>
           </Tooltip>
@@ -404,7 +408,7 @@ function SavedRail({
         // Read bottom to top, as a spine.
         sx={{ writingMode: "vertical-rl", transform: "rotate(180deg)", fontWeight: 600, whiteSpace: "nowrap" }}
       >
-        Saved
+        {t("board.columns.SAVED")}
       </Typography>
     </Box>
   );
@@ -421,34 +425,35 @@ function SavedJobsColumn({
   toggleRef,
   ...actions
 }: SavedColumnProps & { onCollapse: () => void; toggleRef: React.Ref<HTMLButtonElement> }) {
+  const t = useTranslations("app.applications");
   const { setNodeRef } = useDroppable({ id: SAVED_TARGET });
   // The load failed: its message, never skeletons (the saved jobs may be loading again meanwhile).
   const waiting = loading && !failed;
   const empty =
     waiting || failed ? null : total === 0 ? (
       <>
-        No saved jobs
+        {t("saved.none")}
         <Box component="span" sx={{ display: "block", mt: 0.5 }}>
-          Jobs you save in Jobs For You show here.
+          {t("saved.noneHint")}
         </Box>
       </>
     ) : (
-      "No saved job matches"
+      t("saved.noMatch")
     );
   return (
     <ColumnShell
       ref={setNodeRef}
       id={SAVED_TARGET}
-      title="Saved"
+      title={t("board.columns.SAVED")}
       marker={<ColumnDot color="text.disabled" />}
       count={jobs.length}
       empty={empty}
       action={
-        <Tooltip title="Hide saved jobs">
+        <Tooltip title={t("saved.hide")}>
           <IconButton
             ref={toggleRef}
             size="small"
-            aria-label="Hide saved jobs"
+            aria-label={t("saved.hide")}
             aria-expanded
             onClick={onCollapse}
             sx={{ color: "text.secondary" }}
@@ -467,7 +472,7 @@ function SavedJobsColumn({
       {failed && (
         <Box component="li" sx={{ py: 3, px: 1, textAlign: "center" }}>
           <Typography role="alert" variant="caption" sx={{ color: "text.secondary" }}>
-            {LOAD_FAILED}{" "}
+            {t("saved.loadFailed")}{" "}
             <Link
               component="button"
               type="button"
@@ -475,7 +480,7 @@ function SavedJobsColumn({
               onClick={onRetry}
               sx={{ fontWeight: 600, verticalAlign: "baseline" }}
             >
-              Retry
+              {t("saved.retry")}
             </Link>
           </Typography>
         </Box>

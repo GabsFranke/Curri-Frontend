@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "@/i18n/navigation";
 import useSWR from "swr";
+import { useTranslations } from "next-intl";
 import { Box, ButtonBase, Divider, IconButton, ListItemIcon, ListItemText, Menu, MenuItem } from "@mui/material";
 import { Check as CheckIcon, Close as CloseIcon, ExpandMore as ExpandMoreIcon } from "@mui/icons-material";
 import type { CvMetadata } from "./types/cv.types";
@@ -36,6 +37,7 @@ export interface CVSwitcherMenuProps {
  * from the gallery; with none open it is the plain crumb.
  */
 export default function CVSwitcherMenu({ cvId, label }: CVSwitcherMenuProps) {
+  const t = useTranslations("cv.switcher");
   const router = useRouter();
   const menuId = useId();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -54,7 +56,7 @@ export default function CVSwitcherMenu({ cvId, label }: CVSwitcherMenuProps) {
   const ids = (!cvId || openCvIds.includes(cvId) ? openCvIds : [...openCvIds, cvId]).filter((id) =>
     cvs ? id === cvId || cvs.some((cv) => cv.id === id) : Boolean(cvId)
   );
-  const nameOf = (id: string) => (id === cvId ? label : cvs?.find((cv) => cv.id === id)?.cv_name || "Untitled CV");
+  const nameOf = (id: string) => (id === cvId ? label : cvs?.find((cv) => cv.id === id)?.cv_name || t("untitledCv"));
   const close = () => setAnchor(null);
 
   // Focus stays in the menu when an item goes: on the item now in its place, or the one above it.
@@ -157,7 +159,7 @@ export default function CVSwitcherMenu({ cvId, label }: CVSwitcherMenuProps) {
         transformOrigin={{ vertical: "top", horizontal: "left" }}
         slotProps={{
           paper: { sx: { mt: 0.5, minWidth: 220, maxWidth: 320 } },
-          list: { "aria-label": "Open CVs", dense: true },
+          list: { "aria-label": t("openCvs"), dense: true },
         }}
       >
         {ids.map((id, index) => {
@@ -183,7 +185,7 @@ export default function CVSwitcherMenu({ cvId, label }: CVSwitcherMenuProps) {
               <IconButton
                 size="small"
                 tabIndex={-1}
-                aria-label={`Close ${name}`}
+                aria-label={t("closeCv", { name })}
                 onClick={(event) => {
                   event.stopPropagation();
                   closeOne(id, index);
@@ -201,13 +203,13 @@ export default function CVSwitcherMenu({ cvId, label }: CVSwitcherMenuProps) {
             <ListItemIcon>
               <CloseIcon fontSize="small" />
             </ListItemIcon>
-            <ListItemText>Close this CV</ListItemText>
+            <ListItemText>{t("closeThis")}</ListItemText>
           </MenuItem>
         )}
         {ids.length > 1 && (
           <MenuItem onClick={closeAll}>
             {cvId && <ListItemIcon />}
-            <ListItemText>Close all</ListItemText>
+            <ListItemText>{t("closeAll")}</ListItemText>
           </MenuItem>
         )}
       </Menu>

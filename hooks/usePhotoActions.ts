@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSWRConfig } from "swr";
 import { ApiError } from "@/lib/api/client";
@@ -19,12 +20,8 @@ import { serverMessage } from "@/components/dashboard/templates/templateUtils";
 /** The server's limit on a photo. */
 export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 
-const TOO_BIG = "The photo must be at most 5 MB";
-const UPLOAD_FAILED = "Could not upload the photo. Try again.";
-const REMOVE_FAILED = "Could not remove the photo. Try again.";
-const FRAME_FAILED = "Could not save the framing. Try again.";
-const BUSY = "Another photo change is still on its way.";
-const TOO_MANY = "Too many uploads. Try again in a minute.";
+/** Which message a failed photo change says: the `app.hooks.photo` key. */
+type PhotoFailure = "uploadFailed" | "removeFailed" | "frameFailed";
 
 export interface PhotoActions {
   /** Uploads the photo. Resolves with null once it is stored, else with why it was not (also set as `error`). */
@@ -57,20 +54,25 @@ export function usePhotoActions(cvId?: string): PhotoActions {
   const { mutate } = useSWRConfig();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
+  const t = useTranslations("app.hooks.photo");
+  // Read when a change runs, not a dependency: the callbacks keep their identity.
+  const tRef = useRef(t);
+  tRef.current = t;
   // The busy message is true only while the other change is: it goes with it.
+  const busyText = useRef<string | null>(null);
   const photoChanging = usePhotoStore((state) => state.photoChanging);
   useEffect(() => {
-    if (!photoChanging) setError((current) => (current === BUSY ? null : current));
+    if (!photoChanging) setError((current) => (current !== null && current === busyText.current ? null : current));
   }, [photoChanging]);
 
   const run = useCallback(
-    async (action: () => Promise<unknown>, failed: string) => {
+    async (action: () => Promise<unknown>, failed: PhotoFailure) => {
       // The flag is shared: a second change anywhere (the profile, the page's pill, the export confirm) waits.
       const photo = usePhotoStore.getState();
       if (photo.photoChanging) {
-        setError(BUSY);
-        return BUSY;
+        busyText.current = tRef.current("busy");
+        setError(busyText.current);
+        return busyText.current;
       }
       photo.setPhotoChanging(true);
       setBusy(true);
@@ -79,7 +81,7 @@ export function usePhotoActions(cvId?: string): PhotoActions {
         try {
           await action();
         } catch (caught) {
-          const message = caught instanceof ApiError && caught.statusCode === 429 ? TOO_MANY : (serverMessage(caught) ?? failed);
+          const message = caught instanceof ApiError && caught.statusCode === 429 ? tRef.current("tooMany") : (serverMessage(caught) ?? tRef.current(failed));
           setError(message);
           return message;
         }
@@ -99,16 +101,17 @@ export function usePhotoActions(cvId?: string): PhotoActions {
     async (file: File) => {
       // Refused here, in the server's words, before sending a file it would turn down.
       if (file.size > PHOTO_MAX_BYTES) {
-        setError(TOO_BIG);
-        return TOO_BIG;
+        const tooBig = tRef.current("tooBig");
+        setError(tooBig);
+        return tooBig;
       }
-      return run(() => (cvId ? uploadCvPhoto(cvId, file) : uploadUserPhoto(file)), UPLOAD_FAILED);
+      return run(() => (cvId ? uploadCvPhoto(cvId, file) : uploadUserPhoto(file)), "uploadFailed");
     },
     [run, cvId]
   );
 
   const remove = useCallback(
-    (everywhere = false) => run(() => (cvId ? deleteCvPhoto(cvId) : deleteUserPhoto(everywhere)), REMOVE_FAILED),
+    (everywhere = false) => run(() => (cvId ? deleteCvPhoto(cvId) : deleteUserPhoto(everywhere)), "removeFailed"),
     [run, cvId]
   );
 
@@ -123,7 +126,7 @@ export function usePhotoActions(cvId?: string): PhotoActions {
       framing.current = true;
       let failure: string | null;
       try {
-        failure = await run(() => (cvId ? setCvPhotoFocus(cvId, focus) : setPhotoFocus(focus)), FRAME_FAILED);
+        failure = await run(() => (cvId ? setCvPhotoFocus(cvId, focus) : setPhotoFocus(focus)), "frameFailed");
       } finally {
         framing.current = false;
       }

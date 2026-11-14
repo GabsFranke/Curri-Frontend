@@ -3,6 +3,7 @@ import type { Application } from "@/lib/api/applications";
 import { ApplicationStatuses } from "../../cv-management/types";
 import { isOpenStatus } from "../applicationStatus";
 import { calendarDay } from "../applicationDates";
+import type { ApplicationsT } from "../applicationsT";
 
 /** Days in Applied without an answer after which an application needs attention. */
 export const NO_REPLY_DAYS = 21;
@@ -68,11 +69,9 @@ export const FLAG_COLORS: Record<AttentionReason, string> = {
   "no-reply": "text.secondary",
 };
 
-const dayCount = (count: number) => `${count} ${count === 1 ? "day" : "days"}`;
-
 /** "Follow-up 3 days late", "Follow-up due today", "No reply in 24 days". */
-export function attentionText({ reason, days }: AttentionItem): string {
-  if (reason === "follow-up-late") return `Follow-up ${dayCount(days)} late`;
-  if (reason === "follow-up-today") return "Follow-up due today";
-  return `No reply in ${dayCount(days)}`;
+export function attentionText({ reason, days }: AttentionItem, t: ApplicationsT): string {
+  if (reason === "follow-up-late") return t("attention.followUpLate", { days });
+  if (reason === "follow-up-today") return t("attention.followUpToday");
+  return t("attention.noReply", { days });
 }

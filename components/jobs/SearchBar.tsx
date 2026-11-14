@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Box, Button, Chip, InputAdornment, TextField, Typography } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import SearchIcon from "@mui/icons-material/Search";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 
 /** Maximum keyword length accepted by `GET /jobs/search` (`q`). */
 const MAX_QUERY_LENGTH = 200;
@@ -21,7 +22,7 @@ export interface SimpleSearchBarProps {
   action?: string;
   /** Input name, defaults to "q". */
   name?: string;
-  /** Accessible label of the input, defaults to "Search jobs". */
+  /** Accessible label of the input, defaults to the "Search jobs" message. */
   label?: string;
   placeholder?: string;
   disabled?: boolean;
@@ -32,7 +33,7 @@ export interface MultiSearchBarProps {
   variant: "multi";
   /** Queries shown as read-only chips. */
   queries: string[];
-  /** Caption and group label, defaults to "Searching for". */
+  /** Caption and group label, defaults to the "Searching for" message. */
   label?: string;
   /** Text shown when `queries` is empty. */
   emptyText?: string;
@@ -46,11 +47,12 @@ function SimpleSearchBar({
   onSearch,
   action,
   name = "q",
-  label = "Search jobs",
-  placeholder = "Job title, skill or company",
+  label,
+  placeholder,
   disabled = false,
   sx,
 }: SimpleSearchBarProps) {
+  const { t } = useJobsText();
   const [query, setQuery] = useState(defaultValue);
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -78,7 +80,7 @@ function SimpleSearchBar({
         fullWidth
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        placeholder={placeholder}
+        placeholder={placeholder ?? t("searchBar.placeholder")}
         disabled={disabled}
         slotProps={{
           input: {
@@ -88,11 +90,11 @@ function SimpleSearchBar({
               </InputAdornment>
             ),
           },
-          htmlInput: { "aria-label": label, maxLength: MAX_QUERY_LENGTH },
+          htmlInput: { "aria-label": label ?? t("searchBar.label"), maxLength: MAX_QUERY_LENGTH },
         }}
       />
       <Button type="submit" variant="contained" disabled={disabled} sx={{ flexShrink: 0 }}>
-        Search
+        {t("searchBar.submit")}
       </Button>
     </Box>
   );
@@ -100,12 +102,14 @@ function SimpleSearchBar({
 
 function MultiSearchBar({
   queries,
-  label = "Searching for",
-  emptyText = "No search queries yet",
+  label,
+  emptyText,
   sx,
 }: MultiSearchBarProps) {
+  const { t } = useJobsText();
+  const shownLabel = label ?? t("searchBar.searchingFor");
   return (
-    <Box role="group" aria-label={label} sx={Array.isArray(sx) ? sx : [sx]}>
+    <Box role="group" aria-label={shownLabel} sx={Array.isArray(sx) ? sx : [sx]}>
       <Typography
         variant="caption"
         component="p"
@@ -113,11 +117,11 @@ function MultiSearchBar({
           color: "text.secondary",
           mb: 0.5
         }}>
-        {label}
+        {shownLabel}
       </Typography>
       {queries.length === 0 ? (
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          {emptyText}
+          {emptyText ?? t("searchBar.empty")}
         </Typography>
       ) : (
         <Box

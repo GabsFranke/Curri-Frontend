@@ -6,6 +6,7 @@ import { Box, Link } from "@mui/material";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlined";
 import EmptyState from "@/components/ui/EmptyState";
 import { NARROW, PublicContainer } from "@/components/public";
+import { useTranslations } from "next-intl";
 import { logError } from "@/lib/logger";
 
 interface BlogPostErrorProps {
@@ -21,6 +22,7 @@ interface BlogPostErrorProps {
  */
 export default function BlogPostError({ error, reset }: BlogPostErrorProps) {
   const router = useRouter();
+  const t = useTranslations("common");
 
   useEffect(() => {
     logError("Blog post page failed", error);
@@ -36,13 +38,13 @@ export default function BlogPostError({ error, reset }: BlogPostErrorProps) {
     <PublicContainer sx={{ pt: 8, pb: 12, [NARROW]: { pt: 5, pb: 8 } }}>
       <EmptyState
         icon={<ErrorOutlineIcon />}
-        title="This post could not be loaded"
-        description="Something went wrong on our side. Please try again in a moment."
-        action={{ label: "Try again", onClick: retry }}
+        title={t("routeErrors.blog.title")}
+        description={t("routeErrors.description")}
+        action={{ label: t("routeErrors.tryAgain"), onClick: retry }}
       />
       <Box sx={{ textAlign: "center" }}>
         <Link component={LocaleLink} href="/blog" underline="hover" sx={{ color: "primary.text" }}>
-          Back to the blog
+          {t("routeErrors.blog.back")}
         </Link>
       </Box>
     </PublicContainer>

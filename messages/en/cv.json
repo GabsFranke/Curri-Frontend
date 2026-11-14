@@ -1,1 +1,846 @@
-{}
+{
+  "switcher": {
+    "untitledCv": "Untitled CV",
+    "openCvs": "Open CVs",
+    "closeCv": "Close {name}",
+    "closeThis": "Close this CV",
+    "closeAll": "Close all"
+  },
+  "templatesView": {
+    "title": "Templates",
+    "newTemplate": "New template"
+  },
+  "fieldLabels": {
+    "withDetail": "{section}: {detail}",
+    "sections": {
+      "aboutMe": "About me",
+      "summary": "Summary",
+      "experience": "Experience",
+      "education": "Education",
+      "projects": "Projects",
+      "skills": "Skills",
+      "certifications": "Certifications",
+      "awards": "Awards",
+      "publications": "Publications",
+      "volunteerExperience": "Volunteer experience",
+      "languages": "Languages"
+    },
+    "parts": {
+      "fullName": "full name",
+      "targetJobTitle": "target job title",
+      "email": "email",
+      "phone": "phone",
+      "address": "address",
+      "links": "links",
+      "key": "key",
+      "value": "value",
+      "id": "ID",
+      "jobTitle": "job title",
+      "companyName": "company name",
+      "location": "location",
+      "startDate": "start date",
+      "endDate": "end date",
+      "description": "description",
+      "highlights": "highlights",
+      "institutionName": "institution name",
+      "degreeName": "degree name",
+      "fieldOfStudy": "field of study",
+      "gpa": "GPA",
+      "gpaScale": "GPA scale",
+      "projectName": "project name",
+      "role": "role",
+      "projectUrl": "project URL",
+      "repositoryUrl": "repository URL",
+      "technologiesUsed": "technologies used",
+      "summaryText": "summary text",
+      "categorized": "categorized",
+      "categoryName": "category name",
+      "skillList": "skill list",
+      "name": "name",
+      "issuingOrganization": "issuing organization",
+      "credentialId": "credential ID",
+      "credentialUrl": "credential URL",
+      "dateObtained": "date obtained",
+      "expirationDate": "expiration date",
+      "awardingBody": "awarding body",
+      "dateAwarded": "date awarded",
+      "title": "title",
+      "publisherOrConference": "publisher or conference",
+      "publicationDate": "publication date",
+      "url": "URL",
+      "organizationName": "organization name",
+      "cause": "cause",
+      "languageName": "language name",
+      "proficiency": "proficiency"
+    }
+  },
+  "templateCheck": {
+    "ariaLabel": "Template check",
+    "renderFailed": "This template does not render.",
+    "missingTitle": "{count, plural, one {# CV field does not show on this template} other {# CV fields do not show on this template}}",
+    "missingNote": "Someone using it would not see what they wrote here:",
+    "notEditableNote": "These show but cannot be edited on the page:",
+    "photo": {
+      "hidden": "The photo spot cannot be seen.",
+      "covered": "Something sits on top of the photo spot, so it cannot be clicked to change the photo.",
+      "notEditable": "The photo spot is not set up so the photo can be changed."
+    }
+  },
+  "templateGallery": {
+    "templatesCount": "{count, plural, one {# template} other {# templates}}",
+    "photoTag": "Photo",
+    "retry": "Retry",
+    "seeAll": "See all {count, number}",
+    "previous": "Previous: {label}",
+    "next": "Next: {label}",
+    "groups": {
+      "yours": "Your templates",
+      "everything": "All templates",
+      "withPhoto": "With photo",
+      "withoutPhoto": "Without photo"
+    },
+    "card": {
+      "entityName": "template",
+      "open": "Open",
+      "addToChat": "Add to chat",
+      "duplicate": "Duplicate",
+      "moreFor": "More for {name}"
+    },
+    "loading": "Loading templates",
+    "failed": "Failed to load templates. Please try again.",
+    "empty": {
+      "title": "No templates found",
+      "noMatchFilters": "No template matches these filters.",
+      "noneAvailable": "No templates available.",
+      "tryAnother": "Try another word, or clear the search.",
+      "noneHere": "No templates here yet.",
+      "clearFilters": "Clear filters",
+      "clearSearch": "Clear search",
+      "showAll": "Show all templates"
+    },
+    "backToStyles": "All styles",
+    "backToTemplates": "All templates",
+    "showing": "Showing {shown, number} of {total, number}",
+    "showMore": "Show more",
+    "preview": {
+      "open": "Open",
+      "useThis": "Use this template",
+      "choose": "Choose this template"
+    },
+    "browse": {
+      "title": "Choose a template"
+    }
+  },
+  "templateToolbar": {
+    "searchPlaceholder": "Search templates",
+    "group": "Group",
+    "all": "All",
+    "yours": "Yours",
+    "sortBy": "Sort by",
+    "order": "Order",
+    "groupBy": "Group by",
+    "sortFields": {
+      "dateAdded": "Date added",
+      "name": "Name"
+    },
+    "sortOrders": {
+      "newest": "Newest first",
+      "oldest": "Oldest first",
+      "nameAsc": "A to Z",
+      "nameDesc": "Z to A"
+    },
+    "groupOptions": {
+      "styles": "Styles",
+      "photo": "Photo",
+      "none": "None"
+    },
+    "hasPhotoSpot": "Has a photo spot",
+    "stylesSection": "Styles",
+    "styleCount": "{name} ({count, number})",
+    "noStyles": "No styles yet.",
+    "activeFilters": "Active filters",
+    "styleFilter": "Style: {name}",
+    "removeStyle": "Remove style {name}",
+    "clearAll": "Clear all",
+    "removeFilter": "Remove {label}"
+  },
+  "templatePreview": {
+    "previous": "Previous template",
+    "next": "Next template",
+    "pageAlt": "{name}, page {page, number}, on a sample CV",
+    "details": "Template details",
+    "position": "{index, number} of {total, number}",
+    "loadFailed": "Could not load this template. Try another.",
+    "loading": "Loading the template...",
+    "close": "Close"
+  },
+  "templatePicker": {
+    "searchPlaceholder": "Search templates",
+    "mostUsed": "Your most used",
+    "more": "More templates",
+    "noMatch": "No template matches \"{search}\".",
+    "loadFailed": "Could not load templates.",
+    "retry": "Retry",
+    "cvCount": "{count, plural, one {# CV} other {# CVs}}"
+  },
+  "templateInfo": {
+    "curriNote": "You can edit its description and styles once it's your copy.",
+    "description": "Description",
+    "styles": "Styles",
+    "descriptionLabel": "Template description",
+    "descriptionPlaceholder": "Describe what this template is best suited for"
+  },
+  "templateSample": {
+    "intro": "The preview shows a made-up person's CV. Changes here only change the preview, not your template.",
+    "person": "Person",
+    "personLabel": "{name}, {title}",
+    "loadFailed": "Could not load the people and sections. The preview keeps this template's sample.",
+    "reset": "Back to the template's sample"
+  },
+  "styleSelect": {
+    "label": "Styles"
+  },
+  "templateWorkspace": {
+    "tabs": {
+      "design": "Design",
+      "sample": "Sample",
+      "info": "Info"
+    },
+    "inspector": "Template inspector",
+    "untitled": "Untitled template",
+    "saveFailed": "Could not save your change to the template. Try again.",
+    "lastNotSaved": "Your last changes to \"{name}\" were not saved.",
+    "copyFailed": "Could not make your copy of the template. Try again.",
+    "copied": "This is now your copy: \"{name}\".",
+    "copySaveFailed": "Made your copy, but your change was not saved. Try again.",
+    "copySuffix": "{name} (mine)",
+    "nameEmpty": "The name can't be empty.",
+    "renameFailed": "Could not rename the template. Try again.",
+    "notFound": {
+      "title": "Template not found",
+      "description": "The template you're looking for doesn't exist or may have been deleted.",
+      "back": "Back to templates"
+    },
+    "noteCurri": "{name} is a Curri template. Your first change makes your own copy.",
+    "noteOwn": "Editing {name}. Changes save as you go."
+  },
+  "templateWorkspaceToolbar": {
+    "renameCurri": "You can rename it once it's your copy.",
+    "nameLabel": "Template name",
+    "undoTooltip": "Undo (Ctrl+Z)",
+    "undo": "Undo",
+    "redoTooltip": "Redo (Ctrl+Y)",
+    "redo": "Redo",
+    "resetAll": "Reset all changes",
+    "resetQuestion": "Reset all changes?",
+    "reset": "Reset",
+    "keep": "Keep",
+    "zoomOut": "Zoom out",
+    "zoomIn": "Zoom in",
+    "fitToWidth": "Fit to width",
+    "zoomLabel": "Zoom {percent}%, fit to width",
+    "saving": "Saving...",
+    "saved": "Saved",
+    "notSaved": "Not saved",
+    "retry": "Retry",
+    "entityName": "template",
+    "moreFor": "More for {name}",
+    "duplicate": "Duplicate"
+  },
+  "newTemplate": {
+    "title": "New template",
+    "description": "Choose the styles you want, add example images or instructions, and Curri designs the template in front of you.",
+    "defaultName": "New template",
+    "createFailed": "Could not create the template. Please try again.",
+    "partlySaved": "Your template was created, but its name or styles were not saved.",
+    "loadingStyles": "Loading styles",
+    "stylesFailed": "Could not load the styles. Please try again.",
+    "retry": "Retry",
+    "loadingTemplates": "Loading templates",
+    "templatesFailed": "Could not load templates. You can start blank, or reload the page to pick one.",
+    "blank": "Blank",
+    "styles": "Styles",
+    "startFrom": "Start from (optional)",
+    "startFromNote": "Curri copies the template you pick, or starts blank.",
+    "browseAll": "Browse all templates",
+    "examples": "Examples (optional)",
+    "examplesNote": "Images of designs you like, for Curri to look at.",
+    "instructionsLabel": "Instructions for the AI (optional)",
+    "instructionsPlaceholder": "For example: a two-column layout with a dark sidebar",
+    "charCount": "{count, number} / {max, number} characters",
+    "nameLabel": "Template name (optional)",
+    "create": "Create template",
+    "hintReady": "The AI assistant then builds the template in the chat panel. This uses AI credits.",
+    "hintEmpty": "Choose a style, add an example image or write instructions to continue."
+  },
+  "exampleImages": {
+    "notImage": "\"{name}\" is not a PNG, JPEG, WebP or GIF image.",
+    "tooLarge": "\"{name}\" is larger than {size, number} MB.",
+    "overLimit": "{count, plural, one {You can add up to # image.} other {You can add up to # images.}}",
+    "choose": "Choose images",
+    "dropHint": "{count, plural, one {or drop them here. PNG, JPEG, WebP or GIF, up to # image.} other {or drop them here. PNG, JPEG, WebP or GIF, up to # images.}}",
+    "inputLabel": "Example images",
+    "remove": "Remove",
+    "removeLabel": "Remove {name}"
+  },
+  "stylePicker": {
+    "searchPlaceholder": "Search styles",
+    "chosen": "Chosen styles",
+    "removeLabel": "Remove {name}",
+    "suggested": "Suggested",
+    "results": "Results",
+    "moreStyles": "More styles",
+    "noMatch": "No styles match your search.",
+    "hint": "Point at or focus a style to read what it means."
+  },
+  "templateThumbnail": {
+    "alt": "{name} template preview",
+    "unavailable": "Preview unavailable",
+    "generating": "Generating preview...",
+    "noStyles": "No styles",
+    "public": "Public",
+    "moreStyles": "+{count, number}"
+  },
+  "newCv": {
+    "title": "New CV",
+    "descriptionPosting": "Tailor a CV for the job. Scoring it against your profile is optional.",
+    "descriptionPaste": "Paste any job posting, from our board or anywhere else, then tailor a CV for it. Scoring it against your profile is optional.",
+    "pasteDescription": "Paste the job posting to tailor a CV for it.",
+    "pasteAction": "Paste a posting",
+    "retry": "Retry",
+    "loadFailed": "Could not load this job. Please try again.",
+    "loadingJob": "Loading the job"
+  },
+  "pasteStep": {
+    "invalidUrl": "Please enter a valid URL (e.g., https://example.com).",
+    "descriptionRule": "{min, number} to {max, number} characters",
+    "pasteDescription": "Paste the job description.",
+    "tooShort": "Paste at least {min, number} characters ({length, number} so far).",
+    "tooLong": "Too long: {length, number} characters. Shorten it to {max, number}.",
+    "pastedLimit": "{max, plural, one {You can keep at most # pasted job. Unsave one to paste another.} other {You can keep at most # pasted jobs. Unsave one to paste another.}}",
+    "checkPosting": "Check the posting: the description must be {rule}, the title and company at most {max, number} characters each.",
+    "sectionLabel": "Job posting",
+    "descriptionLabel": "Job description",
+    "descriptionPlaceholder": "Paste the job posting here",
+    "counter": "{count, number} / {max, number}",
+    "titleLabel": "Job title",
+    "companyLabel": "Company",
+    "linkLabel": "Link (optional)",
+    "tailor": "Tailor CV",
+    "score": "Score job"
+  },
+  "scoredJob": {
+    "scoring": "Scoring the posting against your profile...",
+    "job": "Job",
+    "jobFallback": "Job",
+    "requirements": "Requirements",
+    "scoreJob": "Score job"
+  },
+  "tailorStep": {
+    "untitledCv": "Untitled CV",
+    "jobOpportunity": "Job Opportunity",
+    "opening": "Opening your tailored CV",
+    "ready": "CV ready",
+    "tailorFailed": "Could not tailor your CV. Please try again.",
+    "loadingTemplates": "Loading templates",
+    "templatesFailed": "Could not load templates. Reload the page and try again.",
+    "noTemplates": "No templates available yet.",
+    "template": "Template",
+    "browseAll": "Browse all templates",
+    "loadingCvs": "Loading your CVs",
+    "cvsFailed": "Could not load your CVs. Reload the page and try again.",
+    "noCvs": "You have no CVs yet. Create a new one from a template instead.",
+    "cv": "CV",
+    "cvHelper": "The job title, company, description and link are written onto this CV.",
+    "chooseCv": "Choose a CV",
+    "heading": "Tailor your CV",
+    "target": "Tailor target",
+    "newCv": "New CV",
+    "existingCv": "Existing CV",
+    "cvNameLabel": "CV name (optional)",
+    "fullSaved": "Full description saved. It is written onto the CV and used for tailoring.",
+    "shortDescription": "This job only has a short description.",
+    "fullDescriptionLabel": "Full description (optional)",
+    "aiStartFailed": "Your CV \"{name}\" is ready, but the AI assistant did not start. Select Open CV to try again.",
+    "openCv": "Open CV",
+    "tailorCv": "Tailor CV",
+    "hint": "The AI assistant then tailors the content in the chat panel. This uses AI credits.",
+    "jobAtCompany": "{title} at {company}",
+    "tailoredCvName": "Tailored CV"
+  },
+  "cvToolbar": {
+    "undoTooltip": "Undo (Ctrl+Z)",
+    "undo": "Undo",
+    "redoTooltip": "Redo (Ctrl+Y)",
+    "redo": "Redo",
+    "zoomOut": "Zoom out",
+    "zoomIn": "Zoom in",
+    "fitToWidth": "Fit to width",
+    "zoomLabel": "Zoom {percent}%, fit to width",
+    "hidePageBreaks": "Hide page breaks",
+    "showPageBreaks": "Show page breaks",
+    "pageBreaksLabel": "Show page breaks",
+    "pages": "{count, plural, one {# page} other {# pages}}",
+    "writing": "Curri is writing",
+    "saving": "Saving...",
+    "saved": "Saved",
+    "notSaved": "Not saved",
+    "changedElsewhere": "Changed elsewhere",
+    "retry": "Retry",
+    "reload": "Reload",
+    "reloadTooltip": "This CV was saved from another tab or device. Reload it to keep working; changes made here since then are dropped.",
+    "acceptTooltip": "{count, plural, one {Accept Curri's change on the page} other {Accept Curri's # changes on the page}}",
+    "acceptAll": "Accept all",
+    "keywordsTooltip": "The posting's keywords found in this CV",
+    "keywords": "Keywords {matched}/{total}",
+    "untitledCv": "Untitled CV",
+    "removeFavorite": "Remove from favorites",
+    "addFavorite": "Add to favorites",
+    "favorite": "Favorite",
+    "tracked": "Tracked in Applications",
+    "applyTooltip": "Download it, then apply on the company site. Curri adds the application to your board.",
+    "applyAndTrack": "Apply and track",
+    "downloadPdf": "Download PDF",
+    "finalize": "Finalize and PDF",
+    "entityName": "CV",
+    "resetAll": "Reset all changes",
+    "duplicate": "Duplicate",
+    "applications": "Applications ({count, number})",
+    "archive": "Archive",
+    "resetQuestion": "Reset all changes since you opened this CV?",
+    "reset": "Reset",
+    "keep": "Keep"
+  },
+  "photoRequired": {
+    "title": "Photo needed",
+    "addPhoto": "Add photo",
+    "notNow": "Not now",
+    "message": "This template has a photo spot, so it needs your photo before it can export.",
+    "uploading": "Uploading photo..."
+  },
+  "cvPhotoGroup": {
+    "title": "Photo",
+    "loadFailed": "Could not load the photo.",
+    "tryAgain": "Try again",
+    "own": "This photo is only for this CV.",
+    "fromProfile": "Using the photo from your profile.",
+    "empty": "Your photo fills the spot on this template. Location and camera details are removed when you upload.",
+    "addPhoto": "Add photo",
+    "replace": "Replace photo",
+    "remove": "Remove",
+    "keep": "Keep",
+    "confirmLabel": "Remove this photo from this CV?",
+    "confirmText": "Remove this photo from this CV? It shows your profile photo again, or the placeholder. If it was finalized, it goes back to draft and its PDF is deleted."
+  },
+  "requirementRow": {
+    "status": {
+      "met": "Met",
+      "partial": "Partly met",
+      "missing": "Missing"
+    },
+    "statusPrefix": "{status}:"
+  },
+  "jobDescription": {
+    "title": "Description",
+    "showLess": "Show less",
+    "showMore": "Show more"
+  },
+  "jobTab": {
+    "emptyTitle": "This CV is not tied to a job",
+    "emptyDescription": "Tailor a CV from a job on the Jobs page and its posting shows here.",
+    "emptyAction": "Pick from Jobs",
+    "job": "Job",
+    "loadFailed": "Could not load the job's match and requirements.",
+    "requirements": "Requirements",
+    "requirementsMet": "Requirements you meet",
+    "metOfTotal": "{met, number}/{total, number}",
+    "viewPosting": "View the full posting"
+  },
+  "outline": {
+    "sections": "Sections",
+    "sectionNames": {
+      "summary": "Summary",
+      "experience": "Experience",
+      "education": "Education",
+      "projects": "Projects",
+      "skills": "Skills",
+      "certifications": "Certifications",
+      "awards": "Awards",
+      "publications": "Publications",
+      "volunteerExperience": "Volunteering",
+      "languages": "Languages"
+    },
+    "column": {
+      "sidebar": "Sidebar",
+      "main": "Main",
+      "numbered": "Column {number, number}"
+    },
+    "itemUnit": "{count, plural, one {item} other {items}}",
+    "moveUp": "Move {label} up",
+    "moveDown": "Move {label} down",
+    "alwaysShown": "{label} is always shown",
+    "show": "Show {label}"
+  },
+  "lineRewrite": {
+    "lineChanged": "The line changed while Curri worked. Retry to rewrite its new text.",
+    "changedElsewhere": "This CV changed elsewhere. Reload it, then retry.",
+    "notSaved": "The CV didn't save, so Curri can't rewrite this line yet. Retry once it saves.",
+    "noCredits": "Not enough credits to rewrite this line.",
+    "tooMany": "Too many rewrites at once. Wait a minute, then retry.",
+    "failed": "Curri couldn't rewrite this line.",
+    "kept": "Curri kept the line as it is."
+  },
+  "lineToolbar": {
+    "ariaLabel": "Line",
+    "buttons": {
+      "rewrite": "Rewrite with Curri",
+      "chat": "Add to chat",
+      "bullet": "Bullet",
+      "delete": "Delete",
+      "done": "Done"
+    },
+    "addBullet": "Add bullet",
+    "writingTooltip": "Curri is writing this CV. Rewrite a line once it's done.",
+    "deleteQuestion": "Delete this entry?",
+    "delete": "Delete",
+    "keep": "Keep",
+    "deleteEntry": "Delete entry",
+    "rewriteGroup": "Rewrite with Curri",
+    "quick": {
+      "shorter": "Shorter",
+      "stronger": "Stronger",
+      "moreSpecific": "More specific",
+      "fixGrammar": "Fix grammar"
+    },
+    "placeholder": "Or tell Curri what to change",
+    "inputLabel": "Tell Curri what to change"
+  },
+  "photoToolbar": {
+    "ariaLabel": "Photo",
+    "uploading": "Uploading photo...",
+    "removing": "Removing photo...",
+    "question": "Remove this photo from this CV?",
+    "remove": "Remove",
+    "keep": "Keep",
+    "replace": "Replace photo",
+    "add": "Add photo",
+    "adjust": "Adjust"
+  },
+  "cvWorkspace": {
+    "tabs": {
+      "job": "Job",
+      "design": "Design",
+      "outline": "Outline"
+    },
+    "inspector": "CV inspector",
+    "untitledCv": "Untitled CV",
+    "lastNotSaved": "Your last changes to \"{name}\" were not saved.",
+    "reloadFailed": "Could not reload the CV. Your changes are still here.",
+    "undoBlocked": "That part of the CV changed since Curri's edit, so it can't be undone.",
+    "lineChangedWhileEditing": "Curri changed this line while you were editing it.",
+    "stillWriting": "Curri is still writing this CV. You can edit it when it finishes.",
+    "alreadyTrackedFailed": "This job is already in Applications; could not switch it to this CV. Change it there.",
+    "addedToApplications": "Added to Applications with this CV.",
+    "alreadyInApplications": "This job was already in Applications. It now has this CV.",
+    "applyFailed": "Could not add the application. Please try again.",
+    "addedLine": "Added the line to the chat"
+  },
+  "design": {
+    "groups": {
+      "typography": "Typography",
+      "colors": "Colors",
+      "layout": "Spacing and layout",
+      "scene": "3D",
+      "other": "Other"
+    },
+    "sections": {
+      "fontFamily": "Font family",
+      "fontSize": "Font size",
+      "fontWeight": "Font weight",
+      "lineHeight": "Line height",
+      "lineSpacing": "Line spacing",
+      "letterSpacing": "Letter spacing",
+      "theme": "Theme",
+      "text": "Text",
+      "background": "Background",
+      "page": "Page",
+      "spacing": "Spacing",
+      "margins": "Margins",
+      "padding": "Padding",
+      "sizing": "Sizing"
+    },
+    "variableNames": {
+      "allowItemBreaks": "Let entries break across pages",
+      "allowSectionBreaks": "Let sections break across pages"
+    },
+    "searchTerms": {
+      "accent": "colors use the accent for section headings heading color",
+      "margins": "spacing and layout page all margins",
+      "pairing": "typography font family pairing fonts"
+    },
+    "fontPairs": {
+      "serif": "Source Serif, Inter headings",
+      "sans": "Inter throughout",
+      "display": "Playfair headings, Lato text",
+      "classic": "Merriweather headings, Open Sans text",
+      "plex": "IBM Plex Serif headings, IBM Plex Sans text"
+    },
+    "accentNames": {
+      "slate": "Slate",
+      "navy": "Navy",
+      "teal": "Teal",
+      "ochre": "Ochre",
+      "plum": "Plum",
+      "crimson": "Crimson"
+    },
+    "presets": {
+      "accents": "Accents",
+      "thisTemplate": "This template"
+    },
+    "leavesOut": "{count, plural, one {Leaves out # field} other {Leaves out # fields}}",
+    "templateLeavesOut": "{count, plural, one {This template leaves out # field} other {This template leaves out # fields}}",
+    "hasPhotoSpot": "Has a photo spot",
+    "switchFailed": "Could not load that template. Try again.",
+    "templateFallback": "the template",
+    "copySuffix": "{name} (mine)",
+    "saveConflict": "This CV changed elsewhere, so it did not switch to your template. Reload it first.",
+    "saveCvFailed": "Saved the template, but not this CV. Try again.",
+    "savedAs": "Saved as \"{name}\". This CV now uses it.",
+    "saveFailed": "Could not save the template. Try again.",
+    "fontPairing": "Font pairing",
+    "templateDefault": "Template default",
+    "ownFonts": "Your own fonts",
+    "accentHeadings": "Use the accent for section headings",
+    "allMargins": "All margins",
+    "styling": "Styling <b>this CV</b>, based on <b>{name}</b>. Changes stay on this CV until you save them as a template.",
+    "templatesFailed": "Could not load the templates.",
+    "template": "Template",
+    "browseAll": "Browse all templates",
+    "leftOutNote": "What you wrote stays saved and comes back on a template that shows it.",
+    "searchPlaceholder": "Search settings",
+    "noMatch": "No setting matches \"{query}\".",
+    "saving": "Saving...",
+    "saveAs": "Save as my template",
+    "resetTo": "Reset to {name}",
+    "resetQuestion": "Reset to {name}?",
+    "reset": "Reset",
+    "keepChanges": "Keep my changes",
+    "resetNote": "This CV's fonts, colors and spacing go back to {name}'s. Undo brings them back."
+  },
+  "status": {
+    "draft": "Draft",
+    "previewReady": "Preview ready",
+    "finalized": "Finalized",
+    "error": "Error",
+    "archived": "Archived"
+  },
+  "cardStatus": {
+    "draft": "Draft",
+    "ready": "Ready",
+    "finalized": "Finalized",
+    "archived": "Archived",
+    "error": "Error"
+  },
+  "gallery": {
+    "title": "CVs",
+    "description": "Every CV you made, with the job it was for and where you sent it.",
+    "newCv": "New CV",
+    "loadFailed": "Failed to load CVs. Please try again.",
+    "retry": "Retry",
+    "noMatchTitle": "No CVs match these filters",
+    "noMatchDescription": "Try adjusting your filters.",
+    "emptyTitle": "No CVs yet",
+    "emptyDescription": "Create your first CV to get started.",
+    "untitled": "Untitled CV",
+    "groupBy": {
+      "recency": "Recency",
+      "month": "Month",
+      "status": "Status",
+      "company": "Company",
+      "tag": "Tag",
+      "seniority": "Seniority",
+      "role": "Role",
+      "none": "None"
+    },
+    "groups": {
+      "latest": "Latest",
+      "last30": "Last 30 days",
+      "older": "Older",
+      "noDate": "No date",
+      "noStatus": "No status",
+      "noCompany": "No company",
+      "untagged": "Untagged",
+      "noTargetRole": "No target role",
+      "unclassified": "Unclassified",
+      "all": "All CVs"
+    }
+  },
+  "galleryToolbar": {
+    "searchPlaceholder": "Search by name, job title or company",
+    "searchLabel": "Search CVs",
+    "statusLabel": "Status",
+    "statusChips": {
+      "all": "All",
+      "draft": "Draft",
+      "ready": "Ready",
+      "finalized": "Finalized",
+      "archived": "Archived"
+    },
+    "sortFields": {
+      "updatedAt": "Last updated",
+      "createdAt": "Date created",
+      "name": "Name",
+      "applications": "Applications"
+    },
+    "sortOrders": {
+      "newest": "Newest first",
+      "oldest": "Oldest first",
+      "nameAsc": "A to Z",
+      "nameDesc": "Z to A",
+      "mostFirst": "Most first",
+      "fewestFirst": "Fewest first"
+    },
+    "sortBy": "Sort by",
+    "order": "Order",
+    "groupBy": "Group by",
+    "favoritesOnly": "Favorites only",
+    "tags": "Tags",
+    "noTags": "No tags yet. Select CVs and use Tags to add some.",
+    "activeFilters": "Active filters",
+    "favorites": "Favorites",
+    "tagFilter": "Tag: {tag}",
+    "removeTag": "Remove tag {tag}",
+    "clearAll": "Clear all",
+    "removeFilter": "Remove {label}"
+  },
+  "galleryCard": {
+    "entityName": "CV",
+    "open": "Open",
+    "addToChat": "Add to chat",
+    "downloadPdf": "Download PDF",
+    "duplicate": "Duplicate",
+    "applications": "Applications",
+    "restore": "Restore",
+    "archive": "Archive",
+    "removeFavorite": "Remove from favorites",
+    "addFavorite": "Add to favorites",
+    "deleteQuestion": "Delete \"{name}\"?",
+    "moreFor": "More for {name}",
+    "statusWithDate": "{status} · {date}",
+    "sent": "{count, number} sent"
+  },
+  "galleryGroup": {
+    "selectAll": "Select all in {label}"
+  },
+  "deleteNote": {
+    "one": "{applications, plural, =0 {You can't undo this.} one {Its application stays on the Applications page, without the CV. You can't undo this.} other {Its # applications stay on the Applications page, without the CV. You can't undo this.}}",
+    "many": "{applications, plural, =0 {You can't undo this.} one {Their application stays on the Applications page, without a CV. You can't undo this.} other {Their # applications stay on the Applications page, without a CV. You can't undo this.}}"
+  },
+  "bulkBar": {
+    "clearSelection": "Clear selection",
+    "selected": "{count, number} selected",
+    "selectAll": "Select all",
+    "delete": "Delete",
+    "keep": "Keep"
+  },
+  "cvBulkBar": {
+    "label": "Selected CVs",
+    "deleteQuestion": "{count, plural, one {Delete # CV?} other {Delete # CVs?}}",
+    "favorite": "Favorite",
+    "unfavorite": "Unfavorite",
+    "tags": "Tags",
+    "archive": "Archive",
+    "restore": "Restore",
+    "delete": "Delete"
+  },
+  "tagsPopover": {
+    "title": "{count, plural, one {Tags for # CV} other {Tags for # CVs}}",
+    "modeLabel": "Add or remove tags",
+    "addTags": "Add tags",
+    "removeTags": "Remove tags",
+    "noTagsOnSelection": "The selected CVs have no tags.",
+    "labelAdd": "Tags to add",
+    "labelRemove": "Tags to remove",
+    "placeholderAdd": "Type a tag and press Enter",
+    "placeholderRemove": "Choose tags",
+    "tooLong": "Tags can have at most {max, number} characters.",
+    "tooMany": "Choose at most {max, number} tags at a time.",
+    "cancel": "Cancel",
+    "add": "Add",
+    "remove": "Remove"
+  },
+  "bulk": {
+    "done": {
+      "delete": "{count, plural, one {Deleted # CV.} other {Deleted # CVs.}}",
+      "archive": "{count, plural, one {Archived # CV.} other {Archived # CVs.}}",
+      "restore": "{count, plural, one {Restored # CV.} other {Restored # CVs.}}",
+      "favorite": "{count, plural, one {Added # CV to favorites.} other {Added # CVs to favorites.}}",
+      "unfavorite": "{count, plural, one {Removed # CV from favorites.} other {Removed # CVs from favorites.}}",
+      "addTags": "{count, plural, one {Added tags to # CV.} other {Added tags to # CVs.}}",
+      "removeTags": "{count, plural, one {Removed tags from # CV.} other {Removed tags from # CVs.}}"
+    },
+    "partial": {
+      "delete": "Deleted {done, number} of {requested, plural, one {# CV} other {# CVs}}.",
+      "archive": "Archived {done, number} of {requested, plural, one {# CV} other {# CVs}}.",
+      "restore": "Restored {done, number} of {requested, plural, one {# CV} other {# CVs}}.",
+      "favorite": "Added {done, number} of {requested, plural, one {# CV} other {# CVs}} to favorites.",
+      "unfavorite": "Removed {done, number} of {requested, plural, one {# CV} other {# CVs}} from favorites.",
+      "addTags": "Added tags to {done, number} of {requested, plural, one {# CV} other {# CVs}}.",
+      "removeTags": "Removed tags from {done, number} of {requested, plural, one {# CV} other {# CVs}}."
+    },
+    "failedCount": "{count, number} failed.",
+    "tagLimit": "A CV can have at most 30 tags.",
+    "failed": {
+      "delete": "Could not delete the CVs. Please try again.",
+      "archive": "Could not archive the CVs. Please try again.",
+      "restore": "Could not restore the CVs. Please try again.",
+      "favorite": "Could not add the CVs to favorites. Please try again.",
+      "unfavorite": "Could not remove the CVs from favorites. Please try again.",
+      "addTags": "Could not add the tags. Please try again.",
+      "removeTags": "Could not remove the tags. Please try again."
+    }
+  },
+  "applicationForm": {
+    "priority": {
+      "HIGH": "High priority",
+      "MEDIUM": "Medium priority",
+      "LOW": "Low priority"
+    },
+    "companyRequired": "Company name is required",
+    "dateRequired": "Application date is required",
+    "dateInvalid": "Enter a valid date",
+    "urlInvalid": "Please enter a valid URL",
+    "company": "Company",
+    "jobTitle": "Job title",
+    "appliedOn": "Applied on",
+    "followUpOn": "Follow up on",
+    "status": "Status",
+    "priorityLabel": "Priority",
+    "source": "Source",
+    "sourcePlaceholder": "e.g., LinkedIn, Referral",
+    "contact": "Contact person",
+    "contactPlaceholder": "Recruiter or hiring manager",
+    "link": "Posting link",
+    "notes": "Notes",
+    "notesPlaceholder": "Additional notes about this application..."
+  },
+  "editableField": {
+    "notSet": "Not set",
+    "save": "Save",
+    "cancel": "Cancel",
+    "openLink": "Open link",
+    "edit": "Edit {label}"
+  },
+  "preview": {
+    "tryAgain": "Try again",
+    "errorTitle": "Preview error",
+    "unexpected": "An unexpected error occurred.",
+    "notLoaded": "The preview did not load.",
+    "noCvTitle": "No CV Selected",
+    "noCvText": "Select a CV to see a detailed preview.",
+    "noTemplateTitle": "No Template Selected",
+    "noTemplateText": "Select a template to see a live preview.",
+    "cvFrameTitle": "CV Preview",
+    "templateFrameTitle": "Template Preview"
+  }
+}

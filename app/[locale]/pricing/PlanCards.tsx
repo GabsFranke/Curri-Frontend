@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import { useLocale } from "next-intl";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { localePath } from "@/lib/i18n/seo";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -11,7 +11,7 @@ import PlanChangeDialog, { tierName } from "@/components/billing/PlanChangeDialo
 import { useBillingActions } from "@/hooks/useBillingActions";
 import { useBillingConfig } from "@/hooks/useBillingConfig";
 import { useBillingStore } from "@/store/billingStore";
-import { MONTHLY_PLAN, SIGNUP_CREDIT, TOP_UP_AMOUNTS, cvsFor, formatMoney, type PricedModel } from "@/lib/pricing";
+import { MONTHLY_PLAN, SIGNUP_CREDIT, TOP_UP_AMOUNTS, cvsFor, type PricedModel } from "@/lib/pricing";
 import { formatShortDate } from "@/lib/formatters";
 import logger from "@/lib/logger";
 
@@ -34,14 +34,6 @@ interface Plan {
   credits: number;
 }
 
-/** "Monthly", "/mo", "month" for a billing interval in months. */
-function interval(months: number): { name: string; per: string; period: string } {
-  if (months === 1) return { name: "Monthly", per: "/mo", period: "month" };
-  if (months === 3) return { name: "Quarterly", per: "/quarter", period: "quarter" };
-  if (months === 12) return { name: "Yearly", per: "/year", period: "year" };
-  return { name: `Every ${months} months`, per: `/${months} mo`, period: `${months} months` };
-}
-
 /**
  * Log in, then come back to this page with the variant chosen. Visitors get a
  * plain link: the Auth0 /auth routes need a full page load, not the client router.
@@ -56,6 +48,13 @@ const loginHref = (locale: string, variantId?: string) =>
  */
 export default function PlanCards({ model, preselectedPriceId, isAuthenticated, isAuthLoading, onError }: PlanCardsProps) {
   const locale = useLocale();
+  const t = useTranslations("marketing");
+  const format = useFormatter();
+  /** "$4.82": dollars and cents in the site locale. */
+  const money = (dollars: number) => format.number(dollars, { style: "currency", currency: "USD" });
+  // The effect and the purchase handler read the translator through this, so they stay the same across renders.
+  const tRef = useRef(t);
+  tRef.current = t;
   const subscription = useBillingStore((state) => state.subscription);
   const fetchSubscription = useBillingStore((state) => state.fetchSubscription);
   const subscriptionError = useBillingStore((state) => state.subscriptionError);
@@ -80,7 +79,7 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
 
   useEffect(() => {
     if (subscriptionError) {
-      onError("Could not load your subscription, so plans cannot be changed right now. Reload the page to try again.");
+      onError(tRef.current("pricing.plans.subscriptionError"));
     }
   }, [subscriptionError, onError]);
 
@@ -119,26 +118,61 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
       else await purchaseCredits(variantId);
     } catch (error) {
       logger.error("[Pricing] Purchase failed:", error);
-      onError(error instanceof Error ? error.message : "Purchase failed. Please try again.");
+      onError(error instanceof Error ? error.message : tRef.current("pricing.plans.purchaseFailed"));
     }
   };
 
   const busy = isBuying || isAuthLoading;
   const planBusy = busy || (isAuthenticated && (!subscriptionChecked || !!subscriptionError));
 
+  /** A billing interval in words: its name, price suffix, credits line and CVs line. */
+  const intervalOf = (plan: Plan) => {
+    const args = { months: plan.months, credits: plan.credits, count: cvsFor(plan.credits, model) };
+    if (plan.months === 1) {
+      return {
+        name: t("pricing.plans.interval.monthly.name"),
+        per: t("pricing.plans.interval.monthly.per"),
+        text: t("pricing.plans.interval.monthly.text", args),
+        cvs: t("pricing.plans.interval.monthly.cvs", args),
+      };
+    }
+    if (plan.months === 3) {
+      return {
+        name: t("pricing.plans.interval.quarterly.name"),
+        per: t("pricing.plans.interval.quarterly.per"),
+        text: t("pricing.plans.interval.quarterly.text", args),
+        cvs: t("pricing.plans.interval.quarterly.cvs", args),
+      };
+    }
+    if (plan.months === 12) {
+      return {
+        name: t("pricing.plans.interval.yearly.name"),
+        per: t("pricing.plans.interval.yearly.per"),
+        text: t("pricing.plans.interval.yearly.text", args),
+        cvs: t("pricing.plans.interval.yearly.cvs", args),
+      };
+    }
+    return {
+      name: t("pricing.plans.interval.other.name", args),
+      per: t("pricing.plans.interval.other.per", args),
+      text: t("pricing.plans.interval.other.text", args),
+      cvs: t("pricing.plans.interval.other.cvs", args),
+    };
+  };
+
   const planAction = (plan: Plan, index: number) => {
     const resuming = cancelling && index === currentIndex;
-    if (index === currentIndex && !cancelling) return <QuietLabel>Active plan</QuietLabel>;
+    if (index === currentIndex && !cancelling) return <QuietLabel>{t("pricing.plans.activePlan")}</QuietLabel>;
     const waiting = cancelling && currentIndex !== -1 && index < currentIndex;
     const label = resuming
-      ? `Resume ${tierName(plan.tier ?? "")}`
+      ? t("pricing.plans.resume", { tier: tierName(plan.tier ?? "") })
       : waiting
-        ? `From ${formatShortDate(subscription?.current_period_end ?? "")}`
+        ? t("pricing.plans.from", { date: formatShortDate(subscription?.current_period_end ?? "", locale) })
         : currentIndex === -1
-          ? "Subscribe"
+          ? t("pricing.plans.subscribe")
           : currentIndex < index
-            ? "Upgrade"
-            : "Switch plan";
+            ? t("pricing.plans.upgrade")
+            : t("pricing.plans.switchPlan");
     return (
       <Button
         // The one primary button: the first plan's Subscribe, for visitors and accounts without a plan.
@@ -168,31 +202,31 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
     >
       <PlanCard
         id="plan-free"
-        name="Free"
-        price={formatMoney(0)}
-        text={`${formatMoney(SIGNUP_CREDIT)} credit when you sign up`}
-        cvs={`about ${cvsFor(SIGNUP_CREDIT, model, true)} CVs after your profile import`}
+        name={t("pricing.plans.free.name")}
+        price={money(0)}
+        text={t("pricing.plans.free.text", { credit: SIGNUP_CREDIT })}
+        cvs={t("pricing.plans.free.cvs", { count: cvsFor(SIGNUP_CREDIT, model, true) })}
         action={
           isAuthenticated ? (
-            <QuietLabel>Given at sign-up</QuietLabel>
+            <QuietLabel>{t("pricing.plans.free.given")}</QuietLabel>
           ) : (
             <Button variant="outlined" size="large" fullWidth href={startFreeHref(locale)} disabled={isAuthLoading}>
-              Start free
+              {t("pricing.plans.free.start")}
             </Button>
           )
         }
       />
       {plans.map((plan, index) => {
-        const { name, per, period } = interval(plan.months);
+        const { name, per, text, cvs } = intervalOf(plan);
         return (
           <PlanCard
             key={plan.tier ?? "monthly"}
             id={`plan-${(plan.tier ?? "monthly").toLowerCase()}`}
             name={name}
-            price={formatMoney(plan.price)}
+            price={money(plan.price)}
             per={per}
-            text={`${formatMoney(plan.credits)} in credits each ${period}, cancel any time`}
-            cvs={`about ${cvsFor(plan.credits, model)} CVs a ${period}`}
+            text={text}
+            cvs={cvs}
             preselected={!!plan.variantId && plan.variantId === preselectedPriceId}
             action={planAction(plan, index)}
           />
@@ -200,10 +234,10 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
       })}
       <PlanCard
         id="plan-one-time"
-        name="One-time"
-        price={`From ${formatMoney(smallestTopUp)}`}
-        text="Buy credits once; they never expire"
-        cvs={`about ${cvsFor(topUpDollars, model)} CVs per ${formatMoney(topUpDollars)}`}
+        name={t("pricing.plans.oneTime.name")}
+        price={t("pricing.plans.oneTime.price", { amount: smallestTopUp })}
+        text={t("pricing.plans.oneTime.text")}
+        cvs={t("pricing.plans.oneTime.cvs", { count: cvsFor(topUpDollars, model), amount: topUpDollars })}
         preselected={!!preselectedTopUp}
         action={
           <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
@@ -215,14 +249,14 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
                   sx={[{
                     color: "text.secondary"
                   }, (theme) => ({ fontFamily: theme.tokens.font.mono, letterSpacing: "0.1em", textTransform: "uppercase" })]}>
-                  Amount
+                  {t("pricing.plans.oneTime.amount")}
                 </Typography>
                 <Segmented
                   labelledBy="top-up-amount"
                   mono
                   value={topUp?.variantId}
                   onChange={setChosenTopUp}
-                  options={sortedTopUps.map((option) => ({ value: option.variantId, label: formatMoney(option.amountCents / 100) }))}
+                  options={sortedTopUps.map((option) => ({ value: option.variantId, label: money(option.amountCents / 100) }))}
                 />
               </>
             )}
@@ -235,7 +269,7 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
                 ? { onClick: () => topUp && buy(topUp.variantId) }
                 : { href: loginHref(locale, topUp?.variantId) })}
             >
-              {topUp ? `Buy ${formatMoney(topUp.amountCents / 100)}` : "Buy credits"}
+              {topUp ? t("pricing.plans.oneTime.buy", { amount: topUp.amountCents / 100 }) : t("pricing.plans.oneTime.buyCredits")}
             </Button>
           </Box>
         }

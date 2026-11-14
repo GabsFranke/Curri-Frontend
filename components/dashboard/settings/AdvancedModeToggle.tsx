@@ -1,16 +1,15 @@
 "use client";
 
 import React from "react";
+import { useTranslations } from "next-intl";
 import { Box, Switch, Typography } from "@mui/material";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
 import { SettingRow } from "@/components/ui/SettingsSection";
 
-const FEATURES = [
-  "Bypass auto mode to directly select specific agents",
-  "Enable AI model selection in chat interface",
-];
+const FEATURES = ["bypassAuto", "modelSelection"] as const;
 
 const AdvancedModeToggle: React.FC = () => {
+  const t = useTranslations("app.settings.advancedMode");
   const { advancedMode, setAdvancedMode } = useUserSettingsStore();
 
   const handleToggle = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -19,13 +18,13 @@ const AdvancedModeToggle: React.FC = () => {
 
   return (
     <SettingRow
-      title="Advanced mode"
+      title={t("title")}
       control={
         <Switch
           checked={advancedMode}
           onChange={handleToggle}
           color="primary"
-          slotProps={{ input: { "aria-label": "Advanced mode" } }}
+          slotProps={{ input: { "aria-label": t("title") } }}
         />
       }
     >
@@ -43,7 +42,7 @@ const AdvancedModeToggle: React.FC = () => {
       >
         {FEATURES.map((feature) => (
           <Typography key={feature} component="li" variant="body2" sx={{ color: "inherit" }}>
-            {feature}
+            {t(`features.${feature}`)}
           </Typography>
         ))}
       </Box>

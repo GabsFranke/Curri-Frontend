@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
@@ -18,8 +19,10 @@ export interface GapsPanelProps {
 /** Rows shown before "Show all". */
 const FIRST_ROWS = 5;
 
-const jobsText = (gap: SavedGap) => {
-  const names = gap.jobs.map((job) => [job.title, job.company].filter(Boolean).join(" at ")).filter(Boolean);
+const jobsText = (gap: SavedGap, t: ReturnType<typeof useTranslations<"app.profile.gaps">>) => {
+  const names = gap.jobs
+    .map((job) => (job.title && job.company ? t("jobAtCompany", { job: job.title, company: job.company }) : job.title || job.company))
+    .filter(Boolean);
   return names.join(", ");
 };
 
@@ -28,6 +31,7 @@ const jobsText = (gap: SavedGap) => {
  * missing, must-haves first. Ask Curri sends a request to help cover one.
  */
 export default function GapsPanel({ gaps, id, error, onRetry }: GapsPanelProps) {
+  const t = useTranslations("app.profile.gaps");
   const askCurri = useAskCurri();
   const [showAll, setShowAll] = useState(false);
   const listId = useId();
@@ -58,14 +62,14 @@ export default function GapsPanel({ gaps, id, error, onRetry }: GapsPanelProps) 
       })}
     >
       <Typography id={`${id}-title`} variant="subtitle2" component="h2" data-section-heading>
-        Missing in your saved job scores
+        {t("title")}
       </Typography>
       {error && (
         <Box role="alert" sx={{ display: "flex", alignItems: "center", gap: 1, typography: "body2", color: "error.text" }}>
-          <span>Could not load the gaps: {error.message}</span>
+          <span>{t("loadFailed", { message: error.message })}</span>
           {onRetry && (
             <Button size="small" variant="text" color="inherit" onClick={onRetry}>
-              Retry
+              {t("retry")}
             </Button>
           )}
         </Box>
@@ -99,24 +103,24 @@ export default function GapsPanel({ gaps, id, error, onRetry }: GapsPanelProps) 
                     overflowWrap: "anywhere"
                   }}>
                   <Box component="span" sx={{ color: gap.kind === "must" ? "text.primary" : "text.secondary" }}>
-                    {gap.kind === "must" ? "Must-have" : "Nice to have"}
+                    {gap.kind === "must" ? t("mustHave") : t("niceToHave")}
                   </Box>
                   {" · "}
-                  <Box component="span" sx={(theme) => ({ fontFamily: theme.tokens.font.mono })}>
-                    {gap.count}
-                  </Box>{" "}
-                  {gap.count === 1 ? "saved job" : "saved jobs"}
-                  {jobsText(gap) && `: ${jobsText(gap)}`}
+                  {t.rich("savedJobs", {
+                    count: gap.count,
+                    num: (chunks) => <Box component="span" sx={(theme) => ({ fontFamily: theme.tokens.font.mono })}>{chunks}</Box>,
+                  })}
+                  {jobsText(gap, t) && `: ${jobsText(gap, t)}`}
                 </Typography>
               </Box>
               <Button
                 size="small"
                 variant="outlined"
                 color="inherit"
-                aria-label={`Ask Curri about ${gap.text}`}
-                onClick={() => askCurri(`Help me cover this requirement from my saved jobs in my profile: "${gap.text}"`)}
+                aria-label={t("askAbout", { text: gap.text })}
+                onClick={() => askCurri(t("askMessage", { text: gap.text }))}
               >
-                Ask Curri
+                {t("ask")}
               </Button>
             </Box>
           ))}
@@ -132,7 +136,7 @@ export default function GapsPanel({ gaps, id, error, onRetry }: GapsPanelProps) 
           onClick={() => setShowAll((all) => !all)}
           sx={{ alignSelf: "flex-start", color: "text.secondary" }}
         >
-          {showAll ? "Show fewer" : `Show all ${gaps.length}`}
+          {showAll ? t("showFewer") : t("showAll", { count: gaps.length })}
         </Button>
       )}
     </Box>

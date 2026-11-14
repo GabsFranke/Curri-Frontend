@@ -2,14 +2,9 @@
 
 import Box from "@mui/material/Box";
 import type { Theme } from "@mui/material/styles";
+import { useTranslations } from "next-intl";
 
 export type RequirementStatus = "met" | "partial" | "missing";
-
-const STATUS_TEXT: Record<RequirementStatus, string> = {
-  met: "Met",
-  partial: "Partly met",
-  missing: "Missing",
-};
 
 const markSx = (status: RequirementStatus) => (theme: Theme) => {
   const base = {
@@ -79,6 +74,7 @@ export interface RequirementChipProps {
  * One line at most: a long requirement ends in an ellipsis, its whole text in the chip's title.
  */
 export default function RequirementChip({ label, status, note }: RequirementChipProps) {
+  const t = useTranslations("common");
   return (
     <Box
       component="span"
@@ -105,7 +101,7 @@ export default function RequirementChip({ label, status, note }: RequirementChip
     >
       <RequirementMark status={status} />
       <Box component="span" sx={visuallyHidden}>
-        {STATUS_TEXT[status]}:{" "}
+        {t(`ui.requirement.${status}`)}:{" "}
       </Box>
       <Box component="span" sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
         {label}

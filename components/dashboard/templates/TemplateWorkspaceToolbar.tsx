@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -64,6 +65,7 @@ export default function TemplateWorkspaceToolbar({
   onDuplicate,
   onDelete,
 }: TemplateWorkspaceToolbarProps) {
+  const t = useTranslations("cv.templateWorkspaceToolbar");
   // A name that was not saved goes back to the saved one (the field shows what was typed until then).
   const [nameVersion, setNameVersion] = useState(0);
   const nameRef = useRef<HTMLDivElement>(null);
@@ -130,28 +132,28 @@ export default function TemplateWorkspaceToolbar({
     <>
       <Box ref={nameRef} sx={template ? [{ minWidth: 0, maxWidth: "18rem" }, fadeIn] : { minWidth: 0, maxWidth: "18rem" }}>
         {!template ? null : curri ? (
-          <Tooltip title="You can rename it once it's your copy." describeChild>
+          <Tooltip title={t("renameCurri")} describeChild>
             <Typography variant="body2" noWrap>
               {template.name}
             </Typography>
           </Tooltip>
         ) : (
-          <InlineEditable key={nameVersion} value={template.name} label="Template name" variant="body2" onSave={saveName} />
+          <InlineEditable key={nameVersion} value={template.name} label={t("nameLabel")} variant="body2" onSave={saveName} />
         )}
       </Box>
 
       {divider}
 
-      <Tooltip title="Undo (Ctrl+Z)">
+      <Tooltip title={t("undoTooltip")}>
         <span>
-          <IconButton size="small" aria-label="Undo" onClick={handleUndo} disabled={!canUndo}>
+          <IconButton size="small" aria-label={t("undo")} onClick={handleUndo} disabled={!canUndo}>
             <UndoIcon fontSize="small" />
           </IconButton>
         </span>
       </Tooltip>
-      <Tooltip title="Redo (Ctrl+Y)">
+      <Tooltip title={t("redoTooltip")}>
         <span>
-          <IconButton size="small" aria-label="Redo" onClick={handleRedo} disabled={!canRedo}>
+          <IconButton size="small" aria-label={t("redo")} onClick={handleRedo} disabled={!canRedo}>
             <RedoIcon fontSize="small" />
           </IconButton>
         </span>
@@ -159,7 +161,7 @@ export default function TemplateWorkspaceToolbar({
       {confirmingReset ? (
         <Box
           role="group"
-          aria-label="Reset all changes"
+          aria-label={t("resetAll")}
           onKeyDown={(event) => {
             if (event.key !== "Escape") return;
             event.preventDefault();
@@ -167,7 +169,7 @@ export default function TemplateWorkspaceToolbar({
           }}
           sx={{ display: "flex", alignItems: "center", gap: 0.5 }}
         >
-          <Typography variant="caption">Reset all changes?</Typography>
+          <Typography variant="caption">{t("resetQuestion")}</Typography>
           <Button
             size="small"
             color="error"
@@ -176,19 +178,19 @@ export default function TemplateWorkspaceToolbar({
               setConfirmingReset(false);
             }}
           >
-            Reset
+            {t("reset")}
           </Button>
           <Button size="small" color="inherit" autoFocus onClick={() => setConfirmingReset(false)}>
-            Keep
+            {t("keep")}
           </Button>
         </Box>
       ) : (
-        <Tooltip title="Reset all changes">
+        <Tooltip title={t("resetAll")}>
           <span>
             <IconButton
               ref={resetRef}
               size="small"
-              aria-label="Reset all changes"
+              aria-label={t("resetAll")}
               onClick={() => setConfirmingReset(true)}
               disabled={!canReset}
             >
@@ -200,27 +202,27 @@ export default function TemplateWorkspaceToolbar({
 
       {divider}
 
-      <Tooltip title="Zoom out">
+      <Tooltip title={t("zoomOut")}>
         <span>
-          <IconButton size="small" aria-label="Zoom out" onClick={zoomOut} disabled={zoom <= MIN_ZOOM}>
+          <IconButton size="small" aria-label={t("zoomOut")} onClick={zoomOut} disabled={zoom <= MIN_ZOOM}>
             <ZoomOutIcon fontSize="small" />
           </IconButton>
         </span>
       </Tooltip>
-      <Tooltip title="Fit to width">
+      <Tooltip title={t("fitToWidth")}>
         <Button
           size="small"
           color="inherit"
           onClick={resetZoom}
-          aria-label={`Zoom ${Math.round(zoom * 100)}%, fit to width`}
+          aria-label={t("zoomLabel", { percent: Math.round(zoom * 100) })}
           sx={(theme) => ({ minWidth: 0, px: 0.75, fontFamily: theme.tokens.font.mono, typography: "caption" })}
         >
           {Math.round(zoom * 100)}%
         </Button>
       </Tooltip>
-      <Tooltip title="Zoom in">
+      <Tooltip title={t("zoomIn")}>
         <span>
-          <IconButton size="small" aria-label="Zoom in" onClick={zoomIn} disabled={zoom >= MAX_ZOOM}>
+          <IconButton size="small" aria-label={t("zoomIn")} onClick={zoomIn} disabled={zoom >= MAX_ZOOM}>
             <ZoomInIcon fontSize="small" />
           </IconButton>
         </span>
@@ -235,13 +237,13 @@ export default function TemplateWorkspaceToolbar({
           color: "text.secondary",
           whiteSpace: "nowrap"
         }}>
-        {saveStatus === "saving" && "Saving..."}
-        {saveStatus === "saved" && "Saved"}
-        {saveStatus === "failed" && "Not saved"}
+        {saveStatus === "saving" && t("saving")}
+        {saveStatus === "saved" && t("saved")}
+        {saveStatus === "failed" && t("notSaved")}
       </Typography>
       {saveStatus === "failed" && (
         <Button size="small" color="inherit" onClick={onRetry}>
-          Retry
+          {t("retry")}
         </Button>
       )}
 
@@ -249,9 +251,9 @@ export default function TemplateWorkspaceToolbar({
         <Box sx={[{ display: "flex", alignItems: "center", gap: 0.75 }, fadeIn]}>
           <AddToChatButton item={templateChatItem(template)} label={template.name} />
           <EntityMenu
-            entityName="template"
-            label={`More for ${template.name}`}
-            actions={[{ label: "Duplicate", onClick: onDuplicate, disabled: copying }]}
+            entityName={t("entityName")}
+            label={t("moreFor", { name: template.name })}
+            actions={[{ label: t("duplicate"), onClick: onDuplicate, disabled: copying }]}
             onDelete={curri ? undefined : onDelete}
           />
         </Box>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import useSWR from "swr";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -19,6 +20,7 @@ import { usePhotoPicker } from "@/hooks/usePhotoPicker";
  * Remove asks first: it keeps the CVs' own copies, or also clears them.
  */
 export default function ProfilePhoto() {
+  const t = useTranslations("app.profile.photo");
   const titleId = useId();
   const { data } = useSWR(USER_PHOTO_KEY, getUserPhoto);
   const photo = data?.photo ?? null;
@@ -59,9 +61,9 @@ export default function ProfilePhoto() {
       >
         {photo ? (
           // eslint-disable-next-line @next/next/no-img-element -- a data URI from the API
-          <img src={photo} alt="Your photo" />
+          <img src={photo} alt={t("alt")} />
         ) : (
-          <Box component="svg" viewBox="0 0 400 500" role="img" aria-label="No photo yet">
+          <Box component="svg" viewBox="0 0 400 500" role="img" aria-label={t("none")}>
             <Box component="rect" width="400" height="500" sx={(theme) => ({ fill: theme.tokens.paper.line })} />
             <Box component="circle" cx="200" cy="190" r="85" sx={(theme) => ({ fill: theme.tokens.paper.muted })} />
             <Box
@@ -74,10 +76,10 @@ export default function ProfilePhoto() {
       </Box>
       <Box sx={{ display: "flex", flexDirection: "column", gap: 1, flex: "1 1 240px", minWidth: 0 }}>
         <Typography id={titleId} variant="subtitle2" component="h2">
-          Photo
+          {t("title")}
         </Typography>
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          CVs without a photo of their own use this one, new CVs included. A CV with its own photo keeps it. Location and camera details are removed when you upload.
+          {t("description")}
         </Typography>
         {error && (
           <Typography role="alert" variant="body2" sx={{ color: "error.text" }}>
@@ -89,7 +91,7 @@ export default function ProfilePhoto() {
           {photo ? (
             <>
               <Button size="small" variant="outlined" onClick={open} disabled={busy}>
-                Replace
+                {t("replace")}
               </Button>
               <Button
                 size="small"
@@ -99,7 +101,7 @@ export default function ProfilePhoto() {
                 aria-controls={adjusting ? framerId : undefined}
                 onClick={() => setAdjusting(!adjusting)}
               >
-                Adjust
+                {t("adjust")}
               </Button>
               <Button
                 ref={removeButtonRef}
@@ -109,12 +111,12 @@ export default function ProfilePhoto() {
                 onClick={() => setConfirmingRemove(true)}
                 disabled={busy}
               >
-                Remove
+                {t("remove")}
               </Button>
             </>
           ) : (
             <Button size="small" variant="outlined" onClick={open} disabled={busy}>
-              Add photo
+              {t("add")}
             </Button>
           )}
         </Box>
@@ -129,7 +131,7 @@ export default function ProfilePhoto() {
         )}
         {photo && confirmingRemove && (
           <InlineConfirm
-            label="Remove your photo?"
+            label={t("removeTitle")}
             tone="error"
             onClose={() => setConfirmingRemove(false)}
             returnFocusRef={removeButtonRef}
@@ -144,7 +146,7 @@ export default function ProfilePhoto() {
                     void remove();
                   }}
                 >
-                  Remove
+                  {t("remove")}
                 </Button>
                 <Button
                   size="small"
@@ -155,16 +157,16 @@ export default function ProfilePhoto() {
                     void remove(true);
                   }}
                 >
-                  Also remove from all CVs
+                  {t("removeEverywhere")}
                 </Button>
                 <Button size="small" variant="text" color="inherit" onClick={() => setConfirmingRemove(false)}>
-                  Keep
+                  {t("keep")}
                 </Button>
               </>
             }
           >
             <Typography variant="body2">
-              Remove your photo? CVs that use it show the placeholder instead, and their finalized PDFs stay as they are. CVs with their own photo keep it. Also remove from all CVs removes those photos too, deletes the PDFs that show a photo and moves those CVs back to draft.
+              {t("removeBody")}
             </Typography>
           </InlineConfirm>
         )}

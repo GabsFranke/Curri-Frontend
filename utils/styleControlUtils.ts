@@ -5,6 +5,7 @@
  */
 
 import { AVAILABLE_FONTS } from "@/config/fonts";
+import { englishCommon, type CommonTranslator } from "@/lib/englishCommon";
 
 // Control types the Design tab renders
 export type StyleControlType =
@@ -112,18 +113,15 @@ const UNIT_CONFIGS = {
   borderWidth: { supportedUnits: ["px", "rem", "em"] as const },
 } as const;
 
-/** The named font weights, by their number. */
-export const FONT_WEIGHTS: SelectOption[] = [
-  { value: "100", label: "Thin" },
-  { value: "200", label: "Extra light" },
-  { value: "300", label: "Light" },
-  { value: "400", label: "Regular" },
-  { value: "500", label: "Medium" },
-  { value: "600", label: "Semibold" },
-  { value: "700", label: "Bold" },
-  { value: "800", label: "Extra bold" },
-  { value: "900", label: "Black" },
-];
+/** The named font weights, by their number, in the translator's language. */
+export const fontWeightOptions = (t: CommonTranslator = englishCommon): SelectOption[] =>
+  (["100", "200", "300", "400", "500", "600", "700", "800", "900"] as const).map((value) => ({
+    value,
+    label: t(`styleControls.weights.${value}`),
+  }));
+
+/** The named font weights in English; a weight's value is its number in any language. */
+export const FONT_WEIGHTS: SelectOption[] = fontWeightOptions();
 
 /** Weight keywords and the number each stands for. */
 const WEIGHT_KEYWORDS: Record<string, string> = { normal: "400", bold: "700" };
@@ -168,7 +166,8 @@ function keywordOptions(key: string, value: string, fullPath?: string): SelectOp
 export function getControlType(
   key: string,
   value: string | number | boolean,
-  fullPath?: string
+  fullPath?: string,
+  t: CommonTranslator = englishCommon
 ): StyleControlConfig {
   // Handle boolean values
   if (typeof value === "boolean") {
@@ -182,7 +181,7 @@ export function getControlType(
   if (typeof value !== "string") {
     if (typeof value === "number") {
       if (isFontWeightContext(key, fullPath) && weightValue(value)) {
-        return { type: "WEIGHT", label: humanizeKey(key), options: FONT_WEIGHTS };
+        return { type: "WEIGHT", label: humanizeKey(key), options: fontWeightOptions(t) };
       }
       return {
         type: "NUMBER",
@@ -195,7 +194,7 @@ export function getControlType(
     return {
       type: "TEXT",
       label: humanizeKey(key),
-      placeholder: "Enter value...",
+      placeholder: t("styleControls.enterValue"),
     };
   }
 
@@ -204,7 +203,7 @@ export function getControlType(
     return {
       type: "TEXT",
       label: humanizeKey(key),
-      placeholder: "Enter value...",
+      placeholder: t("styleControls.enterValue"),
     };
   }
 
@@ -227,7 +226,7 @@ export function getControlType(
 
   // Font weights, as numbers or keywords
   if (isFontWeightContext(key, fullPath) && weightValue(stringValue)) {
-    return { type: "WEIGHT", label: humanizeKey(key), options: FONT_WEIGHTS };
+    return { type: "WEIGHT", label: humanizeKey(key), options: fontWeightOptions(t) };
   }
 
   // Keywords out of a known set
@@ -270,7 +269,7 @@ export function getControlType(
   return {
     type: "TEXT",
     label: humanizeKey(key),
-    placeholder: "Enter value...",
+    placeholder: t("styleControls.enterValue"),
   };
 }
 
@@ -541,13 +540,13 @@ export function formatMultiValue(values: ParsedUnitValue[]): string {
 /**
  * Get labels for multi-value controls based on count
  */
-export function getMultiValueLabels(count: number): string[] {
+export function getMultiValueLabels(count: number, t: CommonTranslator = englishCommon): string[] {
   if (count === 2) {
-    return ["Vertical", "Horizontal"];
+    return [t("styleControls.sides.vertical"), t("styleControls.sides.horizontal")];
   } else if (count === 4) {
-    return ["Top", "Right", "Bottom", "Left"];
+    return [t("styleControls.sides.top"), t("styleControls.sides.right"), t("styleControls.sides.bottom"), t("styleControls.sides.left")];
   }
-  return Array(count).fill("Value");
+  return Array(count).fill(t("styleControls.sides.value"));
 }
 
 /**

@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useTranslations } from "next-intl";
 import { Link as NextLink } from "@/i18n/navigation";
 import { Box, Button, LinearProgress, Typography } from "@mui/material";
 import Toast from "@/components/common/Toast";
@@ -13,6 +14,8 @@ import {
   isMatchRunActive,
   isSearchRunActive,
 } from "@/lib/jobs/jobUtils";
+import { englishText, type JobsText } from "@/lib/jobs/jobsText";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import type {
   AutoScoreOutcome,
   MatchRun,
@@ -21,6 +24,7 @@ import type {
   SkippedPosting,
   SkippedReason,
 } from "@/types/jobs.types";
+import { englishJobsT, type JobsT } from "../jobsT";
 import { BILLING_PATH } from "./InsufficientFundsAlert";
 
 /** What auto-score left unscored, for the Score dialog's "Top N" choice. */
@@ -42,32 +46,27 @@ export interface SearchSummary extends Summary {
   actions: SearchSummaryAction[];
 }
 
-const jobsLabel = (count: number) => `${count} ${count === 1 ? "job" : "jobs"}`;
-const searchesLabel = (count: number) => `${count} ${count === 1 ? "search" : "searches"}`;
 const sentences = (...parts: Array<string | null>) => parts.filter(Boolean).join(" ");
 
 /** Auto-score scores at most this many jobs per search (`ScoreSettings.maxJobsPerSearch`). */
 const AUTO_SCORE_MAX_JOBS = 200;
 
 /** A free run whose free scores all went back: it scored nothing. */
-export const FREE_SCORES_NOT_USED = "Your free scores were not used.";
+export const FREE_SCORES_NOT_USED = englishJobsT("runProgress.freeScoresNotUsed");
 
-/** "Used 3 free scores." */
-const freeScoresUsed = (count: number) => `Used ${count} free ${count === 1 ? "score" : "scores"}.`;
-
-/** Why some of the jobs a search queued for auto-score were left: "by your $1.00 limit". */
-function describeStoppedBy(outcome: AutoScoreOutcome): string {
+/** "3 more were left unscored by your $1.00 limit.": what auto-score left, and why when it says. */
+function describeLeftUnscored(outcome: AutoScoreOutcome, left: number, t: JobsT, text: JobsText): string {
   switch (outcome.stoppedBy) {
     case "cost_limit":
-      return ` by your ${formatCurrency(outcome.limitCents)} limit`;
+      return t("runProgress.leftUnscoredCostLimit", { left, limit: formatCurrency(outcome.limitCents, text.locale) });
     case "balance":
-      return " by your balance";
+      return t("runProgress.leftUnscoredBalance", { left });
     case "job_cap":
-      return ` (at most ${AUTO_SCORE_MAX_JOBS} per search)`;
+      return t("runProgress.leftUnscoredJobCap", { left, max: AUTO_SCORE_MAX_JOBS });
     case "queue_cap":
-      return " (the scoring queue is full)";
+      return t("runProgress.leftUnscoredQueueCap", { left });
     default:
-      return "";
+      return t("runProgress.leftUnscored", { left });
   }
 }
 
@@ -80,8 +79,6 @@ interface AutoScoreSummary {
   actions: SearchSummaryAction[];
 }
 
-const jobsWord = (count: number) => (count === 1 ? "job" : "jobs");
-
 /**
  * The auto-score sentence of a finished search run and its controls. Jobs
  * that were all waiting in other runs already add nothing; "Score them" is
@@ -91,7 +88,9 @@ const jobsWord = (count: number) => (count === 1 ? "job" : "jobs");
  */
 function describeAutoScoreOutcome(
   outcome: AutoScoreOutcome | null | undefined,
-  postingsFound: number
+  postingsFound: number,
+  t: JobsT,
+  text: JobsText
 ): AutoScoreSummary {
   const none: AutoScoreSummary = { text: null, problem: false, actions: [] };
   if (!outcome) return none;
@@ -106,14 +105,12 @@ function describeAutoScoreOutcome(
       if (outcome.queued === 0) return { ...none, actions: scoreThem };
       const left = outcome.leftUnscored;
       const free = !(outcome.estimatedCostCents > 0);
-      const cost = free ? "free" : formatEstimatedCost(outcome.estimatedCostCents);
+      const cost = free ? t("runProgress.free") : formatEstimatedCost(outcome.estimatedCostCents, text);
       return {
         text: sentences(
-          `Auto-score is scoring ${outcome.queued} new ${jobsWord(outcome.queued)} (${cost}).`,
-          left > 0 ? `${left} more ${left === 1 ? "was" : "were"} left unscored${describeStoppedBy(outcome)}.` : null,
-          free && left > 0 && !outcome.stoppedBy
-            ? `Your free scores covered ${outcome.queued}. The rest cost to score.`
-            : null
+          t("runProgress.autoScoring", { count: outcome.queued, cost }),
+          left > 0 ? describeLeftUnscored(outcome, left, t, text) : null,
+          free && left > 0 && !outcome.stoppedBy ? t("runProgress.freeCovered", { count: outcome.queued }) : null
         ),
         problem: false,
         actions: scoreThem,
@@ -122,28 +119,28 @@ function describeAutoScoreOutcome(
     case "skipped":
       switch (outcome.skipReason) {
         case "no_candidates":
-          return { text: postingsFound > 0 ? "No new jobs to score." : null, problem: false, actions: scoreThem };
+          return { text: postingsFound > 0 ? t("runProgress.noNewJobs") : null, problem: false, actions: scoreThem };
         case "insufficient_balance":
           return {
-            text: "Not enough balance to score new jobs.",
+            text: t("runProgress.insufficientBalance"),
             problem: true,
             actions: [{ kind: "addBalance" }, ...scoreThem],
           };
         case "limit_too_low":
           return {
-            text: "Your auto-score limit is too low to score a job.",
+            text: t("runProgress.limitTooLow"),
             problem: true,
             actions: [{ kind: "changeAutoScore" }, ...scoreThem],
           };
         case "queue_full":
           return {
-            text: "Too many scoring requests are waiting. New jobs were not scored.",
+            text: t("runProgress.queueFull"),
             problem: true,
             actions: scoreThem,
           };
         case "profile_incomplete":
           return {
-            text: "Add your profile to score jobs.",
+            text: t("runProgress.profileIncomplete"),
             problem: false,
             info: true,
             actions: [{ kind: "completeProfile" }],
@@ -153,7 +150,7 @@ function describeAutoScoreOutcome(
           return { ...none, actions: scoreThem };
       }
     case "not_started":
-      return { text: "New jobs could not be scored automatically.", problem: true, actions: scoreThem };
+      return { text: t("runProgress.notStarted"), problem: true, actions: scoreThem };
     default:
       return none;
   }
@@ -165,10 +162,8 @@ function describeAutoScoreOutcome(
  * answered (`error` null) read the same: which sources failed, and why
  * (rate limits, quotas), is for our logs, not the user.
  */
-function describeSearchFailure(run: SearchRun): string {
-  return run.error === "INTERRUPTED"
-    ? "The search stopped before it finished. Please try again."
-    : "Something went wrong on our side while searching. Please try again in a few minutes.";
+function describeSearchFailure(run: SearchRun, t: JobsT): string {
+  return run.error === "INTERRUPTED" ? t("runProgress.searchInterrupted") : t("runProgress.searchFailed");
 }
 
 export interface DescribeSearchRunOptions {
@@ -186,22 +181,24 @@ export interface DescribeSearchRunOptions {
  */
 export function describeSearchRun(
   run: SearchRun,
-  { filtersActive = false }: DescribeSearchRunOptions = {}
+  { filtersActive = false }: DescribeSearchRunOptions = {},
+  t: JobsT = englishJobsT,
+  text: JobsText = englishText
 ): SearchSummary {
   if (run.status === "failed") {
-    return { severity: "error", message: describeSearchFailure(run), actions: [] };
+    return { severity: "error", message: describeSearchFailure(run, t), actions: [] };
   }
 
   const found =
     run.postingsFound > 0
       ? sentences(
-          `Found ${jobsLabel(run.postingsFound)}, ${run.newPostings} new.`,
-          filtersActive ? "Your filters may hide some of them." : null
+          t("runProgress.found", { count: run.postingsFound, newCount: run.newPostings }),
+          filtersActive ? t("runProgress.filtersMayHide") : null
         )
-      : "No jobs found for these searches. Try different or broader searches.";
-  const autoScore = describeAutoScoreOutcome(run.autoScore, run.postingsFound);
+      : t("runProgress.noJobsFound");
+  const autoScore = describeAutoScoreOutcome(run.autoScore, run.postingsFound, t, text);
   const { actions } = autoScore;
-  const shortOnes = describeShortDescriptions(run.autoScore?.unscorable ?? 0);
+  const shortOnes = describeShortDescriptions(run.autoScore?.unscorable ?? 0, t);
   let severity: AlertColor = run.postingsFound > 0 && !autoScore.info ? "success" : "info";
   if (autoScore.problem) severity = "warning";
   return { severity, message: sentences(found, autoScore.text, shortOnes), actions };
@@ -212,11 +209,9 @@ export function describeSearchRun(
  * be scored (the server's `unscorable`, `SHORT_DESCRIPTION` skips) until
  * their full description is added. Null for none.
  */
-function describeShortDescriptions(count: number): string | null {
+function describeShortDescriptions(count: number, t: JobsT): string | null {
   if (count <= 0) return null;
-  return count === 1
-    ? "1 job with only a short description was not scored."
-    : `${count} jobs with only a short description were not scored.`;
+  return t("runProgress.shortDescriptions", { count });
 }
 
 /**
@@ -226,97 +221,87 @@ function describeShortDescriptions(count: number): string | null {
  * cost recorded; "still being processed" when it used tokens but no cost is
  * recorded yet; "No charge." when it used no tokens.
  */
-function describeCharge(run: MatchRun): string | null {
+function describeCharge(run: MatchRun, t: JobsT, text: JobsText): string | null {
   const { charge } = run;
   if (!charge) return null;
   if (charge.free) {
     // An older backend does not say how many: the jobs scored are the scores used.
     const used = charge.freeScoresUsed ?? run.scored;
-    return used > 0 ? freeScoresUsed(used) : FREE_SCORES_NOT_USED;
+    return used > 0 ? t("runProgress.freeScoresUsed", { count: used }) : t("runProgress.freeScoresNotUsed");
   }
-  if (charge.costCents > 0) return `Charged ${formatCurrency(charge.costCents)}.`;
+  if (charge.costCents > 0) return t("runProgress.charged", { amount: formatCurrency(charge.costCents, text.locale) });
   // Tokens were used but no cost is recorded yet: the charge is retried server side.
   if (charge.promptTokens + charge.completionTokens > 0) {
-    return "The charge is still being processed and will show in your billing history.";
+    return t("runProgress.chargeProcessing");
   }
-  return "No charge.";
+  return t("runProgress.noCharge");
 }
 
-const were = (count: number) => (count === 1 ? "was" : "were");
-
 /** Skipped jobs by reason, in this order; any other reason reads "could not be analyzed". */
-const SKIPPED_TEXTS: Array<[SkippedReason, (count: number) => string]> = [
-  ["NOT_FOUND", (count) => `${count} ${count === 1 ? "is" : "are"} no longer in your list.`],
-  ["HIDDEN", (count) => `${count} ${were(count)} hidden.`],
-  ["INSUFFICIENT_BALANCE", (count) => `${count} ${were(count)} not scored: not enough balance.`],
-  [
-    "COST_LIMIT",
-    (count) => `${count} ${were(count)} not scored: ${count === 1 ? "it" : "they"} would cost more than agreed.`,
-  ],
-  // No longer scorable when the run started (its pasted full description was removed).
-  ["SHORT_DESCRIPTION", (count) => describeShortDescriptions(count) ?? ""],
-];
+const SKIPPED_REASONS = ["NOT_FOUND", "HIDDEN", "INSUFFICIENT_BALANCE", "COST_LIMIT", "SHORT_DESCRIPTION"] as const;
+
+const skippedText = (reason: (typeof SKIPPED_REASONS)[number], count: number, t: JobsT): string => {
+  switch (reason) {
+    case "NOT_FOUND":
+      return t("runProgress.skippedNotFound", { count });
+    case "HIDDEN":
+      return t("runProgress.skippedHidden", { count });
+    case "INSUFFICIENT_BALANCE":
+      return t("runProgress.skippedBalance", { count });
+    case "COST_LIMIT":
+      return t("runProgress.skippedCostLimit", { count });
+    // No longer scorable when the run started (its pasted full description was removed).
+    case "SHORT_DESCRIPTION":
+      return describeShortDescriptions(count, t) ?? "";
+  }
+};
 
 /** "1 is no longer in your list.", "2 were hidden.", ..., then "3 could not be analyzed." for the rest. */
-function describeSkipped(skipped: SkippedPosting[]): string | null {
-  const known = new Set<string>(SKIPPED_TEXTS.map(([reason]) => reason));
+function describeSkipped(skipped: SkippedPosting[], t: JobsT): string | null {
+  const known = new Set<string>(SKIPPED_REASONS);
   const failed = skipped.filter((posting) => !known.has(posting.reason)).length;
   return (
     sentences(
-      ...SKIPPED_TEXTS.map(([reason, text]) => {
+      ...SKIPPED_REASONS.map((reason) => {
         const count = skipped.filter((posting) => posting.reason === reason).length;
-        return count > 0 ? text(count) : null;
+        return count > 0 ? skippedText(reason, count, t) : null;
       }),
-      failed > 0 ? `${failed} could not be analyzed.` : null
+      failed > 0 ? t("runProgress.skippedFailed", { count: failed }) : null
     ) || null
   );
 }
 
-/** Why a match run failed or was cancelled. */
-const MATCH_RUN_ERRORS: Record<MatchRunErrorCode, string> = {
-  INTERRUPTED: "Scoring stopped before it finished.",
-  INTERNAL: "Scoring failed. Please try again.",
-  INSUFFICIENT_BALANCE: "Stopped: not enough balance.",
-  COST_LIMIT: "Stopped at the cost you agreed to.",
-  CANCELLED: "Cancelled.",
-  AUTO_SCORE_OFF: "Cancelled because auto-score was turned off.",
-  EXPIRED: "Waited too long and was cancelled.",
-};
+/** Why a match run failed or was cancelled (`runProgress.runErrors.<code>`). */
+const matchRunError = (code: MatchRunErrorCode, t: JobsT): string => t(`runProgress.runErrors.${code}`);
 
-/** Why a single job's run did not score it, after its title: "not enough balance". */
-const JOB_RUN_ERRORS: Record<MatchRunErrorCode, string | null> = {
-  INTERRUPTED: "scoring stopped before it finished",
-  INTERNAL: null,
-  INSUFFICIENT_BALANCE: "not enough balance",
-  COST_LIMIT: "it would cost more than agreed",
-  CANCELLED: "it was cancelled",
-  AUTO_SCORE_OFF: "auto-score was turned off",
-  EXPIRED: "it waited too long",
-};
+/** Why a single job's run did not score it, after its title: "not enough balance" (none for `INTERNAL`). */
+const jobRunError = (code: MatchRunErrorCode, t: JobsT): string | null =>
+  code === "INTERNAL" ? null : t(`runProgress.jobRunErrors.${code}`);
 
 /** Why a single job was skipped, after its title. */
-const JOB_SKIP_REASONS: Partial<Record<SkippedReason, string>> = {
-  NOT_FOUND: "it is no longer in your list",
-  HIDDEN: "it was hidden",
-  INSUFFICIENT_BALANCE: "not enough balance",
-  COST_LIMIT: "it would cost more than agreed",
-  SHORT_DESCRIPTION: "it only has a short description",
-};
+const JOB_SKIP_REASONS = ["NOT_FOUND", "HIDDEN", "INSUFFICIENT_BALANCE", "COST_LIMIT", "SHORT_DESCRIPTION"] as const;
+
+const isJobSkipReason = (reason: SkippedReason): reason is (typeof JOB_SKIP_REASONS)[number] =>
+  (JOB_SKIP_REASONS as readonly string[]).includes(reason);
 
 /**
  * `Could not score "Backend Developer": not enough balance.` for a run of
  * one job that did not score it; null when it did or the run is not one job.
  */
-function describeJobRun(run: MatchRun, title: string): string | null {
+function describeJobRun(run: MatchRun, title: string, t: JobsT): string | null {
   if (run.postingIds.length !== 1 || run.scored > 0) return null;
   let reason: string | null;
   if (run.status === "failed" || run.status === "cancelled") {
-    reason = run.error ? JOB_RUN_ERRORS[run.error] : null;
+    reason = run.error ? jobRunError(run.error, t) : null;
   } else {
     const skip = run.skipped[0]?.reason;
-    reason = skip ? (JOB_SKIP_REASONS[skip] ?? "it could not be analyzed") : null;
+    reason = skip
+      ? isJobSkipReason(skip)
+        ? t(`runProgress.jobSkipReasons.${skip}`)
+        : t("runProgress.jobSkipReasons.OTHER")
+      : null;
   }
-  return reason ? `Could not score "${title}": ${reason}.` : `Could not score "${title}". Please try again.`;
+  return reason ? t("runProgress.couldNotScoreBecause", { title, reason }) : t("runProgress.couldNotScore", { title });
 }
 
 /**
@@ -324,10 +309,15 @@ function describeJobRun(run: MatchRun, title: string): string | null {
  * is info (a warning when it expired). A run of one job whose title is
  * known names it when it did not score it.
  */
-export function describeMatchRun(run: MatchRun, jobTitle?: string | null): Summary {
-  const skipped = describeSkipped(run.skipped);
-  const cost = describeCharge(run);
-  const job = jobTitle ? describeJobRun(run, jobTitle) : null;
+export function describeMatchRun(
+  run: MatchRun,
+  jobTitle?: string | null,
+  t: JobsT = englishJobsT,
+  text: JobsText = englishText
+): Summary {
+  const skipped = describeSkipped(run.skipped, t);
+  const cost = describeCharge(run, t, text);
+  const job = jobTitle ? describeJobRun(run, jobTitle, t) : null;
   if (job) {
     let severity: AlertColor = run.status === "completed" ? "warning" : "error";
     if (run.status === "cancelled") severity = run.error === "EXPIRED" ? "warning" : "info";
@@ -336,16 +326,16 @@ export function describeMatchRun(run: MatchRun, jobTitle?: string | null): Summa
 
   if (run.status === "failed" || run.status === "cancelled") {
     const cancelled = run.status === "cancelled";
-    const head = run.error ? MATCH_RUN_ERRORS[run.error] : cancelled ? MATCH_RUN_ERRORS.CANCELLED : MATCH_RUN_ERRORS.INTERNAL;
-    const scored = run.scored > 0 ? `${jobsLabel(run.scored)} scored.` : null;
+    const head = matchRunError(run.error ?? (cancelled ? "CANCELLED" : "INTERNAL"), t);
+    const scored = run.scored > 0 ? t("runProgress.jobsScored", { count: run.scored }) : null;
     let severity: AlertColor = "error";
     if (cancelled) severity = run.error === "EXPIRED" ? "warning" : "info";
     return { severity, message: sentences(head, scored, cost) };
   }
   if (run.scored === 0) {
-    return { severity: "warning", message: sentences("None of these jobs could be scored right now.", skipped, cost) };
+    return { severity: "warning", message: sentences(t("runProgress.noneScored"), skipped, cost) };
   }
-  return { severity: "success", message: sentences(`Scored ${jobsLabel(run.scored)}.`, skipped, cost) };
+  return { severity: "success", message: sentences(t("runProgress.scored", { count: run.scored }), skipped, cost) };
 }
 
 /**
@@ -353,13 +343,20 @@ export function describeMatchRun(run: MatchRun, jobTitle?: string | null): Summa
  * for a run on free scores, "40 waiting (no cost)" for a run that costs
  * nothing.
  */
-function describeWaiting(run: MatchRun, behindRunning: boolean): string {
-  let cost = "";
-  if (run.free) cost = " (free)";
+function describeWaiting(run: MatchRun, behindRunning: boolean, t: JobsT, text: JobsText): string {
+  let cost: string | null = null;
+  if (run.free) cost = t("runProgress.free");
   else if (run.estimatedCostCents !== null) {
-    cost = run.estimatedCostCents > 0 ? ` (${formatEstimatedCost(run.estimatedCostCents)})` : " (no cost)";
+    cost = run.estimatedCostCents > 0 ? formatEstimatedCost(run.estimatedCostCents, text) : t("runProgress.noCost");
   }
-  return `${run.total} ${behindRunning ? "more " : ""}waiting${cost}`;
+  const key = behindRunning
+    ? cost === null
+      ? "runProgress.waitingMore"
+      : "runProgress.waitingMoreCost"
+    : cost === null
+      ? "runProgress.waiting"
+      : "runProgress.waitingCost";
+  return t(key, { total: run.total, cost: cost ?? "" });
 }
 
 /** The run's jobs it scored or skipped; a skipped job that is not one of its jobs (NOT_FOUND) is not counted. */
@@ -448,18 +445,20 @@ export default function RunProgressBanner({
   jobTitleOf,
   areaRef,
 }: RunProgressBannerProps) {
+  const t = useTranslations("jobsForYou");
+  const text = useJobsText();
   const searching = searchRun !== null && isSearchRunActive(searchRun);
   const bulk = matchRuns.filter((run) => run.lane === "bulk" && isMatchRunActive(run));
   const running = bulk.find((run) => run.status === "running") ?? null;
   const waiting = bulk.filter((run) => run.status === "queued");
   const scoring = running !== null || waiting.length > 0;
-  const search = searchSummary ? describeSearchRun(searchSummary, { filtersActive }) : null;
+  const search = searchSummary ? describeSearchRun(searchSummary, { filtersActive }, t, text) : null;
   const processed = running ? processedOf(running) : 0;
   const total = running?.total ?? 0;
   // Said when a search or a scoring run starts or ends, never on every count.
   const live = sentences(
-    searching ? `Searching ${searchesLabel(searchRun.queries.length)}.` : null,
-    running ? `Scoring ${jobsLabel(total)}${running.free ? " with your free scores" : ""}.` : null
+    searching ? t("runProgress.searchingLive", { count: searchRun.queries.length }) : null,
+    running ? t(running.free ? "runProgress.scoringLiveFree" : "runProgress.scoringLive", { count: total }) : null
   );
 
   // The summary stays while its buttons open things: the page toasts sit under dialogs, and a
@@ -470,14 +469,14 @@ export default function RunProgressBanner({
         return (
           onScoreRemaining && (
             <Button key="score" size="small" color="inherit" variant="outlined" onClick={() => onScoreRemaining(action.selection)}>
-              Score them
+              {t("runProgress.scoreThem")}
             </Button>
           )
         );
       case "addBalance":
         return (
           <Button key="balance" component={NextLink} href={BILLING_PATH} size="small" color="inherit" variant="outlined">
-            Add balance
+            {t("runProgress.addBalance")}
           </Button>
         );
       case "changeAutoScore":
@@ -490,14 +489,14 @@ export default function RunProgressBanner({
               variant="outlined"
               onClick={(event) => onChangeAutoScore(event.currentTarget)}
             >
-              Change
+              {t("runProgress.change")}
             </Button>
           )
         );
       case "completeProfile":
         return (
           <Button key="profile" component={NextLink} href={PROFILE_PATH} size="small" color="inherit" variant="outlined">
-            Go to my profile
+            {t("runProgress.goToProfile")}
           </Button>
         );
     }
@@ -524,7 +523,7 @@ export default function RunProgressBanner({
         </Toast>
       )}
       {finishedMatchRuns.map((run) => {
-        const match = describeMatchRun(run, run.postingIds.length === 1 ? jobTitleOf?.(run.postingIds[0]) : null);
+        const match = describeMatchRun(run, run.postingIds.length === 1 ? jobTitleOf?.(run.postingIds[0]) : null, t, text);
         return (
           <Toast key={run.id} severity={match.severity} onClose={() => onDismissMatchSummary?.(run)}>
             {match.message}
@@ -539,9 +538,9 @@ export default function RunProgressBanner({
           {searching && (
             <Box>
               <Typography variant="body2" sx={{ mb: 0.75 }}>
-                {`Searching ${searchesLabel(searchRun.queries.length)}...`}
+                {t("runProgress.searching", { count: searchRun.queries.length })}
               </Typography>
-              <LinearProgress aria-label="Search progress" />
+              <LinearProgress aria-label={t("runProgress.searchProgress")} />
             </Box>
           )}
           {scoring && (
@@ -549,23 +548,26 @@ export default function RunProgressBanner({
               {running && (
                 <>
                   <Typography variant="body2" sx={{ mb: 0.75 }}>
-                    {`Scoring ${Math.min(processed, total)} of ${total}${running.free ? " (free)" : ""}`}
+                    {t(running.free ? "runProgress.scoringProgressFree" : "runProgress.scoringProgress", {
+                      done: Math.min(processed, total),
+                      total,
+                    })}
                   </Typography>
                   <LinearProgress
                     variant="determinate"
                     value={total > 0 ? Math.min(100, (processed / total) * 100) : 0}
-                    aria-label="Scoring progress"
+                    aria-label={t("runProgress.scoringProgressLabel")}
                   />
                 </>
               )}
               {waiting.length > 0 && (
                 <Box
                   component="ul"
-                  aria-label="Waiting to be scored"
+                  aria-label={t("runProgress.waitingLabel")}
                   sx={{ listStyle: "none", p: 0, m: 0, mt: running ? 0.75 : 0, display: "flex", flexDirection: "column" }}
                 >
                   {waiting.map((run) => {
-                    const text = describeWaiting(run, running !== null);
+                    const waitingText = describeWaiting(run, running !== null, t, text);
                     return (
                       <Box
                         component="li"
@@ -573,7 +575,7 @@ export default function RunProgressBanner({
                         sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 1, minHeight: 30 }}
                       >
                         <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                          {text}
+                          {waitingText}
                         </Typography>
                         {onCancelMatchRun && (
                           <Button
@@ -581,10 +583,10 @@ export default function RunProgressBanner({
                             color="inherit"
                             onClick={() => onCancelMatchRun(run)}
                             disabled={cancellingRunIds.has(run.id)}
-                            aria-label={`Cancel: ${text}`}
+                            aria-label={t("runProgress.cancelLabel", { waiting: waitingText })}
                             sx={{ color: "text.secondary", minWidth: 0 }}
                           >
-                            Cancel
+                            {t("runProgress.cancel")}
                           </Button>
                         )}
                       </Box>

@@ -1,1 +1,404 @@
-{}
+{
+  "metadata": {
+    "root": {
+      "title": "Curri - AI-Powered CV Builder | Create Professional Resumes",
+      "description": "Create personalized, professional CVs with AI assistance. Curri helps job seekers build optimized resumes tailored to specific roles using intelligent agents.",
+      "keywords": [
+        "CV builder",
+        "resume builder",
+        "AI resume",
+        "AI CV",
+        "job application",
+        "career tools",
+        "professional CV",
+        "resume templates",
+        "ATS-friendly resume",
+        "CV generator"
+      ],
+      "imageAlt": "Curri - AI-Powered CV Builder"
+    },
+    "home": {
+      "title": "AI Resume Builder That Tailors Your CV to Each Job",
+      "shareTitle": "AI Resume Builder That Tailors Your CV to Each Job | Curri",
+      "description": "Upload your CV, pick a job from the board or paste a posting, and Curri writes a CV tailored to it. Review each change, then download the PDF.",
+      "imageAlt": "Curri, the AI CV builder"
+    },
+    "pricing": {
+      "title": "Pricing - Affordable AI Resume Builder",
+      "shareTitle": "Curri Pricing - Every Feature on Every Account",
+      "description": "AI resume builder pricing: {credit, number, ::currency/USD precision-integer} free credit at sign-up, then one-time credits that never expire or a subscription. Every feature on every account; CVs from about {cvPrice, number, ::currency/USD}.",
+      "keywords": [
+        "resume builder pricing",
+        "AI resume builder cost",
+        "affordable resume builder",
+        "resume builder subscription",
+        "cheap resume builder",
+        "GLM resume builder",
+        "Claude resume builder"
+      ],
+      "imageAlt": "Curri - AI-Powered CV Builder"
+    }
+  },
+  "home": {
+    "cta": {
+      "title": "Your next application, tailored.",
+      "button": "Start free with {credit, number, ::currency/USD precision-integer} credit",
+      "micro": "No subscription needed"
+    }
+  },
+  "landing": {
+    "hero": {
+      "eyebrow": "AI resume builder + free job board",
+      "title": "A resume tailored to every job you apply to.",
+      "lede": "Paste a job posting. Curri picks the experience that fits, writes the CV, and shows you each step and what it cost.",
+      "startFree": "Start free with {credit, number, ::currency/USD precision-integer} credit",
+      "browseCount": "{count, plural, one {Browse # open job} other {Browse # open jobs}}",
+      "browse": "Browse open jobs",
+      "caption": "CVs from about <b>{price, number, ::currency/USD}</b> · Every feature on every account"
+    },
+    "scene": {
+      "needLabel": "What you'll need",
+      "coverage": "Keywords <b>{covered}/{total}</b>",
+      "summaryHeading": "Summary",
+      "experienceHeading": "Experience",
+      "skillsHeading": "Skills",
+      "period": "Aug 2023 to now",
+      "description": "Animation: keywords from a job posting are matched and moved into {name}'s CV, which is rewritten for the job.",
+      "baseCv": {
+        "title": "Junior Frontend Developer",
+        "summary": "Enthusiastic junior frontend developer with 1.5 years of experience building responsive web applications.",
+        "bullets": [
+          "Developed 5+ client websites in React from Figma designs",
+          "Improved website load times by 30% through image optimization",
+          "Created reusable component library used across 3 client projects"
+        ],
+        "skills": "JavaScript · React · HTML5 · CSS3 · Git"
+      },
+      "jobs": [
+        {
+          "meta": "Remote (US) · Full time",
+          "title": "Junior Frontend Engineer",
+          "requirements": [
+            "1+ years with {react:React} and {ts:TypeScript}",
+            "Accessible UI that meets {wcag:WCAG 2.1 AA}",
+            "Build from {figma:Figma} with our designers",
+            "Help grow our {ds:design system}",
+            "Care about {perf:performance}"
+          ],
+          "cv": {
+            "title": "Junior Frontend Engineer",
+            "summary": "Frontend developer with 1.5 years building accessible {react:React} and {ts:TypeScript} interfaces from {figma:Figma} designs.",
+            "bullets": [
+              "Brought client sites to {wcag:WCAG 2.1 AA} with accessible React components",
+              "Built a reusable component library, a small {ds:design system} shared by 3 client projects",
+              "{perf:Performance}: cut load times 30% with image optimization and lazy loading"
+            ],
+            "skills": "React · TypeScript · Web Accessibility · Figma · Tailwind CSS"
+          }
+        },
+        {
+          "meta": "New York, NY · Hybrid",
+          "title": "UI Engineer",
+          "requirements": [
+            "{react:React} and {tw:Tailwind CSS} in production",
+            "Turn {figma:Figma} specs into precise UI",
+            "{resp:Responsive} layouts on every screen",
+            "Comfortable with {cr:code reviews} and Git",
+            "Experience with a {cl:component library}"
+          ],
+          "cv": {
+            "title": "UI Engineer",
+            "summary": "UI developer with a graphic design degree, building production UI in {react:React} and {tw:Tailwind CSS} from {figma:Figma} specs.",
+            "bullets": [
+              "Shipped 5+ {resp:responsive} client sites from Figma at 95% design accuracy",
+              "Grew a reusable {cl:component library} used across 3 client projects",
+              "Raised code quality through {cr:code reviews} with senior developers"
+            ],
+            "skills": "React · Tailwind CSS · Figma · Sass/SCSS · Git"
+          }
+        },
+        {
+          "meta": "Remote · Full time",
+          "title": "Frontend Developer, Accessibility",
+          "requirements": [
+            "Deep knowledge of {wcag:WCAG 2.1 AA}",
+            "Semantic {html:HTML5} and CSS",
+            "Styles written in {sass:Sass}",
+            "Track quality with {lh:Lighthouse}",
+            "Ship features in a {team:small team}"
+          ],
+          "cv": {
+            "title": "Frontend Developer, Accessibility",
+            "summary": "Frontend developer focused on accessible, fast interfaces built with semantic {html:HTML5}, {sass:Sass} and React.",
+            "bullets": [
+              "Brought client sites to {wcag:WCAG 2.1 AA} compliance",
+              "Built ArtConnect in a {team:team of 4}, scoring 95+ on {lh:Lighthouse}",
+              "Cut load times 30% with lazy loading and image optimization"
+            ],
+            "skills": "HTML5 · CSS3 · Sass/SCSS · Web Accessibility · React"
+          }
+        }
+      ]
+    },
+    "sample": {
+      "eyebrow": "Sample session",
+      "title": "Watch Curri tailor a CV.",
+      "text": "Curri reads the job and the profile, then writes the CV in a real template. Pick a sample person. When it finishes, try another template in Design or click any line to edit it.",
+      "personLabel": "Sample person",
+      "pause": "Pause",
+      "play": "Play",
+      "replay": "Replay",
+      "cvPath": "CVs / <b>{name}</b>",
+      "chat": "Chat",
+      "composer": "Ask Curri to change anything…",
+      "note": "A recorded session with sample data, sped up: no AI runs here. The cost is our estimate for one CV with {model}.",
+      "editHint": "Click any line of the CV to edit it.",
+      "loadFailed": "The sample files could not be loaded.",
+      "inspectorLabel": "CV inspector",
+      "tabs": {
+        "job": "Job",
+        "design": "Design"
+      },
+      "requirements": "Requirements",
+      "requirementsMet": "Requirements you meet",
+      "template": "Template",
+      "loadingTemplates": "Loading templates…",
+      "canvas": {
+        "label": "Canvas",
+        "zoomOut": "Zoom out",
+        "zoomIn": "Zoom in",
+        "zoomFit": "Zoom {percent}%, fit to width",
+        "pages": "{count, plural, one {# page} other {# pages}}",
+        "writing": "Curri is writing"
+      },
+      "summary": "A recorded session with sample data. {name}, {role}, asks Curri to tailor their CV for the {title} role at {company}. Curri reads the job and the profile and scores the match at {match}%, with {partial, plural, =0 {{met} met} other {{met} met and # partly met}} of {total} requirements. Its plan: {plan}. Then it writes the CV{hasTemplate, select, yes { in the {template} template} other {}} one part at a time, marking the posting's keywords. Estimated cost: {price, number, ::currency/USD} with {model}. Once it finishes, every line of the CV can be edited, and Design shows other templates."
+    },
+    "steps": {
+      "eyebrow": "How it works",
+      "title": "From your old CV to a sent application.",
+      "step": "Step {number}",
+      "items": {
+        "import": {
+          "title": "Import your CV",
+          "text": "Upload a PDF and Curri fills your profile with your roles, schools, skills and links."
+        },
+        "tailor": {
+          "title": "Tailor it to the posting",
+          "text": "Curri rewrites the wording and the order for each job, using the facts in your profile."
+        },
+        "track": {
+          "title": "Track what you sent",
+          "text": "Every application in one place, and a chart of where they went: no reply yet, interviews or offers."
+        }
+      }
+    },
+    "jobs": {
+      "eyebrow": "Job board",
+      "title": "{count, plural, one {# open job.} other {# open jobs.}}",
+      "titleNoCount": "Open jobs.",
+      "text": "Browse them free, without an account. Tailor a CV to any of them from the job page.",
+      "pause": "Pause",
+      "play": "Play",
+      "browseAll": "Browse all jobs",
+      "marqueeLabel": "Newest jobs",
+      "tailorCv": "Tailor CV",
+      "apply": "Apply"
+    },
+    "pricing": {
+      "eyebrow": "Pricing",
+      "title": "Pay for the CVs you make.",
+      "lede": "Every account gets every feature. You buy credits, and each CV uses some of them. The model you pick sets the price.",
+      "plans": {
+        "free": {
+          "name": "Free",
+          "text": "{credit, number, ::currency/USD precision-integer} credit when you sign up",
+          "price": "{price, number, ::currency/USD precision-integer}"
+        },
+        "monthly": {
+          "name": "Monthly",
+          "text": "{credits, number, ::currency/USD precision-integer} in credits each month, cancel any time",
+          "price": "{price, number, ::currency/USD precision-integer}/mo"
+        },
+        "oneTime": {
+          "name": "One-time",
+          "text": "Top up {amounts}; these credits never expire",
+          "price": "From {price, number, ::currency/USD precision-integer}"
+        }
+      }
+    },
+    "faq": {
+      "eyebrow": "FAQ",
+      "title": "Questions people ask first.",
+      "items": {
+        "subscription": {
+          "question": "Do I need a subscription?",
+          "answer": "No. Credits you buy once never expire. A subscription gives you its credits for each billing period, and the ones you have not used by the end of the period expire. The monthly plan gives {credits, number, ::currency/USD precision-integer} for {price, number, ::currency/USD precision-integer}."
+        },
+        "models": {
+          "question": "What's the difference between Claude and GLM?",
+          "answer": "The features are the same. At the Standard level GLM costs about {percent}% less per CV than Claude Sonnet. You can switch between Fast, Standard and Best any time in settings."
+        },
+        "edit": {
+          "question": "Can I edit the CV myself?",
+          "answer": "Yes. Edit any section directly, change the template, or ask the chat for changes."
+        },
+        "providers": {
+          "question": "Who handles sign-in and payments?",
+          "answer": "Sign-in runs on Auth0 and payments on Lemon Squeezy, so your card details never reach Curri."
+        }
+      }
+    },
+    "widgets": {
+      "import": {
+        "fields": {
+          "name": "Name",
+          "headline": "Headline",
+          "location": "Location",
+          "skills": "Skills"
+        },
+        "headline": "Junior Frontend Developer",
+        "moreSkills": "+9 more",
+        "fileSize": "{size, number} KB",
+        "found": "Found 12 skills · 2 roles · 2 schools"
+      },
+      "diff": {
+        "tabsLabel": "Compare versions",
+        "tabs": {
+          "before": "Profile",
+          "changes": "Changes",
+          "after": "Tailored"
+        },
+        "before": "Implemented accessibility features achieving WCAG 2.1 AA compliance",
+        "changes": "<del>Implemented accessibility features achieving</del> <ins>Brought 5+ client sites to</ins> WCAG 2.1 AA <del>compliance</del> <ins>with accessible React components</ins>",
+        "after": "Brought 5+ client sites to <ins>WCAG 2.1 AA</ins> with accessible <ins>React</ins> components",
+        "matched": "Matched <tag>WCAG 2.1 AA</tag> <tag>React</tag> for {company}"
+      },
+      "flow": {
+        "title": "Job search summary",
+        "node": "{label}: {count} of {total}",
+        "total": "{count, plural, one {# application} other {# applications}}"
+      }
+    }
+  },
+  "pricing": {
+    "eyebrow": "Pricing",
+    "title": "Pay for the CVs you make.",
+    "lede": "Every account gets every feature. You buy credits, and each CV uses some of them. The model you pick sets the price.",
+    "model": "Model",
+    "modelPrice": "{model}: about {cv, number, ::currency/USD} per CV, {profileImport, number, ::currency/USD} per profile import",
+    "paymentFailed": "Payment failed. Please try again.",
+    "checkoutFailed": "Checkout failed. Please try again.",
+    "checkoutFailedWith": "Checkout failed: {detail}",
+    "paymentSuccess": "Payment successful.",
+    "paymentSuccessRedirect": "Payment successful! Redirecting to dashboard...",
+    "estimateTitle": "What will my CVs cost?",
+    "included": {
+      "eyebrow": "Included",
+      "title": "Every account includes",
+      "text": "There are no plans with fewer features. What you pay changes only how many CVs you can make.",
+      "items": [
+        "Three AI levels: Fast, Standard and Best",
+        "Every CV template",
+        "Importing your profile from a PDF",
+        "Your own custom templates",
+        "Editing your CVs and templates",
+        "The free job board"
+      ]
+    },
+    "faq": {
+      "eyebrow": "FAQ",
+      "title": "Questions about pricing.",
+      "items": {
+        "subscription": {
+          "question": "Do I need a subscription?",
+          "answer": "No. You can buy credits once and use them whenever you like. A subscription gives you its credits for each billing period."
+        },
+        "oneTimeExpire": {
+          "question": "Do one-time credits expire?",
+          "answer": "No. Credits you buy once never expire, so you can use them next month or next year."
+        },
+        "subscriptionCredits": {
+          "question": "What about subscription credits?",
+          "answer": "Each renewal gives you the plan's credits for that period. Subscription credits you have not used by the end of the period expire."
+        },
+        "cancel": {
+          "question": "Can I cancel my subscription?",
+          "answer": "Yes, any time. You keep the plan and its credits until the end of the period you paid for; when it ends without renewing, its remaining credits end with it. Credits you bought once stay in your account."
+        },
+        "features": {
+          "question": "Are all features included?",
+          "answer": "Yes. Every account gets every feature and every template. There are no premium tiers."
+        },
+        "runOut": {
+          "question": "What if I run out of credits?",
+          "answer": "Buy more with a one-time top-up or start a subscription. Credits are added as soon as the payment goes through."
+        },
+        "models": {
+          "question": "What's the difference between Claude and GLM?",
+          "answer": "Both make professional CVs with the same features. GLM costs about {percent}% less per CV, and Claude Sonnet costs more. Pick the one that fits your budget."
+        },
+        "switch": {
+          "question": "Can I switch between AI models?",
+          "answer": "Yes. Pick Fast, Standard or Best in your dashboard settings, and change it any time. The features stay the same; only the price per CV changes. The prices on this page are for Standard, which runs Claude Sonnet or GLM."
+        }
+      }
+    },
+    "cta": {
+      "title": "Start with {credit, number, ::currency/USD precision-integer} of free credit.",
+      "button": "Start free",
+      "micro": "No subscription needed"
+    },
+    "plans": {
+      "free": {
+        "name": "Free",
+        "text": "{credit, number, ::currency/USD} credit when you sign up",
+        "cvs": "about {count, plural, one {# CV} other {# CVs}} after your profile import",
+        "given": "Given at sign-up",
+        "start": "Start free"
+      },
+      "interval": {
+        "monthly": {
+          "name": "Monthly",
+          "per": "/mo",
+          "text": "{credits, number, ::currency/USD} in credits each month, cancel any time",
+          "cvs": "about {count, plural, one {# CV} other {# CVs}} a month"
+        },
+        "quarterly": {
+          "name": "Quarterly",
+          "per": "/quarter",
+          "text": "{credits, number, ::currency/USD} in credits each quarter, cancel any time",
+          "cvs": "about {count, plural, one {# CV} other {# CVs}} a quarter"
+        },
+        "yearly": {
+          "name": "Yearly",
+          "per": "/year",
+          "text": "{credits, number, ::currency/USD} in credits each year, cancel any time",
+          "cvs": "about {count, plural, one {# CV} other {# CVs}} a year"
+        },
+        "other": {
+          "name": "Every {months} months",
+          "per": "/{months} mo",
+          "text": "{credits, number, ::currency/USD} in credits every {months} months, cancel any time",
+          "cvs": "about {count, plural, one {# CV} other {# CVs}} every {months} months"
+        }
+      },
+      "oneTime": {
+        "name": "One-time",
+        "price": "From {amount, number, ::currency/USD}",
+        "text": "Buy credits once; they never expire",
+        "cvs": "about {count, plural, one {# CV} other {# CVs}} per {amount, number, ::currency/USD}",
+        "amount": "Amount",
+        "buy": "Buy {amount, number, ::currency/USD}",
+        "buyCredits": "Buy credits"
+      },
+      "activePlan": "Active plan",
+      "resume": "Resume {tier}",
+      "from": "From {date}",
+      "subscribe": "Subscribe",
+      "upgrade": "Upgrade",
+      "switchPlan": "Switch plan",
+      "subscriptionError": "Could not load your subscription, so plans cannot be changed right now. Reload the page to try again.",
+      "purchaseFailed": "Purchase failed. Please try again."
+    }
+  }
+}

@@ -7,7 +7,8 @@ import { alpha } from "@mui/material/styles";
 import type { SxProps, Theme } from "@mui/material/styles";
 import AutorenewIcon from "@mui/icons-material/Autorenew";
 import FactCheckOutlinedIcon from "@mui/icons-material/FactCheckOutlined";
-import { SHORT_DESCRIPTION_NOTE, collapseBlankLines, hasShortDescription, shownSummary } from "@/lib/jobs/jobUtils";
+import { collapseBlankLines, hasShortDescription, shownSummary } from "@/lib/jobs/jobUtils";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import type { JobListing, JobMatchScore, JobRequirements, ScoreOutdatedReason } from "@/types/jobs.types";
 import JobFactChips from "./JobFactChips";
 import MatchRing from "@/components/ui/MatchRing";
@@ -40,8 +41,8 @@ export interface JobCardProps {
   hasCustomDescription?: boolean;
   /**
    * The note under a description that is only the source's short one
-   * (`SHORT_DESCRIPTION_NOTE` by default; the dashboard says the job is not
-   * scored).
+   * (the "Short description" message by default; the dashboard says the job is
+   * not scored).
    */
   shortDescriptionNote?: string;
   /** Shows a "Score may be outdated" chip in the match area (`scoreNotice`). Ignored without `match`. */
@@ -146,7 +147,7 @@ export default function JobCard({
   updating = false,
   outdatedReason = null,
   hasCustomDescription = false,
-  shortDescriptionNote = SHORT_DESCRIPTION_NOTE,
+  shortDescriptionNote,
   onRescore,
   stateChips,
   onClick,
@@ -158,8 +159,10 @@ export default function JobCard({
   sx,
 }: JobCardProps) {
   const titleId = useId();
+  const text = useJobsText();
+  const { t } = text;
   const meta = [job.company, (job.location || "").trim()].filter(Boolean);
-  if (seen) meta.push("Viewed");
+  if (seen) meta.push(t("card.viewed"));
   const handleClick = onClick ? () => onClick(job) : undefined;
   const covered = Boolean(overlay);
   const dimmed = seen && !covered;
@@ -167,7 +170,7 @@ export default function JobCard({
   const description = job.description ? collapseBlankLines(job.description) : "";
   const summary = shownSummary(match, outdatedReason);
   // A score that judged requirements shows them; an unscored job (or an older score) its skills.
-  const requirementEntries = requirementChipEntries(match);
+  const requirementEntries = requirementChipEntries(match, text);
   const scoredRow = requirementEntries.length > 0;
   const skillsRow = !scoredRow && skillChipEntries(requirements, match).length > 0;
 
@@ -281,16 +284,16 @@ export default function JobCard({
           )}
           {hasShortDescription(job) && !hasCustomDescription && (
             <Typography variant="caption" sx={{ color: "text.secondary" }}>
-              {shortDescriptionNote}
+              {shortDescriptionNote ?? t("shortDescriptionNote")}
             </Typography>
           )}
           {scoredRow && (
-            <Box role="group" aria-label="Requirements" sx={skillsRowSx}>
+            <Box role="group" aria-label={t("card.requirements")} sx={skillsRowSx}>
               <JobRequirementChips entries={requirementEntries} />
             </Box>
           )}
           {skillsRow && (
-            <Box role="group" aria-label="Skills" sx={skillsRowSx}>
+            <Box role="group" aria-label={t("card.skills")} sx={skillsRowSx}>
               <JobSkillChips requirements={requirements} match={match} />
             </Box>
           )}
@@ -302,7 +305,7 @@ export default function JobCard({
             <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
               {updating ? (
                 <Box>
-                  <Chip size="small" variant="outlined" icon={<AutorenewIcon />} label="Updating..." />
+                  <Chip size="small" variant="outlined" icon={<AutorenewIcon />} label={t("card.updating")} />
                 </Box>
               ) : (
                 scoreOutdated && (
@@ -310,7 +313,7 @@ export default function JobCard({
                     <OutdatedScoreChip reason={outdatedReason} />
                     {onRescore && (
                       <Button size="small" variant="text" onClick={() => onRescore(job)} sx={stretchedOverlayExemptSx}>
-                        Re-score
+                        {t("card.rescore")}
                       </Button>
                     )}
                   </Box>

@@ -8,6 +8,7 @@ import { createTutorialError } from './errorLogger';
 import type { InvokeAgentPayload } from '@/lib/api/agent';
 import type { ModelGroup } from '@/lib/modelLevels';
 import { getImportMessage } from './profileDetection';
+import { englishCommon, type CommonTranslator } from '@/lib/englishCommon';
 
 export const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB (matching ProfilePdfImportButton)
 
@@ -19,12 +20,12 @@ export interface FileValidationResult {
 /**
  * Validate file type and size
  */
-export function validateFile(file: File, userId?: string): FileValidationResult {
+export function validateFile(file: File, userId?: string, t: CommonTranslator = englishCommon): FileValidationResult {
   // Check file size
   if (file.size > MAX_FILE_SIZE) {
     const error = createTutorialError(
       'upload_failed',
-      `File size exceeds 2MB limit. Your file is ${(file.size / (1024 * 1024)).toFixed(2)}MB.`,
+      t('fileUpload.tooLarge', { size: file.size / (1024 * 1024) }),
       true,
       { fileName: file.name, fileSize: file.size },
       userId
@@ -36,7 +37,7 @@ export function validateFile(file: File, userId?: string): FileValidationResult 
   if (file.type !== 'application/pdf') {
     const error = createTutorialError(
       'upload_failed',
-      `Invalid file type. Only PDF files are allowed.`,
+      t('fileUpload.notPdf'),
       true,
       { fileName: file.name, fileType: file.type },
       userId
@@ -56,17 +57,18 @@ export async function handleFileUpload(
   modelGroup: ModelGroup,
   activeModel: { provider: string | undefined },
   hasExistingData: boolean,
-  userId?: string
+  userId?: string,
+  t: CommonTranslator = englishCommon
 ): Promise<{ success: boolean; error?: TutorialError }> {
   try {
     // Validate file first
-    const validation = validateFile(file, userId);
+    const validation = validateFile(file, userId, t);
     if (!validation.valid) {
       return { success: false, error: validation.error };
     }
 
     // Use provided hasExistingData value (passed from component using hook)
-    const message = getImportMessage(file.name, hasExistingData);
+    const message = getImportMessage(file.name, hasExistingData, t);
 
     // Create chat session with file upload (same as ProfilePdfImportButton)
     const payload = {
@@ -81,7 +83,7 @@ export async function handleFileUpload(
   } catch (err) {
     const error = createTutorialError(
       'upload_failed',
-      'Failed to start profile import. Please try again.',
+      t('fileUpload.startFailed'),
       true,
       { fileName: file.name, error: err instanceof Error ? err.message : String(err) },
       userId

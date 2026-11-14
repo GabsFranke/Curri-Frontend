@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useId, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { Box, Button, Chip, CircularProgress, Divider, IconButton, InputBase, Tooltip, Typography } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
@@ -9,7 +10,7 @@ import SearchIcon from "@mui/icons-material/Search";
 import SendIcon from "@mui/icons-material/Send";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { formatCurrency } from "@/lib/formatters";
-import { countryName } from "@/lib/jobs/countries";
+import { countryNameIn } from "@/lib/jobs/countries";
 import {
   formatUpdatedAgo,
   getApiErrorStatus,
@@ -20,7 +21,10 @@ import {
   parseInsufficientFunds,
   type InsufficientFundsInfo,
 } from "@/lib/jobs/jobUtils";
+import { useJobsText } from "@/lib/jobs/useJobsText";
+import type { JobsText } from "@/lib/jobs/jobsText";
 import type { SuggestQueriesResponse } from "@/types/jobs.types";
+import { englishJobsT, type JobsT } from "../jobsT";
 import { useJobsAccess } from "../context/JobsAccessContext";
 import {
   MAX_QUERIES,
@@ -30,9 +34,23 @@ import {
 } from "../hooks/useSearchDraft";
 import Toast from "@/components/common/Toast";
 import { InsufficientFundsToast } from "./InsufficientFundsAlert";
-import LocationButton, { LOCATION_HINT } from "./LocationButton";
+import LocationButton from "./LocationButton";
 import { LockedIconButton } from "./LockedControls";
 import QueryChip from "./QueryChip";
+
+// English, from the message file, for the tests (`jobSearchBar.*`).
+export const SUGGEST_OPEN_TOOLTIP = englishJobsT("jobSearchBar.suggestOpenTooltip");
+export const DESCRIBE_PLACEHOLDER = englishJobsT("jobSearchBar.describePlaceholder");
+export const CLOSE_DESCRIBE_TOOLTIP = englishJobsT("jobSearchBar.closeDescribeTooltip");
+export const SUGGEST_LABEL = englishJobsT("jobSearchBar.suggestLabel");
+export const SUGGEST_MORE_LABEL = englishJobsT("jobSearchBar.suggestMoreLabel");
+export const SUGGEST_REQUEST_LABEL = englishJobsT("jobSearchBar.suggestRequestLabel");
+export const SUGGEST_PROFILE_EMPTY = englishJobsT("jobSearchBar.suggestProfileEmpty");
+export const SEARCH_RUNNING_HELP = englishJobsT("jobSearchBar.help.running");
+export const DUPLICATE_HELP = englishJobsT("jobSearchBar.help.duplicate");
+export const SEARCH_SHORTCUT_HELP = englishJobsT("jobSearchBar.help.shortcut");
+export const SEARCH_TOOLTIP = englishJobsT("jobSearchBar.searchTooltip");
+export const ADD_TOOLTIP = englishJobsT("jobSearchBar.addTooltip");
 
 /** How often "Last searched ..." is recomputed while no `now` is passed. */
 export const UPDATED_AGO_TICK_MS = 60_000;
@@ -43,61 +61,15 @@ export const COLLAPSED_QUERY_COUNT = 5;
 /** From this many queries the chip row ends with "9 of 10". */
 export const QUERY_COUNT_CAPTION_FROM = 8;
 
-/** The tooltip of the sparkle in the box: it slides in the describe field. */
-export const SUGGEST_OPEN_TOOLTIP = "Suggest searches with AI";
-/** The describe field's placeholder. */
-export const DESCRIBE_PLACEHOLDER = "Describe what you are looking for, e.g. remote fintech roles";
 /** Longest description the server takes. */
 export const MAX_DESCRIBE_LENGTH = 300;
-/** The tooltip of the describe field's close button. */
-export const CLOSE_DESCRIBE_TOOLTIP = "Back to search (Esc)";
-/**
- * The tooltip and accessible description of "Suggest searches" (no search
- * yet, nothing described): what it does and that it is paid.
- */
-export const SUGGEST_LABEL = "Suggest searches from your profile (uses AI credits)";
-/** The same for "Suggest more" (once there are searches). */
-export const SUGGEST_MORE_LABEL = "Suggest more searches from your profile (uses AI credits)";
-/** The same once something is described. */
-export const SUGGEST_REQUEST_LABEL = "Suggest searches for what you described and your profile (uses AI credits)";
-/** A suggestion with nothing described and nothing in the profile to suggest from (422 PROFILE_EMPTY). */
-export const SUGGEST_PROFILE_EMPTY = "Describe what you are looking for, or add your experience to your profile.";
-
 /** How long the box takes to slide between the search field and the describe field. */
 export const BAR_SLIDE_MS = 250;
-export const SEARCH_RUNNING_HELP = "Added. Press Search when this search finishes to include it.";
-export const DUPLICATE_HELP = "Already in your list.";
-/** After an Enter on an empty field: Enter only adds, so the note points to the search. */
-export const SEARCH_SHORTCUT_HELP = "Press Search (or Shift+Enter) to run your searches.";
-
-/** The Search half's tooltip while it can search (it shows only an icon): what it does and its keyboard shortcut. */
-export const SEARCH_TOOLTIP = "Search for jobs with all your searches (Shift+Enter)";
-/** The Add half's tooltip while it can add (it shows only an icon). */
-export const ADD_TOOLTIP = "Add what you typed to your searches (Enter)";
-
-/** The notes after an Add (or a search that could not run yet), in a toast. */
-const HELP_TEXT = {
-  running: SEARCH_RUNNING_HELP,
-  duplicate: DUPLICATE_HELP,
-  shortcut: SEARCH_SHORTCUT_HELP,
-} as const;
-
-type HelpKind = keyof typeof HELP_TEXT;
+/** The notes after an Add (or a search that could not run yet), in a toast: `jobSearchBar.help.<kind>`. */
+type HelpKind = "running" | "duplicate" | "shortcut";
 
 /** The field takes a comma list of every search; each part is checked ("too-long") when it is added. */
 const MAX_INPUT_LENGTH = MAX_QUERIES * (MAX_QUERY_LENGTH + 2);
-
-/** Under the bar after a search over the limit, and on the disabled suggest button. */
-const QUERY_LIMIT_MESSAGE = `You can use up to ${MAX_QUERIES} searches.`;
-
-/** Why a typed search was not added; a duplicate is simply kept (and searched). */
-const ADD_ERRORS: Record<Exclude<AddQueryResult, "added" | "duplicate">, string> = {
-  "too-short": `Use at least ${MIN_QUERY_LENGTH} characters.`,
-  "too-long": `Keep it under ${MAX_QUERY_LENGTH} characters.`,
-  limit: QUERY_LIMIT_MESSAGE,
-  // Defensive: the bar is disabled while the draft loads.
-  "not-ready": "Your searches are still loading. Try again in a moment.",
-};
 
 const visuallyHiddenSx = {
   border: 0,
@@ -167,30 +139,30 @@ export interface JobSearchBarProps {
 }
 
 /** Suggestions are never free: a cost of 0 reads "no charge", never "charged $0.00". */
-function describeCharge(response: SuggestQueriesResponse): string {
+function describeCharge(response: SuggestQueriesResponse, t: JobsT, locale: string): string {
   const { costCents } = response.charge;
-  return costCents > 0 ? `charged ${formatCurrency(costCents)}` : "no charge";
+  return costCents > 0 ? t("jobSearchBar.charged", { amount: formatCurrency(costCents, locale) }) : t("jobSearchBar.noCharge");
 }
 
-function describeSuggestError(error: unknown): string {
-  if (getJobsErrorCode(error) === "PROFILE_EMPTY") return SUGGEST_PROFILE_EMPTY;
+function describeSuggestError(error: unknown, t: JobsT, text: JobsText): string {
+  if (getJobsErrorCode(error) === "PROFILE_EMPTY") return t("jobSearchBar.suggestProfileEmpty");
   if (getJobsErrorCode(error) === "MATCH_IN_PROGRESS") {
     // 409: one billed jobs request at a time per user; `details.runId` names an active match run.
     return typeof getJobsErrorDetails(error)?.runId === "string"
-      ? "Wait for scoring to finish, then try again."
-      : "Suggestions are already being generated. Try again in a moment.";
+      ? t("jobSearchBar.suggestWaitScoring")
+      : t("jobSearchBar.suggestBusy");
   }
   // The server answered 503: the AI model failed (the same text as the backend's).
   if (getApiErrorStatus(error) === 503 && !isNoResponse(error)) {
-    return "Query suggestions are temporarily unavailable. Try again later.";
+    return t("jobSearchBar.suggestUnavailable");
   }
-  return getJobsErrorMessage(error, "Could not get suggestions. Please try again.");
+  return getJobsErrorMessage(error, t("jobSearchBar.suggestFailed"), text);
 }
 
 /** "Argentina", "Argentina or Brazil", "Argentina, Brazil or Chile". */
-function joinWithOr(names: string[]): string {
+function joinWithOr(names: string[], t: JobsT): string {
   if (names.length <= 1) return names.join("");
-  return `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
+  return t("jobSearchBar.orJoin", { rest: names.slice(0, -1).join(", "), last: names[names.length - 1] });
 }
 
 const NOT_AI = () => false;
@@ -292,7 +264,12 @@ export default function JobSearchBar({
   onDismissAutoScoreError,
   now,
 }: JobSearchBarProps) {
+  const t = useTranslations("jobsForYou");
+  const locale = useLocale();
+  const jobsText = useJobsText();
   const { showSnackbar } = useSnackbar();
+  // Under the bar after a search over the limit, and on the disabled suggest button.
+  const queryLimitMessage = t("jobSearchBar.queryLimit", { max: MAX_QUERIES });
   const { guest, requestAccess } = useJobsAccess();
   const [text, setText] = useState("");
   /** The box shows its describe face (slid over from the search field). */
@@ -342,7 +319,7 @@ export default function JobSearchBar({
     const timer = setInterval(() => setTick(new Date()), UPDATED_AGO_TICK_MS);
     return () => clearInterval(timer);
   }, [now]);
-  const lastSearched = formatUpdatedAgo(lastSearchedAt, now ?? tick);
+  const lastSearched = formatUpdatedAgo(lastSearchedAt, now ?? tick, jobsText);
 
   // The "Added..." note lasts while its reason does: the run going on.
   useEffect(() => {
@@ -370,6 +347,15 @@ export default function JobSearchBar({
    * Adds what was typed, split on commas. A refused part keeps the text from
    * it on in the field with the reason under the bar (`ok` false).
    */
+  /** Why a typed search was not added; a duplicate is simply kept (and searched). */
+  const addErrors: Record<Exclude<AddQueryResult, "added" | "duplicate">, string> = {
+    "too-short": t("jobSearchBar.tooShort", { min: MIN_QUERY_LENGTH }),
+    "too-long": t("jobSearchBar.tooLong", { max: MAX_QUERY_LENGTH }),
+    limit: queryLimitMessage,
+    // Defensive: the bar is disabled while the draft loads.
+    "not-ready": t("jobSearchBar.notReady"),
+  };
+
   const addTyped = (): { ok: boolean; parts: string[]; added: boolean } => {
     const parts = text.split(",").map((part) => part.trim()).filter(Boolean);
     let added = false;
@@ -377,7 +363,7 @@ export default function JobSearchBar({
       const result = onAdd(parts[index]);
       if (result !== "added" && result !== "duplicate") {
         setText(parts.slice(index).join(", "));
-        setAddError(ADD_ERRORS[result]);
+        setAddError(addErrors[result]);
         return { ok: false, parts, added };
       }
       if (result === "added") added = true;
@@ -428,16 +414,14 @@ export default function JobSearchBar({
       // A 402 gets a toast with its top-up action (it stays until closed); other errors the snackbar.
       const insufficient = parseInsufficientFunds(error);
       if (insufficient) setFunds(insufficient);
-      else showSnackbar(describeSuggestError(error), "error");
+      else showSnackbar(describeSuggestError(error, t, jobsText), "error");
       return;
     }
     // The backend returns only the suggestions it added to the draft.
     const added = response.suggestions.length;
-    const charge = describeCharge(response);
+    const charge = describeCharge(response, t, locale);
     showSnackbar(
-      added > 0
-        ? `Added ${added} ${added === 1 ? "suggestion" : "suggestions"} (${charge})`
-        : `No new suggestions this time (${charge})`,
+      added > 0 ? t("jobSearchBar.suggestionsAdded", { count: added, charge }) : t("jobSearchBar.noNewSuggestions", { charge }),
       added > 0 ? "success" : "info"
     );
   };
@@ -450,21 +434,21 @@ export default function JobSearchBar({
   let searchHint: string | null = null;
   let addHint: string | null = null;
   if (!disabled && !loading) {
-    if (searching) searchHint = "Wait for this search to finish";
-    else if (noLocation) searchHint = LOCATION_HINT;
-    else if (empty) searchHint = "Type a job title or skill first";
-    if (atLimit) addHint = QUERY_LIMIT_MESSAGE;
-    else if (!typed) addHint = "Type a job title or skill first";
+    if (searching) searchHint = t("jobSearchBar.waitForSearch");
+    else if (noLocation) searchHint = t("locationButton.hint");
+    else if (empty) searchHint = t("jobSearchBar.typeFirst");
+    if (atLimit) addHint = queryLimitMessage;
+    else if (!typed) addHint = t("jobSearchBar.typeFirst");
   }
   const addDisabled = disabled || !typed || atLimit;
   const searchDisabled = disabled || searching || noLocation || empty;
   const suggestDisabled = disabled || suggesting || atLimit;
   const described = description.trim().length > 0;
-  const suggestName = queries.length === 0 ? "Suggest searches" : "Suggest more";
-  let suggestHint = queries.length === 0 ? SUGGEST_LABEL : SUGGEST_MORE_LABEL;
-  if (atLimit) suggestHint = QUERY_LIMIT_MESSAGE;
-  else if (described) suggestHint = SUGGEST_REQUEST_LABEL;
-  const openHint = atLimit ? QUERY_LIMIT_MESSAGE : SUGGEST_OPEN_TOOLTIP;
+  const suggestName = queries.length === 0 ? t("jobSearchBar.suggestName") : t("jobSearchBar.suggestMoreName");
+  let suggestHint = queries.length === 0 ? t("jobSearchBar.suggestLabel") : t("jobSearchBar.suggestMoreLabel");
+  if (atLimit) suggestHint = queryLimitMessage;
+  else if (described) suggestHint = t("jobSearchBar.suggestRequestLabel");
+  const openHint = atLimit ? queryLimitMessage : t("jobSearchBar.suggestOpenTooltip");
 
   /** Enter in the describe field, or its Suggest: a visitor is asked to sign up. */
   const suggestDescribed = () => {
@@ -473,24 +457,25 @@ export default function JobSearchBar({
   };
 
   const shown = expanded ? queries : queries.slice(0, COLLAPSED_QUERY_COUNT);
-  const countries = locations.map(countryName);
+  const countries = locations.map((code) => countryNameIn(code, locale));
 
-  let summary: React.ReactNode = "Loading your searches...";
+  let summary: React.ReactNode = t("jobSearchBar.summaryLoading");
   if (!loading && disabled) {
     // A failed load: the Location is unknown, and the caller's error says why.
     summary = null;
   } else if (!loading && noLocation) {
     summary = (
       <Box component="span" sx={{ color: "warning.main" }}>
-        Choose a location to search
+        {t("jobSearchBar.summaryChooseLocation")}
       </Box>
     );
   } else if (!loading && queries.length === 0) {
-    summary = "Type a job title or skill to start";
+    summary = t("jobSearchBar.summaryStart");
   } else if (!loading) {
-    const count = `${queries.length} ${queries.length === 1 ? "search" : "searches"}`;
     summary =
-      countries.length > 0 ? `${count} for jobs in or open to ${joinWithOr(countries)}` : `${count} for jobs anywhere`;
+      countries.length > 0
+        ? t("jobSearchBar.summaryPlaces", { count: queries.length, places: joinWithOr(countries, t) })
+        : t("jobSearchBar.summaryAnywhere", { count: queries.length });
   }
 
   const describedBy = addError ? errorId : undefined;
@@ -500,7 +485,7 @@ export default function JobSearchBar({
       <Box
         component="form"
         role="search"
-        aria-label="Job search"
+        aria-label={t("jobSearchBar.label")}
         // The Search half submits; the field handles Enter itself.
         onSubmit={(event: React.FormEvent<HTMLFormElement>) => {
           event.preventDefault();
@@ -560,11 +545,11 @@ export default function JobSearchBar({
                   if (event.shiftKey) search();
                   else add(true);
                 }}
-                placeholder="Job title or skill, e.g. React developer"
+                placeholder={t("jobSearchBar.placeholder")}
                 disabled={disabled}
                 error={Boolean(addError)}
                 aria-describedby={describedBy}
-                inputProps={{ "aria-label": "Search jobs", "aria-invalid": Boolean(addError), maxLength: MAX_INPUT_LENGTH }}
+                inputProps={{ "aria-label": t("jobSearchBar.searchJobs"), "aria-invalid": Boolean(addError), maxLength: MAX_INPUT_LENGTH }}
                 sx={{ flex: 1, minWidth: 0, typography: "body1" }}
               />
               <Divider orientation="vertical" flexItem sx={{ my: 1.25 }} />
@@ -591,12 +576,12 @@ export default function JobSearchBar({
                     size="small"
                     onClick={() => slideTo(true)}
                     disabled={suggestDisabled}
-                    aria-label="Suggest searches with AI"
+                    aria-label={t("jobSearchBar.suggestOpenTooltip")}
                     aria-describedby={openHintId}
                     sx={barIconButtonSx}
                   >
                     {suggesting ? (
-                      <CircularProgress size={16} color="inherit" aria-label="Getting suggestions" />
+                      <CircularProgress size={16} color="inherit" aria-label={t("jobSearchBar.gettingSuggestions")} />
                     ) : (
                       // The colour of the app's AI actions (as Tailor CV's), while it can be pressed.
                       <AutoAwesomeIcon fontSize="inherit" sx={{ color: suggestDisabled ? undefined : "primary.main" }} />
@@ -631,9 +616,9 @@ export default function JobSearchBar({
                   event.preventDefault();
                   suggestDescribed();
                 }}
-                placeholder={DESCRIBE_PLACEHOLDER}
+                placeholder={t("jobSearchBar.describePlaceholder")}
                 disabled={disabled}
-                inputProps={{ "aria-label": "Describe what you are looking for", maxLength: MAX_DESCRIBE_LENGTH }}
+                inputProps={{ "aria-label": t("jobSearchBar.describeLabel"), maxLength: MAX_DESCRIBE_LENGTH }}
                 sx={{ flex: 1, minWidth: 0, typography: "body1" }}
               />
               {guest ? (
@@ -670,12 +655,12 @@ export default function JobSearchBar({
                   </Box>
                 </Tooltip>
               )}
-              <Tooltip title={CLOSE_DESCRIBE_TOOLTIP} describeChild>
+              <Tooltip title={t("jobSearchBar.closeDescribeTooltip")} describeChild>
                 <IconButton
                   type="button"
                   size="small"
                   onClick={() => slideTo(false)}
-                  aria-label="Back to search"
+                  aria-label={t("jobSearchBar.backToSearch")}
                   aria-keyshortcuts="Escape"
                   sx={barIconButtonSx}
                 >
@@ -689,15 +674,15 @@ export default function JobSearchBar({
         <Box sx={{ flex: "0 0 auto", ml: "auto", display: "flex", alignItems: "stretch" }}>
           {/* A disabled button gets no pointer events: each tooltip sits on a wrapper (kept, so no button remounts). */}
           {/* Icons only: the names stay for screen readers, the tooltips say what a click does. */}
-          <Box role="group" aria-label="Add or search" sx={{ display: "flex" }}>
-            <Tooltip title={addHint ?? ADD_TOOLTIP} describeChild>
+          <Box role="group" aria-label={t("jobSearchBar.addOrSearch")} sx={{ display: "flex" }}>
+            <Tooltip title={addHint ?? t("jobSearchBar.addTooltip")} describeChild>
               <Box component="span" sx={{ display: "flex" }}>
                 <Button
                   type="button"
                   variant="outlined"
                   onClick={() => add(false)}
                   disabled={addDisabled}
-                  aria-label="Add"
+                  aria-label={t("jobSearchBar.add")}
                   aria-describedby={addHint ? addHintId : undefined}
                   sx={{ ...barButtonSx, ...leftHalfSx }}
                 >
@@ -705,13 +690,13 @@ export default function JobSearchBar({
                 </Button>
               </Box>
             </Tooltip>
-            <Tooltip title={searchHint ?? SEARCH_TOOLTIP} describeChild>
+            <Tooltip title={searchHint ?? t("jobSearchBar.searchTooltip")} describeChild>
               <Box component="span" sx={{ display: "flex" }}>
                 <Button
                   type="submit"
                   variant="contained"
                   disabled={searchDisabled}
-                  aria-label={searching ? "Searching..." : "Search"}
+                  aria-label={searching ? t("jobSearchBar.searching") : t("jobSearchBar.search")}
                   aria-describedby={searchHint ? searchHintId : undefined}
                   aria-keyshortcuts="Shift+Enter"
                   sx={{ ...barButtonSx, ...rightHalfSx }}
@@ -755,7 +740,7 @@ export default function JobSearchBar({
       )}
       {help && (
         <Toast key={helpSeq} severity="info" onClose={() => setHelp(null)}>
-          {HELP_TEXT[help]}
+          {t(`jobSearchBar.help.${help}`)}
         </Toast>
       )}
       {funds && <InsufficientFundsToast info={funds} onClose={() => setFunds(null)} />}
@@ -763,7 +748,7 @@ export default function JobSearchBar({
       {queries.length > 0 && (
         <Box
           component="ul"
-          aria-label="Search queries"
+          aria-label={t("jobSearchBar.queries")}
           sx={{ ...listResetSx, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.75 }}
         >
           {shown.map((query, index) => (
@@ -784,7 +769,7 @@ export default function JobSearchBar({
           {queries.length > COLLAPSED_QUERY_COUNT && (
             <li>
               <Chip
-                label={expanded ? "Show less" : `+${queries.length - COLLAPSED_QUERY_COUNT} more`}
+                label={expanded ? t("jobSearchBar.showLess") : t("jobSearchBar.more", { count: queries.length - COLLAPSED_QUERY_COUNT })}
                 variant="outlined"
                 onClick={() => setExpanded((current) => !current)}
                 aria-expanded={expanded}
@@ -795,7 +780,7 @@ export default function JobSearchBar({
           {queries.length >= QUERY_COUNT_CAPTION_FROM && (
             <Box component="li" sx={{ ml: 0.5 }}>
               <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                {`${queries.length} of ${MAX_QUERIES}`}
+                {t("jobSearchBar.queryCount", { count: queries.length, max: MAX_QUERIES })}
               </Typography>
             </Box>
           )}
@@ -818,7 +803,7 @@ export default function JobSearchBar({
         <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1.5, ml: "auto" }}>
           {lastSearched && (
             <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              {`Last searched ${lastSearched}`}
+              {t("jobSearchBar.lastSearched", { when: lastSearched })}
             </Typography>
           )}
           {saveAction}

@@ -19,8 +19,9 @@ import type {
   SalaryFilterPeriod,
   Seniority,
 } from "@/types/jobs.types";
-import { COUNTRY_CODES, countryName, normalizeCountryCodes, sortByCountryName } from "./countries";
+import { COUNTRY_CODES, countryNameIn, normalizeCountryCodes, sortByCountryName } from "./countries";
 import { MATCH_TIER_THRESHOLDS, formatSalaryFloor, toSchemaOrgEmploymentType } from "./jobUtils";
+import { englishText, type JobsText } from "./jobsText";
 
 // ==================== VALUES AND LABELS ====================
 
@@ -30,51 +31,65 @@ export const DATE_POSTED_VALUES: readonly DatePosted[] = ["day", "3days", "week"
 export const MATCH_TIER_FILTERS: readonly MatchTierFilter[] = ["strong", "moderate", "weak", "unscored"];
 export const SORT_VALUES: readonly FeedSort[] = ["found", "posted", "match", "relevance"];
 
-export const EMPLOYMENT_TYPE_LABELS: Record<EmploymentType, string> = {
-  FULLTIME: "Full-time",
-  PARTTIME: "Part-time",
-  CONTRACTOR: "Contract",
-  INTERN: "Internship",
-};
+/**
+ * The labels of each value, in the site locale. The `*_LABELS` constants below are the English ones, for
+ * callers that were not given the locale; code with a `text` uses these.
+ */
+export const employmentTypeLabels = ({ t }: JobsText): Record<EmploymentType, string> => ({
+  FULLTIME: t("employmentType.FULLTIME"),
+  PARTTIME: t("employmentType.PARTTIME"),
+  CONTRACTOR: t("employmentType.CONTRACTOR"),
+  INTERN: t("employmentType.INTERN"),
+});
 
-export const SENIORITY_LABELS: Record<Seniority, string> = {
-  intern: "Intern",
-  entry: "Entry level",
-  mid: "Mid level",
-  senior: "Senior",
-  lead: "Lead / Staff / Principal",
-  director: "Director / Executive",
-};
+export const seniorityLabels = ({ t }: JobsText): Record<Seniority, string> => ({
+  intern: t("seniority.intern"),
+  entry: t("seniority.entry"),
+  mid: t("seniority.mid"),
+  senior: t("seniority.senior"),
+  lead: t("seniority.lead"),
+  director: t("seniority.director"),
+});
 
-export const DATE_POSTED_LABELS: Record<DatePosted, string> = {
-  day: "Past 24 hours",
-  "3days": "Past 3 days",
-  week: "Past week",
-  "2weeks": "Past 2 weeks",
-  month: "Past month",
-  any: "Any time",
-};
+export const datePostedLabels = ({ t }: JobsText): Record<DatePosted, string> => ({
+  day: t("datePosted.day"),
+  "3days": t("datePosted.3days"),
+  week: t("datePosted.week"),
+  "2weeks": t("datePosted.2weeks"),
+  month: t("datePosted.month"),
+  any: t("datePosted.any"),
+});
 
-export const MATCH_TIER_FILTER_LABELS: Record<MatchTierFilter, string> = {
-  strong: "Strong match",
-  moderate: "Good match",
-  weak: "Stretch",
-  unscored: "Not scored",
-};
+export const matchTierFilterLabels = ({ t }: JobsText): Record<MatchTierFilter, string> => ({
+  strong: t("matchTier.strong"),
+  moderate: t("matchTier.moderate"),
+  weak: t("matchTier.weak"),
+  unscored: t("matchTier.unscored"),
+});
 
 /** Score range of each tier, e.g. `80+` (`MATCH_TIER_THRESHOLDS`). */
-export const MATCH_TIER_RANGES: Record<Exclude<MatchTierFilter, "unscored">, string> = {
-  strong: `${MATCH_TIER_THRESHOLDS.strong}+`,
-  moderate: `${MATCH_TIER_THRESHOLDS.moderate}-${MATCH_TIER_THRESHOLDS.strong - 1}`,
-  weak: `under ${MATCH_TIER_THRESHOLDS.moderate}`,
-};
+export const matchTierRanges = ({ t }: JobsText): Record<Exclude<MatchTierFilter, "unscored">, string> => ({
+  strong: t("matchTierRange.strong", { min: MATCH_TIER_THRESHOLDS.strong }),
+  moderate: t("matchTierRange.moderate", {
+    min: MATCH_TIER_THRESHOLDS.moderate,
+    max: MATCH_TIER_THRESHOLDS.strong - 1,
+  }),
+  weak: t("matchTierRange.weak", { max: MATCH_TIER_THRESHOLDS.moderate }),
+});
 
-export const SORT_LABELS: Record<FeedSort, string> = {
-  found: "Recently found",
-  posted: "Recently posted",
-  match: "Best match",
-  relevance: "Search relevance",
-};
+export const sortLabels = ({ t }: JobsText): Record<FeedSort, string> => ({
+  found: t("sort.found"),
+  posted: t("sort.posted"),
+  match: t("sort.match"),
+  relevance: t("sort.relevance"),
+});
+
+export const EMPLOYMENT_TYPE_LABELS = employmentTypeLabels(englishText);
+export const SENIORITY_LABELS = seniorityLabels(englishText);
+export const DATE_POSTED_LABELS = datePostedLabels(englishText);
+export const MATCH_TIER_FILTER_LABELS = matchTierFilterLabels(englishText);
+export const MATCH_TIER_RANGES = matchTierRanges(englishText);
+export const SORT_LABELS = sortLabels(englishText);
 
 /** Limits of every free-text list, the same as the backend's. */
 export const MAX_FILTER_TERMS = 20;
@@ -84,8 +99,8 @@ export const MAX_YEARS_EXPERIENCE = 20;
 export const MAX_ELIGIBLE_COUNTRIES = 10;
 
 /** Chip label of `maxYearsExperience`. */
-export function formatMaxYears(years: number): string {
-  return years === 0 ? "No experience required" : `Up to ${years} yrs experience`;
+export function formatMaxYears(years: number, { t } = englishText): string {
+  return years === 0 ? t("experience.none") : t("experience.upToYears", { years });
 }
 
 const hasKey = (record: object, key: string) => Object.prototype.hasOwnProperty.call(record, key);
@@ -95,28 +110,32 @@ const hasKey = (record: object, key: string) => Object.prototype.hasOwnProperty.
  * minimum years; null when neither is known.
  */
 export function describeExperience(
-  job: Pick<JobListing, "seniority" | "minYearsExperience">
+  job: Pick<JobListing, "seniority" | "minYearsExperience">,
+  text: JobsText = englishText
 ): string | null {
+  const { t } = text;
   const parts: string[] = [];
   if (typeof job.seniority === "string" && hasKey(SENIORITY_LABELS, job.seniority)) {
-    parts.push(SENIORITY_LABELS[job.seniority]);
+    parts.push(seniorityLabels(text)[job.seniority]);
   }
   const years = job.minYearsExperience;
   if (typeof years === "number" && Number.isInteger(years) && years >= 0) {
-    parts.push(years === 0 ? "No experience required" : `${years}+ ${years === 1 ? "year" : "years"} experience`);
+    parts.push(years === 0 ? t("experience.none") : t("experience.years", { years }));
   }
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
 /** Labels of the seniority levels of extracted requirements (`JobRequirements.seniority`). */
-export const REQUIRED_SENIORITY_LABELS: Record<JobRequirements["seniority"], string> = {
-  entry: "Entry level",
-  junior: "Junior",
-  mid: "Mid level",
-  senior: "Senior",
-  lead: "Lead / Staff / Principal",
-  executive: "Director / Executive",
-};
+export const requiredSeniorityLabels = ({ t }: JobsText): Record<JobRequirements["seniority"], string> => ({
+  entry: t("requiredSeniority.entry"),
+  junior: t("requiredSeniority.junior"),
+  mid: t("requiredSeniority.mid"),
+  senior: t("requiredSeniority.senior"),
+  lead: t("requiredSeniority.lead"),
+  executive: t("requiredSeniority.executive"),
+});
+
+export const REQUIRED_SENIORITY_LABELS = requiredSeniorityLabels(englishText);
 
 /**
  * "Senior · 5+ years experience" from a job's extracted requirements: their
@@ -127,17 +146,19 @@ export const REQUIRED_SENIORITY_LABELS: Record<JobRequirements["seniority"], str
  */
 export function describeRequiredExperience(
   requirements: Pick<JobRequirements, "seniority" | "minYearsExperience"> | null | undefined,
-  job: Pick<JobListing, "minYearsExperience">
+  job: Pick<JobListing, "minYearsExperience">,
+  text: JobsText = englishText
 ): string | null {
   if (!requirements) return null;
+  const { t } = text;
   const parts: string[] = [];
   const seniority = hasKey(REQUIRED_SENIORITY_LABELS, requirements.seniority) ? requirements.seniority : null;
-  if (seniority) parts.push(REQUIRED_SENIORITY_LABELS[seniority]);
+  if (seniority) parts.push(requiredSeniorityLabels(text)[seniority]);
   const years = requirements.minYearsExperience > 0 ? requirements.minYearsExperience : job.minYearsExperience;
   if (typeof years === "number" && Number.isInteger(years) && years > 0) {
-    parts.push(`${years}+ ${years === 1 ? "year" : "years"} experience`);
+    parts.push(t("experience.years", { years }));
   } else if (years === 0 && (seniority === null || seniority === "entry")) {
-    parts.push("No experience required");
+    parts.push(t("experience.none"));
   }
   return parts.length > 0 ? parts.join(" · ") : null;
 }
@@ -151,14 +172,17 @@ const CHIP_SENIORITIES: readonly Seniority[] = ["intern", "entry", "senior", "le
  * neither is known. `describeExperience` gives the full text.
  */
 export function formatExperienceChip(
-  job: Pick<JobListing, "seniority" | "minYearsExperience">
+  job: Pick<JobListing, "seniority" | "minYearsExperience">,
+  text: JobsText = englishText
 ): string | null {
   const years = job.minYearsExperience;
   if (typeof years === "number" && Number.isInteger(years) && years >= 0) {
-    return years === 0 ? "No experience" : `${years}+ yrs`;
+    return years === 0 ? text.t("experience.chipNone") : text.t("experience.chipYears", { years });
   }
   const { seniority } = job;
-  return typeof seniority === "string" && CHIP_SENIORITIES.includes(seniority) ? SENIORITY_LABELS[seniority] : null;
+  return typeof seniority === "string" && CHIP_SENIORITIES.includes(seniority)
+    ? seniorityLabels(text)[seniority]
+    : null;
 }
 
 const SCHEMA_ORG_EMPLOYMENT_TYPES: Record<string, EmploymentType> = {
@@ -178,13 +202,8 @@ export function toEmploymentType(employmentType: string | undefined): Employment
   return type && hasKey(SCHEMA_ORG_EMPLOYMENT_TYPES, type) ? SCHEMA_ORG_EMPLOYMENT_TYPES[type] : null;
 }
 
-/** Labels of the schema.org employment types the filter does not offer. */
-const OTHER_EMPLOYMENT_TYPE_LABELS: Record<string, string> = {
-  TEMPORARY: "Temporary",
-  VOLUNTEER: "Volunteer",
-  PER_DIEM: "Per diem",
-  OTHER: "Other",
-};
+/** The schema.org employment types the filter does not offer, which have a label. */
+const OTHER_EMPLOYMENT_TYPES = ["TEMPORARY", "VOLUNTEER", "PER_DIEM", "OTHER"] as const;
 
 /**
  * A provider employment type for display: the filter's label for its four
@@ -192,17 +211,19 @@ const OTHER_EMPLOYMENT_TYPE_LABELS: Record<string, string> = {
  * "Temporary", "Volunteer", "Per diem" or "Other"; null for a missing or
  * unknown type.
  */
-export function formatEmploymentType(employmentType: string | undefined): string | null {
+export function formatEmploymentType(employmentType: string | undefined, { t } = englishText): string | null {
   const type = toEmploymentType(employmentType);
-  if (type) return EMPLOYMENT_TYPE_LABELS[type];
+  if (type) return t(`employmentType.${type}`);
   const schemaType = toSchemaOrgEmploymentType(employmentType);
-  return schemaType && hasKey(OTHER_EMPLOYMENT_TYPE_LABELS, schemaType) ? OTHER_EMPLOYMENT_TYPE_LABELS[schemaType] : null;
+  return schemaType && (OTHER_EMPLOYMENT_TYPES as readonly string[]).includes(schemaType)
+    ? t(`employmentType.${schemaType as (typeof OTHER_EMPLOYMENT_TYPES)[number]}`)
+    : null;
 }
 
 /** Who can apply to a remote posting (L3); see `getEligibility`. */
 export type Eligibility =
   | { scope: "worldwide" }
-  | { scope: "restricted"; countries: string[] }   // English names, alphabetical
+  | { scope: "restricted"; countries: string[] }   // Names in the site locale, alphabetical
   | { scope: "unknown" };
 
 /**
@@ -212,7 +233,8 @@ export type Eligibility =
  * postings and listings without the field.
  */
 export function getEligibility(
-  job: Pick<JobListing, "remoteScope" | "locationRestrictions">
+  job: Pick<JobListing, "remoteScope" | "locationRestrictions">,
+  { locale } = englishText
 ): Eligibility | null {
   switch (job.remoteScope) {
     case "worldwide":
@@ -220,7 +242,7 @@ export function getEligibility(
     case "restricted": {
       const codes = normalizeCountryCodes(job.locationRestrictions, COUNTRY_CODES.length);
       return codes.length > 0
-        ? { scope: "restricted", countries: sortByCountryName(codes).map(countryName) }
+        ? { scope: "restricted", countries: sortByCountryName(codes, locale).map((code) => countryNameIn(code, locale)) }
         : { scope: "unknown" };
     }
     case "unknown":
@@ -263,7 +285,7 @@ const offsetsAt = (minutes: number) =>
  * date line that has no such reading keeps it, e.g. "UTC+10 to UTC-9".
  * Null without valid offsets.
  */
-export function formatTimeZones(offsets: readonly number[] | undefined): string | null {
+export function formatTimeZones(offsets: readonly number[] | undefined, { t } = englishText): string | null {
   const valid = new Set(
     (offsets ?? []).filter((value) => typeof value === "number" && value >= -12 && value <= 14)
   );
@@ -281,7 +303,7 @@ export function formatTimeZones(offsets: readonly number[] | undefined): string 
     }
   }
   const arc = MINUTES_PER_DAY - largestGap;
-  if (arc >= ANY_TIME_ZONE_MINUTES) return "Any time zone";
+  if (arc >= ANY_TIME_ZONE_MINUTES) return t("timeZones.any");
   const start = positions[startIndex];
   const end = positions[(startIndex + positions.length - 1) % positions.length];
 
@@ -296,7 +318,9 @@ export function formatTimeZones(offsets: readonly number[] | undefined): string 
     }
   }
   if (!best) return null;
-  return arc === 0 ? formatUtcOffset(best.from) : `${formatUtcOffset(best.from)} to ${formatUtcOffset(best.to)}`;
+  return arc === 0
+    ? formatUtcOffset(best.from)
+    : t("timeZones.range", { from: formatUtcOffset(best.from), to: formatUtcOffset(best.to) });
 }
 
 // ==================== NORMALIZATION ====================
@@ -438,13 +462,15 @@ export function filtersEqual(a: unknown, b: unknown): boolean {
 
 export type FilterGroupId = "results" | "role" | "location" | "pay" | "company";
 
-export const FILTER_GROUPS: ReadonlyArray<{ id: FilterGroupId; label: string }> = [
-  { id: "results", label: "Results" },
-  { id: "role", label: "Role" },
-  { id: "location", label: "Location" },
-  { id: "pay", label: "Pay" },
-  { id: "company", label: "Company" },
+export const filterGroups = ({ t }: JobsText): ReadonlyArray<{ id: FilterGroupId; label: string }> => [
+  { id: "results", label: t("filters.groups.results") },
+  { id: "role", label: t("filters.groups.role") },
+  { id: "location", label: t("filters.groups.location") },
+  { id: "pay", label: t("filters.groups.pay") },
+  { id: "company", label: t("filters.groups.company") },
 ];
+
+export const FILTER_GROUPS = filterGroups(englishText);
 
 export type FilterCategoryId =
   | "datePosted"
@@ -471,24 +497,35 @@ export interface FilterCategory {
 }
 
 /** The filters panel's order (D8), group by group; chips follow it too. */
-export const FILTER_CATEGORIES: readonly FilterCategory[] = [
-  { id: "datePosted", label: "Date posted", group: "results", keys: ["datePosted"] },
-  { id: "exclude", label: "Exclude jobs", group: "results", keys: ["hideStale", "hideViewed"] },
-  { id: "matchScore", label: "Match score", group: "results", keys: ["matchTiers"] },
-  { id: "jobTitle", label: "Job title", group: "role", keys: ["titleIncludes", "titleExcludes"] },
-  { id: "keywords", label: "Keywords and skills", group: "role", keys: ["keywordIncludes", "keywordExcludes"] },
-  { id: "experience", label: "Experience", group: "role", keys: ["seniorities", "maxYearsExperience"] },
-  { id: "jobType", label: "Job type", group: "role", keys: ["employmentTypes"] },
-  { id: "workplace", label: "Workplace", group: "location", keys: ["remote"] },
-  { id: "location", label: "Location", group: "location", keys: ["eligibleCountries", "excludeWorldwide", "includeUnknownReach", "locations"] },
-  { id: "salary", label: "Salary", group: "pay", keys: ["salaryMin", "salaryCurrency", "salaryPeriod", "salaryRequired"] },
-  { id: "company", label: "Company", group: "company", keys: ["companies", "excludeCompanies"] },
+export const filterCategories = ({ t }: JobsText): readonly FilterCategory[] => [
+  { id: "datePosted", label: t("filters.categories.datePosted"), group: "results", keys: ["datePosted"] },
+  { id: "exclude", label: t("filters.categories.exclude"), group: "results", keys: ["hideStale", "hideViewed"] },
+  { id: "matchScore", label: t("filters.categories.matchScore"), group: "results", keys: ["matchTiers"] },
+  { id: "jobTitle", label: t("filters.categories.jobTitle"), group: "role", keys: ["titleIncludes", "titleExcludes"] },
+  { id: "keywords", label: t("filters.categories.keywords"), group: "role", keys: ["keywordIncludes", "keywordExcludes"] },
+  { id: "experience", label: t("filters.categories.experience"), group: "role", keys: ["seniorities", "maxYearsExperience"] },
+  { id: "jobType", label: t("filters.categories.jobType"), group: "role", keys: ["employmentTypes"] },
+  { id: "workplace", label: t("filters.categories.workplace"), group: "location", keys: ["remote"] },
+  {
+    id: "location",
+    label: t("filters.categories.location"),
+    group: "location",
+    keys: ["eligibleCountries", "excludeWorldwide", "includeUnknownReach", "locations"],
+  },
+  {
+    id: "salary",
+    label: t("filters.categories.salary"),
+    group: "pay",
+    keys: ["salaryMin", "salaryCurrency", "salaryPeriod", "salaryRequired"],
+  },
+  { id: "company", label: t("filters.categories.company"), group: "company", keys: ["companies", "excludeCompanies"] },
 ];
 
-const CATEGORY_BY_ID = new Map(FILTER_CATEGORIES.map((category) => [category.id, category]));
+export const FILTER_CATEGORIES = filterCategories(englishText);
 
-export function getFilterCategory(id: FilterCategoryId): FilterCategory {
-  return CATEGORY_BY_ID.get(id) ?? FILTER_CATEGORIES[0];
+export function getFilterCategory(id: FilterCategoryId, text: JobsText = englishText): FilterCategory {
+  const categories = text === englishText ? FILTER_CATEGORIES : filterCategories(text);
+  return categories.find((category) => category.id === id) ?? categories[0];
 }
 
 // ==================== CHIPS ====================
@@ -500,27 +537,12 @@ export interface FilterChip {
   field: FilterKey;
   category: FilterCategoryId;
   label: string;
+  /** The words before the value in a prefixed label ("Title not" for "Title not: Senior"), and the value itself. */
+  prefix?: string;
+  value?: string;
   /** The (normalized) filters without this value. */
   remove: () => JobSearchFilters;
 }
-
-const TERM_LABEL_PREFIXES: Record<TermListKey, string> = {
-  titleIncludes: "Title",
-  titleExcludes: "Title not",
-  keywordIncludes: "Keyword",
-  keywordExcludes: "Without",
-  companies: "Company",
-  excludeCompanies: "Hide company",
-  locations: "Location",
-};
-
-const FLAG_LABELS = {
-  excludeWorldwide: "No worldwide jobs",
-  includeUnknownReach: "Includes jobs that don't say who can apply",
-  salaryRequired: "Salary listed",
-  hideStale: "Hide possibly closed",
-  hideViewed: "Hide viewed",
-} as const;
 
 function withoutKeys(filters: JobSearchFilters, keys: readonly (keyof JobSearchFilters)[]): JobSearchFilters {
   const next = { ...filters };
@@ -552,22 +574,46 @@ function listChips<T extends string>(
   }));
 }
 
+/** Chips of a list whose labels read "<prefix>: <value>" (`value` and `prefix` kept for the grouped chip). */
+function prefixedChips(
+  filters: JobSearchFilters,
+  key: FilterKey,
+  values: readonly string[] | undefined,
+  prefix: string,
+  valueLabel: (value: string) => string,
+  { t }: JobsText
+): ChipDraft[] {
+  return (values ?? []).map((value) => {
+    const shown = valueLabel(value);
+    return {
+      key: `${key}:${value}`,
+      label: t("filters.chipWithPrefix", { prefix, value: shown }),
+      prefix,
+      value: shown,
+      remove: () => withoutValue(filters, key, value),
+    };
+  });
+}
+
 function singleChip(filters: JobSearchFilters, key: FilterKey, label: string): ChipDraft[] {
   return [{ key, label, remove: () => withoutKeys(filters, [key]) }];
 }
 
-function chipsOf(filters: JobSearchFilters, key: FilterKey): ChipDraft[] {
+function chipsOf(filters: JobSearchFilters, key: FilterKey, text: JobsText): ChipDraft[] {
+  const { t, locale } = text;
   switch (key) {
     case "remote":
-      return filters.remote === undefined ? [] : singleChip(filters, key, filters.remote ? "Remote" : "On-site");
+      return filters.remote === undefined
+        ? []
+        : singleChip(filters, key, filters.remote ? t("filters.remote") : t("filters.onSite"));
     case "employmentTypes":
-      return listChips(filters, key, filters.employmentTypes, (value) => EMPLOYMENT_TYPE_LABELS[value]);
+      return listChips(filters, key, filters.employmentTypes, (value) => employmentTypeLabels(text)[value]);
     case "seniorities":
-      return listChips(filters, key, filters.seniorities, (value) => SENIORITY_LABELS[value]);
+      return listChips(filters, key, filters.seniorities, (value) => seniorityLabels(text)[value]);
     case "maxYearsExperience":
       return filters.maxYearsExperience === undefined
         ? []
-        : singleChip(filters, key, formatMaxYears(filters.maxYearsExperience));
+        : singleChip(filters, key, formatMaxYears(filters.maxYearsExperience, text));
     case "salaryMin":
       // One chip for the amount with its currency and period; removing it drops all three.
       return filters.salaryMin === undefined
@@ -575,7 +621,7 @@ function chipsOf(filters: JobSearchFilters, key: FilterKey): ChipDraft[] {
         : [
             {
               key,
-              label: formatSalaryFloor(filters.salaryMin, filters.salaryCurrency, filters.salaryPeriod),
+              label: formatSalaryFloor(filters.salaryMin, filters.salaryCurrency, filters.salaryPeriod, text),
               remove: () => withoutKeys(filters, ["salaryMin", "salaryCurrency", "salaryPeriod"]),
             },
           ];
@@ -583,19 +629,28 @@ function chipsOf(filters: JobSearchFilters, key: FilterKey): ChipDraft[] {
     case "salaryPeriod":
       return [];
     case "datePosted":
-      return filters.datePosted === undefined ? [] : singleChip(filters, key, DATE_POSTED_LABELS[filters.datePosted]);
+      return filters.datePosted === undefined
+        ? []
+        : singleChip(filters, key, datePostedLabels(text)[filters.datePosted]);
     case "matchTiers":
-      return listChips(filters, key, filters.matchTiers, (value) => MATCH_TIER_FILTER_LABELS[value]);
+      return listChips(filters, key, filters.matchTiers, (value) => matchTierFilterLabels(text)[value]);
     case "eligibleCountries":
-      return listChips(filters, key, filters.eligibleCountries, (code) => `Open to: ${countryName(code)}`);
+      return prefixedChips(
+        filters,
+        key,
+        filters.eligibleCountries,
+        t("filters.prefix.eligibleCountries"),
+        (code) => countryNameIn(code, locale),
+        text
+      );
     case "excludeWorldwide":
     case "includeUnknownReach":
     case "salaryRequired":
     case "hideStale":
     case "hideViewed":
-      return filters[key] ? singleChip(filters, key, FLAG_LABELS[key]) : [];
+      return filters[key] ? singleChip(filters, key, t(`filters.flags.${key}`)) : [];
     default:
-      return listChips(filters, key, filters[key], (value) => `${TERM_LABEL_PREFIXES[key]}: ${value}`);
+      return prefixedChips(filters, key, filters[key], t(`filters.prefix.${key}`), (value) => value, text);
   }
 }
 
@@ -605,11 +660,11 @@ function chipsOf(filters: JobSearchFilters, key: FilterKey): ChipDraft[] {
  * "No worldwide jobs", "ARS 2M+/month". `sources` has no chip.
  * Reads the filters through `normalizeFilters`, so stored legacy shapes work.
  */
-export function describeFilters(raw: unknown): FilterChip[] {
+export function describeFilters(raw: unknown, text: JobsText = englishText): FilterChip[] {
   const filters = normalizeFilters(raw);
   return FILTER_CATEGORIES.flatMap((category) =>
     category.keys.flatMap((key) =>
-      chipsOf(filters, key).map((chip) => ({ ...chip, field: key, category: category.id }))
+      chipsOf(filters, key, text).map((chip) => ({ ...chip, field: key, category: category.id }))
     )
   );
 }
@@ -650,15 +705,11 @@ export function removeFilterChip(raw: unknown, chip: Pick<FilterChip, "key" | "f
   return withoutValue(normalizeFilters(raw), chip.field, chip.key.slice(chip.field.length + 1));
 }
 
-/** Fields whose chip labels start with "<prefix>: ". */
-const GROUP_PREFIXES: Partial<Record<FilterKey, string>> = { ...TERM_LABEL_PREFIXES, eligibleCountries: "Open to" };
-
 /** Lists whose values describe themselves ("Full-time", "Senior"): no prefix on their labels. */
-const GROUP_NAMES: Partial<Record<FilterKey, string>> = {
-  employmentTypes: "Job type",
-  seniorities: "Seniority",
-  matchTiers: "Match score",
-};
+const GROUP_NAME_KEYS = ["employmentTypes", "seniorities", "matchTiers"] as const;
+
+const isGroupNameKey = (field: FilterKey): field is (typeof GROUP_NAME_KEYS)[number] =>
+  (GROUP_NAME_KEYS as readonly string[]).includes(field);
 
 /**
  * The toolbar chips (B2): the value chips of `describeFilters` (or
@@ -666,22 +717,26 @@ const GROUP_NAMES: Partial<Record<FilterKey, string>> = {
  * value keeps its chip's label; several read "Title not: Senior, Lead +6"
  * (prefixed fields) or "Full-time, Contract +1" (self-describing lists).
  */
-export function groupFilterChips(chips: readonly FilterChip[]): FilterChipGroup[] {
+export function groupFilterChips(chips: readonly FilterChip[], text: JobsText = englishText): FilterChipGroup[] {
+  const { t } = text;
   const byField = new Map<FilterKey, FilterChip[]>();
   for (const chip of chips) byField.set(chip.field, [...(byField.get(chip.field) ?? []), chip]);
 
   return Array.from(byField, ([field, fieldChips]) => {
-    const prefix = GROUP_PREFIXES[field];
-    const values = fieldChips.map((chip) =>
-      prefix && chip.label.startsWith(`${prefix}: `) ? chip.label.slice(prefix.length + 2) : chip.label
-    );
-    const name = prefix ?? GROUP_NAMES[field] ?? getFilterCategory(fieldChips[0].category).label;
     const [first] = fieldChips;
+    const prefix = first.prefix;
+    const values = fieldChips.map((chip) => chip.value ?? chip.label);
+    const name =
+      prefix ??
+      (isGroupNameKey(field) ? t(`filters.groupNames.${field}`) : getFilterCategory(first.category, text).label);
     const base = { key: field, field, category: first.category, name, chips: fieldChips, values };
     if (fieldChips.length === 1) return { ...base, label: first.label };
 
-    const shown = `${values[0]}, ${values[1]}${values.length > 2 ? ` +${values.length - 2}` : ""}`;
-    return { ...base, label: prefix ? `${prefix}: ${shown}` : shown };
+    const shown =
+      values.length > 2
+        ? t("filters.moreValues", { first: values[0], second: values[1], count: values.length - 2 })
+        : t("filters.twoValues", { first: values[0], second: values[1] });
+    return { ...base, label: prefix ? t("filters.chipWithPrefix", { prefix, value: shown }) : shown };
   });
 }
 
@@ -707,6 +762,6 @@ export function filtersInView(raw: unknown, view: FeedView): JobSearchFilters {
 }
 
 /** The chips of the values that filter `view` (`filtersInView`): none outside All. */
-export function describeFiltersInView(raw: unknown, view: FeedView): FilterChip[] {
-  return describeFilters(filtersInView(raw, view));
+export function describeFiltersInView(raw: unknown, view: FeedView, text: JobsText = englishText): FilterChip[] {
+  return describeFilters(filtersInView(raw, view), text);
 }

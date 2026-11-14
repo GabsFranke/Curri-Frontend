@@ -6,6 +6,7 @@ import { Box, Link } from "@mui/material";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlined";
 import EmptyState from "@/components/ui/EmptyState";
 import { NARROW, PublicContainer } from "@/components/public";
+import { useTranslations } from "next-intl";
 import { logError } from "@/lib/logger";
 
 interface JobDetailErrorProps {
@@ -21,6 +22,7 @@ interface JobDetailErrorProps {
  */
 export default function JobDetailError({ error, reset }: JobDetailErrorProps) {
   const router = useRouter();
+  const t = useTranslations("common");
 
   useEffect(() => {
     logError("Job detail page failed", error);
@@ -36,13 +38,13 @@ export default function JobDetailError({ error, reset }: JobDetailErrorProps) {
     <PublicContainer sx={{ pt: 8, pb: 12, [NARROW]: { pt: 5, pb: 8 } }}>
       <EmptyState
         icon={<ErrorOutlineIcon />}
-        title="This job could not be loaded"
-        description="Something went wrong on our side. Please try again in a moment."
-        action={{ label: "Try again", onClick: retry }}
+        title={t("routeErrors.job.title")}
+        description={t("routeErrors.description")}
+        action={{ label: t("routeErrors.tryAgain"), onClick: retry }}
       />
       <Box sx={{ textAlign: "center" }}>
         <Link component={LocaleLink} href="/jobs" underline="hover" sx={{ color: "primary.text" }}>
-          Back to jobs
+          {t("routeErrors.job.back")}
         </Link>
       </Box>
     </PublicContainer>

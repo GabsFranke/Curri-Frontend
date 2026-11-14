@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, ReactNode } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Chip from "@mui/material/Chip";
@@ -8,7 +9,7 @@ import IconButton from "@mui/material/IconButton";
 import Collapse from "@mui/material/Collapse";
 import CircularProgress from "@mui/material/CircularProgress";
 import { useTheme, alpha } from "@mui/material/styles";
-import { format } from "date-fns";
+import { timeOfDay } from "../../clockText";
 import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
 import UnfoldLessIcon from "@mui/icons-material/UnfoldLess";
 
@@ -33,6 +34,8 @@ const SystemMessage: React.FC<SystemMessageProps> = ({
   defaultExpanded = false,
   collapsible = true,
 }) => {
+  const t = useTranslations("chat");
+  const locale = useLocale();
   const theme = useTheme();
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
 
@@ -122,7 +125,7 @@ const SystemMessage: React.FC<SystemMessageProps> = ({
                 opacity: 1,
               },
             }}
-            title={isExpanded ? "Collapse" : "Expand"}
+            title={isExpanded ? t("system.collapse") : t("system.expand")}
           >
             {isExpanded ? (
               <UnfoldLessIcon fontSize="small" />
@@ -162,7 +165,7 @@ const SystemMessage: React.FC<SystemMessageProps> = ({
             ml: isExpanded ? 0 : 1,
           }}
         >
-          {format(new Date(timestamp), "p")}
+          {timeOfDay(new Date(timestamp), locale)}
         </Typography>
       )}
     </Box>

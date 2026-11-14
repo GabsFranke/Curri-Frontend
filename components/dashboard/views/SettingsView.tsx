@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import PageHeader from "@/components/ui/PageHeader";
 import Page from "@/components/ui/patterns/Page";
@@ -14,28 +15,29 @@ import CookiePreferences from "../settings/CookiePreferences";
 
 /** Settings: appearance, the model, advanced mode, the tutorial, and privacy and data. */
 const SettingsView = () => {
+  const t = useTranslations("app.settingsPage");
   return (
     <Box sx={{ height: "100%", overflow: "auto", bgcolor: "background.default" }}>
       <Page>
-        <PageHeader title="Settings" description="Appearance, models and account." />
+        <PageHeader title={t("title")} description={t("description")} />
 
         <SettingsSection
           id="appearance"
-          title="Appearance"
-          description="Each theme is one main colour, a tint of it, and greys."
+          title={t("appearance.title")}
+          description={t("appearance.description")}
         >
           <ThemePicker />
         </SettingsSection>
 
         <SettingsSection
           id="model"
-          title="AI model"
-          description="Curri works at three levels. Your default runs every new chat and anything that starts Curri for you: tailoring a CV, importing a profile, a new template, Ask Curri. To change one chat, use the options button by its message box."
+          title={t("model.title")}
+          description={t("model.description")}
         >
           <ModelChoice />
         </SettingsSection>
 
-        <SettingsSection id="interface" title="Interface preferences" description="Customize your experience.">
+        <SettingsSection id="interface" title={t("interface.title")} description={t("interface.description")}>
           <Box>
             <AdvancedModeToggle />
           </Box>
@@ -43,15 +45,15 @@ const SettingsView = () => {
 
         <SettingsSection
           id="tutorial"
-          title="Tutorial and onboarding"
-          description="Manage your tutorial progress and restart the onboarding experience."
+          title={t("tutorial.title")}
+          description={t("tutorial.description")}
         >
           <Box>
             <TutorialReset />
           </Box>
         </SettingsSection>
 
-        <SettingsSection id="privacy" title="Privacy and data" description="Manage your personal data and account.">
+        <SettingsSection id="privacy" title={t("privacy.title")} description={t("privacy.description")}>
           <Box>
             <DataExport />
             <CookiePreferences />

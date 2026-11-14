@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 
@@ -54,15 +55,18 @@ const ChatMessages: React.FC<ChatMessagesProps> = ({
   isVisible = true,
   ready = true,
 }) => {
+  const t = useTranslations("chat");
+  const locale = useLocale();
   const { containerRef, scrollToBottom } = useSmartScroll();
   const motion = !usePrefersReducedMotion();
 
   // Settled turns are kept between frames: only the last turn is built again while Curri streams.
   const turnCacheRef = useRef<TurnCache>({ turns: [] });
-  const turns = useMemo(
-    () => buildTurns(messages, { lastTurnRunning: isAgentProcessing, stoppedTurns, stream: turnStream.elements }, turnCacheRef.current),
-    [messages, isAgentProcessing, stoppedTurns, turnStream.elements]
-  );
+  const turns = useMemo(() => {
+    // The turns' labels follow the locale: a locale change builds them all again.
+    if (turnCacheRef.current.locale !== locale) turnCacheRef.current = { turns: [], locale };
+    return buildTurns(messages, { t, lastTurnRunning: isAgentProcessing, stoppedTurns, stream: turnStream.elements }, turnCacheRef.current);
+  }, [messages, isAgentProcessing, stoppedTurns, turnStream.elements, t, locale]);
 
   const anchor = planAnchorIndex(turns, todos);
 
@@ -141,7 +145,7 @@ const ChatMessages: React.FC<ChatMessagesProps> = ({
     >
       {turns.length === 0 && !isAgentProcessing && !notice && (
         <Typography variant="body2" sx={{ m: "auto", maxWidth: "18rem", textAlign: "center", color: "text.secondary" }}>
-          Ask about a job, a CV or your applications.
+          {t("messages.empty")}
         </Typography>
       )}
       {turns.map((turn, index) => {
@@ -163,7 +167,7 @@ const ChatMessages: React.FC<ChatMessagesProps> = ({
           <Box role="status" aria-live="polite" sx={{ display: "flex", alignItems: "center", gap: 1, minHeight: 22 }}>
             <Spinner />
             <Typography variant="caption" sx={{ fontWeight: 500, color: "text.primary" }}>
-              {turnStream.elements.at(-1)?.kind === "thinking" ? "Thinking" : "Working"}
+              {turnStream.elements.at(-1)?.kind === "thinking" ? t("turn.activity.thinking") : t("turn.activity.working")}
             </Typography>
           </Box>
         </CurriRow>
@@ -172,7 +176,7 @@ const ChatMessages: React.FC<ChatMessagesProps> = ({
         <ErrorMessage
           message={{ id: "stream-notice", role: "ERROR", content: notice, timestamp: "", agent_type: null, metadata: null }}
           tone={streamState === "error" ? "error" : "warning"}
-          title={streamState === "error" ? "Error" : streamState === "interrupted" ? "Server restarted" : "Connection lost"}
+          title={streamState === "error" ? t("errorMessage.title") : streamState === "interrupted" ? t("errorMessage.serverRestarted") : t("errorMessage.connectionLost")}
         />
       )}
     </Box>

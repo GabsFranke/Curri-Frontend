@@ -1,6 +1,7 @@
 "use client";
 
 import React, { forwardRef, useId } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { Box, Card, Link, ListItemIcon, ListItemText, MenuItem, Typography, type MenuItemProps } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import {
@@ -20,6 +21,7 @@ import { statusDotColor } from "../applicationStatus";
 import { formatDay } from "../applicationDates";
 import { FLAG_COLORS, attentionText, type AttentionItem } from "../attention/needsAttention";
 import { DROP_TARGETS, closedOutcome, dropTargetLabel } from "./boardColumns";
+import type { ApplicationsT } from "../applicationsT";
 
 /** Marks a card (`data-application-card="<id>"`) and its title, where focus goes back to. */
 export const CARD_ATTR = "data-application-card";
@@ -239,14 +241,16 @@ export const ApplicationCardFace = forwardRef<HTMLDivElement, ApplicationCardFac
   { application, flag = null, fresh = false, titleProps, more, chat, lifted = false, placeholder = false, pending = false, ...rootProps },
   ref
 ) {
+  const t = useTranslations("app.applications");
+  const locale = useLocale();
   const titleId = useId();
-  const outcome = closedOutcome(application);
+  const outcome = closedOutcome(application, t);
   // An upcoming follow-up takes the date's place; a due or late one is the flag, under the day applied.
   const followUpFlagged = flag?.reason === "follow-up-late" || flag?.reason === "follow-up-today";
   const dateText =
     application.follow_up_date && !outcome && !followUpFlagged
-      ? `Follow-up ${formatDay(application.follow_up_date)}`
-      : `Applied ${formatDay(application.application_date)}`;
+      ? t("card.followUpOn", { date: formatDay(application.follow_up_date, new Date(), locale) })
+      : t("card.appliedOn", { date: formatDay(application.application_date, new Date(), locale) });
 
   return (
     <Card
@@ -274,9 +278,9 @@ export const ApplicationCardFace = forwardRef<HTMLDivElement, ApplicationCardFac
           {application.job_title}
         </Typography>
       )}
-      {application.cv && <CardLine icon={<CvIcon />}>{application.cv.cv_name || "Untitled CV"}</CardLine>}
+      {application.cv && <CardLine icon={<CvIcon />}>{application.cv.cv_name || t("card.untitledCv")}</CardLine>}
       <CardLine icon={<DateIcon />}>{dateText}</CardLine>
-      {flag && !outcome && <CardLine color={FLAG_COLORS[flag.reason]}>{attentionText(flag)}</CardLine>}
+      {flag && !outcome && <CardLine color={FLAG_COLORS[flag.reason]}>{attentionText(flag, t)}</CardLine>}
       {outcome && (
         <Typography
           variant="caption"
@@ -305,18 +309,19 @@ function StatusMenuDot({ status }: { status: ApplicationStatus }) {
 
 /** An item of a "Move to" menu: the status's dot and its name on the board ("Offer", "Rejected"). */
 export function MoveToItem({ status, ...itemProps }: { status: ApplicationStatus } & MenuItemProps) {
+  const t = useTranslations("app.applications");
   return (
     <MenuItem {...itemProps}>
       <ListItemIcon>
         <StatusMenuDot status={status} />
       </ListItemIcon>
-      <ListItemText>{dropTargetLabel(status)}</ListItemText>
+      <ListItemText>{dropTargetLabel(status, t)}</ListItemText>
     </MenuItem>
   );
 }
 
 /** The application as chat context: its job, labelled "Role at Company". */
-export function applicationChatItem(application: Application): ChatContextInput {
+export function applicationChatItem(application: Application, t: ApplicationsT): ChatContextInput {
   return {
     id: `job-application-${application.id}`,
     type: "job",
@@ -328,7 +333,7 @@ export function applicationChatItem(application: Application): ChatContextInput 
       status: application.status,
     },
     label: application.job_title
-      ? `${application.job_title} at ${application.company_name}`
+      ? t("card.roleAtCompany", { role: application.job_title, company: application.company_name })
       : application.company_name,
   };
 }
@@ -363,14 +368,15 @@ export default function ApplicationBoardCard({
   flag = null,
   fresh = false,
 }: ApplicationBoardCardProps) {
+  const t = useTranslations("app.applications");
   const addToChat = useAddToChat();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
     id: application.id,
     data: { application } satisfies ApplicationDragData,
-    attributes: { roleDescription: "draggable application" },
+    attributes: { roleDescription: t("card.draggable") },
   });
   const company = application.company_name;
-  const chatItem = applicationChatItem(application);
+  const chatItem = applicationChatItem(application, t);
 
   return (
     <ApplicationCardFace
@@ -396,25 +402,25 @@ export default function ApplicationBoardCard({
         // The menu renders in a portal, but its events still bubble here: none of them starts a drag.
         <NoDrag className={CARD_MORE_CLASS} sx={{ mr: -0.5 }}>
           <EntityMenu
-            label={`More for ${company}`}
-            entityName="application"
+            label={t("card.moreFor", { company })}
+            entityName={t("card.entityName")}
             groups={[
               {
-                heading: "Move to",
+                heading: t("card.moveTo"),
                 actions: DROP_TARGETS.filter((status) => status !== application.status).map((status) => ({
-                  label: dropTargetLabel(status),
+                  label: dropTargetLabel(status, t),
                   icon: <StatusMenuDot status={status} />,
                   onClick: () => onMove(application.id, status),
                 })),
               },
             ]}
             actions={[
-              { label: "Open", icon: <OpenIcon fontSize="small" />, onClick: () => onOpen(application.id) },
-              { label: "Add to chat", icon: <AddToChatIcon fontSize="small" />, onClick: () => addToChat(chatItem) },
+              { label: t("card.open"), icon: <OpenIcon fontSize="small" />, onClick: () => onOpen(application.id) },
+              { label: t("card.addToChat"), icon: <AddToChatIcon fontSize="small" />, onClick: () => addToChat(chatItem) },
             ]}
             onDelete={() => onDelete(application)}
-            confirmQuestion={`Delete the application to ${company}?`}
-            confirmNote="Its history goes with it. You can't undo this."
+            confirmQuestion={t("card.deleteQuestion", { company })}
+            confirmNote={t("card.deleteNote")}
           />
         </NoDrag>
       }

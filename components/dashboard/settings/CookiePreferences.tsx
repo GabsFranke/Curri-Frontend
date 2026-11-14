@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   Box,
   Button,
@@ -10,6 +11,7 @@ import {
 } from '@mui/material';
 import CookieIcon from '@mui/icons-material/Cookie';
 import { SettingRow } from '@/components/ui/SettingsSection';
+import { intlLocale } from '@/lib/i18n/format';
 
 interface CookiePreferences {
   necessary: boolean;
@@ -64,6 +66,8 @@ function CookieKind({
 }
 
 export default function CookiePreferences() {
+  const t = useTranslations('app.settings.cookies');
+  const locale = useLocale();
   const [preferences, setPreferences] = useState<CookiePreferences>({
     necessary: true,
     analytics: false,
@@ -106,35 +110,35 @@ export default function CookiePreferences() {
 
   return (
     <SettingRow
-      title="Cookie preferences"
-      description="Manage your cookie preferences. Changes will take effect after page reload."
+      title={t('title')}
+      description={t('description')}
     >
       {saved && (
         <Alert severity="success" onClose={() => setSaved(false)}>
-          Cookie preferences saved! Page will reload shortly...
+          {t('saved')}
         </Alert>
       )}
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
         <CookieKind
-          title="Essential cookies"
-          description="Required for authentication and basic site functionality. Cannot be disabled."
+          title={t('essential.title')}
+          description={t('essential.description')}
           checked={preferences.necessary}
           disabled
         />
         <CookieKind
-          title="Analytics cookies"
-          description="Help us understand how you use Curri so we can improve it. Uses Google Analytics."
+          title={t('analytics.title')}
+          description={t('analytics.description')}
           checked={preferences.analytics}
           onChange={(analytics) => setPreferences({ ...preferences, analytics })}
         />
       </Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
         <Button variant="outlined" size="small" startIcon={<CookieIcon />} onClick={handleSave}>
-          Save cookie preferences
+          {t('save')}
         </Button>
         {preferences.timestamp && (
           <Typography variant="caption" sx={{ color: "text.secondary" }}>
-            Last updated: {new Date(preferences.timestamp).toLocaleString()}
+            {t('lastUpdated', { date: new Date(preferences.timestamp).toLocaleString(intlLocale(locale)) })}
           </Typography>
         )}
       </Box>

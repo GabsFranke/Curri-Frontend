@@ -1,52 +1,42 @@
 import type { FaqItem } from "@/components/public";
+import type { MarketingT } from "@/components/landing/marketingT";
 import { GLM_SAVING_PERCENT } from "@/lib/pricing";
 
 /** What every account gets, whatever it pays. */
-export const INCLUDED = [
-  "Three AI levels: Fast, Standard and Best",
-  "Every CV template",
-  "Importing your profile from a PDF",
-  "Your own custom templates",
-  "Editing your CVs and templates",
-  "The free job board",
-];
+export const included = (t: MarketingT): string[] => t.raw("pricing.included.items") as string[];
 
 /** The pricing FAQ: shown on the page and, word for word, in its FAQPage JSON-LD. */
-export const FAQS: FaqItem[] = [
+export const pricingFaqs = (t: MarketingT): FaqItem[] => [
   {
-    question: "Do I need a subscription?",
-    answer:
-      "No. You can buy credits once and use them whenever you like. A subscription gives you its credits for each billing period.",
+    question: t("pricing.faq.items.subscription.question"),
+    answer: t("pricing.faq.items.subscription.answer"),
   },
   {
-    question: "Do one-time credits expire?",
-    answer: "No. Credits you buy once never expire, so you can use them next month or next year.",
+    question: t("pricing.faq.items.oneTimeExpire.question"),
+    answer: t("pricing.faq.items.oneTimeExpire.answer"),
   },
   {
-    question: "What about subscription credits?",
-    answer:
-      "Each renewal gives you the plan's credits for that period. Subscription credits you have not used by the end of the period expire.",
+    question: t("pricing.faq.items.subscriptionCredits.question"),
+    answer: t("pricing.faq.items.subscriptionCredits.answer"),
   },
   {
-    question: "Can I cancel my subscription?",
-    answer:
-      "Yes, any time. You keep the plan and its credits until the end of the period you paid for; when it ends without renewing, its remaining credits end with it. Credits you bought once stay in your account.",
+    question: t("pricing.faq.items.cancel.question"),
+    answer: t("pricing.faq.items.cancel.answer"),
   },
   {
-    question: "Are all features included?",
-    answer: "Yes. Every account gets every feature and every template. There are no premium tiers.",
+    question: t("pricing.faq.items.features.question"),
+    answer: t("pricing.faq.items.features.answer"),
   },
   {
-    question: "What if I run out of credits?",
-    answer: "Buy more with a one-time top-up or start a subscription. Credits are added as soon as the payment goes through.",
+    question: t("pricing.faq.items.runOut.question"),
+    answer: t("pricing.faq.items.runOut.answer"),
   },
   {
-    question: "What's the difference between Claude and GLM?",
-    answer: `Both make professional CVs with the same features. GLM costs about ${GLM_SAVING_PERCENT}% less per CV, and Claude Sonnet costs more. Pick the one that fits your budget.`,
+    question: t("pricing.faq.items.models.question"),
+    answer: t("pricing.faq.items.models.answer", { percent: GLM_SAVING_PERCENT }),
   },
   {
-    question: "Can I switch between AI models?",
-    answer:
-      "Yes. Pick Fast, Standard or Best in your dashboard settings, and change it any time. The features stay the same; only the price per CV changes. The prices on this page are for Standard, which runs Claude Sonnet or GLM.",
+    question: t("pricing.faq.items.switch.question"),
+    answer: t("pricing.faq.items.switch.answer"),
   },
 ];

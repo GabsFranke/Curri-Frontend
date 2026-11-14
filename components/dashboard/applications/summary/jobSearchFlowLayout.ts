@@ -78,8 +78,11 @@ const LABEL_CLEARANCE = 8;
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 
 /** Roughly how wide a node's label is: its outcome, then its count ("Interviews 12"). */
-export const flowLabelWidth = ({ label, count }: Pick<JobSearchFlowNode, "label" | "count">): number =>
-  (label.length + 1 + count.toLocaleString("en-US").length) * LABEL_CHAR_WIDTH;
+export const flowLabelWidth = ({ label, count }: Pick<JobSearchFlowNode, "label" | "count">): number => {
+  // The count's digits and the separators a locale puts between its thousands.
+  const digits = String(count).length;
+  return (label.length + 1 + digits + Math.floor((digits - 1) / 3)) * LABEL_CHAR_WIDTH;
+};
 
 /**
  * The largest scale (px per application) at which a column's bars, each at

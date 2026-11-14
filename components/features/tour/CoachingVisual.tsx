@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import ChatTurn from "@/components/dashboard/chat/components/turn/ChatTurn";
 import { buildTurns } from "@/components/dashboard/chat/components/turn/turnModel";
@@ -15,7 +15,6 @@ const CHAT_WIDTH = 440;
 const AT = "2026-11-01T10:00:00.000Z";
 const TOOL = "update_experience_data_tool";
 const CALL_ID = "coaching-call-1";
-const STEP = "Adding a result to your Northside Clinic entry";
 
 const message = (id: string, role: ChatMessage["role"], content: string, extra: Partial<ChatMessage> = {}): ChatMessage => ({
   id,
@@ -27,17 +26,19 @@ const message = (id: string, role: ChatMessage["role"], content: string, extra: 
   ...extra,
 });
 
+type Translator = ReturnType<typeof useTranslations<"pages">>;
+
 /**
  * The conversation as saved rows: two turns, the second with the profile edit
  * as a tool call and its result, so the chat draws its own work line and its
  * "Your profile" result card for it.
  */
-const ROWS: ChatMessage[] = [
-  message("u1", "USER", "My Northside Clinic entry feels thin. What would make it stronger?"),
-  message("a1", "AGENT", "A result would help. Did your tests ever catch a problem before release?", {
+const rows = (t: Translator): ChatMessage[] => [
+  message("u1", "USER", t("features.visuals.coaching.userFirst")),
+  message("a1", "AGENT", t("features.visuals.coaching.agentFirst"), {
     metadata: { key: "coaching-a1", type: "agent_response", call_id: "coaching-call-0" },
   }),
-  message("u2", "USER", "The Jest suite caught a double-booking bug a week before launch."),
+  message("u2", "USER", t("features.visuals.coaching.userSecond")),
   message("t1", "TOOL_CALL", `Using tool: ${TOOL}`, {
     metadata: {
       key: "coaching-tool",
@@ -46,7 +47,7 @@ const ROWS: ChatMessage[] = [
       tool_name: TOOL,
       tool_input: {},
       tool_call_id: "coaching-tool",
-      user_facing_msg: STEP,
+      user_facing_msg: t("features.visuals.coaching.step"),
     },
   }),
   message("r1", "TOOL_RESULT", "Experience item updated successfully", {
@@ -64,7 +65,7 @@ const ROWS: ChatMessage[] = [
   message(
     "a2",
     "AGENT",
-    "I added it to your Northside Clinic entry: Wrote the Jest suite for the booking flow, which caught a double-booking bug a week before launch.",
+    t("features.visuals.coaching.agentSecond"),
     { metadata: { key: "coaching-a2", type: "agent_response", call_id: "coaching-call-2" } }
   ),
 ];
@@ -80,13 +81,15 @@ const animateRow = () => false;
  */
 export default function CoachingVisual() {
   const locale = useLocale();
+  const t = useTranslations("pages");
+  const tChat = useTranslations("chat");
   const turns = useMemo(
     () =>
-      buildTurns(ROWS, { lastTurnRunning: false }).map((turn) => ({
+      buildTurns(rows(t), { t: tChat, lastTurnRunning: false }).map((turn) => ({
         ...turn,
         results: turn.results.map((card) => ({ ...card, href: startFreeHref(locale) })),
       })),
-    [locale]
+    [locale, t, tChat]
   );
 
   return (

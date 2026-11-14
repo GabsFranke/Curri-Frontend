@@ -12,7 +12,7 @@ import { useUser } from "@auth0/nextjs-auth0";
 import { createAppTheme } from "@/styles/theme";
 import type { PublicTemplate } from "@/components/features/types";
 import { fetchAllPublicTemplates } from "@/lib/templates/publicTemplatesServer";
-import { templatesContent } from "../../features/featureContent";
+import { templatesContent } from "../../features/__tests__/englishContent.harness";
 import TemplatesPage, { generateMetadata, revalidate } from "../page";
 
 jest.mock("@/lib/templates/publicTemplatesServer", () => ({ fetchAllPublicTemplates: jest.fn() }));

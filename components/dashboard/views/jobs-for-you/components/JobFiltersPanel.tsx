@@ -13,6 +13,7 @@ import {
   Typography,
   useMediaQuery,
 } from "@mui/material";
+import { useFormatter, useTranslations } from "next-intl";
 import { useTheme, type Theme } from "@mui/material/styles";
 import CloseIcon from "@mui/icons-material/Close";
 import LockIcon from "@mui/icons-material/Lock";
@@ -21,19 +22,20 @@ import { InspectorGroup } from "@/components/ui/Inspector";
 import SidePanel from "@/components/ui/patterns/SidePanel";
 import { REDUCED_MOTION_QUERY } from "@/lib/motion";
 import {
-  DATE_POSTED_LABELS,
   DEFAULT_SALARY_CURRENCY,
   DEFAULT_SALARY_PERIOD,
   EMPLOYMENT_TYPES,
-  EMPLOYMENT_TYPE_LABELS,
   FILTER_GROUPS,
   MAX_ELIGIBLE_COUNTRIES,
   MATCH_TIER_FILTERS,
-  MATCH_TIER_FILTER_LABELS,
-  MATCH_TIER_RANGES,
   SENIORITIES,
-  SENIORITY_LABELS,
   countActiveValues,
+  datePostedLabels,
+  employmentTypeLabels,
+  filterGroups,
+  matchTierFilterLabels,
+  matchTierRanges,
+  seniorityLabels,
   countGroupValues,
   getFilterCategory,
   normalizeFilters,
@@ -41,9 +43,10 @@ import {
   type FilterGroupId,
 } from "@/lib/jobs/jobFilters";
 import { EXCHANGE_RATES_CREDIT } from "@/lib/jobs/jobUtils";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import type { DatePosted, FeedFacets, JobSearchFilters, SalaryFilterPeriod } from "@/types/jobs.types";
 import CountryPicker from "./CountryPicker";
-import { ChoiceChip, ChoiceChipRadios, SegmentedChoice, countedName } from "./FilterChoices";
+import { ChoiceChip, ChoiceChipRadios, SegmentedChoice, useCountedName } from "./FilterChoices";
 import FilterTermInput from "./FilterTermInput";
 import { LockedTooltip } from "./LockedControls";
 import SalaryAmountInput from "./SalaryAmountInput";
@@ -234,8 +237,6 @@ function rebaseFilters(draft: JobSearchFilters, base: JobSearchFilters, applied:
   return normalizeFilters(next as JobSearchFilters);
 }
 
-const jobsLabel = (count: number) => `${count.toLocaleString("en-US")} ${count === 1 ? "job" : "jobs"}`;
-
 /**
  * The panel's content: the title with the live job count and Clear all, the
  * five groups (collapsible, each with its number of active values), and on
@@ -257,6 +258,10 @@ function FiltersBody({
   focusOnOpen,
   reducedMotion,
 }: FiltersBodyProps) {
+  const t = useTranslations("jobsForYou");
+  const text = useJobsText();
+  const countedName = useCountedName();
+  const format = useFormatter();
   const theme = useTheme();
   const { guest } = useJobsAccess();
   const idPrefix = useId();
@@ -434,13 +439,24 @@ function FiltersBody({
               aria-hidden
               sx={(countTheme) => ({ typography: "caption", fontFamily: countTheme.tokens.font.mono, color: "text.secondary" })}
             >
-              {count.toLocaleString("en-US")}
+              {format.number(count)}
             </Box>
           )}
         </Box>
       }
       sx={{ mx: 0, gap: 1, justifyContent: "space-between", "& .MuiFormControlLabel-label": { flex: 1, typography: "body2" } }}
     />
+  );
+
+  const monoNumber = (chunks: React.ReactNode) => (
+    <Box component="span" sx={{ fontFamily: theme.tokens.font.mono, color: "text.primary" }}>
+      {chunks}
+    </Box>
+  );
+  const dimNumber = (chunks: React.ReactNode) => (
+    <Box component="span" sx={{ fontFamily: theme.tokens.font.mono }}>
+      {chunks}
+    </Box>
   );
 
   const renderGroup = (group: FilterGroupId) => {
@@ -450,56 +466,60 @@ function FiltersBody({
           <>
             {field(
               "date",
-              "Date posted",
+              t("filtersPanel.datePosted"),
               (labelId) => (
                 <ChoiceChipRadios<DatePosted | undefined>
                   labelledBy={labelId}
                   value={draft.datePosted}
                   onChange={(value) => update({ datePosted: value })}
                   options={[
-                    ...DATE_WINDOWS.map((value) => ({ value, label: DATE_POSTED_LABELS[value] })),
-                    { value: undefined, label: "Last 2 months", name: "Last 2 months (default)" },
-                    { value: "any", label: DATE_POSTED_LABELS.any },
+                    ...DATE_WINDOWS.map((value) => ({ value, label: datePostedLabels(text)[value] })),
+                    { value: undefined, label: t("filtersPanel.last2Months"), name: t("filtersPanel.last2MonthsDefault") },
+                    { value: "any", label: datePostedLabels(text).any },
                   ]}
                 />
               ),
-              "A time window leaves out jobs without a posted date."
+              t("filtersPanel.datePostedNote")
             )}
             {guest
               ? // A visitor has no match scores.
-                field("match", "Match score", <LockedRow label="Match score" feature="match" />)
+                field("match", t("filtersPanel.matchScore"), <LockedRow label={t("filtersPanel.matchScore")} feature="match" />)
               : field(
                   "match",
-                  "Match score",
+                  t("filtersPanel.matchScore"),
                   chipRow(
                     MATCH_TIER_FILTERS.map((tier) => (
                       <ChoiceChip
                         key={tier}
-                        label={MATCH_TIER_FILTER_LABELS[tier]}
+                        label={matchTierFilterLabels(text)[tier]}
                         count={facets?.matchTiers[tier]}
                         selected={draft.matchTiers?.includes(tier) ?? false}
                         onClick={() => update({ matchTiers: toggle(MATCH_TIER_FILTERS, draft.matchTiers, tier) })}
                       />
                     ))
                   ),
-                  `Strong match is ${MATCH_TIER_RANGES.strong}, good ${MATCH_TIER_RANGES.moderate}, stretch ${MATCH_TIER_RANGES.weak}.`
+                  t("filtersPanel.matchScoreNote", {
+                    strong: matchTierRanges(text).strong,
+                    good: matchTierRanges(text).moderate,
+                    stretch: matchTierRanges(text).weak,
+                  })
                 )}
             {field(
               "exclude",
-              "Exclude",
+              t("filtersPanel.exclude"),
               <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
-                {switchRow("Hide jobs that may be closed", draft.hideStale === true, (checked) =>
+                {switchRow(t("filtersPanel.hideStale"), draft.hideStale === true, (checked) =>
                   update({ hideStale: checked })
                 )}
                 {guest
                   ? // A visitor has no viewed jobs to hide.
-                    <LockedRow label="Hide jobs I've viewed" feature="viewed" />
-                  : switchRow("Hide jobs I've viewed", draft.hideViewed === true, (checked) =>
+                    <LockedRow label={t("filtersPanel.hideViewed")} feature="viewed" />
+                  : switchRow(t("filtersPanel.hideViewed"), draft.hideViewed === true, (checked) =>
                       update({ hideViewed: checked })
                     )}
               </Box>,
               // Applied jobs always leave All (they are in the Applied tab): no filter for them.
-              guest ? undefined : "Jobs you applied to are in the Applied tab."
+              guest ? undefined : t("filtersPanel.excludeNote")
             )}
           </>
         );
@@ -513,81 +533,76 @@ function FiltersBody({
         return (
           <>
             <FilterTermInput
-              label="Title includes any of"
+              label={t("filtersPanel.titleIncludes")}
               values={draft.titleIncludes ?? []}
               onChange={(values) => update({ titleIncludes: values })}
-              placeholder="e.g. Frontend, React"
+              placeholder={t("filtersPanel.titleIncludesPlaceholder")}
             />
             <FilterTermInput
-              label="Title excludes"
+              label={t("filtersPanel.titleExcludes")}
               values={draft.titleExcludes ?? []}
               onChange={(values) => update({ titleExcludes: values })}
-              placeholder="e.g. Senior, Lead"
+              placeholder={t("filtersPanel.titleExcludesPlaceholder")}
             />
-            {caption(
-              <>
-                Press Enter or type a comma to add a term. Whole words, any case: &quot;Java&quot; does not match
-                &quot;JavaScript&quot;.
-              </>
-            )}
+            {caption(t("filtersPanel.termsNote"))}
             <FilterTermInput
-              label="Mentions any of"
+              label={t("filtersPanel.keywordIncludes")}
               values={draft.keywordIncludes ?? []}
               onChange={(values) => update({ keywordIncludes: values })}
-              placeholder="e.g. TypeScript, GraphQL"
+              placeholder={t("filtersPanel.keywordIncludesPlaceholder")}
             />
             <FilterTermInput
-              label="Doesn't mention"
+              label={t("filtersPanel.keywordExcludes")}
               values={draft.keywordExcludes ?? []}
               onChange={(values) => update({ keywordExcludes: values })}
-              placeholder="e.g. PHP, .NET"
+              placeholder={t("filtersPanel.keywordExcludesPlaceholder")}
             />
-            {caption("Searches the job title and description, the same way.")}
+            {caption(t("filtersPanel.keywordNote"))}
             {field(
               "seniority",
-              "Seniority",
+              t("filtersPanel.seniority"),
               chipRow(
                 SENIORITIES.map((level) => (
                   <ChoiceChip
                     key={level}
-                    label={SENIORITY_LABELS[level]}
+                    label={seniorityLabels(text)[level]}
                     count={facets?.seniorities[level]}
                     selected={draft.seniorities?.includes(level) ?? false}
                     onClick={() => update({ seniorities: toggle(SENIORITIES, draft.seniorities, level) })}
                   />
                 ))
               ),
-              "Based on the job title."
+              t("filtersPanel.seniorityNote")
             )}
             {field(
               "years",
-              "Years of experience, at most",
+              t("filtersPanel.years"),
               (labelId) => (
                 <ChoiceChipRadios<number | undefined>
                   labelledBy={labelId}
                   value={years}
                   onChange={(value) => update({ maxYearsExperience: value })}
                   options={[
-                    { value: undefined, label: "Any" },
+                    { value: undefined, label: t("filtersPanel.any") },
                     ...yearOptions.map((value) => ({
                       value,
-                      label: value === 0 ? "None" : String(value),
-                      name: value === 0 ? "No experience required" : `Up to ${value} ${value === 1 ? "year" : "years"}`,
+                      label: value === 0 ? t("filtersPanel.yearsNone") : String(value),
+                      name: value === 0 ? t("filtersPanel.yearsNoExperience") : t("filtersPanel.yearsUpTo", { count: value }),
                       numeric: value > 0,
                     })),
                   ]}
                 />
               ),
-              "Jobs that don't say how many years they require are kept."
+              t("filtersPanel.yearsNote")
             )}
             {field(
               "type",
-              "Job type",
+              t("filtersPanel.jobType"),
               chipRow(
                 EMPLOYMENT_TYPES.map((type) => (
                   <ChoiceChip
                     key={type}
-                    label={EMPLOYMENT_TYPE_LABELS[type]}
+                    label={employmentTypeLabels(text)[type]}
                     count={facets?.employmentTypes[type]}
                     selected={draft.employmentTypes?.includes(type) ?? false}
                     onClick={() => update({ employmentTypes: toggle(EMPLOYMENT_TYPES, draft.employmentTypes, type) })}
@@ -605,7 +620,7 @@ function FiltersBody({
           <>
             <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
               <Typography id={workplaceLabelId} component="h3" sx={fieldLabelSx}>
-                Workplace
+                {t("filtersPanel.workplace")}
               </Typography>
               <SegmentedChoice
                 fullWidth
@@ -613,50 +628,47 @@ function FiltersBody({
                 value={draft.remote === undefined ? "any" : draft.remote ? "remote" : "onsite"}
                 onChange={(value) => update({ remote: value === "any" ? undefined : value === "remote" })}
                 options={[
-                  { value: "any", label: "Any", count: facets?.total },
-                  { value: "remote", label: "Remote", count: facets?.workplace.remote },
-                  { value: "onsite", label: "On-site", count: facets?.workplace.onsite },
+                  { value: "any", label: t("filtersPanel.any"), count: facets?.total },
+                  { value: "remote", label: t("filtersPanel.remote"), count: facets?.workplace.remote },
+                  { value: "onsite", label: t("filtersPanel.onsite"), count: facets?.workplace.onsite },
                 ]}
               />
             </Box>
             <CountryPicker
-              label="Open to candidates in"
+              label={t("filtersPanel.openTo")}
               values={draft.eligibleCountries ?? []}
               onChange={(values) => update({ eligibleCountries: values })}
               max={MAX_ELIGIBLE_COUNTRIES}
               counts={facets?.countries}
-              placeholder="e.g. Argentina"
+              placeholder={t("filtersPanel.openToPlaceholder")}
             />
             {caption(
-              `Remote jobs open to candidates in these countries, and on-site jobs located there.${
-                unknownReach > 0 && draft.includeUnknownReach !== true
-                  ? ` ${unknownReach.toLocaleString("en-US")} remote ${
-                      unknownReach === 1 ? "job doesn't say who can apply and is" : "jobs don't say who can apply and are"
-                    } left out once you choose a country.`
-                  : ""
-              }`
+              t("filtersPanel.openToNote") +
+                (unknownReach > 0 && draft.includeUnknownReach !== true
+                  ? ` ${t("filtersPanel.openToUnknown", { count: unknownReach })}`
+                  : "")
             )}
             {switchRow(
-              "Include jobs open worldwide",
+              t("filtersPanel.worldwide"),
               draft.excludeWorldwide !== true,
               (checked) => update({ excludeWorldwide: !checked }),
               facets?.worldwide
             )}
             {switchRow(
-              "Include jobs that don't say who can apply",
+              t("filtersPanel.unknownReach"),
               draft.includeUnknownReach === true,
               (checked) => update({ includeUnknownReach: checked }),
               facets?.reachUnknown
             )}
             <FilterTermInput
-              label="City or area"
+              label={t("filtersPanel.cityOrArea")}
               values={draft.locations ?? []}
               onChange={(values) => update({ locations: values })}
               suggestions={facets?.locations}
               commaAdds={false}
-              placeholder="e.g. Berlin, Germany"
+              placeholder={t("filtersPanel.cityOrAreaPlaceholder")}
             />
-            {caption("Pick a suggestion or type a place and press Enter. Matches whole words of the job's location.")}
+            {caption(t("filtersPanel.cityNote"))}
           </>
         );
       }
@@ -665,7 +677,7 @@ function FiltersBody({
           <>
             {field(
               "salary",
-              "Minimum salary",
+              t("filtersPanel.minimumSalary"),
               <SalaryAmountInput
                 amount={draft.salaryMin}
                 currency={salaryChoice.currency}
@@ -687,17 +699,16 @@ function FiltersBody({
               />
             )}
             {switchRow(
-              "Only jobs that list a salary",
+              t("filtersPanel.salaryRequired"),
               draft.salaryRequired === true,
               (checked) => update({ salaryRequired: checked }),
               facets?.withSalary
             )}
             {caption(
               <>
-                A minimum keeps jobs that don&apos;t list a salary, or list one that can&apos;t be converted, unless you
-                also choose Only jobs that list a salary. Other currencies are converted with daily exchange rates.{" "}
+                {t("filtersPanel.salaryNote")}{" "}
                 <Link href={EXCHANGE_RATES_CREDIT.href} target="_blank" rel="noopener" underline="hover">
-                  {EXCHANGE_RATES_CREDIT.label}
+                  {text.t("salary.ratesCredit")}
                 </Link>
               </>
             )}
@@ -707,20 +718,20 @@ function FiltersBody({
         return (
           <>
             <FilterTermInput
-              label="Only these companies"
+              label={t("filtersPanel.onlyCompanies")}
               values={draft.companies ?? []}
               onChange={(values) => update({ companies: values })}
               suggestions={facets?.companies}
               commaAdds={false}
             />
             <FilterTermInput
-              label="Hide these companies"
+              label={t("filtersPanel.hideCompanies")}
               values={draft.excludeCompanies ?? []}
               onChange={(values) => update({ excludeCompanies: values })}
               suggestions={facets?.companies}
               commaAdds={false}
             />
-            {caption("Pick a suggestion or type a name and press Enter.")}
+            {caption(t("filtersPanel.companyNote"))}
           </>
         );
     }
@@ -750,7 +761,7 @@ function FiltersBody({
           variant="h6"
           sx={{ outline: "none" }}
         >
-          Filters
+          {t("filtersPanel.title")}
         </Typography>
         <Typography
           component="span"
@@ -765,17 +776,11 @@ function FiltersBody({
         >
           {shownTotal !== null && (
             <>
-              <Box component="span" sx={{ fontFamily: theme.tokens.font.mono, color: "text.primary" }}>
-                {shownTotal.toLocaleString("en-US")}
-              </Box>
-              {` ${shownTotal === 1 ? "job" : "jobs"}`}
+              {t.rich("filtersPanel.count", { count: shownTotal, num: monoNumber })}
               {/* A capped board says so under the count, so it never reads as the whole board. */}
               {newestOf !== undefined && (
                 <Box component="span" sx={{ display: "block", typography: "caption", lineHeight: 1.3 }}>
-                  {"of the newest "}
-                  <Box component="span" sx={{ fontFamily: theme.tokens.font.mono }}>
-                    {newestOf.toLocaleString("en-US")}
-                  </Box>
+                  {t.rich("filtersPanel.newestOf", { count: newestOf, num: dimNumber })}
                 </Box>
               )}
             </>
@@ -784,15 +789,15 @@ function FiltersBody({
         {/* The count is announced once it settles. */}
         <Box role="status" sx={visuallyHiddenSx}>
           {settled
-            ? `${total} matching ${total === 1 ? "job" : "jobs"}${
-                newestOf !== undefined ? ` of the newest ${newestOf.toLocaleString("en-US")}` : ""
-              }`
+            ? newestOf !== undefined
+              ? t("filtersPanel.matchingOfNewest", { count: total, newest: newestOf })
+              : t("filtersPanel.matching", { count: total })
             : ""}
         </Box>
         <Button size="small" onClick={clearAll} disabled={activeCount === 0} sx={{ ml: "auto", flexShrink: 0 }}>
-          Clear all
+          {t("filtersPanel.clearAll")}
         </Button>
-        <IconButton size="small" onClick={onClose} aria-label="Close filters">
+        <IconButton size="small" onClick={onClose} aria-label={t("filtersPanel.close")}>
           <CloseIcon fontSize="small" />
         </IconButton>
       </Box>
@@ -856,7 +861,7 @@ function FiltersBody({
                 },
               })}
             >
-              <InspectorGroup title={group.label} count={count > 0 ? count : undefined} defaultOpen={openGroups.has(group.id)}>
+              <InspectorGroup title={filterGroups(text).find((item) => item.id === group.id)?.label ?? group.label} count={count > 0 ? count : undefined} defaultOpen={openGroups.has(group.id)}>
                 {renderGroup(group.id)}
               </InspectorGroup>
             </Box>
@@ -874,7 +879,7 @@ function FiltersBody({
               onClose();
             }}
           >
-            {settled ? `Show ${jobsLabel(total)}` : "Show jobs"}
+            {settled ? t("filtersPanel.showJobs", { count: total }) : t("filtersPanel.showJobsPending")}
           </Button>
         </Box>
       )}

@@ -1,12 +1,14 @@
 "use client";
 
 import React from "react";
+import { useFormatter, useTranslations } from "next-intl";
 import { Box, ButtonBase } from "@mui/material";
 import type { Theme } from "@mui/material/styles";
 
 /** "<label>, N jobs": a choice's accessible name with its job count, when known. */
-export function countedName(label: string, count: number | undefined): string {
-  return count === undefined ? label : `${label}, ${count.toLocaleString("en-US")} ${count === 1 ? "job" : "jobs"}`;
+export function useCountedName(): (label: string, count: number | undefined) => string {
+  const t = useTranslations("jobsForYou");
+  return (label, count) => (count === undefined ? label : t("filterChoices.counted", { label, count }));
 }
 
 const countSx = (theme: Theme, on: boolean) => ({
@@ -35,6 +37,8 @@ export interface ChoiceChipProps {
  * (`primary.soft`) when chosen, with its job count in mono.
  */
 export function ChoiceChip({ label, count, selected, onClick, name, numeric = false, radio }: ChoiceChipProps) {
+  const format = useFormatter();
+  const countedName = useCountedName();
   const accessibleName = countedName(name ?? label, count);
   return (
     <ButtonBase
@@ -68,7 +72,7 @@ export function ChoiceChip({ label, count, selected, onClick, name, numeric = fa
       </Box>
       {count !== undefined && (
         <Box component="span" aria-hidden sx={(theme) => countSx(theme, selected)}>
-          {count.toLocaleString("en-US")}
+          {format.number(count)}
         </Box>
       )}
     </ButtonBase>
@@ -163,6 +167,8 @@ export function SegmentedChoice<T extends string>({
   labelledBy,
   fullWidth = false,
 }: SegmentedChoiceProps<T>) {
+  const format = useFormatter();
+  const countedName = useCountedName();
   return (
     <Box
       role="group"
@@ -214,7 +220,7 @@ export function SegmentedChoice<T extends string>({
             </Box>
             {option.count !== undefined && (
               <Box component="span" aria-hidden sx={(theme) => countSx(theme, selected)}>
-                {option.count.toLocaleString("en-US")}
+                {format.number(option.count)}
               </Box>
             )}
           </ButtonBase>

@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useTranslations } from "next-intl";
 import { useTheme } from "@mui/material/styles";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import ErrorIcon from "@mui/icons-material/Error";
@@ -18,6 +19,7 @@ const SummaryMessage: React.FC<SummaryMessageProps> = ({
   showTimestamp = true,
   state = "success",
 }) => {
+  const t = useTranslations("chat");
   const theme = useTheme();
 
   const content =
@@ -39,13 +41,13 @@ const SummaryMessage: React.FC<SummaryMessageProps> = ({
   const getLabel = () => {
     switch (state) {
       case "loading":
-        return "Summarizing conversation...";
+        return t("summary.loading");
       case "success":
-        return "Conversation Summary";
+        return t("summary.title");
       case "error":
-        return "Failed to Summarize Conversation";
+        return t("summary.failed");
       default:
-        return "Conversation Summary";
+        return t("summary.title");
     }
   };
 
@@ -64,7 +66,7 @@ const SummaryMessage: React.FC<SummaryMessageProps> = ({
       collapsible={state !== "loading"}
     >
       {state !== "loading" && (
-        <BoundedArea label="Conversation summary">
+        <BoundedArea label={t("summary.areaLabel")}>
           <MarkdownRenderer
             content={content}
             className="summary-message-content"

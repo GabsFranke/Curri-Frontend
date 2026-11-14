@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Button, ListItemIcon, ListItemText, Menu, MenuItem } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import CheckIcon from "@mui/icons-material/Check";
@@ -8,7 +9,8 @@ import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import LockIcon from "@mui/icons-material/Lock";
 import SortIcon from "@mui/icons-material/Sort";
 import { jobsPaperSx } from "@/components/jobs/JobsDialog";
-import { SORT_LABELS, SORT_VALUES } from "@/lib/jobs/jobFilters";
+import { SORT_VALUES, sortLabels } from "@/lib/jobs/jobFilters";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import type { FeedSort } from "@/types/jobs.types";
 import { useJobsAccess } from "../context/JobsAccessContext";
 import { LockedTooltip } from "./LockedControls";
@@ -29,6 +31,8 @@ export interface SortMenuButtonProps {
  * match" shows a lock and a tooltip, and opens the sign-up prompt.
  */
 export default function SortMenuButton({ sort, onChange, disabled = false, sx }: SortMenuButtonProps) {
+  const t = useTranslations("jobsForYou");
+  const labels = sortLabels(useJobsText());
   const { guest, requestAccess } = useJobsAccess();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const menuId = useId();
@@ -53,7 +57,7 @@ export default function SortMenuButton({ sort, onChange, disabled = false, sx }:
         aria-controls={anchor ? menuId : undefined}
         sx={[toolbarButtonSx, ...(Array.isArray(sx) ? sx : [sx])]}
       >
-        {`Sort: ${SORT_LABELS[sort]}`}
+        {t("sortMenu.button", { sort: labels[sort] })}
       </Button>
       <Menu
         id={menuId}
@@ -78,7 +82,7 @@ export default function SortMenuButton({ sort, onChange, disabled = false, sx }:
               <ListItemIcon>
                 {locked ? <LockIcon fontSize="small" aria-hidden /> : value === sort && <CheckIcon fontSize="small" />}
               </ListItemIcon>
-              <ListItemText>{SORT_LABELS[value]}</ListItemText>
+              <ListItemText>{labels[value]}</ListItemText>
             </MenuItem>
           );
           return locked ? (

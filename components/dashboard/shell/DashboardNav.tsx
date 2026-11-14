@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { usePathname } from "@/i18n/navigation";
 import Box from "@mui/material/Box";
@@ -24,7 +25,7 @@ import { useBillingStore } from "@/store/billingStore";
 import { NEW_CV_PATH } from "@/components/dashboard/cv-management/cvRoutes";
 import CurriMark from "./CurriMark";
 import { formatCredit, formatCreditCompact } from "@/lib/formatters";
-import { SECTION_LABELS, SHELL_PATHS, getShellRoute, type ShellSection } from "./shellRoutes";
+import { SHELL_PATHS, getShellRoute, type ShellSection } from "./shellRoutes";
 
 /** The nav's width: the longest label ("Applications") fits with a few pixels each side. */
 export const NAV_WIDTH = 72;
@@ -78,6 +79,7 @@ function NavLabel({ children }: { children: React.ReactNode }) {
 }
 
 function NavItem({ section, active }: { section: ShellSection; active: boolean }) {
+  const t = useTranslations("app.shell");
   const Icon = NAV_ICONS[section];
   return (
     <Box
@@ -98,7 +100,7 @@ function NavItem({ section, active }: { section: ShellSection; active: boolean }
       >
         <Icon fontSize="small" />
       </Box>
-      <NavLabel>{SECTION_LABELS[section]}</NavLabel>
+      <NavLabel>{t(`sections.${section}`)}</NavLabel>
     </Box>
   );
 }
@@ -108,6 +110,8 @@ function NavItem({ section, active }: { section: ShellSection; active: boolean }
  * Until the balance is known there is no amount: a skeleton while it loads, just "Credit" if it failed to load.
  */
 function CreditBalance() {
+  const t = useTranslations("app.shell");
+  const locale = useLocale();
   const balanceCents = useBillingStore((state) => state.balanceCents);
   const failed = useBillingStore((state) => state.error !== null);
   const fetchBalance = useBillingStore((state) => state.fetchBalance);
@@ -118,10 +122,10 @@ function CreditBalance() {
 
   const tooltip =
     balanceCents !== null
-      ? `Credit balance ${formatCredit(balanceCents)}. Top up in Billing`
+      ? t("nav.creditTooltip", { balance: formatCredit(balanceCents, locale) })
       : failed
-        ? "Couldn't load your balance. Open Billing to see it."
-        : "Loading your balance";
+        ? t("nav.creditFailed")
+        : t("nav.creditLoading");
   return (
     <Tooltip title={tooltip} placement="right" describeChild>
       <Box
@@ -143,12 +147,12 @@ function CreditBalance() {
             sx={(theme) => ({ fontFamily: theme.tokens.font.mono, fontWeight: 500, color: "text.primary" })}
           >
             {/* The rail is too narrow for every amount: a short one here, the full one in the tooltip. */}
-            {formatCreditCompact(balanceCents)}
+            {formatCreditCompact(balanceCents, locale)}
           </Typography>
         ) : (
           !failed && <Skeleton variant="text" width={28} data-testid="nav-credit-loading" />
         )}
-        <NavLabel>Credit</NavLabel>
+        <NavLabel>{t("nav.credit")}</NavLabel>
       </Box>
     </Tooltip>
   );
@@ -160,6 +164,7 @@ function CreditBalance() {
  * account menu (Settings, Billing, Theme, Log out).
  */
 export default function DashboardNav() {
+  const t = useTranslations("app.shell");
   const pathname = usePathname() ?? "";
   const { section: activeSection } = getShellRoute(pathname);
 
@@ -168,7 +173,7 @@ export default function DashboardNav() {
   return (
     <Box
       component="nav"
-      aria-label="Main"
+      aria-label={t("nav.main")}
       className="dashboard-sidebar"
       sx={{
         width: NAV_WIDTH,
@@ -190,7 +195,7 @@ export default function DashboardNav() {
       <Box
         component={Link}
         href="/"
-        aria-label="Curri home"
+        aria-label={t("nav.home")}
         sx={{ display: "flex", justifyContent: "center", pt: 0.5, pb: 1.5, color: "text.primary", textDecoration: "none" }}
       >
         <CurriMark />
@@ -212,7 +217,7 @@ export default function DashboardNav() {
         >
           <AddIcon />
         </Box>
-        <NavLabel>New CV</NavLabel>
+        <NavLabel>{t("nav.newCv")}</NavLabel>
       </Box>
 
       {MAIN_SECTIONS.map(item)}

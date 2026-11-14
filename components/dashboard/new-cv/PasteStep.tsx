@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { Box, Button, CircularProgress, TextField, Typography } from "@mui/material";
@@ -23,6 +24,9 @@ import {
   pastedDescriptionLength,
 } from "@/lib/jobs/jobUtils";
 import type { ScoreManualPostingRequest } from "@/types/jobs.types";
+import type { JobsText } from "@/lib/jobs/jobsText";
+import { useJobsText } from "@/lib/jobs/useJobsText";
+import type { JobsT } from "@/components/dashboard/views/jobs-for-you/jobsT";
 import { scoreCostText } from "./ScoredJob";
 
 /** Longest title or company the endpoint takes. */
@@ -31,25 +35,21 @@ const FIELD_MAX_LENGTH = 300;
 const URL_MAX_LENGTH = 2048;
 /** The cap of `MANUAL_POSTINGS_LIMIT` when the error does not say it. */
 const DEFAULT_MAX_POSTINGS = 500;
-/** A link the backend would drop: it keeps only http(s) links. */
-const URL_ERROR = "Please enter a valid URL (e.g., https://example.com).";
-
-const formatCount = (count: number) => count.toLocaleString("en-US");
+/** The translator of the `cv.pasteStep` messages. */
+type PasteT = ReturnType<typeof useTranslations<"cv.pasteStep">>;
 
 /** The length rule under the description. */
-export const DESCRIPTION_RULE = `${formatCount(CUSTOM_DESCRIPTION_MIN_LENGTH)} to ${formatCount(
-  CUSTOM_DESCRIPTION_MAX_LENGTH
-)} characters`;
+const descriptionRule = (t: PasteT) => t("descriptionRule", { min: CUSTOM_DESCRIPTION_MIN_LENGTH, max: CUSTOM_DESCRIPTION_MAX_LENGTH });
 
 /** Why the pasted description cannot be scored, or null when it can. Counts what the backend counts. */
-export function descriptionError(text: string): string | null {
+export function descriptionError(text: string, t: PasteT): string | null {
   const length = pastedDescriptionLength(text);
-  if (length === 0) return "Paste the job description.";
+  if (length === 0) return t("pasteDescription");
   if (length < CUSTOM_DESCRIPTION_MIN_LENGTH) {
-    return `Paste at least ${CUSTOM_DESCRIPTION_MIN_LENGTH} characters (${length} so far).`;
+    return t("tooShort", { min: CUSTOM_DESCRIPTION_MIN_LENGTH, length });
   }
   if (length > CUSTOM_DESCRIPTION_MAX_LENGTH) {
-    return `Too long: ${formatCount(length)} characters. Shorten it to ${formatCount(CUSTOM_DESCRIPTION_MAX_LENGTH)}.`;
+    return t("tooLong", { length, max: CUSTOM_DESCRIPTION_MAX_LENGTH });
   }
   return null;
 }
@@ -59,21 +59,21 @@ export function descriptionError(text: string): string | null {
  * an invalid posting, then everything a card's Score says (not enough
  * balance, an empty profile, a full queue, too many requests).
  */
-export function toPasteScoreError(err: unknown): CardScoreError {
+export function toPasteScoreError(err: unknown, t: PasteT, tJobsForYou: JobsT, jobs: JobsText): CardScoreError {
   if (getJobsErrorCode(err) === "MANUAL_POSTINGS_LIMIT") {
     const max = getJobsErrorDetails(err)?.maxPostings;
     return {
-      message: `You can keep at most ${typeof max === "number" ? max : DEFAULT_MAX_POSTINGS} pasted jobs. Unsave one to paste another.`,
+      message: t("pastedLimit", { max: typeof max === "number" ? max : DEFAULT_MAX_POSTINGS }),
       addBalance: false,
     };
   }
   if (getApiErrorStatus(err) === 400) {
     return {
-      message: `Check the posting: the description must be ${DESCRIPTION_RULE}, the title and company at most ${FIELD_MAX_LENGTH} characters each.`,
+      message: t("checkPosting", { rule: descriptionRule(t), max: FIELD_MAX_LENGTH }),
       addBalance: false,
     };
   }
-  return toCardScoreError(err);
+  return toCardScoreError(err, tJobsForYou, jobs);
 }
 
 /** The button whose request is on its way. */
@@ -94,6 +94,9 @@ type PasteAction = "tailor" | "score";
  * nothing.
  */
 export default function PasteStep({ templateId = null }: { templateId?: string | null }) {
+  const t = useTranslations("cv.pasteStep");
+  const tJobsForYou = useTranslations("jobsForYou");
+  const jobs = useJobsText();
   const router = useRouter();
   const { status } = useSearchStatus();
   const [title, setTitle] = useState("");
@@ -122,14 +125,14 @@ export default function PasteStep({ templateId = null }: { templateId?: string |
   const length = pastedDescriptionLength(description);
   const tooLong = length > CUSTOM_DESCRIPTION_MAX_LENGTH;
   // The rule shows until a press finds the text wrong; a text over the limit says so at once.
-  const fieldError = submitted || tooLong ? descriptionError(description) : null;
+  const fieldError = submitted || tooLong ? descriptionError(description, t) : null;
   const urlInvalid = url.trim() !== "" && !isHttpUrl(url.trim());
-  const urlError = submitted && urlInvalid ? URL_ERROR : null;
+  const urlError = submitted && urlInvalid ? t("invalidUrl") : null;
 
   const handleSubmit = async (action: PasteAction) => {
     if (requesting) return;
     setSubmitted(true);
-    if (descriptionError(description)) {
+    if (descriptionError(description, t)) {
       descriptionRef.current?.focus();
       return;
     }
@@ -151,21 +154,21 @@ export default function PasteStep({ templateId = null }: { templateId?: string |
       // The page continues with the stored job and follows its run, if any; this step goes away.
       router.replace(newCvPath(response.postingId, response.run?.id, templateId));
     } catch (err) {
-      setError(toPasteScoreError(err));
+      setError(toPasteScoreError(err, t, tJobsForYou, jobs));
       setRequesting(null);
     }
   };
 
   return (
-    <Box component="section" aria-label="Job posting" sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+    <Box component="section" aria-label={t("sectionLabel")} sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
       <TextField
         fullWidth
         multiline
         required
         minRows={8}
         maxRows={20}
-        label="Job description"
-        placeholder="Paste the job posting here"
+        label={t("descriptionLabel")}
+        placeholder={t("descriptionPlaceholder")}
         inputRef={descriptionRef}
         value={description}
         onChange={(event) => setDescription(event.target.value)}
@@ -174,9 +177,9 @@ export default function PasteStep({ templateId = null }: { templateId?: string |
         helperText={
           <Box component="span" sx={{ display: "flex", justifyContent: "space-between", gap: 2 }}>
             {/* Not live: it changes with every key. A press of either button focuses the field, which reads it. */}
-            <span>{fieldError ?? DESCRIPTION_RULE}</span>
+            <span>{fieldError ?? descriptionRule(t)}</span>
             <Box component="span" sx={{ flexShrink: 0 }}>
-              {`${formatCount(length)} / ${formatCount(CUSTOM_DESCRIPTION_MAX_LENGTH)}`}
+              {t("counter", { count: length, max: CUSTOM_DESCRIPTION_MAX_LENGTH })}
             </Box>
           </Box>
         }
@@ -190,21 +193,21 @@ export default function PasteStep({ templateId = null }: { templateId?: string |
         }}
       >
         <TextField
-          label="Job title"
+          label={t("titleLabel")}
           value={title}
           onChange={(event) => setTitle(event.target.value)}
           disabled={requesting !== null}
           slotProps={{ htmlInput: { maxLength: FIELD_MAX_LENGTH } }}
         />
         <TextField
-          label="Company"
+          label={t("companyLabel")}
           value={company}
           onChange={(event) => setCompany(event.target.value)}
           disabled={requesting !== null}
           slotProps={{ htmlInput: { maxLength: FIELD_MAX_LENGTH } }}
         />
         <TextField
-          label="Link (optional)"
+          label={t("linkLabel")}
           type="url"
           placeholder="https://"
           inputRef={urlRef}
@@ -231,7 +234,7 @@ export default function PasteStep({ templateId = null }: { templateId?: string |
             )
           }
         >
-          Tailor CV
+          {t("tailor")}
         </Button>
         <Button
           variant="outlined"
@@ -245,11 +248,11 @@ export default function PasteStep({ templateId = null }: { templateId?: string |
             )
           }
         >
-          Score job
+          {t("score")}
         </Button>
         {status && (
           <Typography variant="caption" sx={{ color: "text.secondary" }}>
-            {scoreCostText(status.freeScoresLeft ?? 0)}
+            {scoreCostText(status.freeScoresLeft ?? 0, tJobsForYou)}
           </Typography>
         )}
       </Box>

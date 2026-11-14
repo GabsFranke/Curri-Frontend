@@ -90,8 +90,8 @@ beforeEach(() => {
 });
 
 describe("the root layout's Open Graph locale", () => {
-  it("follows the locale", () => {
-    expect(rootMetadata("es").openGraph).toMatchObject({ locale: "es_ES" });
+  it("follows the locale", async () => {
+    expect((await rootMetadata("es")).openGraph).toMatchObject({ locale: "es_ES" });
   });
 });
 

@@ -1,16 +1,18 @@
+import { getLocale, getTranslations } from "next-intl/server";
 import FeaturePage from "@/components/features/FeaturePage";
 import CoachingVisual from "@/components/features/tour/CoachingVisual";
 import { FeatureStructuredData } from "@/components/common/FeatureStructuredData";
-import { careerCoachingContent } from "../featureContent";
+import { buildFeatureContent } from "../featureContent";
 import { featureMetadata } from "../featureMetadata";
 import { loadRelatedPosts } from "../loadRelatedPosts";
 
-export const generateMetadata = featureMetadata(careerCoachingContent);
+export const generateMetadata = featureMetadata("careerCoachingContent");
 
 /** Related posts are read from the blog, kept by the Next server as long as its answers. */
 export const revalidate = 300;
 
 export default async function CareerCoachingPage() {
+  const { careerCoachingContent } = buildFeatureContent(await getTranslations("pages"), await getLocale());
   const relatedPosts = await loadRelatedPosts(careerCoachingContent.blogKeywords);
   const { seo } = careerCoachingContent;
   return (

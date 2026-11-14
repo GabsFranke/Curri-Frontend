@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import LinearProgress from "@mui/material/LinearProgress";
@@ -34,6 +34,7 @@ export interface JobTabProps {
  * otherwise the job as stored on the CV.
  */
 export default function JobTab({ cv }: JobTabProps) {
+  const t = useTranslations("cv.jobTab");
   const locale = useLocale();
   const { job_title: storedTitle, company_name: storedCompany, job_description: description, job_post_url: storedUrl } = cv;
   const { item, error: postingError, notFound, refresh } = usePostingDetail(cv.posting_id ?? null);
@@ -46,9 +47,9 @@ export default function JobTab({ cv }: JobTabProps) {
     return (
       <EmptyState
         icon={<WorkOutlineIcon />}
-        title="This CV is not tied to a job"
-        description="Tailor a CV from a job on the Jobs page and its posting shows here."
-        action={{ label: "Pick from Jobs", href: getPathname({ href: SHELL_PATHS.jobs, locale }) }}
+        title={t("emptyTitle")}
+        description={t("emptyDescription")}
+        action={{ label: t("emptyAction"), href: getPathname({ href: SHELL_PATHS.jobs, locale }) }}
       />
     );
   }
@@ -79,7 +80,7 @@ export default function JobTab({ cv }: JobTabProps) {
             </Typography>
           )}
           <Typography variant="h6" component="h2">
-            {title || "Job"}
+            {title || t("job")}
           </Typography>
         </Box>
         <AddToChatButton
@@ -87,13 +88,13 @@ export default function JobTab({ cv }: JobTabProps) {
             id: `job-${title ?? ""}-${company ?? ""}`,
             type: "job",
             data: { jobTitle: title, companyName: company, jobDescription: description ?? "", jobPostUrl: url },
-            label: title || company || "Job",
+            label: title || company || t("job"),
           }}
         />
       </Box>
 
       {postingError && !notFound && !item && (
-        <ErrorAlert message="Could not load the job's match and requirements." onRetry={() => void refresh()} />
+        <ErrorAlert message={t("loadFailed")} onRetry={() => void refresh()} />
       )}
 
       {item && <JobFactChips job={item.job} requirements={item.requirements} showSkills={false} />}
@@ -119,7 +120,7 @@ export default function JobTab({ cv }: JobTabProps) {
                 color: "text.secondary",
                 mb: 1
               }}>
-              Requirements
+              {t("requirements")}
             </Typography>
             <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gap: 1.125 }}>
               {requirements.map((requirement, index) => (
@@ -146,10 +147,10 @@ export default function JobTab({ cv }: JobTabProps) {
           >
             <Box sx={{ display: "flex", justifyContent: "space-between" }}>
               <Typography variant="body2" id="job-requirements-met">
-                Requirements you meet
+                {t("requirementsMet")}
               </Typography>
               <Typography variant="body2" sx={(theme) => ({ fontFamily: theme.tokens.font.mono, fontWeight: 500 })}>
-                {metCount}/{requirements.length}
+                {t("metOfTotal", { met: metCount, total: requirements.length })}
               </Typography>
             </Box>
             <LinearProgress
@@ -175,7 +176,7 @@ export default function JobTab({ cv }: JobTabProps) {
           startIcon={<OpenInNewIcon fontSize="small" />}
           sx={{ alignSelf: "flex-start" }}
         >
-          View the full posting
+          {t("viewPosting")}
         </Button>
       )}
     </>

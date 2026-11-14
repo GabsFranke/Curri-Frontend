@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -13,6 +14,7 @@ export interface JobDescriptionProps {
 
 /** The job description as stored on the CV, 12 lines until opened. */
 export default function JobDescription({ text, titleComponent = "h3" }: JobDescriptionProps) {
+  const t = useTranslations("cv.jobDescription");
   const [expanded, setExpanded] = useState(false);
   return (
     <Box>
@@ -24,7 +26,7 @@ export default function JobDescription({ text, titleComponent = "h3" }: JobDescr
           fontWeight: 600,
           mb: 0.5
         }}>
-        Description
+        {t("title")}
       </Typography>
       <Typography
         variant="body2"
@@ -36,7 +38,7 @@ export default function JobDescription({ text, titleComponent = "h3" }: JobDescr
         {text}
       </Typography>
       <Button size="small" variant="text" onClick={() => setExpanded((value) => !value)} sx={{ mt: 0.5, px: 0 }}>
-        {expanded ? "Show less" : "Show more"}
+        {expanded ? t("showLess") : t("showMore")}
       </Button>
     </Box>
   );

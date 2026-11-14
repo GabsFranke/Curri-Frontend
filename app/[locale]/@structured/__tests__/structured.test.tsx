@@ -17,11 +17,16 @@ jest.mock("next/navigation", () => ({
 }));
 jest.mock("@/lib/jobs/publicJobsServer", () => ({ fetchPublicJob: jest.fn() }));
 // The provider reads the request's messages on the server; the layout's markup does not depend on it.
-jest.mock("next-intl", () => ({
-  ...jest.requireActual("next-intl"),
-  useLocale: () => "en",
-  NextIntlClientProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+jest.mock("next-intl", () => {
+  const actual = jest.requireActual("next-intl");
+  const messages = jest.requireActual("../../../../messages/en").default;
+  return {
+    ...actual,
+    useLocale: () => "en",
+    useTranslations: (namespace?: string) => actual.createTranslator({ locale: "en", messages, namespace }),
+    NextIntlClientProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  };
+});
 jest.mock("../../RootLayoutClient", () => ({
   __esModule: true,
   default: ({ children }: { children: React.ReactNode }) => (

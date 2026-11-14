@@ -5,6 +5,7 @@
 
 import { useSection } from '@/hooks/useSection';
 import logger from '@/lib/logger';
+import { englishCommon, type CommonTranslator } from '@/lib/englishCommon';
 
 /**
  * Check if user has existing profile data in key sections
@@ -44,8 +45,8 @@ export function useHasExistingProfileData() {
  * @param hasExistingData - Whether user has existing profile data
  * @returns Message to send to the agent
  */
-export function getImportMessage(fileName: string, hasExistingData: boolean): string {
+export function getImportMessage(fileName: string, hasExistingData: boolean, t: CommonTranslator = englishCommon): string {
   return hasExistingData
-    ? `Add information from this PDF to my existing profile: ${fileName}`
-    : `Import my profile from this PDF: ${fileName}`;
+    ? t("agentMessages.importExisting", { fileName })
+    : t("agentMessages.import", { fileName });
 }

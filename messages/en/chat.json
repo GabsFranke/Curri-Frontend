@@ -1,1 +1,431 @@
-{}
+{
+  "chips": {
+    "label": "Chat context",
+    "remove": "Remove {label} from chat context",
+    "hideDetails": "Hide details",
+    "showDetails": "Show details",
+    "hideContextDetails": "Hide context details",
+    "showContextDetails": "Show context details"
+  },
+  "context": {
+    "type": {
+      "cv": "CV",
+      "job": "Job",
+      "template": "Template",
+      "profile": "Profile",
+      "line": "CV line"
+    },
+    "item": "{type}: {label}",
+    "jobAt": "{title} at {company}",
+    "fallback": {
+      "cv": "CV",
+      "job": "Job",
+      "template": "Template",
+      "line": "CV line",
+      "profile": "Your profile"
+    }
+  },
+  "contextDetails": {
+    "from": "From {name}",
+    "cv": "CV:",
+    "jobTitle": "Job Title:",
+    "company": "Company:",
+    "description": "Description:",
+    "viewJobPost": "View Job Post →"
+  },
+  "sentContext": {
+    "with": "With {items}"
+  },
+  "contextWarning": {
+    "low": "{percentage}% context used. Tip: Keep conversations short to save credits.",
+    "medium": "{percentage}% context used. Reminder: Consider new chat or summarize soon.",
+    "high": "This conversation has grown too long for this agent. Start a new one or summarize.",
+    "dismiss": "dismiss"
+  },
+  "header": {
+    "untitledCv": "Untitled CV",
+    "kind": {
+      "cv": " · CV",
+      "template": " · template"
+    },
+    "live": {
+      "live": "Live",
+      "reconnecting": "Reconnecting",
+      "offline": "Offline",
+      "failed": "Failed"
+    },
+    "liveTitle": {
+      "live": "Connected",
+      "reconnecting": "Reconnecting to Curri",
+      "offline": "Offline: Curri picks up again when you are back online",
+      "failed": "The run stopped with an error"
+    },
+    "newChat": "New chat",
+    "history": "Chat history",
+    "historyRunningTitle": "Chat history: {count} running",
+    "historyRunningLabel": "Chat history, {count} running in the background",
+    "close": "Close chat"
+  },
+  "summary": {
+    "loading": "Summarizing conversation...",
+    "title": "Conversation Summary",
+    "failed": "Failed to Summarize Conversation",
+    "areaLabel": "Conversation summary"
+  },
+  "system": {
+    "collapse": "Collapse",
+    "expand": "Expand"
+  },
+  "errorMessage": {
+    "title": "Error",
+    "serverRestarted": "Server restarted",
+    "connectionLost": "Connection lost"
+  },
+  "attachment": {
+    "sizeBytes": "{size} B",
+    "sizeKb": "{size} KB",
+    "sizeMb": "{size} MB",
+    "failedToLoad": "{filename} (Failed to load)",
+    "openImage": "Open image: {filename}",
+    "closeImage": "Close image",
+    "fileChip": "{filename} ({size})"
+  },
+  "thinkingMeter": {
+    "title": "Thinking",
+    "default": "default",
+    "hint": "Higher levels think longer and cost more.",
+    "level": {
+      "off": "Off",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "xhigh": "Extra high",
+      "max": "Max",
+      "on": "On"
+    }
+  },
+  "options": {
+    "trigger": "Chat options: {level}",
+    "triggerWithThinking": "Chat options: {level}, thinking {thinking}",
+    "panelLabel": "Chat options",
+    "answerWith": "Answer with",
+    "modelPrefix": "{name}. ",
+    "model": "Model",
+    "makeDefault": "Make this my default",
+    "defaultNote": "Used for all new chats and actions that start Curri",
+    "level": {
+      "fast": {
+        "label": "Fast",
+        "hint": "Quickest and cheapest"
+      },
+      "quality": {
+        "label": "Standard",
+        "hint": "For most work"
+      },
+      "best": {
+        "label": "Best",
+        "hint": "Slowest, most thorough"
+      }
+    }
+  },
+  "history": {
+    "newChatTitle": "New chat",
+    "activity": {
+      "running": "Running",
+      "reconnecting": "Reconnecting",
+      "failed": "Stopped with an error"
+    },
+    "closeChat": "Close chat",
+    "closeNamed": "Close {title}",
+    "closeThisChat": "Close this chat?",
+    "close": "Close",
+    "keep": "Keep",
+    "closeRunningNote": "Curri is still working in this chat. Closing it stops the run.",
+    "label": "Chat history",
+    "search": "Search chats",
+    "openChats": "Open chats",
+    "open": "Open",
+    "closeAll": "Close all",
+    "closeAllTitle": "Close all chats?",
+    "closeAllNote": "Every open chat closes, and chats still running stop. Your history stays.",
+    "earlierChats": "Earlier chats",
+    "earlier": "Earlier",
+    "noMatch": "No chats match.",
+    "noEarlier": "No earlier chats."
+  },
+  "input": {
+    "placeholder": "Type your message...",
+    "disabledPlaceholder": "Select or start a new chat.",
+    "label": "Message Curri",
+    "pdfTooBig": "PDF file size exceeds 5MB limit.",
+    "noImageSupport": "The selected model does not support image attachments. Please select a different model or attach a PDF instead.",
+    "imageTypes": "Only PNG, JPEG, GIF, and WEBP images are supported.",
+    "imageTooBig": "Image file size exceeds 5MB limit.",
+    "fileTypes": "Only PDF and image files are allowed.",
+    "removeNamed": "Remove {name}",
+    "dropHere": "Drop file here",
+    "noImageSupportTooltip": "Current model doesn't support image attachments",
+    "removeFile": "Remove file",
+    "attach": "Attach image or PDF",
+    "stop": "Stop",
+    "sendMessage": "Send message",
+    "send": "Send"
+  },
+  "interface": {
+    "askPlaceholder": "Ask Curri to change anything...",
+    "newConversationPlaceholder": "Start a new conversation...",
+    "authenticating": "Authenticating...",
+    "authError": "Authentication Error: {message}",
+    "authErrorHint": "Please try logging out and back in.",
+    "loginRequired": "Please log in to use the chat feature."
+  },
+  "cvInstructions": {
+    "label": "Instructions for the AI (optional)",
+    "placeholder": "For example: leave out projects, keep it to one page",
+    "count": "{count} / {max} characters"
+  },
+  "messages": {
+    "empty": "Ask about a job, a CV or your applications."
+  },
+  "workLine": {
+    "worked": "Worked",
+    "workedFor": "Worked {time}",
+    "steps": "{count, plural, one {# step} other {# steps}}"
+  },
+  "plan": {
+    "title": "Plan",
+    "status": {
+      "pending": "Waiting",
+      "in_progress": "Running",
+      "completed": "Done",
+      "cancelled": "Cancelled"
+    },
+    "progress": "{done} of {total} steps done",
+    "step": "Step {id}"
+  },
+  "results": {
+    "changes": "{count, plural, one {# change} other {# changes}}",
+    "action": {
+      "template": "Open in editor",
+      "cv": "Open CV",
+      "profile": "Review"
+    },
+    "hideChanges": "Hide changes",
+    "showChanges": "Show changes",
+    "changesLabel": "Changes"
+  },
+  "parts": {
+    "state": {
+      "failed": "Failed",
+      "rejected": "Turned down",
+      "stopped": "Stopped"
+    },
+    "showAll": "Show all",
+    "showLess": "Show less",
+    "wroteTo": "Wrote to {target}",
+    "wroteToFile": "Wrote to a file",
+    "edited": "Edited {target}",
+    "editedFile": "Edited a file",
+    "stepDetails": "Step details",
+    "turnedDownRetry": "Turned down, Curri retries",
+    "toolError": "The tool returned an error",
+    "result": "Result",
+    "readable": "Readable",
+    "raw": "Raw",
+    "issuesFixed": "{count} fixed",
+    "issues": "{count, plural, one {# issue} other {# issues}}",
+    "thinking": "Thinking",
+    "thoughtFor": "Thought for {seconds}s",
+    "thought": "Thought",
+    "followed": "Followed {names}",
+    "templatePage": "Template page",
+    "close": "Close",
+    "templatePageLarge": "Template page, large",
+    "openPage": "Open page {page} large",
+    "report": "Report",
+    "startedCurri": "A started Curri",
+    "steps": "{count, plural, one {# step} other {# steps}}",
+    "brief": "Brief"
+  },
+  "turn": {
+    "stoppedNote": "Stopped. Nothing after the last finished step was kept.",
+    "laneTitle": "Started Curri",
+    "earlierSteps": "{count, plural, one {# earlier step} other {# earlier steps}}",
+    "activity": {
+      "working": "Working",
+      "thinking": "Thinking",
+      "writing": "Writing",
+      "readingRules": "Reading the rules",
+      "workingOnIt": "Working on it",
+      "workingOnSteps": "Working on {count} steps",
+      "atOnce": "{title} · {count} at once"
+    },
+    "results": {
+      "template": "Your template",
+      "cv": "Your CV",
+      "profile": "Your profile"
+    },
+    "skills": {
+      "template": "Templates",
+      "template-design": "Template design",
+      "cv": "CVs",
+      "cv-tailoring": "Tailoring",
+      "job-analysis": "Job analysis",
+      "profile": "Profile",
+      "profile-coaching": "Profile coaching",
+      "profile-interview": "Profile interview",
+      "resume-import": "Resume import"
+    },
+    "target": {
+      "variables": "Style variables",
+      "layout": "Layout",
+      "styles": "Global styles",
+      "preview": "Preview page {page}",
+      "section": "{name} section",
+      "sectionStyles": "{name} styles"
+    },
+    "thing": {
+      "variables": "the style variables",
+      "layout": "the layout",
+      "styles": "the global styles",
+      "preview": "preview page {page}",
+      "section": "the {name} section",
+      "sectionStyles": "the {name} styles",
+      "file": "the {name}",
+      "sectionFiles": "the section files",
+      "templateFiles": "the template files"
+    },
+    "preview": {
+      "running": "Checking preview page {page}",
+      "done": "Checked preview page {page}",
+      "failed": "Failed to check preview page {page}"
+    },
+    "fileTool": {
+      "read_file": {
+        "running": "Reading {thing}",
+        "done": "Read {thing}"
+      },
+      "write_file": {
+        "running": "Writing {thing}",
+        "done": "Wrote {thing}"
+      },
+      "edit_file": {
+        "running": "Editing {thing}",
+        "done": "Edited {thing}"
+      },
+      "ls": {
+        "running": "Listing {thing}",
+        "done": "Listed {thing}"
+      },
+      "glob": {
+        "running": "Listing {thing}",
+        "done": "Listed {thing}"
+      },
+      "grep": {
+        "running": "Searching {thing}",
+        "done": "Searched {thing}"
+      }
+    },
+    "fileFailed": {
+      "read_file": "Failed to read {thing}",
+      "write_file": "Failed to write {thing}",
+      "edit_file": "Failed to edit {thing}",
+      "ls": "Failed to list {thing}",
+      "glob": "Failed to list {thing}",
+      "grep": "Failed to search {thing}"
+    },
+    "failedTo": {
+      "fetch": "Failed to fetch {object}",
+      "load": "Failed to load {object}",
+      "add": "Failed to add {object}",
+      "create": "Failed to create {object}",
+      "update": "Failed to update {object}",
+      "delete": "Failed to delete {object}",
+      "remove": "Failed to remove {object}",
+      "set": "Failed to set {object}",
+      "generate": "Failed to generate {object}",
+      "finalize": "Failed to finalize {object}",
+      "analyze": "Failed to analyze {object}",
+      "search": "Failed to search {object}"
+    },
+    "failedSuffix": "{label} (failed)",
+    "stoppedSuffix": "{label} (stopped)",
+    "task": {
+      "running": "Working on it",
+      "done": "Worked on it"
+    },
+    "fallback": {
+      "get_template_by_id": {
+        "running": "Reading the template details",
+        "done": "Read the template details"
+      },
+      "list_user_cvs": {
+        "running": "Looking up your CVs",
+        "done": "Looked up your CVs"
+      },
+      "get_cv_by_id": {
+        "running": "Reading the CV",
+        "done": "Read the CV"
+      },
+      "get_user_profile": {
+        "running": "Reading your profile",
+        "done": "Read your profile"
+      },
+      "get_job": {
+        "running": "Reading the job",
+        "done": "Read the job"
+      },
+      "analyze_job": {
+        "running": "Analyzing the job",
+        "done": "Analyzed the job"
+      },
+      "search_profile_for_job": {
+        "running": "Finding your most relevant work",
+        "done": "Found your most relevant work"
+      }
+    },
+    "groupRunning": "{title} · {done} of {total}",
+    "groups": {
+      "template-write": {
+        "running": "Writing template files",
+        "done": "Wrote {count} template files"
+      },
+      "template-read": {
+        "running": "Checking the template",
+        "done": "Checked {count} template files"
+      },
+      "cv-write": {
+        "running": "Updating the CV",
+        "done": "Made {count} changes to the CV"
+      },
+      "cv-read": {
+        "running": "Checking your CVs",
+        "done": "Checked your CVs"
+      },
+      "profile-read": {
+        "running": "Reading your profile",
+        "done": "Read your profile"
+      },
+      "profile-write": {
+        "running": "Updating your profile",
+        "done": "Made {count} changes to your profile"
+      },
+      "job": {
+        "running": "Reading the jobs",
+        "done": "Read and analyzed the jobs"
+      },
+      "files": {
+        "running": "Working on files",
+        "done": "Worked on {count} files"
+      },
+      "reads": {
+        "running": "Looking things up",
+        "done": "Looked up {count} things"
+      },
+      "other": {
+        "running": "Working",
+        "done": "{count} steps"
+      }
+    }
+  }
+}

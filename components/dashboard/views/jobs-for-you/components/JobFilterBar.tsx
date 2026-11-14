@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useId, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Box, Button, Popover, Typography } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import TuneIcon from "@mui/icons-material/Tune";
@@ -16,6 +17,7 @@ import {
   type FilterChipGroup,
   type FilterKey,
 } from "@/lib/jobs/jobFilters";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import type { FeedSort, FeedView, JobSearchFilters } from "@/types/jobs.types";
 import FilterPill, { CountBadge, REMOVE_BUTTON_ATTR, useFocusAfterRemove } from "./FilterPill";
 import SortMenuButton, { toolbarButtonSx } from "./SortMenuButton";
@@ -75,8 +77,10 @@ export default function JobFilterBar({
   disabled = false,
   sx,
 }: JobFilterBarProps) {
-  const chips = describeFiltersInView(filters, view);
-  const groups = groupFilterChips(chips);
+  const t = useTranslations("jobsForYou");
+  const text = useJobsText();
+  const chips = describeFiltersInView(filters, view, text);
+  const groups = groupFilterChips(chips, text);
   const count = chips.length;
   const filtersButtonRef = useRef<HTMLButtonElement>(null);
   /** Values removed from the open popover: hidden at once, before the filters come back. */
@@ -101,7 +105,7 @@ export default function JobFilterBar({
     .filter(({ chip }) => !removedKeys.includes(chip.key));
   const popoverOpen = Boolean(popover && openGroup && shownValues.length > 0);
   // Outside All every filter waits for All: none is removed here.
-  const keptForAll = view !== "all" && describeFilters(filters).length > 0;
+  const keptForAll = view !== "all" && describeFilters(filters, text).length > 0;
 
   // Focus returns to the chip once the popover closes, unless the chip went away with its last value.
   const focusChipOnCloseRef = useRef(true);
@@ -146,9 +150,9 @@ export default function JobFilterBar({
           setRemovedKeys([]);
           setPopover({ field: group.field, anchor });
         }}
-        buttonLabel={several ? `${group.name}: ${group.chips.length} values, show all` : undefined}
+        buttonLabel={several ? t("jobFilterBar.showAll", { name: group.name, count: group.chips.length }) : undefined}
         expanded={popover?.field === group.field ? true : several ? false : undefined}
-        removeLabel={several ? `Remove ${group.name} filters (${group.chips.length})` : undefined}
+        removeLabel={several ? t("jobFilterBar.removeAll", { name: group.name, count: group.chips.length }) : undefined}
         onRemove={(event) => {
           markRemoval(event.currentTarget);
           onFiltersChange((current) =>
@@ -178,14 +182,14 @@ export default function JobFilterBar({
           startIcon={<TuneIcon />}
           aria-expanded={filtersOpen}
           aria-controls={filtersOpen ? filtersPanelId : undefined}
-          aria-label={count > 0 ? `Filters, ${count} active` : "Filters"}
+          aria-label={count > 0 ? t("jobFilterBar.filtersActive", { count }) : t("jobFilterBar.filters")}
           sx={(theme) => ({
             ...toolbarButtonSx,
             // Pressed while the panel is open.
             ...(filtersOpen && { bgcolor: theme.palette.primary.soft, borderColor: theme.palette.primary.line }),
           })}
         >
-          Filters
+          {t("jobFilterBar.filters")}
           {/* Not `endIcon`: its slot forces the icon font size (20px) onto the count. */}
           {count > 0 && (
             <Box component="span" sx={{ display: "inline-flex", ml: 1 }}>
@@ -202,7 +206,7 @@ export default function JobFilterBar({
               flex: "1 1 auto",
               minWidth: 0
             }}>
-            Your filters apply to the All tab only.
+            {t("jobFilterBar.keptForAll")}
           </Typography>
         )
       )}
@@ -210,7 +214,7 @@ export default function JobFilterBar({
       {count > 0 && (
         <Box
           component="ul"
-          aria-label="Active filters"
+          aria-label={t("jobFilterBar.activeFilters")}
           sx={{
             ...listResetSx,
             // Below sm: a full-width second line that scrolls sideways.
@@ -240,7 +244,7 @@ export default function JobFilterBar({
               disabled={disabled}
               sx={{ whiteSpace: "nowrap" }}
             >
-              Clear all
+              {t("jobFilterBar.clearAll")}
             </Button>
           </Box>
         </Box>
@@ -266,14 +270,14 @@ export default function JobFilterBar({
         {shownGroup && (
           <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
             <Typography id={popoverTitleId} variant="subtitle2" component="h3">
-              {`${shownGroup.name} filters`}
+              {t("jobFilterBar.groupTitle", { name: shownGroup.name })}
             </Typography>
             <Box component="ul" sx={{ ...listResetSx, display: "flex", flexWrap: "wrap", gap: 0.75 }}>
               {shownValues.map(({ chip, value }) => (
                 <Box component="li" key={chip.key} sx={{ maxWidth: "100%" }}>
                   <FilterPill
                     label={value}
-                    removeLabel={`Remove ${chip.label}`}
+                    removeLabel={t("jobFilterBar.remove", { label: chip.label })}
                     onRemove={(event) => removeFromPopover(event, chip)}
                     disabled={disabled}
                   />
@@ -290,7 +294,7 @@ export default function JobFilterBar({
               }}
               sx={{ alignSelf: "flex-start", ml: -0.5 }}
             >
-              Edit in Filters
+              {t("jobFilterBar.editInFilters")}
             </Button>
           </Box>
         )}

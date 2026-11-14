@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, unstable_rethrow } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import type { PublicTemplate } from "@/components/features/types";
 import { BreadcrumbStructuredData } from "@/components/common/BreadcrumbStructuredData";
 import TemplateDetail from "@/components/public-templates/TemplateDetail";
@@ -25,18 +26,19 @@ interface TemplatePageProps {
 
 export async function generateMetadata({ params }: TemplatePageProps): Promise<Metadata> {
   const { locale, key } = await params;
+  const t = await getTranslations({ locale, namespace: "pages" });
   let template: PublicTemplate | null;
   try {
     template = await fetchPublicTemplate(key);
   } catch (error) {
     // The page reaches its error page; a rejected metadata would render no robots tag at all.
     unstable_rethrow(error);
-    return { title: "Resume Templates", robots: { index: false, follow: false } };
+    return { title: t("publicTemplates.meta.fallbackTitle"), robots: { index: false, follow: false } };
   }
-  if (!template) return { title: "Template not found", robots: { index: false, follow: false } };
-  const title = `${template.name} Resume Template`;
+  if (!template) return { title: t("publicTemplates.meta.notFound"), robots: { index: false, follow: false } };
+  const title = t("publicTemplates.meta.title", { name: template.name });
   const description = cutAtWord(
-    template.description || `Preview the ${template.name} resume template on a sample CV, then use it for your own CV with Curri.`,
+    template.description || t("publicTemplates.meta.description", { name: template.name }),
     MAX_DESCRIPTION
   );
   const path = `/templates/${template.key}`;
@@ -56,6 +58,7 @@ export async function generateMetadata({ params }: TemplatePageProps): Promise<M
  */
 export default async function TemplatePage({ params }: TemplatePageProps) {
   const { locale, key } = await params;
+  const t = await getTranslations({ locale, namespace: "pages" });
   const [template, all] = await Promise.all([fetchPublicTemplate(key), fetchAllPublicTemplates()]);
   if (!template) notFound();
 
@@ -67,7 +70,7 @@ export default async function TemplatePage({ params }: TemplatePageProps) {
   const webPage = {
     "@context": "https://schema.org",
     "@type": "WebPage",
-    name: `${template.name} Resume Template`,
+    name: t("publicTemplates.meta.title", { name: template.name }),
     ...(template.description && { description: template.description }),
     url,
     ...inLanguage(locale),
@@ -79,8 +82,8 @@ export default async function TemplatePage({ params }: TemplatePageProps) {
     <>
       <BreadcrumbStructuredData
         items={[
-          { name: "Home", url: localizedUrl(locale, "/") },
-          { name: "Templates", url: localizedUrl(locale, "/templates") },
+          { name: t("publicTemplates.detail.home"), url: localizedUrl(locale, "/") },
+          { name: t("publicTemplates.detail.templates"), url: localizedUrl(locale, "/templates") },
           { name: template.name, url },
         ]}
       />
@@ -92,7 +95,7 @@ export default async function TemplatePage({ params }: TemplatePageProps) {
       <TemplateDetail
         template={template}
         more={more}
-        moreTitle={sharing.length > 0 ? `More ${style} templates` : "More templates"}
+        moreTitle={sharing.length > 0 ? t("publicTemplates.detail.moreStyle", { style }) : t("publicTemplates.detail.more")}
       />
     </>
   );

@@ -8,6 +8,7 @@ import React, {
   useState,
 } from "react";
 import { v4 as uuidv4 } from "uuid";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import CircularProgress from "@mui/material/CircularProgress";
 import Typography from "@mui/material/Typography";
@@ -60,6 +61,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   initialMessage,
   onInitialMessageConsumed,
 }) => {
+  const t = useTranslations("chat");
   const { user, isAuthLoading, authError } = useApiClient();
 
   const {
@@ -409,8 +411,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   }, [sessionId, uiSessions, isLoadingMessages]);
 
   const chatInputPlaceholder = useMemo(
-    () => (sessionId ? "Ask Curri to change anything..." : "Start a new conversation..."),
-    [sessionId]
+    () => (sessionId ? t("interface.askPlaceholder") : t("interface.newConversationPlaceholder")),
+    [sessionId, t]
   );
 
   // Stop: the run is cancelled, and the turn closes with a note saying what that means (kept in this browser).
@@ -446,7 +448,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           p: 2
         }}>
         <CircularProgress sx={{ mr: 2 }} />
-        <Typography>Authenticating...</Typography>
+        <Typography>{t("interface.authenticating")}</Typography>
       </Box>
     );
   if (authError)
@@ -456,8 +458,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           p: 2,
           color: "error.main"
         }}>
-        <Typography>Authentication Error: {authError.message}</Typography>
-        <Typography>Please try logging out and back in.</Typography>
+        <Typography>{t("interface.authError", { message: authError.message })}</Typography>
+        <Typography>{t("interface.authErrorHint")}</Typography>
       </Box>
     );
   if (!user)
@@ -467,7 +469,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           p: 2,
           textAlign: "center"
         }}>
-        <Typography>Please log in to use the chat feature.</Typography>
+        <Typography>{t("interface.loginRequired")}</Typography>
       </Box>
     );
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useId, useLayoutEffect, useMemo, useRef } from "react";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
@@ -15,24 +16,24 @@ import { useComposedTemplate } from "@/hooks/useComposedTemplate";
 import { DEFAULT_SECTION_VISIBILITY } from "@/types/style.types";
 import type { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 
-/** The outline's names for the sections the user can move (the header, about_me, stays on top). */
-const LABELS: Record<string, string> = {
-  summary: "Summary",
-  experience: "Experience",
-  education: "Education",
-  projects: "Projects",
-  skills: "Skills",
-  certifications: "Certifications",
-  awards: "Awards",
-  publications: "Publications",
-  volunteer_experience: "Volunteering",
-  languages: "Languages",
-};
+/** The sections the user can move (the header, about_me, stays on top), each with the key of its name in the messages. */
+const LABEL_KEYS = {
+  summary: "summary",
+  experience: "experience",
+  education: "education",
+  projects: "projects",
+  skills: "skills",
+  certifications: "certifications",
+  awards: "awards",
+  publications: "publications",
+  volunteer_experience: "volunteerExperience",
+  languages: "languages",
+} as const;
 
 const REQUIRED = new Set(CV_SECTIONS.filter((section) => section.required).map((section) => section.key));
 
 export interface SectionRun {
-  /** The column's caption: "Sidebar", "Main", or "Column 1", "Column 2" when the template does not name them. */
+  /** The column's name: "Sidebar", "Main", or "Column 1", "Column 2" when the template does not name them. `OutlineTab` writes it in the site language. */
   name: string;
   /** Its sections in the template's order. */
   keys: string[];
@@ -70,7 +71,7 @@ export function templateRuns(html: string | undefined): SectionRun[] {
   const runs = (found.length > 0 ? found : [{ start: 0, keys: CV_SECTIONS.map((section) => section.key) }])
     .map((run) => ({
       ...run,
-      keys: run.keys.filter((key) => key in LABELS && !seen.has(key) && seen.add(key)),
+      keys: run.keys.filter((key) => key in LABEL_KEYS && !seen.has(key) && seen.add(key)),
     }))
     .filter((run) => run.keys.length > 0);
   const names = runs.map((run) => {
@@ -92,6 +93,13 @@ export function effectiveSectionOrder(order: unknown, templateOrder: string[]): 
   );
   return [...listed, ...templateOrder.filter((key) => !listed.includes(key))];
 }
+
+/** A column's name (`SectionRun.name`) in the site language. */
+const columnLabel = (name: string, t: ReturnType<typeof useTranslations<"cv.outline">>): string => {
+  if (name === "Sidebar") return t("column.sidebar");
+  if (name === "Main") return t("column.main");
+  return t("column.numbered", { number: Number(name.replace("Column ", "")) });
+};
 
 /** How many items a section holds, or null for a section that is one text (the summary). */
 function itemCount(value: unknown): number | null {
@@ -123,6 +131,7 @@ export interface OutlineTabProps {
  * sections of that column only.
  */
 export default function OutlineTab({ cv, onChange }: OutlineTabProps) {
+  const t = useTranslations("cv.outline");
   const theme = useTheme();
   const { composedTemplate } = useComposedTemplate(cv.template_id ?? null);
   const runs = useMemo(() => templateRuns(composedTemplate?.html), [composedTemplate?.html]);
@@ -174,7 +183,7 @@ export default function OutlineTab({ cv, onChange }: OutlineTabProps) {
           m: 0,
         }}
       >
-        Sections
+        {t("sections")}
       </Typography>
       {groups.map((group, groupIndex) => {
         const { order } = group;
@@ -183,17 +192,17 @@ export default function OutlineTab({ cv, onChange }: OutlineTabProps) {
           <Box key={group.name} sx={{ display: "flex", flexDirection: "column", gap: 0.75 }}>
             {captioned && (
               <Typography id={`${captionId}-${groupIndex}`} variant="caption" component="p" sx={{ m: 0, color: "text.secondary" }}>
-                {group.name}
+                {columnLabel(group.name, t)}
               </Typography>
             )}
             <Box
               component="ul"
-              aria-label={captioned ? undefined : "Sections"}
+              aria-label={captioned ? undefined : t("sections")}
               aria-labelledby={captioned ? `${captionId}-${groupIndex}` : undefined}
               sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gap: 0.75, position: "relative" }}
             >
               {order.map((key, index) => {
-                const label = LABELS[key];
+                const label = t(`sectionNames.${LABEL_KEYS[key as keyof typeof LABEL_KEYS]}`);
                 const shown = visibility[key] === true;
                 const required = REQUIRED.has(key);
                 const count = itemCount(cv.preview_content?.[key]);
@@ -230,14 +239,15 @@ export default function OutlineTab({ cv, onChange }: OutlineTabProps) {
                       <Typography variant="caption" sx={{ fontFamily: theme.tokens.font.mono, color: "text.secondary" }}>
                         {count}
                         <Box component="span" sx={visuallyHidden}>
-                          {count === 1 ? " item" : " items"}
+                          {" "}
+                          {t("itemUnit", { count })}
                         </Box>
                       </Typography>
                     )}
                     <Box sx={{ flex: 1 }} />
                     <IconButton
                       size="small"
-                      aria-label={`Move ${label} up`}
+                      aria-label={t("moveUp", { label })}
                       aria-disabled={first || undefined}
                       onClick={() => move(groupIndex, index, -1)}
                       sx={{ opacity: first ? 0.4 : 1, cursor: first ? "default" : "pointer" }}
@@ -246,7 +256,7 @@ export default function OutlineTab({ cv, onChange }: OutlineTabProps) {
                     </IconButton>
                     <IconButton
                       size="small"
-                      aria-label={`Move ${label} down`}
+                      aria-label={t("moveDown", { label })}
                       aria-disabled={last || undefined}
                       onClick={() => move(groupIndex, index, 1)}
                       sx={{ opacity: last ? 0.4 : 1, cursor: last ? "default" : "pointer" }}
@@ -255,7 +265,7 @@ export default function OutlineTab({ cv, onChange }: OutlineTabProps) {
                     </IconButton>
                     <IconButton
                       size="small"
-                      aria-label={required ? `${label} is always shown` : `Show ${label}`}
+                      aria-label={required ? t("alwaysShown", { label }) : t("show", { label })}
                       aria-pressed={shown}
                       disabled={required}
                       onClick={() => onChange({ section_visibility: { ...visibility, [key]: !shown } })}

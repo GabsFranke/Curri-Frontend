@@ -5,6 +5,7 @@
  * steps with their details, groups, previews and started Curris.
  */
 import React, { createContext, useContext, useId, useLayoutEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import ButtonBase from "@mui/material/ButtonBase";
@@ -78,14 +79,13 @@ function WarnMark({ size = 13 }: { size?: number }) {
   );
 }
 
-/** What a screen reader hears for the states the mark alone shows. */
-const STATE_TEXT: Partial<Record<StepState, string>> = { failed: "Failed", rejected: "Turned down", stopped: "Stopped" };
-
 /** Running spins, done checks, failed and rejected are amber, stopped is a dashed ring. Failed, rejected and stopped also say so in hidden text. */
 export function StateMark({ state, size = 13 }: { state: StepState; size?: number }) {
+  const t = useTranslations("chat");
   if (state === "running") return <Spinner size={size} />;
   if (state === "done") return <Check size={size} />;
-  const hidden = <Box component="span" sx={visuallyHidden}>{STATE_TEXT[state]}</Box>;
+  // What a screen reader hears for the states the mark alone shows.
+  const hidden = <Box component="span" sx={visuallyHidden}>{t(`parts.state.${state}`)}</Box>;
   if (state === "failed" || state === "rejected") {
     return (
       <>
@@ -215,6 +215,7 @@ export function TextButton({ children, onClick }: { children: React.ReactNode; o
 }
 
 function OutputBlock({ text, warn }: { text: string; warn: boolean }) {
+  const t = useTranslations("chat");
   const [all, setAll] = useState(false);
   const long = text.split("\n").length > 6 || text.length > 420;
   return (
@@ -237,7 +238,7 @@ function OutputBlock({ text, warn }: { text: string; warn: boolean }) {
       >
         {text}
       </Box>
-      {long && <TextButton onClick={() => setAll(!all)}>{all ? "Show less" : "Show all"}</TextButton>}
+      {long && <TextButton onClick={() => setAll(!all)}>{all ? t("parts.showLess") : t("parts.showAll")}</TextButton>}
     </Box>
   );
 }
@@ -248,6 +249,7 @@ function pathName(path: unknown): string {
 
 /** What a step did, readable: a written file as code, an edit as before and after, other input as key and value, then the output. */
 function StepDetails({ step }: { step: Step }) {
+  const t = useTranslations("chat");
   const [raw, setRaw] = useState(false);
   const { input } = step;
   const bad = step.state === "rejected" || step.state === "failed";
@@ -258,7 +260,7 @@ function StepDetails({ step }: { step: Step }) {
     if (step.name === "write_file" && typeof input.content === "string") {
       return (
         <Box>
-          <Caption>{`Wrote to ${target || "a file"}`}</Caption>
+          <Caption>{target ? t("parts.wroteTo", { target }) : t("parts.wroteToFile")}</Caption>
           <CodeBlock text={input.content} />
         </Box>
       );
@@ -266,7 +268,7 @@ function StepDetails({ step }: { step: Step }) {
     if (step.name === "edit_file") {
       return (
         <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 1 }}>
-          <Caption>{`Edited ${target || "a file"}`}</Caption>
+          <Caption>{target ? t("parts.edited", { target }) : t("parts.editedFile")}</Caption>
           {typeof input.old_string === "string" && <CodeBlock text={input.old_string} tone="before" />}
           {typeof input.new_string === "string" && <CodeBlock text={input.new_string} tone="after" />}
         </Box>
@@ -292,7 +294,7 @@ function StepDetails({ step }: { step: Step }) {
 
   return (
     <Box sx={{ pl: INDENT, pt: 0.5, pb: 1 }}>
-      <BoundedArea label="Step details">
+      <BoundedArea label={t("parts.stepDetails")}>
         <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 1 }}>
           {raw ? (
             <CodeBlock text={JSON.stringify({ input, output: step.output }, null, 2)} />
@@ -301,14 +303,14 @@ function StepDetails({ step }: { step: Step }) {
               {body()}
               {output && (
                 <Box>
-                  <Caption>{step.state === "rejected" ? "Turned down, Curri retries" : step.state === "failed" ? "The tool returned an error" : "Result"}</Caption>
+                  <Caption>{step.state === "rejected" ? t("parts.turnedDownRetry") : step.state === "failed" ? t("parts.toolError") : t("parts.result")}</Caption>
                   <OutputBlock text={output} warn={bad} />
                 </Box>
               )}
             </>
           )}
           <Box>
-            <TextButton onClick={() => setRaw(!raw)}>{raw ? "Readable" : "Raw"}</TextButton>
+            <TextButton onClick={() => setRaw(!raw)}>{raw ? t("parts.readable") : t("parts.raw")}</TextButton>
           </Box>
         </Box>
       </BoundedArea>
@@ -336,13 +338,14 @@ function StepRow({ step }: { step: Step }) {
 }
 
 function GroupRow({ item }: { item: Extract<WorkItem, { type: "group" }> }) {
+  const t = useTranslations("chat");
   const [open, setOpen] = useState(false);
   const id = `group-${useId()}`;
   const fixed = item.fixed === item.issues;
   const note =
     item.issues > 0 ? (
       <Typography variant="caption" sx={(theme) => ({ ...noteSx(theme), color: fixed ? "success.text" : "warning.text" })}>
-        {fixed ? `${item.issues} fixed` : `${item.issues} ${item.issues === 1 ? "issue" : "issues"}`}
+        {fixed ? t("parts.issuesFixed", { count: item.issues }) : t("parts.issues", { count: item.issues })}
       </Typography>
     ) : null;
   return (
@@ -373,6 +376,7 @@ const AT_END = 2;
 
 /** The text as it streams: a window of up to 4 lines that follows the newest text and fades out at the top. */
 function LiveThinkingText({ text }: { text: string }) {
+  const t = useTranslations("chat");
   const ref = useRef<HTMLDivElement>(null);
   const following = useRef(true);
   const lastTop = useRef(0);
@@ -404,7 +408,7 @@ function LiveThinkingText({ text }: { text: string }) {
       onScroll={onScroll}
       tabIndex={overflows ? 0 : undefined}
       role={overflows ? "region" : undefined}
-      aria-label={overflows ? "Thinking" : undefined}
+      aria-label={overflows ? t("parts.thinking") : undefined}
       data-testid="thinking-live-text"
       sx={(theme) => {
         const ink = theme.palette.common.black;
@@ -429,6 +433,7 @@ function LiveThinkingText({ text }: { text: string }) {
 }
 
 function ThinkingRow({ item }: { item: Extract<WorkItem, { type: "thinking" }> }) {
+  const t = useTranslations("chat");
   const [open, setOpen] = useState(false);
   const id = `thinking-${useId()}`;
   if (item.live) {
@@ -449,7 +454,7 @@ function ThinkingRow({ item }: { item: Extract<WorkItem, { type: "thinking" }> }
                 "@media (prefers-reduced-motion: reduce)": { animation: "none", WebkitTextFillColor: theme.palette.text.secondary },
               })}
             >
-              Thinking
+              {t("parts.thinking")}
             </Box>
           }
         />
@@ -459,10 +464,10 @@ function ThinkingRow({ item }: { item: Extract<WorkItem, { type: "thinking" }> }
   }
   return (
     <Box data-testid="thinking-row">
-      <Row mark={thinkingIcon} label={item.seconds ? `Thought for ${Math.max(1, Math.round(item.seconds))}s` : "Thought"} open={open} onToggle={() => setOpen(!open)} controls={id} />
+      <Row mark={thinkingIcon} label={item.seconds ? t("parts.thoughtFor", { seconds: Math.max(1, Math.round(item.seconds)) }) : t("parts.thought")} open={open} onToggle={() => setOpen(!open)} controls={id} />
       <Collapse in={open} unmountOnExit>
         <Box sx={{ pl: INDENT, pb: 0.75 }}>
-          <BoundedArea id={id} label="Thinking">
+          <BoundedArea id={id} label={t("parts.thinking")}>
             <Typography variant="body2" sx={{ color: "text.secondary", whiteSpace: "pre-wrap" }}>
               {item.text}
             </Typography>
@@ -474,7 +479,8 @@ function ThinkingRow({ item }: { item: Extract<WorkItem, { type: "thinking" }> }
 }
 
 function SkillsLine({ names }: { names: string[] }) {
-  return <Row mark={<MenuBookOutlinedIcon aria-hidden="true" sx={{ width: 14, height: 14, color: "text.secondary" }} />} label={`Followed ${names.join(", ")}`} />;
+  const t = useTranslations("chat");
+  return <Row mark={<MenuBookOutlinedIcon aria-hidden="true" sx={{ width: 14, height: 14, color: "text.secondary" }} />} label={t("parts.followed", { names: names.join(", ") })} />;
 }
 
 function Narration({ text }: { text: string }) {
@@ -497,15 +503,16 @@ function Narration({ text }: { text: string }) {
 // ---------------------------------------------------------------- previews
 
 function Lightbox({ src, onClose }: { src: string | null; onClose: () => void }) {
+  const t = useTranslations("chat");
   return (
-    <Modal open={!!src} onClose={onClose} aria-label="Template page">
+    <Modal open={!!src} onClose={onClose} aria-label={t("parts.templatePage")}>
       <Box onClick={onClose} tabIndex={-1} sx={{ position: "fixed", inset: 0, display: "grid", placeItems: "center", p: 2, outline: "none", cursor: "zoom-out" }}>
-        <IconButton aria-label="Close" onClick={onClose} sx={{ position: "absolute", top: 12, right: 12, bgcolor: "background.paper", "&:hover": { bgcolor: "background.alternate" } }}>
+        <IconButton aria-label={t("parts.close")} onClick={onClose} sx={{ position: "absolute", top: 12, right: 12, bgcolor: "background.paper", "&:hover": { bgcolor: "background.alternate" } }}>
           <CloseIcon />
         </IconButton>
         {src && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={src} alt="Template page, large" style={{ maxWidth: "92vw", maxHeight: "92vh", objectFit: "contain", borderRadius: 10 }} />
+          <img src={src} alt={t("parts.templatePageLarge")} style={{ maxWidth: "92vw", maxHeight: "92vh", objectFit: "contain", borderRadius: 10 }} />
         )}
       </Box>
     </Modal>
@@ -513,6 +520,7 @@ function Lightbox({ src, onClose }: { src: string | null; onClose: () => void })
 }
 
 function PreviewRow({ item }: { item: Extract<WorkItem, { type: "preview" }> }) {
+  const t = useTranslations("chat");
   const [big, setBig] = useState<string | null>(null);
   return (
     <Box>
@@ -522,7 +530,7 @@ function PreviewRow({ item }: { item: Extract<WorkItem, { type: "preview" }> }) 
           {item.pages.map((src, i) => (
             <ButtonBase
               key={`${i}-${src.slice(-24)}`}
-              aria-label={`Open page ${i + 1} large`}
+              aria-label={t("parts.openPage", { page: i + 1 })}
               onClick={() => setBig(src)}
               sx={(theme) => ({ width: 44, aspectRatio: "1 / 1.414", overflow: "hidden", border: 1, borderColor: "divider", borderRadius: `${theme.tokens.radius.sm}px`, bgcolor: "background.default", ...focusRing(theme), "&:hover": { borderColor: "text.secondary" } })}
             >
@@ -540,13 +548,14 @@ function PreviewRow({ item }: { item: Extract<WorkItem, { type: "preview" }> }) 
 // ---------------------------------------------------------------- started Curri
 
 function ReportBlock({ report }: { report: string }) {
+  const t = useTranslations("chat");
   const theme = useTheme();
   return (
     <Box>
       <Typography variant="eyebrow" component="div" sx={{ color: "text.secondary", mb: 0.5 }}>
-        Report
+        {t("parts.report")}
       </Typography>
-      <BoundedArea label="Report">
+      <BoundedArea label={t("parts.report")}>
         <Box
           sx={{
             "& .report > :first-of-type": { mt: 0 },
@@ -564,6 +573,7 @@ function ReportBlock({ report }: { report: string }) {
 }
 
 function LaneView({ item }: { item: Extract<WorkItem, { type: "lane" }> }) {
+  const t = useTranslations("chat");
   const { ordinals } = useContext(TurnContext);
   const [open, setOpen] = useState(false);
   const [brief, setBrief] = useState(false);
@@ -579,7 +589,7 @@ function LaneView({ item }: { item: Extract<WorkItem, { type: "lane" }> }) {
         <CurriMark size="sm" />
         <Box
           component="span"
-          title="A started Curri"
+          title={t("parts.startedCurri")}
           sx={(theme) => ({ ...monoSx(theme), flex: "none", minWidth: 18, height: 18, px: 0.5, display: "grid", placeItems: "center", borderRadius: `${theme.tokens.radius.pill}px`, bgcolor: "primary.soft", border: 1, borderColor: "primary.line", color: "primary.text", typography: "caption" })}
         >
           {ordinals[item.key] ?? 2}
@@ -588,7 +598,7 @@ function LaneView({ item }: { item: Extract<WorkItem, { type: "lane" }> }) {
           {item.title}
         </Typography>
         <Typography variant="caption" sx={(theme) => ({ ...noteSx(theme), color: "text.secondary" })}>
-          {item.steps} {item.steps === 1 ? "step" : "steps"}
+          {t("parts.steps", { count: item.steps })}
         </Typography>
         <StateMark state={item.state} />
         <Chevron open={open} />
@@ -600,9 +610,9 @@ function LaneView({ item }: { item: Extract<WorkItem, { type: "lane" }> }) {
             {item.report && <ReportBlock report={item.report} />}
             {item.brief && (
               <Box>
-                <Row label="Brief" open={brief} onToggle={() => setBrief(!brief)} controls={`${id}-brief`} />
+                <Row label={t("parts.brief")} open={brief} onToggle={() => setBrief(!brief)} controls={`${id}-brief`} />
                 <Collapse in={brief} unmountOnExit>
-                  <BoundedArea id={`${id}-brief`} label="Brief">
+                  <BoundedArea id={`${id}-brief`} label={t("parts.brief")}>
                     <Typography variant="caption" component="div" sx={{ color: "text.secondary", fontWeight: 400, whiteSpace: "pre-wrap" }}>
                       {item.brief}
                     </Typography>

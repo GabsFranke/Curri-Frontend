@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useId, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Divider, ListSubheader, Menu } from "@mui/material";
 import { DeleteOutlined as DeleteIcon, DriveFileMoveOutlined as MoveIcon } from "@mui/icons-material";
 import type { ApplicationStatus } from "../../cv-management/types";
@@ -44,6 +45,7 @@ export default function ApplicationsBulkBar({
   onClear,
   moveButtonRef,
 }: ApplicationsBulkBarProps) {
+  const t = useTranslations("app.applications");
   const compact = useCompactBar();
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const menuId = useId();
@@ -52,15 +54,11 @@ export default function ApplicationsBulkBar({
 
   return (
     <>
-      <BulkActionBar label="Selected applications" count={count} disabled={running} busy={running} onClear={onClear}>
+      <BulkActionBar label={t("bulkBar.label")} count={count} disabled={running} busy={running} onClear={onClear}>
         {confirm.confirming ? (
           <BulkDeleteConfirm
-            question={count === 1 ? "Delete 1 application?" : `Delete ${count} applications?`}
-            note={
-              count === 1
-                ? "Its history goes with it. You can't undo this."
-                : "Their history goes with them. You can't undo this."
-            }
+            question={t("bulkBar.deleteQuestion", { count })}
+            note={t("bulkBar.deleteNote", { count })}
             onDelete={() => {
               confirm.close();
               onDelete();
@@ -70,7 +68,7 @@ export default function ApplicationsBulkBar({
         ) : (
           <>
             <BarAction
-              label="Move to"
+              label={t("bulkBar.moveTo")}
               icon={<MoveIcon fontSize="small" />}
               onClick={(event) => setMenuAnchor(event.currentTarget)}
               menu={{ id: menuId, open: Boolean(menuAnchor) }}
@@ -79,7 +77,7 @@ export default function ApplicationsBulkBar({
             />
             <Divider orientation="vertical" flexItem sx={{ my: 0.75, mx: 0.5 }} />
             <BarAction
-              label="Delete"
+              label={t("bulkBar.delete")}
               icon={<DeleteIcon fontSize="small" />}
               onClick={confirm.ask}
               color="error"
@@ -98,10 +96,10 @@ export default function ApplicationsBulkBar({
         transformOrigin={{ vertical: "bottom", horizontal: "left" }}
         slotProps={{
           paper: { sx: { ...jobsPaperSx, mt: -0.5, minWidth: 200 } },
-          list: { "aria-label": `Move ${count === 1 ? "the selected application" : `the ${count} selected applications`} to` },
+          list: { "aria-label": t("bulkBar.moveMenu", { count }) },
         }}
       >
-        <ListSubheader sx={{ lineHeight: "32px", bgcolor: "transparent" }}>Move to</ListSubheader>
+        <ListSubheader sx={{ lineHeight: "32px", bgcolor: "transparent" }}>{t("bulkBar.moveTo")}</ListSubheader>
         {DROP_TARGETS.map((status) => (
           <MoveToItem
             key={status}

@@ -1,5 +1,5 @@
 /** The message files of a locale, one per area of the app: `messages/<locale>/<namespace>.json`. */
-export const NAMESPACES = ["common", "marketing", "jobs", "cv", "chat", "app"] as const;
+export const NAMESPACES = ["common", "marketing", "pages", "jobs", "jobsForYou", "cv", "chat", "app"] as const;
 
 /** Every message of `locale`, each file under its namespace. */
 export async function loadMessages(locale: string): Promise<Record<string, unknown>> {

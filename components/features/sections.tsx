@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { Link as LocaleLink } from "@/i18n/navigation";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
@@ -60,10 +61,11 @@ export interface RelatedReadingSectionProps {
 
 /** The blog posts on the page's subject as link cards. */
 export function RelatedReadingSection({ posts, alt }: RelatedReadingSectionProps) {
+  const t = useTranslations("pages");
   if (posts.length === 0) return null;
   return (
     <PublicSection labelledBy={ids.related} alt={alt}>
-      <SectionHead eyebrow="From the blog" title="Related reading" titleId={ids.related} />
+      <SectionHead eyebrow={t("features.ui.fromTheBlog")} title={t("features.ui.relatedReading")} titleId={ids.related} />
       <Box
         component="ul"
         sx={{
@@ -94,7 +96,7 @@ export function RelatedReadingSection({ posts, alt }: RelatedReadingSectionProps
               >
                 {post.excerpt}
               </Typography>
-              <ArrowLabel>Read the post</ArrowLabel>
+              <ArrowLabel>{t("features.ui.readThePost")}</ArrowLabel>
             </Box>
           </Box>
         ))}
@@ -112,10 +114,11 @@ export interface OtherFeaturesSectionProps {
 
 /** The other feature pages as link cards, three to a row. */
 export function OtherFeaturesSection({ pages, alt }: OtherFeaturesSectionProps) {
+  const t = useTranslations("pages");
   if (pages.length === 0) return null;
   return (
     <PublicSection labelledBy={ids.other} alt={alt}>
-      <SectionHead eyebrow="More from Curri" title="Other features" titleId={ids.other} />
+      <SectionHead eyebrow={t("features.ui.moreFromCurri")} title={t("features.ui.otherFeatures")} titleId={ids.other} />
       <Box
         component="ul"
         sx={{
@@ -137,7 +140,7 @@ export function OtherFeaturesSection({ pages, alt }: OtherFeaturesSectionProps) 
               <Typography variant="body2" sx={{ color: "text.secondary" }}>
                 {page.text}
               </Typography>
-              <ArrowLabel>Read more</ArrowLabel>
+              <ArrowLabel>{t("features.ui.readMore")}</ArrowLabel>
             </Box>
           </Box>
         ))}
@@ -156,6 +159,7 @@ export interface FaqSectionProps {
 
 /** The FAQ: its title beside the questions, with the FAQ structured data of the same strings. */
 export function FaqSection({ title, faqs, alt }: FaqSectionProps) {
+  const t = useTranslations("pages");
   return (
     <PublicSection labelledBy={ids.faq} alt={alt}>
       <Box
@@ -166,7 +170,7 @@ export function FaqSection({ title, faqs, alt }: FaqSectionProps) {
           [NARROW]: { gridTemplateColumns: "minmax(0, 1fr)", gap: 2 },
         }}
       >
-        <SectionHead eyebrow="FAQ" title={title} titleId={ids.faq} />
+        <SectionHead eyebrow={t("features.ui.faq")} title={title} titleId={ids.faq} />
         <FaqList items={faqs} defaultOpen={0} />
       </Box>
       <FAQStructuredData faqs={faqs} />

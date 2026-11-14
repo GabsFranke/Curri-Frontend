@@ -1,11 +1,12 @@
 "use client";
 
 import React from "react";
+import { useLocale } from "next-intl";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import { MessageComponentProps } from "../../types/chat.types";
-import { format } from "date-fns";
+import { timeOfDay } from "../../clockText";
 import { attachmentsOf } from "../../attachments";
 import { messageInSx } from "../turn/CurriRow";
 import MessageAttachment from "./MessageAttachment";
@@ -24,13 +25,14 @@ const UserMessage: React.FC<UserMessageProps> = ({
   context,
   animate = false,
 }) => {
+  const locale = useLocale();
   const theme = useTheme();
   const attachments = attachmentsOf(message.metadata);
 
   return (
     <Box
       data-testid="user-message"
-      title={message.timestamp ? format(new Date(message.timestamp), "p") : undefined}
+      title={message.timestamp ? timeOfDay(new Date(message.timestamp), locale) : undefined}
       sx={[
         (theme) => ({
           alignSelf: "flex-end",

@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useState, type ReactNode } from "react";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
@@ -17,12 +17,12 @@ import { localePath } from "@/lib/i18n/seo";
 import { BOARD_PATH, carryOverPath, logInHref, parseBoardUrlState } from "@/lib/jobs/boardUrlState";
 
 const LINKS = [
-  { label: "Jobs", href: "/jobs" },
-  { label: "Features", href: "/features" },
-  { label: "Templates", href: "/templates" },
-  { label: "Pricing", href: "/pricing" },
-  { label: "Blog", href: "/blog" },
-];
+  { id: "jobs", href: "/jobs" },
+  { id: "features", href: "/features" },
+  { id: "templates", href: "/templates" },
+  { id: "pricing", href: "/pricing" },
+  { id: "blog", href: "/blog" },
+] as const;
 
 const MENU_ID = "public-nav-menu";
 
@@ -59,6 +59,7 @@ const hideWhenNarrow = { [NARROW]: { display: "none" } };
 export default function Navbar() {
   const { user, isLoading } = useUser();
   const locale = useLocale();
+  const t = useTranslations("common");
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -84,7 +85,7 @@ export default function Navbar() {
     >
       <PublicContainer sx={{ display: "flex", alignItems: "center", gap: "28px", height: NAV_HEIGHT }}>
         <Logo />
-        <Box component="nav" aria-label="Main" sx={{ display: "flex", gap: "2px", ...hideWhenNarrow }}>
+        <Box component="nav" aria-label={t("navbar.main")} sx={{ display: "flex", gap: "2px", ...hideWhenNarrow }}>
           {LINKS.map((link) => (
             <Box
               key={link.href}
@@ -103,7 +104,7 @@ export default function Navbar() {
                 "&:focus-visible": focusRing(theme),
               })}
             >
-              {link.label}
+              {t(`navbar.links.${link.id}`)}
             </Box>
           ))}
         </Box>
@@ -113,7 +114,7 @@ export default function Navbar() {
           ) : user ? (
             <>
               <Button variant="contained" href={localePath(locale, "/dashboard")} sx={{ ...barButton, ...hideWhenNarrow }}>
-                Dashboard
+                {t("navbar.dashboard")}
               </Button>
               <UserProfileMenu showTheme={false} />
             </>
@@ -133,17 +134,17 @@ export default function Navbar() {
                       "&:hover": { borderColor: "text.secondary", bgcolor: "transparent" },
                     }}
                   >
-                    Log in
+                    {t("navbar.logIn")}
                   </Button>
                 )}
               </LogInHref>
               <Button variant="contained" href={startFreeHref(locale)} sx={barButton}>
-                Start free
+                {t("navbar.startFree")}
               </Button>
             </>
           )}
           <IconButton
-            aria-label="Open menu"
+            aria-label={t("navbar.openMenu")}
             aria-expanded={menuOpen}
             aria-controls={MENU_ID}
             onClick={() => setMenuOpen((open) => !open)}
@@ -164,25 +165,25 @@ export default function Navbar() {
       <PublicContainer
         id={MENU_ID}
         component="nav"
-        aria-label="Menu"
+        aria-label={t("navbar.menu")}
         hidden={!menuOpen}
         sx={{ borderTop: 1, borderColor: "divider", py: 1, [WIDE]: { display: "none" } }}
       >
         {LINKS.map((link) => (
           <MenuLink key={link.href} href={link.href} onClick={closeMenu}>
-            {link.label}
+            {t(`navbar.links.${link.id}`)}
           </MenuLink>
         ))}
         {user ? (
           <MenuLink href={localePath(locale, "/dashboard")} plain onClick={closeMenu}>
-            Dashboard
+            {t("navbar.dashboard")}
           </MenuLink>
         ) : (
           !isLoading && (
             <LogInHref>
               {(href) => (
                 <MenuLink href={href} plain onClick={closeMenu}>
-                  Log in
+                  {t("navbar.logIn")}
                 </MenuLink>
               )}
             </LogInHref>

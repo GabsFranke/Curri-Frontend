@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useTranslations } from "next-intl";
 import { Box, Button, IconButton, Tab, Tooltip } from "@mui/material";
 import type { ButtonProps, IconButtonProps, TabProps, TooltipProps } from "@mui/material";
 import LockIcon from "@mui/icons-material/Lock";
@@ -42,8 +43,9 @@ export function LockedIcon({ children }: { children: React.ReactNode }) {
  * pointer events, so it never covers a click.
  */
 export function LockedTooltip({ feature, children }: { feature: LockedFeature; children: TooltipProps["children"] }) {
+  const t = useTranslations("jobsForYou");
   return (
-    <Tooltip title={lockedTooltip(feature)} describeChild disableInteractive>
+    <Tooltip title={lockedTooltip(feature, t)} describeChild disableInteractive>
       {children}
     </Tooltip>
   );

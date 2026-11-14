@@ -1,6 +1,7 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { useRouter } from "@/i18n/navigation";
 import { useUser } from "@auth0/nextjs-auth0";
@@ -22,8 +23,8 @@ import {
 } from "@/components/public";
 import { subscribeToLemonSqueezyEvent } from "@/lib/lemon-squeezy";
 import logger from "@/lib/logger";
-import { MODEL_PRICES, SIGNUP_CREDIT, formatMoney, type PricedModel } from "@/lib/pricing";
-import { FAQS, INCLUDED } from "./content";
+import { MODEL_PRICES, SIGNUP_CREDIT, type PricedModel } from "@/lib/pricing";
+import { included, pricingFaqs } from "./content";
 import PlanCards from "./PlanCards";
 
 const MODEL_OPTIONS = (Object.keys(MODEL_PRICES) as PricedModel[]).map((key) => ({
@@ -45,6 +46,11 @@ function PricingSearchParams({ onChange }: { onChange: (searchParams: Pick<URLSe
 }
 
 export default function PricingPageClient() {
+  const t = useTranslations("marketing");
+  // The callbacks below read the translator through this, so they stay the same across renders.
+  const tRef = useRef(t);
+  tRef.current = t;
+  const faqs = pricingFaqs(t);
   const { user, isLoading: isAuthLoading } = useUser();
   const router = useRouter();
   const [model, setModel] = useState<PricedModel>("glm");
@@ -61,7 +67,7 @@ export default function PricingPageClient() {
     }
     if (searchParams.get("error") === "true") {
       const message = searchParams.get("error_message");
-      setErrorMessage(message || "Payment failed. Please try again.");
+      setErrorMessage(message || tRef.current("pricing.paymentFailed"));
       logger.error("[Pricing] Payment failed:", message);
     }
   }, []);
@@ -83,7 +89,8 @@ export default function PricingPageClient() {
     const unsubscribeError = subscribeToLemonSqueezyEvent("Checkout.Error", (data: unknown) => {
       logger.error("[Pricing] Checkout error:", data);
       const detail = data && typeof data === "object" && "message" in data ? String(data.message) : "";
-      showError(detail ? `Checkout failed: ${detail}` : "Checkout failed. Please try again.");
+      const translate = tRef.current;
+      showError(detail ? translate("pricing.checkoutFailedWith", { detail }) : translate("pricing.checkoutFailed"));
     });
     return () => {
       unsubscribeSuccess();
@@ -99,17 +106,14 @@ export default function PricingPageClient() {
       <Suspense fallback={null}>
         <PricingSearchParams onChange={applySearchParams} />
       </Suspense>
-      <FAQStructuredData faqs={FAQS} />
+      <FAQStructuredData faqs={faqs} />
 
       <PublicSection labelledBy="pricing-title" sx={{ pt: 8, [NARROW]: { pt: 5 } }}>
         <Box sx={{ display: "flex", flexDirection: "column", gap: "18px", maxWidth: "44rem", mb: 3 }}>
-          <DisplayTitle level={1} id="pricing-title" eyebrow="Pricing">
-            Pay for the CVs you make.
+          <DisplayTitle level={1} id="pricing-title" eyebrow={t("pricing.eyebrow")}>
+            {t("pricing.title")}
           </DisplayTitle>
-          <Lede>
-            Every account gets every feature. You buy credits, and each CV uses some of them. The model you pick sets
-            the price.
-          </Lede>
+          <Lede>{t("pricing.lede")}</Lede>
           <Box sx={{ display: "flex", flexDirection: "column", gap: 1.25, mt: 1 }}>
             <Typography
               id="pricing-model"
@@ -117,7 +121,7 @@ export default function PricingPageClient() {
               sx={[{
                 color: "text.secondary"
               }, (theme) => ({ fontFamily: theme.tokens.font.mono, letterSpacing: "0.1em", textTransform: "uppercase" })]}>
-              Model
+              {t("pricing.model")}
             </Typography>
             <Segmented labelledBy="pricing-model" value={model} onChange={setModel} options={MODEL_OPTIONS} />
             <Typography
@@ -126,8 +130,7 @@ export default function PricingPageClient() {
               sx={[{
                 color: "text.secondary"
               }, (theme) => ({ fontFamily: theme.tokens.font.mono })]}>
-              {prices.label}: about {formatMoney(prices.cv)} per CV, {formatMoney(prices.profileImport)} per profile
-              import
+              {t("pricing.modelPrice", { model: prices.label, cv: prices.cv, profileImport: prices.profileImport })}
             </Typography>
           </Box>
         </Box>
@@ -139,7 +142,7 @@ export default function PricingPageClient() {
         )}
         {success && (
           <Alert severity="success" onClose={() => setSuccess(null)} sx={{ mb: 3 }}>
-            {success === "checkout" ? "Payment successful! Redirecting to dashboard..." : "Payment successful."}
+            {success === "checkout" ? t("pricing.paymentSuccessRedirect") : t("pricing.paymentSuccess")}
           </Alert>
         )}
 
@@ -162,7 +165,7 @@ export default function PricingPageClient() {
             component="h2"
             sx={(theme) => ({ fontFamily: theme.tokens.font.display, fontWeight: 600, letterSpacing: "-0.02em" })}
           >
-            What will my CVs cost?
+            {t("pricing.estimateTitle")}
           </Typography>
           <CostEstimate model={model} plansHref="#plans" labelledBy="estimate-title" />
         </Box>
@@ -170,10 +173,10 @@ export default function PricingPageClient() {
 
       <PublicSection alt labelledBy="included-title">
         <SectionHead
-          eyebrow="Included"
-          title="Every account includes"
+          eyebrow={t("pricing.included.eyebrow")}
+          title={t("pricing.included.title")}
           titleId="included-title"
-          text="There are no plans with fewer features. What you pay changes only how many CVs you can make."
+          text={t("pricing.included.text")}
         />
         <Box
           component="ul"
@@ -188,7 +191,7 @@ export default function PricingPageClient() {
             [NARROW]: { gridTemplateColumns: "minmax(0, 1fr)" },
           }}
         >
-          {INCLUDED.map((item) => (
+          {included(t).map((item) => (
             <Box component="li" key={item} sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
               <CheckIcon aria-hidden fontSize="small" sx={{ color: "primary.text", flex: "none" }} />
               <Typography variant="body1">{item}</Typography>
@@ -206,16 +209,16 @@ export default function PricingPageClient() {
             "@media (max-width: 900px)": { gridTemplateColumns: "minmax(0, 1fr)", gap: 2 },
           }}
         >
-          <SectionHead eyebrow="FAQ" title="Questions about pricing." titleId="pricing-faq-title" />
-          <FaqList items={FAQS} defaultOpen={0} />
+          <SectionHead eyebrow={t("pricing.faq.eyebrow")} title={t("pricing.faq.title")} titleId="pricing-faq-title" />
+          <FaqList items={faqs} defaultOpen={0} />
         </Box>
       </PublicSection>
 
       <CtaBand
-        title={`Start with $${SIGNUP_CREDIT} of free credit.`}
+        title={t("pricing.cta.title", { credit: SIGNUP_CREDIT })}
         titleId="pricing-cta-title"
-        buttonLabel="Start free"
-        micro="No subscription needed"
+        buttonLabel={t("pricing.cta.button")}
+        micro={t("pricing.cta.micro")}
       />
     </>
   );

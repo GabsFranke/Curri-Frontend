@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo } from "react";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { SWRConfig } from "swr";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
@@ -39,17 +39,18 @@ export interface SampleChatProps {
  */
 export default function SampleChat({ state, playing, cvName, collapsed = false }: SampleChatProps) {
   const locale = useLocale();
+  const t = useTranslations("chat");
   const { containerRef, scrollToBottom } = useSmartScroll();
   const motion = !usePrefersReducedMotion();
   const { rows, stream, done } = state;
 
   const turns = useMemo(
     () =>
-      buildTurns(rows, { lastTurnRunning: !done, stream: stream.elements }).map((turn) => ({
+      buildTurns(rows, { t, lastTurnRunning: !done, stream: stream.elements }).map((turn) => ({
         ...turn,
         results: turn.results.map((card) => ({ ...card, href: startFreeHref(locale) })),
       })),
-    [rows, stream.elements, done, locale]
+    [rows, stream.elements, done, locale, t]
   );
   const todos = useTodoState(rows);
   const anchor = planAnchorIndex(turns, todos);
@@ -109,6 +110,7 @@ export default function SampleChat({ state, playing, cvName, collapsed = false }
 
 /** The chat's input as a picture: nothing can be typed in it. */
 function Composer() {
+  const t = useTranslations("marketing");
   return (
     <Box
       aria-hidden
@@ -130,7 +132,7 @@ function Composer() {
       })}
     >
       <Typography variant="body2" sx={{ flex: 1, minWidth: 0, color: "text.secondary" }} noWrap>
-        Ask Curri to change anything…
+        {t("landing.sample.composer")}
       </Typography>
       <Box
         sx={(theme) => ({

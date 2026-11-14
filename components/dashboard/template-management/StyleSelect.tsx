@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Checkbox from "@mui/material/Checkbox";
 import ListItemText from "@mui/material/ListItemText";
 import MenuItem from "@mui/material/MenuItem";
@@ -18,7 +19,8 @@ export interface StyleSelectProps {
 }
 
 /** A template's style tags: a multiple choice of the known styles, shown by name. */
-export default function StyleSelect({ styles, selectedStyles, onChange, label = "Styles", disabled = false }: StyleSelectProps) {
+export default function StyleSelect({ styles, selectedStyles, onChange, label, disabled = false }: StyleSelectProps) {
+  const t = useTranslations("cv.styleSelect");
   const nameOf = (styleId: string) => styles.find((style) => style.id === styleId)?.name ?? styleId;
 
   return (
@@ -26,7 +28,7 @@ export default function StyleSelect({ styles, selectedStyles, onChange, label = 
       select
       fullWidth
       size="small"
-      label={label}
+      label={label ?? t("label")}
       disabled={disabled}
       value={selectedStyles}
       onChange={(event) => {

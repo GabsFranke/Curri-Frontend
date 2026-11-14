@@ -43,11 +43,12 @@ import {
   type BoardSearch,
   type BoardUrlState,
 } from "@/lib/jobs/boardUrlState";
+import { englishText } from "@/lib/jobs/jobsText";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import {
   MAX_QUERIES,
   MAX_QUERY_LENGTH,
   MIN_QUERY_LENGTH,
-  PUBLIC_SEARCH_UNAVAILABLE_MESSAGE,
   getApiErrorStatus,
   getJobsErrorMessage,
   getPublicJobPath,
@@ -61,8 +62,9 @@ export const BOARD_POLL_INTERVAL_MS = 5000;
 /** How long after its first answer a search keeps asking; then it shows what it has. */
 export const BOARD_POLL_LIMIT_MS = 90_000;
 
-export const STILL_LOOKING_MESSAGE = "Still checking more job sites. New jobs appear here as they arrive.";
-export const TOO_MANY_SEARCHES_MESSAGE = "Too many searches right now. Please wait a minute and try again.";
+/** The board's two messages in English (the page writes them in the site locale). */
+export const STILL_LOOKING_MESSAGE = englishText.t("board.stillLooking");
+export const TOO_MANY_SEARCHES_MESSAGE = englishText.t("board.tooManySearches");
 
 /** Out of the layout but read by screen readers. */
 const visuallyHiddenSx = {
@@ -76,12 +78,6 @@ const visuallyHiddenSx = {
   position: "absolute",
   whiteSpace: "nowrap",
 } as const;
-
-/** A failed board request, in fixed words (never the server's own text). */
-const describeBoardError = (error: unknown) =>
-  getApiErrorStatus(error) === 429
-    ? TOO_MANY_SEARCHES_MESSAGE
-    : getJobsErrorMessage(error, PUBLIC_SEARCH_UNAVAILABLE_MESSAGE);
 
 /** A visitor's card and drawer actions: Apply opens the company's site, the rest is locked. */
 const renderGuestActions = (item: FeedItem, inDrawer: boolean) => (
@@ -142,6 +138,18 @@ export default function PublicJobsView({ initialFeed, stats = null }: PublicJobs
 }
 
 function JobBoard({ signedIn, stats }: { signedIn: boolean; stats: BoardStats | null }) {
+  const text = useJobsText();
+  const { t } = text;
+  // Read through a ref, so the function the list gets stays the same across renders.
+  const textRef = useRef(text);
+  textRef.current = text;
+  /** A failed board request, in fixed words (never the server's own text). */
+  const describeBoardError = useCallback((error: unknown) => {
+    const current = textRef.current;
+    return getApiErrorStatus(error) === 429
+      ? current.t("board.tooManySearches")
+      : getJobsErrorMessage(error, current.t("errors.publicSearchUnavailable"), current);
+  }, []);
   // One instance for the view: its record of what it wrote drives Back and the drawer's moves.
   const jobsUrl = useJobsUrlState({ shallow: true, extraKeys: BOARD_SEARCH_KEYS });
   const { extra, setExtra, replaceJobIfShowing } = jobsUrl;
@@ -200,8 +208,7 @@ function JobBoard({ signedIn, stats }: { signedIn: boolean; stats: BoardStats | 
     lastTotalRef.current = { list: listId, total: answer.total };
     if (last?.list !== listId) setAnnouncement("");
     else if (answer.total > last.total) {
-      const found = `${answer.total} ${answer.total === 1 ? "job" : "jobs"} found`;
-      setAnnouncement(pending ? `${found} so far` : found);
+      setAnnouncement(textRef.current.t(pending ? "board.foundSoFar" : "board.foundCount", { count: answer.total }));
     }
   }, [answer, pending, listId]);
 
@@ -251,19 +258,31 @@ function JobBoard({ signedIn, stats }: { signedIn: boolean; stats: BoardStats | 
   if (stillLooking) {
     emptyAll = {
       icon: <TravelExploreIcon />,
-      title: "Searching for jobs",
-      description: "New jobs appear here as they arrive.",
+      title: t("board.searchingTitle"),
+      description: t("board.searchingDescription"),
     };
   } else if (searchState?.unavailable) {
-    emptyAll = { icon: <SearchOffIcon />, title: "Search unavailable", description: PUBLIC_SEARCH_UNAVAILABLE_MESSAGE };
+    emptyAll = {
+      icon: <SearchOffIcon />,
+      title: t("board.unavailableTitle"),
+      description: t("errors.publicSearchUnavailable"),
+    };
   } else if (search.q.length > 0) {
-    emptyAll = { icon: <SearchOffIcon />, title: "No jobs found", description: "Try other words or remove a filter." };
+    emptyAll = {
+      icon: <SearchOffIcon />,
+      title: t("board.noJobsTitle"),
+      description: t("board.noJobsDescription"),
+    };
   } else {
-    emptyAll = { icon: <TravelExploreIcon />, title: "No jobs yet", description: "Try again soon." };
+    emptyAll = {
+      icon: <TravelExploreIcon />,
+      title: t("board.noJobsYetTitle"),
+      description: t("board.noJobsYetDescription"),
+    };
   }
 
   const pageHref = (page: number) => boardHref({ ...boardState, feed: { ...feedState, page, job: null } });
-  const heading = search.q.length > 0 ? `${search.q.join(", ")} jobs` : "Latest jobs";
+  const heading = search.q.length > 0 ? t("board.heading", { words: search.q.join(", ") }) : t("board.latestJobs");
 
   return (
     <JobsAccessContext.Provider value={access}>
@@ -275,7 +294,7 @@ function JobBoard({ signedIn, stats }: { signedIn: boolean; stats: BoardStats | 
         renderActions={renderGuestActions}
         scoreAction={
           <LockedButton feature="score" variant="contained" icon={<InsightsIcon />}>
-            Score jobs
+            {t("board.scoreJobs")}
           </LockedButton>
         }
         emptyAll={emptyAll}
@@ -295,7 +314,7 @@ function JobBoard({ signedIn, stats }: { signedIn: boolean; stats: BoardStats | 
                 {/* About the whole board, whatever the search. */}
                 <BoardStatsLine stats={stats} sx={{ mb: 0.5 }} />
                 <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                  Search open jobs for free. Sign up to see how your profile matches each one.
+                  {t("board.intro")}
                 </Typography>
               </Box>
 
@@ -306,11 +325,11 @@ function JobBoard({ signedIn, stats }: { signedIn: boolean; stats: BoardStats | 
                   if (next === "searches") requestAccess("savedSearches");
                 }}
                 variant="scrollable"
-                aria-label="Job board sections"
+                aria-label={t("board.sectionsLabel")}
                 sx={{ borderBottom: 1, borderColor: "divider" }}
               >
-                <Tab value="jobs" label="Jobs" id="board-tab-jobs" aria-controls="board-tabpanel-jobs" />
-                <LockedTab value="searches" label="Saved searches" feature="savedSearches" sx={{ minHeight: 48 }} />
+                <Tab value="jobs" label={t("board.tabJobs")} id="board-tab-jobs" aria-controls="board-tabpanel-jobs" />
+                <LockedTab value="searches" label={t("board.tabSavedSearches")} feature="savedSearches" sx={{ minHeight: 48 }} />
               </Tabs>
 
               {/* Two blocks, search and results, as in Jobs For You. */}
@@ -333,13 +352,13 @@ function JobBoard({ signedIn, stats }: { signedIn: boolean; stats: BoardStats | 
                     searching={feed.isLoading}
                     saveAction={
                       <LockedButton feature="savedSearches" variant="text" size="small" icon={<SaveOutlinedIcon />}>
-                        Save search
+                        {t("board.saveSearch")}
                       </LockedButton>
                     }
                     autoScore={
                       <LockedIconButton
                         feature="autoScore"
-                        label="Auto-score"
+                        label={t("board.autoScore")}
                         icon={<InsightsIcon fontSize="inherit" />}
                         sx={barIconButtonSx}
                       />
@@ -347,7 +366,7 @@ function JobBoard({ signedIn, stats }: { signedIn: boolean; stats: BoardStats | 
                   />
                   {stillLooking && (
                     <Alert severity="info" role="status" icon={<CircularProgress size={18} aria-hidden />}>
-                      {STILL_LOOKING_MESSAGE}
+                      {t("board.stillLooking")}
                     </Alert>
                   )}
                   <Box role="status" sx={visuallyHiddenSx}>
@@ -356,7 +375,7 @@ function JobBoard({ signedIn, stats }: { signedIn: boolean; stats: BoardStats | 
                 </Box>
                 {/* The outline's level between the page's h1 and the cards' h3 titles; out of the layout. */}
                 <Typography component="h2" sx={visuallyHiddenSx}>
-                  Job listings
+                  {t("board.jobListings")}
                 </Typography>
                 {list}
               </Box>

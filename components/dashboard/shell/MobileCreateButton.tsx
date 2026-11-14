@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { usePathname } from "@/i18n/navigation";
 import Box from "@mui/material/Box";
@@ -13,11 +14,11 @@ import { useUiStore } from "@/store/uiStore";
 import { bottomNavHeight } from "@/styles/theme";
 import { NEW_TEMPLATE_PATH, getShellRoute } from "./shellRoutes";
 
-/** What the + creates: add an entry here for a new create action. */
+/** What the + creates: add an entry here for a new create action (its label is `app.shell.create`). */
 const CREATE_ACTIONS = [
-  { label: "New CV", href: NEW_CV_PATH },
-  { label: "New template", href: NEW_TEMPLATE_PATH },
-];
+  { key: "newCv", href: NEW_CV_PATH },
+  { key: "newTemplate", href: NEW_TEMPLATE_PATH },
+] as const;
 
 const BUTTON_SIZE = 48;
 
@@ -38,6 +39,7 @@ function useShowCreateButton(): boolean {
  * above the bottom nav, that opens a menu of create actions.
  */
 export default function MobileCreateButton() {
+  const t = useTranslations("app.shell");
   const show = useShowCreateButton();
   const menuId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -51,7 +53,7 @@ export default function MobileCreateButton() {
         component="button"
         type="button"
         ref={buttonRef}
-        aria-label="Create"
+        aria-label={t("create.label")}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -86,11 +88,11 @@ export default function MobileCreateButton() {
         onClose={() => setOpen(false)}
         anchorOrigin={{ vertical: "top", horizontal: "right" }}
         transformOrigin={{ vertical: "bottom", horizontal: "right" }}
-        slotProps={{ list: { "aria-label": "Create" } }}
+        slotProps={{ list: { "aria-label": t("create.label") } }}
       >
-        {CREATE_ACTIONS.map(({ label, href }) => (
+        {CREATE_ACTIONS.map(({ key, href }) => (
           <MenuItem key={href} component={Link} href={href} onClick={() => setOpen(false)}>
-            {label}
+            {t(`create.${key}`)}
           </MenuItem>
         ))}
       </Menu>

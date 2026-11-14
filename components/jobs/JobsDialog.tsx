@@ -6,6 +6,7 @@ import type { DialogProps } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import type { SxProps, Theme } from "@mui/material/styles";
 import CloseIcon from "@mui/icons-material/Close";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 
 /**
  * Paper of every jobs dialog, menu and popover (D1, D2): the page's paper
@@ -108,6 +109,7 @@ export default function JobsDialog({
   ...dialogProps
 }: JobsDialogProps) {
   const theme = useTheme();
+  const { t } = useJobsText();
   const narrow = useMediaQuery(theme.breakpoints.down("sm"));
   const id = useId();
   const titleId = `${id}-title`;
@@ -133,7 +135,7 @@ export default function JobsDialog({
           )}
         </Box>
         {onClose && (
-          <IconButton onClick={onClose} disabled={busy} aria-label="Close">
+          <IconButton onClick={onClose} disabled={busy} aria-label={t("dialog.close")}>
             <CloseIcon />
           </IconButton>
         )}

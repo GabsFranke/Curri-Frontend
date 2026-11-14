@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
@@ -58,6 +59,8 @@ function emptyValue(field: FieldDefinition): unknown {
  * and its load error.
  */
 export default function ProfileSection({ sectionType, schema, id, addLabel, hideHeading = false, onCount }: ProfileSectionProps) {
+  const t = useTranslations("app.profile.section");
+  const locale = useLocale();
   const section = useProfileSection(sectionType);
   const { entries, draftItems, activeItems, isLoading, error } = section;
   // The entry being added: `key` names its saves until it has its canonical ID (`id`).
@@ -147,12 +150,12 @@ export default function ProfileSection({ sectionType, schema, id, addLabel, hide
   const proposedCount = draftItems.filter((draft) => !activeItems.some((item) => item.version.canonical_id === draft.version.canonical_id)).length;
   const changedCount = draftItems.length - proposedCount;
   const pendingText = [
-    proposedCount > 0 && `${proposedCount} new`,
-    changedCount > 0 && `${changedCount} ${changedCount === 1 ? "change" : "changes"}`,
+    proposedCount > 0 && t("newCount", { count: proposedCount }),
+    changedCount > 0 && t("changeCount", { count: changedCount }),
   ]
     .filter(Boolean)
     .join(", ");
-  const undoQuestion = `Undo all ${draftItems.length} suggestions?`;
+  const undoQuestion = t("undoQuestion", { count: draftItems.length });
 
   return (
     <Box
@@ -174,8 +177,8 @@ export default function ProfileSection({ sectionType, schema, id, addLabel, hide
               size="small"
               clickable
               variant="outlined"
-              label={`${pending} ${pending === 1 ? "suggestion" : "suggestions"}`}
-              aria-label={`${pending} ${pending === 1 ? "suggestion" : "suggestions"} in ${schema.title}, show the first`}
+              label={t("suggestions", { count: pending })}
+              aria-label={t("suggestionsIn", { count: pending, section: schema.title })}
               onClick={showFirstPending}
               sx={(theme) => ({
                 color: theme.palette.primary.text,
@@ -195,9 +198,9 @@ export default function ProfileSection({ sectionType, schema, id, addLabel, hide
 
       {error && (
         <Box role="alert" sx={{ display: "flex", alignItems: "center", gap: 1, typography: "body2", color: "error.text" }}>
-          <span>Could not load {schema.title.toLowerCase()}: {error.message}</span>
+          <span>{t("loadFailed", { section: schema.title.toLocaleLowerCase(locale), message: error.message })}</span>
           <Button size="small" variant="text" color="inherit" onClick={() => void section.refresh()}>
-            Retry
+            {t("retry")}
           </Button>
         </Box>
       )}
@@ -219,10 +222,10 @@ export default function ProfileSection({ sectionType, schema, id, addLabel, hide
           })}
         >
           <Box component="span" sx={{ flex: 1 }}>
-            Suggested by Curri: {pendingText}
+            {t("suggestedBy", { text: pendingText })}
           </Box>
           <Button size="small" variant="outlined" color="inherit" disabled={settling} onClick={() => void settle(section.acceptAll)}>
-            Accept all
+            {t("acceptAll")}
           </Button>
           <Button
             ref={undoAllRef}
@@ -233,7 +236,7 @@ export default function ProfileSection({ sectionType, schema, id, addLabel, hide
             aria-expanded={confirmingUndo}
             onClick={() => setConfirmingUndo(true)}
           >
-            Undo all
+            {t("undoAll")}
           </Button>
         </Box>
       )}
@@ -253,10 +256,10 @@ export default function ProfileSection({ sectionType, schema, id, addLabel, hide
                 disabled={settling}
                 onClick={() => void settle(section.undoAll).then(() => setConfirmingUndo(false))}
               >
-                Undo all
+                {t("undoAll")}
               </Button>
               <Button size="small" color="inherit" onClick={() => setConfirmingUndo(false)}>
-                Keep
+                {t("keep")}
               </Button>
             </>
           }
@@ -302,7 +305,7 @@ export default function ProfileSection({ sectionType, schema, id, addLabel, hide
           )}
           {others.length === 0 && !showNew ? (
             <Box sx={{ display: "flex", alignItems: "center", gap: 1, typography: "body2", color: "text.secondary", px: 1.75 }}>
-              None yet.
+              {t("none")}
             </Box>
           ) : (
             others.map((entry) => (

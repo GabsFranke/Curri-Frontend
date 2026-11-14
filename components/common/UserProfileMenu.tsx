@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useId, useRef, useState } from "react";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useUser } from "@auth0/nextjs-auth0";
 import Avatar from "@mui/material/Avatar";
@@ -81,6 +81,7 @@ export default function UserProfileMenu({
 }: UserProfileMenuProps) {
   const { user, isLoading } = useUser();
   const locale = useLocale();
+  const t = useTranslations("common");
   const muiTheme = useTheme();
   const balanceCents = useBillingStore((state) => state.balanceCents);
   const fetchBalance = useBillingStore((state) => state.fetchBalance);
@@ -120,13 +121,13 @@ export default function UserProfileMenu({
   if (!user) {
     return (
       <Button variant="contained" color="primary" component="a" href={loginHref ?? logInToDashboardHref(locale)} sx={sx}>
-        Log in
+        {t("profileMenu.logIn")}
       </Button>
     );
   }
 
   // Auth0 names an email sign-up by its email: its nickname (the part before the @) reads better there.
-  const name = (user.name && !user.name.includes("@") ? user.name : user.nickname) || user.email || "Your account";
+  const name = (user.name && !user.name.includes("@") ? user.name : user.nickname) || user.email || t("profileMenu.account");
   const email = user.email && user.email !== name ? user.email : null;
   const close = () => setAnchor(null);
   const showThemes = () => {
@@ -154,7 +155,7 @@ export default function UserProfileMenu({
           setReturned(false);
           setAnchor(event.currentTarget);
         }}
-        aria-label={`Account: ${name}`}
+        aria-label={t("profileMenu.accountLabel", { name })}
         aria-haspopup="menu"
         aria-controls={open ? menuId : undefined}
         aria-expanded={open}
@@ -201,7 +202,7 @@ export default function UserProfileMenu({
                 <ListItemIcon>
                   <ArrowBackIcon fontSize="small" />
                 </ListItemIcon>
-                Back
+                {t("profileMenu.back")}
               </MenuItem>,
               <Divider key="back-divider" sx={{ my: 0.75 }} />,
               ...themeMenuItems({
@@ -209,6 +210,7 @@ export default function UserProfileMenu({
                 expanded,
                 onToggle: (category) => setExpanded((prev) => (prev === category ? null : category)),
                 onSelect: setTheme,
+                t,
               }),
             ]
           : [
@@ -231,19 +233,19 @@ export default function UserProfileMenu({
                 <ListItemIcon>
                   <TuneIcon fontSize="small" />
                 </ListItemIcon>
-                Settings
+                {t("profileMenu.settings")}
               </MenuItem>,
               <MenuItem key="billing" component={Link} href={SHELL_PATHS.billing} onClick={close} sx={itemSx}>
                 <ListItemIcon>
                   <AccountBalanceWalletOutlinedIcon fontSize="small" />
                 </ListItemIcon>
-                Billing
+                {t("profileMenu.billing")}
                 {balanceCents !== null && (
                   <Box
                     component="span"
                     sx={(theme) => ({ ml: "auto", pl: 2, fontFamily: theme.tokens.font.mono, typography: "caption", color: "text.secondary" })}
                   >
-                    {formatCredit(balanceCents)}
+                    {formatCredit(balanceCents, locale)}
                   </Box>
                 )}
               </MenuItem>,
@@ -253,7 +255,7 @@ export default function UserProfileMenu({
                       <ListItemIcon>
                         <PaletteOutlinedIcon fontSize="small" />
                       </ListItemIcon>
-                      Theme
+                      {t("profileMenu.theme")}
                       <Box component="span" sx={{ ml: "auto", pl: 2, typography: "caption", color: "text.secondary" }}>
                         {themeName(currentTheme)}
                       </Box>
@@ -275,7 +277,7 @@ export default function UserProfileMenu({
                 <ListItemIcon>
                   <LogoutIcon fontSize="small" />
                 </ListItemIcon>
-                Log out
+                {t("profileMenu.logOut")}
               </MenuItem>,
             ]}
       </Menu>

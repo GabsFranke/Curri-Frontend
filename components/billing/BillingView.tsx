@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import CircularProgress from "@mui/material/CircularProgress";
 import Alert from "@mui/material/Alert";
@@ -40,6 +41,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
   onPurchaseSuccess,
   onPurchaseError,
 }) => {
+  const t = useTranslations("app.billing.view");
   const {
     balanceCents,
     subscriptionBalanceCents,
@@ -54,6 +56,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
   const { models } = useModelConfig();
 
   const [isLoading, setIsLoading] = useState(true);
+  // Failed to load: the error's own message, or "" for the generic one.
   const [error, setError] = useState<string | null>(null);
   const [transactionCategory, setTransactionCategory] = useState<
     TransactionCategory | "ALL"
@@ -103,10 +106,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
 
         logger.debug("[BillingView] Initial billing data loaded successfully");
       } catch (err) {
-        const errorMessage =
-          err instanceof Error
-            ? err.message
-            : "Failed to load billing information";
+        const errorMessage = err instanceof Error ? err.message : "";
         setError(errorMessage);
         logger.error("[BillingView] Failed to load billing data:", err);
       } finally {
@@ -164,10 +164,10 @@ export const BillingView: React.FC<BillingViewProps> = ({
     );
   }
 
-  if (error) {
+  if (error !== null) {
     return (
       <Alert severity="error" sx={{ mb: 2 }}>
-        {error}
+        {error || t("loadFailed")}
       </Alert>
     );
   }

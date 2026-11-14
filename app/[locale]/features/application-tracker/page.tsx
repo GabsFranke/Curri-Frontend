@@ -1,16 +1,18 @@
+import { getLocale, getTranslations } from "next-intl/server";
 import FeaturePage from "@/components/features/FeaturePage";
 import ApplicationsVisual from "@/components/features/tour/ApplicationsVisual";
 import { FeatureStructuredData } from "@/components/common/FeatureStructuredData";
-import { applicationTrackerContent } from "../featureContent";
+import { buildFeatureContent } from "../featureContent";
 import { featureMetadata } from "../featureMetadata";
 import { loadRelatedPosts } from "../loadRelatedPosts";
 
-export const generateMetadata = featureMetadata(applicationTrackerContent);
+export const generateMetadata = featureMetadata("applicationTrackerContent");
 
 /** Related posts are read from the blog, kept by the Next server as long as its answers. */
 export const revalidate = 300;
 
 export default async function ApplicationTrackerPage() {
+  const { applicationTrackerContent } = buildFeatureContent(await getTranslations("pages"), await getLocale());
   const relatedPosts = await loadRelatedPosts(applicationTrackerContent.blogKeywords);
   // The sample dates of the board count from this day, the same on the server and in the browser.
   const today = new Date().toISOString();

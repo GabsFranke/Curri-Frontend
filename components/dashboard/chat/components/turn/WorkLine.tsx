@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import { formatCurrency, formatElapsedTime } from "@/lib/formatters";
+import { englishChat, type ChatTranslator } from "../../chatText";
 import { Spinner } from "./CurriRow";
 import { monoSx } from "./parts";
 
@@ -35,15 +37,21 @@ interface WorkLineProps {
 }
 
 /** "Worked 3m 6s · 40 steps · $2.50". */
-export function workedText({ seconds, steps, cost }: Pick<WorkLineProps, "seconds" | "steps" | "cost">): string {
-  const parts = [seconds ? `Worked ${formatElapsedTime(seconds)}` : "Worked"];
-  if (steps > 0) parts.push(`${steps} ${steps === 1 ? "step" : "steps"}`);
-  if (cost !== null) parts.push(formatCurrency(cost));
+export function workedText(
+  { seconds, steps, cost }: Pick<WorkLineProps, "seconds" | "steps" | "cost">,
+  t: ChatTranslator = englishChat,
+  locale = "en"
+): string {
+  const parts = [seconds ? t("workLine.workedFor", { time: formatElapsedTime(seconds, locale) }) : t("workLine.worked")];
+  if (steps > 0) parts.push(t("workLine.steps", { count: steps }));
+  if (cost !== null) parts.push(formatCurrency(cost, locale));
   return parts.join(" · ");
 }
 
 /** A stretch's status: what Curri does now with the time, or what the stretch took. */
 export default function WorkLine({ running, activity, startedAt, seconds: took, steps, cost }: WorkLineProps) {
+  const t = useTranslations("chat");
+  const locale = useLocale();
   const seconds = useRunSeconds(startedAt, running);
   if (running) {
     return (
@@ -60,7 +68,7 @@ export default function WorkLine({ running, activity, startedAt, seconds: took, 
   }
   return (
     <Typography variant="caption" sx={(theme) => ({ ...monoSx(theme), color: "text.secondary" })}>
-      {workedText({ seconds: took, steps, cost })}
+      {workedText({ seconds: took, steps, cost }, t, locale)}
     </Typography>
   );
 }

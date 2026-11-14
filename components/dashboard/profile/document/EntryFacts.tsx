@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import ButtonBase from "@mui/material/ButtonBase";
@@ -40,9 +41,17 @@ const isScalar = (value: unknown): value is Scalar =>
 const isList = (value: unknown): value is Scalar[] => Array.isArray(value) && value.every(isScalar);
 /** A value the table edits as chips: none yet, one, or a list. Anything else (an object, a list holding objects) is read-only, see {@link NestedFact}. */
 const isEditable = (value: unknown) => value === null || isScalar(value) || isList(value);
-/** A value as its chip: a yes/no reads Yes or No. */
-const chipText = (value: Scalar) => (typeof value === "boolean" ? (value ? "Yes" : "No") : String(value));
-const chipsOf = (value: unknown): string[] => (isList(value) ? value.map(chipText) : isScalar(value) && value !== "" ? [chipText(value)] : []);
+/** What a yes/no reads as on its chip. The table passes the site language's words; the English ones are the default. */
+export interface YesNoWords {
+  yes: string;
+  no: string;
+}
+const ENGLISH_WORDS: YesNoWords = { yes: "Yes", no: "No" };
+
+/** A value as its chip: a yes/no reads as the words. */
+const chipText = (value: Scalar, words: YesNoWords) => (typeof value === "boolean" ? (value ? words.yes : words.no) : String(value));
+const chipsOf = (value: unknown, words: YesNoWords): string[] =>
+  isList(value) ? value.map((item) => chipText(item, words)) : isScalar(value) && value !== "" ? [chipText(value, words)] : [];
 
 /** Up to this many values stay open; more start as one line. */
 const OPEN_UP_TO = 4;
@@ -51,14 +60,17 @@ const OPEN_UP_TO = 4;
 type Leaf = { path: string[]; items: string[] };
 
 /** Every value of a nested fact with its path, an object inside a list adding no step. */
-const factLeaves = (value: unknown, path: string[] = []): Leaf[] => {
-  if (isEditable(value)) return [{ path, items: chipsOf(value) }];
-  if (Array.isArray(value)) return value.flatMap((item) => factLeaves(item, path));
-  return Object.entries((value ?? {}) as Record<string, unknown>).flatMap(([key, item]) => factLeaves(item, [...path, factLabel(key)]));
+const factLeaves = (value: unknown, words: YesNoWords, path: string[] = []): Leaf[] => {
+  if (isEditable(value)) return [{ path, items: chipsOf(value, words) }];
+  if (Array.isArray(value)) return value.flatMap((item) => factLeaves(item, words, path));
+  return Object.entries((value ?? {}) as Record<string, unknown>).flatMap(([key, item]) =>
+    factLeaves(item, words, [...path, factLabel(key)])
+  );
 };
 
 /** A nested fact's values as read-only chips beside their paths ("Schemas · User content"). `name` is the row's accessible name. */
 function NestedRows({ leaves, name }: { leaves: Leaf[]; name: string }) {
+  const t = useTranslations("app.profile.facts");
   return (
     <Box
       component="dl"
@@ -73,10 +85,10 @@ function NestedRows({ leaves, name }: { leaves: Leaf[]; name: string }) {
             </Typography>
             <Box component="dd" sx={{ m: 0, minWidth: 0 }}>
               {leaf.items.length > 0 ? (
-                <ReadOnlyChips items={leaf.items} label={path ? `${path} in ${name}` : name} />
+                <ReadOnlyChips items={leaf.items} label={path ? t("named", { text: path, owner: name }) : name} />
               ) : (
                 <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                  Empty
+                  {t("empty")}
                 </Typography>
               )}
             </Box>
@@ -94,19 +106,20 @@ function NestedRows({ leaves, name }: { leaves: Leaf[]; name: string }) {
  * "Empty". `name` is the row's accessible name, also the toggle's.
  */
 function NestedFact({ value, name }: { value: unknown; name: string }) {
+  const t = useTranslations("app.profile.facts");
   const theme = useTheme();
   const [open, setOpen] = useState(false);
-  const leaves = factLeaves(value);
+  const leaves = factLeaves(value, { yes: t("yes"), no: t("no") });
   if (leaves.length === 0) {
     return (
       <Typography variant="caption" sx={{ color: "text.secondary" }}>
-        Empty
+        {t("empty")}
       </Typography>
     );
   }
   const rows = <NestedRows leaves={leaves} name={name} />;
   if (leaves.length <= OPEN_UP_TO) return rows;
-  const summary = Array.isArray(value) ? `${leaves.length} values` : Object.keys(value as object).map(factLabel).join(", ");
+  const summary = Array.isArray(value) ? t("valueCount", { count: leaves.length }) : Object.keys(value as object).map(factLabel).join(", ");
   return (
     <>
       <ButtonBase
@@ -148,16 +161,18 @@ const LIMITS = {
   value: METADATA_LIMITS.detailValueLength,
 };
 
+const sameWord = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
 /**
  * Typed text as a value of the kind it replaces: a number stays a number when
  * the text is a plain decimal ("12", "-3.5"), and a yes/no stays one when the
  * text reads Yes, No, true or false.
  */
-export function typedValue(text: string, previous: unknown): Scalar {
+export function typedValue(text: string, previous: unknown, words: YesNoWords = ENGLISH_WORDS): Scalar {
   const trimmed = text.trim();
   if (typeof previous === "number" && /^-?\d+(\.\d+)?$/.test(trimmed)) return Number(trimmed);
-  if (typeof previous === "boolean" && /^(yes|true)$/i.test(trimmed)) return true;
-  if (typeof previous === "boolean" && /^(no|false)$/i.test(trimmed)) return false;
+  if (typeof previous === "boolean" && (/^(yes|true)$/i.test(trimmed) || sameWord(trimmed, words.yes))) return true;
+  if (typeof previous === "boolean" && (/^(no|false)$/i.test(trimmed) || sameWord(trimmed, words.no))) return false;
   return text;
 }
 
@@ -169,22 +184,22 @@ export function typedValue(text: string, previous: unknown): Scalar {
  * value and a second turns it into a list, of numbers when every value is
  * one and of text otherwise. Undefined when no chip is left.
  */
-export function factValue(texts: string[], previous: unknown): unknown {
-  const old: Scalar[] = isList(previous) ? previous : chipsOf(previous).length > 0 ? [previous as Scalar] : [];
+export function factValue(texts: string[], previous: unknown, words: YesNoWords = ENGLISH_WORDS): unknown {
+  const old: Scalar[] = isList(previous) ? previous : chipsOf(previous, words).length > 0 ? [previous as Scalar] : [];
   let from = 0;
   const next = texts.map((text, index) => {
     for (let at = from; at < old.length; at++) {
-      if (chipText(old[at]) === text) {
+      if (chipText(old[at], words) === text) {
         from = at + 1;
         return old[at];
       }
     }
-    return typedValue(text, old[Math.min(index, old.length - 1)]);
+    return typedValue(text, old[Math.min(index, old.length - 1)], words);
   });
   if (next.length === 0) return undefined;
   if (Array.isArray(previous)) return next;
   if (next.length === 1) return next[0];
-  return next.every((value) => typeof value === "number") ? next : next.map(chipText);
+  return next.every((value) => typeof value === "number") ? next : next.map((value) => chipText(value, words));
 }
 
 /**
@@ -210,6 +225,8 @@ export default function EntryFacts({
   reserved = ["evidence"],
   disabled = false,
 }: EntryFactsProps) {
+  const t = useTranslations("app.profile.facts");
+  const words: YesNoWords = { yes: t("yes"), no: t("no") };
   // The row being added: its label once typed (null while asking for it), and a rejected value to open again with.
   const [adding, setAdding] = useState<{ label: string | null; value?: string } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -219,7 +236,7 @@ export default function EntryFacts({
   const focusAfter = useRef<{ index: number } | { key: string } | null>(null);
   const headingId = useId();
   const entries = Object.entries(facts).filter(([, value]) => value !== undefined);
-  const named = (text: string) => `${text} in ${owner}`;
+  const named = (text: string) => t("named", { text, owner });
   const removable = !disabled;
 
   useEffect(() => {
@@ -255,23 +272,23 @@ export default function EntryFacts({
   };
 
   const setChips = (key: string, index: number) => (texts: string[]) => {
-    const value = factValue(texts, facts[key]);
+    const value = factValue(texts, facts[key], words);
     // The last chip went: so does the row.
     return value === undefined ? removeRow(key, index) : onChange({ ...facts, [key]: value });
   };
 
   const refuseReserved = (label: string) => {
     const taken = reserved.find((key) => sameFactLabel(key, label));
-    return taken ? onInvalid(`A row can't be called ${factLabel(taken)}.`) : null;
+    return taken ? onInvalid(t("reservedLabel", { label: factLabel(taken) })) : null;
   };
 
   const rename = (key: string, text: string) => {
     const label = text.trim();
-    if (label === "") return onInvalid("A row needs a label.");
+    if (label === "") return onInvalid(t("needsLabel"));
     const refused = refuseReserved(label);
     if (refused) return refused;
     const other = entries.find(([otherKey]) => otherKey !== key && sameFactLabel(otherKey, label));
-    if (other) return onInvalid(`There is already a row called ${factLabel(other[0])}.`);
+    if (other) return onInvalid(t("duplicateLabel", { label: factLabel(other[0]) }));
     // The label is stored as typed, in place, so the row keeps its position.
     return onChange(Object.fromEntries(entries.map(([otherKey, value]) => [otherKey === key ? label : otherKey, value])));
   };
@@ -281,11 +298,13 @@ export default function EntryFacts({
     const refused = refuseReserved(label);
     if (refused) return refused;
     const existing = entries.find(([key]) => sameFactLabel(key, label));
-    if (existing && !isEditable(existing[1])) return onInvalid(`There is already a row called ${factLabel(existing[0])}.`);
-    if (existing && chipsOf(existing[1]).length >= LIMITS.values) return onInvalid(`${factLabel(existing[0])} already has ${LIMITS.values} values.`);
+    if (existing && !isEditable(existing[1])) return onInvalid(t("duplicateLabel", { label: factLabel(existing[0]) }));
+    if (existing && chipsOf(existing[1], words).length >= LIMITS.values) {
+      return onInvalid(t("tooManyValues", { label: factLabel(existing[0]), count: LIMITS.values }));
+    }
     const key = existing?.[0] ?? label;
     if (focusRow) focusAfter.current = { key };
-    return unlessFailed(onChange({ ...facts, [key]: factValue([...chipsOf(existing?.[1]), text], existing?.[1]) }));
+    return unlessFailed(onChange({ ...facts, [key]: factValue([...chipsOf(existing?.[1], words), text], existing?.[1], words) }));
   };
 
   const finishAdd = (label: string, text: string) => {
@@ -347,12 +366,12 @@ export default function EntryFacts({
       items={items}
       onChange={onSet}
       label={named(label)}
-      itemName="Value"
+      itemName={t("value")}
       owner={named(label)}
-      addText="+ add"
-      addLabel={`Add to ${named(label)}`}
-      newLabel={`New value for ${named(label)}`}
-      newPlaceholder="Value"
+      addText={t("addValue")}
+      addLabel={t("addTo", { name: named(label) })}
+      newLabel={t("newValueFor", { name: named(label) })}
+      newPlaceholder={t("value")}
       maxItems={LIMITS.values}
       maxLength={LIMITS.value}
       disabled={disabled}
@@ -369,7 +388,7 @@ export default function EntryFacts({
       {(entries.length > 0 || offered.length > 0 || adding) && (
         <>
           <Typography id={headingId} variant="caption" component="h4" sx={{ color: "text.secondary" }}>
-            Facts
+            {t("title")}
           </Typography>
           <Box
             role="table"
@@ -383,7 +402,7 @@ export default function EntryFacts({
                   size="small"
                   className="fact-remove"
                   data-fact-remove
-                  aria-label={`Remove ${label} from ${owner}`}
+                  aria-label={t("removeFrom", { label, owner })}
                   onClick={() => void removeRow(key, index)}
                   sx={{ color: "text.secondary" }}
                 >
@@ -403,13 +422,13 @@ export default function EntryFacts({
                 <InlineEditable
                   value={label}
                   onSave={(text) => rename(key, text)}
-                  label={named(`${label} label`)}
-                  placeholder="Label"
+                  label={named(t("labelOf", { label }))}
+                  placeholder={t("label")}
                   variant="body2"
                   maxLength={LIMITS.label}
                   disabled={disabled}
                 />,
-                chips(key, label, chipsOf(value), setChips(key, index)),
+                chips(key, label, chipsOf(value, words), setChips(key, index)),
                 remove
               );
             })}
@@ -419,8 +438,8 @@ export default function EntryFacts({
                 "adding",
                 adding.label === null ? (
                   <InlineAdd
-                    label={named("New row label")}
-                    placeholder="Label"
+                    label={named(t("newRowLabel"))}
+                    placeholder={t("label")}
                     maxLength={LIMITS.label}
                     returnFocusRef={addRef}
                     disabled={disabled}
@@ -432,8 +451,8 @@ export default function EntryFacts({
                 ),
                 adding.label !== null && (
                   <InlineAdd
-                    label={named(`First value of ${factLabel(adding.label)}`)}
-                    placeholder="Value"
+                    label={named(t("firstValueOf", { label: factLabel(adding.label) }))}
+                    placeholder={t("value")}
                     maxLength={LIMITS.value}
                     initialValue={adding.value}
                     returnFocusRef={addRef}
@@ -454,10 +473,10 @@ export default function EntryFacts({
           color="inherit"
           startIcon={<AddIcon />}
           onClick={() => setAdding({ label: null })}
-          aria-label={named("Add a row to the facts")}
+          aria-label={named(t("addRowToFacts"))}
           sx={{ alignSelf: "flex-start", color: "text.secondary" }}
         >
-          Add a row
+          {t("addRow")}
         </Button>
       )}
     </Box>

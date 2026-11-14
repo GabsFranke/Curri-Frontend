@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Box, CircularProgress, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import { format } from "date-fns";
@@ -59,13 +60,6 @@ const ARROW_KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
 
 /** Space picks a card up (Enter opens it); Space or Enter drops it; Escape, or Tab out, cancels. */
 const KEYBOARD_CODES = { start: ["Space"], cancel: ["Escape", "Tab"], end: ["Space", "Enter"] };
-
-const SCREEN_READER_INSTRUCTIONS = {
-  draggable:
-    "Press Enter to open it. To move it, press Space to pick it up, then use the Left and Right " +
-    "arrow keys to choose a column, and Up and Down to choose Accepted, Rejected or Withdrawn in Closed. " +
-    "Press Space or Enter to drop it there, or Escape to cancel.",
-};
 
 /** What a dragged card carries: an application, or a saved job. */
 type BoardDragData = ApplicationDragData | SavedJobDragData;
@@ -170,6 +164,7 @@ function ColumnCards({
   fresh,
   ...actions
 }: { applications: Application[]; pending: PendingApplication[] } & CardActions & CardContext) {
+  const t = useTranslations("app.applications");
   return (
     <>
       {pending.map((card) => (
@@ -182,7 +177,7 @@ function ColumnCards({
             more={
               // Where the card's "More" button will be, as large.
               <Box sx={{ width: 26, height: 26, mr: -0.5, flexShrink: 0, display: "grid", placeItems: "center" }}>
-                <CircularProgress size={14} aria-label={`Adding ${card.company_name}`} sx={{ color: "text.secondary" }} />
+                <CircularProgress size={14} aria-label={t("board.adding", { company: card.company_name })} sx={{ color: "text.secondary" }} />
               </Box>
             }
           />
@@ -212,12 +207,13 @@ interface ColumnProps extends CardActions, CardContext {
 
 /** An open column: one drop target, its status. */
 function OpenColumn({ column, applications, pending, draggedFrom, ...actions }: ColumnProps) {
+  const t = useTranslations("app.applications");
   const { setNodeRef, isOver } = useDroppable({ id: column.targets[0] });
   return (
     <ColumnShell
       ref={setNodeRef}
       id={column.id}
-      title={column.title}
+      title={t(`board.columns.${column.id}`)}
       marker={<ColumnDot color={columnDotColor(column)} />}
       count={applications.length + pending.length}
       highlighted={isOver && draggedFrom !== null && draggedFrom !== column.targets[0]}
@@ -229,6 +225,7 @@ function OpenColumn({ column, applications, pending, draggedFrom, ...actions }: 
 
 /** One of Closed's drop targets: a labelled zone, shown while a card is dragged. */
 function ClosedTarget({ status, current }: { status: ApplicationStatus; current: boolean }) {
+  const t = useTranslations("app.applications");
   const { setNodeRef, isOver } = useDroppable({ id: status });
   const active = isOver && !current;
   return (
@@ -265,11 +262,11 @@ function ClosedTarget({ status, current }: { status: ApplicationStatus; current:
           aria-hidden
           sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: statusDotColor(status) }}
         />
-        {dropTargetLabel(status)}
+        {dropTargetLabel(status, t)}
       </Typography>
       {current && (
         <Typography component="span" variant="caption" sx={{ color: "text.secondary" }}>
-          Where it is now
+          {t("board.whereItIs")}
         </Typography>
       )}
     </Box>
@@ -278,10 +275,11 @@ function ClosedTarget({ status, current }: { status: ApplicationStatus; current:
 
 /** Closed: Accepted, Rejected and Withdrawn cards; while a card is dragged, its three drop targets. */
 function ClosedColumn({ column, applications, pending, draggedFrom, ...actions }: ColumnProps) {
+  const t = useTranslations("app.applications");
   return (
     <ColumnShell
       id={column.id}
-      title={column.title}
+      title={t(`board.columns.${column.id}`)}
       marker={<ColumnDot color={columnDotColor(column)} />}
       count={applications.length + pending.length}
       overlay={
@@ -361,6 +359,7 @@ const NO_PENDING: Record<BoardColumnId, PendingApplication[]> = { APPLIED: [], I
  * is picked up, what it is over and where it lands.
  */
 export default function ApplicationsBoard({ applications, saved, onMove, onOpen, onDelete }: ApplicationsBoardProps) {
+  const t = useTranslations("app.applications");
   const [dragged, setDragged] = useState<BoardDragData | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   /** The saved job focus follows (moved by keyboard or its menu), by posting id. */
@@ -537,8 +536,8 @@ export default function ApplicationsBoard({ applications, saved, onMove, onOpen,
   const announcements = useMemo<Announcements>(() => {
     const nameOf = (active: Active) => {
       const data = dataOf(active);
-      if (!data) return "The application";
-      return "savedJob" in data ? data.savedJob.company || "The job" : data.application.company_name;
+      if (!data) return t("board.theApplication");
+      return "savedJob" in data ? data.savedJob.company || t("board.theJob") : data.application.company_name;
     };
     const startOf = (active: Active) => {
       const data = dataOf(active);
@@ -546,32 +545,36 @@ export default function ApplicationsBoard({ applications, saved, onMove, onOpen,
     };
     const stays = (active: Active) => {
       const from = startOf(active);
-      return `${nameOf(active)} stays in ${from ? boardTargetLabel(from) : "its column"}.`;
+      return from
+        ? t("board.announce.staysIn", { name: nameOf(active), place: boardTargetLabel(from, t) })
+        : t("board.announce.staysInColumn", { name: nameOf(active) });
     };
     return {
       onDragStart: ({ active }) => {
         const from = startOf(active);
         announcedOver.current = from ?? null;
-        return `Picked up ${nameOf(active)}${from ? `, in ${boardTargetLabel(from)}` : ""}.`;
+        return from
+          ? t("board.announce.pickedUpIn", { name: nameOf(active), place: boardTargetLabel(from, t) })
+          : t("board.announce.pickedUp", { name: nameOf(active) });
       },
       onDragOver: ({ active, over }) => {
         const overId = over?.id ?? null;
         if (overId === announcedOver.current) return undefined;
         announcedOver.current = overId;
         return isBoardTarget(overId)
-          ? `${nameOf(active)} is over ${boardTargetLabel(overId)}.`
-          : `${nameOf(active)} is not over a column.`;
+          ? t("board.announce.over", { name: nameOf(active), place: boardTargetLabel(overId, t) })
+          : t("board.announce.notOver", { name: nameOf(active) });
       },
       onDragEnd: ({ active, over }) => {
         const from = startOf(active);
         if (!isDropTarget(over?.id) || over.id === from) return stays(active);
         return from === SAVED_TARGET
-          ? `Moved ${nameOf(active)} from Saved to ${dropTargetLabel(over.id)}.`
-          : `Moved ${nameOf(active)} to ${dropTargetLabel(over.id)}.`;
+          ? t("board.announce.movedFromSaved", { name: nameOf(active), place: dropTargetLabel(over.id, t) })
+          : t("board.announce.moved", { name: nameOf(active), place: dropTargetLabel(over.id, t) });
       },
-      onDragCancel: ({ active }) => `Cancelled. ${stays(active)}`,
+      onDragCancel: ({ active }) => t("board.announce.cancelled", { stays: stays(active) }),
     };
-  }, []);
+  }, [t]);
 
   const handleDragStart = ({ active }: DragStartEvent) => {
     const data = dataOf(active) ?? null;
@@ -609,7 +612,7 @@ export default function ApplicationsBoard({ applications, saved, onMove, onOpen,
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       onDragCancel={handleDragCancel}
-      accessibility={{ announcements, screenReaderInstructions: SCREEN_READER_INSTRUCTIONS }}
+      accessibility={{ announcements, screenReaderInstructions: { draggable: t("board.instructions") } }}
     >
       <Box
         ref={boardRef}

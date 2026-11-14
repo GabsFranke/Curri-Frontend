@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { IconButton, Tooltip } from "@mui/material";
 import BookmarkIcon from "@mui/icons-material/Bookmark";
 import BookmarkBorderIcon from "@mui/icons-material/BookmarkBorder";
 import type { FeedItem } from "@/types/jobs.types";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { getJobsErrorMessage } from "@/lib/jobs/jobUtils";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 
 export interface SaveJobButtonProps {
   item: FeedItem;
@@ -19,6 +21,8 @@ export interface SaveJobButtonProps {
  * then rolls back and shows the error when `onToggleSave` rejects.
  */
 export default function SaveJobButton({ item, onToggleSave }: SaveJobButtonProps) {
+  const t = useTranslations("jobsForYou");
+  const text = useJobsText();
   const isSaved = item.state.savedAt !== null;
   const { showSnackbar } = useSnackbar();
   const [saved, setSaved] = useState(isSaved);
@@ -38,7 +42,7 @@ export default function SaveJobButton({ item, onToggleSave }: SaveJobButtonProps
     } catch (error) {
       setSaved(previous);
       showSnackbar(
-        getJobsErrorMessage(error, next ? "Could not save this job." : "Could not remove this saved job."),
+        getJobsErrorMessage(error, next ? t("saveJobButton.saveFailed") : t("saveJobButton.removeFailed"), text),
         "error"
       );
     } finally {
@@ -46,7 +50,7 @@ export default function SaveJobButton({ item, onToggleSave }: SaveJobButtonProps
     }
   };
 
-  const label = saved ? "Remove from saved jobs" : "Save job";
+  const label = saved ? t("saveJobButton.remove") : t("saveJobButton.save");
 
   return (
     <Tooltip title={label}>

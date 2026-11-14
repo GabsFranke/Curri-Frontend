@@ -1,10 +1,10 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import JobsDialog, { useDialogMount } from "@/components/jobs/JobsDialog";
 import type { TemplateListItem } from "@/types/style.types";
 import { TEMPLATE_GRID_SX, useTemplateGallery } from "./TemplateGallery";
-import { pluralTemplates } from "./templateGalleryUtils";
 
 interface BrowseTemplatesDialogProps {
   open: boolean;
@@ -15,6 +15,7 @@ interface BrowseTemplatesDialogProps {
 
 /** The dialog and its gallery, mounted for one opening so each starts at All with no search. */
 function BrowseShell({ open, onClose, onChoose, onExited }: BrowseTemplatesDialogProps & { onExited: () => void }) {
+  const t = useTranslations("cv.templateGallery");
   const gallery = useTemplateGallery({
     browse: false,
     onChoose: (template) => {
@@ -27,8 +28,8 @@ function BrowseShell({ open, onClose, onChoose, onExited }: BrowseTemplatesDialo
       open={open}
       onClose={onClose}
       maxWidth="lg"
-      title="Choose a template"
-      subtitle={gallery.count === null ? "\u00A0" : pluralTemplates(gallery.count)}
+      title={t("browse.title")}
+      subtitle={gallery.count === null ? "\u00A0" : t("templatesCount", { count: gallery.count })}
       sx={{ "& .MuiDialog-paper": { height: "100%" } }}
       slotProps={{ transition: { onExited } }}
     >

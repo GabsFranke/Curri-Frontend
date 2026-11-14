@@ -20,6 +20,8 @@ import {
   getAgeBucket,
 } from "@/lib/jobs/jobUtils";
 import type { JobListing } from "@/types/jobs.types";
+import { useJobsText } from "@/lib/jobs/useJobsText";
+import type { JobsText } from "@/lib/jobs/jobsText";
 import { useHydrated } from "@/hooks/useHydrated";
 
 export interface JobFactsGridProps {
@@ -36,23 +38,29 @@ export const ELIGIBLE_COUNTRIES_PREVIEW = 6;
 
 /** "Candidates in Argentina, Brazil and 30 more" with a toggle for the full list. */
 function CandidatesIn({ countries }: { countries: string[] }) {
+  const { t } = useJobsText();
   const [expanded, setExpanded] = useState(false);
   const hidden = countries.length - ELIGIBLE_COUNTRIES_PREVIEW;
-  if (hidden <= 0) return <>{`Candidates in ${countries.join(", ")}`}</>;
+  if (hidden <= 0) return <>{t("eligibility.candidatesIn", { countries: countries.join(", ") })}</>;
   const shown = expanded ? countries : countries.slice(0, ELIGIBLE_COUNTRIES_PREVIEW);
   return (
     <>
-      {`Candidates in ${shown.join(", ")} `}
-      <Link
-        component="button"
-        type="button"
-        variant="body2"
-        onClick={() => setExpanded((current) => !current)}
-        aria-expanded={expanded}
-        sx={{ verticalAlign: "baseline" }}
-      >
-        {expanded ? "Show fewer" : `and ${hidden} more`}
-      </Link>
+      {t.rich(expanded ? "eligibility.candidatesInAll" : "eligibility.candidatesInMore", {
+        countries: shown.join(", "),
+        count: hidden,
+        toggle: (chunks) => (
+          <Link
+            component="button"
+            type="button"
+            variant="body2"
+            onClick={() => setExpanded((current) => !current)}
+            aria-expanded={expanded}
+            sx={{ verticalAlign: "baseline" }}
+          >
+            {chunks}
+          </Link>
+        ),
+      })}
     </>
   );
 }
@@ -64,16 +72,18 @@ interface Fact {
 }
 
 /** "Oct 6, 2026 (4d ago)", or "Oct 10, 2026 (today)"; null for an unknown date. */
-function formatPosted(postedDate: string, now: Date | null, timeZone?: string): React.ReactNode {
-  const date = formatPostedDate(postedDate, timeZone);
+function formatPosted(postedDate: string, now: Date | null, timeZone: string | undefined, text: JobsText): React.ReactNode {
+  const { t } = text;
+  const date = formatPostedDate(postedDate, timeZone, text);
   if (!date || Number.isNaN(new Date(postedDate).getTime())) return null;
-  const age = now ? getAgeBucket(postedDate, now) : null;
-  return (
-    <>
-      <time dateTime={postedDate}>{date}</time>
-      {age && ` (${age.label === "Today" ? "today" : age.label})`}
-    </>
-  );
+  const age = now ? getAgeBucket(postedDate, now, text) : null;
+  const time = (chunks: React.ReactNode) => <time dateTime={postedDate}>{chunks}</time>;
+  if (!age) return t.rich("facts.postedDate", { date, time });
+  return t.rich("facts.postedWithAge", {
+    date,
+    age: age.label === t("age.today") ? t("age.todayInline") : age.label,
+    time,
+  });
 }
 
 /**
@@ -81,8 +91,9 @@ function formatPosted(postedDate: string, now: Date | null, timeZone?: string): 
  * rate credit when the amounts were converted.
  */
 function Salary({ job }: { job: JobListing }) {
-  const salary = formatSalaryRange(job.salaryMin, job.salaryMax, job.salaryCurrency, job.salaryPeriod);
-  const estimate = formatSalaryEstimate(job);
+  const text = useJobsText();
+  const salary = formatSalaryRange(job.salaryMin, job.salaryMax, job.salaryCurrency, job.salaryPeriod, text);
+  const estimate = formatSalaryEstimate(job, text);
   return (
     <>
       {salary}
@@ -116,30 +127,33 @@ function Salary({ job }: { job: JobListing }) {
  * Salary (as posted, with its USD estimate). Renders nothing without facts.
  */
 export default function JobFactsGrid({ job, experience: experienceProp, now, sx }: JobFactsGridProps) {
-  const eligibility = getEligibility(job);
-  const timeZones = formatTimeZones(job.timezoneRestrictions);
-  const experience = experienceProp ?? describeExperience(job);
-  const employmentType = formatEmploymentType(job.employmentType);
-  const location = formatJobLocation(job);
+  const text = useJobsText();
+  const { t } = text;
+  const eligibility = getEligibility(job, text);
+  const timeZones = formatTimeZones(job.timezoneRestrictions, text);
+  const experience = experienceProp ?? describeExperience(job, text);
+  const employmentType = formatEmploymentType(job.employmentType, text);
+  const location = formatJobLocation(job, text);
   // The server's time zone and clock are not the browser's: until hydrated
   // the posted date shows in UTC with no relative age.
   const hydrated = useHydrated();
-  const posted = formatPosted(job.postedDate, now ?? (hydrated ? new Date() : null), hydrated ? undefined : "UTC");
-  const hasSalary = formatSalaryRange(job.salaryMin, job.salaryMax, job.salaryCurrency, job.salaryPeriod) !== null;
+  const posted = formatPosted(job.postedDate, now ?? (hydrated ? new Date() : null), hydrated ? undefined : "UTC", text);
+  const hasSalary =
+    formatSalaryRange(job.salaryMin, job.salaryMax, job.salaryCurrency, job.salaryPeriod, text) !== null;
 
   let whoCanApply: React.ReactNode = null;
-  if (eligibility?.scope === "worldwide") whoCanApply = "Anyone, worldwide";
+  if (eligibility?.scope === "worldwide") whoCanApply = t("eligibility.worldwide");
   else if (eligibility?.scope === "restricted") whoCanApply = <CandidatesIn countries={eligibility.countries} />;
-  else if (eligibility?.scope === "unknown") whoCanApply = "Not stated";
+  else if (eligibility?.scope === "unknown") whoCanApply = t("eligibility.unknown");
 
   const facts: Fact[] = [];
-  if (location) facts.push({ term: "Location", icon: <PlaceOutlinedIcon fontSize="small" />, detail: location });
-  if (whoCanApply) facts.push({ term: "Who can apply", icon: <PublicOutlinedIcon fontSize="small" />, detail: whoCanApply });
-  if (timeZones) facts.push({ term: "Time zones", icon: <ScheduleOutlinedIcon fontSize="small" />, detail: timeZones });
-  if (experience) facts.push({ term: "Experience", icon: <WorkHistoryOutlinedIcon fontSize="small" />, detail: experience });
-  if (employmentType) facts.push({ term: "Job type", icon: <WorkOutlineIcon fontSize="small" />, detail: employmentType });
-  if (posted) facts.push({ term: "Posted", icon: <EventOutlinedIcon fontSize="small" />, detail: posted });
-  if (hasSalary) facts.push({ term: "Salary", icon: <PaymentsOutlinedIcon fontSize="small" />, detail: <Salary job={job} /> });
+  if (location) facts.push({ term: t("facts.location"), icon: <PlaceOutlinedIcon fontSize="small" />, detail: location });
+  if (whoCanApply) facts.push({ term: t("facts.whoCanApply"), icon: <PublicOutlinedIcon fontSize="small" />, detail: whoCanApply });
+  if (timeZones) facts.push({ term: t("facts.timeZones"), icon: <ScheduleOutlinedIcon fontSize="small" />, detail: timeZones });
+  if (experience) facts.push({ term: t("facts.experience"), icon: <WorkHistoryOutlinedIcon fontSize="small" />, detail: experience });
+  if (employmentType) facts.push({ term: t("facts.jobType"), icon: <WorkOutlineIcon fontSize="small" />, detail: employmentType });
+  if (posted) facts.push({ term: t("facts.posted"), icon: <EventOutlinedIcon fontSize="small" />, detail: posted });
+  if (hasSalary) facts.push({ term: t("facts.salary"), icon: <PaymentsOutlinedIcon fontSize="small" />, detail: <Salary job={job} /> });
   if (facts.length === 0) return null;
 
   return (

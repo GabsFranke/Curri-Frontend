@@ -1,33 +1,37 @@
 import Box from "@mui/material/Box";
+import { useTranslations } from "next-intl";
 import { FaqList, PublicSection, SectionHead, type FaqItem } from "@/components/public";
 import { FAQStructuredData } from "@/components/common/StructuredData";
 import { GLM_SAVING_PERCENT, MONTHLY_PLAN } from "@/lib/pricing";
+import type { MarketingT } from "./marketingT";
 
 /** The home page's questions, shown word for word and given to `FAQStructuredData`. */
-export const HOME_FAQ: FaqItem[] = [
+export const homeFaqs = (t: MarketingT): FaqItem[] => [
   {
-    question: "Do I need a subscription?",
-    answer: `No. Credits you buy once never expire. A subscription gives you its credits for each billing period, and the ones you have not used by the end of the period expire. The monthly plan gives $${MONTHLY_PLAN.credits} for $${MONTHLY_PLAN.price}.`,
+    question: t("landing.faq.items.subscription.question"),
+    answer: t("landing.faq.items.subscription.answer", { credits: MONTHLY_PLAN.credits, price: MONTHLY_PLAN.price }),
   },
   {
-    question: "What's the difference between Claude and GLM?",
-    answer: `The features are the same. At the Standard level GLM costs about ${GLM_SAVING_PERCENT}% less per CV than Claude Sonnet. You can switch between Fast, Standard and Best any time in settings.`,
+    question: t("landing.faq.items.models.question"),
+    answer: t("landing.faq.items.models.answer", { percent: GLM_SAVING_PERCENT }),
   },
   {
-    question: "Can I edit the CV myself?",
-    answer: "Yes. Edit any section directly, change the template, or ask the chat for changes.",
+    question: t("landing.faq.items.edit.question"),
+    answer: t("landing.faq.items.edit.answer"),
   },
   {
-    question: "Who handles sign-in and payments?",
-    answer: "Sign-in runs on Auth0 and payments on Lemon Squeezy, so your card details never reach Curri.",
+    question: t("landing.faq.items.providers.question"),
+    answer: t("landing.faq.items.providers.answer"),
   },
 ];
 
 /** The FAQ band, with its FAQPage JSON-LD. */
 export default function HomeFaq() {
+  const t = useTranslations("marketing");
+  const faqs = homeFaqs(t);
   return (
     <PublicSection alt labelledBy="faq-title">
-      <FAQStructuredData faqs={HOME_FAQ} />
+      <FAQStructuredData faqs={faqs} />
       <Box
         sx={(theme) => ({
           display: "grid",
@@ -36,8 +40,8 @@ export default function HomeFaq() {
           [theme.breakpoints.down("md")]: { gridTemplateColumns: "minmax(0, 1fr)", gap: 2 },
         })}
       >
-        <SectionHead eyebrow="FAQ" title="Questions people ask first." titleId="faq-title" />
-        <FaqList items={HOME_FAQ} defaultOpen={0} />
+        <SectionHead eyebrow={t("landing.faq.eyebrow")} title={t("landing.faq.title")} titleId="faq-title" />
+        <FaqList items={faqs} defaultOpen={0} />
       </Box>
     </PublicSection>
   );

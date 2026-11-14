@@ -7,7 +7,9 @@
 import type { BlogImage, BlogPost } from "@/types/blog.types";
 import { routing } from "@/i18n/routing";
 import { SITE_URL, canonicalLocale, inLanguage, localizedUrl } from "@/lib/i18n/seo";
-import { breadcrumbList, homeCrumb, type Crumb } from "@/app/[locale]/jobs/boardSeo";
+import { intlLocale } from "@/lib/i18n/format";
+import { breadcrumbList, type Crumb } from "@/app/[locale]/jobs/boardSeo";
+import type { PagesTranslator } from "@/app/[locale]/features/featureContent";
 
 /**
  * The languages the blog's posts are written in. A blog page read in another locale names the page in
@@ -20,18 +22,14 @@ export const BLOG_LOCALES: readonly string[] = [routing.defaultLocale];
 export const blogContentLocale = (locale: string) => canonicalLocale(locale, BLOG_LOCALES);
 
 export const BLOG_PATH = "/blog";
-export const BLOG_TITLE = "Blog";
-export const BLOG_DESCRIPTION =
-  "Career advice, resume guides and walkthroughs of Curri for job seekers: " +
-  "tailor your CV to each job, get past ATS checks and land more interviews.";
 
 /** The root layout's share image, for a page without a cover (a page's `openGraph` replaces the layout's). */
-export const BLOG_SHARE_IMAGE = {
+export const blogShareImage = (t: PagesTranslator) => ({
   url: `${SITE_URL}/og-image.png`,
   width: 1200,
   height: 630,
-  alt: "Curri - AI-Powered CV Builder",
-};
+  alt: t("blog.shareImageAlt"),
+});
 
 /** A page of the list: `/blog` for the first, `/blog?page=N` after it. */
 export const blogPageHref = (page: number) => (page > 1 ? `${BLOG_PATH}?page=${page}` : BLOG_PATH);
@@ -41,9 +39,9 @@ export const blogPostPath = (slug: string) => `${BLOG_PATH}/${slug}`;
 /** A site path as an absolute production URL, for the files and images that have no locale (share cards and JSON-LD need one). */
 export const absoluteUrl = (path: string) => new URL(path, SITE_URL).toString();
 
-/** A post's date as the blog shows it: "October 26, 2026", the UTC day, so the server and the browser agree. */
-export const formatBlogDate = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+/** A post's date as the blog shows it in `locale` ("October 26, 2026" in English), the UTC day, so the server and the browser agree. */
+export const formatBlogDate = (iso: string, locale: string) =>
+  new Date(iso).toLocaleDateString(intlLocale(locale), { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 
 /** The post's cover, sized when it is one of the post's images; null without one. */
 export function coverImageOf(post: BlogPost): (Pick<BlogImage, "url" | "alt"> & Partial<BlogImage>) | null {
@@ -57,20 +55,27 @@ export function coverImageOf(post: BlogPost): (Pick<BlogImage, "url" | "alt"> & 
   };
 }
 
-const blogCrumb = (locale: string): Crumb => ({ name: BLOG_TITLE, url: localizedUrl(locale, BLOG_PATH) });
+const homeCrumb = (locale: string, t: PagesTranslator): Crumb => ({
+  name: t("blog.breadcrumb.home"),
+  url: localizedUrl(locale, "/"),
+});
+const blogCrumb = (locale: string, t: PagesTranslator): Crumb => ({
+  name: t("blog.title"),
+  url: localizedUrl(locale, BLOG_PATH),
+});
 
-/** The list's breadcrumb: Home > Blog, in the blog's language for a visitor reading in `locale`. */
-export const blogBreadcrumb = (locale: string) => {
+/** The list's breadcrumb: Home > Blog, named in the language of `t`, at the URLs of the blog's language for a visitor reading in `locale`. */
+export const blogBreadcrumb = (locale: string, t: PagesTranslator) => {
   const content = blogContentLocale(locale);
-  return breadcrumbList([homeCrumb(content), blogCrumb(content)]);
+  return breadcrumbList([homeCrumb(content, t), blogCrumb(content, t)]);
 };
 
 /** A post's breadcrumb: Home > Blog > the post's title, at its canonical URL. */
-export const blogPostBreadcrumb = (post: Pick<BlogPost, "slug" | "title">, locale: string) => {
+export const blogPostBreadcrumb = (post: Pick<BlogPost, "slug" | "title">, locale: string, t: PagesTranslator) => {
   const content = blogContentLocale(locale);
   return breadcrumbList([
-    homeCrumb(content),
-    blogCrumb(content),
+    homeCrumb(content, t),
+    blogCrumb(content, t),
     { name: post.title, url: localizedUrl(content, blogPostPath(post.slug)) },
   ]);
 };

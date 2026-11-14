@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { useUiStore } from "@/store/uiStore";
@@ -24,6 +25,10 @@ export const useUiActionHandler = (sessionId: string | null) => {
   // One selector for the one action this hook renders with; the other stores are read when an action runs,
   // so a write to them (a CV line edit) does not re-render the chat.
   const showSnackbar = useUiStore((state) => state.showSnackbar);
+  const t = useTranslations("app.hooks.uiAction");
+  // Read when an action runs, not a dependency: the handler keeps its identity.
+  const tRef = useRef(t);
+  tRef.current = t;
 
   // When this session's run ends, Curri is no longer writing the CVs it wrote to or opened.
   // Only a run that ends counts: a session that has not started yet keeps them.
@@ -342,7 +347,7 @@ export const useUiActionHandler = (sessionId: string | null) => {
               message?: string;
             };
             // Use the message from backend which is already user-friendly
-            showSnackbar(message || "High demand detected. Retrying...", "warning");
+            showSnackbar(message || tRef.current("highDemand"), "warning");
             return true;
           }
           break;

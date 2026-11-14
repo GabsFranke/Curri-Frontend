@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useLocale, useTranslations } from "next-intl";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -14,24 +15,23 @@ import Toolbar from "@/components/ui/Toolbar";
 import SettingsSection from "@/components/ui/SettingsSection";
 import { formatCredit, formatCurrency, formatDate } from "@/lib/formatters";
 
-const TYPE_LABELS: Record<TransactionType, string> = {
-  PURCHASE: "Purchase",
-  DEDUCTION: "Usage",
-  REFUND: "Refund",
-  SUBSCRIPTION_CREDIT: "Subscription",
-  ADJUSTMENT: "Adjustment",
-  PROMOTIONAL_CREDIT: "Promotional credit",
-};
+/** The kinds the page has a name for (the `app.billing.usage.types` messages). */
+const KNOWN_TYPES: TransactionType[] = [
+  "PURCHASE",
+  "DEDUCTION",
+  "REFUND",
+  "SUBSCRIPTION_CREDIT",
+  "ADJUSTMENT",
+  "PROMOTIONAL_CREDIT",
+];
 
 /** A kind as plain words, also one this page does not know yet: "SOME_KIND" as "Some kind". */
-const typeLabel = (type: string): string =>
-  TYPE_LABELS[type as TransactionType] ?? type.charAt(0) + type.slice(1).toLowerCase().replace(/_/g, " ");
+const typeLabel = (type: string, t: (key: `types.${TransactionType}`) => string): string =>
+  KNOWN_TYPES.includes(type as TransactionType)
+    ? t(`types.${type as TransactionType}`)
+    : type.charAt(0) + type.slice(1).toLowerCase().replace(/_/g, " ");
 
-const CATEGORY_OPTIONS = [
-  { value: "ALL", label: "All" },
-  { value: "CREDIT", label: "Credit" },
-  { value: "DEDUCTION", label: "Usage" },
-];
+const CATEGORY_VALUES = ["ALL", "CREDIT", "DEDUCTION"] as const;
 
 /** Under this width the history's rows fold into two lines. */
 const FOLD_WIDTH = 560;
@@ -41,16 +41,16 @@ const FOLD_WIDTH = 560;
  * "<$0.01"), money in with a plus ("+$10.00"), and a refund or adjustment that
  * takes money out of the balance with a minus ("-$10.00").
  */
-export const formatLineAmount = (amountCents: number, type: TransactionType): string => {
-  const amount = formatCurrency(Math.abs(amountCents));
+export const formatLineAmount = (amountCents: number, type: TransactionType, locale = "en"): string => {
+  const amount = formatCurrency(Math.abs(amountCents), locale);
   if (type === "DEDUCTION") return amount;
   if (amountCents > 0) return `+${amount}`;
   return amountCents < 0 ? `-${amount}` : amount;
 };
 
 /** What a line's amount is, for screen readers: the sign alone is easy to miss. */
-const amountLabel = (amountCents: number, type: TransactionType): string =>
-  type === "DEDUCTION" ? "cost" : amountCents > 0 ? "credit" : "removed from balance";
+const amountLabel = (amountCents: number, type: TransactionType): "cost" | "credit" | "removed" =>
+  type === "DEDUCTION" ? "cost" : amountCents > 0 ? "credit" : "removed";
 
 /**
  * The columns: date, action (its kind and model under it), amount and the
@@ -80,8 +80,10 @@ const monoSx = (theme: Theme, variant: "body2" | "caption") => ({
 
 /** One row: the date, the action with its kind and model, the amount and the balance after it. */
 function HistoryRow({ transaction, model }: { transaction: Transaction; model?: string }) {
+  const t = useTranslations("app.billing.usage");
+  const locale = useLocale();
   const amountCents = Number(transaction.amount_cents);
-  const kind = typeLabel(transaction.type);
+  const kind = typeLabel(transaction.type, t);
   const credit = transaction.type !== "DEDUCTION" && amountCents > 0;
   return (
     <Box
@@ -110,7 +112,7 @@ function HistoryRow({ transaction, model }: { transaction: Transaction; model?: 
           component="span"
           sx={(theme) => ({ ...monoSx(theme, "caption"), gridArea: "date", color: "text.secondary", whiteSpace: "nowrap" })}
         >
-          {formatDate(transaction.created_at)}
+          {formatDate(transaction.created_at, locale)}
         </Box>
         <Box component="span" sx={{ gridArea: "meta", typography: "caption", color: "text.secondary", minWidth: 0 }}>
           {[kind, model].filter(Boolean).join(" · ")}
@@ -127,9 +129,9 @@ function HistoryRow({ transaction, model }: { transaction: Transaction; model?: 
           color: credit ? "success.text" : "text.primary",
         })}
       >
-        {formatLineAmount(amountCents, transaction.type)}
+        {formatLineAmount(amountCents, transaction.type, locale)}
         <Box component="span" sx={visuallyHidden}>
-          {` ${amountLabel(amountCents, transaction.type)}`}
+          {` ${t(`amountLabels.${amountLabel(amountCents, transaction.type)}`)}`}
         </Box>
       </Box>
       <Box
@@ -148,8 +150,8 @@ function HistoryRow({ transaction, model }: { transaction: Transaction; model?: 
           },
         })}
       >
-        <span className="label">balance </span>
-        {formatCredit(Number(transaction.balance_after_cents))}
+        <span className="label">{t("balanceWord")} </span>
+        {formatCredit(Number(transaction.balance_after_cents), locale)}
       </Box>
     </Box>
   );
@@ -191,6 +193,7 @@ export function UsageHistory({
   onRowsPerPageChange,
   models = [],
 }: UsageHistoryProps) {
+  const t = useTranslations("app.billing.usage");
   // The exact id first, then the same id in another case ("glm-5.1" for "GLM-5.1").
   const modelName = (id: string) =>
     (models.find((model) => model.id === id) ?? models.find((model) => model.id.toLowerCase() === id.toLowerCase()))
@@ -220,9 +223,9 @@ export function UsageHistory({
       return (
         <EmptyState
           icon={<ReceiptLongOutlinedIcon />}
-          title="No transactions yet"
-          description="What each action costs and every credit you add show up here."
-          action={{ label: "Add credit", href: "#add-credit" }}
+          title={t("emptyTitle")}
+          description={t("emptyDescription")}
+          action={{ label: t("addCredit"), href: "#add-credit" }}
         />
       );
     }
@@ -248,13 +251,13 @@ export function UsageHistory({
               [theme.containerQueries.down(FOLD_WIDTH)]: { display: "none" },
             })}
           >
-            <span>Date</span>
-            <span>Action</span>
-            <span>Amount</span>
-            <span>Balance after</span>
+            <span>{t("columns.date")}</span>
+            <span>{t("columns.action")}</span>
+            <span>{t("columns.amount")}</span>
+            <span>{t("columns.balanceAfter")}</span>
           </Box>
           {/* role="list": without its bullets Safari no longer reads a list as one. */}
-          <Box component="ul" role="list" aria-label="Transactions" sx={{ listStyle: "none", m: 0, p: 0 }}>
+          <Box component="ul" role="list" aria-label={t("list")} sx={{ listStyle: "none", m: 0, p: 0 }}>
             {rows.map((transaction) => (
               <HistoryRow key={transaction.id} transaction={transaction} model={modelLabel(transaction)} />
             ))}
@@ -269,8 +272,10 @@ export function UsageHistory({
           page={page}
           onPageChange={onPageChange}
           onRowsPerPageChange={onRowsPerPageChange}
+          labelRowsPerPage={t("rowsPerPage")}
+          getItemAriaLabel={(type) => t(`pageLabels.${type}`)}
           labelDisplayedRows={({ from, to, count }) =>
-            count === -1 ? `${from}-${to} of more than ${to}` : `${from}-${to} of ${count}`
+            count === -1 ? t("displayedMore", { from, to }) : t("displayed", { from, to, count })
           }
           // Wraps in a narrow panel instead of cutting off the page arrows.
           sx={{ "& .MuiTablePagination-toolbar": { flexWrap: "wrap", justifyContent: "flex-end", pl: 0 } }}
@@ -280,11 +285,11 @@ export function UsageHistory({
   };
 
   return (
-    <SettingsSection id="usage" title="Usage history">
+    <SettingsSection id="usage" title={t("title")}>
       <Toolbar
         filters={{
-          label: "Transaction category",
-          options: CATEGORY_OPTIONS,
+          label: t("category"),
+          options: CATEGORY_VALUES.map((value) => ({ value, label: t(`categories.${value}`) })),
           value: category,
           onChange: (value) => onCategoryChange(value as TransactionCategory | "ALL"),
         }}

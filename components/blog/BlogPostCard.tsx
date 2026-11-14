@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "next-intl";
 import { Link as LocaleLink } from "@/i18n/navigation";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
@@ -16,6 +17,7 @@ interface BlogPostCardProps {
 
 /** A post in the blog's list: cover, title, excerpt and date, the whole card linking to the post. */
 export default function BlogPostCard({ post, featured = false }: BlogPostCardProps) {
+  const locale = useLocale();
   return (
     <Box component="article" sx={{ height: "100%" }}>
       <Box
@@ -91,7 +93,7 @@ export default function BlogPostCard({ post, featured = false }: BlogPostCardPro
               fontFamily: theme.tokens.font.mono,
               fontWeight: 400,
             })]}>
-            {formatBlogDate(post.publishedAt)}
+            {formatBlogDate(post.publishedAt, locale)}
           </Typography>
         </Box>
       </Box>

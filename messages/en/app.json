@@ -1,1 +1,1665 @@
-{}
+{
+  "shell": {
+    "sections": {
+      "jobs": "Jobs",
+      "cvs": "CVs",
+      "applications": "Applications",
+      "profile": "Profile",
+      "templates": "Templates",
+      "billing": "Billing",
+      "settings": "Settings"
+    },
+    "pages": {
+      "newCv": "New CV",
+      "newTemplate": "New template"
+    },
+    "nav": {
+      "main": "Main",
+      "home": "Curri home",
+      "newCv": "New CV",
+      "credit": "Credit",
+      "creditTooltip": "Credit balance {balance}. Top up in Billing",
+      "creditFailed": "Couldn't load your balance. Open Billing to see it.",
+      "creditLoading": "Loading your balance"
+    },
+    "topBar": {
+      "breadcrumb": "Breadcrumb",
+      "untitledCv": "Untitled CV",
+      "chat": "Chat",
+      "working": "Curri is working: {label}"
+    },
+    "create": {
+      "label": "Create",
+      "newCv": "New CV",
+      "newTemplate": "New template"
+    },
+    "chatPanel": "Curri chat"
+  },
+  "dashboardError": {
+    "title": "Unable to load the dashboard",
+    "fallbackMessage": "An unexpected error occurred",
+    "signedUpHint": "If you just signed up, your account may not be fully set up yet. Please try logging out and logging back in.",
+    "tryAgain": "Try again",
+    "logOut": "Log out",
+    "goHome": "Go home"
+  },
+  "billingPage": {
+    "title": "Billing",
+    "description": "Your balance, subscription and usage history.",
+    "paymentFailed": "Payment failed. Please try again.",
+    "paymentSuccess": "Payment successful! Your balance has been updated."
+  },
+  "settingsPage": {
+    "title": "Settings",
+    "description": "Appearance, models and account.",
+    "appearance": {
+      "title": "Appearance",
+      "description": "Each theme is one main colour, a tint of it, and greys."
+    },
+    "model": {
+      "title": "AI model",
+      "description": "Curri works at three levels. Your default runs every new chat and anything that starts Curri for you: tailoring a CV, importing a profile, a new template, Ask Curri. To change one chat, use the options button by its message box."
+    },
+    "interface": {
+      "title": "Interface preferences",
+      "description": "Customize your experience."
+    },
+    "tutorial": {
+      "title": "Tutorial and onboarding",
+      "description": "Manage your tutorial progress and restart the onboarding experience."
+    },
+    "privacy": {
+      "title": "Privacy and data",
+      "description": "Manage your personal data and account."
+    }
+  },
+  "settings": {
+    "accountDeletion": {
+      "confirmWord": "DELETE",
+      "title": "Delete account",
+      "description": "Permanently delete your account and all associated data. This action cannot be undone.",
+      "open": "Delete my account",
+      "confirm": "Delete account",
+      "deleting": "Deleting...",
+      "cancel": "Cancel",
+      "permanent": "This action is permanent and cannot be undone!",
+      "willDelete": "All your data will be permanently deleted including:",
+      "items": {
+        "profile": "Profile information",
+        "cvs": "All CVs and templates",
+        "chats": "Chat history",
+        "subscription": "Subscription (will be cancelled)"
+      },
+      "typeToConfirm": "Type <strong>{word}</strong> to confirm:",
+      "typeToConfirmError": "Please type {word} to confirm",
+      "failed": "Failed to delete account. Please contact support."
+    },
+    "advancedMode": {
+      "title": "Advanced mode",
+      "features": {
+        "bypassAuto": "Bypass auto mode to directly select specific agents",
+        "modelSelection": "Enable AI model selection in chat interface"
+      }
+    },
+    "dataExport": {
+      "title": "Export your data",
+      "description": "Download all your data including profile, CVs, and chat history in JSON format (GDPR compliance).",
+      "export": "Export my data",
+      "exporting": "Exporting...",
+      "failed": "Failed to export data. Please try again."
+    },
+    "cookies": {
+      "title": "Cookie preferences",
+      "description": "Manage your cookie preferences. Changes will take effect after page reload.",
+      "saved": "Cookie preferences saved! Page will reload shortly...",
+      "essential": {
+        "title": "Essential cookies",
+        "description": "Required for authentication and basic site functionality. Cannot be disabled."
+      },
+      "analytics": {
+        "title": "Analytics cookies",
+        "description": "Help us understand how you use Curri so we can improve it. Uses Google Analytics."
+      },
+      "save": "Save cookie preferences",
+      "lastUpdated": "Last updated: {date}"
+    },
+    "theme": {
+      "groups": {
+        "dark": "Dark",
+        "light": "Light",
+        "accessible": "Accessible"
+      },
+      "default": "Default"
+    },
+    "model": {
+      "levels": {
+        "fast": {
+          "label": "Fast",
+          "description": "Quickest and cheapest. For short questions and small edits."
+        },
+        "quality": {
+          "label": "Standard",
+          "description": "For most work: tailoring CVs, importing a profile, designing templates."
+        },
+        "best": {
+          "label": "Best",
+          "description": "Slowest and most thorough. For the hardest tasks."
+        }
+      },
+      "levelModel": "{level} model",
+      "perCv": "about {price} per CV",
+      "loadFailed": "Failed to load model configuration. Please try again later.",
+      "noModels": "No models are currently available. Please contact support.",
+      "defaultLevel": "Default level",
+      "alwaysSame": "Always the same: rewriting a line in the CV editor uses your Fast model. Job search and matching run on Curri's own models."
+    },
+    "tutorial": {
+      "progress": "Tutorial progress",
+      "statusLine": "Status: <strong>{status}</strong>",
+      "status": {
+        "completed": "Completed",
+        "skipped": "Skipped",
+        "inProgress": "In progress"
+      },
+      "restartTour": "Restart tour",
+      "reset": "Reset tutorial",
+      "restartTitle": "Restart interactive tour?",
+      "startTour": "Start tour",
+      "cancel": "Cancel",
+      "restartBody": "This will start the interactive dashboard tour that highlights key features and navigation.",
+      "restartHint": "The tour will guide you through the main areas of the dashboard.",
+      "resetTitle": "Reset tutorial?",
+      "resetting": "Resetting...",
+      "resetSuccess": "Tutorial has been reset successfully! The welcome screen will appear shortly.",
+      "resetFailed": "Failed to reset tutorial. Please try again.",
+      "resetBody": "This will reset your tutorial progress and restart the onboarding experience from the beginning.",
+      "resetHint": "Your profile data, CVs, and other settings will not be affected."
+    }
+  },
+  "tutorial": {
+    "credits": {
+      "readyTitle": "Credits Ready!",
+      "getTitle": "Get Credits to Start",
+      "readyBody": "You have {amount} available for AI-powered CV creation and PDF generation. Need more? You can add credits anytime.",
+      "getBody": "Credits power your AI assistant and PDF generation. Get started with our flexible pricing plans.",
+      "available": "{amount} available",
+      "addMore": "Add More Credits",
+      "viewPricing": "View Pricing"
+    },
+    "noCredit": {
+      "title": "Credits Required",
+      "subtitle": "Profile import requires credits to use our AI assistant. Without credits, you won't be able to import your CV.",
+      "continueWithout": "Continue Without Credits",
+      "getCredits": "Get Credits",
+      "question": "Would you like to get credits now, or continue to explore the platform manually?"
+    },
+    "tour": {
+      "title": "Take a Quick Tour",
+      "body": "Let's explore the dashboard together! We'll show you where everything is and how to make the most of Curri's features.",
+      "hint": "This will only take a minute!"
+    },
+    "welcome": {
+      "body": "We're excited to help you create professional, AI-powered CVs that stand out. Let's take a quick tour to get you started!"
+    },
+    "errorDialog": {
+      "titles": {
+        "uploadFailed": "Upload Failed",
+        "importFailed": "Import Failed",
+        "navigationFailed": "Navigation Error",
+        "apiError": "Connection Issue",
+        "default": "Something Went Wrong"
+      },
+      "contactSupport": "Contact Support",
+      "retry": "Retry",
+      "skipStep": "Skip This Step",
+      "continue": "Continue",
+      "reassure": "Don't worry! You can continue with the tutorial, and we'll help you resolve this later."
+    },
+    "modal": {
+      "title": "Welcome to Curri",
+      "getStarted": "Get Started",
+      "continue": "Continue",
+      "startTour": "Start Tour",
+      "next": "Next",
+      "stepOf": "Step {current} of {total}",
+      "back": "Back",
+      "skip": "Skip Tutorial"
+    },
+    "profileImport": {
+      "errors": {
+        "pdfOnly": "Please upload a PDF file",
+        "tooLarge": "File size must be less than 2MB"
+      },
+      "enhanceTitle": "Enhance Your Profile",
+      "importTitle": "Import Your Profile",
+      "enhanceBody": "Import another CV to add more experience, or continue to explore the platform.",
+      "importBody": "Upload your existing CV or resume to get started quickly, or skip to build your profile manually.",
+      "uploading": "Uploading...",
+      "checking": "Checking profile...",
+      "creditsRequired": "Credits required to import",
+      "creditsHint": "Go back to get credits or skip to continue",
+      "dropHere": "Drag and drop your file here",
+      "orBrowse": "or click to browse",
+      "format": "Supported format: PDF (max 2MB)",
+      "linkedinHow": "How to download from LinkedIn",
+      "linkedinSteps": {
+        "profile": "Go to your LinkedIn profile",
+        "more": "Click the \"More\" button below your profile picture",
+        "save": "Select \"Save to PDF\"",
+        "upload": "Download the PDF and upload it here"
+      }
+    },
+    "orchestrator": {
+      "unexpectedError": "An unexpected error occurred. Please try again."
+    },
+    "tourSteps": {
+      "navigation": "Welcome! This is your navigation. Use it to switch between different sections of your dashboard.",
+      "chatButton": "Your AI assistant is here to help. The Chat button opens it: ask questions, get suggestions, or request improvements to your profile and CVs.",
+      "chatPanel": "Your AI assistant is here to help. Ask questions, get suggestions, or request improvements to your profile and CVs.",
+      "workspace": "This is your main workspace where you'll manage your profile, customize CVs, and preview templates.",
+      "close": "Close tour",
+      "back": "Back",
+      "next": "Next",
+      "finish": "Finish"
+    }
+  },
+  "billing": {
+    "view": {
+      "loadFailed": "Failed to load billing information"
+    },
+    "addCredit": {
+      "title": "Add credit",
+      "checkoutFailed": "Checkout failed. Please try again.",
+      "checkoutFailedWith": "Checkout failed: {message}",
+      "purchaseFailed": "Purchase failed",
+      "noOptions": "No pricing options available",
+      "plans": "Plans",
+      "plansHint": "Get bonus credits with subscriptions. Cancel anytime.",
+      "intervalLabel": "{period, select, quarter {Quarterly} year {Yearly} other {Monthly}}",
+      "current": "Current",
+      "pricePer": "/{period, select, quarter {quarter} year {year} other {month}}",
+      "creditsPer": "<amount>{credits}</amount> in credits per {period, select, quarter {quarter} year {year} other {month}}",
+      "creditsPerBonus": "<amount>{credits}</amount> in credits per {period, select, quarter {quarter} year {year} other {month}}, includes {bonus} bonus",
+      "activePlan": "Active plan",
+      "resume": "Resume {plan}",
+      "from": "From {date}",
+      "upgrade": "Upgrade",
+      "switchPlan": "Switch plan",
+      "subscribe": "Subscribe",
+      "oneTime": "One-time",
+      "oneTimeHint": "Credits never expire. Use at your own pace.",
+      "popular": "Popular",
+      "buyAmount": "Buy {amount}",
+      "buy": "Buy"
+    },
+    "planChange": {
+      "switchTitle": "Switch to {plan}",
+      "resumeTitle": "Resume {plan}",
+      "upgraded": "Your plan has changed. The added credits appear once the payment goes through.",
+      "endsOn": "{current} ends {hasDate, select, yes {on {date}} other {on your next renewal}}. After that, subscribe to {target}.",
+      "renewsOn": "{current} renews {hasDate, select, yes {on {date}} other {on your next renewal}}.",
+      "changeFailed": "Could not change your plan. Please try again.",
+      "payNowChangedInterval": "You pay <price>{amount}</price> now: the {plan} price minus credit for the {days, plural, one {{days} day} other {{days} days}} left on {current}, plus tax if any, and <price>{credits}</price> of credits are added once the payment goes through.",
+      "payNowSameInterval": "You pay <price>{amount}</price> now (the difference for the {days, plural, one {{days} day} other {{days} days}} left in this period), plus tax if any, and <price>{credits}</price> of credits are added once the payment goes through.",
+      "payUnknownChangedInterval": "You pay the {plan} price minus credit for the time left on {current} now, plus tax if any, and credits for it are added once the payment goes through.",
+      "payUnknownSameInterval": "You pay the difference for the days left in this period now, plus tax if any, and credits for it are added once the payment goes through.",
+      "newPeriod": "Your new period starts today and renews on {date} at <price>{amount}</price> {period, select, month {a month} quarter {a quarter} year {a year} other {every {months} months}}.",
+      "fromRenewal": "{hasDate, select, yes {From {date} you pay} other {From your next renewal you pay}} <price>{amount}</price> {period, select, month {a month} quarter {a quarter} year {a year} other {every {months} months}}.",
+      "alsoResumes": "This also resumes your plan, which was set to end {hasDate, select, yes {on {date}} other {on your next renewal}}.",
+      "downgradeBody": "Your {current} plan stays active, with its credits, until {hasDate, select, yes {{date}} other {your next renewal}}, then ends. Nothing is charged or refunded. After that, subscribe to {target} here. You can resume {current} until then.",
+      "resumeBody": "{current} renews {hasDate, select, yes {on {date}} other {on your next renewal}} at <price>{amount}</price> {period, select, month {a month} quarter {a quarter} year {a year} other {every {months} months}}, as before. Nothing is charged now.",
+      "finalCharge": "Lemon Squeezy makes the final charge and adds tax where it applies, so it can differ by a cent.",
+      "cancel": "Cancel",
+      "confirm": "Confirm"
+    },
+    "balance": {
+      "title": "Balance",
+      "status": {
+        "ACTIVE": "Active",
+        "TRIALING": "Trial",
+        "CANCELED": "Cancelled",
+        "PASTDUE": "Past due",
+        "PAUSED": "Paused",
+        "INCOMPLETE": "Incomplete"
+      },
+      "cancelled": "Subscription will be cancelled at the end of your billing period",
+      "cancelFailed": "Failed to cancel subscription",
+      "reactivated": "Subscription reactivated successfully",
+      "reactivateFailed": "Failed to reactivate subscription",
+      "managementFailed": "Failed to get management URL",
+      "refresh": "Refresh",
+      "refreshBalance": "Refresh balance",
+      "lowBalance": "Low balance",
+      "subscription": "Subscription",
+      "purchased": "Purchased",
+      "currentPlan": "Current plan",
+      "freePlan": "Free plan",
+      "monthlyCredits": "Monthly credits",
+      "endsOn": "Ends on",
+      "nextBilling": "Next billing",
+      "notAvailable": "N/A",
+      "trialEnds": "Trial ends",
+      "paymentMethod": "Payment method",
+      "reactivate": "Reactivate plan",
+      "cancelPlan": "Cancel plan",
+      "cancelTitle": "Cancel subscription?",
+      "cancelSubscription": "Cancel subscription",
+      "keepSubscription": "Keep subscription",
+      "cancelBody": "Cancel your subscription? You keep the plan and its credits until the end of the period you paid for. Credits you bought stay."
+    },
+    "usage": {
+      "title": "Usage history",
+      "types": {
+        "PURCHASE": "Purchase",
+        "DEDUCTION": "Usage",
+        "REFUND": "Refund",
+        "SUBSCRIPTION_CREDIT": "Subscription",
+        "ADJUSTMENT": "Adjustment",
+        "PROMOTIONAL_CREDIT": "Promotional credit"
+      },
+      "categories": {
+        "ALL": "All",
+        "CREDIT": "Credit",
+        "DEDUCTION": "Usage"
+      },
+      "category": "Transaction category",
+      "amountLabels": {
+        "cost": "cost",
+        "credit": "credit",
+        "removed": "removed from balance"
+      },
+      "balanceWord": "balance",
+      "emptyTitle": "No transactions yet",
+      "emptyDescription": "What each action costs and every credit you add show up here.",
+      "addCredit": "Add credit",
+      "columns": {
+        "date": "Date",
+        "action": "Action",
+        "amount": "Amount",
+        "balanceAfter": "Balance after"
+      },
+      "list": "Transactions",
+      "rowsPerPage": "Rows per page:",
+      "pageLabels": {
+        "first": "Go to first page",
+        "last": "Go to last page",
+        "next": "Go to next page",
+        "previous": "Go to previous page"
+      },
+      "displayedMore": "{from}-{to} of more than {to}",
+      "displayed": "{from}-{to} of {count}"
+    },
+    "alerts": {
+      "updatePayment": "Update payment",
+      "pastDueTitle": "Payment past due",
+      "pastDueBody": "Your subscription payment has failed. Please update your payment method immediately to avoid service interruption.",
+      "trialTitle": "Trial ending soon",
+      "trialBody": "Your trial ends on {date} ({days, plural, one {{days} day} other {{days} days}} remaining). Ensure your payment method is set up to continue service.",
+      "endingTitle": "Subscription ending",
+      "endingBody": "Your subscription will end on {date} ({state, select, today {ending today} other {{days, plural, one {{days} day remaining} other {{days} days remaining}}}}).",
+      "lowTitle": "Low balance",
+      "lowBody": "Your balance is running low ({balance}). Consider purchasing more credits to avoid service interruption.",
+      "zeroTitle": "No credits available",
+      "zeroBody": "Your balance is empty. Purchase credits or subscribe to continue using AI features and PDF generation.",
+      "completeSetup": "Complete setup",
+      "incompleteTitle": "Subscription incomplete",
+      "incompleteBody": "Your subscription setup is incomplete. Please complete the payment setup to activate your subscription."
+    },
+    "display": {
+      "lowBalance": "Low balance",
+      "loading": "Loading balance...",
+      "loadError": "Error loading balance",
+      "lowBalanceHint": "Low balance - consider adding funds",
+      "available": "Available credits",
+      "refresh": "Refresh balance",
+      "nextCredit": "Next credit addition",
+      "nextCreditLine": "{amount} on {date}"
+    },
+    "compact": {
+      "errorTooltip": "Error: {error}. Click to retry.",
+      "loading": "Loading balance...",
+      "loadingLabel": "Loading balance",
+      "lowTooltip": "Low balance: {balance}. Consider adding funds.",
+      "availableTooltip": "Available credits: {balance}",
+      "loadingShort": "Loading",
+      "errorLabel": "Balance error: {error}",
+      "errorShort": "Error",
+      "retry": "Retry loading balance",
+      "accountLabel": "Account balance: {balance}",
+      "accountLabelLow": "Account balance: {balance} - Low balance warning",
+      "refresh": "Refresh balance"
+    }
+  },
+  "chatContext": {
+    "full": "The chat holds up to {max} items. Remove one to add another.",
+    "untitledCv": "Untitled CV",
+    "job": "Job Opportunity"
+  },
+  "applications": {
+    "status": {
+      "APPLIED": "Applied",
+      "INTERVIEWING": "Interviewing",
+      "OFFER": "Offer received",
+      "REJECTED": "Rejected",
+      "WITHDRAWN": "Withdrawn",
+      "ACCEPTED": "Accepted"
+    },
+    "followUp": {
+      "late": "Follow-up {days, plural, one {{days} day} other {{days} days}} late",
+      "today": "Follow up today",
+      "tomorrow": "Follow up tomorrow",
+      "inDays": "Follow up in {days, plural, one {{days} day} other {{days} days}}"
+    },
+    "attention": {
+      "followUpLate": "Follow-up {days, plural, one {{days} day} other {{days} days}} late",
+      "followUpToday": "Follow-up due today",
+      "noReply": "No reply in {days, plural, one {{days} day} other {{days} days}}"
+    },
+    "bulk": {
+      "failed": "Could not {action, select, move {move} other {delete}} {count, plural, one {the application} other {the {count} applications}}. Please try again.",
+      "allGone": "{count, plural, one {The application no longer exists.} other {The {count} applications no longer exist.}}",
+      "partial": "{succeeded} {action, select, move {moved} other {deleted}}, {reason, select, gone {{failed, plural, one {{failed} no longer exists} other {{failed} no longer exist}}} other {{failed} {action, select, move {could not be moved} other {could not be deleted}}}}",
+      "moved": "Moved {count, plural, one {{count} application} other {{count} applications}} to {target}",
+      "deleted": "Deleted {count, plural, one {{count} application} other {{count} applications}}"
+    },
+    "board": {
+      "columns": {
+        "SAVED": "Saved",
+        "APPLIED": "Applied",
+        "INTERVIEWING": "Interviewing",
+        "OFFER": "Offer",
+        "CLOSED": "Closed"
+      },
+      "noApplications": "No applications",
+      "adding": "Adding {company}",
+      "whereItIs": "Where it is now",
+      "theApplication": "The application",
+      "theJob": "The job",
+      "instructions": "Press Enter to open it. To move it, press Space to pick it up, then use the Left and Right arrow keys to choose a column, and Up and Down to choose Accepted, Rejected or Withdrawn in Closed. Press Space or Enter to drop it there, or Escape to cancel.",
+      "announce": {
+        "staysIn": "{name} stays in {place}.",
+        "staysInColumn": "{name} stays in its column.",
+        "pickedUpIn": "Picked up {name}, in {place}.",
+        "pickedUp": "Picked up {name}.",
+        "over": "{name} is over {place}.",
+        "notOver": "{name} is not over a column.",
+        "movedFromSaved": "Moved {name} from Saved to {place}.",
+        "moved": "Moved {name} to {place}.",
+        "cancelled": "Cancelled. {stays}"
+      }
+    },
+    "flow": {
+      "applications": {
+        "label": "Applications",
+        "full": "Applications"
+      },
+      "noReply": {
+        "label": "No reply yet",
+        "full": "No reply yet"
+      },
+      "interviews": {
+        "label": "Interviews",
+        "full": "Interviews"
+      },
+      "rejectedApplied": {
+        "label": "Rejected",
+        "full": "Rejected after applying"
+      },
+      "withdrawnApplied": {
+        "label": "Withdrawn",
+        "full": "Withdrawn after applying"
+      },
+      "interviewing": {
+        "label": "Interviewing",
+        "full": "Interviewing"
+      },
+      "offers": {
+        "label": "Offers",
+        "full": "Offers"
+      },
+      "rejectedInterview": {
+        "label": "Rejected",
+        "full": "Rejected after interviews"
+      },
+      "withdrawnInterview": {
+        "label": "Withdrawn",
+        "full": "Withdrawn after interviews"
+      },
+      "accepted": {
+        "label": "Accepted",
+        "full": "Accepted"
+      },
+      "deciding": {
+        "label": "Deciding",
+        "full": "Offer received, not decided"
+      },
+      "declined": {
+        "label": "Declined",
+        "full": "Declined an offer"
+      },
+      "rescinded": {
+        "label": "Rescinded",
+        "full": "Offer rescinded"
+      }
+    },
+    "attentionCard": {
+      "title": "Needs attention",
+      "empty": "Nothing needs you right now.",
+      "markRejected": "Mark rejected",
+      "followUpWeek": "Follow up in a week",
+      "done": "Done",
+      "open": "Open",
+      "showFewer": "Show fewer",
+      "showAll": "Show all ({count, number})",
+      "clearFailed": "Could not clear the follow-up for {company}. Please try again.",
+      "setFailed": "Could not set a follow-up for {company}. Please try again."
+    },
+    "toolbar": {
+      "allCvs": "All CVs",
+      "noCv": "No CV",
+      "unknownCv": "Unknown CV",
+      "searchPlaceholder": "Search by company, job title or CV",
+      "searchLabel": "Search applications",
+      "cv": "CV",
+      "cvMenu": "Show applications sent with",
+      "chartPill": "Chart: {label}",
+      "removeChart": "Remove the chart filter",
+      "viewLabel": "Show the applications as",
+      "board": "Board",
+      "list": "List"
+    },
+    "bulkBar": {
+      "label": "Selected applications",
+      "deleteQuestion": "Delete {count, plural, one {{count} application} other {{count} applications}}?",
+      "deleteNote": "{count, plural, one {Its history goes with it. You can't undo this.} other {Their history goes with them. You can't undo this.}}",
+      "moveTo": "Move to",
+      "delete": "Delete",
+      "moveMenu": "Move {count, plural, one {the selected application} other {the {count} selected applications}} to"
+    },
+    "card": {
+      "untitledCv": "Untitled CV",
+      "followUpOn": "Follow-up {date}",
+      "appliedOn": "Applied {date}",
+      "roleAtCompany": "{role} at {company}",
+      "draggable": "draggable application",
+      "moreFor": "More for {company}",
+      "entityName": "application",
+      "moveTo": "Move to",
+      "open": "Open",
+      "addToChat": "Add to chat",
+      "deleteQuestion": "Delete the application to {company}?",
+      "deleteNote": "Its history goes with it. You can't undo this."
+    },
+    "saved": {
+      "unknownCompany": "Unknown company",
+      "savedOn": "Saved {date}",
+      "draggable": "draggable saved job",
+      "more": "More",
+      "addTo": "Add to",
+      "addToTarget": "Add to {target}",
+      "openPosting": "Open posting",
+      "openInJobs": "Open in Jobs For You",
+      "remove": "Remove from saved",
+      "show": "Show saved jobs",
+      "hide": "Hide saved jobs",
+      "loadFailed": "Could not load your saved jobs.",
+      "loadFailedRetry": "Could not load your saved jobs. Retry",
+      "none": "No saved jobs",
+      "noneHint": "Jobs you save in Jobs For You show here.",
+      "noMatch": "No saved job matches",
+      "retry": "Retry"
+    },
+    "list": {
+      "select": "Select {name}",
+      "statusOf": "Status of {name}",
+      "noCv": "No CV",
+      "table": "Applications",
+      "selectAll": "Select every application shown",
+      "company": "Company",
+      "status": "Status",
+      "cv": "CV",
+      "applied": "Applied",
+      "followUp": "Follow-up",
+      "source": "Source",
+      "noMatch": "No applications match these filters."
+    },
+    "cvCard": {
+      "retry": "Retry",
+      "loadFailed": "Could not load this CV. Please try again.",
+      "saveFailed": "Could not save the {field, select, cv_name {CV name} job_title {job title} company_name {company} job_post_url {job post URL} other {job description}}. Please try again.",
+      "region": "The CV this page shows",
+      "cvName": "CV name",
+      "cvNamePlaceholder": "Enter CV name...",
+      "untitledCv": "Untitled CV",
+      "jobDetails": "Job details",
+      "openCv": "Open CV",
+      "finalizePdf": "Finalize PDF",
+      "downloadPdf": "Download PDF",
+      "jobTitle": "Job title",
+      "jobTitlePlaceholder": "e.g., Senior Software Engineer",
+      "noJobTitle": "No job title",
+      "company": "Company",
+      "companyPlaceholder": "e.g., Acme Corp",
+      "noCompany": "No company",
+      "jobPostUrl": "Job post URL",
+      "noUrl": "No URL",
+      "jobDescription": "Job description",
+      "jobDescriptionPlaceholder": "Paste the job description here...",
+      "noJobDescription": "No job description",
+      "tags": "Tags",
+      "jobAtCompany": "{job} at {company}"
+    },
+    "drawer": {
+      "movedFromTo": "Moved from {from} to {to}",
+      "addedAs": "Added as {status}",
+      "tryAgain": "Try again",
+      "historyFailed": "Could not load the history.",
+      "added": "Added {company}",
+      "addFailed": "Could not add the application. Please try again.",
+      "addIntro": "A job you applied to, and how it is going.",
+      "sentWith": "Sent with",
+      "sentWithHint": "The CV you applied with, if any",
+      "noCv": "No CV",
+      "saveFailed": "Could not save the {what, select, company {company} jobTitle {job title} source {source} contactPerson {contact person} notes {notes} dateApplied {date applied} followUpDate {follow-up date} postingLink {posting link} priority {priority} other {CV}}. Please try again.",
+      "companyRequired": "An application needs a company.",
+      "invalidLink": "Enter the posting's full link, starting with https://",
+      "status": "Status",
+      "priority": "Priority",
+      "notSet": "Not set",
+      "priorities": {
+        "HIGH": "High",
+        "MEDIUM": "Medium",
+        "LOW": "Low"
+      },
+      "details": "Application details",
+      "addTitle": "Add application",
+      "closeAdd": "Close Add application",
+      "closeDetails": "Close application details",
+      "application": "Application",
+      "cancel": "Cancel",
+      "adding": "Adding...",
+      "missing": "This application no longer exists. It may have been deleted.",
+      "loading": "Loading the application",
+      "sectionDetails": "Details",
+      "appliedOn": "Applied on",
+      "followUpOn": "Follow up on",
+      "company": "Company",
+      "noCompany": "No company",
+      "jobTitle": "Job title",
+      "jobTitlePlaceholder": "e.g., Senior Software Engineer",
+      "noJobTitle": "No job title",
+      "source": "Source",
+      "sourcePlaceholder": "e.g., LinkedIn, Referral",
+      "contactPerson": "Contact person",
+      "contactPlaceholder": "Recruiter or hiring manager",
+      "postingLink": "Posting link",
+      "noLink": "No link",
+      "notes": "Notes",
+      "notesPlaceholder": "Anything to remember about this application",
+      "noNotes": "No notes",
+      "cv": "CV",
+      "openCv": "Open CV",
+      "history": "History",
+      "delete": "Delete application",
+      "deleteConfirm": "Delete",
+      "keep": "Keep"
+    },
+    "summary": {
+      "shareUnderOne": "<1%",
+      "percent": "{value, number, percent}",
+      "shareOfAll": "{share} of all",
+      "shareOfParent": "{share} of {parent, select, interviews {interviews} offers {offers} other {its group}}",
+      "nodeCount": "{label}: {count, plural, one {# application} other {# applications}}",
+      "applications": "{count, plural, one {# application} other {# applications}}",
+      "outcome": "Outcome",
+      "applicationsHeader": "Applications",
+      "shareHeader": "Share of all",
+      "title": "Job search summary",
+      "showAs": "Show the summary as",
+      "chart": "Chart",
+      "table": "Table",
+      "expand": "Expand",
+      "collapse": "Collapse",
+      "empty": "No applications to show yet."
+    },
+    "view": {
+      "deletedCv": "Deleted CV",
+      "scopeAll": "All your applications",
+      "scopeNoCv": "Applications sent without a CV",
+      "scopeDeletedCv": "Applications sent with a deleted CV",
+      "scopeCv": "Applications sent with {cv}",
+      "scopeMatching": "{scope}, matching \"{query}\"",
+      "deleted": "Deleted the application to {company}",
+      "deleteFailed": "Could not delete the application. Please try again.",
+      "retry": "Retry",
+      "loadFailed": "Could not load your applications. Please try again.",
+      "noMatch": "No applications match these filters.",
+      "emptyTitle": "No applications yet",
+      "emptyDescription": "Add the jobs you apply to, then move each one along as you hear back.",
+      "add": "Add application",
+      "title": "Applications",
+      "description": "Where you applied and how each application is going.",
+      "showAll": "Show all applications",
+      "cvDeleted": "This CV was deleted. Its applications are now under No CV."
+    },
+    "hook": {
+      "moveFailed": "Could not move {company} to {status}. Please try again.",
+      "moveFailedUnnamed": "Could not move the application to {status}. Please try again."
+    }
+  },
+  "schemas": {
+    "aboutMe": {
+      "title": "About Me",
+      "fields": {
+        "name": {
+          "label": "First Name",
+          "placeholder": "e.g., John",
+          "helperText": "Your first name",
+          "validation": [
+            "First name is required",
+            "First name must be at least 1 character",
+            "First name must not exceed 100 characters"
+          ]
+        },
+        "lastName": {
+          "label": "Last Name",
+          "placeholder": "e.g., Doe",
+          "helperText": "Your last name",
+          "validation": [
+            "Last name is required",
+            "Last name must be at least 1 character",
+            "Last name must not exceed 100 characters"
+          ]
+        },
+        "email": {
+          "label": "Email",
+          "placeholder": "e.g., john.doe@example.com",
+          "helperText": "Your professional email address",
+          "validation": [
+            "Please enter a valid email address",
+            "Email must not exceed 255 characters"
+          ]
+        },
+        "phone": {
+          "label": "Phone",
+          "placeholder": "e.g., +1 (555) 123-4567",
+          "helperText": "Your contact phone number",
+          "validation": [
+            "Please enter a valid phone number (e.g., +1 555-123-4567)",
+            "Phone must not exceed 50 characters"
+          ]
+        },
+        "location": {
+          "label": "Location",
+          "placeholder": "e.g., San Francisco, CA",
+          "helperText": "Your city and state/country",
+          "validation": [
+            "Location must not exceed 255 characters"
+          ]
+        },
+        "description": {
+          "label": "Professional Summary",
+          "placeholder": "Write a brief professional summary about yourself...",
+          "helperText": "A concise overview of your professional background and goals",
+          "validation": [
+            "Description must not exceed 5000 characters"
+          ]
+        },
+        "highlights": {
+          "label": "Key Highlights",
+          "helperText": "Add bullet points highlighting your key strengths and achievements",
+          "validation": [
+            "Each highlight must be between 5 and 500 characters"
+          ]
+        },
+        "links": {
+          "label": "Links",
+          "helperText": "Add links to your portfolio, LinkedIn, GitHub, etc.",
+          "validation": [
+            "Each link must have a label and valid URL"
+          ]
+        },
+        "metadata": {
+          "label": "Facts",
+          "helperText": "Relevant facts as structured data"
+        }
+      }
+    },
+    "experience": {
+      "title": "Work Experience",
+      "fields": {
+        "job_title": {
+          "label": "Job Title",
+          "placeholder": "e.g., Senior Software Engineer",
+          "helperText": "Your role or position title",
+          "validation": [
+            "Job title is required",
+            "Job title must be at least 2 characters",
+            "Job title must not exceed 100 characters"
+          ]
+        },
+        "company_name": {
+          "label": "Company",
+          "placeholder": "e.g., Acme Corporation",
+          "helperText": "Company or organization name",
+          "validation": [
+            "Company name is required",
+            "Company name must be at least 2 characters",
+            "Company name must not exceed 100 characters"
+          ]
+        },
+        "start_date": {
+          "label": "Start Date",
+          "helperText": "When you started this position",
+          "validation": [
+            "Start date is required",
+            "Please enter a valid date"
+          ]
+        },
+        "end_date": {
+          "label": "End Date",
+          "helperText": "Leave blank if currently employed",
+          "validation": [
+            "Please enter a valid date",
+            "End date must be after start date"
+          ]
+        },
+        "location": {
+          "label": "Location",
+          "placeholder": "e.g., San Francisco, CA or Remote",
+          "helperText": "City, state/country, or \"Remote\"",
+          "validation": [
+            "Location must not exceed 100 characters"
+          ]
+        },
+        "description": {
+          "label": "Description",
+          "placeholder": "Describe your role, responsibilities, and key contributions...",
+          "helperText": "Brief overview of your role and responsibilities",
+          "validation": [
+            "Description must not exceed 2000 characters"
+          ]
+        },
+        "highlights": {
+          "label": "Key Achievements",
+          "helperText": "Add bullet points for your key achievements and accomplishments",
+          "validation": [
+            "Each highlight must be between 10 and 500 characters"
+          ]
+        },
+        "metadata": {
+          "label": "Facts",
+          "helperText": "Relevant facts as structured data"
+        },
+        "display_order": {
+          "label": "Display Order",
+          "helperText": "Order in which this item appears (managed automatically)"
+        }
+      }
+    },
+    "education": {
+      "title": "Education",
+      "fields": {
+        "institution_name": {
+          "label": "Institution",
+          "placeholder": "e.g., Stanford University",
+          "helperText": "Name of the educational institution",
+          "validation": [
+            "Institution name is required",
+            "Institution name must be at least 2 characters",
+            "Institution name must not exceed 255 characters"
+          ]
+        },
+        "degree_name": {
+          "label": "Degree",
+          "placeholder": "e.g., Bachelor of Science",
+          "helperText": "Degree or certification obtained",
+          "validation": [
+            "Degree name must not exceed 255 characters"
+          ]
+        },
+        "field_of_study": {
+          "label": "Field of Study",
+          "placeholder": "e.g., Computer Science",
+          "helperText": "Major or area of study",
+          "validation": [
+            "Field of study must not exceed 255 characters"
+          ]
+        },
+        "start_date": {
+          "label": "Start Date",
+          "helperText": "When you started this program",
+          "validation": [
+            "Please enter a valid date"
+          ]
+        },
+        "end_date": {
+          "label": "End Date",
+          "helperText": "Leave blank if currently enrolled",
+          "validation": [
+            "Please enter a valid date"
+          ]
+        },
+        "description": {
+          "label": "Description",
+          "placeholder": "Describe your studies, thesis, activities, or achievements...",
+          "helperText": "Additional details about your education",
+          "validation": [
+            "Description must not exceed 2000 characters"
+          ]
+        },
+        "highlights": {
+          "label": "Achievements",
+          "helperText": "Add bullet points for academic achievements, honors, or activities",
+          "validation": [
+            "Each highlight must be between 10 and 500 characters"
+          ]
+        },
+        "metadata": {
+          "label": "Facts",
+          "helperText": "Relevant facts as structured data"
+        },
+        "display_order": {
+          "label": "Display Order",
+          "helperText": "Order in which this item appears (managed automatically)"
+        }
+      }
+    },
+    "skills": {
+      "title": "Skills",
+      "fields": {
+        "skill_name": {
+          "label": "Skill Name",
+          "placeholder": "e.g., JavaScript, Project Management, Public Speaking",
+          "helperText": "Name of the skill",
+          "validation": [
+            "Skill name is required",
+            "Skill name must be at least 1 character",
+            "Skill name must not exceed 255 characters"
+          ]
+        },
+        "category": {
+          "label": "Category",
+          "helperText": "Skill category or type",
+          "validation": [
+            "Category must not exceed 255 characters"
+          ],
+          "options": [
+            "Programming Language",
+            "Framework",
+            "Tool",
+            "Software",
+            "Technical Skill",
+            "Soft Skill",
+            "Language",
+            "Other"
+          ]
+        },
+        "proficiency": {
+          "label": "Proficiency",
+          "helperText": "Your proficiency level",
+          "validation": [
+            "Proficiency must not exceed 255 characters"
+          ],
+          "options": [
+            "Beginner",
+            "Intermediate",
+            "Advanced",
+            "Expert"
+          ]
+        },
+        "display_order": {
+          "label": "Display Order",
+          "helperText": "Order in which this item appears (managed automatically)"
+        }
+      }
+    },
+    "skillsSummary": {
+      "title": "Skills Summary",
+      "fields": {
+        "description": {
+          "label": "Skills Summary",
+          "placeholder": "Write a narrative summary of your skills and expertise...",
+          "helperText": "A comprehensive overview of your technical and professional skills",
+          "validation": [
+            "Description must not exceed 5000 characters"
+          ]
+        },
+        "highlights": {
+          "label": "Key Skills",
+          "helperText": "Add bullet points highlighting your most important skills",
+          "validation": [
+            "Each highlight must be between 5 and 500 characters"
+          ]
+        }
+      }
+    },
+    "certifications": {
+      "title": "Certifications",
+      "fields": {
+        "name": {
+          "label": "Certification Name",
+          "placeholder": "e.g., AWS Certified Solutions Architect",
+          "helperText": "Name of the certification",
+          "validation": [
+            "Certification name is required",
+            "Certification name must be at least 2 characters",
+            "Certification name must not exceed 255 characters"
+          ]
+        },
+        "issuing_organization": {
+          "label": "Issuing Organization",
+          "placeholder": "e.g., Amazon Web Services",
+          "helperText": "Organization that issued the certification",
+          "validation": [
+            "Issuing organization is required",
+            "Issuing organization must be at least 2 characters",
+            "Issuing organization must not exceed 255 characters"
+          ]
+        },
+        "issue_date": {
+          "label": "Issue Date",
+          "helperText": "When the certification was issued",
+          "validation": [
+            "Please enter a valid date"
+          ]
+        },
+        "expiration_date": {
+          "label": "Expiration Date",
+          "helperText": "Leave blank if no expiration",
+          "validation": [
+            "Please enter a valid date"
+          ]
+        },
+        "credential_id": {
+          "label": "Credential ID",
+          "placeholder": "e.g., ABC123XYZ",
+          "helperText": "Unique identifier for the credential",
+          "validation": [
+            "Credential ID must not exceed 255 characters"
+          ]
+        },
+        "credential_url": {
+          "label": "Credential URL",
+          "placeholder": "e.g., https://www.credly.com/badges/...",
+          "helperText": "Link to verify the credential",
+          "validation": [
+            "Please enter a valid URL",
+            "Credential URL must not exceed 500 characters"
+          ]
+        },
+        "display_order": {
+          "label": "Display Order",
+          "helperText": "Order in which this item appears (managed automatically)"
+        }
+      }
+    },
+    "projects": {
+      "title": "Projects",
+      "fields": {
+        "project_name": {
+          "label": "Project Name",
+          "placeholder": "e.g., E-commerce Platform",
+          "helperText": "Name of the project",
+          "validation": [
+            "Project name is required",
+            "Project name must be at least 2 characters",
+            "Project name must not exceed 255 characters"
+          ]
+        },
+        "role": {
+          "label": "Your Role",
+          "placeholder": "e.g., Lead Developer",
+          "helperText": "Your role in the project",
+          "validation": [
+            "Role must not exceed 255 characters"
+          ]
+        },
+        "project_url": {
+          "label": "Project URL",
+          "placeholder": "e.g., https://github.com/username/project",
+          "helperText": "Link to the project (website, repository, etc.)",
+          "validation": [
+            "Please enter a valid URL",
+            "Project URL must not exceed 500 characters"
+          ]
+        },
+        "description": {
+          "label": "Description",
+          "placeholder": "Describe the project, your role, technologies used, and outcomes...",
+          "helperText": "Overview of the project and your contributions",
+          "validation": [
+            "Description must not exceed 2000 characters"
+          ]
+        },
+        "highlights": {
+          "label": "Key Achievements",
+          "helperText": "Add bullet points for key achievements and outcomes",
+          "validation": [
+            "Each highlight must be between 10 and 500 characters"
+          ]
+        },
+        "metadata": {
+          "label": "Facts",
+          "helperText": "Relevant facts as structured data"
+        },
+        "display_order": {
+          "label": "Display Order",
+          "helperText": "Order in which this item appears (managed automatically)"
+        }
+      }
+    },
+    "publications": {
+      "title": "Publications",
+      "fields": {
+        "title": {
+          "label": "Title",
+          "placeholder": "e.g., Machine Learning in Healthcare: A Survey",
+          "helperText": "Title of the publication",
+          "validation": [
+            "Title is required",
+            "Title must be at least 2 characters",
+            "Title must not exceed 500 characters"
+          ]
+        },
+        "publisher": {
+          "label": "Publisher/Conference",
+          "placeholder": "e.g., IEEE Transactions on Medical Imaging",
+          "helperText": "Publisher, journal, or conference name",
+          "validation": [
+            "Publisher must not exceed 255 characters"
+          ]
+        },
+        "publication_date": {
+          "label": "Publication Date",
+          "helperText": "When the publication was released",
+          "validation": [
+            "Please enter a valid date"
+          ]
+        },
+        "url": {
+          "label": "URL",
+          "placeholder": "e.g., https://doi.org/10.1234/example",
+          "helperText": "Link to the publication (DOI, arXiv, etc.)",
+          "validation": [
+            "Please enter a valid URL",
+            "URL must not exceed 500 characters"
+          ]
+        },
+        "description": {
+          "label": "Description",
+          "placeholder": "Describe the publication, your contribution, and its impact...",
+          "helperText": "Brief description or abstract",
+          "validation": [
+            "Description must not exceed 2000 characters"
+          ]
+        },
+        "highlights": {
+          "label": "Key Points",
+          "helperText": "Add bullet points for key findings or contributions",
+          "validation": [
+            "Each highlight must be between 10 and 500 characters"
+          ]
+        },
+        "metadata": {
+          "label": "Facts",
+          "helperText": "Relevant facts as structured data"
+        },
+        "display_order": {
+          "label": "Display Order",
+          "helperText": "Order in which this item appears (managed automatically)"
+        }
+      }
+    },
+    "awards": {
+      "title": "Awards & Honors",
+      "fields": {
+        "title": {
+          "label": "Award Title",
+          "placeholder": "e.g., Employee of the Year",
+          "helperText": "Name of the award or recognition",
+          "validation": [
+            "Award title is required",
+            "Award title must be at least 2 characters",
+            "Award title must not exceed 255 characters"
+          ]
+        },
+        "date": {
+          "label": "Date",
+          "helperText": "When the award was received",
+          "validation": [
+            "Please enter a valid date"
+          ]
+        },
+        "awarder": {
+          "label": "Awarded By",
+          "placeholder": "e.g., Acme Corporation",
+          "helperText": "Organization or person who gave the award",
+          "validation": [
+            "Awarder must not exceed 255 characters"
+          ]
+        },
+        "description": {
+          "label": "Description",
+          "placeholder": "Describe the award and why you received it...",
+          "helperText": "Details about the award and your achievement",
+          "validation": [
+            "Description must not exceed 2000 characters"
+          ]
+        },
+        "highlights": {
+          "label": "Key Details",
+          "helperText": "Add bullet points for key details about the award",
+          "validation": [
+            "Each highlight must be between 10 and 500 characters"
+          ]
+        },
+        "metadata": {
+          "label": "Facts",
+          "helperText": "Relevant facts as structured data"
+        },
+        "display_order": {
+          "label": "Display Order",
+          "helperText": "Order in which this item appears (managed automatically)"
+        }
+      }
+    },
+    "volunteerExperience": {
+      "title": "Volunteer Experience",
+      "fields": {
+        "role": {
+          "label": "Role",
+          "placeholder": "e.g., Volunteer Coordinator",
+          "helperText": "Your volunteer role or position",
+          "validation": [
+            "Role is required",
+            "Role must be at least 2 characters",
+            "Role must not exceed 255 characters"
+          ]
+        },
+        "organization": {
+          "label": "Organization",
+          "placeholder": "e.g., Red Cross",
+          "helperText": "Name of the organization",
+          "validation": [
+            "Organization is required",
+            "Organization must be at least 2 characters",
+            "Organization must not exceed 255 characters"
+          ]
+        },
+        "cause": {
+          "label": "Cause",
+          "placeholder": "e.g., Education, Environment, Health",
+          "helperText": "The cause or mission area",
+          "validation": [
+            "Cause must not exceed 255 characters"
+          ]
+        },
+        "start_date": {
+          "label": "Start Date",
+          "helperText": "When you started volunteering",
+          "validation": [
+            "Please enter a valid date"
+          ]
+        },
+        "end_date": {
+          "label": "End Date",
+          "helperText": "Leave blank if currently volunteering",
+          "validation": [
+            "Please enter a valid date"
+          ]
+        },
+        "description": {
+          "label": "Description",
+          "placeholder": "Describe your volunteer work, responsibilities, and impact...",
+          "helperText": "Overview of your volunteer activities",
+          "validation": [
+            "Description must not exceed 2000 characters"
+          ]
+        },
+        "highlights": {
+          "label": "Key Contributions",
+          "helperText": "Add bullet points for key contributions and achievements",
+          "validation": [
+            "Each highlight must be between 10 and 500 characters"
+          ]
+        },
+        "metadata": {
+          "label": "Facts",
+          "helperText": "Relevant facts as structured data"
+        },
+        "display_order": {
+          "label": "Display Order",
+          "helperText": "Order in which this item appears (managed automatically)"
+        }
+      }
+    }
+  },
+  "profile": {
+    "dates": {
+      "present": "Present",
+      "noExpiration": "No expiration"
+    },
+    "pdfImport": {
+      "tooLarge": "File size exceeds 2MB limit. Please select a smaller file.",
+      "invalidType": "Invalid file type. Only PDF files are allowed.",
+      "failed": "Failed to start profile import. Please try again.",
+      "update": "Update from a PDF",
+      "import": "Import from a PDF"
+    },
+    "photo": {
+      "alt": "Your photo",
+      "none": "No photo yet",
+      "title": "Photo",
+      "description": "CVs without a photo of their own use this one, new CVs included. A CV with its own photo keeps it. Location and camera details are removed when you upload.",
+      "replace": "Replace",
+      "adjust": "Adjust",
+      "remove": "Remove",
+      "add": "Add photo",
+      "removeTitle": "Remove your photo?",
+      "removeEverywhere": "Also remove from all CVs",
+      "keep": "Keep",
+      "removeBody": "Remove your photo? CVs that use it show the placeholder instead, and their finalized PDFs stay as they are. CVs with their own photo keep it. Also remove from all CVs removes those photos too, deletes the PDFs that show a photo and moves those CVs back to draft.",
+      "framerLabel": "Your photo. Drag it to position it, or use the arrow keys to move it. Plus and minus change the zoom.",
+      "zoom": "Zoom",
+      "framerHint": "Drag to position it. Zoom out to show more.",
+      "reset": "Reset"
+    },
+    "gaps": {
+      "title": "Missing in your saved job scores",
+      "jobAtCompany": "{job} at {company}",
+      "loadFailed": "Could not load the gaps: {message}",
+      "retry": "Retry",
+      "mustHave": "Must-have",
+      "niceToHave": "Nice to have",
+      "savedJobs": "<num>{count}</num> {count, plural, one {saved job} other {saved jobs}}",
+      "askAbout": "Ask Curri about {text}",
+      "askMessage": "Help me cover this requirement from my saved jobs in my profile: \"{text}\"",
+      "ask": "Ask Curri",
+      "showFewer": "Show fewer",
+      "showAll": "Show all {count}"
+    },
+    "inline": {
+      "notSaved": "Not saved: {value}",
+      "clearLabel": "Clear {label}",
+      "clear": "Clear",
+      "dateLabel": "{label}: {value}. Click to edit",
+      "dateLabelEmpty": "{label}: empty. Click to edit",
+      "dismiss": "Dismiss"
+    },
+    "keyValue": {
+      "owned": "{text} in {owner}",
+      "rowName": "{row} {number} name",
+      "rowValue": "{row} {number} value",
+      "remove": "Remove",
+      "removeRow": "Remove {name}",
+      "rowNumber": "{row} {number}",
+      "newName": "New {row} name",
+      "newValue": "New {row} value"
+    },
+    "highlights": {
+      "owned": "{text} in {owner}",
+      "highlight": "Highlight {number}",
+      "entityName": "highlight",
+      "moreFor": "More for {label}",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "new": "New highlight",
+      "add": "Add a highlight"
+    },
+    "suggestions": {
+      "byCurri": "Suggested by Curri",
+      "yourDraft": "Your draft",
+      "acceptedNote": "{groups} · Accepted, saved once the other changes are settled",
+      "undoGroups": "Undo {groups}",
+      "undo": "Undo",
+      "reason": "{who} · {groups}",
+      "groups": {
+        "evidence": "Evidence",
+        "facts": "Facts"
+      }
+    },
+    "chips": {
+      "itemLabel": "{item} {number} for {owner}",
+      "removeFrom": "Remove {item} from {owner}",
+      "metricFor": "Metric for {highlight}",
+      "metric": "Metric",
+      "evidenceFor": "Evidence for {highlight}",
+      "skill": "Skill",
+      "addSkill": "+ skill",
+      "addSkillTo": "Add a skill to {highlight}",
+      "newSkillFor": "New skill for {highlight}",
+      "addMetricTo": "Add a metric to {highlight}",
+      "addMetric": "+ metric"
+    },
+    "history": {
+      "noChanges": "No changes",
+      "before": "Before:",
+      "after": "After:",
+      "title": "History",
+      "ofLabel": "of {label}",
+      "hide": "Hide",
+      "none": "No earlier versions.",
+      "versionLine": "{who} · {date}",
+      "creators": {
+        "USER": "You",
+        "AGENT": "Curri",
+        "IMPORT": "Imported"
+      },
+      "current": "Current",
+      "suggested": "Suggested",
+      "changesIn": "Changes in version {version}",
+      "changes": "Changes",
+      "restoreVersion": "Restore version {version}",
+      "restore": "Restore",
+      "groups": {
+        "evidence": "Evidence",
+        "facts": "Facts"
+      }
+    },
+    "facts": {
+      "named": "{text} in {owner}",
+      "empty": "Empty",
+      "yes": "Yes",
+      "no": "No",
+      "valueCount": "{count, plural, one {{count} value} other {{count} values}}",
+      "reservedLabel": "A row can't be called {label}.",
+      "needsLabel": "A row needs a label.",
+      "duplicateLabel": "There is already a row called {label}.",
+      "tooManyValues": "{label} already has {count} values.",
+      "value": "Value",
+      "addValue": "+ add",
+      "addTo": "Add to {name}",
+      "newValueFor": "New value for {name}",
+      "title": "Facts",
+      "removeFrom": "Remove {label} from {owner}",
+      "labelOf": "{label} label",
+      "label": "Label",
+      "newRowLabel": "New row label",
+      "firstValueOf": "First value of {label}",
+      "addRowToFacts": "Add a row to the facts",
+      "addRow": "Add a row"
+    },
+    "entry": {
+      "named": "{text} in {label}",
+      "saveFailed": "Could not save. Please try again.",
+      "pendingFirst": "Not saved: accept or undo the pending change first.",
+      "improveSection": "Improve the {section} section of my profile",
+      "improveNamed": "Improve the {section} entry \"{name}\" in my profile",
+      "improveEntry": "Improve this {section} entry in my profile",
+      "openField": "Open {label}",
+      "dateTo": "to",
+      "moreFor": "More for {label}",
+      "entityName": "entry",
+      "addToChat": "Add to chat",
+      "improve": "Improve with Curri",
+      "hideHistory": "Hide history",
+      "history": "History",
+      "restoreBlocked": "Accept or undo the pending change to restore a version.",
+      "link": "Link",
+      "linkLabel": "Label",
+      "addLink": "Add a link"
+    },
+    "section": {
+      "newCount": "{count} new",
+      "changeCount": "{count, plural, one {{count} change} other {{count} changes}}",
+      "undoQuestion": "Undo all {count} suggestions?",
+      "suggestions": "{count, plural, one {{count} suggestion} other {{count} suggestions}}",
+      "suggestionsIn": "{count, plural, one {{count} suggestion} other {{count} suggestions}} in {section}, show the first",
+      "loadFailed": "Could not load {section}: {message}",
+      "retry": "Retry",
+      "suggestedBy": "Suggested by Curri: {text}",
+      "acceptAll": "Accept all",
+      "undoAll": "Undo all",
+      "keep": "Keep",
+      "none": "None yet.",
+      "partial": "Partially completed: {done} succeeded, {failed} failed",
+      "wentWrong": "Something went wrong. Please try again.",
+      "byCurri": "Suggested by Curri",
+      "yourDraft": "Your draft",
+      "reason": "{who} · {groups}"
+    },
+    "skills": {
+      "select": "Select {name}",
+      "skillName": "Skill name",
+      "proficiencyFor": "Proficiency for {name}: {value}",
+      "none": "None",
+      "proficiency": "Proficiency",
+      "entityName": "skill",
+      "moreFor": "More for {name}",
+      "deleteQuestion": "Delete {name}?",
+      "moveTo": "Move to",
+      "noCategory": "No category",
+      "saveFailed": "Could not save. Please try again.",
+      "nameError": "{name}: {error}",
+      "duplicates": "{count, plural, one {{count} duplicate} other {{count} duplicates}} skipped: {names}",
+      "deleteSelected": "Delete {count, plural, one {{count} skill} other {{count} skills}}?",
+      "search": "Search skills",
+      "proficiencyFilter": "Proficiency",
+      "allLevels": "All levels",
+      "categoryFilter": "Category: {value}",
+      "allCategories": "All categories",
+      "selectedBar": "Selected skills",
+      "selectedCount": "{count} selected",
+      "selectAll": "Select all",
+      "setCategory": "Set category",
+      "setProficiency": "Set proficiency",
+      "delete": "Delete",
+      "clearSelection": "Clear selection",
+      "deleteConfirmBody": "{question} You can't undo this.",
+      "category": "Category",
+      "groupLabel": "{name} skills",
+      "newSkillsIn": "New skills in {name}",
+      "addSkillsTo": "Add skills to {name}",
+      "addSkill": "+ skill",
+      "suggestionFor": "Suggestion for {name}",
+      "suggestionForSkill": "Suggestion for a skill",
+      "noMatch": "No skills match these filters.",
+      "newSkills": "New skills",
+      "addSkills": "Add skills"
+    },
+    "view": {
+      "gaps": "Gaps",
+      "loading": "Loading profile...",
+      "loginRequired": "Please log in to view and manage your profile.",
+      "title": "Your profile",
+      "description": "Everything Curri knows about your work. Every CV is written from it, so it can be longer than any CV.",
+      "addToChat": "Add to chat",
+      "sections": {
+        "about": {
+          "label": "About"
+        },
+        "experience": {
+          "label": "Experience",
+          "add": "Add a role"
+        },
+        "education": {
+          "label": "Education",
+          "add": "Add education"
+        },
+        "skillsSummary": {
+          "label": "Skills Summary"
+        },
+        "skills": {
+          "label": "Skills"
+        },
+        "certifications": {
+          "label": "Certifications",
+          "add": "Add a certification"
+        },
+        "projects": {
+          "label": "Projects",
+          "add": "Add a project"
+        },
+        "publications": {
+          "label": "Publications",
+          "add": "Add a publication"
+        },
+        "awards": {
+          "label": "Awards & Honors",
+          "add": "Add an award"
+        },
+        "volunteer": {
+          "label": "Volunteer Experience",
+          "add": "Add a volunteer role"
+        }
+      }
+    }
+  },
+  "hooks": {
+    "billing": {
+      "subscriptionLoadFailed": "Could not load your subscription. Reload the page and try again.",
+      "openingCheckout": "Opening checkout..."
+    },
+    "cv": {
+      "addedFavorite": "CV added to favorites",
+      "removedFavorite": "CV removed from favorites",
+      "favoriteFailed": "Failed to update favorite status",
+      "duplicated": "CV duplicated successfully",
+      "duplicateFailed": "Failed to duplicate CV",
+      "archived": "CV archived successfully",
+      "archiveFailed": "Failed to archive CV",
+      "deleted": "CV deleted successfully",
+      "deleteFailed": "Failed to delete CV",
+      "pdfGenerated": "PDF generated successfully",
+      "finalizeFailed": "Failed to finalize CV",
+      "photoRequired": "Add your photo to export this CV.",
+      "statusFailed": "Failed to update CV status",
+      "downloadFailed": "Failed to download CV"
+    },
+    "photo": {
+      "tooBig": "The photo must be at most 5 MB",
+      "uploadFailed": "Could not upload the photo. Try again.",
+      "removeFailed": "Could not remove the photo. Try again.",
+      "frameFailed": "Could not save the framing. Try again.",
+      "busy": "Another photo change is still on its way.",
+      "tooMany": "Too many uploads. Try again in a minute."
+    },
+    "savedJobs": {
+      "removeFailed": "Could not remove {company} from your saved jobs. Please try again.",
+      "removeFailedUnnamed": "Could not remove the job from your saved jobs. Please try again."
+    },
+    "preview": {
+      "updateFailed": "Could not update the preview. Try again.",
+      "loadFailed": "The preview could not load. Try again."
+    },
+    "template": {
+      "favoriteSoon": "Favorite functionality coming soon!",
+      "duplicated": "Template duplicated as \"{name}\"",
+      "newTemplate": "New Template",
+      "duplicateFailed": "Failed to duplicate template",
+      "deleted": "Template deleted successfully",
+      "deleteFailed": "Failed to delete template"
+    },
+    "uiAction": {
+      "highDemand": "High demand detected. Retrying..."
+    },
+    "stream": {
+      "interrupted": "Curri stopped because the server restarted. Your conversation is saved, so send a message to continue.",
+      "reconnectFailed": "Connection lost. The response may have been saved. Please check your messages or try again.",
+      "streamError": "An error occurred during streaming",
+      "waitingForNetwork": "Connection lost. Waiting for network to reconnect...",
+      "connectFailed": "Failed to connect to the server. Please check your connection and try again."
+    }
+  }
+}

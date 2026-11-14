@@ -4,6 +4,7 @@ import { Box, Chip, Tooltip } from "@mui/material";
 import { alpha, darken, decomposeColor, getContrastRatio, recomposeColor } from "@mui/material/styles";
 import type { SxProps, Theme } from "@mui/material/styles";
 import CheckIcon from "@mui/icons-material/Check";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import type { JobMatchScore, JobRequirements } from "@/types/jobs.types";
 
 /** Skill chips shown before "+N" in a chip row. */
@@ -115,6 +116,7 @@ export function matchedTextColor(theme: Theme): string {
  * screen readers, so the colour is never the only signal).
  */
 export function SkillChip({ skill, matched = false, sx }: SkillChipProps) {
+  const { t } = useJobsText();
   return (
     <Chip
       size="small"
@@ -126,7 +128,7 @@ export function SkillChip({ skill, matched = false, sx }: SkillChipProps) {
           {skill}
           {matched && (
             <Box component="span" sx={visuallyHiddenSx}>
-              , in your profile
+              {t("skills.inYourProfile")}
             </Box>
           )}
         </>
@@ -168,6 +170,7 @@ export interface JobSkillChipsProps {
  * skills.
  */
 export default function JobSkillChips({ requirements, match, max = MAX_SKILL_CHIPS }: JobSkillChipsProps) {
+  const { t } = useJobsText();
   const skills = skillChipEntries(requirements, match);
   if (skills.length === 0) return null;
   const shown = skills.slice(0, max);
@@ -187,7 +190,7 @@ export default function JobSkillChips({ requirements, match, max = MAX_SKILL_CHI
               <>
                 {`+${rest.length}`}
                 <Box component="span" sx={visuallyHiddenSx}>
-                  {` more ${rest.length === 1 ? "skill" : "skills"}`}
+                  {t("skills.more", { count: rest.length })}
                 </Box>
               </>
             }

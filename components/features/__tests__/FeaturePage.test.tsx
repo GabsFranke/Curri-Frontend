@@ -10,7 +10,7 @@ import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import type { BlogPostSummary } from "@/types/blog.types";
 import { PublicSection, START_FREE_LABEL } from "@/components/public";
-import { featurePages } from "@/app/[locale]/features/featureContent";
+import { featurePages } from "@/app/[locale]/features/__tests__/englishContent.harness";
 import FeaturePage from "../FeaturePage";
 import { RealTemplatesVisual, TemplatesVisual } from "../visuals";
 import { MAX_RELATED_POSTS, pickRelatedPosts } from "../pickRelatedPosts";

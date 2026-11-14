@@ -5,6 +5,8 @@
  */
 
 import { renderToStaticMarkup } from "react-dom/server";
+import { createTranslator } from "next-intl";
+import messages from "@/messages/en";
 import type { BlogPost } from "@/types/blog.types";
 import { FeatureStructuredData } from "@/components/common/FeatureStructuredData";
 import { WebsiteStructuredData } from "@/components/common/StructuredData";
@@ -13,9 +15,20 @@ import { boardBreadcrumb, boardCollectionPage, jobBreadcrumb } from "../jobs/boa
 
 jest.mock("@/i18n/routing", () => ({ routing: jest.requireActual("@/lib/i18n/__tests__/twoLocales.harness").twoLocaleRouting }));
 jest.mock("@/i18n/navigation", () => jest.requireActual("@/lib/i18n/__tests__/twoLocales.harness").twoLocaleNavigation);
-jest.mock("next-intl", () => ({ ...jest.requireActual("next-intl"), useLocale: () => mockLocale }));
+jest.mock("next-intl", () => {
+  const actual = jest.requireActual("next-intl");
+  const messages = jest.requireActual("../../../messages/en").default;
+  return {
+    ...actual,
+    useLocale: () => mockLocale,
+    useTranslations: (namespace?: string) => actual.createTranslator({ locale: "en", messages, namespace }),
+  };
+});
 
 let mockLocale = "es";
+
+/** The blog's breadcrumb names, in English. */
+const t = createTranslator({ locale: "en", messages, namespace: "pages" });
 
 const post = { slug: "tailor-your-cv", title: "Tailor your CV", description: "How.", publishedAt: "2026-10-19", updatedAt: "2026-10-20" } as BlogPost;
 
@@ -28,8 +41,8 @@ const jsonLdOf = (ui: React.ReactElement) =>
 
 describe("blog JSON-LD", () => {
   it("names the English URLs of the list and a post for a Spanish visitor, and states no language", () => {
-    expect(items(blogBreadcrumb("es"))).toEqual(["https://curri-ai.com", "https://curri-ai.com/blog"]);
-    expect(items(blogPostBreadcrumb(post, "es"))).toEqual([
+    expect(items(blogBreadcrumb("es", t))).toEqual(["https://curri-ai.com", "https://curri-ai.com/blog"]);
+    expect(items(blogPostBreadcrumb(post, "es", t))).toEqual([
       "https://curri-ai.com",
       "https://curri-ai.com/blog",
       "https://curri-ai.com/blog/tailor-your-cv",
@@ -43,7 +56,7 @@ describe("blog JSON-LD", () => {
   });
 
   it("keeps the English URLs, and states no language", () => {
-    expect(items(blogBreadcrumb("en"))).toEqual(["https://curri-ai.com", "https://curri-ai.com/blog"]);
+    expect(items(blogBreadcrumb("en", t))).toEqual(["https://curri-ai.com", "https://curri-ai.com/blog"]);
     expect(blogPostingJsonLd(post, "en")).not.toHaveProperty("inLanguage");
   });
 });

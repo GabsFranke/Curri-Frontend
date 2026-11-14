@@ -2,6 +2,7 @@
 
 import React, { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "@/i18n/navigation";
+import { useTranslations } from "next-intl";
 import { useSWRConfig } from "swr";
 import { Box, Button, CircularProgress, IconButton, Link, MenuItem, TextField, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
@@ -11,6 +12,7 @@ import { format } from "date-fns";
 import { createApplication, updateApplication } from "@/lib/api/applications";
 import { markApplied } from "@/lib/api/jobs";
 import { getJobsErrorMessage } from "@/lib/jobs/jobUtils";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import { isCvListKey, useCvList } from "@/hooks/useCvList";
 import { APPLICATIONS_KEY } from "@/hooks/useApplications";
 import { SAVED_JOBS_KEY } from "@/hooks/useSavedJobs";
@@ -24,8 +26,6 @@ import { JOBS_SELECT_MENU_PROPS, getCvLabel, getPreferredCvId } from "./cvOption
 export const APPLIED_NOTICE_MS = 1500;
 
 /** The panel's confirmation once the job is marked applied. */
-export const MARKED_APPLIED_MESSAGE = "Marked as applied";
-
 export interface ApplyPanelProps {
   item: FeedItem;
   /** "overlay": compact, over the job card (`JobCard` `overlay`); "inline": full width at the top of the drawer. */
@@ -67,9 +67,6 @@ export interface ApplyPanelProps {
   onAutoFocused?: () => void;
 }
 
-const TRACK_FAILED = "Could not track this application. Please try again.";
-const MARK_FAILED = "Could not mark this job as applied. Please try again.";
-
 /**
  * "Did you apply?", shown after Apply opened the posting, instead of a
  * dialog. "Yes, I applied" records the job's application in Applications
@@ -108,6 +105,8 @@ export default function ApplyPanel({
   autoFocus = false,
   onAutoFocused,
 }: ApplyPanelProps) {
+  const t = useTranslations("jobsForYou");
+  const text = useJobsText();
   const { job } = item;
   const titleId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -138,9 +137,9 @@ export default function ApplyPanel({
   const cvId = trackedOn ?? cvChoice ?? getPreferredCvId(cvs, item);
   /** A CV as the panel names it: by its name, "no CV" for "", "another CV" for one not listed. */
   const cvName = (id: string) => {
-    if (!id) return "no CV";
+    if (!id) return t("applyPanel.noCv");
     const cv = cvList.find((listed) => listed.id === id);
-    return cv ? getCvLabel(cv) : "another CV";
+    return cv ? getCvLabel(cv, t("cvOptions.untitledCv")) : t("applyPanel.anotherCv");
   };
 
   // Apply opened the panel: focus moves in, so Tab goes through its controls.
@@ -196,7 +195,7 @@ export default function ApplyPanel({
           } catch {
             // It stays as the server has it; the job is still marked applied below.
             showSnackbar(
-              `Tracked with ${cvName(recordedCv)}; could not switch it to ${cvName(cvId)}. Change it in Applications.`,
+              t("applyPanel.switchFailed", { current: cvName(recordedCv), wanted: cvName(cvId) }),
               "warning"
             );
           }
@@ -220,7 +219,7 @@ export default function ApplyPanel({
       // The recorded application marked the job applied on the server: the feeds and its details
       // catch up (once marking succeeds, the caller writes the answer into them).
       if (step === "mark") revalidateJobMarks(mutate, [item.postingId]);
-      const message = getJobsErrorMessage(err, step === "track" ? TRACK_FAILED : MARK_FAILED);
+      const message = getJobsErrorMessage(err, step === "track" ? t("applyPanel.trackFailed") : t("applyPanel.markFailed"), text);
       setError(message);
       onError?.(message);
     } finally {
@@ -242,7 +241,7 @@ export default function ApplyPanel({
       role="group"
       // The title goes with the question; the confirmation keeps the panel's name.
       aria-labelledby={applied ? undefined : titleId}
-      aria-label={applied ? "Did you apply?" : undefined}
+      aria-label={applied ? t("applyPanel.title") : undefined}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
       sx={[
@@ -263,24 +262,24 @@ export default function ApplyPanel({
           <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>
             <Box sx={{ flexGrow: 1, minWidth: 0 }}>
               <Typography id={titleId} variant="subtitle1" component="p" sx={{ fontWeight: 600, lineHeight: 1.4 }}>
-                Did you apply?
+                {t("applyPanel.title")}
               </Typography>
               <Typography variant="body2" noWrap title={job.title} sx={{ color: "text.secondary" }}>
                 {job.title}
               </Typography>
             </Box>
-            <IconButton size="small" aria-label="Close" onClick={onClose} disabled={submitting} sx={{ mt: -0.5, mr: -0.75 }}>
+            <IconButton size="small" aria-label={t("applyPanel.close")} onClick={onClose} disabled={submitting} sx={{ mt: -0.5, mr: -0.75 }}>
               <CloseIcon fontSize="small" />
             </IconButton>
           </Box>
 
           {isLoading ? (
             <Typography variant="caption" component="p" sx={{ color: "text.secondary" }}>
-              Loading your CVs...
+              {t("applyPanel.loadingCvs")}
             </Typography>
           ) : cvsError ? (
             <Typography variant="caption" component="p" sx={{ color: "text.secondary" }}>
-              Could not load your CVs. You can still mark the job as applied.
+              {t("applyPanel.cvsFailed")}
             </Typography>
           ) : hasNoCvs ? (
             <Link
@@ -290,14 +289,14 @@ export default function ApplyPanel({
               onClick={() => router.push(newCvPath(item.postingId))}
               sx={{ alignSelf: "flex-start" }}
             >
-              Tailor a CV for this job
+              {t("applyPanel.tailorCv")}
             </Link>
           ) : (
             <TextField
               select
               size="small"
               fullWidth
-              label="Sent with"
+              label={t("applyPanel.sentWith")}
               value={cvId}
               onChange={(event) => setCvChoice(event.target.value)}
               disabled={busy || tracked}
@@ -306,10 +305,10 @@ export default function ApplyPanel({
                 select: { displayEmpty: true, MenuProps: JOBS_SELECT_MENU_PROPS },
               }}
             >
-              <MenuItem value="">No CV</MenuItem>
+              <MenuItem value="">{t("applyPanel.noCvOption")}</MenuItem>
               {cvList.map((cv) => (
                 <MenuItem key={cv.id} value={cv.id}>
-                  {getCvLabel(cv)}
+                  {getCvLabel(cv, t("cvOptions.untitledCv"))}
                 </MenuItem>
               ))}
             </TextField>
@@ -322,7 +321,7 @@ export default function ApplyPanel({
           )}
           {tracked && (
             <Typography variant="caption" component="p" sx={{ color: "text.secondary" }}>
-              The application is tracked in Applications. Retry to mark this job as applied.
+              {t("applyPanel.tracked")}
             </Typography>
           )}
 
@@ -334,10 +333,10 @@ export default function ApplyPanel({
               disabled={busy || isLoading}
               startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined}
             >
-              Yes, I applied
+              {t("applyPanel.confirm")}
             </Button>
             <Button size="small" onClick={onClose} disabled={submitting}>
-              Not yet
+              {t("applyPanel.notYet")}
             </Button>
           </Box>
         </Box>
@@ -349,7 +348,7 @@ export default function ApplyPanel({
           <>
             <CheckCircleOutlineIcon color="success" aria-hidden />
             <Typography variant="subtitle1" component="span" sx={{ fontWeight: 600 }}>
-              {MARKED_APPLIED_MESSAGE}
+              {t("applyPanel.markedApplied")}
             </Typography>
           </>
         )}

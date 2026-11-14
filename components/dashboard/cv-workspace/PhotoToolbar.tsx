@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -56,6 +57,7 @@ export default function PhotoToolbar({
   offscreen = false,
   focusRequest = 0,
 }: PhotoToolbarProps) {
+  const t = useTranslations("cv.photoToolbar");
   const rootRef = useRef<HTMLDivElement>(null);
   // Read once the pill is open; Remove stays out until it is known.
   const { data: cvPhoto } = useSWR(cvPhotoKey(cvId), () => getCvPhoto(cvId));
@@ -112,7 +114,7 @@ export default function PhotoToolbar({
 
   const { input, open } = usePhotoPicker((file) => {
     // A file picked in a dialog that was open when the export started.
-    if (!usePhotoStore.getState().photoExporting) void finish("Uploading photo...", () => onUpload(file));
+    if (!usePhotoStore.getState().photoExporting) void finish(t("uploading"), () => onUpload(file));
   });
 
   // Escape and a click outside close it; neither does while the photo is on its way.
@@ -139,7 +141,8 @@ export default function PhotoToolbar({
     <Box
       ref={rootRef}
       role="toolbar"
-      aria-label="Photo"
+      data-toolbar="photo"
+      aria-label={t("ariaLabel")}
       aria-busy={working !== null}
       sx={(theme) => ({
         ...pillSx(theme, top, left - overflow),
@@ -152,7 +155,7 @@ export default function PhotoToolbar({
       {confirming ? (
         <Box role="group" aria-labelledby={questionId} sx={{ display: "flex", alignItems: "center", gap: 0.25 }}>
           <Box component="span" id={questionId} sx={pillQuestionSx}>
-            Remove this photo from this CV?
+            {t("question")}
           </Box>
           <Button
             size="small"
@@ -160,10 +163,10 @@ export default function PhotoToolbar({
             color="inherit"
             onMouseDown={keepFocus}
             disabled={exporting}
-            onClick={() => void finish("Removing photo...", onRemove)}
+            onClick={() => void finish(t("removing"), onRemove)}
             sx={pillDangerButtonSx}
           >
-            Remove
+            {t("remove")}
           </Button>
           <Button
             ref={entryRef}
@@ -174,7 +177,7 @@ export default function PhotoToolbar({
             onClick={() => ask(false)}
             sx={pillButtonSx}
           >
-            Keep
+            {t("keep")}
           </Button>
         </Box>
       ) : (
@@ -190,7 +193,7 @@ export default function PhotoToolbar({
             onClick={open}
             sx={disabledSx}
           >
-            {hasPhoto ? "Replace photo" : "Add photo"}
+            {hasPhoto ? t("replace") : t("add")}
           </Button>
           {hasPhoto && (
             <Button
@@ -203,7 +206,7 @@ export default function PhotoToolbar({
               onClick={onAdjust}
               sx={disabledSx}
             >
-              Adjust
+              {t("adjust")}
             </Button>
           )}
           {canRemove && (
@@ -218,7 +221,7 @@ export default function PhotoToolbar({
               onClick={() => ask(true)}
               sx={disabledSx}
             >
-              Remove
+              {t("remove")}
             </Button>
           )}
         </>

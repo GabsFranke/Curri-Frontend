@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, unstable_rethrow } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import ScheduleIcon from "@mui/icons-material/Schedule";
 import type { JobListing } from "@/types/jobs.types";
 import EmptyState from "@/components/ui/EmptyState";
@@ -29,6 +30,8 @@ function toMetaDescription(text: string): string {
 }
 
 export async function generateMetadata({ params }: JobDetailPageProps): Promise<Metadata> {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "jobs" });
   const ref = await readJobRef(params);
   let job: JobListing | null;
   try {
@@ -38,18 +41,18 @@ export async function generateMetadata({ params }: JobDetailPageProps): Promise<
     // the message or its error page; the title stays generic, never indexed.
     // A rejected metadata would render no title and no robots tag at all.
     unstable_rethrow(error);
-    return { title: "Job details", robots: { index: false, follow: false } };
+    return { title: t("detail.metaTitleFallback"), robots: { index: false, follow: false } };
   }
   if (!job) {
     // The response is a 200 soft 404 (the page renders inside
     // app/jobs/loading.tsx's Suspense boundary, after the shell is sent).
     // Keep the not-found page out of the index.
-    return { title: "Job not found", robots: { index: false, follow: false } };
+    return { title: t("detail.metaTitleNotFound"), robots: { index: false, follow: false } };
   }
-  const title = job.company ? `${job.title} at ${job.company}` : job.title;
+  const title = job.company ? t("detail.metaTitle", { title: job.title, company: job.company }) : job.title;
   return {
     title,
-    description: toMetaDescription(job.description) || `${title}. Apply on the employer's site.`,
+    description: toMetaDescription(job.description) || t("detail.metaDescriptionFallback", { title }),
     // One URL for the job in every locale.
     alternates: defaultLocaleAlternates(getPublicJobPath(ref)),
     // Indexed (the root's robots) when the source allows it, the description
@@ -73,13 +76,14 @@ export default async function JobDetailPage({ params }: JobDetailPageProps) {
     job = await fetchPublicJob(ref.source, ref.jobId);
   } catch (error) {
     if (!(error instanceof PublicJobsRequestError && error.status === 429)) throw error;
+    const t = await getTranslations({ locale, namespace: "jobs" });
     return (
       <PublicContainer sx={{ pt: 8, pb: 12, [NARROW]: { pt: 5, pb: 8 } }}>
         <EmptyState
           icon={<ScheduleIcon />}
-          title="Too many requests right now"
-          description="Please try again in a minute."
-          action={{ label: "Back to jobs", href: localePath(locale, "/jobs") }}
+          title={t("detail.tooManyTitle")}
+          description={t("detail.tooManyDescription")}
+          action={{ label: t("detail.backToJobs"), href: localePath(locale, "/jobs") }}
         />
       </PublicContainer>
     );

@@ -1,3 +1,5 @@
+import { createTranslator } from "next-intl";
+import en from "@/messages/en";
 import { renderHook } from "@testing-library/react";
 import { buildTurns, planSteps, type Turn } from "@/components/dashboard/chat/components/turn/turnModel";
 import { workedText } from "@/components/dashboard/chat/components/turn/WorkLine";
@@ -223,7 +225,7 @@ describe("sample run", () => {
   it("names the posting's keywords and the session in words", () => {
     expect(sampleKeywords(person)).toEqual(["CCRN", "CVICU", "Charge nurse", "IABP", "Impella", "precept", "ACLS"]);
     expect(plainText("Active {ccrn:CCRN} certification")).toBe("Active CCRN certification");
-    const summary = sampleSummary(person, "Rotation");
+    const summary = sampleSummary(person, "Rotation", createTranslator({ locale: "en", messages: en, namespace: "marketing" }));
     expect(summary).toContain(person.name);
     expect(summary).toContain("Rotation template");
     expect(summary).toContain("Estimated cost: $0.50 with Claude Sonnet.");

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { localizedUrl } from "@/lib/i18n/seo";
 import Box from "@mui/material/Box";
@@ -14,15 +14,16 @@ import {
   NARROW,
   PublicSection,
   SectionHead,
-  PRICE_LINE,
+  priceLine,
   startFreeHref,
-  START_FREE_LABEL,
+  startFreeLabel,
   focusRing,
 } from "@/components/public";
 import { BreadcrumbStructuredData } from "@/components/common/BreadcrumbStructuredData";
-import { featurePages } from "@/app/[locale]/features/featureContent";
+import { featurePageLinks } from "@/app/[locale]/features/featureContent";
 import { FaqSection, OtherFeaturesSection, RelatedReadingSection } from "./sections";
-import type { FeatureContent, FeatureDetails, FeatureExample, RelatedPost } from "./types";
+import type { FeatureContent, FeatureDetails, FeatureExample, FeaturePageLink, RelatedPost } from "./types";
+import type { PagesTranslator } from "@/app/[locale]/features/featureContent";
 
 export interface FeaturePageProps {
   content: FeatureContent;
@@ -169,21 +170,22 @@ function ExampleVisual({ example }: { example: FeatureExample }) {
 }
 
 /** Home, then Features (for a page under /features), then the page: the breadcrumb of a feature page for search engines. */
-function breadcrumbItems(content: FeatureContent, locale: string) {
+function breadcrumbItems(content: FeatureContent, links: FeaturePageLink[], t: PagesTranslator, locale: string) {
   const { path } = content.seo;
-  const name = featurePages.find((page) => page.href === path)?.title ?? content.seo.title;
+  const name = links.find((page) => page.href === path)?.title ?? content.seo.title;
   return [
-    { name: "Home", url: localizedUrl(locale, "/") },
-    ...(path.startsWith("/features/") ? [{ name: "Features", url: localizedUrl(locale, "/features") }] : []),
+    { name: t("features.ui.home"), url: localizedUrl(locale, "/") },
+    ...(path.startsWith("/features/") ? [{ name: t("features.ui.features"), url: localizedUrl(locale, "/features") }] : []),
     { name, url: localizedUrl(locale, path) },
   ];
 }
 
 /** The longer read: each section's h3 and paragraphs in one left-aligned column of readable line length. */
 function DetailsSection({ details, alt }: { details: FeatureDetails; alt: boolean }) {
+  const t = useTranslations("pages");
   return (
     <PublicSection labelledBy={ids.details} alt={alt}>
-      <SectionHead eyebrow="In detail" title={details.title} titleId={ids.details} />
+      <SectionHead eyebrow={t("features.ui.inDetail")} title={details.title} titleId={ids.details} />
       <Box sx={{ display: "flex", flexDirection: "column", gap: 5, maxWidth: "72ch" }}>
         {details.sections.map((section) => (
           <Box key={section.title} sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
@@ -210,6 +212,11 @@ function DetailsSection({ details, alt }: { details: FeatureDetails; alt: boolea
  */
 export default function FeaturePage({ content, visual, relatedPosts, afterHero }: FeaturePageProps) {
   const locale = useLocale();
+  const t = useTranslations("pages");
+  const tCommon = useTranslations("common");
+  const startFree = startFreeLabel(tCommon, locale);
+  const price = priceLine(tCommon, locale);
+  const links = featurePageLinks(t);
   // Bands after the hero alternate grounds, whichever optional ones are shown.
   let band = 0;
   const nextAlt = () => band++ % 2 === 0;
@@ -235,7 +242,7 @@ export default function FeaturePage({ content, visual, relatedPosts, afterHero }
             <Lede>{content.lede}</Lede>
             <Box sx={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", alignItems: "center" }}>
               <Button variant="contained" size="large" href={startFreeHref(locale)} sx={{ height: 48, px: 2.5 }}>
-                {START_FREE_LABEL}
+                {startFree}
               </Button>
               <Box
                 component={Link}
@@ -267,7 +274,7 @@ export default function FeaturePage({ content, visual, relatedPosts, afterHero }
               sx={[{
                 color: "text.secondary"
               }, (theme) => ({ fontFamily: theme.tokens.font.mono, fontWeight: 400, lineHeight: 1.5 })]}>
-              {PRICE_LINE}
+              {price}
             </Typography>
           </Box>
           {/* Every hero visual (a step widget or the templates visual) in the same frame: at least 300px, the large shadow. */}
@@ -278,7 +285,7 @@ export default function FeaturePage({ content, visual, relatedPosts, afterHero }
       {afterHero}
 
       <PublicSection labelledBy={ids.steps} alt={nextAlt()}>
-        <SectionHead eyebrow="How it works" title={content.stepsTitle} titleId={ids.steps} />
+        <SectionHead eyebrow={t("features.ui.howItWorks")} title={content.stepsTitle} titleId={ids.steps} />
         <Box
           component="ol"
           sx={{
@@ -302,7 +309,7 @@ export default function FeaturePage({ content, visual, relatedPosts, afterHero }
                 component="span"
                 sx={(theme) => ({ fontFamily: theme.tokens.font.mono, fontWeight: 500, lineHeight: 1, color: "primary.text" })}
               >
-                Step {index + 1}
+                {t("features.ui.step", { number: index + 1 })}
               </Typography>
               <Typography variant="h6" component="h3">
                 {step.title}
@@ -332,18 +339,18 @@ export default function FeaturePage({ content, visual, relatedPosts, afterHero }
       <FaqSection title={content.faqTitle} faqs={content.faqs} alt={nextAlt()} />
 
       <OtherFeaturesSection
-        pages={featurePages.filter((page) => page.href !== content.seo.path)}
+        pages={links.filter((page) => page.href !== content.seo.path)}
         alt={nextAlt()}
       />
 
       <CtaBand
         title={content.ctaTitle}
         titleId={ids.cta}
-        buttonLabel={START_FREE_LABEL}
-        micro={PRICE_LINE}
+        buttonLabel={startFree}
+        micro={price}
       />
 
-      <BreadcrumbStructuredData items={breadcrumbItems(content, locale)} />
+      <BreadcrumbStructuredData items={breadcrumbItems(content, links, t, locale)} />
     </>
   );
 }

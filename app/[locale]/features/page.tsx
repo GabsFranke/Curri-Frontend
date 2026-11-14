@@ -1,3 +1,4 @@
+import { getLocale, getTranslations } from "next-intl/server";
 import { FeatureStructuredData } from "@/components/common/FeatureStructuredData";
 import { FaqSection, RelatedReadingSection } from "@/components/features/sections";
 import { pickThree } from "@/components/features/pickThree";
@@ -8,14 +9,14 @@ import JobsVisual from "@/components/features/tour/JobsVisual";
 import TailoringVisual from "@/components/features/tour/TailoringVisual";
 import { RealTemplatesVisual, TemplatesVisual } from "@/components/features/visuals";
 import ImportWidget from "@/components/landing/widgets/ImportWidget";
-import { CtaBand, PRICE_LINE, START_FREE_LABEL } from "@/components/public";
+import { CtaBand, priceLine, startFreeLabel } from "@/components/public";
 import { fetchBoardStats, fetchNewestBoardJobs } from "@/lib/jobs/publicJobsServer";
 import { fetchAllPublicTemplates } from "@/lib/templates/publicTemplatesServer";
-import { tourContent } from "./featureContent";
+import { buildFeatureContent } from "./featureContent";
 import { featureMetadata } from "./featureMetadata";
 import { loadRelatedPosts } from "./loadRelatedPosts";
 
-export const generateMetadata = featureMetadata(tourContent);
+export const generateMetadata = featureMetadata("tourContent");
 
 /** The related posts, the templates, the newest jobs and the board's size are kept by the Next server as long as their answers. */
 export const revalidate = 300;
@@ -27,6 +28,9 @@ export const revalidate = 300;
  * failure leaves its part out or draws the sample and never breaks the page.
  */
 export default async function FeaturesPage() {
+  const locale = await getLocale();
+  const { tourContent } = buildFeatureContent(await getTranslations("pages"), locale);
+  const tCommon = await getTranslations("common");
   const [relatedPosts, templates, jobs, stats] = await Promise.all([
     loadRelatedPosts(tourContent.blogKeywords),
     fetchAllPublicTemplates(),
@@ -65,8 +69,8 @@ export default async function FeaturesPage() {
       <CtaBand
         title={tourContent.ctaTitle}
         titleId="feature-cta-title"
-        buttonLabel={START_FREE_LABEL}
-        micro={PRICE_LINE}
+        buttonLabel={startFreeLabel(tCommon, locale)}
+        micro={priceLine(tCommon, locale)}
       />
     </>
   );

@@ -5,6 +5,7 @@ import Box from "@mui/material/Box";
 import TextField from "@mui/material/TextField";
 import { keyframes } from "@mui/material/styles";
 import Page from "./Page";
+import { useTranslations } from "next-intl";
 
 export interface DocumentOutlineItem {
   /** The id of the section the link scrolls to. */
@@ -49,8 +50,6 @@ const flash = keyframes`
     box-shadow: ${FLASH_SHADOW};
   }
 `;
-
-const suggestions = (pending: number) => `${pending} ${pending === 1 ? "suggestion" : "suggestions"}`;
 
 const prefersReducedMotion = () =>
   typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -145,6 +144,8 @@ function useCurrentSection(ids: string[]) {
  * (as the document alone below 1000px), so its right edge is the document's.
  */
 export default function DocumentLayout({ header, outline, children }: DocumentLayoutProps) {
+  const t = useTranslations("common");
+  const suggestions = (pending: number) => t("ui.document.suggestions", { count: pending });
   const [current, hold] = useCurrentSection(outline.map((item) => item.id));
   const flashRef = useRef<{ section: HTMLElement; timer: number } | null>(null);
   // Cancels the wait for the scroll's end that starts the light.
@@ -225,7 +226,7 @@ export default function DocumentLayout({ header, outline, children }: DocumentLa
           >
             <Box
               component="nav"
-              aria-label="Outline"
+              aria-label={t("ui.document.outline")}
               sx={(theme) => ({
                 position: "sticky",
                 top: 0,
@@ -300,7 +301,7 @@ export default function DocumentLayout({ header, outline, children }: DocumentLa
                 size="small"
                 value={current ?? ""}
                 onChange={(event) => go(event.target.value)}
-                slotProps={{ select: { native: true }, htmlInput: { "aria-label": "Outline" } }}
+                slotProps={{ select: { native: true }, htmlInput: { "aria-label": t("ui.document.outline") } }}
                 sx={{ "& .MuiNativeSelect-select": { typography: "body2" } }}
               >
                 {outline.map((item) => (

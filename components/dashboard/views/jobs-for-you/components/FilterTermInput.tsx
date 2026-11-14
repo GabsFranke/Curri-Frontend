@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { useFormatter, useTranslations } from "next-intl";
 import { Autocomplete, Box, Chip, TextField, createFilterOptions } from "@mui/material";
 import CancelIcon from "@mui/icons-material/Cancel";
 import { jobsPaperSx } from "@/components/jobs/JobsDialog";
@@ -46,6 +47,8 @@ export default function FilterTermInput({
   placeholder,
   helperText,
 }: FilterTermInputProps) {
+  const t = useTranslations("jobsForYou");
+  const format = useFormatter();
   const [inputValue, setInputValue] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -64,10 +67,10 @@ export default function FilterTermInput({
       const term = normalizeTerm(item);
       if (!term || next.some((value) => value.toLowerCase() === term.toLowerCase())) continue;
       if (term.length > MAX_FILTER_TERM_LENGTH) {
-        problem = `Use at most ${MAX_FILTER_TERM_LENGTH} characters per term.`;
+        problem = t("filterTermInput.tooLong", { max: MAX_FILTER_TERM_LENGTH });
         leftover.push(term);
       } else if (next.length >= MAX_FILTER_TERMS) {
-        problem = `You can add up to ${MAX_FILTER_TERMS} terms here.`;
+        problem = t("filterTermInput.tooMany", { max: MAX_FILTER_TERMS });
         leftover.push(term);
       } else {
         next = [...next, term];
@@ -132,7 +135,7 @@ export default function FilterTermInput({
               size="small"
               label={value}
               {...itemProps}
-              deleteIcon={<CancelIcon titleAccess={`Remove ${value}`} />}
+              deleteIcon={<CancelIcon titleAccess={t("filterTermInput.remove", { value })} />}
               sx={{ maxWidth: "100%" }}
             />
           );
@@ -149,7 +152,7 @@ export default function FilterTermInput({
               </Box>
               {count !== undefined && (
                 <Box component="span" sx={{ color: "text.secondary", flexShrink: 0 }}>
-                  {count.toLocaleString("en-US")}
+                  {format.number(count)}
                 </Box>
               )}
             </Box>

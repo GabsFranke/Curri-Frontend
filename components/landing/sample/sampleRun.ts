@@ -2,8 +2,9 @@ import type { ChatMessage } from "@/components/dashboard/chat/types/chat.types";
 import type { TodoItem } from "@/hooks/useTodoState";
 import { tailorCvMessage } from "@/lib/chat/cvAgentMessages";
 import { EMPTY_TURN_STREAM, applyTurnEvents, type TurnEventInput, type TurnStream } from "@/lib/chat/turnStream";
-import { MODEL_PRICES, formatMoney } from "@/lib/pricing";
+import { MODEL_PRICES } from "@/lib/pricing";
 import { toSegments } from "../heroData";
+import type { MarketingT } from "../marketingT";
 import type { SamplePerson } from "../samplePersonas";
 import type { PersonaFile } from "./sampleFiles";
 
@@ -307,16 +308,23 @@ function stamp(drafts: StepDraft[]): RunStep[] {
 // ---------------------------------------------------------------- for screen readers
 
 /** The session in words, for screen readers (the chat is hidden from them). */
-export function sampleSummary(person: SamplePerson, templateName?: string): string {
+export function sampleSummary(person: SamplePerson, templateName: string | undefined, t: MarketingT): string {
   const { posting } = person;
   const met = posting.requirements.filter((requirement) => requirement.status === "met").length;
   const partial = posting.requirements.filter((requirement) => requirement.status === "partial").length;
-  const matches = partial > 0 ? `${met} met and ${partial} partly met` : `${met} met`;
-  return (
-    `A recorded session with sample data. ${person.name}, ${person.role.toLowerCase()}, asks Curri to tailor their CV for the ${posting.title} role at ${posting.company}. ` +
-    `Curri reads the job and the profile and scores the match at ${posting.match}%, with ${matches} of ${posting.requirements.length} requirements. ` +
-    `Its plan: ${person.plan.join("; ")}. Then it writes the CV${templateName ? ` in the ${templateName} template` : ""} one part at a time, marking the posting's keywords. ` +
-    `Estimated cost: ${formatMoney(MODEL_PRICES.claude.cv)} with ${MODEL_PRICES.claude.label}. ` +
-    "Once it finishes, every line of the CV can be edited, and Design shows other templates."
-  );
+  return t("landing.sample.summary", {
+    name: person.name,
+    role: person.role.toLowerCase(),
+    title: posting.title,
+    company: posting.company,
+    match: posting.match,
+    met,
+    partial,
+    total: posting.requirements.length,
+    plan: person.plan.join("; "),
+    hasTemplate: templateName ? "yes" : "no",
+    template: templateName ?? "",
+    price: MODEL_PRICES.claude.cv,
+    model: MODEL_PRICES.claude.label,
+  });
 }

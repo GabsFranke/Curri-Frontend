@@ -1,5 +1,6 @@
 import { ApplicationStatuses } from "../cv-management/types";
 import type { ApplicationStatus } from "../cv-management/types";
+import type { ApplicationsT } from "./applicationsT";
 
 /**
  * How an application's status looks everywhere: its label and its palette
@@ -22,6 +23,10 @@ export const isOpenStatus = (status: ApplicationStatus): boolean =>
   status === ApplicationStatuses.INTERVIEWING ||
   status === ApplicationStatuses.OFFER;
 
+/**
+ * The statuses in English. The page's own text comes from `app.applications.status` (see `statusLabel`);
+ * this stays for the components outside the Applications page that still name a status from here.
+ */
 export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
   [ApplicationStatuses.APPLIED]: "Applied",
   [ApplicationStatuses.INTERVIEWING]: "Interviewing",
@@ -30,6 +35,9 @@ export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
   [ApplicationStatuses.WITHDRAWN]: "Withdrawn",
   [ApplicationStatuses.ACCEPTED]: "Accepted",
 };
+
+/** A status's name in the site language. */
+export const statusLabel = (status: ApplicationStatus, t: ApplicationsT): string => t(`status.${status}`);
 
 /** A theme palette colour, or "default": the neutral grey. */
 export type ApplicationStatusColor =

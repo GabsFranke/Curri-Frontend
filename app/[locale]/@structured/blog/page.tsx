@@ -1,4 +1,4 @@
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { blogBreadcrumb } from "@/app/[locale]/blog/blogSeo";
 import { serializeJsonLd } from "@/lib/jobs/jobUtils";
 import JsonLdScript from "../JsonLdScript";
@@ -10,5 +10,6 @@ import JsonLdScript from "../JsonLdScript";
  */
 export default function BlogStructuredData() {
   const locale = useLocale();
-  return <JsonLdScript json={serializeJsonLd(blogBreadcrumb(locale))} />;
+  const t = useTranslations("pages");
+  return <JsonLdScript json={serializeJsonLd(blogBreadcrumb(locale, t))} />;
 }

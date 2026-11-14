@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useId, useState } from "react";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Collapse from "@mui/material/Collapse";
 import IconButton from "@mui/material/IconButton";
@@ -8,7 +9,7 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import CloseIcon from "@mui/icons-material/Close";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import { CONTEXT_TYPE_LABELS, useChatContextStore } from "@/store/chatContextStore";
+import { useChatContextStore } from "@/store/chatContextStore";
 import ChatContextDetails from "./ChatContextDetails";
 
 const DESCRIPTION_TRUNCATION_LENGTH = 100;
@@ -19,6 +20,7 @@ const DESCRIPTION_TRUNCATION_LENGTH = 100;
  * fields (its job, description and posting).
  */
 const ChatContextChips: React.FC = () => {
+  const t = useTranslations("chat");
   const [expanded, setExpanded] = useState(false);
   const detailsId = useId();
   const items = useChatContextStore((state) => state.items);
@@ -27,7 +29,7 @@ const ChatContextChips: React.FC = () => {
   if (items.length === 0) return null;
 
   return (
-    <Box aria-label="Chat context" role="group" sx={{ display: "flex", flexDirection: "column", gap: 0.75 }}>
+    <Box aria-label={t("chips.label")} role="group" sx={{ display: "flex", flexDirection: "column", gap: 0.75 }}>
       <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.75, minWidth: 0 }}>
         {items.map((item) => (
           <Box
@@ -50,14 +52,14 @@ const ChatContextChips: React.FC = () => {
             })}
           >
             <Typography variant="caption" component="em" sx={{ fontStyle: "normal", fontWeight: 400, color: "primary.text", flexShrink: 0 }}>
-              {CONTEXT_TYPE_LABELS[item.type]}
+              {t(`context.type.${item.type}`)}
             </Typography>
             <Typography variant="caption" component="b" noWrap sx={{ fontWeight: 500, minWidth: 0, maxWidth: 180 }}>
               {item.label}
             </Typography>
             <IconButton
               size="small"
-              aria-label={`Remove ${item.label} from chat context`}
+              aria-label={t("chips.remove", { label: item.label })}
               onClick={() => removeFromContext(item.id)}
               sx={{ width: 20, height: 20, color: "text.secondary", "&:hover": { color: "text.primary" } }}
             >
@@ -65,10 +67,10 @@ const ChatContextChips: React.FC = () => {
             </IconButton>
           </Box>
         ))}
-        <Tooltip title={expanded ? "Hide details" : "Show details"}>
+        <Tooltip title={expanded ? t("chips.hideDetails") : t("chips.showDetails")}>
           <IconButton
             size="small"
-            aria-label={expanded ? "Hide context details" : "Show context details"}
+            aria-label={expanded ? t("chips.hideContextDetails") : t("chips.showContextDetails")}
             aria-expanded={expanded}
             aria-controls={expanded ? detailsId : undefined}
             onClick={() => setExpanded(!expanded)}
@@ -99,7 +101,7 @@ const ChatContextChips: React.FC = () => {
           {items.map((item) => (
             <Box key={item.id}>
               <Typography variant="caption" component="div" sx={{ color: "primary.text", mb: 0.25 }}>
-                {CONTEXT_TYPE_LABELS[item.type]}: {item.label}
+                {t(`context.type.${item.type}`)}: {item.label}
               </Typography>
               <ChatContextDetails item={item} truncationLength={DESCRIPTION_TRUNCATION_LENGTH} />
             </Box>

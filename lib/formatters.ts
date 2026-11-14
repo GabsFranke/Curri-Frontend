@@ -83,14 +83,16 @@ export const formatShortDate = (dateString: string, locale = "en"): string => {
 /**
  * Formats elapsed time in seconds to a human-readable format
  * @param seconds - Time in seconds
- * @returns Formatted time string (e.g., "1m 23s", "45s", "2m 0s")
+ * @returns Formatted time string (e.g., "1m 23s", "45s", "2m 0s" in English)
  */
-export const formatElapsedTime = (seconds: number): string => {
+export const formatElapsedTime = (seconds: number, locale = "en"): string => {
+  const unit = (value: number, name: "minute" | "second") =>
+    new Intl.NumberFormat(intlLocale(locale), { style: "unit", unit: name, unitDisplay: "narrow" }).format(value);
   // Round once, then split: rounding the parts apart printed "1m 60s".
   const total = Math.round(seconds);
   if (total < 60) {
-    return `${total}s`;
+    return unit(total, "second");
   }
 
-  return `${Math.floor(total / 60)}m ${total % 60}s`;
+  return `${unit(Math.floor(total / 60), "minute")} ${unit(total % 60, "second")}`;
 };

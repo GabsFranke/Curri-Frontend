@@ -1,4 +1,6 @@
-import { differenceInCalendarDays, format, isSameYear } from "date-fns";
+import { differenceInCalendarDays, isSameYear } from "date-fns";
+import { intlLocale } from "@/lib/i18n/format";
+import type { ApplicationsT } from "./applicationsT";
 
 /**
  * An application's dates (`application_date`, `follow_up_date`) are days on
@@ -21,9 +23,13 @@ export function calendarDay(value: string): Date {
 }
 
 /** "Oct 15", with the year when it is not this year ("Oct 15, 2025"). */
-export function formatDay(value: string, today: Date = new Date()): string {
+export function formatDay(value: string, today: Date = new Date(), locale = "en"): string {
   const day = calendarDay(value);
-  return format(day, isSameYear(day, today) ? "MMM d" : "MMM d, yyyy");
+  return new Intl.DateTimeFormat(intlLocale(locale), {
+    month: "short",
+    day: "numeric",
+    ...(isSameYear(day, today) ? {} : { year: "numeric" }),
+  }).format(day);
 }
 
 export interface FollowUp {
@@ -32,13 +38,11 @@ export interface FollowUp {
   overdue: boolean;
 }
 
-const days = (count: number) => `${count} ${count === 1 ? "day" : "days"}`;
-
 /** How a follow-up date stands today. */
-export function followUpOf(value: string, today: Date = new Date()): FollowUp {
+export function followUpOf(value: string, t: ApplicationsT, today: Date = new Date()): FollowUp {
   const inDays = differenceInCalendarDays(calendarDay(value), today);
-  if (inDays < 0) return { text: `Follow-up ${days(-inDays)} late`, overdue: true };
-  if (inDays === 0) return { text: "Follow up today", overdue: false };
-  if (inDays === 1) return { text: "Follow up tomorrow", overdue: false };
-  return { text: `Follow up in ${days(inDays)}`, overdue: false };
+  if (inDays < 0) return { text: t("followUp.late", { days: -inDays }), overdue: true };
+  if (inDays === 0) return { text: t("followUp.today"), overdue: false };
+  if (inDays === 1) return { text: t("followUp.tomorrow"), overdue: false };
+  return { text: t("followUp.inDays", { days: inDays }), overdue: false };
 }

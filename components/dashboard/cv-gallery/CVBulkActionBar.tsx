@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import React, { useCallback, useId, useRef, useState } from "react";
 import {
   Box,
@@ -25,7 +26,7 @@ import {
 } from "@mui/icons-material";
 import { useBulkBarPresence } from "@/store/uiStore";
 import { CvMetadata, CvStatus } from "../cv-view/types/cv.types";
-import { applicationsStayNote } from "../cv-management/cvCardShared";
+import { deleteNote } from "../cv-management/cvCardShared";
 
 /**
  * Extra bottom padding while the selection bar floats over the page, so it
@@ -150,6 +151,7 @@ export interface BulkDeleteConfirmProps {
  * question, what it means, then Delete and Keep (focused). Escape keeps.
  */
 export function BulkDeleteConfirm({ question, note, onDelete, onKeep }: BulkDeleteConfirmProps) {
+  const t = useTranslations("cv.bulkBar");
   const questionId = useId();
   const noteId = useId();
   return (
@@ -173,10 +175,10 @@ export function BulkDeleteConfirm({ question, note, onDelete, onKeep }: BulkDele
       </Typography>
       <Box sx={{ display: "flex", gap: 0.5, ml: "auto" }}>
         <Button size="small" color="error" onClick={onDelete}>
-          Delete
+          {t("delete")}
         </Button>
         <Button size="small" color="inherit" autoFocus onClick={onKeep}>
-          Keep
+          {t("keep")}
         </Button>
       </Box>
     </Box>
@@ -206,6 +208,7 @@ export interface BulkActionBarProps {
  * Clear (the cross), the count, Select all when offered, then the actions.
  */
 export function BulkActionBar({ label, count, disabled, busy = false, onClear, onSelectAll, children }: BulkActionBarProps) {
+  const t = useTranslations("cv.bulkBar");
   useBulkBarPresence();
   return (
     <Box
@@ -245,19 +248,19 @@ export function BulkActionBar({ label, count, disabled, busy = false, onClear, o
           boxShadow: (theme) => theme.tokens.shadow.lg,
         }}
       >
-        <Tooltip title="Clear selection">
+        <Tooltip title={t("clearSelection")}>
           <span>
-            <IconButton aria-label="Clear selection" onClick={onClear} disabled={disabled}>
+            <IconButton aria-label={t("clearSelection")} onClick={onClear} disabled={disabled}>
               <CloseIcon fontSize="small" />
             </IconButton>
           </span>
         </Tooltip>
         <Typography variant="subtitle2" component="span" sx={{ fontWeight: 600, whiteSpace: "nowrap", mr: 0.5 }}>
-          {count} selected
+          {t("selected", { count })}
         </Typography>
         {onSelectAll && (
           <Button size="small" onClick={onSelectAll} disabled={disabled} sx={{ whiteSpace: "nowrap" }}>
-            Select all
+            {t("selectAll")}
           </Button>
         )}
         <Divider orientation="vertical" flexItem sx={{ my: 0.75, mx: 0.5 }} />
@@ -289,6 +292,9 @@ const CVBulkActionBar: React.FC<CVBulkActionBarProps> = ({
   onRestore,
   onDelete,
 }) => {
+  const t = useTranslations("cv.cvBulkBar");
+  const tCv = useTranslations("cv");
+  const locale = useLocale();
   const compact = useCompactBar();
   const confirm = useBulkDeleteConfirm();
   const count = selectedCvs.length;
@@ -299,7 +305,7 @@ const CVBulkActionBar: React.FC<CVBulkActionBarProps> = ({
 
   return (
     <BulkActionBar
-      label="Selected CVs"
+      label={t("label")}
       count={count}
       disabled={disabled}
       busy={disabled}
@@ -308,8 +314,8 @@ const CVBulkActionBar: React.FC<CVBulkActionBarProps> = ({
     >
       {confirm.confirming ? (
         <BulkDeleteConfirm
-          question={`Delete ${count} ${count === 1 ? "CV" : "CVs"}?`}
-          note={`${applicationsStayNote(applicationCount, count)} You can't undo this.`.trim()}
+          question={t("deleteQuestion", { count })}
+          note={deleteNote(applicationCount, count, { t: tCv, locale })}
           onDelete={() => {
             confirm.close();
             onDelete();
@@ -318,16 +324,16 @@ const CVBulkActionBar: React.FC<CVBulkActionBarProps> = ({
         />
       ) : (
         <>
-          <BarAction label="Favorite" icon={<FavoriteIcon fontSize="small" />} onClick={onFavorite} {...action} />
-          <BarAction label="Unfavorite" icon={<FavoriteBorderIcon fontSize="small" />} onClick={onUnfavorite} {...action} />
-          <BarAction label="Tags" icon={<TagIcon fontSize="small" />} onClick={(event) => onTags(event.currentTarget)} {...action} />
-          {anyActive && <BarAction label="Archive" icon={<ArchiveIcon fontSize="small" />} onClick={onArchive} {...action} />}
+          <BarAction label={t("favorite")} icon={<FavoriteIcon fontSize="small" />} onClick={onFavorite} {...action} />
+          <BarAction label={t("unfavorite")} icon={<FavoriteBorderIcon fontSize="small" />} onClick={onUnfavorite} {...action} />
+          <BarAction label={t("tags")} icon={<TagIcon fontSize="small" />} onClick={(event) => onTags(event.currentTarget)} {...action} />
+          {anyActive && <BarAction label={t("archive")} icon={<ArchiveIcon fontSize="small" />} onClick={onArchive} {...action} />}
           {anyArchived && (
-            <BarAction label="Restore" icon={<UnarchiveIcon fontSize="small" />} onClick={onRestore} {...action} />
+            <BarAction label={t("restore")} icon={<UnarchiveIcon fontSize="small" />} onClick={onRestore} {...action} />
           )}
           <Divider orientation="vertical" flexItem sx={{ my: 0.75, mx: 0.5 }} />
           <BarAction
-            label="Delete"
+            label={t("delete")}
             icon={<DeleteIcon fontSize="small" />}
             onClick={confirm.ask}
             color="error"

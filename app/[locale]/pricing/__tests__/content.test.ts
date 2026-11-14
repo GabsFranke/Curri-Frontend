@@ -1,5 +1,11 @@
+import { createTranslator } from "next-intl";
+import en from "@/messages/en";
 import { GLM_SAVING_PERCENT } from "@/lib/pricing";
-import { FAQS, INCLUDED } from "../content";
+import { included, pricingFaqs } from "../content";
+
+const t = createTranslator({ locale: "en", messages: en, namespace: "marketing" });
+const FAQS = pricingFaqs(t);
+const INCLUDED = included(t);
 
 const answer = (question: string) => FAQS.find((item) => item.question === question)?.answer ?? "";
 

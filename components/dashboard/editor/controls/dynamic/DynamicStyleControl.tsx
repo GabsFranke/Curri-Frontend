@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
@@ -9,7 +10,7 @@ import SelectRow from "@/components/ui/SelectRow";
 import SliderRow from "@/components/ui/SliderRow";
 import SwitchRow from "@/components/ui/SwitchRow";
 import {
-  FONT_WEIGHTS,
+  fontWeightOptions,
   formatMultiValue,
   getControlType,
   getMultiValueLabels,
@@ -127,10 +128,11 @@ function MultiValueRow({
   baseValue: string;
   onChange: (value: string) => void;
 }) {
+  const tCommon = useTranslations("common");
   const id = useId();
   const parts = parseMultiValue(value)!;
   const baseParts = parseMultiValue(baseValue);
-  const names = getMultiValueLabels(parts.length);
+  const names = getMultiValueLabels(parts.length, tCommon);
   return (
     <Box role="group" aria-labelledby={id} sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
       <Typography id={id} variant="body2" component="span">
@@ -139,7 +141,7 @@ function MultiValueRow({
       <Box sx={{ display: "flex", flexDirection: "column", gap: 1, pl: 1.25, borderLeft: 2, borderColor: "divider" }}>
         {parts.map((part, index) => {
           const base = baseParts?.length === parts.length ? baseParts[index] : part;
-          const config = getControlType(label, `${base.value}${base.unit}`);
+          const config = getControlType(label, `${base.value}${base.unit}`, undefined, tCommon);
           return (
             <LengthRow
               key={names[index] + index}
@@ -166,6 +168,7 @@ function MultiValueRow({
  * template had a length) gets the text field.
  */
 export function DynamicStyleControl({ label, value, config, onChange, baseValue, presets }: DynamicStyleControlProps) {
+  const tCommon = useTranslations("common");
   const text = String(value);
 
   switch (config.type) {
@@ -184,7 +187,7 @@ export function DynamicStyleControl({ label, value, config, onChange, baseValue,
         <SelectRow
           label={label}
           value={weightValue(value) ?? ""}
-          options={FONT_WEIGHTS.map((weight) => ({ ...weight, hint: weight.value, fontWeight: Number(weight.value) }))}
+          options={fontWeightOptions(tCommon).map((weight) => ({ ...weight, hint: weight.value, fontWeight: Number(weight.value) }))}
           onChange={(next) => onChange(typeof value === "number" ? Number(next) : next)}
         />
       );

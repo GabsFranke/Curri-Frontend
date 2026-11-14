@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import Box from "@mui/material/Box";
 import Checkbox from "@mui/material/Checkbox";
@@ -42,6 +43,7 @@ export default function SkillRow({
   proficiencyOptions,
   categoryOptions,
 }: SkillRowProps) {
+  const t = useTranslations("app.profile.skills");
   // The data just saved, shown until the section has it.
   const [saving, setSaving] = useState<SkillItem | null>(null);
   const data = saving ?? skill.data;
@@ -84,14 +86,14 @@ export default function SkillRow({
         checked={selected}
         disabled={pending}
         onChange={(event) => onSelectedChange(event.target.checked)}
-        slotProps={{ input: { "aria-label": `Select ${name}` } }}
+        slotProps={{ input: { "aria-label": t("select", { name }) } }}
         sx={{ p: 0.5 }}
       />
       <Box sx={{ flex: 1, minWidth: 0, overflowWrap: "break-word" }}>
         <InlineEditable
           value={name}
           onSave={(value) => void save({ skill_name: value.trim() })}
-          label="Skill name"
+          label={t("skillName")}
           variant="body2"
           disabled={pending}
         />
@@ -99,7 +101,7 @@ export default function SkillRow({
       <OptionMenu
         inline
         className={data.proficiency ? undefined : "skill-reveal"}
-        label={`Proficiency for ${name}: ${data.proficiency || "None"}`}
+        label={t("proficiencyFor", { name, value: data.proficiency || t("none") })}
         options={proficiencyOptions}
         value={data.proficiency ?? ""}
         onSelect={(proficiency) => void save({ proficiency: proficiency || undefined })}
@@ -107,22 +109,22 @@ export default function SkillRow({
       >
         {data.proficiency || (
           <Box component="span" sx={{ color: "text.disabled" }}>
-            Proficiency
+            {t("proficiency")}
           </Box>
         )}
       </OptionMenu>
       <Box className="skill-reveal" sx={{ display: "flex", flex: "none" }}>
         <EntityMenu
-          entityName="skill"
-          label={`More for ${name}`}
-          confirmQuestion={`Delete ${name}?`}
+          entityName={t("entityName")}
+          label={t("moreFor", { name })}
+          confirmQuestion={t("deleteQuestion", { name })}
           actions={[]}
           groups={
             pending
               ? undefined
               : [
                   {
-                    heading: "Move to",
+                    heading: t("moveTo"),
                     actions: categoryOptions
                       .filter((option) => option.value !== category)
                       .map((option) => ({ label: option.label, onClick: () => void save({ category: option.value || undefined }) })),

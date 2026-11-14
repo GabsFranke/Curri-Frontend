@@ -14,6 +14,7 @@ import {
   toEmploymentType,
 } from "@/lib/jobs/jobFilters";
 import { formatSalaryEstimate, formatSalaryRange, withRequiredExperience } from "@/lib/jobs/jobUtils";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import type { JobListing, JobRequirements } from "@/types/jobs.types";
 import AgeBadge from "./AgeBadge";
 import JobSkillChips, { type SkillMatch } from "./JobSkillChips";
@@ -85,11 +86,12 @@ export default function JobFactChips({
   showSkills = true,
   sx,
 }: JobFactChipsProps) {
+  const text = useJobsText();
   const experienceJob = withRequiredExperience(job, requirements);
-  const experience = formatExperienceChip(experienceJob);
-  const employmentType = formatEmploymentType(job.employmentType);
+  const experience = formatExperienceChip(experienceJob, text);
+  const employmentType = formatEmploymentType(job.employmentType, text);
   const fullTime = toEmploymentType(job.employmentType) === "FULLTIME";
-  const salary = formatSalaryRange(job.salaryMin, job.salaryMax, job.salaryCurrency, job.salaryPeriod);
+  const salary = formatSalaryRange(job.salaryMin, job.salaryMax, job.salaryCurrency, job.salaryPeriod, text);
 
   return (
     <Box
@@ -99,12 +101,12 @@ export default function JobFactChips({
       ]}
     >
       <AgeBadge postedDate={job.postedDate} now={now} />
-      {job.isRemote && <FactChip icon={<HomeWorkOutlinedIcon />} label="Remote" />}
+      {job.isRemote && <FactChip icon={<HomeWorkOutlinedIcon />} label={text.t("facts.remote")} />}
       {experience && (
-        <FactChip icon={<WorkHistoryOutlinedIcon />} label={experience} tooltip={describeExperience(experienceJob)} />
+        <FactChip icon={<WorkHistoryOutlinedIcon />} label={experience} tooltip={describeExperience(experienceJob, text)} />
       )}
       {employmentType && !fullTime && <FactChip icon={<WorkOutlineIcon />} label={employmentType} />}
-      {salary && <FactChip icon={<PaymentsOutlinedIcon />} label={salary} tooltip={formatSalaryEstimate(job)?.text} />}
+      {salary && <FactChip icon={<PaymentsOutlinedIcon />} label={salary} tooltip={formatSalaryEstimate(job, text)?.text} />}
       {childrenBeforeSkills && children}
       {showSkills && <JobSkillChips requirements={requirements} match={match} />}
       {!childrenBeforeSkills && children}

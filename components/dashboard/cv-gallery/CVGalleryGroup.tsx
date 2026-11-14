@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useId } from "react";
 import { Box, ButtonBase, Checkbox, Typography } from "@mui/material";
 import { ExpandMore as ExpandMoreIcon } from "@mui/icons-material";
@@ -66,6 +67,7 @@ const CVGalleryGroup: React.FC<CVGalleryGroupProps> = ({
   onSelectGroup,
   renderCard,
 }) => {
+  const t = useTranslations("cv.galleryGroup");
   const gridId = useId();
   const ids = group.cvs.map((cv) => cv.id);
   const selectedCount = ids.filter((id) => selectedIds.has(id)).length;
@@ -150,7 +152,7 @@ const CVGalleryGroup: React.FC<CVGalleryGroupProps> = ({
             indeterminate={selectedCount > 0 && !allSelected}
             disabled={collapsed}
             onChange={() => onSelectGroup(ids, !allSelected)}
-            slotProps={{ input: { "aria-label": `Select all in ${group.label}` } }}
+            slotProps={{ input: { "aria-label": t("selectAll", { label: group.label }) } }}
             sx={{ p: 0.5, mr: -0.5 }}
           />
         </Box>
