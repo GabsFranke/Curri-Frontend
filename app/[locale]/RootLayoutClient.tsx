@@ -12,7 +12,9 @@ import WebVitals from "../../components/common/WebVitals";
 import Box from "@mui/material/Box";
 import { Auth0Provider } from "@auth0/nextjs-auth0";
 import SwrProvider from "../../components/providers/SwrProvider";
+import { useTranslations } from "next-intl";
 import { usePathname } from "@/i18n/navigation";
+import { setApiErrorTranslator } from "@/lib/api/errorMessages";
 import logger from "../../lib/logger";
 
 export default function RootLayoutClient({
@@ -21,8 +23,28 @@ export default function RootLayoutClient({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  // The codes come from the server, so the keys are not known to the types.
+  const apiErrors = useTranslations("common.apiErrors") as unknown as {
+    (code: string, params?: Record<string, string | number>): string;
+    has(code: string): boolean;
+  };
   const isDashboard = pathname?.startsWith("/dashboard");
   const [isLemonSqueezyLoaded, setIsLemonSqueezyLoaded] = useState(false);
+
+  // Server errors that carry a code read in the site language; one without a message here keeps the server's text.
+  useEffect(() => {
+    setApiErrorTranslator((code, params) => {
+      if (!apiErrors.has(code)) return undefined;
+      try {
+        const text = apiErrors(code, params as Record<string, string | number> | undefined);
+        // A value the server did not send leaves the placeholder in the text: the server's own text is better.
+        return /[{}]/.test(text) ? undefined : text;
+      } catch {
+        return undefined;
+      }
+    });
+    return () => setApiErrorTranslator(null);
+  }, [apiErrors]);
 
   // The checkout script is needed only where a checkout opens.
   const needsLemonSqueezy = pathname === "/pricing" || !!pathname?.startsWith("/dashboard/billing");

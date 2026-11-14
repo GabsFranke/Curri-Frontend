@@ -55,8 +55,16 @@ const walk = (en, other, where) => {
     } catch (error) {
       return problems.push(`${where}: does not parse (${error.message})`);
     }
-    const missing = [...a].filter((x) => !b.has(x));
-    const extra = [...b].filter((x) => !a.has(x) && !x.startsWith("option:"));
+    // A language may need a plural or select where English has a plain placeholder ("{count}m ago" vs
+    // "hace {count, plural, one {# mes} other {# meses}}"): that variable counts as present either way.
+    const usesVar = (set, name) => set.has(`arg:${name}`) || set.has(`plural:${name}`) || set.has(`select:${name}`);
+    const missing = [...a].filter((x) => !b.has(x) && !(x.startsWith("arg:") && usesVar(b, x.slice(4))));
+    const extra = [...b].filter(
+      (x) =>
+        !a.has(x) &&
+        !x.startsWith("option:") &&
+        !(/^(arg|plural|select):/.test(x) && usesVar(a, x.slice(x.indexOf(":") + 1))),
+    );
     if (missing.length || extra.length) problems.push(`${where}: missing [${missing.join(", ")}] extra [${extra.join(", ")}]`);
     return;
   }

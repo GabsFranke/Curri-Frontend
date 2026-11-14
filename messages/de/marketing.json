@@ -1,0 +1,404 @@
+{
+  "metadata": {
+    "root": {
+      "title": "Curri - KI-Lebenslauf-Generator | Professionelle Lebensläufe erstellen",
+      "description": "Erstelle persönliche, professionelle Lebensläufe mit KI. Curri hilft Jobsuchenden, optimierte Lebensläufe zu erstellen, die auf bestimmte Stellen zugeschnitten sind.",
+      "keywords": [
+        "Lebenslauf erstellen",
+        "Lebenslauf Generator",
+        "KI Lebenslauf",
+        "CV Generator",
+        "Bewerbung",
+        "Karrieretools",
+        "professioneller Lebenslauf",
+        "Lebenslauf Vorlagen",
+        "ATS-freundlicher Lebenslauf",
+        "Bewerbungsunterlagen"
+      ],
+      "imageAlt": "Curri - KI-Lebenslauf-Generator"
+    },
+    "home": {
+      "title": "KI-Lebenslauf-Generator, der deinen CV an jeden Job anpasst",
+      "shareTitle": "KI-Lebenslauf-Generator, der deinen CV an jeden Job anpasst | Curri",
+      "description": "Lade deinen Lebenslauf hoch, wähle einen Job aus der Jobbörse oder füge eine Stellenanzeige ein, und Curri schreibt einen darauf zugeschnittenen CV. Prüfe jede Änderung und lade dann das PDF herunter.",
+      "imageAlt": "Curri, der KI-Lebenslauf-Generator"
+    },
+    "pricing": {
+      "title": "Preise - Günstiger KI-Lebenslauf-Generator",
+      "shareTitle": "Curri Preise - Alle Funktionen in jedem Konto",
+      "description": "Preise für den KI-Lebenslauf-Generator: {credit, number, ::currency/USD precision-integer} Gratis-Guthaben bei der Registrierung, danach einmalige Guthaben, die nie verfallen, oder ein Abo. Alle Funktionen in jedem Konto; CVs ab etwa {cvPrice, number, ::currency/USD}.",
+      "keywords": [
+        "Lebenslauf Generator Preise",
+        "KI Lebenslauf Kosten",
+        "günstiger Lebenslauf Generator",
+        "Lebenslauf Generator Abo",
+        "Lebenslauf erstellen Kosten",
+        "GLM Lebenslauf Generator",
+        "Claude Lebenslauf Generator"
+      ],
+      "imageAlt": "Curri - KI-Lebenslauf-Generator"
+    }
+  },
+  "home": {
+    "cta": {
+      "title": "Deine nächste Bewerbung, maßgeschneidert.",
+      "button": "Kostenlos starten mit {credit, number, ::currency/USD precision-integer} Guthaben",
+      "micro": "Kein Abo nötig"
+    }
+  },
+  "landing": {
+    "hero": {
+      "eyebrow": "KI-Lebenslauf-Generator + kostenlose Jobbörse",
+      "title": "Ein Lebenslauf, zugeschnitten auf jeden Job, auf den du dich bewirbst.",
+      "lede": "Füge eine Stellenanzeige ein. Curri wählt die passende Erfahrung aus, schreibt den CV und zeigt dir jeden Schritt und was er gekostet hat.",
+      "startFree": "Kostenlos starten mit {credit, number, ::currency/USD precision-integer} Guthaben",
+      "browseCount": "{count, plural, one {# offene Stelle ansehen} other {# offene Stellen ansehen}}",
+      "browse": "Offene Stellen ansehen",
+      "caption": "CVs ab etwa <b>{price, number, ::currency/USD}</b> · Alle Funktionen in jedem Konto"
+    },
+    "scene": {
+      "needLabel": "Das brauchst du",
+      "coverage": "Schlüsselwörter <b>{covered}/{total}</b>",
+      "summaryHeading": "Kurzprofil",
+      "experienceHeading": "Berufserfahrung",
+      "skillsHeading": "Skills",
+      "period": "Aug. 2023 bis heute",
+      "description": "Animation: Schlüsselwörter aus einer Stellenanzeige werden abgeglichen und in den CV von {name} übernommen, der für den Job umgeschrieben wird.",
+      "baseCv": {
+        "title": "Junior Frontend Developer",
+        "summary": "Motivierter Junior Frontend Developer mit 1,5 Jahren Erfahrung in der Entwicklung responsiver Webanwendungen.",
+        "bullets": [
+          "Über 5 Kundenwebsites in React nach Figma-Designs entwickelt",
+          "Ladezeiten der Website durch Bildoptimierung um 30 % verbessert",
+          "Wiederverwendbare Komponentenbibliothek erstellt, die in 3 Kundenprojekten genutzt wird"
+        ],
+        "skills": "JavaScript · React · HTML5 · CSS3 · Git"
+      },
+      "jobs": [
+        {
+          "meta": "Remote (USA) · Vollzeit",
+          "title": "Junior Frontend Engineer",
+          "requirements": [
+            "1+ Jahre Erfahrung mit {react:React} und {ts:TypeScript}",
+            "Barrierefreie UI nach {wcag:WCAG 2.1 AA}",
+            "Umsetzung nach {figma:Figma} gemeinsam mit unseren Designern",
+            "Mithilfe beim Ausbau unseres {ds:Designsystems}",
+            "Sinn für {perf:Performance}"
+          ],
+          "cv": {
+            "title": "Junior Frontend Engineer",
+            "summary": "Frontend-Entwicklung mit 1,5 Jahren Erfahrung in barrierefreien {react:React}- und {ts:TypeScript}-Oberflächen nach {figma:Figma}-Designs.",
+            "bullets": [
+              "Kundenwebsites mit barrierefreien React-Komponenten auf {wcag:WCAG 2.1 AA} gebracht",
+              "Eine wiederverwendbare Komponentenbibliothek gebaut, ein kleines {ds:Designsystem}, das 3 Kundenprojekte nutzen",
+              "{perf:Performance}: Ladezeiten durch Bildoptimierung und Lazy Loading um 30 % gesenkt"
+            ],
+            "skills": "React · TypeScript · Web-Barrierefreiheit · Figma · Tailwind CSS"
+          }
+        },
+        {
+          "meta": "New York, NY · Hybrid",
+          "title": "UI Engineer",
+          "requirements": [
+            "{react:React} und {tw:Tailwind CSS} im Produktiveinsatz",
+            "{figma:Figma}-Vorgaben in präzise UI umsetzen",
+            "{resp:Responsive} Layouts für jeden Bildschirm",
+            "Sicher in {cr:Code-Reviews} und Git",
+            "Erfahrung mit einer {cl:Komponentenbibliothek}"
+          ],
+          "cv": {
+            "title": "UI Engineer",
+            "summary": "UI-Entwicklung mit Abschluss in Grafikdesign, Produktiv-UI in {react:React} und {tw:Tailwind CSS} nach {figma:Figma}-Vorgaben.",
+            "bullets": [
+              "Über 5 {resp:responsive} Kundenwebsites aus Figma mit 95 % Designtreue ausgeliefert",
+              "Eine wiederverwendbare {cl:Komponentenbibliothek} ausgebaut, die in 3 Kundenprojekten genutzt wird",
+              "Codequalität durch {cr:Code-Reviews} mit Senior-Entwicklern gesteigert"
+            ],
+            "skills": "React · Tailwind CSS · Figma · Sass/SCSS · Git"
+          }
+        },
+        {
+          "meta": "Remote · Vollzeit",
+          "title": "Frontend Developer, Barrierefreiheit",
+          "requirements": [
+            "Fundierte Kenntnisse in {wcag:WCAG 2.1 AA}",
+            "Semantisches {html:HTML5} und CSS",
+            "Styles in {sass:Sass} geschrieben",
+            "Qualität mit {lh:Lighthouse} verfolgen",
+            "Features in einem {team:kleinen Team} ausliefern"
+          ],
+          "cv": {
+            "title": "Frontend Developer, Barrierefreiheit",
+            "summary": "Frontend-Entwicklung mit Fokus auf barrierefreie, schnelle Oberflächen mit semantischem {html:HTML5}, {sass:Sass} und React.",
+            "bullets": [
+              "Kundenwebsites auf {wcag:WCAG 2.1 AA}-Konformität gebracht",
+              "ArtConnect im {team:Team aus 4 Personen} gebaut, mit über 95 Punkten in {lh:Lighthouse}",
+              "Ladezeiten durch Lazy Loading und Bildoptimierung um 30 % gesenkt"
+            ],
+            "skills": "HTML5 · CSS3 · Sass/SCSS · Web-Barrierefreiheit · React"
+          }
+        }
+      ]
+    },
+    "sample": {
+      "eyebrow": "Beispielsitzung",
+      "title": "Sieh zu, wie Curri einen CV anpasst.",
+      "text": "Curri liest den Job und das Profil und schreibt dann den CV in einer echten Vorlage. Wähle eine Beispielperson. Wenn Curri fertig ist, probiere unter Design eine andere Vorlage aus oder klicke auf eine beliebige Zeile, um sie zu bearbeiten.",
+      "personLabel": "Beispielperson",
+      "pause": "Pause",
+      "play": "Abspielen",
+      "replay": "Wiederholen",
+      "cvPath": "CVs / <b>{name}</b>",
+      "chat": "Chat",
+      "composer": "Bitte Curri, etwas zu ändern …",
+      "note": "Eine aufgezeichnete Sitzung mit Beispieldaten, beschleunigt: Hier läuft keine KI. Die Kosten sind unsere Schätzung für einen CV mit {model}.",
+      "editHint": "Klicke auf eine beliebige Zeile des CVs, um sie zu bearbeiten.",
+      "loadFailed": "Die Beispieldateien konnten nicht geladen werden.",
+      "inspectorLabel": "CV-Inspektor",
+      "tabs": {
+        "job": "Job",
+        "design": "Design"
+      },
+      "requirements": "Anforderungen",
+      "requirementsMet": "Anforderungen, die du erfüllst",
+      "template": "Vorlage",
+      "loadingTemplates": "Vorlagen werden geladen …",
+      "canvas": {
+        "label": "Arbeitsfläche",
+        "zoomOut": "Verkleinern",
+        "zoomIn": "Vergrößern",
+        "zoomFit": "Zoom {percent} %, an Breite angepasst",
+        "pages": "{count, plural, one {# Seite} other {# Seiten}}",
+        "writing": "Curri schreibt"
+      },
+      "summary": "Eine aufgezeichnete Sitzung mit Beispieldaten. {name}, {role}, bittet Curri, den CV für die Stelle {title} bei {company} anzupassen. Curri liest den Job und das Profil und bewertet den Match mit {match} %, mit {partial, plural, =0 {{met} erfüllten} other {{met} erfüllten und # teilweise erfüllten}} von {total} Anforderungen. Der Plan: {plan}. Dann schreibt Curri den CV{hasTemplate, select, yes { in der Vorlage {template}} other {}} Teil für Teil und markiert die Schlüsselwörter der Anzeige. Geschätzte Kosten: {price, number, ::currency/USD} mit {model}. Wenn Curri fertig ist, lässt sich jede Zeile des CVs bearbeiten, und unter Design gibt es weitere Vorlagen."
+    },
+    "steps": {
+      "eyebrow": "So funktioniert es",
+      "title": "Vom alten CV zur versendeten Bewerbung.",
+      "step": "Schritt {number}",
+      "items": {
+        "import": {
+          "title": "CV importieren",
+          "text": "Lade ein PDF hoch, und Curri füllt dein Profil mit deinen Stationen, Schulen, Skills und Links."
+        },
+        "tailor": {
+          "title": "An die Anzeige anpassen",
+          "text": "Curri passt Formulierungen und Reihenfolge für jeden Job an, auf Basis der Fakten in deinem Profil."
+        },
+        "track": {
+          "title": "Verfolge, was du gesendet hast",
+          "text": "Alle Bewerbungen an einem Ort, dazu ein Diagramm, wohin sie geführt haben: noch keine Antwort, Vorstellungsgespräche oder Angebote."
+        }
+      }
+    },
+    "jobs": {
+      "eyebrow": "Jobbörse",
+      "title": "{count, plural, one {# offene Stelle.} other {# offene Stellen.}}",
+      "titleNoCount": "Offene Stellen.",
+      "text": "Stöbere kostenlos und ohne Konto. Passe von der Jobseite aus einen CV an jede davon an.",
+      "pause": "Pause",
+      "play": "Abspielen",
+      "browseAll": "Alle Jobs ansehen",
+      "marqueeLabel": "Neueste Jobs",
+      "tailorCv": "CV anpassen",
+      "apply": "Bewerben"
+    },
+    "pricing": {
+      "eyebrow": "Preise",
+      "title": "Zahle nur für die CVs, die du erstellst.",
+      "lede": "Jedes Konto bekommt alle Funktionen. Du kaufst Guthaben, und jeder CV verbraucht einen Teil davon. Das gewählte Modell bestimmt den Preis.",
+      "plans": {
+        "free": {
+          "name": "Gratis",
+          "text": "{credit, number, ::currency/USD precision-integer} Guthaben bei der Registrierung",
+          "price": "{price, number, ::currency/USD precision-integer}"
+        },
+        "monthly": {
+          "name": "Monatlich",
+          "text": "{credits, number, ::currency/USD precision-integer} Guthaben pro Monat, jederzeit kündbar",
+          "price": "{price, number, ::currency/USD precision-integer}/Mon."
+        },
+        "oneTime": {
+          "name": "Einmalig",
+          "text": "Lade {amounts} auf; dieses Guthaben verfällt nie",
+          "price": "Ab {price, number, ::currency/USD precision-integer}"
+        }
+      }
+    },
+    "faq": {
+      "eyebrow": "FAQ",
+      "title": "Was die meisten zuerst fragen.",
+      "items": {
+        "subscription": {
+          "question": "Brauche ich ein Abo?",
+          "answer": "Nein. Guthaben, das du einmal kaufst, verfällt nie. Ein Abo gibt dir sein Guthaben für jeden Abrechnungszeitraum; was bis zum Ende des Zeitraums nicht genutzt ist, verfällt. Der Monatsplan gibt {credits, number, ::currency/USD precision-integer} für {price, number, ::currency/USD precision-integer}."
+        },
+        "models": {
+          "question": "Was ist der Unterschied zwischen Claude und GLM?",
+          "answer": "Die Funktionen sind gleich. Auf der Stufe Standard kostet GLM etwa {percent} % weniger pro CV als Claude Sonnet. Zwischen Schnell, Standard und Beste kannst du jederzeit in den Einstellungen wechseln."
+        },
+        "edit": {
+          "question": "Kann ich den CV selbst bearbeiten?",
+          "answer": "Ja. Bearbeite jeden Abschnitt direkt, wechsle die Vorlage oder bitte den Chat um Änderungen."
+        },
+        "providers": {
+          "question": "Wer kümmert sich um Anmeldung und Zahlungen?",
+          "answer": "Die Anmeldung läuft über Auth0 und die Zahlungen über Lemon Squeezy, deine Kartendaten erreichen Curri also nie."
+        }
+      }
+    },
+    "widgets": {
+      "import": {
+        "fields": {
+          "name": "Name",
+          "headline": "Berufsbezeichnung",
+          "location": "Ort",
+          "skills": "Skills"
+        },
+        "headline": "Junior Frontend Developer",
+        "moreSkills": "+9 weitere",
+        "fileSize": "{size, number} KB",
+        "found": "12 Skills · 2 Stationen · 2 Schulen gefunden"
+      },
+      "diff": {
+        "tabsLabel": "Versionen vergleichen",
+        "tabs": {
+          "before": "Profil",
+          "changes": "Änderungen",
+          "after": "Angepasst"
+        },
+        "before": "Barrierefreiheit umgesetzt, Konformität mit WCAG 2.1 AA erreicht",
+        "changes": "<del>Barrierefreiheit umgesetzt, Konformität mit</del> <ins>5+ Kundenwebsites mit barrierefreien React-Komponenten auf</ins> WCAG 2.1 AA <del>erreicht</del> <ins>gebracht</ins>",
+        "after": "5+ Kundenwebsites mit barrierefreien <ins>React</ins>-Komponenten auf <ins>WCAG 2.1 AA</ins> gebracht",
+        "matched": "Abgeglichen: <tag>WCAG 2.1 AA</tag> <tag>React</tag> für {company}"
+      },
+      "flow": {
+        "title": "Zusammenfassung der Jobsuche",
+        "node": "{label}: {count} von {total}",
+        "total": "{count, plural, one {# Bewerbung} other {# Bewerbungen}}"
+      }
+    }
+  },
+  "pricing": {
+    "eyebrow": "Preise",
+    "title": "Zahle nur für die CVs, die du erstellst.",
+    "lede": "Jedes Konto bekommt alle Funktionen. Du kaufst Guthaben, und jeder CV verbraucht einen Teil davon. Das gewählte Modell bestimmt den Preis.",
+    "model": "Modell",
+    "modelPrice": "{model}: etwa {cv, number, ::currency/USD} pro CV, {profileImport, number, ::currency/USD} pro Profilimport",
+    "paymentFailed": "Die Zahlung ist fehlgeschlagen. Bitte versuche es erneut.",
+    "checkoutFailed": "Der Checkout ist fehlgeschlagen. Bitte versuche es erneut.",
+    "checkoutFailedWith": "Der Checkout ist fehlgeschlagen: {detail}",
+    "paymentSuccess": "Zahlung erfolgreich.",
+    "paymentSuccessRedirect": "Zahlung erfolgreich! Weiterleitung zum Dashboard ...",
+    "estimateTitle": "Was werden meine CVs kosten?",
+    "included": {
+      "eyebrow": "Enthalten",
+      "title": "Jedes Konto enthält",
+      "text": "Es gibt keine Pläne mit weniger Funktionen. Was du zahlst, ändert nur, wie viele CVs du erstellen kannst.",
+      "items": [
+        "Drei KI-Stufen: Schnell, Standard und Beste",
+        "Jede CV-Vorlage",
+        "Profilimport aus einem PDF",
+        "Deine eigenen Vorlagen",
+        "Bearbeiten deiner CVs und Vorlagen",
+        "Die kostenlose Jobbörse"
+      ]
+    },
+    "faq": {
+      "eyebrow": "FAQ",
+      "title": "Fragen zu den Preisen.",
+      "items": {
+        "subscription": {
+          "question": "Brauche ich ein Abo?",
+          "answer": "Nein. Du kannst einmalig Guthaben kaufen und es nutzen, wann du willst. Ein Abo gibt dir sein Guthaben für jeden Abrechnungszeitraum."
+        },
+        "oneTimeExpire": {
+          "question": "Verfällt einmalig gekauftes Guthaben?",
+          "answer": "Nein. Guthaben, das du einmal kaufst, verfällt nie, du kannst es also nächsten Monat oder nächstes Jahr nutzen."
+        },
+        "subscriptionCredits": {
+          "question": "Und das Guthaben aus dem Abo?",
+          "answer": "Jede Verlängerung gibt dir das Guthaben des Plans für diesen Zeitraum. Abo-Guthaben, das du bis zum Ende des Zeitraums nicht genutzt hast, verfällt."
+        },
+        "cancel": {
+          "question": "Kann ich mein Abo kündigen?",
+          "answer": "Ja, jederzeit. Du behältst den Plan und sein Guthaben bis zum Ende des bezahlten Zeitraums; endet er ohne Verlängerung, endet sein restliches Guthaben mit ihm. Einmalig gekauftes Guthaben bleibt in deinem Konto."
+        },
+        "features": {
+          "question": "Sind alle Funktionen enthalten?",
+          "answer": "Ja. Jedes Konto bekommt alle Funktionen und alle Vorlagen. Es gibt keine Premium-Stufen."
+        },
+        "runOut": {
+          "question": "Was ist, wenn mein Guthaben aufgebraucht ist?",
+          "answer": "Kaufe mehr mit einer einmaligen Aufladung oder starte ein Abo. Das Guthaben wird gutgeschrieben, sobald die Zahlung durchgeht."
+        },
+        "models": {
+          "question": "Was ist der Unterschied zwischen Claude und GLM?",
+          "answer": "Beide erstellen professionelle CVs mit denselben Funktionen. GLM kostet etwa {percent} % weniger pro CV, Claude Sonnet kostet mehr. Wähle das, was zu deinem Budget passt."
+        },
+        "switch": {
+          "question": "Kann ich zwischen KI-Modellen wechseln?",
+          "answer": "Ja. Wähle Schnell, Standard oder Beste in den Einstellungen deines Dashboards und ändere es jederzeit. Die Funktionen bleiben gleich, nur der Preis pro CV ändert sich. Die Preise auf dieser Seite gelten für Standard, das Claude Sonnet oder GLM nutzt."
+        }
+      }
+    },
+    "cta": {
+      "title": "Starte mit {credit, number, ::currency/USD precision-integer} Gratis-Guthaben.",
+      "button": "Kostenlos starten",
+      "micro": "Kein Abo nötig"
+    },
+    "plans": {
+      "free": {
+        "name": "Gratis",
+        "text": "{credit, number, ::currency/USD} Guthaben bei der Registrierung",
+        "cvs": "etwa {count, plural, one {# CV} other {# CVs}} nach deinem Profilimport",
+        "given": "Bei der Registrierung gutgeschrieben",
+        "start": "Kostenlos starten"
+      },
+      "interval": {
+        "monthly": {
+          "name": "Monatlich",
+          "per": "/Mon.",
+          "text": "{credits, number, ::currency/USD} Guthaben pro Monat, jederzeit kündbar",
+          "cvs": "etwa {count, plural, one {# CV} other {# CVs}} pro Monat"
+        },
+        "quarterly": {
+          "name": "Vierteljährlich",
+          "per": "/Quartal",
+          "text": "{credits, number, ::currency/USD} Guthaben pro Quartal, jederzeit kündbar",
+          "cvs": "etwa {count, plural, one {# CV} other {# CVs}} pro Quartal"
+        },
+        "yearly": {
+          "name": "Jährlich",
+          "per": "/Jahr",
+          "text": "{credits, number, ::currency/USD} Guthaben pro Jahr, jederzeit kündbar",
+          "cvs": "etwa {count, plural, one {# CV} other {# CVs}} pro Jahr"
+        },
+        "other": {
+          "name": "Alle {months} Monate",
+          "per": "/{months} Mon.",
+          "text": "{credits, number, ::currency/USD} Guthaben alle {months} Monate, jederzeit kündbar",
+          "cvs": "etwa {count, plural, one {# CV} other {# CVs}} alle {months} Monate"
+        }
+      },
+      "oneTime": {
+        "name": "Einmalig",
+        "price": "Ab {amount, number, ::currency/USD}",
+        "text": "Guthaben einmal kaufen; es verfällt nie",
+        "cvs": "etwa {count, plural, one {# CV} other {# CVs}} pro {amount, number, ::currency/USD}",
+        "amount": "Betrag",
+        "buy": "{amount, number, ::currency/USD} kaufen",
+        "buyCredits": "Guthaben kaufen"
+      },
+      "activePlan": "Aktiver Plan",
+      "resume": "{tier} fortsetzen",
+      "from": "Ab {date}",
+      "subscribe": "Abonnieren",
+      "upgrade": "Upgrade",
+      "switchPlan": "Plan wechseln",
+      "subscriptionError": "Dein Abo konnte nicht geladen werden, deshalb können Pläne gerade nicht geändert werden. Lade die Seite neu und versuche es erneut.",
+      "purchaseFailed": "Der Kauf ist fehlgeschlagen. Bitte versuche es erneut."
+    }
+  }
+}

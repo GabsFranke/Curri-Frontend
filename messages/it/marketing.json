@@ -1,0 +1,404 @@
+{
+  "metadata": {
+    "root": {
+      "title": "Curri - Creatore di CV con IA | Crea curriculum professionali",
+      "description": "Crea CV personalizzati e professionali con l'aiuto dell'intelligenza artificiale. Curri aiuta chi cerca lavoro a scrivere curriculum ottimizzati per ogni ruolo, grazie ad agenti intelligenti.",
+      "keywords": [
+        "creatore di CV",
+        "crea curriculum",
+        "curriculum con IA",
+        "CV con intelligenza artificiale",
+        "candidatura di lavoro",
+        "strumenti per la carriera",
+        "CV professionale",
+        "modelli di curriculum",
+        "curriculum compatibile ATS",
+        "generatore di CV"
+      ],
+      "imageAlt": "Curri - Creatore di CV con intelligenza artificiale"
+    },
+    "home": {
+      "title": "Creatore di CV con IA: adatta il curriculum a ogni offerta",
+      "shareTitle": "Creatore di CV con IA: adatta il curriculum a ogni offerta | Curri",
+      "description": "Carica il tuo CV, scegli un'offerta dalla bacheca o incolla un annuncio, e Curri scrive un CV su misura. Controlla ogni modifica, poi scarica il PDF.",
+      "imageAlt": "Curri, il creatore di CV con IA"
+    },
+    "pricing": {
+      "title": "Prezzi - Creatore di CV con IA conveniente",
+      "shareTitle": "Prezzi di Curri - Tutte le funzioni su ogni account",
+      "description": "Prezzi del creatore di CV con IA: {credit, number, ::currency/USD precision-integer} di credito gratuito alla registrazione, poi crediti una tantum che non scadono mai o un abbonamento. Tutte le funzioni su ogni account; CV da circa {cvPrice, number, ::currency/USD}.",
+      "keywords": [
+        "prezzi creatore di CV",
+        "costo creatore di CV con IA",
+        "creatore di CV economico",
+        "abbonamento creatore di CV",
+        "creare curriculum a basso costo",
+        "creatore di CV GLM",
+        "creatore di CV Claude"
+      ],
+      "imageAlt": "Curri - Creatore di CV con intelligenza artificiale"
+    }
+  },
+  "home": {
+    "cta": {
+      "title": "La tua prossima candidatura, su misura.",
+      "button": "Inizia gratis con {credit, number, ::currency/USD precision-integer} di credito",
+      "micro": "Nessun abbonamento necessario"
+    }
+  },
+  "landing": {
+    "hero": {
+      "eyebrow": "Creatore di CV con IA + bacheca di lavoro gratuita",
+      "title": "Un curriculum su misura per ogni offerta a cui ti candidi.",
+      "lede": "Incolla un annuncio di lavoro. Curri sceglie le esperienze più adatte, scrive il CV e ti mostra ogni passaggio e quanto è costato.",
+      "startFree": "Inizia gratis con {credit, number, ::currency/USD precision-integer} di credito",
+      "browseCount": "{count, plural, one {Sfoglia # offerta di lavoro aperta} other {Sfoglia # offerte di lavoro aperte}}",
+      "browse": "Sfoglia le offerte di lavoro aperte",
+      "caption": "CV da circa <b>{price, number, ::currency/USD}</b> · Tutte le funzioni su ogni account"
+    },
+    "scene": {
+      "needLabel": "Cosa ti serve",
+      "coverage": "Parole chiave <b>{covered}/{total}</b>",
+      "summaryHeading": "Profilo",
+      "experienceHeading": "Esperienza",
+      "skillsHeading": "Competenze",
+      "period": "Ago 2023 a oggi",
+      "description": "Animazione: le parole chiave di un annuncio di lavoro vengono abbinate e inserite nel CV di {name}, che viene riscritto per l'offerta.",
+      "baseCv": {
+        "title": "Junior Frontend Developer",
+        "summary": "Sviluppatore frontend junior motivato, con 1,5 anni di esperienza nella creazione di applicazioni web responsive.",
+        "bullets": [
+          "Sviluppati oltre 5 siti per clienti in React a partire da design in Figma",
+          "Ridotti del 30% i tempi di caricamento dei siti grazie all'ottimizzazione delle immagini",
+          "Creata una libreria di componenti riutilizzabili usata in 3 progetti per clienti"
+        ],
+        "skills": "JavaScript · React · HTML5 · CSS3 · Git"
+      },
+      "jobs": [
+        {
+          "meta": "Da remoto (USA) · Tempo pieno",
+          "title": "Junior Frontend Engineer",
+          "requirements": [
+            "1+ anni con {react:React} e {ts:TypeScript}",
+            "Interfacce accessibili conformi a {wcag:WCAG 2.1 AA}",
+            "Sviluppo da {figma:Figma} insieme ai nostri designer",
+            "Contribuire alla crescita del nostro {ds:design system}",
+            "Attenzione alle {perf:prestazioni}"
+          ],
+          "cv": {
+            "title": "Junior Frontend Engineer",
+            "summary": "Sviluppatore frontend con 1,5 anni di esperienza nella creazione di interfacce accessibili in {react:React} e {ts:TypeScript} a partire da design in {figma:Figma}.",
+            "bullets": [
+              "Portati i siti dei clienti alla conformità {wcag:WCAG 2.1 AA} con componenti React accessibili",
+              "Creata una libreria di componenti riutilizzabili, un piccolo {ds:design system} condiviso da 3 progetti per clienti",
+              "{perf:Prestazioni}: ridotti del 30% i tempi di caricamento con ottimizzazione delle immagini e lazy loading"
+            ],
+            "skills": "React · TypeScript · Accessibilità web · Figma · Tailwind CSS"
+          }
+        },
+        {
+          "meta": "New York, NY · Ibrido",
+          "title": "UI Engineer",
+          "requirements": [
+            "{react:React} e {tw:Tailwind CSS} in produzione",
+            "Trasformare le specifiche {figma:Figma} in interfacce precise",
+            "Layout {resp:responsive} su ogni schermo",
+            "A proprio agio con le {cr:code review} e con Git",
+            "Esperienza con una {cl:libreria di componenti}"
+          ],
+          "cv": {
+            "title": "UI Engineer",
+            "summary": "Sviluppatore UI con una laurea in graphic design, che realizza interfacce in produzione con {react:React} e {tw:Tailwind CSS} a partire da specifiche {figma:Figma}.",
+            "bullets": [
+              "Pubblicati oltre 5 siti {resp:responsive} per clienti da Figma, con il 95% di fedeltà al design",
+              "Ampliata una {cl:libreria di componenti} riutilizzabili usata in 3 progetti per clienti",
+              "Migliorata la qualità del codice con {cr:code review} insieme a sviluppatori senior"
+            ],
+            "skills": "React · Tailwind CSS · Figma · Sass/SCSS · Git"
+          }
+        },
+        {
+          "meta": "Da remoto · Tempo pieno",
+          "title": "Frontend Developer, Accessibility",
+          "requirements": [
+            "Conoscenza approfondita di {wcag:WCAG 2.1 AA}",
+            "{html:HTML5} semantico e CSS",
+            "Stili scritti in {sass:Sass}",
+            "Qualità monitorata con {lh:Lighthouse}",
+            "Rilascio di funzionalità in un {team:piccolo team}"
+          ],
+          "cv": {
+            "title": "Frontend Developer, Accessibility",
+            "summary": "Sviluppatore frontend specializzato in interfacce accessibili e veloci, realizzate con {html:HTML5} semantico, {sass:Sass} e React.",
+            "bullets": [
+              "Portati i siti dei clienti alla conformità {wcag:WCAG 2.1 AA}",
+              "Realizzato ArtConnect in un {team:team di 4 persone}, con punteggio 95+ su {lh:Lighthouse}",
+              "Ridotti del 30% i tempi di caricamento con lazy loading e ottimizzazione delle immagini"
+            ],
+            "skills": "HTML5 · CSS3 · Sass/SCSS · Accessibilità web · React"
+          }
+        }
+      ]
+    },
+    "sample": {
+      "eyebrow": "Sessione di esempio",
+      "title": "Guarda Curri adattare un CV.",
+      "text": "Curri legge l'offerta e il profilo, poi scrive il CV in un modello vero. Scegli una persona di esempio. Quando ha finito, prova un altro modello in Design o clicca su una riga qualsiasi per modificarla.",
+      "personLabel": "Persona di esempio",
+      "pause": "Pausa",
+      "play": "Riproduci",
+      "replay": "Riguarda",
+      "cvPath": "CV / <b>{name}</b>",
+      "chat": "Chat",
+      "composer": "Chiedi a Curri di cambiare qualsiasi cosa…",
+      "note": "Una sessione registrata con dati di esempio, accelerata: qui non gira nessuna IA. Il costo è una nostra stima per un CV con {model}.",
+      "editHint": "Clicca su una riga qualsiasi del CV per modificarla.",
+      "loadFailed": "Impossibile caricare i file di esempio.",
+      "inspectorLabel": "Ispettore del CV",
+      "tabs": {
+        "job": "Offerta",
+        "design": "Design"
+      },
+      "requirements": "Requisiti",
+      "requirementsMet": "Requisiti che soddisfi",
+      "template": "Modello",
+      "loadingTemplates": "Caricamento dei modelli…",
+      "canvas": {
+        "label": "Area di lavoro",
+        "zoomOut": "Riduci zoom",
+        "zoomIn": "Aumenta zoom",
+        "zoomFit": "Zoom {percent}%, adatta alla larghezza",
+        "pages": "{count, plural, one {# pagina} other {# pagine}}",
+        "writing": "Curri sta scrivendo"
+      },
+      "summary": "Una sessione registrata con dati di esempio. {name}, {role}, chiede a Curri di adattare il suo CV per il ruolo di {title} presso {company}. Curri legge l'offerta e il profilo e valuta il match al {match}%, con {partial, plural, =0 {{met} requisiti soddisfatti} other {{met} soddisfatti e # in parte}} su {total}. Il suo piano: {plan}. Poi scrive il CV{hasTemplate, select, yes { nel modello {template}} other {}} una parte alla volta, evidenziando le parole chiave dell'annuncio. Costo stimato: {price, number, ::currency/USD} con {model}. Quando ha finito, ogni riga del CV si può modificare e Design mostra altri modelli."
+    },
+    "steps": {
+      "eyebrow": "Come funziona",
+      "title": "Dal tuo vecchio CV a una candidatura inviata.",
+      "step": "Passo {number}",
+      "items": {
+        "import": {
+          "title": "Importa il tuo CV",
+          "text": "Carica un PDF e Curri riempie il tuo profilo con ruoli, studi, competenze e link."
+        },
+        "tailor": {
+          "title": "Adattalo all'annuncio",
+          "text": "Curri riscrive le parole e l'ordine per ogni offerta, partendo dai fatti del tuo profilo."
+        },
+        "track": {
+          "title": "Tieni traccia di ciò che hai inviato",
+          "text": "Tutte le candidature in un posto solo, e un grafico di come sono andate: nessuna risposta, colloqui o offerte."
+        }
+      }
+    },
+    "jobs": {
+      "eyebrow": "Bacheca di lavoro",
+      "title": "{count, plural, one {# offerta di lavoro aperta.} other {# offerte di lavoro aperte.}}",
+      "titleNoCount": "Offerte di lavoro aperte.",
+      "text": "Sfogliale gratis, senza account. Adatta un CV a una qualsiasi dalla pagina dell'offerta.",
+      "pause": "Pausa",
+      "play": "Riproduci",
+      "browseAll": "Sfoglia tutte le offerte",
+      "marqueeLabel": "Offerte più recenti",
+      "tailorCv": "Adatta il CV",
+      "apply": "Candidati"
+    },
+    "pricing": {
+      "eyebrow": "Prezzi",
+      "title": "Paghi i CV che crei.",
+      "lede": "Ogni account ha tutte le funzioni. Compri crediti e ogni CV ne usa una parte. Il modello che scegli decide il prezzo.",
+      "plans": {
+        "free": {
+          "name": "Gratis",
+          "text": "{credit, number, ::currency/USD precision-integer} di credito alla registrazione",
+          "price": "{price, number, ::currency/USD precision-integer}"
+        },
+        "monthly": {
+          "name": "Mensile",
+          "text": "{credits, number, ::currency/USD precision-integer} di crediti ogni mese, disdici quando vuoi",
+          "price": "{price, number, ::currency/USD precision-integer}/mese"
+        },
+        "oneTime": {
+          "name": "Una tantum",
+          "text": "Ricarica {amounts}; questi crediti non scadono mai",
+          "price": "Da {price, number, ::currency/USD precision-integer}"
+        }
+      }
+    },
+    "faq": {
+      "eyebrow": "Domande frequenti",
+      "title": "Le domande che ci fanno per prime.",
+      "items": {
+        "subscription": {
+          "question": "Mi serve un abbonamento?",
+          "answer": "No. I crediti che compri una volta non scadono mai. Un abbonamento ti dà i suoi crediti a ogni periodo di fatturazione, e quelli non usati entro la fine del periodo scadono. Il piano mensile dà {credits, number, ::currency/USD precision-integer} per {price, number, ::currency/USD precision-integer}."
+        },
+        "models": {
+          "question": "Che differenza c'è tra Claude e GLM?",
+          "answer": "Le funzioni sono le stesse. Al livello Standard GLM costa circa il {percent}% in meno per CV rispetto a Claude Sonnet. Puoi passare tra Veloce, Standard e Migliore quando vuoi dalle impostazioni."
+        },
+        "edit": {
+          "question": "Posso modificare il CV da solo?",
+          "answer": "Sì. Modifica direttamente qualsiasi sezione, cambia il modello, oppure chiedi le modifiche alla chat."
+        },
+        "providers": {
+          "question": "Chi gestisce l'accesso e i pagamenti?",
+          "answer": "L'accesso passa da Auth0 e i pagamenti da Lemon Squeezy, quindi i dati della tua carta non arrivano mai a Curri."
+        }
+      }
+    },
+    "widgets": {
+      "import": {
+        "fields": {
+          "name": "Nome",
+          "headline": "Titolo professionale",
+          "location": "Località",
+          "skills": "Competenze"
+        },
+        "headline": "Junior Frontend Developer",
+        "moreSkills": "+9 altre",
+        "fileSize": "{size, number} KB",
+        "found": "Trovate 12 competenze · 2 ruoli · 2 percorsi di studio"
+      },
+      "diff": {
+        "tabsLabel": "Confronta le versioni",
+        "tabs": {
+          "before": "Profilo",
+          "changes": "Modifiche",
+          "after": "Adattato"
+        },
+        "before": "Implementate funzioni di accessibilità per ottenere la conformità WCAG 2.1 AA",
+        "changes": "<del>Implementate funzioni di accessibilità per ottenere</del> <ins>Portati oltre 5 siti clienti alla</ins> conformità WCAG 2.1 AA <ins>con componenti React accessibili</ins>",
+        "after": "Portati oltre 5 siti clienti alla conformità <ins>WCAG 2.1 AA</ins> con componenti <ins>React</ins> accessibili",
+        "matched": "Abbinati <tag>WCAG 2.1 AA</tag> <tag>React</tag> per {company}"
+      },
+      "flow": {
+        "title": "Riepilogo della ricerca di lavoro",
+        "node": "{label}: {count} di {total}",
+        "total": "{count, plural, one {# candidatura} other {# candidature}}"
+      }
+    }
+  },
+  "pricing": {
+    "eyebrow": "Prezzi",
+    "title": "Paghi i CV che crei.",
+    "lede": "Ogni account ha tutte le funzioni. Compri crediti e ogni CV ne usa una parte. Il modello che scegli decide il prezzo.",
+    "model": "Modello",
+    "modelPrice": "{model}: circa {cv, number, ::currency/USD} per CV, {profileImport, number, ::currency/USD} per importazione del profilo",
+    "paymentFailed": "Pagamento non riuscito. Riprova.",
+    "checkoutFailed": "Pagamento non riuscito. Riprova.",
+    "checkoutFailedWith": "Pagamento non riuscito: {detail}",
+    "paymentSuccess": "Pagamento riuscito.",
+    "paymentSuccessRedirect": "Pagamento riuscito! Reindirizzamento alla dashboard...",
+    "estimateTitle": "Quanto costeranno i miei CV?",
+    "included": {
+      "eyebrow": "Incluso",
+      "title": "Ogni account include",
+      "text": "Non ci sono piani con meno funzioni. Ciò che paghi cambia solo quanti CV puoi creare.",
+      "items": [
+        "Tre livelli di IA: Veloce, Standard e Migliore",
+        "Tutti i modelli di CV",
+        "Importazione del tuo profilo da un PDF",
+        "I tuoi modelli personalizzati",
+        "Modifica dei tuoi CV e dei tuoi modelli",
+        "La bacheca di lavoro gratuita"
+      ]
+    },
+    "faq": {
+      "eyebrow": "Domande frequenti",
+      "title": "Domande sui prezzi.",
+      "items": {
+        "subscription": {
+          "question": "Mi serve un abbonamento?",
+          "answer": "No. Puoi comprare crediti una volta e usarli quando vuoi. Un abbonamento ti dà i suoi crediti a ogni periodo di fatturazione."
+        },
+        "oneTimeExpire": {
+          "question": "I crediti una tantum scadono?",
+          "answer": "No. I crediti che compri una volta non scadono mai, quindi puoi usarli il mese prossimo o l'anno prossimo."
+        },
+        "subscriptionCredits": {
+          "question": "E i crediti dell'abbonamento?",
+          "answer": "Ogni rinnovo ti dà i crediti del piano per quel periodo. I crediti dell'abbonamento non usati entro la fine del periodo scadono."
+        },
+        "cancel": {
+          "question": "Posso annullare l'abbonamento?",
+          "answer": "Sì, quando vuoi. Mantieni il piano e i suoi crediti fino alla fine del periodo pagato; quando termina senza rinnovo, i crediti rimasti terminano con lui. I crediti che hai comprato una volta restano nel tuo account."
+        },
+        "features": {
+          "question": "Tutte le funzioni sono incluse?",
+          "answer": "Sì. Ogni account ha tutte le funzioni e tutti i modelli. Non ci sono livelli premium."
+        },
+        "runOut": {
+          "question": "Cosa succede se finisco i crediti?",
+          "answer": "Ne compri altri con una ricarica una tantum o attivi un abbonamento. I crediti vengono aggiunti appena il pagamento è completato."
+        },
+        "models": {
+          "question": "Che differenza c'è tra Claude e GLM?",
+          "answer": "Entrambi creano CV professionali con le stesse funzioni. GLM costa circa il {percent}% in meno per CV, mentre Claude Sonnet costa di più. Scegli quello che si adatta al tuo budget."
+        },
+        "switch": {
+          "question": "Posso passare da un modello di IA all'altro?",
+          "answer": "Sì. Scegli Veloce, Standard o Migliore nelle impostazioni della dashboard, e cambialo quando vuoi. Le funzioni restano le stesse; cambia solo il prezzo per CV. I prezzi in questa pagina sono per Standard, che usa Claude Sonnet o GLM."
+        }
+      }
+    },
+    "cta": {
+      "title": "Inizia con {credit, number, ::currency/USD precision-integer} di credito gratuito.",
+      "button": "Inizia gratis",
+      "micro": "Nessun abbonamento necessario"
+    },
+    "plans": {
+      "free": {
+        "name": "Gratis",
+        "text": "{credit, number, ::currency/USD} di credito alla registrazione",
+        "cvs": "circa {count, plural, one {# CV} other {# CV}} dopo l'importazione del profilo",
+        "given": "Dato alla registrazione",
+        "start": "Inizia gratis"
+      },
+      "interval": {
+        "monthly": {
+          "name": "Mensile",
+          "per": "/mese",
+          "text": "{credits, number, ::currency/USD} di crediti ogni mese, disdici quando vuoi",
+          "cvs": "circa {count, plural, one {# CV} other {# CV}} al mese"
+        },
+        "quarterly": {
+          "name": "Trimestrale",
+          "per": "/trimestre",
+          "text": "{credits, number, ::currency/USD} di crediti ogni trimestre, disdici quando vuoi",
+          "cvs": "circa {count, plural, one {# CV} other {# CV}} a trimestre"
+        },
+        "yearly": {
+          "name": "Annuale",
+          "per": "/anno",
+          "text": "{credits, number, ::currency/USD} di crediti ogni anno, disdici quando vuoi",
+          "cvs": "circa {count, plural, one {# CV} other {# CV}} all'anno"
+        },
+        "other": {
+          "name": "Ogni {months} mesi",
+          "per": "/{months} mesi",
+          "text": "{credits, number, ::currency/USD} di crediti ogni {months} mesi, disdici quando vuoi",
+          "cvs": "circa {count, plural, one {# CV} other {# CV}} ogni {months} mesi"
+        }
+      },
+      "oneTime": {
+        "name": "Una tantum",
+        "price": "Da {amount, number, ::currency/USD}",
+        "text": "Compra i crediti una volta; non scadono mai",
+        "cvs": "circa {count, plural, one {# CV} other {# CV}} ogni {amount, number, ::currency/USD}",
+        "amount": "Importo",
+        "buy": "Acquista {amount, number, ::currency/USD}",
+        "buyCredits": "Acquista crediti"
+      },
+      "activePlan": "Piano attivo",
+      "resume": "Riprendi {tier}",
+      "from": "Dal {date}",
+      "subscribe": "Abbonati",
+      "upgrade": "Passa a un piano superiore",
+      "switchPlan": "Cambia piano",
+      "subscriptionError": "Impossibile caricare il tuo abbonamento, quindi per ora non si possono cambiare i piani. Ricarica la pagina per riprovare.",
+      "purchaseFailed": "Acquisto non riuscito. Riprova."
+    }
+  }
+}

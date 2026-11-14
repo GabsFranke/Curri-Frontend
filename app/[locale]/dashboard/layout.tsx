@@ -18,6 +18,7 @@ import ChatPanel from "@/components/dashboard/shell/ChatPanel";
 import { getShellRoute } from "@/components/dashboard/shell/shellRoutes";
 import { useUiStore } from "@/store/uiStore";
 import { useApiClient } from "@/hooks/useApiClient";
+import { useLanguagePreference } from "@/hooks/useLanguagePreference";
 
 // Lazy load tutorial components - saves ~300 KB on initial load
 const TutorialOrchestrator = dynamic(
@@ -66,6 +67,8 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
   const { getConsentStatus, acceptConsent } = useApiClient();
   const [showConsent, setShowConsent] = useState(false);
   const [consentChecked, setConsentChecked] = useState(false);
+
+  useLanguagePreference(!!user && !isLoading);
 
   const isChatOpen = useUiStore((state) => state.isChatDrawerOpen);
   const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);

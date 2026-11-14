@@ -56,6 +56,10 @@
       "title": "Appearance",
       "description": "Each theme is one main colour, a tint of it, and greys."
     },
+    "language": {
+      "title": "Language",
+      "description": "The language of the site. It applies on every device you sign in to."
+    },
     "model": {
       "title": "AI model",
       "description": "Curri works at three levels. Your default runs every new chat and anything that starts Curri for you: tailoring a CV, importing a profile, a new template, Ask Curri. To change one chat, use the options button by its message box."
@@ -122,6 +126,10 @@
       },
       "save": "Save cookie preferences",
       "lastUpdated": "Last updated: {date}"
+    },
+    "language": {
+      "label": "Language",
+      "saveFailed": "Could not save your language. Please try again."
     },
     "theme": {
       "groups": {

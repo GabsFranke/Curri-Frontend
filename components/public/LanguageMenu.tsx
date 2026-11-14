@@ -9,19 +9,8 @@ import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import LanguageIcon from "@mui/icons-material/Language";
 import { usePathname } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
+import { nativeName } from "@/lib/i18n/languages";
 import { localePath } from "@/lib/i18n/seo";
-
-/** Each locale in its own language. */
-const NATIVE_NAMES: Record<string, string> = {
-  en: "English",
-  es: "Español",
-  pt: "Português",
-  fr: "Français",
-  de: "Deutsch",
-  it: "Italiano",
-};
-
-const nameOf = (locale: string) => NATIVE_NAMES[locale] ?? locale;
 
 /**
  * The language menu of the public footer: the live locales by native name, each a link to the
@@ -59,7 +48,7 @@ export default function LanguageMenu() {
         onClick={open}
         sx={{ color: "text.secondary", mt: 1, ml: -1 }}
       >
-        {nameOf(locale)}
+        {nativeName(locale)}
       </Button>
       <Menu
         id={menuId}
@@ -83,7 +72,7 @@ export default function LanguageMenu() {
             onClick={close}
             sx={(theme) => ({ typography: "body2", minHeight: 36, mx: 0.75, px: 1.25, borderRadius: `${theme.tokens.radius.sm}px` })}
           >
-            {nameOf(code)}
+            {nativeName(code)}
           </MenuItem>
         ))}
       </Menu>
