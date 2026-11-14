@@ -61,6 +61,31 @@ describe("syncServerFields", () => {
     expect(docState().serverUpdatedAt).toBe(SERVER_AT);
   });
 
+  it("takes the server's language", () => {
+    store().syncServerFields(CV_ID, cv({ language: "es", updated_at: SERVER_AT }));
+
+    expect(docState().current).toEqual(expect.objectContaining({ language: "es" }));
+    expect(docState().original).toEqual(expect.objectContaining({ language: "es" }));
+    expect(docState().isDirty).toBe(false);
+  });
+
+  it("takes the section titles when the user has not changed them", () => {
+    store().syncServerFields(CV_ID, cv({ section_metadata: { summary: { title: "Resumen" } }, updated_at: SERVER_AT }));
+
+    expect(docState().current).toEqual(expect.objectContaining({ section_metadata: { summary: { title: "Resumen" } } }));
+    expect(docState().original).toEqual(expect.objectContaining({ section_metadata: { summary: { title: "Resumen" } } }));
+    expect(docState().isDirty).toBe(false);
+  });
+
+  it("keeps a section title the user is typing", () => {
+    store().updateDocument(CV_ID, { section_metadata: { summary: { title: "My profile" } } } as never);
+    store().syncServerFields(CV_ID, cv({ section_metadata: { summary: { title: "Resumen" } }, language: "es", updated_at: SERVER_AT }));
+
+    expect(docState().current).toEqual(expect.objectContaining({ section_metadata: { summary: { title: "My profile" } }, language: "es" }));
+    expect((docState().original as unknown as Record<string, unknown>).section_metadata).toBeUndefined();
+    expect(docState().isDirty).toBe(true);
+  });
+
   it("keeps undo from bringing the old favorite back", () => {
     store().updateDocument(CV_ID, { preview_content: { summary: "Typed" } } as never);
     store().syncServerFields(CV_ID, cv({ is_favorite: true, updated_at: SERVER_AT }));

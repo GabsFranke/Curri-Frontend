@@ -124,6 +124,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
       section_metadata: cv.section_metadata,
       section_visibility: cv.section_visibility,
       section_order: cv.section_order,
+      cv_language: cv.language ?? null,
     };
   }, [composedTemplate, content]);
 
@@ -168,9 +169,10 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   const sectionMetadata = (content as CvWithTemplate | null)?.section_metadata;
   const sectionVisibility = (content as CvWithTemplate | null)?.section_visibility;
   const sectionOrder = (content as CvWithTemplate | null)?.section_order;
+  const cvLanguage = (content as CvWithTemplate | null)?.language;
   const contentSignature = useMemo(
-    () => JSON.stringify([previewContent, sectionMetadata, sectionVisibility, sectionOrder]),
-    [previewContent, sectionMetadata, sectionVisibility, sectionOrder]
+    () => JSON.stringify([previewContent, sectionMetadata, sectionVisibility, sectionOrder, cvLanguage]),
+    [previewContent, sectionMetadata, sectionVisibility, sectionOrder, cvLanguage]
   );
   // The server puts the user's photo in the page, so a new photo renders it again.
   const photoRevision = usePhotoStore((state) => state.photoRevision);

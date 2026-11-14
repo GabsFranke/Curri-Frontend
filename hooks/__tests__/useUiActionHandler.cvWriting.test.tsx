@@ -12,7 +12,7 @@ import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEd
 import type { DocumentData } from "@/store/documentEditingStore/types";
 import type { UiAction } from "@/lib/api/agent";
 
-jest.mock("swr", () => ({ ...jest.requireActual("swr"), mutate: jest.fn() }));
+jest.mock("swr", () => ({ ...jest.requireActual("swr"), mutate: jest.fn(() => Promise.resolve(undefined)) }));
 jest.mock("@/store/uiStore");
 jest.mock("@/store/cvViewStore", () => ({
   useCvViewStore: Object.assign(jest.fn(), { getState: () => ({ optimisticallyUpdateCvData: jest.fn() }) }),

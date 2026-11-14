@@ -6,6 +6,7 @@ import {
   type DocumentData,
 } from "../types";
 import cloneDeep from "lodash/cloneDeep";
+import isEqual from "lodash/isEqual";
 
 /** A document's `updated_at` as the server sends it (an ISO string), or null when it has none. */
 export const toServerUpdatedAt = (value: unknown): string | null => {
@@ -100,9 +101,14 @@ export const createManagementSlice: SliceCreator<ManagementSlice> = (
       const { past, present, future } = docState.history;
       // Undo and redo go through the same fields: they must not bring the old values back.
       const copies = [docState.current, docState.original, ...[...past, present, ...future].map((entry) => entry.data)];
-      for (const field of ["is_favorite", "status"]) {
+      // The language (Curri can change it) goes with the status. The section titles go with it only while the user has not edited them: a title being typed stays.
+      const fields = ["is_favorite", "status", "language"];
+      const current = docState.current as Record<string, unknown>;
+      const original = docState.original as Record<string, unknown>;
+      if (isEqual(current.section_metadata, original.section_metadata)) fields.push("section_metadata");
+      for (const field of fields) {
         if (server[field] === undefined) continue;
-        for (const copy of copies) (copy as Record<string, unknown>)[field] = server[field];
+        for (const copy of copies) (copy as Record<string, unknown>)[field] = cloneDeep(server[field]);
       }
     });
   },

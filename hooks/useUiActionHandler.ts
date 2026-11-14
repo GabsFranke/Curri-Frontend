@@ -193,6 +193,17 @@ export const useUiActionHandler = (sessionId: string | null) => {
             // Revalidate the CVs list to ensure it's up-to-date. No data
             // argument: `undefined` would empty every CV key until it reloads.
             mutate(isCvListKey);
+            // An open CV keeps the document it loaded: Curri may have changed its language and
+            // section titles since. Read it again and take those; no data argument, as above.
+            if (useDocumentEditingStore.getState().getDocumentState(cvId)) {
+              mutate(`/api/v1/cvs/${cvId}/view`)
+                .then((fresh) => {
+                  if (fresh) useDocumentEditingStore.getState().syncServerFields(cvId, fresh);
+                })
+                .catch((error) => {
+                  logger.error(`[UiActionHandler] Error revalidating CV ${cvId}:`, error);
+                });
+            }
             router.push(`/dashboard/my-cvs/${cvId}`);
             return true;
           }
