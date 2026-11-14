@@ -4,14 +4,14 @@ import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import { notFound } from "next/navigation";
 import type { BlogPost, BlogPostSummary } from "@/types/blog.types";
-import { BlogRequestError, fetchBlogPost, fetchBlogPosts } from "@/lib/blog/blogServer";
+import { BlogRequestError, fetchLocalizedBlogPost, fetchLocalizedBlogPosts } from "@/lib/blog/blogServer";
 import { logError } from "@/lib/logger";
 import BlogPostPage, { generateMetadata } from "../page";
 
 jest.mock("@/lib/blog/blogServer", () => ({
   ...jest.requireActual("@/lib/blog/blogServer"),
-  fetchBlogPost: jest.fn(),
-  fetchBlogPosts: jest.fn(),
+  fetchLocalizedBlogPost: jest.fn(),
+  fetchLocalizedBlogPosts: jest.fn(),
 }));
 jest.mock("@/lib/logger", () => ({ logError: jest.fn() }));
 jest.mock("@/components/blog/BlogMarkdown", () => ({
@@ -19,8 +19,10 @@ jest.mock("@/components/blog/BlogMarkdown", () => ({
   default: ({ markdown }: { markdown: string }) => <div data-testid="blog-markdown">{markdown}</div>,
 }));
 
-const mockFetchBlogPost = fetchBlogPost as jest.Mock;
-const mockFetchBlogPosts = fetchBlogPosts as jest.Mock;
+const mockFetchBlogPost = fetchLocalizedBlogPost as jest.Mock;
+/** The post as the blog answers `locale`: found, in `language`; or null. */
+const mockPost = (found: BlogPost | null, language = "en") => mockFetchBlogPost.mockResolvedValue(found && { post: found, language });
+const mockFetchBlogPosts = fetchLocalizedBlogPosts as jest.Mock;
 
 const theme = createAppTheme("dark");
 const render = (ui: React.ReactElement) => rtlRender(<ThemeProvider theme={theme}>{ui}</ThemeProvider>);
@@ -41,7 +43,7 @@ const post: BlogPost = {
   ],
 };
 
-const props = (slug: string) => ({ params: Promise.resolve({ locale: "en", slug }) });
+const props = (slug: string, locale = "en") => ({ params: Promise.resolve({ locale, slug }) });
 
 const summary = (slug: string, day: number): BlogPostSummary => ({
   slug,
@@ -55,7 +57,7 @@ const summary = (slug: string, day: number): BlogPostSummary => ({
 });
 
 /** The list endpoint's first page holding `items`. */
-const listOf = (items: BlogPostSummary[]) => ({ items, page: 1, pageSize: 6, total: items.length });
+const listOf = (items: BlogPostSummary[]) => ({ items, page: 1, pageSize: 6, total: items.length, language: "en" });
 
 beforeEach(() => {
   mockFetchBlogPosts.mockResolvedValue(listOf([]));
@@ -63,11 +65,11 @@ beforeEach(() => {
 
 describe("blog post generateMetadata", () => {
   it("describes the post as an article at its canonical URL, with its cover as the share image", async () => {
-    mockFetchBlogPost.mockResolvedValue(post);
+    mockPost(post);
 
     const metadata = await generateMetadata(props("tailor-your-cv"));
 
-    expect(mockFetchBlogPost).toHaveBeenCalledWith("tailor-your-cv");
+    expect(mockFetchBlogPost).toHaveBeenCalledWith("tailor-your-cv", "en");
     const cover = {
       url: "https://curri-ai.com/blog/images/tailor-your-cv/cover.webp",
       alt: "The CV editor next to a job description",
@@ -100,7 +102,7 @@ describe("blog post generateMetadata", () => {
   });
 
   it("shares the site's image when the post has no cover", async () => {
-    mockFetchBlogPost.mockResolvedValue({ ...post, coverImageUrl: null, coverImageAlt: null });
+    mockPost({ ...post, coverImageUrl: null, coverImageAlt: null });
 
     const metadata = await generateMetadata(props("tailor-your-cv"));
 
@@ -111,7 +113,7 @@ describe("blog post generateMetadata", () => {
   });
 
   it("keeps an unknown post out of search indexes", async () => {
-    mockFetchBlogPost.mockResolvedValue(null);
+    mockPost(null);
 
     await expect(generateMetadata(props("missing"))).resolves.toEqual({
       title: "Post not found",
@@ -147,7 +149,7 @@ describe("blog post generateMetadata", () => {
 
 describe("BlogPostPage", () => {
   it("calls notFound() for an unknown slug", async () => {
-    mockFetchBlogPost.mockResolvedValue(null);
+    mockPost(null);
 
     await expect(BlogPostPage(props("missing"))).rejects.toMatchObject({
       digest: expect.stringContaining("404"),
@@ -162,7 +164,7 @@ describe("BlogPostPage", () => {
   });
 
   it("renders the title as the only H1, the dates, the reading time, the body and the sign-up call, and no cover", async () => {
-    mockFetchBlogPost.mockResolvedValue(post);
+    mockPost(post);
 
     render(await BlogPostPage(props("tailor-your-cv")));
 
@@ -186,7 +188,7 @@ describe("BlogPostPage", () => {
 
   it("reads the body at 230 words a minute, rounded up", async () => {
     const body = Array.from({ length: 461 }, () => "word").join(" ");
-    mockFetchBlogPost.mockResolvedValue({ ...post, bodyMarkdown: body });
+    mockPost({ ...post, bodyMarkdown: body });
 
     render(await BlogPostPage(props("tailor-your-cv")));
 
@@ -194,7 +196,7 @@ describe("BlogPostPage", () => {
   });
 
   it("shows one date when the post was not updated on a later day", async () => {
-    mockFetchBlogPost.mockResolvedValue({ ...post, updatedAt: "2026-10-19T18:00:00.000Z" });
+    mockPost({ ...post, updatedAt: "2026-10-19T18:00:00.000Z" });
 
     render(await BlogPostPage(props("tailor-your-cv")));
 
@@ -209,7 +211,7 @@ describe("BlogPostPage: the previous and next posts", () => {
   const moreLinks = () => screen.queryByRole("navigation", { name: "More posts" });
 
   it("links the older post as the previous one and the newer as the next one", async () => {
-    mockFetchBlogPost.mockResolvedValue({ ...post, previous: older, next: newer });
+    mockPost({ ...post, previous: older, next: newer });
 
     render(await BlogPostPage(props("tailor-your-cv")));
 
@@ -222,7 +224,7 @@ describe("BlogPostPage: the previous and next posts", () => {
   });
 
   it("shows only the previous post for the newest post", async () => {
-    mockFetchBlogPost.mockResolvedValue({ ...post, previous: older, next: null });
+    mockPost({ ...post, previous: older, next: null });
 
     render(await BlogPostPage(props("tailor-your-cv")));
 
@@ -232,7 +234,7 @@ describe("BlogPostPage: the previous and next posts", () => {
   });
 
   it("shows only the next post for the oldest post", async () => {
-    mockFetchBlogPost.mockResolvedValue({ ...post, previous: null, next: newer });
+    mockPost({ ...post, previous: null, next: newer });
 
     render(await BlogPostPage(props("tailor-your-cv")));
 
@@ -248,7 +250,7 @@ describe("BlogPostPage: the previous and next posts", () => {
     ["both are null (the only post)", { previous: null, next: null }],
     ["the backend sends neither", {}],
   ])("shows neither when %s", async (_label, neighbours) => {
-    mockFetchBlogPost.mockResolvedValue({ ...post, ...neighbours });
+    mockPost({ ...post, ...neighbours });
 
     render(await BlogPostPage(props("tailor-your-cv")));
 
@@ -261,7 +263,7 @@ describe("BlogPostPage: recent posts", () => {
   const recentPosts = () => screen.queryByRole("complementary", { name: "Recent posts" });
 
   it("lists the 5 newest other posts, with their dates, leaving this one out", async () => {
-    mockFetchBlogPost.mockResolvedValue(post);
+    mockPost(post);
     mockFetchBlogPosts.mockResolvedValue(
       listOf([
         summary("newest", 30),
@@ -275,7 +277,7 @@ describe("BlogPostPage: recent posts", () => {
 
     render(await BlogPostPage(props("tailor-your-cv")));
 
-    expect(mockFetchBlogPosts).toHaveBeenCalledWith(1, 6);
+    expect(mockFetchBlogPosts).toHaveBeenCalledWith(1, 6, "en");
     const list = within(recentPosts() as HTMLElement);
     expect(list.getByRole("heading", { level: 2, name: "Recent posts" })).toBeInTheDocument();
     expect(list.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
@@ -290,7 +292,7 @@ describe("BlogPostPage: recent posts", () => {
   });
 
   it("shows at most 5 when this post is not among the newest", async () => {
-    mockFetchBlogPost.mockResolvedValue(post);
+    mockPost(post);
     mockFetchBlogPosts.mockResolvedValue(listOf([30, 29, 28, 27, 26, 25].map((day) => summary(`post-${day}`, day))));
 
     render(await BlogPostPage(props("tailor-your-cv")));
@@ -306,7 +308,7 @@ describe("BlogPostPage: recent posts", () => {
     ["the list fails", true, () => mockFetchBlogPosts.mockRejectedValue(new BlogRequestError(503, "/posts"))],
     ["the list times out", true, () => mockFetchBlogPosts.mockRejectedValue(new DOMException("timeout", "TimeoutError"))],
   ])("is left out when %s, and the post still shows", async (_label, failed, arrange) => {
-    mockFetchBlogPost.mockResolvedValue(post);
+    mockPost(post);
     arrange();
 
     render(await BlogPostPage(props("tailor-your-cv")));
@@ -316,5 +318,27 @@ describe("BlogPostPage: recent posts", () => {
     expect(screen.queryByText("Recent posts")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(post.title);
     expect(screen.getByTestId("blog-markdown")).toBeInTheDocument();
+  });
+});
+
+describe("BlogPostPage: in a locale", () => {
+  it("reads the post in the visitor's locale, and the recent posts in the language it is shown in", async () => {
+    mockPost({ ...post, title: "Adapta tu CV", languages: ["en", "es"] }, "es");
+    mockFetchBlogPosts.mockResolvedValue({ ...listOf([summary("a", 20)]), language: "es" });
+
+    render(await BlogPostPage(props("tailor-your-cv", "es")));
+
+    expect(mockFetchBlogPost).toHaveBeenCalledWith("tailor-your-cv", "es");
+    expect(mockFetchBlogPosts).toHaveBeenCalledWith(1, 6, "es");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Adapta tu CV");
+  });
+
+  it("shows the English post and the English recent posts when the post has no version in the locale", async () => {
+    mockPost(post, "en");
+
+    render(await BlogPostPage(props("tailor-your-cv", "es")));
+
+    expect(mockFetchBlogPosts).toHaveBeenCalledWith(1, 6, "en");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(post.title);
   });
 });

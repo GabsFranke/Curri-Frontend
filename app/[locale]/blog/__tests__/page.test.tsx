@@ -3,17 +3,17 @@ import { render as rtlRender, screen, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import { notFound } from "next/navigation";
-import type { BlogPostList, BlogPostSummary } from "@/types/blog.types";
-import { BlogRequestError, fetchBlogPosts } from "@/lib/blog/blogServer";
+import type { BlogPostSummary } from "@/types/blog.types";
+import { BlogRequestError, fetchLocalizedBlogPosts, type LocalizedBlogPosts } from "@/lib/blog/blogServer";
 import BlogPage, { generateMetadata } from "../page";
 
 jest.mock("@/lib/blog/blogServer", () => ({
   ...jest.requireActual("@/lib/blog/blogServer"),
-  fetchBlogPosts: jest.fn(),
+  fetchLocalizedBlogPosts: jest.fn(),
 }));
 jest.mock("@/lib/logger", () => ({ logError: jest.fn() }));
 
-const mockFetchBlogPosts = fetchBlogPosts as jest.Mock;
+const mockFetchBlogPosts = fetchLocalizedBlogPosts as jest.Mock;
 
 const theme = createAppTheme("dark");
 const render = (ui: React.ReactElement) => rtlRender(<ThemeProvider theme={theme}>{ui}</ThemeProvider>);
@@ -40,15 +40,17 @@ const summary = (slug: string, title: string): BlogPostSummary => ({
   updatedAt: "2026-10-19T01:00:00.000Z",
 });
 
-const list = (items: BlogPostSummary[], page = 1, total = items.length): BlogPostList => ({
+const list = (items: BlogPostSummary[], page = 1, total = items.length): LocalizedBlogPosts => ({
   items,
   page,
   pageSize: 12,
   total,
+  language: "en",
+  languagesWithPosts: ["en"],
 });
 
-const props = (search: Record<string, string | string[]> = {}) => ({
-  params: Promise.resolve({ locale: "en" }),
+const props = (search: Record<string, string | string[]> = {}, locale = "en") => ({
+  params: Promise.resolve({ locale }),
   searchParams: Promise.resolve(search),
 });
 
@@ -75,7 +77,7 @@ describe("blog list generateMetadata", () => {
         images: [SHARE_IMAGE.url],
       },
     });
-    expect(mockFetchBlogPosts).toHaveBeenCalledWith(1);
+    expect(mockFetchBlogPosts).toHaveBeenCalledWith(1, 12, "en");
   });
 
   it("gives a later page its own title and canonical, indexed", async () => {
@@ -83,11 +85,21 @@ describe("blog list generateMetadata", () => {
 
     const metadata = await generateMetadata(props({ page: "3" }));
 
-    expect(mockFetchBlogPosts).toHaveBeenCalledWith(3);
+    expect(mockFetchBlogPosts).toHaveBeenCalledWith(3, 12, "en");
     expect(metadata.title).toBe("Blog: Page 3");
     expect(metadata.alternates?.canonical).toBe("https://curri-ai.com/blog?page=3");
     expect(metadata.openGraph).toMatchObject({ url: "https://curri-ai.com/blog?page=3", title: "Curri Blog: Page 3" });
     expect(metadata.robots).toBeUndefined();
+  });
+
+  it("is canonical in English, with no hreflang, for a locale without posts (the English list is shown)", async () => {
+    mockFetchBlogPosts.mockResolvedValue(list([summary("a", "A")]));
+
+    const metadata = await generateMetadata(props({ page: "2" }, "es"));
+
+    expect(metadata.alternates).toEqual({ canonical: "https://curri-ai.com/blog?page=2" });
+    expect(metadata.openGraph).toMatchObject({ url: "https://curri-ai.com/blog?page=2" });
+    expect(metadata.openGraph).not.toHaveProperty("locale");
   });
 
   it.each([["1"], ["0"], ["-2"], ["2.5"], ["abc"], [["2", "3"]]])(
@@ -214,6 +226,15 @@ describe("BlogPage", () => {
     expect(screen.getByRole("link", { name: "Explore features" })).toHaveAttribute("href", "/features");
   });
 
+  it("lists the visitor's language's posts, linking each at the visitor's locale", async () => {
+    mockFetchBlogPosts.mockResolvedValue({ ...list([summary("tailor-your-cv", "Adapta tu CV")]), language: "es" });
+
+    render(await BlogPage(props({}, "es")));
+
+    expect(mockFetchBlogPosts).toHaveBeenCalledWith(1, 12, "es");
+    expect(screen.getByRole("heading", { level: 2, name: "Adapta tu CV" })).toBeInTheDocument();
+  });
+
   it("shows a friendly message when the backend fails", async () => {
     mockFetchBlogPosts.mockRejectedValue(new BlogRequestError(503, "/posts"));
 
@@ -244,7 +265,7 @@ describe("BlogPage", () => {
 
     render(await BlogPage(props({ page: "10000" })));
 
-    expect(mockFetchBlogPosts).toHaveBeenCalledWith(10000);
+    expect(mockFetchBlogPosts).toHaveBeenCalledWith(10000, 12, "en");
     expect(screen.getByRole("link", { name: /^A/ })).toHaveAttribute("href", "/blog/a");
   });
 });

@@ -49,6 +49,12 @@ beforeEach(() => {
 });
 
 describe("TemplatesPage", () => {
+  it("reads the templates in the page's locale", async () => {
+    await renderPage();
+
+    expect(mockFetchAll).toHaveBeenCalledWith("en");
+  });
+
   it("is kept for five minutes and takes its metadata from the page's content", async () => {
     const metadata = await generateMetadata({ params: Promise.resolve({ locale: "en" }) });
     expect(revalidate).toBe(300);

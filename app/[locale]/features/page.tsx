@@ -32,8 +32,8 @@ export default async function FeaturesPage() {
   const { tourContent } = buildFeatureContent(await getTranslations("pages"), locale);
   const tCommon = await getTranslations("common");
   const [relatedPosts, templates, jobs, stats] = await Promise.all([
-    loadRelatedPosts(tourContent.blogKeywords),
-    fetchAllPublicTemplates(),
+    loadRelatedPosts(tourContent.blogKeywords, locale),
+    fetchAllPublicTemplates(locale),
     fetchNewestBoardJobs(),
     fetchBoardStats(),
   ]);

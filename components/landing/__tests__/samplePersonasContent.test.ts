@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { keywordCoverage } from "@/components/dashboard/cv-workspace/jobKeywords";
-import { SAMPLE_PEOPLE, type SamplePerson } from "../samplePersonas";
+import { SAMPLE_PEOPLE, samplePeople, type SamplePerson } from "../samplePersonas";
 import { toSegments } from "../heroData";
 import type { PersonaFile, TemplateFile } from "../sample/sampleFiles";
 
@@ -69,6 +69,83 @@ describe("sample people", () => {
         expect(template.frames).toHaveLength(file.writes.length + 1);
         expect(fs.existsSync(path.join(DIR, person.id, `${slug}.webp`))).toBe(true);
       }
+    });
+  }
+);
+
+/*
+ * The other languages: the same people as the English ones (ids, scores, statuses), their own words,
+ * and the keywords their requirements mark are words their rendered CV has.
+ */
+const LOCALES = ["es", "pt", "fr", "de", "it"];
+const dirOf = (locale: string) => path.join(DIR, locale);
+const localeFilesExist = (locale: string) => SAMPLE_PEOPLE.every((person) => fs.existsSync(path.join(dirOf(locale), `${person.id}.json`)));
+
+describe.each(LOCALES)("sample people in %s", (locale) => {
+  const people = samplePeople(locale);
+
+  it("are the same people with the same scores and statuses, in their own words", () => {
+    expect(people).not.toBe(SAMPLE_PEOPLE);
+    expect(people.map((person) => person.id)).toEqual(SAMPLE_PEOPLE.map((person) => person.id));
+    people.forEach((person, index) => {
+      const english = SAMPLE_PEOPLE[index];
+      expect(person.name).toBe(english.name);
+      expect(person.posting.company).toBe(english.posting.company);
+      expect(person.posting.match).toBe(english.posting.match);
+      expect(person.posting.requirements.map((requirement) => requirement.status)).toEqual(english.posting.requirements.map((requirement) => requirement.status));
+      expect(keywordsOf(person, ["met", "partial", "missing"]).length).toBe(keywordsOf(english, ["met", "partial", "missing"]).length);
+      expect(person.plan).toHaveLength(english.plan.length);
+      expect(person.answer).not.toBe(english.answer);
+      expect(Object.values(person.rows).every((row) => row.trim() !== "")).toBe(true);
+      expect(person.cvName).toContain(person.posting.title);
+      expect(person.cvName).toContain(person.posting.company);
+    });
+  });
+
+  it("have no em dash", () => {
+    const text = JSON.stringify(people);
+    expect(text).not.toContain(String.fromCharCode(8212));
+  });
+});
+
+(LOCALES.every(localeFilesExist) ? describe : describe.skip)(
+  LOCALES.every(localeFilesExist) ? "sample files by language" : "sample files by language (skipped: run npm run landing:samples in the backend)",
+  () => {
+    describe.each(LOCALES)("%s", (locale) => {
+      const people = samplePeople(locale);
+
+      it.each(people.map((person) => [person.name, person] as const))("%s's CV holds every keyword of the requirements it meets and nothing it lacks", (_name, person) => {
+        const file = readJson<PersonaFile>(locale, `${person.id}.json`);
+        const cv = cvOf(file);
+        const wanted = keywordsOf(person, ["met", "partial"]);
+
+        expect(keywordCoverage(wanted, cv).matched).toHaveLength(keywordCoverage(wanted, cv).total);
+        expect(keywordCoverage(keywordsOf(person, ["missing"]), cv).matched).toEqual([]);
+      });
+
+      it.each(people.map((person) => [person.name, person] as const))("%s has a chat row for every write, in the language, and a frame and a picture for each template", (_name, person) => {
+        const file = readJson<PersonaFile>(locale, `${person.id}.json`);
+        const english = readJson<PersonaFile>(`${person.id}.json`);
+
+        expect(file.persona).toBe(person.id);
+        expect(file.writes.map((write) => write.tool)).toEqual(english.writes.map((write) => write.tool));
+        file.writes.forEach((write, index) => {
+          expect(write.label).not.toBe(english.writes[index].label);
+          expect(write.input.user_facing_msg).toBe(write.label);
+        });
+        expect(file.templates).toEqual(english.templates);
+        for (const { slug } of file.templates) {
+          const template = readJson<TemplateFile>(locale, person.id, `${slug}.json`);
+          expect(template.frames).toHaveLength(file.writes.length + 1);
+          expect(fs.existsSync(path.join(dirOf(locale), person.id, `${slug}.webp`))).toBe(true);
+        }
+      });
+
+      it("writes no em dash", () => {
+        for (const person of people) {
+          expect(JSON.stringify(readJson<PersonaFile>(locale, `${person.id}.json`).writes)).not.toContain(String.fromCharCode(8212));
+        }
+      });
     });
   }
 );

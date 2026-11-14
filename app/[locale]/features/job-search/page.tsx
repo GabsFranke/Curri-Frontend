@@ -18,9 +18,10 @@ export const revalidate = 300;
  * without jobs it shows a scored job's requirements, so it is never empty.
  */
 export default async function JobSearchPage() {
-  const { jobSearchContent } = buildFeatureContent(await getTranslations("pages"), await getLocale());
+  const locale = await getLocale();
+  const { jobSearchContent } = buildFeatureContent(await getTranslations("pages"), locale);
   const [relatedPosts, jobs, stats] = await Promise.all([
-    loadRelatedPosts(jobSearchContent.blogKeywords),
+    loadRelatedPosts(jobSearchContent.blogKeywords, locale),
     fetchNewestBoardJobs(),
     fetchBoardStats(),
   ]);

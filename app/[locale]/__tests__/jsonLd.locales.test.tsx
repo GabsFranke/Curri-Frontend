@@ -1,7 +1,7 @@
 /**
  * The JSON-LD with two live locales (en, es): page and breadcrumb URLs follow the visitor's locale,
- * `inLanguage` is stated outside the default locale, a job posting keeps its one URL, and the blog,
- * written in English only, names its English URLs to every visitor.
+ * `inLanguage` is stated outside the default locale, a job posting keeps its one URL, and the blog
+ * names the URLs of the language a page is in.
  */
 
 import { renderToStaticMarkup } from "react-dom/server";
@@ -40,14 +40,14 @@ const jsonLdOf = (ui: React.ReactElement) =>
   JSON.parse(/<script[^>]*>([\s\S]*)<\/script>/.exec(renderToStaticMarkup(ui))?.[1] ?? "");
 
 describe("blog JSON-LD", () => {
-  it("names the English URLs of the list and a post for a Spanish visitor, and states no language", () => {
-    expect(items(blogBreadcrumb("es", t))).toEqual(["https://curri-ai.com", "https://curri-ai.com/blog"]);
-    expect(items(blogPostBreadcrumb(post, "es", t))).toEqual([
+  it("names the English URLs of the list and a post shown in English, and states no language", () => {
+    expect(items(blogBreadcrumb("en", t))).toEqual(["https://curri-ai.com", "https://curri-ai.com/blog"]);
+    expect(items(blogPostBreadcrumb(post, "en", t))).toEqual([
       "https://curri-ai.com",
       "https://curri-ai.com/blog",
       "https://curri-ai.com/blog/tailor-your-cv",
     ]);
-    const posting = blogPostingJsonLd(post, "es");
+    const posting = blogPostingJsonLd(post, "en");
     expect(posting).toMatchObject({
       url: "https://curri-ai.com/blog/tailor-your-cv",
       mainEntityOfPage: { "@id": "https://curri-ai.com/blog/tailor-your-cv" },
@@ -55,9 +55,18 @@ describe("blog JSON-LD", () => {
     expect(posting).not.toHaveProperty("inLanguage");
   });
 
-  it("keeps the English URLs, and states no language", () => {
-    expect(items(blogBreadcrumb("en", t))).toEqual(["https://curri-ai.com", "https://curri-ai.com/blog"]);
-    expect(blogPostingJsonLd(post, "en")).not.toHaveProperty("inLanguage");
+  it("names the Spanish URLs of the list and a post written in Spanish, and states the language", () => {
+    expect(items(blogBreadcrumb("es", t))).toEqual(["https://curri-ai.com/es", "https://curri-ai.com/es/blog"]);
+    expect(items(blogPostBreadcrumb(post, "es", t))).toEqual([
+      "https://curri-ai.com/es",
+      "https://curri-ai.com/es/blog",
+      "https://curri-ai.com/es/blog/tailor-your-cv",
+    ]);
+    expect(blogPostingJsonLd(post, "es")).toMatchObject({
+      url: "https://curri-ai.com/es/blog/tailor-your-cv",
+      mainEntityOfPage: { "@id": "https://curri-ai.com/es/blog/tailor-your-cv" },
+      inLanguage: "es",
+    });
   });
 });
 

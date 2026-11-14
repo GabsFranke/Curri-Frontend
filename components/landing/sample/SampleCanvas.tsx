@@ -18,6 +18,8 @@ import { frameHtml, thumbnailUrl, type PersonaFile, type TemplateFile } from "./
 
 export interface SampleCanvasProps {
   personId: string;
+  /** The language of the sample: where its thumbnails are. */
+  locale: string;
   persona: PersonaFile | null;
   /** The template the CV shows; null until its file has loaded. */
   template: TemplateFile | null;
@@ -38,7 +40,7 @@ export interface SampleCanvasProps {
  * its skeleton, reveals each new line and sweeps the keywords in. Once the run is over
  * a click on a line edits it in the page; the edit stays there until the sample starts over.
  */
-export default function SampleCanvas({ personId, persona, template, frame, writing, editable, keywords }: SampleCanvasProps) {
+export default function SampleCanvas({ personId, locale, persona, template, frame, writing, editable, keywords }: SampleCanvasProps) {
   const t = useTranslations("marketing");
   const canvasRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -140,7 +142,7 @@ export default function SampleCanvas({ personId, persona, template, frame, writi
             zoomLevel={zoom.level}
             zoomFit={zoom.fit}
             editable={editable}
-            placeholderSrc={finished ? thumbnailUrl(personId, template.slug) : null}
+            placeholderSrc={finished ? thumbnailUrl(personId, template.slug, locale) : null}
             onPageCount={setPages}
             onFitZoom={(level) => setZoom((current) => ({ ...current, fitLevel: level, ...(current.fit && { level }) }))}
             onElementClick={editLine}

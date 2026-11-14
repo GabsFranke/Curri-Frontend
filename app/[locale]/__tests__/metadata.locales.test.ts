@@ -1,11 +1,11 @@
 /**
  * The public pages' metadata with two live locales (en, es): every page that has a version in each
  * locale names its own canonical, one hreflang alternate per locale with x-default, and its locale's
- * Open Graph locale and URL. A job posting, the legal pages and the blog (written in English only)
- * have one URL, the default locale's.
+ * Open Graph locale and URL. A job posting and the legal pages have one URL, the default locale's; a blog
+ * page has one in each language the blog has it in.
  */
 
-import { fetchBlogPost, fetchBlogPosts } from "@/lib/blog/blogServer";
+import { fetchLocalizedBlogPost, fetchLocalizedBlogPosts } from "@/lib/blog/blogServer";
 import { fetchBoardStats, fetchPublicJob } from "@/lib/jobs/publicJobsServer";
 import { fetchPublicTemplate } from "@/lib/templates/publicTemplatesServer";
 import { rootMetadata } from "../rootMetadata";
@@ -27,8 +27,8 @@ jest.mock("@/i18n/routing", () => ({ routing: jest.requireActual("@/lib/i18n/__t
 jest.mock("@/i18n/navigation", () => jest.requireActual("@/lib/i18n/__tests__/twoLocales.harness").twoLocaleNavigation);
 jest.mock("@/lib/blog/blogServer", () => ({
   ...jest.requireActual("@/lib/blog/blogServer"),
-  fetchBlogPosts: jest.fn(),
-  fetchBlogPost: jest.fn(),
+  fetchLocalizedBlogPosts: jest.fn(),
+  fetchLocalizedBlogPost: jest.fn(),
 }));
 jest.mock("@/lib/jobs/publicJobsServer", () => ({
   ...jest.requireActual("@/lib/jobs/publicJobsServer"),
@@ -53,21 +53,24 @@ const both = (path: string, locale: "en" | "es") => ({
   languages: { en: url("en", path), es: url("es", path), "x-default": url("en", path) },
 });
 
+const blogPostData = {
+  slug: "tailor-your-cv",
+  title: "Tailor your CV",
+  description: "How.",
+  bodyMarkdown: "Body",
+  images: [],
+  coverImageUrl: null,
+  coverImageAlt: null,
+  publishedAt: "2026-10-19T01:00:00.000Z",
+  updatedAt: "2026-10-19T01:00:00.000Z",
+  previous: null,
+  next: null,
+};
+
 beforeEach(() => {
-  (fetchBlogPosts as jest.Mock).mockResolvedValue({ items: [], page: 1, pageSize: 12, total: 0 });
-  (fetchBlogPost as jest.Mock).mockResolvedValue({
-    slug: "tailor-your-cv",
-    title: "Tailor your CV",
-    description: "How.",
-    bodyMarkdown: "Body",
-    images: [],
-    coverImageUrl: null,
-    coverImageAlt: null,
-    publishedAt: "2026-10-19T01:00:00.000Z",
-    updatedAt: "2026-10-19T01:00:00.000Z",
-    previous: null,
-    next: null,
-  });
+  // The English posts, as the blog answers a locale it has none in.
+  (fetchLocalizedBlogPosts as jest.Mock).mockResolvedValue({ items: [], page: 1, pageSize: 12, total: 0, language: "en" });
+  (fetchLocalizedBlogPost as jest.Mock).mockResolvedValue({ post: blogPostData, language: "en" });
   (fetchBoardStats as jest.Mock).mockResolvedValue(null);
   (fetchPublicJob as jest.Mock).mockResolvedValue({
     id: "abc",
@@ -131,7 +134,7 @@ describe("pages in every locale", () => {
   });
 });
 
-describe("the blog, written in English only", () => {
+describe("the blog in a locale it has no posts in", () => {
   it.each([
     ["the blog", "/blog", (locale: string) => blogList({ params: params(locale), searchParams: Promise.resolve({}) })],
     [
@@ -157,6 +160,49 @@ describe("the blog, written in English only", () => {
     const metadata = await blogList({ params: params("es"), searchParams: Promise.resolve({ page: "3" }) });
 
     expect(metadata.alternates).toEqual({ canonical: `${SITE}/blog?page=3` });
+  });
+});
+
+describe("the blog in a locale it has posts in", () => {
+  it("names the list in each language with posts, canonical in the visitor's own", async () => {
+    (fetchLocalizedBlogPosts as jest.Mock).mockResolvedValue({
+      items: [],
+      page: 1,
+      pageSize: 12,
+      total: 1,
+      language: "es",
+      languagesWithPosts: ["en", "es"],
+    });
+
+    const metadata = await blogList({ params: params("es"), searchParams: Promise.resolve({ page: "2" }) });
+
+    expect(fetchLocalizedBlogPosts).toHaveBeenCalledWith(2, 12, "es");
+    expect(metadata.alternates).toEqual(both("/blog?page=2", "es"));
+    expect(metadata.openGraph).toMatchObject({ url: url("es", "/blog?page=2"), locale: "es_ES" });
+  });
+
+  it("names a post in each language it exists in, canonical in the visitor's own", async () => {
+    (fetchLocalizedBlogPost as jest.Mock).mockResolvedValue({
+      post: { ...blogPostData, languages: ["en", "es"] },
+      language: "es",
+    });
+
+    const metadata = await blogPost({ params: params("es", { slug: "tailor-your-cv" }) });
+
+    expect(fetchLocalizedBlogPost).toHaveBeenCalledWith("tailor-your-cv", "es");
+    expect(metadata.alternates).toEqual(both("/blog/tailor-your-cv", "es"));
+    expect(metadata.openGraph).toMatchObject({ url: url("es", "/blog/tailor-your-cv"), locale: "es_ES" });
+  });
+
+  it("ignores a language the site does not serve", async () => {
+    (fetchLocalizedBlogPost as jest.Mock).mockResolvedValue({
+      post: { ...blogPostData, languages: ["en", "ja"] },
+      language: "en",
+    });
+
+    const metadata = await blogPost({ params: params("en", { slug: "tailor-your-cv" }) });
+
+    expect(metadata.alternates).toEqual({ canonical: url("en", "/blog/tailor-your-cv") });
   });
 });
 

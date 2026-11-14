@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { notFound } from "next/navigation";
 import type { BlogPost } from "@/types/blog.types";
-import { fetchBlogPost } from "@/lib/blog/blogServer";
+import { fetchLocalizedBlogPost, fetchLocalizedBlogPosts } from "@/lib/blog/blogServer";
 import BlogPostStructuredData from "../blog/[slug]/page";
 import BlogStructuredData from "../blog/page";
 
@@ -10,9 +10,20 @@ jest.mock("next/navigation", () => ({
   ...jest.requireActual("next/navigation"),
   usePathname: () => mockPathname,
 }));
-jest.mock("@/lib/blog/blogServer", () => ({ fetchBlogPost: jest.fn() }));
+jest.mock("@/lib/blog/blogServer", () => ({
+  BLOG_PAGE_SIZE: 12,
+  fetchLocalizedBlogPost: jest.fn(),
+  fetchLocalizedBlogPosts: jest.fn(),
+}));
 
-const mockFetchBlogPost = fetchBlogPost as jest.Mock;
+const mockFetchBlogPosts = fetchLocalizedBlogPosts as jest.Mock;
+const mockFetchLocalizedBlogPost = fetchLocalizedBlogPost as jest.Mock;
+/** The post as the blog answers: found, in `language`; or null. */
+const mockFetchBlogPost = {
+  mockResolvedValue: (found: BlogPost | null, language = "en") =>
+    mockFetchLocalizedBlogPost.mockResolvedValue(found && { post: found, language }),
+  mockRejectedValue: (error: unknown) => mockFetchLocalizedBlogPost.mockRejectedValue(error),
+};
 
 const BREAKOUT = "</script><script>alert(1)</script>";
 
@@ -46,10 +57,24 @@ async function renderPostSlot(slug: string): Promise<string> {
 }
 
 describe("@structured blog slot", () => {
-  it("gives the list its breadcrumb: Home > Blog", () => {
+  it("gives the list its breadcrumb: Home > Blog", async () => {
     mockPathname = "/blog";
+    mockFetchBlogPosts.mockResolvedValue({ items: [], page: 1, pageSize: 12, total: 0, language: "en" });
 
-    expect(jsonLd(renderToStaticMarkup(<BlogStructuredData />))).toEqual([
+    const element = await BlogStructuredData({ params: Promise.resolve({ locale: "en" }) });
+
+    expect(mockFetchBlogPosts).toHaveBeenCalledWith(1, 12, "en");
+    expect(jsonLd(renderToStaticMarkup(element))).toEqual([
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [HOME, BLOG] },
+    ]);
+  });
+
+  it("falls back to the English URLs when the backend fails (the list page reports the error)", async () => {
+    mockFetchBlogPosts.mockRejectedValue(new Error("503"));
+
+    const element = await BlogStructuredData({ params: Promise.resolve({ locale: "es" }) });
+
+    expect(jsonLd(renderToStaticMarkup(element))).toEqual([
       { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [HOME, BLOG] },
     ]);
   });
@@ -61,7 +86,7 @@ describe("@structured blog post slot", () => {
 
     const payloads = jsonLd(await renderPostSlot("tailor-your-cv"));
 
-    expect(mockFetchBlogPost).toHaveBeenCalledWith("tailor-your-cv");
+    expect(mockFetchLocalizedBlogPost).toHaveBeenCalledWith("tailor-your-cv", "en");
     const curri = { "@type": "Organization", name: "Curri", url: "https://curri-ai.com" };
     expect(payloads).toEqual([
       {

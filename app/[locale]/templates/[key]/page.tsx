@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: TemplatePageProps): Promise<M
   const t = await getTranslations({ locale, namespace: "pages" });
   let template: PublicTemplate | null;
   try {
-    template = await fetchPublicTemplate(key);
+    template = await fetchPublicTemplate(key, locale);
   } catch (error) {
     // The page reaches its error page; a rejected metadata would render no robots tag at all.
     unstable_rethrow(error);
@@ -59,7 +59,7 @@ export async function generateMetadata({ params }: TemplatePageProps): Promise<M
 export default async function TemplatePage({ params }: TemplatePageProps) {
   const { locale, key } = await params;
   const t = await getTranslations({ locale, namespace: "pages" });
-  const [template, all] = await Promise.all([fetchPublicTemplate(key), fetchAllPublicTemplates()]);
+  const [template, all] = await Promise.all([fetchPublicTemplate(key, locale), fetchAllPublicTemplates(locale)]);
   if (!template) notFound();
 
   const others = (all ?? []).filter((other) => other.id !== template.id);

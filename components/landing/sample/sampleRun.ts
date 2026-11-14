@@ -1,6 +1,7 @@
 import type { ChatMessage } from "@/components/dashboard/chat/types/chat.types";
 import type { TodoItem } from "@/hooks/useTodoState";
 import { tailorCvMessage } from "@/lib/chat/cvAgentMessages";
+import type { CommonTranslator } from "@/lib/englishCommon";
 import { EMPTY_TURN_STREAM, applyTurnEvents, type TurnEventInput, type TurnStream } from "@/lib/chat/turnStream";
 import { MODEL_PRICES } from "@/lib/pricing";
 import { toSegments } from "../heroData";
@@ -159,11 +160,12 @@ interface StepDraft extends Omit<RunStep, "rows"> {
 
 /**
  * The run for `person`, step by step. Each row carries `elapsed_time` and
- * `credits_used` as running totals that end at the run's cost.
+ * `credits_used` as running totals that end at the run's cost. `common` is the
+ * "common" translator of the page's language, which words the user's first message
+ * (English without it).
  */
-export function buildRun(person: SamplePerson, file: PersonaFile): RunStep[] {
-  const { posting } = person;
-  const cvName = `${posting.title} at ${posting.company}`;
+export function buildRun(person: SamplePerson, file: PersonaFile, common?: CommonTranslator): RunStep[] {
+  const { posting, cvName, rows: labels } = person;
   const drafts: StepDraft[] = [];
   let calls = 0;
   let rowCount = 0;
@@ -202,7 +204,7 @@ export function buildRun(person: SamplePerson, file: PersonaFile): RunStep[] {
   };
 
   // 1. The user asks.
-  step(400, { rows: [newRow("USER", tailorCvMessage(posting.title, posting.company), { attachment: null, attachments: [] })] });
+  step(400, { rows: [newRow("USER", tailorCvMessage(posting.title, posting.company, common), { attachment: null, attachments: [] })] });
 
   // 2. Curri reads the three skills it follows.
   const skillCall = nextCall();
@@ -224,14 +226,14 @@ export function buildRun(person: SamplePerson, file: PersonaFile): RunStep[] {
   const planCall = nextCall();
   const seconds = think(planCall, person.thinking, 250);
   const created = planOf(person.plan, ["in_progress"]);
-  const plan = call(planCall, "write_todo", { operation: "create", todos: created, user_facing_msg: `Planning the ${posting.company} CV` }, {
-    user_facing_msg: `Planning the ${posting.company} CV`,
+  const plan = call(planCall, "write_todo", { operation: "create", todos: created, user_facing_msg: labels.planning }, {
+    user_facing_msg: labels.planning,
     reasoning: person.thinking,
     reasoning_seconds: seconds,
   });
   const sections = [...new Set(file.writes.map((write) => SECTIONS[write.tool]).filter(Boolean))];
-  const create = call(planCall, "create_cv_metadata", { cv_name: cvName, sections_to_include: sections, user_facing_msg: `Setting up your ${posting.company} CV` }, {
-    user_facing_msg: `Setting up your ${posting.company} CV`,
+  const create = call(planCall, "create_cv_metadata", { cv_name: cvName, sections_to_include: sections, user_facing_msg: labels.setup }, {
+    user_facing_msg: labels.setup,
   });
   step(250, { rows: [plan.row, create.row] });
   step(450, { rows: [result(create, planCall, "create_cv_metadata", `Created the CV "${cvName}"`, { cv_id: SAMPLE_CV_ID })], frame: 0, writing: true });
@@ -240,7 +242,7 @@ export function buildRun(person: SamplePerson, file: PersonaFile): RunStep[] {
   // 5. The plan moves on.
   const advanceCall = nextCall();
   const moved = planOf(person.plan, ["completed", "in_progress"]);
-  const advance = call(advanceCall, "write_todo", { operation: "update", todos: moved, user_facing_msg: "Updating the plan" }, { user_facing_msg: "Updating the plan" });
+  const advance = call(advanceCall, "write_todo", { operation: "update", todos: moved, user_facing_msg: labels.updating }, { user_facing_msg: labels.updating });
   step(500, { rows: [advance.row] });
   step(120, { rows: [result(advance, advanceCall, "write_todo", todoSummary("Successfully updated todos", moved))] });
 
@@ -265,7 +267,7 @@ export function buildRun(person: SamplePerson, file: PersonaFile): RunStep[] {
   step(300, { rows: [result(read, checkCall, "get_cv_by_id", `The CV has all ${file.writes.length} parts written.`, { cv_id: SAMPLE_CV_ID })] });
   const finishCall = nextCall();
   const finished = planOf(person.plan, person.plan.map(() => "completed"));
-  const finish = call(finishCall, "write_todo", { operation: "update", todos: finished, user_facing_msg: "Marking all CV tasks complete" }, { user_facing_msg: "Marking all CV tasks complete" });
+  const finish = call(finishCall, "write_todo", { operation: "update", todos: finished, user_facing_msg: labels.finishing }, { user_facing_msg: labels.finishing });
   step(300, { rows: [finish.row] });
   step(100, { rows: [result(finish, finishCall, "write_todo", todoSummary("Successfully updated todos", finished))], writing: false });
 
@@ -308,13 +310,14 @@ function stamp(drafts: StepDraft[]): RunStep[] {
 // ---------------------------------------------------------------- for screen readers
 
 /** The session in words, for screen readers (the chat is hidden from them). */
-export function sampleSummary(person: SamplePerson, templateName: string | undefined, t: MarketingT): string {
+export function sampleSummary(person: SamplePerson, templateName: string | undefined, t: MarketingT, locale = "en"): string {
   const { posting } = person;
   const met = posting.requirements.filter((requirement) => requirement.status === "met").length;
   const partial = posting.requirements.filter((requirement) => requirement.status === "partial").length;
   return t("landing.sample.summary", {
     name: person.name,
-    role: person.role.toLowerCase(),
+    // German nouns keep their capital.
+    role: locale === "de" ? person.role : person.role.toLowerCase(),
     title: posting.title,
     company: posting.company,
     match: posting.match,

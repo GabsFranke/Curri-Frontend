@@ -196,7 +196,7 @@ describe("features overview", () => {
     mockRelated.mockResolvedValue(POSTS);
     const { unmount } = await renderPage(FeaturesPage);
 
-    expect(mockRelated).toHaveBeenCalledWith(tourContent.blogKeywords);
+    expect(mockRelated).toHaveBeenCalledWith(tourContent.blogKeywords, "en");
     const related = screen.getByRole("region", { name: "Related reading" });
     expect(within(related).getByRole("link", { name: /ATS, Explained/ })).toHaveAttribute("href", "/blog/ats-explained");
     unmount();
@@ -295,7 +295,7 @@ describe.each([
     mockRelated.mockResolvedValue(POSTS);
     const { unmount } = await renderPage(Page);
 
-    expect(mockRelated).toHaveBeenCalledWith(content.blogKeywords);
+    expect(mockRelated).toHaveBeenCalledWith(content.blogKeywords, "en");
     const related = screen.getByRole("region", { name: "Related reading" });
     expect(within(related).getByRole("link", { name: /ATS, Explained/ })).toHaveAttribute("href", "/blog/ats-explained");
     unmount();

@@ -42,6 +42,8 @@ export interface SampleOptions {
   section_visibility?: Record<string, boolean>;
   /** The section order, as a CV's; the template's when left out. */
   section_order?: string[];
+  /** The language the sample CV is written and printed in (its dates and section titles); English when left out. */
+  locale?: string;
 }
 
 /** A made-up person whose CV can fill a template's preview. */

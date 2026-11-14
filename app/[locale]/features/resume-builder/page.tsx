@@ -12,8 +12,9 @@ export const generateMetadata = featureMetadata("resumeBuilderContent");
 export const revalidate = 300;
 
 export default async function ResumeBuilderPage() {
-  const { resumeBuilderContent } = buildFeatureContent(await getTranslations("pages"), await getLocale());
-  const relatedPosts = await loadRelatedPosts(resumeBuilderContent.blogKeywords);
+  const locale = await getLocale();
+  const { resumeBuilderContent } = buildFeatureContent(await getTranslations("pages"), locale);
+  const relatedPosts = await loadRelatedPosts(resumeBuilderContent.blogKeywords, locale);
   const { seo } = resumeBuilderContent;
   return (
     <>

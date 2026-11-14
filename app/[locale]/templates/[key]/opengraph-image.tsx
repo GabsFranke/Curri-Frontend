@@ -21,7 +21,7 @@ export default async function Image({ params }: { params: Promise<{ locale: stri
   const { locale, key } = await params;
   const t = await getTranslations({ locale, namespace: "pages" });
   try {
-    const template = await fetchPublicTemplate(key);
+    const template = await fetchPublicTemplate(key, locale);
     if (template) return shareImage({ label: t("publicTemplates.meta.shareLabel"), title: template.name });
   } catch (error) {
     unstable_rethrow(error);

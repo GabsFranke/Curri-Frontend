@@ -12,8 +12,9 @@ export const generateMetadata = featureMetadata("careerCoachingContent");
 export const revalidate = 300;
 
 export default async function CareerCoachingPage() {
-  const { careerCoachingContent } = buildFeatureContent(await getTranslations("pages"), await getLocale());
-  const relatedPosts = await loadRelatedPosts(careerCoachingContent.blogKeywords);
+  const locale = await getLocale();
+  const { careerCoachingContent } = buildFeatureContent(await getTranslations("pages"), locale);
+  const relatedPosts = await loadRelatedPosts(careerCoachingContent.blogKeywords, locale);
   const { seo } = careerCoachingContent;
   return (
     <>

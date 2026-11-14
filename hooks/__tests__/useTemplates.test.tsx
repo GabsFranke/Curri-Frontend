@@ -5,6 +5,9 @@ import { rememberedTemplateImage } from "@/lib/templateImageMemo";
 
 jest.mock("swr", () => ({ __esModule: true, default: jest.fn(), mutate: jest.fn() }));
 
+// The module the hooks import (jest.setup mocks it), so a test can change the locale.
+const nextIntl = jest.requireMock("next-intl");
+
 const mockUseSWR = useSWR as unknown as jest.Mock;
 
 beforeEach(() => {
@@ -36,6 +39,31 @@ describe("useTemplates", () => {
     expect(url.searchParams.has("sort")).toBe(false);
     expect(url.searchParams.has("photo")).toBe(false);
     expect(url.searchParams.has("styleId")).toBe(false);
+  });
+});
+
+describe("the templates in the visitor's locale", () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it("asks for no locale in the default one, which is the English a backend without translations answers", () => {
+    renderHook(() => useTemplates({ limit: 24 }));
+    renderHook(() => useTemplateRows({ by: "style", offset: 0, rows: 6, cards: 6 }));
+
+    expect(mockUseSWR.mock.calls.map(([key]) => new URL(key as string, "http://x").searchParams.has("locale"))).toEqual([false, false]);
+  });
+
+  it("asks for the list and the rows in the locale, each a key of its own", () => {
+    jest.spyOn(nextIntl, "useLocale").mockReturnValue("es");
+
+    renderHook(() => useTemplates({ limit: 24 }));
+    const list = keyOf();
+    renderHook(() => useTemplateRows({ by: "photo", offset: 0, rows: 6, cards: 6 }));
+    const rows = keyOf();
+
+    expect(list.searchParams.get("locale")).toBe("es");
+    expect(rows.searchParams.get("locale")).toBe("es");
+    expect(isTemplateListKey(`${list.pathname}${list.search}`)).toBe(true);
+    expect(isTemplateListKey(`${rows.pathname}${rows.search}`)).toBe(true);
   });
 });
 

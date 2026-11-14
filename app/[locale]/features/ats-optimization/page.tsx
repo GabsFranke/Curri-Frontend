@@ -12,8 +12,9 @@ export const generateMetadata = featureMetadata("atsOptimizationContent");
 export const revalidate = 300;
 
 export default async function AtsOptimizationPage() {
-  const { atsOptimizationContent } = buildFeatureContent(await getTranslations("pages"), await getLocale());
-  const relatedPosts = await loadRelatedPosts(atsOptimizationContent.blogKeywords);
+  const locale = await getLocale();
+  const { atsOptimizationContent } = buildFeatureContent(await getTranslations("pages"), locale);
+  const relatedPosts = await loadRelatedPosts(atsOptimizationContent.blogKeywords, locale);
   const { seo } = atsOptimizationContent;
   return (
     <>

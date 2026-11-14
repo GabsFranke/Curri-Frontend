@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocale } from "next-intl";
 import { useTemplateData } from "@/hooks/useTemplateData";
 import { useMostUsedTemplates, useTemplatePages } from "@/hooks/useTemplates";
 import type { Template, TemplateListItem } from "@/types/style.types";
@@ -49,7 +50,7 @@ export function useTemplatePicker(chosenId: string | null | undefined, enabled =
   if (enabled && ready && !searching && !pages.isLoading && chosenId && chosenId !== pinnedId && !loaded(chosenId)) {
     setPinnedId(chosenId);
   }
-  const { template: fetched, error: pinnedError } = useTemplateData(pinnedId);
+  const { template: fetched, error: pinnedError } = useTemplateData(pinnedId, useLocale());
   const pinned: TemplateChoice | undefined = !searching && fetched && fetched.id === pinnedId ? fetched : undefined;
   // The chosen template cannot be read (an old link, or another user's private one): the caller drops the choice.
   const chosenFailed = Boolean(pinnedError) && !fetched && pinnedId !== null && pinnedId === chosenId;

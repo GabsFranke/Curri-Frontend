@@ -51,6 +51,18 @@ beforeEach(() => {
   mockFetchAll.mockResolvedValue([template(0, ["Modern", "Photo"]), ...OTHERS]);
 });
 
+describe("the page's locale", () => {
+  it("is what the template, the others and the metadata are read in", async () => {
+    const es = { params: Promise.resolve({ locale: "es", key: "key-0" }) };
+
+    await generateMetadata(es);
+    await TemplatePage(es);
+
+    expect(mockFetchOne).toHaveBeenCalledWith("key-0", "es");
+    expect(mockFetchAll).toHaveBeenCalledWith("es");
+  });
+});
+
 describe("generateMetadata", () => {
   it("titles, describes and addresses the template", async () => {
     const metadata = await generateMetadata(props("key-0"));

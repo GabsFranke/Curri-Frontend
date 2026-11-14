@@ -43,7 +43,7 @@ describe("template share image", () => {
   it("draws the template's name under 'Resume template'", async () => {
     mockFetchOne.mockResolvedValue({ key: "strata", name: "Strata" });
     expect(await drawn("strata")).toEqual({ label: "Resume template", title: "Strata" });
-    expect(mockFetchOne).toHaveBeenCalledWith("strata");
+    expect(mockFetchOne).toHaveBeenCalledWith("strata", "en");
   });
 
   it("draws the /templates image's words for an unknown key", async () => {

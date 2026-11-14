@@ -4,16 +4,16 @@ import { getTranslations } from "next-intl/server";
 import Box from "@mui/material/Box";
 import ArticleOutlinedIcon from "@mui/icons-material/ArticleOutlined";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlined";
-import type { BlogPostList } from "@/types/blog.types";
 import EmptyState from "@/components/ui/EmptyState";
 import { DisplayTitle, Lede, NARROW, PublicContainer } from "@/components/public";
 import BlogPostCard from "@/components/blog/BlogPostCard";
 import BlogPagination from "@/components/blog/BlogPagination";
-import { BLOG_MAX_PAGE, fetchBlogPosts } from "@/lib/blog/blogServer";
+import { BLOG_MAX_PAGE, BLOG_PAGE_SIZE, fetchLocalizedBlogPosts, type LocalizedBlogPosts } from "@/lib/blog/blogServer";
 import { logError } from "@/lib/logger";
 import type { RawSearchParams } from "@/app/[locale]/jobs/jobsRoutes";
+import { routing } from "@/i18n/routing";
 import { localePath, localizedUrl, pageAlternates, pageOgLocale } from "@/lib/i18n/seo";
-import { BLOG_LOCALES, blogContentLocale, blogPageHref, blogShareImage } from "./blogSeo";
+import { blogLanguages, blogPageHref, blogShareImage } from "./blogSeo";
 
 /*
  * Rendered on each request (reading `searchParams` makes it dynamic), never
@@ -44,9 +44,14 @@ export async function generateMetadata({ params, searchParams }: BlogPageProps):
   const description = t("blog.description");
   const shareImage = blogShareImage(t);
   const path = blogPageHref(page);
+  // The page's posts decide its languages: the locale's own when it has posts, else the English ones.
+  let languages = blogLanguages();
+  let content: string = routing.defaultLocale;
   let failed = false;
   try {
-    await fetchBlogPosts(page);
+    const list = await fetchLocalizedBlogPosts(page, BLOG_PAGE_SIZE, locale);
+    languages = blogLanguages(list.languagesWithPosts);
+    content = list.language;
   } catch (error) {
     // The page shows the failure; its message is no page to index.
     unstable_rethrow(error);
@@ -55,12 +60,12 @@ export async function generateMetadata({ params, searchParams }: BlogPageProps):
   return {
     title,
     description,
-    alternates: pageAlternates(path, locale, BLOG_LOCALES),
+    alternates: pageAlternates(path, locale, languages),
     openGraph: {
       type: "website",
       siteName: "Curri",
-      ...pageOgLocale(blogContentLocale(locale)),
-      url: localizedUrl(blogContentLocale(locale), path),
+      ...pageOgLocale(content),
+      url: localizedUrl(content, path),
       title: shareTitle,
       description,
       images: [shareImage],
@@ -76,9 +81,9 @@ export async function generateMetadata({ params, searchParams }: BlogPageProps):
 }
 
 /** The page's posts, or null when the backend failed (logged). */
-async function loadPosts(page: number): Promise<BlogPostList | null> {
+async function loadPosts(page: number, locale: string): Promise<LocalizedBlogPosts | null> {
   try {
-    return await fetchBlogPosts(page);
+    return await fetchLocalizedBlogPosts(page, BLOG_PAGE_SIZE, locale);
   } catch (error) {
     unstable_rethrow(error);
     logError("Blog posts failed", error);
@@ -107,7 +112,7 @@ export default async function BlogPage({ params, searchParams }: BlogPageProps) 
   const t = await getTranslations({ locale, namespace: "pages" });
   const page = parsePage((await searchParams).page);
   if (page > BLOG_MAX_PAGE) notFound();
-  const data = await loadPosts(page);
+  const data = await loadPosts(page, locale);
   if (data && data.items.length === 0 && page > 1) notFound();
 
   const featured = page === 1 ? data?.items[0] : undefined;

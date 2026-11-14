@@ -3,6 +3,9 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { SWRConfig } from "swr";
 import { revalidateTemplateLists, useTemplatePages } from "../useTemplates";
 
+// The module the hooks import (jest.setup mocks it), so a test can change the locale.
+const nextIntl = jest.requireMock("next-intl");
+
 const mockFetcher = jest.fn();
 jest.mock("@/lib/swrFetchers", () => ({ swrFetcher: (...args: unknown[]) => mockFetcher(...args) }));
 
@@ -23,6 +26,7 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
 const urls = () => mockFetcher.mock.calls.map(([url]) => new URL(url as string, "http://x"));
 
 beforeEach(() => mockFetcher.mockReset());
+afterEach(() => jest.restoreAllMocks());
 
 describe("useTemplatePages", () => {
   it("loads one page, then the next as asked, and stops at the last", async () => {
@@ -45,6 +49,18 @@ describe("useTemplatePages", () => {
     expect(urls().map((url) => url.searchParams.get("page"))).toEqual(["1", "2", "3"]);
     act(() => result.current.loadMore());
     expect(mockFetcher).toHaveBeenCalledTimes(3);
+  });
+
+  it("asks for each page in the visitor's locale", async () => {
+    jest.spyOn(nextIntl, "useLocale").mockReturnValue("es");
+    serve(3);
+    const { result } = renderHook(() => useTemplatePages({ limit: 2 }), { wrapper });
+
+    await waitFor(() => expect(result.current.templates).toHaveLength(2));
+    act(() => result.current.loadMore());
+    await waitFor(() => expect(result.current.templates).toHaveLength(3));
+
+    expect(urls().map((url) => url.searchParams.get("locale"))).toEqual(["es", "es"]);
   });
 
   it("sends the search as q and no group, and shows a template that moved between pages once", async () => {

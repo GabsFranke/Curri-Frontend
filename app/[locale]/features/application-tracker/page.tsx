@@ -12,8 +12,9 @@ export const generateMetadata = featureMetadata("applicationTrackerContent");
 export const revalidate = 300;
 
 export default async function ApplicationTrackerPage() {
-  const { applicationTrackerContent } = buildFeatureContent(await getTranslations("pages"), await getLocale());
-  const relatedPosts = await loadRelatedPosts(applicationTrackerContent.blogKeywords);
+  const locale = await getLocale();
+  const { applicationTrackerContent } = buildFeatureContent(await getTranslations("pages"), locale);
+  const relatedPosts = await loadRelatedPosts(applicationTrackerContent.blogKeywords, locale);
   // The sample dates of the board count from this day, the same on the server and in the browser.
   const today = new Date().toISOString();
   const { seo } = applicationTrackerContent;

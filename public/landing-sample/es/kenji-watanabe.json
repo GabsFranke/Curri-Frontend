@@ -1,0 +1,234 @@
+{
+ "persona": "kenji-watanabe",
+ "name": "Kenji Watanabe",
+ "photo": "data:image/webp;base64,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",
+ "photoToken": "__CURRI_SAMPLE_PHOTO__",
+ "templates": [
+  {
+   "slug": "carte",
+   "name": "Carte"
+  },
+  {
+   "slug": "index-tab",
+   "name": "Index Tab"
+  },
+  {
+   "slug": "keyline",
+   "name": "Keyline"
+  }
+ ],
+ "writes": [
+  {
+   "tool": "update_about_me",
+   "label": "Actualizando tus datos personales",
+   "input": {
+    "about_me": {
+     "full_name": "Kenji Watanabe",
+     "target_job_title": "Chef Ejecutivo, Restaurante y Banquetes",
+     "email": "kenji.watanabe@email.com",
+     "phone": "(604) 555-0178",
+     "address": "Vancouver, BC",
+     "links": [
+      {
+       "key": "Instagram",
+       "value": "https://instagram.com/chefkenjiwatanabe"
+      },
+      {
+       "key": "LinkedIn",
+       "value": "https://linkedin.com/in/kenji-watanabe-chef"
+      }
+     ]
+    },
+    "user_facing_msg": "Actualizando tus datos personales"
+   }
+  },
+  {
+   "tool": "update_summary",
+   "label": "Escribiendo tu perfil adaptado",
+   "input": {
+    "summary": "Chef ejecutivo con más de 20 años en cocinas profesionales, formado en Vancouver y Osaka. He dirigido banquetes de hotel de hasta 400 invitados y un equipo de cocina de 32 personas con un presupuesto de alimentos de 2,4 millones de $, y en Kaigan bajé el coste de materia prima al 28%. Construyo las cartas en torno a lo que traen cada semana los pescadores y agricultores locales, y dirijo cocinas tranquilas, organizadas y rentables.",
+    "user_facing_msg": "Escribiendo tu perfil adaptado"
+   }
+  },
+  {
+   "tool": "add_experience_item",
+   "label": "Añadiendo tu experiencia en Kaigan",
+   "input": {
+    "experience_item": {
+     "job_title": "Chef Ejecutivo",
+     "company_name": "Kaigan",
+     "location": "Vancouver, BC",
+     "start_date": "2019-01-01",
+     "end_date": "Present",
+     "description": "Dirijo la cocina de un restaurante japonés y del noroeste del Pacífico de 110 plazas, con una barra omakase de 10 asientos y un equipo de 24 personas.",
+     "highlights": [
+      "Bajé el coste de materia prima del 33% al 28% con el despiece de pescado entero y pedidos más ajustados",
+      "Formé la brigada de apertura y la carta; el restaurante alcanzó el punto de equilibrio en su octavo mes",
+      "He ascendido a cuatro cocineros a sous chef o chef de partie desde la apertura",
+      "Mantuve el negocio abierto en 2020 con un programa de bento para llevar que vendía 300 cajas a la semana"
+     ]
+    },
+    "user_facing_msg": "Añadiendo tu experiencia en Kaigan"
+   }
+  },
+  {
+   "tool": "add_experience_item",
+   "label": "Añadiendo tu experiencia en The Driftwood Room",
+   "input": {
+    "experience_item": {
+     "job_title": "Chef de Cocina",
+     "company_name": "The Driftwood Room, Harbourline Hotel",
+     "location": "Vancouver, BC",
+     "start_date": "2014-03-01",
+     "end_date": "2018-12-31",
+     "description": "Dirigí la cocina del restaurante insignia de 140 plazas del hotel y su servicio de banquetes para eventos de hasta 400 invitados.",
+     "highlights": [
+      "Dirigí un equipo de cocina de 32 personas y un presupuesto anual de alimentos de 2,4 millones de $",
+      "Reescribí la carta en torno al marisco y pescado de Columbia Británica, con un aumento del 22% de los ingresos del restaurante en dos años",
+      "Superé todas las inspecciones sanitarias en cinco años sin infracciones críticas"
+     ]
+    },
+    "user_facing_msg": "Añadiendo tu experiencia en The Driftwood Room"
+   }
+  },
+  {
+   "tool": "add_experience_item",
+   "label": "Añadiendo tu experiencia en Saltwater & Ash",
+   "input": {
+    "experience_item": {
+     "job_title": "Sous Chef",
+     "company_name": "Saltwater & Ash",
+     "location": "Victoria, BC",
+     "start_date": "2009-06-01",
+     "end_date": "2014-02-28",
+     "description": "Segundo al mando en un restaurante de marisco de 70 plazas, a cargo de la línea y del programa de despiece.",
+     "highlights": [
+      "Puse en marcha un programa propio de maduración en seco y curado de pescado y pato",
+      "Formé y organicé los turnos de una línea de ocho cocineros en los servicios de comida y cena"
+     ]
+    },
+    "user_facing_msg": "Añadiendo tu experiencia en Saltwater & Ash"
+   }
+  },
+  {
+   "tool": "add_education_item",
+   "label": "Añadiendo tu diploma del Tsuji Culinary Institute",
+   "input": {
+    "education_item": {
+     "institution_name": "Tsuji Culinary Institute",
+     "degree_name": "Diploma",
+     "field_of_study": "Cocina Japonesa",
+     "start_date": "2007-04-01",
+     "end_date": "2008-03-31",
+     "description": "Programa de un año en Osaka que abarcaba kaiseki, técnica de cuchillo, dashi y planificación de menús de temporada."
+    },
+    "user_facing_msg": "Añadiendo tu diploma del Tsuji Culinary Institute"
+   }
+  },
+  {
+   "tool": "add_education_item",
+   "label": "Añadiendo tu diploma de artes culinarias",
+   "input": {
+    "education_item": {
+     "institution_name": "Vancouver Community College",
+     "degree_name": "Diploma",
+     "field_of_study": "Artes Culinarias",
+     "start_date": "2002-09-01",
+     "end_date": "2004-04-30"
+    },
+    "user_facing_msg": "Añadiendo tu diploma de artes culinarias"
+   }
+  },
+  {
+   "tool": "add_certification_item",
+   "label": "Añadiendo tu Red Seal",
+   "input": {
+    "certification_item": {
+     "name": "Cocinero Red Seal (Interprovincial)",
+     "issuing_organization": "SkilledTradesBC",
+     "date_obtained": "2007-02-15"
+    },
+    "user_facing_msg": "Añadiendo tu Red Seal"
+   }
+  },
+  {
+   "tool": "add_certification_item",
+   "label": "Añadiendo tu certificado FOODSAFE",
+   "input": {
+    "certification_item": {
+     "name": "FOODSAFE Nivel 2",
+     "issuing_organization": "FOODSAFE BC",
+     "date_obtained": "2024-02-10",
+     "expiration_date": "2029-02-10"
+    },
+    "user_facing_msg": "Añadiendo tu certificado FOODSAFE"
+   }
+  },
+  {
+   "tool": "add_skill_category",
+   "label": "Añadiendo habilidades de operaciones de cocina",
+   "input": {
+    "skill_category": {
+     "category_name": "Operaciones de cocina",
+     "skill_list": [
+      "Producción de banquetes",
+      "Escandallos de alimentos y de personal",
+      "Inventario y pedidos",
+      "Relación con proveedores",
+      "Diseño de cocinas"
+     ]
+    },
+    "user_facing_msg": "Añadiendo habilidades de operaciones de cocina"
+   }
+  },
+  {
+   "tool": "add_skill_category",
+   "label": "Añadiendo habilidades culinarias",
+   "input": {
+    "skill_category": {
+     "category_name": "Cocina",
+     "skill_list": [
+      "Desarrollo de menús de temporada",
+      "Cocina japonesa y kaiseki",
+      "Despiece de pescado entero",
+      "Fermentación",
+      "Maduración en seco y curado"
+     ]
+    },
+    "user_facing_msg": "Añadiendo habilidades culinarias"
+   }
+  },
+  {
+   "tool": "add_skill_category",
+   "label": "Añadiendo habilidades de liderazgo",
+   "input": {
+    "skill_category": {
+     "category_name": "Liderazgo",
+     "skill_list": [
+      "Contratación y formación",
+      "Organización de turnos",
+      "Mentoría de cocineros",
+      "Colaboración con sala"
+     ]
+    },
+    "user_facing_msg": "Añadiendo habilidades de liderazgo"
+   }
+  },
+  {
+   "tool": "add_skill_category",
+   "label": "Añadiendo habilidades de seguridad alimentaria y sistemas",
+   "input": {
+    "skill_category": {
+     "category_name": "Seguridad alimentaria y sistemas",
+     "skill_list": [
+      "Planes APPCC",
+      "Gestión de alérgenos",
+      "MarketMan",
+      "Toast POS"
+     ]
+    },
+    "user_facing_msg": "Añadiendo habilidades de seguridad alimentaria y sistemas"
+   }
+  }
+ ]
+}

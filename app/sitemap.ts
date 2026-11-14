@@ -3,7 +3,7 @@ import { routing } from '@/i18n/routing';
 import { fetchBlogSitemapEntries } from '@/lib/blog/blogServer';
 import { languageAlternates, localizedUrl } from '@/lib/i18n/seo';
 import { fetchAllPublicTemplates } from '@/lib/templates/publicTemplatesServer';
-import { BLOG_LOCALES } from '@/app/[locale]/blog/blogSeo';
+import { blogLanguages } from '@/app/[locale]/blog/blogSeo';
 
 // Regenerated at most hourly, with the blog's posts; one built without the backend lists no
 // posts until then.
@@ -34,6 +34,10 @@ const DEFAULT_ONLY = [routing.defaultLocale];
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // [] and null when the backend fails: the sitemap keeps every static page.
   const [posts, templates] = await Promise.all([fetchBlogSitemapEntries(), fetchAllPublicTemplates()]);
+  // The blog's index exists in each language a post does, English always.
+  const blogLocales = routing.locales.filter(
+    (locale) => locale === routing.defaultLocale || posts.some((post) => blogLanguages(post.languages).includes(locale)),
+  );
   const newestUpdate = posts.length > 0 ? Math.max(...posts.map((post) => Date.parse(post.updatedAt))) : null;
   
   return [
@@ -55,13 +59,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: newestUpdate === null ? new Date() : new Date(newestUpdate),
       changeFrequency: 'daily',
       priority: 0.8,
-    }, BLOG_LOCALES),
+    }, blogLocales),
     ...posts.flatMap((post) =>
       pageEntries(`/blog/${post.slug}`, {
         lastModified: new Date(post.updatedAt),
         changeFrequency: 'monthly',
         priority: 0.7,
-      }, BLOG_LOCALES),
+      }, blogLanguages(post.languages)),
     ),
     ...(templates ?? []).flatMap((template) =>
       pageEntries(`/templates/${template.key}`, { lastModified: new Date(), changeFrequency: 'monthly', priority: 0.6 }),

@@ -16,6 +16,8 @@ import { plainText, sampleKeywords } from "./sampleRun";
 
 export interface SampleInspectorProps {
   person: SamplePerson;
+  /** The language of the sample: where its thumbnails are. */
+  locale: string;
   /** The persona's file: its templates, once it has loaded. */
   file: PersonaFile | null;
   tab: string;
@@ -28,7 +30,7 @@ export interface SampleInspectorProps {
 }
 
 /** The workspace's inspector with the tabs a sample needs: Job (as `JobTab` lays it out) and Design (the person's templates). */
-export default function SampleInspector({ person, file, tab, onTab, scored, slug, onTemplate }: SampleInspectorProps) {
+export default function SampleInspector({ person, locale, file, tab, onTab, scored, slug, onTemplate }: SampleInspectorProps) {
   const t = useTranslations("marketing");
   const tabs = [
     { value: "job", label: t("landing.sample.tabs.job") },
@@ -39,7 +41,7 @@ export default function SampleInspector({ person, file, tab, onTab, scored, slug
       {tab === "job" ? (
         <JobPanel person={person} scored={scored} />
       ) : (
-        <DesignPanel person={person} file={file} slug={slug} onTemplate={onTemplate} />
+        <DesignPanel person={person} locale={locale} file={file} slug={slug} onTemplate={onTemplate} />
       )}
     </Inspector>
   );
@@ -134,7 +136,7 @@ function JobPanel({ person, scored }: { person: SamplePerson; scored: boolean })
   );
 }
 
-function DesignPanel({ person, file, slug, onTemplate }: Pick<SampleInspectorProps, "person" | "file" | "slug" | "onTemplate">) {
+function DesignPanel({ person, locale, file, slug, onTemplate }: Pick<SampleInspectorProps, "person" | "locale" | "file" | "slug" | "onTemplate">) {
   const t = useTranslations("marketing");
   const templates = file?.templates ?? [];
   const current = slug ?? templates[0]?.slug ?? null;
@@ -200,7 +202,7 @@ function DesignPanel({ person, file, slug, onTemplate }: Pick<SampleInspectorPro
               })}
             >
               <TemplateSheet
-                src={thumbnailUrl(person.id, template.slug)}
+                src={thumbnailUrl(person.id, template.slug, locale)}
                 sx={{ borderRadius: "4px", "& img": { objectPosition: "top" } }}
               />
               <Box component="span">{template.name}</Box>

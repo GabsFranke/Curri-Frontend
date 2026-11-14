@@ -2,17 +2,17 @@ import type { Metadata } from "next";
 import { notFound, unstable_rethrow } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import Box from "@mui/material/Box";
-import type { BlogPost, BlogPostSummary } from "@/types/blog.types";
+import type { BlogPostSummary } from "@/types/blog.types";
 import { CtaBand, NAV_HEIGHT, PublicContainer, startFreeLabel } from "@/components/public";
 import BlogMarkdown from "@/components/blog/BlogMarkdown";
 import BlogPostHeader from "@/components/blog/BlogPostHeader";
 import BlogPostNav from "@/components/blog/BlogPostNav";
 import RecentPosts from "@/components/blog/RecentPosts";
-import { fetchBlogPost, fetchBlogPosts } from "@/lib/blog/blogServer";
+import { fetchLocalizedBlogPost, fetchLocalizedBlogPosts } from "@/lib/blog/blogServer";
 import { readingMinutes } from "@/lib/blog/readingTime";
 import { logError } from "@/lib/logger";
 import { localizedUrl, pageAlternates, pageOgLocale } from "@/lib/i18n/seo";
-import { BLOG_LOCALES, absoluteUrl, blogContentLocale, blogPostPath, blogShareImage, coverImageOf } from "../blogSeo";
+import { absoluteUrl, blogLanguages, blogPostPath, blogShareImage, coverImageOf } from "../blogSeo";
 
 /*
  * Rendered on each request (no generateStaticParams), like the list: a
@@ -27,17 +27,19 @@ interface BlogPostPageProps {
 export async function generateMetadata({ params }: BlogPostPageProps): Promise<Metadata> {
   const { locale, slug } = await params;
   const t = await getTranslations({ locale, namespace: "pages" });
-  let post: BlogPost | null;
+  let found: Awaited<ReturnType<typeof fetchLocalizedBlogPost>>;
   try {
-    post = await fetchBlogPost(slug);
+    found = await fetchLocalizedBlogPost(slug, locale);
   } catch (error) {
     // The page reaches its error page; a rejected metadata would render no robots tag at all.
     unstable_rethrow(error);
     return { title: t("blog.title"), robots: { index: false, follow: false } };
   }
-  if (!post) {
+  if (!found) {
     return { title: t("blog.postNotFound"), robots: { index: false, follow: false } };
   }
+  // The post's language is the locale's when it has a version there, else English.
+  const { post, language } = found;
   const path = blogPostPath(post.slug);
   const cover = coverImageOf(post);
   const image = cover ? { ...cover, url: absoluteUrl(cover.url) } : blogShareImage(t);
@@ -45,12 +47,12 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
   return {
     title: post.title,
     description: post.description,
-    alternates: pageAlternates(path, locale, BLOG_LOCALES),
+    alternates: pageAlternates(path, locale, blogLanguages(post.languages)),
     openGraph: {
       type: "article",
       siteName: "Curri",
-      ...pageOgLocale(blogContentLocale(locale)),
-      url: localizedUrl(blogContentLocale(locale), path),
+      ...pageOgLocale(language),
+      url: localizedUrl(language, path),
       title: post.title,
       description: post.description,
       publishedTime: post.publishedAt,
@@ -70,13 +72,13 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
 const RECENT_POSTS = 5;
 
 /**
- * The newest posts other than `slug`, at most RECENT_POSTS. Empty when the
+ * The newest posts in `language` other than `slug`, at most RECENT_POSTS. Empty when the
  * list fails (logged): the post shows without them.
  */
-async function loadRecentPosts(slug: string): Promise<BlogPostSummary[]> {
+async function loadRecentPosts(slug: string, language: string): Promise<BlogPostSummary[]> {
   try {
     // One more than shown, in case this post is among them.
-    const { items } = await fetchBlogPosts(1, RECENT_POSTS + 1);
+    const { items } = await fetchLocalizedBlogPosts(1, RECENT_POSTS + 1, language);
     return items.filter((item) => item.slug !== slug).slice(0, RECENT_POSTS);
   } catch (error) {
     unstable_rethrow(error);
@@ -97,8 +99,10 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   const { locale, slug } = await params;
   const t = await getTranslations({ locale, namespace: "pages" });
   const tCommon = await getTranslations({ locale, namespace: "common" });
-  const [post, recentPosts] = await Promise.all([fetchBlogPost(slug), loadRecentPosts(slug)]);
-  if (!post) notFound();
+  const found = await fetchLocalizedBlogPost(slug, locale);
+  if (!found) notFound();
+  const { post, language } = found;
+  const recentPosts = await loadRecentPosts(slug, language);
 
   return (
     <>

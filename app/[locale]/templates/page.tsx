@@ -20,10 +20,11 @@ export const revalidate = 300;
  * keeps its hero with the drawn templates, its steps, FAQ and call to action.
  */
 export default async function TemplatesPage() {
-  const { templatesContent } = buildFeatureContent(await getTranslations("pages"), await getLocale());
+  const locale = await getLocale();
+  const { templatesContent } = buildFeatureContent(await getTranslations("pages"), locale);
   const [templates, relatedPosts] = await Promise.all([
-    fetchAllPublicTemplates(),
-    loadRelatedPosts(templatesContent.blogKeywords),
+    fetchAllPublicTemplates(locale),
+    loadRelatedPosts(templatesContent.blogKeywords, locale),
   ]);
   const { seo } = templatesContent;
   return (

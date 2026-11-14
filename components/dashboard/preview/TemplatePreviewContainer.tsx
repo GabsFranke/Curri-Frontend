@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { Box, Typography, Alert, Button } from "@mui/material";
 import { Error as ErrorIcon } from "@mui/icons-material";
@@ -15,13 +15,18 @@ import { useComposedTemplate } from "@/hooks/useComposedTemplate";
 import { useRenderedHtml } from "@/hooks/useRenderedHtml";
 import { useScenePictures } from "@/hooks/useScenePictures";
 import type { SampleOptions } from "@/lib/api/templates";
+import { apiLocale } from "@/lib/i18n/apiLocale";
 
 /** How long styles must stay unchanged before the server renders a template with 3D that the browser cannot draw. */
 const STYLE_SETTLE_MS = 400;
 
-/** What the server is asked for: only what the user changed, the rest is its default (and the gallery's images). */
-export const sampleOptions = (sample: SampleSettings): SampleOptions | undefined => {
+/**
+ * What the server is asked for: only what the user changed, the rest is its default (and the gallery's
+ * images). Outside the default locale the sample is written in `locale`, so that is asked for too.
+ */
+export const sampleOptions = (sample: SampleSettings, locale: string): SampleOptions | undefined => {
   const options: SampleOptions = {
+    ...(apiLocale(locale) ? { locale } : {}),
     ...(sample.persona ? { persona: sample.persona } : {}),
     ...(Object.keys(sample.section_visibility).length > 0 ? { section_visibility: sample.section_visibility } : {}),
     ...(sample.section_order.length > 0 ? { section_order: sample.section_order } : {}),
@@ -66,7 +71,8 @@ export const TemplatePreviewContainer: React.FC<
   const zoomLevel = useTemplatePreviewStore(selectZoom);
   const zoomFit = useTemplatePreviewStore(selectZoomFit);
   const sample = useTemplatePreviewStore(selectSample);
-  const askedSample = useMemo(() => sampleOptions(sample), [sample]);
+  const locale = useLocale();
+  const askedSample = useMemo(() => sampleOptions(sample, locale), [sample, locale]);
   const { setFitZoom } = useTemplatePreviewStoreInstance().getState();
 
   // Get template ID from content

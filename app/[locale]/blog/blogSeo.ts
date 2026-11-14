@@ -6,20 +6,19 @@
  */
 import type { BlogImage, BlogPost } from "@/types/blog.types";
 import { routing } from "@/i18n/routing";
-import { SITE_URL, canonicalLocale, inLanguage, localizedUrl } from "@/lib/i18n/seo";
+import { SITE_URL, inLanguage, localizedUrl } from "@/lib/i18n/seo";
 import { intlLocale } from "@/lib/i18n/format";
 import { breadcrumbList, type Crumb } from "@/app/[locale]/jobs/boardSeo";
 import type { PagesTranslator } from "@/app/[locale]/features/featureContent";
 
 /**
- * The languages the blog's posts are written in. A blog page read in another locale names the page in
- * one of these as its canonical, share card URL and JSON-LD, so its English posts are never announced as
- * another language's.
+ * The site languages among `languages` (a post's, or the blog's): the ones a blog page names in its
+ * hreflang and picks its canonical from. English alone when the backend names none (it has no translations).
  */
-export const BLOG_LOCALES: readonly string[] = [routing.defaultLocale];
-
-/** The locale of a blog page's canonical, share card and JSON-LD, for a visitor reading in `locale`. */
-export const blogContentLocale = (locale: string) => canonicalLocale(locale, BLOG_LOCALES);
+export const blogLanguages = (languages?: readonly string[]): string[] => {
+  const known = (languages ?? []).filter((language) => (routing.locales as readonly string[]).includes(language));
+  return known.length > 0 ? known : [routing.defaultLocale];
+};
 
 export const BLOG_PATH = "/blog";
 
@@ -64,27 +63,22 @@ const blogCrumb = (locale: string, t: PagesTranslator): Crumb => ({
   url: localizedUrl(locale, BLOG_PATH),
 });
 
-/** The list's breadcrumb: Home > Blog, named in the language of `t`, at the URLs of the blog's language for a visitor reading in `locale`. */
-export const blogBreadcrumb = (locale: string, t: PagesTranslator) => {
-  const content = blogContentLocale(locale);
-  return breadcrumbList([homeCrumb(content, t), blogCrumb(content, t)]);
-};
+/** The list's breadcrumb: Home > Blog, named in the language of `t`, at the URLs of `content`, the language the list is in. */
+export const blogBreadcrumb = (content: string, t: PagesTranslator) =>
+  breadcrumbList([homeCrumb(content, t), blogCrumb(content, t)]);
 
-/** A post's breadcrumb: Home > Blog > the post's title, at its canonical URL. */
-export const blogPostBreadcrumb = (post: Pick<BlogPost, "slug" | "title">, locale: string, t: PagesTranslator) => {
-  const content = blogContentLocale(locale);
-  return breadcrumbList([
+/** A post's breadcrumb: Home > Blog > the post's title, at its canonical URL, in `content`, the language the post is in. */
+export const blogPostBreadcrumb = (post: Pick<BlogPost, "slug" | "title">, content: string, t: PagesTranslator) =>
+  breadcrumbList([
     homeCrumb(content, t),
     blogCrumb(content, t),
     { name: post.title, url: localizedUrl(content, blogPostPath(post.slug)) },
   ]);
-};
 
 const CURRI = { "@type": "Organization", name: "Curri", url: SITE_URL };
 
-/** The post as a schema.org BlogPosting by Curri, at its canonical URL. */
-export function blogPostingJsonLd(post: BlogPost, locale: string): Record<string, unknown> {
-  const content = blogContentLocale(locale);
+/** The post as a schema.org BlogPosting by Curri, at its canonical URL, in `content`, the language the post is in. */
+export function blogPostingJsonLd(post: BlogPost, content: string): Record<string, unknown> {
   const url = localizedUrl(content, blogPostPath(post.slug));
   return {
     "@context": "https://schema.org",
