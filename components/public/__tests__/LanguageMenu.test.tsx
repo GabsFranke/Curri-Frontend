@@ -3,6 +3,11 @@
 import { render } from "@testing-library/react";
 import LanguageMenu from "../LanguageMenu";
 
+// One live locale, whatever i18n/routing.ts lists: this file is about the single-language case.
+jest.mock("@/i18n/routing", () => ({
+  routing: { ...jest.requireActual("@/i18n/routing").routing, locales: ["en"] },
+}));
+
 describe("LanguageMenu with one live locale", () => {
   it("renders nothing", () => {
     const { container } = render(<LanguageMenu />);

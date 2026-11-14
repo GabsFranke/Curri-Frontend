@@ -31,7 +31,8 @@ import {
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import type { SavedJob } from "@/lib/api/applications";
 import type { ApplicationStatus } from "../../cv-management/types";
-import { MATCH_TIER_FILTER_LABELS } from "@/lib/jobs/jobFilters";
+import { matchTierFilterLabels } from "@/lib/jobs/jobFilters";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import { formatJobLocation, isHttpUrl } from "@/lib/jobs/jobUtils";
 import { JOBS_FOR_YOU_PATH } from "@/lib/jobs/boardUrlState";
 import CompanyTile from "@/components/jobs/CompanyTile";
@@ -134,8 +135,9 @@ export const SavedJobCardFace = forwardRef<HTMLDivElement, SavedJobCardFaceProps
 ) {
   const t = useTranslations("app.applications");
   const locale = useLocale();
+  const jobsText = useJobsText();
   const titleId = useId();
-  const location = formatJobLocation({ location: job.location, isRemote: job.is_remote });
+  const location = formatJobLocation({ location: job.location, isRemote: job.is_remote }, jobsText);
   return (
     <Card
       ref={ref}
@@ -177,7 +179,7 @@ export const SavedJobCardFace = forwardRef<HTMLDivElement, SavedJobCardFaceProps
             color: "text.secondary",
           }}
         >
-          {MATCH_TIER_FILTER_LABELS[job.match_tier]}
+          {matchTierFilterLabels(jobsText)[job.match_tier]}
         </Box>
       )}
     </Card>

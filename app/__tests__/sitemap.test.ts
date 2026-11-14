@@ -8,6 +8,11 @@ import { fetchBlogSitemapEntries } from "@/lib/blog/blogServer";
 import { fetchAllPublicTemplates } from "@/lib/templates/publicTemplatesServer";
 import sitemap, { revalidate } from "../sitemap";
 
+// One live locale, whatever i18n/routing.ts lists: this file is about the single-language case.
+jest.mock("@/i18n/routing", () => ({
+  routing: { ...jest.requireActual("@/i18n/routing").routing, locales: ["en"] },
+}));
+
 jest.mock("@/lib/blog/blogServer", () => ({ fetchBlogSitemapEntries: jest.fn() }));
 jest.mock("@/lib/templates/publicTemplatesServer", () => ({ fetchAllPublicTemplates: jest.fn() }));
 
