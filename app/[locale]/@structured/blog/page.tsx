@@ -1,0 +1,12 @@
+import { blogBreadcrumb } from "@/app/[locale]/blog/blogSeo";
+import { serializeJsonLd } from "@/lib/jobs/jobUtils";
+import JsonLdScript from "../JsonLdScript";
+
+/**
+ * schema.org BreadcrumbList (Home > Blog) for the blog's list (`/blog` and
+ * its pages), rendered by the root layout outside `RootLayoutClient` so it
+ * is in the server HTML.
+ */
+export default function BlogStructuredData() {
+  return <JsonLdScript json={serializeJsonLd(blogBreadcrumb())} />;
+}

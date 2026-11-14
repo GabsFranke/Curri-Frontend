@@ -1,7 +1,7 @@
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import type { BlogPostSummary } from "@/types/blog.types";
-import { blogPostPath, formatBlogDate } from "@/app/blog/blogSeo";
+import { blogPostPath, formatBlogDate } from "@/app/[locale]/blog/blogSeo";
 import BlogLink from "./BlogLink";
 
 interface RecentPostsProps {

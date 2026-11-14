@@ -2,7 +2,7 @@ import React from "react";
 import { render, screen, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
-import { tourContent } from "@/app/features/featureContent";
+import { tourContent } from "@/app/[locale]/features/featureContent";
 import type { TourBandId } from "../../types";
 import FeaturesTour from "../FeaturesTour";
 

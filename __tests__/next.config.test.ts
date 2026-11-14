@@ -8,6 +8,9 @@
 import type { Header, Rewrite } from "next/dist/lib/load-custom-routes";
 import nextConfig from "../next.config";
 
+// The plugin only adds next-intl's build settings, and it cannot load in jsdom.
+jest.mock("next-intl/plugin", () => ({ __esModule: true, default: () => (config: unknown) => config }));
+
 const ORIGINAL_ENV = process.env;
 
 afterEach(() => {

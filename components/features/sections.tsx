@@ -8,7 +8,7 @@ import type { Theme } from "@mui/material/styles";
 import { FaqList, NARROW, PublicSection, SectionHead, focusRing } from "@/components/public";
 import type { FaqItem } from "@/components/public";
 import { FAQStructuredData } from "@/components/common/StructuredData";
-import { blogPostPath } from "@/app/blog/blogSeo";
+import { blogPostPath } from "@/app/[locale]/blog/blogSeo";
 import type { FeaturePageLink, RelatedPost } from "./types";
 
 /*

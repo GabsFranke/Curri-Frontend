@@ -40,13 +40,13 @@ interface PageReport {
 }
 
 const PAGES_TO_CHECK: PageConfig[] = [
-  { url: '/', name: 'Home', metadataPath: 'app/page.tsx' },
-  { url: '/features', name: 'Features', metadataPath: 'app/features/page.tsx' },
-  { url: '/features/resume-builder', name: 'Resume Builder', metadataPath: 'app/features/resume-builder/page.tsx' },
-  { url: '/features/career-coaching', name: 'Career Coaching', metadataPath: 'app/features/career-coaching/page.tsx' },
-  { url: '/features/ats-optimization', name: 'ATS Optimization', metadataPath: 'app/features/ats-optimization/page.tsx' },
-  { url: '/templates', name: 'Templates', metadataPath: 'app/templates/page.tsx' },
-  { url: '/pricing', name: 'Pricing', metadataPath: 'app/pricing/page.tsx' },
+  { url: '/', name: 'Home', metadataPath: 'app/[locale]/page.tsx' },
+  { url: '/features', name: 'Features', metadataPath: 'app/[locale]/features/page.tsx' },
+  { url: '/features/resume-builder', name: 'Resume Builder', metadataPath: 'app/[locale]/features/resume-builder/page.tsx' },
+  { url: '/features/career-coaching', name: 'Career Coaching', metadataPath: 'app/[locale]/features/career-coaching/page.tsx' },
+  { url: '/features/ats-optimization', name: 'ATS Optimization', metadataPath: 'app/[locale]/features/ats-optimization/page.tsx' },
+  { url: '/templates', name: 'Templates', metadataPath: 'app/[locale]/templates/page.tsx' },
+  { url: '/pricing', name: 'Pricing', metadataPath: 'app/[locale]/pricing/page.tsx' },
 ];
 
 const BASE_URL = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';

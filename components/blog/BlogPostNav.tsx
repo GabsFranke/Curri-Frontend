@@ -1,7 +1,7 @@
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import type { BlogPostLink } from "@/types/blog.types";
-import { blogPostPath } from "@/app/blog/blogSeo";
+import { blogPostPath } from "@/app/[locale]/blog/blogSeo";
 import { createTokens } from "@/styles/tokens";
 import BlogLink from "./BlogLink";
 

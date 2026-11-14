@@ -5,7 +5,7 @@ import { logError } from "@/lib/logger";
 import type { PublicTemplate, PublicTemplates } from "@/components/features/types";
 
 /**
- * Server-side reads of the public templates (`app/templates` and the
+ * Server-side reads of the public templates (`app/[locale]/templates` and the
  * sitemap), from `GET /public/templates`. The answers are the same for every
  * visitor, so the Next server keeps each one for the pages' five minutes.
  * When `JOBS_SSR_SHARED_KEY` is set, `x-curri-ssr-key` tells the backend the

@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getPublicJobPath } from "@/lib/jobs/jobUtils";
 import { fetchJobSitemapCount, fetchJobSitemapUrls } from "@/lib/jobs/publicJobsServer";
-import { SITE_URL } from "./jobsRoutes";
+import { SITE_URL } from "../[locale]/jobs/jobsRoutes";
 
 /**
  * The job sitemaps, `/jobs/sitemap/0.xml` onwards (listed in robots.txt):

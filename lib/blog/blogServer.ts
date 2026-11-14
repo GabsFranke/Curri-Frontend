@@ -5,7 +5,7 @@ import { logError } from "@/lib/logger";
 import type { BlogPost, BlogPostList, BlogSitemapEntry } from "@/types/blog.types";
 
 /**
- * Server-side fetchers for the public blog (`app/blog`, the JSON-LD slot and
+ * Server-side fetchers for the public blog (`app/[locale]/blog`, the JSON-LD slot and
  * the sitemap). The answers are the same for every visitor, so no visitor
  * headers are sent and the Next server keeps each one for
  * `BLOG_REVALIDATE_S`: a new post shows up within that time. Next keeps only

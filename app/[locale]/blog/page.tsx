@@ -1,0 +1,154 @@
+import type { Metadata } from "next";
+import { notFound, unstable_rethrow } from "next/navigation";
+import Box from "@mui/material/Box";
+import ArticleOutlinedIcon from "@mui/icons-material/ArticleOutlined";
+import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlined";
+import type { BlogPostList } from "@/types/blog.types";
+import EmptyState from "@/components/ui/EmptyState";
+import { DisplayTitle, Lede, NARROW, PublicContainer } from "@/components/public";
+import BlogPostCard from "@/components/blog/BlogPostCard";
+import BlogPagination from "@/components/blog/BlogPagination";
+import { BLOG_MAX_PAGE, fetchBlogPosts } from "@/lib/blog/blogServer";
+import { logError } from "@/lib/logger";
+import { SITE_URL, type RawSearchParams } from "@/app/[locale]/jobs/jobsRoutes";
+import { BLOG_DESCRIPTION, BLOG_SHARE_IMAGE, BLOG_TITLE, blogPageHref } from "./blogSeo";
+
+/*
+ * Rendered on each request (reading `searchParams` makes it dynamic), never
+ * prerendered: a build without the backend caches no page, and a failed
+ * request shows its message to that visitor only. The posts themselves are
+ * kept by the Next server for BLOG_REVALIDATE_S (only 200 answers are kept).
+ */
+
+interface BlogPageProps {
+  searchParams: Promise<RawSearchParams>;
+}
+
+/** `?page=N` as a page number; anything else is the first page. */
+function parsePage(raw: RawSearchParams[string]): number {
+  const page = Number(Array.isArray(raw) ? raw[0] : raw);
+  return Number.isSafeInteger(page) && page > 1 ? page : 1;
+}
+
+export async function generateMetadata({ searchParams }: BlogPageProps): Promise<Metadata> {
+  const page = parsePage((await searchParams).page);
+  if (page > BLOG_MAX_PAGE) notFound();
+  const title = page > 1 ? `${BLOG_TITLE}: Page ${page}` : BLOG_TITLE;
+  // The root layout's template adds " | Curri" to the title; the share cards name the site themselves.
+  const shareTitle = `Curri ${title}`;
+  const canonical = `${SITE_URL}${blogPageHref(page)}`;
+  let failed = false;
+  try {
+    await fetchBlogPosts(page);
+  } catch (error) {
+    // The page shows the failure; its message is no page to index.
+    unstable_rethrow(error);
+    failed = true;
+  }
+  return {
+    title,
+    description: BLOG_DESCRIPTION,
+    alternates: { canonical },
+    openGraph: {
+      type: "website",
+      siteName: "Curri",
+      url: canonical,
+      title: shareTitle,
+      description: BLOG_DESCRIPTION,
+      images: [BLOG_SHARE_IMAGE],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: shareTitle,
+      description: BLOG_DESCRIPTION,
+      images: [BLOG_SHARE_IMAGE.url],
+    },
+    ...(failed ? { robots: { index: false, follow: false } } : {}),
+  };
+}
+
+/** The page's posts, or null when the backend failed (logged). */
+async function loadPosts(page: number): Promise<BlogPostList | null> {
+  try {
+    return await fetchBlogPosts(page);
+  } catch (error) {
+    unstable_rethrow(error);
+    logError("Blog posts failed", error);
+    return null;
+  }
+}
+
+/** Three columns, two below the md breakpoint, one on phones. */
+const GRID_SX = {
+  display: "grid",
+  gap: 3,
+  gridTemplateColumns: {
+    xs: "repeat(2, minmax(0, 1fr))",
+    md: "repeat(3, minmax(0, 1fr))",
+  },
+  [NARROW]: { gridTemplateColumns: "minmax(0, 1fr)" },
+};
+
+/**
+ * The blog: its newest posts as cards, 12 to a page, the first page's newest
+ * one featured above the grid. A page past the last one is a 404, and so is
+ * one past the backend's largest (no request).
+ */
+export default async function BlogPage({ searchParams }: BlogPageProps) {
+  const page = parsePage((await searchParams).page);
+  if (page > BLOG_MAX_PAGE) notFound();
+  const data = await loadPosts(page);
+  if (data && data.items.length === 0 && page > 1) notFound();
+
+  const featured = page === 1 ? data?.items[0] : undefined;
+  const gridPosts = (featured ? data?.items.slice(1) : data?.items) ?? [];
+
+  return (
+    <PublicContainer sx={{ pt: 8, pb: 12, [NARROW]: { pt: 5, pb: 8 } }}>
+      <Box
+        sx={{
+          display: "flex",
+          flexDirection: "column",
+          gap: 2,
+          mb: 6,
+          [NARROW]: { mb: 4 },
+        }}
+      >
+        <DisplayTitle level={1} eyebrow="Blog">
+          Guides for your job search.
+        </DisplayTitle>
+        <Lede>Career advice, resume guides and walkthroughs of Curri, written for job seekers.</Lede>
+      </Box>
+      {!data ? (
+        <EmptyState
+          icon={<ErrorOutlineIcon />}
+          title="The blog could not be loaded"
+          description="Something went wrong on our side. Please try again in a few minutes."
+        />
+      ) : data.items.length === 0 ? (
+        <EmptyState
+          icon={<ArticleOutlinedIcon />}
+          title="No posts yet"
+          description="Guides and career advice are on their way. In the meantime, see what Curri can do."
+          action={{ label: "Explore features", href: "/features" }}
+        />
+      ) : (
+        <>
+          {featured && (
+            <Box sx={{ mb: 3 }}>
+              <BlogPostCard post={featured} featured />
+            </Box>
+          )}
+          {gridPosts.length > 0 && (
+            <Box sx={GRID_SX}>
+              {gridPosts.map((post) => (
+                <BlogPostCard key={post.slug} post={post} />
+              ))}
+            </Box>
+          )}
+          <BlogPagination page={page} pageSize={data.pageSize} total={data.total} />
+        </>
+      )}
+    </PublicContainer>
+  );
+}

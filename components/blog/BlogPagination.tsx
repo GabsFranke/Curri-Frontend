@@ -1,7 +1,7 @@
 "use client";
 
 import Pagination from "@/components/jobs/Pagination";
-import { blogPageHref } from "@/app/blog/blogSeo";
+import { blogPageHref } from "@/app/[locale]/blog/blogSeo";
 
 interface BlogPaginationProps {
   page: number;

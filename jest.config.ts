@@ -6,6 +6,9 @@ const createJestConfig = nextJest({
   dir: "./",
 });
 
+// The ES-module-only packages next-intl is built from, which Jest has to transform.
+const ESM_PACKAGES = "next-intl|use-intl|icu-minify|intl-messageformat|@formatjs";
+
 // Add any custom config to be passed to Jest
 const config: Config = {
   clearMocks: true,
@@ -57,11 +60,27 @@ const config: Config = {
   // Replaced files kept in `_archive/` folders are never tested or resolved.
   modulePathIgnorePatterns: ["/_archive/"],
   transformIgnorePatterns: [
-    "/node_modules/(?!(@auth0/nextjs-auth0|react-markdown|remark-gfm|react-syntax-highlighter)/)",
+    "/node_modules/(?!(@auth0/nextjs-auth0|react-markdown|remark-gfm|react-syntax-highlighter|" + ESM_PACKAGES + ")/)",
     "^.+\\.module\\.(css|sass|scss)$",
   ],
   // preset: 'ts-jest', // ts-jest is not needed when using next/jest
 };
 
-// createJestConfig is exported this way to ensure that next/jest can load the Next.js config which is async
-export default createJestConfig(config);
+const nextJestConfig = createJestConfig(config);
+
+// createJestConfig is exported this way to ensure that next/jest can load the Next.js config which is async.
+// next/jest keeps its own pattern that ignores node_modules except the packages it transpiles, and a
+// pattern in the config above only adds to it, so the ES-module packages are added to that pattern here.
+const jestConfig = async () => {
+  const resolved = await nextJestConfig();
+  const [nodeModules, ...others] = resolved.transformIgnorePatterns ?? [];
+  if (!nodeModules?.includes("(?!.pnpm)(?!(")) {
+    throw new Error("jest.config.ts: next/jest changed its node_modules pattern; add the ES-module packages another way");
+  }
+  return {
+    ...resolved,
+    transformIgnorePatterns: [nodeModules.replace("(?!.pnpm)(?!(", `(?!.pnpm)(?!(${ESM_PACKAGES}|`), ...others],
+  };
+};
+
+export default jestConfig;

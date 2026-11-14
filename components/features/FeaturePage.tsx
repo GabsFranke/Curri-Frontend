@@ -18,7 +18,7 @@ import {
   focusRing,
 } from "@/components/public";
 import { BreadcrumbStructuredData } from "@/components/common/BreadcrumbStructuredData";
-import { featurePages } from "@/app/features/featureContent";
+import { featurePages } from "@/app/[locale]/features/featureContent";
 import { FaqSection, OtherFeaturesSection, RelatedReadingSection } from "./sections";
 import type { FeatureContent, FeatureDetails, FeatureExample, RelatedPost } from "./types";
 

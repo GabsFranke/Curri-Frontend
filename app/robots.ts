@@ -17,6 +17,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
         allow: '/',
         disallow: [
           '/dashboard/',
+          '/*/dashboard/',
           '/api/',
           '/auth/',
           '/dev/',
@@ -27,6 +28,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
         allow: '/',
         disallow: [
           '/dashboard/',
+          '/*/dashboard/',
           '/api/',
           '/auth/',
           '/dev/',

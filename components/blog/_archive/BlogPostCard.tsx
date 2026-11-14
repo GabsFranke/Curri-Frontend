@@ -9,7 +9,7 @@ import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import { stylePatterns } from "@/styles/themeUtils";
 import type { BlogPostSummary } from "@/types/blog.types";
-import { blogPostPath, formatBlogDate } from "@/app/blog/blogSeo";
+import { blogPostPath, formatBlogDate } from "@/app/[locale]/blog/blogSeo";
 
 interface BlogPostCardProps {
   post: BlogPostSummary;

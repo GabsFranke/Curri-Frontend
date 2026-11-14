@@ -8,11 +8,11 @@ import path from "path";
 import React from "react";
 import { render, screen } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
-import { boardCollectionPage } from "@/app/jobs/boardSeo";
+import { boardCollectionPage } from "@/app/[locale]/jobs/boardSeo";
 import Footer from "@/components/layout/Footer";
 import PricingSection from "@/components/landing/PricingSection";
 import { createAppTheme } from "@/styles/theme";
-import { UNBACKED_CLAIMS } from "@/app/__tests__/claims.harness";
+import { UNBACKED_CLAIMS } from "@/app/[locale]/__tests__/claims.harness";
 import { FeatureStructuredData } from "../FeatureStructuredData";
 import { OrganizationStructuredData, WebsiteStructuredData } from "../StructuredData";
 

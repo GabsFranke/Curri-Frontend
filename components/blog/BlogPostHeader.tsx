@@ -5,7 +5,7 @@ import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
 import { DisplayTitle, focusRing } from "@/components/public";
-import { BLOG_PATH, formatBlogDate } from "@/app/blog/blogSeo";
+import { BLOG_PATH, formatBlogDate } from "@/app/[locale]/blog/blogSeo";
 
 interface BlogPostHeaderProps {
   title: string;
