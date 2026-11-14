@@ -1,10 +1,15 @@
 import React from "react";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useActiveDocumentStore } from "@/store/activeDocumentStore";
-import CVWorkspace from "@/components/dashboard/cv-workspace/CVWorkspace";
-import CVGalleryView from "@/components/dashboard/cv-gallery/CVGalleryView";
 import { MY_CVS_PATH } from "@/components/dashboard/cv-management/cvRoutes";
 import { Box } from "@mui/material";
+
+// Each loads on first use: the gallery route never needs the editor, nor the editor the gallery.
+// The pane keeps the page's background while the chunk arrives.
+const PaneLoading = () => <Box sx={{ flex: 1, bgcolor: "background.default" }} />;
+const CVWorkspace = dynamic(() => import("@/components/dashboard/cv-workspace/CVWorkspace"), { ssr: false, loading: PaneLoading });
+const CVGalleryView = dynamic(() => import("@/components/dashboard/cv-gallery/CVGalleryView"), { ssr: false, loading: PaneLoading });
 
 /**
  * My CVs: the gallery on /dashboard/my-cvs, the focused CV's workspace on

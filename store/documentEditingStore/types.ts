@@ -56,14 +56,9 @@ export interface DocumentHistory<T = CVMetadata | Template> {
  * State for inline editing functionality per document.
  */
 export interface InlineEditDocumentState {
-  toolbarVisible: boolean;
-  toolbarPosition: { x: number; y: number } | null;
-  targetElementId: string | null;
   isEditingMode: boolean;
   currentEditElement: string | null;
   originalContent: string | null;
-  isDeletable?: boolean;
-  deletableElementId?: string | null;
 }
 
 // ==================== PER-DOCUMENT STATE ====================
@@ -216,21 +211,9 @@ export interface SelectorSlice {
   getDocumentState: (docId: DocumentId) => DocumentState | undefined;
   canUndo: (docId: DocumentId) => boolean;
   canRedo: (docId: DocumentId) => boolean;
-  getContentRevision: (docId: DocumentId) => number | undefined;
-  // Add more selectors as needed
 }
 
 export interface InlineEditSlice {
-  // Toolbar management
-  showToolbar: (
-    docId: DocumentId,
-    elementId: string,
-    position: { x: number; y: number },
-    isDeletable?: boolean,
-    deletableElementId?: string
-  ) => void;
-  hideToolbar: (docId: DocumentId) => void;
-
   // Edit operations
   startEdit: (
     docId: DocumentId,

@@ -1,43 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth0 } from "./lib/auth0";
 
-const publicPaths = [
-  "/",
-  "/pricing",
-  "/features",
-  "/terms",
-  "/privacy",
-  "/refund",
-];
+// The only pages that need a session. Everything else is served to anyone, so
+// an unknown URL reaches the 404 page instead of the login screen. A new
+// private route goes in this list. Matched on a path boundary: "/dashboard" and
+// "/dashboard/..." are private, "/dashboard-x" is not.
+const privateSections = ["/dashboard"];
 
-// Public sections matched on a path boundary: "/jobs" and "/jobs/..." are
-// public, "/jobs-x" is not (a plain startsWith would expose it). "/blog"
-// covers its posts (its images skip the proxy, see the matcher), "/templates"
-// each template's page. "/dev" (the /dev/ui component gallery) is public in
-// development only; the page itself 404s everywhere else.
-const publicSections = [
-  "/jobs",
-  "/blog",
-  "/templates",
-  ...(process.env.NODE_ENV === "development" ? ["/dev"] : []),
-];
-
-/** True when `pathname` can be served without a session. */
-export function isPublicPath(pathname: string): boolean {
-  if (
-    publicSections.some(
-      (section) => pathname === section || pathname.startsWith(`${section}/`)
-    )
-  ) {
-    return true;
-  }
-  // Exact match for root, startsWith for others
-  return publicPaths.some((path) => {
-    if (path === "/") {
-      return pathname === "/";
-    }
-    return pathname.startsWith(path);
-  });
+/** True when `pathname` needs a session. */
+export function isPrivatePath(pathname: string): boolean {
+  return privateSections.some(
+    (section) => pathname === section || pathname.startsWith(`${section}/`)
+  );
 }
 
 export async function proxy(request: NextRequest) {
@@ -49,16 +23,19 @@ export async function proxy(request: NextRequest) {
   }
 
   // public routes: no need to check for session
-  if (isPublicPath(request.nextUrl.pathname)) {
+  if (!isPrivatePath(request.nextUrl.pathname)) {
     return authRes;
   }
 
   const { origin } = new URL(request.url);
   const session = await auth0.getSession(request);
 
-  // user does not have a session: redirect to login
+  // user does not have a session: redirect to login, then back to this page
   if (!session) {
-    return NextResponse.redirect(`${origin}/auth/login`);
+    const returnTo = request.nextUrl.pathname + request.nextUrl.search;
+    return NextResponse.redirect(
+      `${origin}/auth/login?returnTo=${encodeURIComponent(returnTo)}`
+    );
   }
 
   return authRes;

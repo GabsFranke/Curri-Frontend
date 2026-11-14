@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Typography, Alert } from "@mui/material";
 import { RestartAlt as RestartIcon } from "@mui/icons-material";
 import { useTutorialStore } from "@/store/tutorial/tutorialStore";
@@ -56,7 +56,7 @@ const TutorialReset = () => {
 
     try {
       // Reset tutorial state (this also saves to backend)
-      resetTutorial();
+      if (!(await resetTutorial())) throw new Error("The reset was not saved.");
 
       setSuccess(true);
 

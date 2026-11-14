@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import { Box, Chip, Tooltip } from "@mui/material";
 import { alpha, darken, decomposeColor, getContrastRatio, recomposeColor } from "@mui/material/styles";
 import type { SxProps, Theme } from "@mui/material/styles";

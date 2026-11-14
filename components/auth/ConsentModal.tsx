@@ -91,8 +91,8 @@ export default function ConsentModal({ open, onAccept }: ConsentModalProps) {
       </Box>
 
       <Typography variant="caption" sx={{ color: "text.secondary" }}>
-        By accepting, you acknowledge that your data will be processed by AI providers 
-        (OpenAI, Google Gemini, Anthropic Claude) to generate CV content, and stored on Microsoft Azure.
+        By accepting, you acknowledge that your data will be processed on Amazon Web Services (Amazon Bedrock) by AI
+        models from Anthropic (Claude) and Z.ai (GLM) to generate CV content, and stored on Google Cloud.
       </Typography>
     </JobsDialog>
   );

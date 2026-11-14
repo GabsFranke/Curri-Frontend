@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useId, useState } from "react";
+import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import useSWR, { useSWRConfig } from "swr";
 import { Alert, Box, Button, Chip, CircularProgress, Collapse, Skeleton, Typography } from "@mui/material";

@@ -5,6 +5,7 @@ import {
   mockShowSnackbar,
   api,
   mockCreateApplication,
+  mockDeleteApplication,
   mockFetcherCvs,
   POSTING_A,
   POSTING_B,
@@ -134,6 +135,60 @@ describe("JobsForYouView: Apply and seen cards", () => {
     // Only the second answer marks the job: the first one's new application did.
     await waitFor(() => expect(api.markApplied).toHaveBeenCalledTimes(1));
     expect(mockCreateApplication).toHaveBeenCalledTimes(1);
+  });
+
+  it("deletes the application the answer made when Undo is pressed on Marked as applied, and records a new one next time", async () => {
+    serveAppliedLeavingAll();
+    renderView();
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    fireEvent.click(within(card).getByRole("button", { name: "Apply" }));
+    fireEvent.click(await within(panelOf(card) as HTMLElement).findByRole("button", { name: "Yes, I applied" }));
+    const toast = (await screen.findByText('Marked "Engineer 1" as applied')).closest("[role='alert'], [role='status']") as HTMLElement;
+    expect(mockCreateApplication).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(within(toast).getByRole("button", { name: "Undo" }));
+
+    await waitFor(() => expect(mockDeleteApplication).toHaveBeenCalledWith("app-1"));
+    await waitFor(() => expect(api.unmarkApplied).toHaveBeenCalledWith(POSTING_A));
+    const back = await screen.findByRole("article", { name: "Engineer 1" });
+    fireEvent.click(within(back).getByRole("button", { name: "Mark as applied" }));
+    const again = panelOf(back) as HTMLElement;
+    expect(within(again).queryByText(/already tracked|is tracked in Applications/)).not.toBeInTheDocument();
+    fireEvent.click(within(again).getByRole("button", { name: "Yes, I applied" }));
+    await waitFor(() => expect(mockCreateApplication).toHaveBeenCalledTimes(2));
+  });
+
+  it("keeps the job applied and says why when the application cannot be deleted on Undo", async () => {
+    serveAppliedLeavingAll();
+    mockDeleteApplication.mockRejectedValue(apiError(500, { statusCode: 500, message: "boom" }));
+    renderView();
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    fireEvent.click(within(card).getByRole("button", { name: "Apply" }));
+    fireEvent.click(await within(panelOf(card) as HTMLElement).findByRole("button", { name: "Yes, I applied" }));
+    const toast = (await screen.findByText('Marked "Engineer 1" as applied')).closest("[role='alert'], [role='status']") as HTMLElement;
+
+    fireEvent.click(within(toast).getByRole("button", { name: "Undo" }));
+
+    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith(expect.stringContaining("Could not undo"), "error"));
+    expect(api.unmarkApplied).not.toHaveBeenCalled();
+  });
+
+  it("only unmarks, deleting nothing, when Undo follows an answer for an application the job already had", async () => {
+    serveAppliedLeavingAll();
+    mockCreateApplication.mockResolvedValue(recordedApplication(null, false));
+    renderView();
+
+    const card = await screen.findByRole("article", { name: "Engineer 1" });
+    fireEvent.click(within(card).getByRole("button", { name: "Apply" }));
+    fireEvent.click(await within(panelOf(card) as HTMLElement).findByRole("button", { name: "Yes, I applied" }));
+    const toast = (await screen.findByText('Marked "Engineer 1" as applied')).closest("[role='alert'], [role='status']") as HTMLElement;
+
+    fireEvent.click(within(toast).getByRole("button", { name: "Undo" }));
+
+    await waitFor(() => expect(api.unmarkApplied).toHaveBeenCalledWith(POSTING_A));
+    expect(mockDeleteApplication).not.toHaveBeenCalled();
   });
 
   it("moves focus to the Mark as applied of the job that takes the applied card's place in its stack", async () => {

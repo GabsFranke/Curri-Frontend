@@ -13,6 +13,8 @@ export interface PendingChangesProps {
   /** The entry as it is now; null for an entry Curri proposes to add. */
   active: ProfileItem<ProfileData> | null;
   drafts: ProfileItem<ProfileData>[];
+  /** A version action is running: Accept and Undo of a part wait, because they act on the draft as last loaded. */
+  busy?: boolean;
   onAccept: (draft: ProfileItem<ProfileData>) => void;
   onUndo: (draft: ProfileItem<ProfileData>) => void;
   /** Saves a version with one of its changes undone; with `accept`, accepts what is left of it. */
@@ -61,7 +63,7 @@ const whoMade = (draft: ProfileItem<ProfileData>) => (draft.version.created_by =
  * is accepted (accepting one part of a version alone would need a second
  * version, which the server does not keep).
  */
-export function usePendingChanges({ schema, active, drafts, onAccept, onUndo, onRevise }: PendingChangesProps): PendingChanges {
+export function usePendingChanges({ schema, active, drafts, busy = false, onAccept, onUndo, onRevise }: PendingChangesProps): PendingChanges {
   const [marked, setMarked] = useState<{ draftId: string; units: string[] }>({ draftId: "", units: [] });
   const draft = active && drafts.length === 1 ? drafts[0] : null;
   const changes = active && draft ? changedUnits(schema, active.data, draft.data) : [];
@@ -70,14 +72,14 @@ export function usePendingChanges({ schema, active, drafts, onAccept, onUndo, on
   const accepted = marked.draftId === draft?.version.id ? marked.units : [];
 
   const accept = (unit: string) => {
-    if (!draft) return;
+    if (!draft || busy) return;
     const next = [...accepted, unit];
     if (changes.every((other) => next.includes(other.unit))) onAccept(draft);
     else setMarked({ draftId: draft.version.id, units: next });
   };
 
   const undo = (unit: string) => {
-    if (!draft || !active) return;
+    if (!draft || !active || busy) return;
     const rest = changes.filter((other) => other.unit !== unit);
     setMarked({ draftId: draft.version.id, units: accepted.filter((other) => other !== unit) });
     if (rest.length === 0) return onUndo(draft);

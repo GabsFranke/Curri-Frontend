@@ -28,7 +28,6 @@ interface ChatSessionActions {
   openSession: (sessionId: string) => void;
   closeSession: (sessionId: string) => void;
   closeAllSessions: () => void;
-  isSessionActive: (sessionId: string) => boolean;
   createSessionWithInitialAction: (
     payload: Omit<InvokeAgentPayload, "session_id">,
     file?: File,
@@ -103,10 +102,6 @@ export const useChatSessionStore = create<
         });
       },
 
-      isSessionActive: (sessionId: string) => {
-        return get().activeSessionIds.includes(sessionId);
-      },
-
       createSessionWithInitialAction: (payload, file, files) => {
         const newSessionId = uuidv4();
         const {
@@ -156,12 +151,6 @@ export const useChatSessionStore = create<
                 : null,
           };
           addMessage(newSessionId, optimisticMessage);
-          // Optimistically update the messages for the new session
-          mutate(
-            `/api/v1/chat/sessions/${newSessionId}/messages`,
-            [optimisticMessage],
-            { revalidate: false }
-          );
         }
 
         set((state) => ({

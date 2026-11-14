@@ -37,6 +37,8 @@ const ProfilePdfImportButton: React.FC = () => {
   ) => {
     const file = event.target.files?.[0];
     if (!file) return;
+    // Clear now: a refused file left in the input would fire no change event when picked again.
+    event.target.value = "";
 
     if (file.size > 2 * 1024 * 1024) {
       logger.error("File size exceeds 2MB limit.");
@@ -67,10 +69,6 @@ const ProfilePdfImportButton: React.FC = () => {
     } catch (error) {
       logger.error("[ProfilePdfImportButton] Failed to create session:", error);
       showSnackbar("Failed to start profile import. Please try again.", "error");
-    } finally {
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
     }
   };
 

@@ -12,7 +12,6 @@ jest.mock("@/hooks/useSection", () => ({
 }));
 jest.mock("@/hooks/useVersionHistory", () => ({
   useBulkVersionHistory: () => ({ data: undefined }),
-  revalidateVersionHistory: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock("@/lib/api/version", () => ({
   resolveConflict: jest.fn().mockResolvedValue({}),

@@ -5,7 +5,7 @@
  * Example:
  * - import { axiosInstance, ApiError } from '@/lib/api';
  * - import { fetchUserProfile, bulkUpdateExperience } from '@/lib/api';
- * - import { fetchCvs, createApplication } from '@/lib/api';
+ * - import { finalizeCvPdf, createApplication } from '@/lib/api';
  */
 
 // Re-export everything from the modular API structure

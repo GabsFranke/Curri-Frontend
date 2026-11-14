@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import { logError } from "@/lib/logger";
 
 interface GlobalErrorProps {

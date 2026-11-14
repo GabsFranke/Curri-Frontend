@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Box from "@mui/material/Box";
+import ButtonBase from "@mui/material/ButtonBase";
 import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
 import IconButton from "@mui/material/IconButton";
@@ -42,6 +43,11 @@ export default function MessageAttachment({ attachment, thumbnail = false }: Mes
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const [imageError, setImageError] = useState(false);
 
+  // A new stored file gets its own try; a failed one is not fetched again until then (a reload retries).
+  useEffect(() => {
+    setImageError(false);
+  }, [attachment.storageKey]);
+
   // Use tempUrl if available (optimistic display), otherwise fetch from storage
   useEffect(() => {
     // If we have a temp URL, use it immediately
@@ -51,7 +57,7 @@ export default function MessageAttachment({ attachment, thumbnail = false }: Mes
     }
 
     // Otherwise, fetch from storage if we have a storage key
-    if (attachment.storageKey && !attachmentUrl && !loadingUrl) {
+    if (attachment.storageKey && !attachmentUrl && !loadingUrl && !imageError) {
       setLoadingUrl(true);
       getAttachmentUrl(attachment.storageKey)
         .then((url) => {
@@ -65,7 +71,7 @@ export default function MessageAttachment({ attachment, thumbnail = false }: Mes
           setLoadingUrl(false);
         });
     }
-  }, [attachment, attachmentUrl, loadingUrl, getAttachmentUrl]);
+  }, [attachment, attachmentUrl, loadingUrl, imageError, getAttachmentUrl]);
 
   // Cleanup blob URLs only on unmount. An optimistic attachment (no storage
   // key yet) keeps its blob: a chat switch remounts the same message with it.
@@ -102,29 +108,36 @@ export default function MessageAttachment({ attachment, thumbnail = false }: Mes
   if (attachment.type === "image" && attachmentUrl) {
     return (
       <>
-        <Box
-          component="img"
-          src={attachmentUrl}
-          alt={attachment.filename}
-          onError={() => {
-            console.error("Failed to load image:", attachmentUrl);
-            setImageError(true);
-          }}
-          onLoad={() => setImageError(false)}
+        <ButtonBase
+          onClick={() => setIsLightboxOpen(true)}
+          aria-label={`Open image: ${attachment.filename}`}
           sx={{
             display: "block",
+            maxWidth: "100%",
             borderRadius: `${theme.tokens.radius.md}px`,
-            cursor: "pointer",
-            transition: "opacity 0.2s",
-            "&:hover": {
-              opacity: 0.85,
-            },
-            ...(thumbnail
-              ? { width: THUMBNAIL_SIZE, height: THUMBNAIL_SIZE, objectFit: "cover" }
-              : { maxWidth: "100%", maxHeight: 300 }),
+            "&:hover img": { opacity: 0.85 },
+            "&.Mui-focusVisible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
           }}
-          onClick={() => setIsLightboxOpen(true)}
-        />
+        >
+          <Box
+            component="img"
+            src={attachmentUrl}
+            alt={attachment.filename}
+            onError={() => {
+              console.error("Failed to load image:", attachmentUrl);
+              setImageError(true);
+            }}
+            onLoad={() => setImageError(false)}
+            sx={{
+              display: "block",
+              borderRadius: `${theme.tokens.radius.md}px`,
+              transition: "opacity 0.2s",
+              ...(thumbnail
+                ? { width: THUMBNAIL_SIZE, height: THUMBNAIL_SIZE, objectFit: "cover" }
+                : { maxWidth: "100%", maxHeight: 300 }),
+            }}
+          />
+        </ButtonBase>
 
         {/* Lightbox Modal */}
         <Modal
@@ -137,6 +150,10 @@ export default function MessageAttachment({ attachment, thumbnail = false }: Mes
           }}
         >
           <Box
+            role="dialog"
+            aria-modal="true"
+            aria-label={attachment.filename}
+            tabIndex={-1}
             sx={{
               position: "relative",
               maxWidth: "90vw",
@@ -202,7 +219,7 @@ export default function MessageAttachment({ attachment, thumbnail = false }: Mes
     <Chip
       icon={loadingUrl ? <CircularProgress size={16} /> : icon}
       label={`${attachment.filename} (${formatFileSize(attachment.size)})`}
-      onClick={() => attachmentUrl && window.open(attachmentUrl, "_blank")}
+      onClick={() => attachmentUrl && window.open(attachmentUrl, "_blank", "noopener,noreferrer")}
       sx={{
         maxWidth: "100%",
         cursor: attachmentUrl ? "pointer" : "default",

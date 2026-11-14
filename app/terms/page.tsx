@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function TermsOfServicePage() {
   return (
-    <LegalPage title="Terms of Service" updated="Last Updated: February 9, 2026">
+    <LegalPage title="Terms of Service" updated="Last Updated: November 13, 2026">
       <section>
         <Typography variant="h3" component="h2" gutterBottom>
           1. Acceptance of Terms
@@ -143,11 +143,11 @@ export default function TermsOfServicePage() {
           8. AI Services and Third-Party Providers
         </Typography>
         <Typography variant="body1" sx={{ marginBottom: "16px" }}>
-          Our Service uses artificial intelligence technology provided by third-party services including OpenAI, 
-          Google (Gemini), and Anthropic (Claude). By using the Service, you acknowledge that:
+          Our Service uses AI models from Anthropic (Claude) and Z.ai (GLM), run by Amazon Web Services (Amazon Bedrock).
+          By using the Service, you acknowledge that:
         </Typography>
         <Typography component="ul" sx={{ pl: 4 }}>
-          <li>Your data may be processed by these AI providers</li>
+          <li>Your data is processed by Amazon Web Services to run these models</li>
           <li>AI-generated content may not always be accurate or appropriate</li>
           <li>You are responsible for reviewing all AI-generated content</li>
           <li>We do not guarantee the quality or suitability of AI-generated content</li>

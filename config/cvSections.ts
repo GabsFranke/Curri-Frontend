@@ -84,24 +84,3 @@ export const CV_SECTIONS: CVSectionConfig[] = [
     required: false,
   },
 ];
-
-/**
- * Helper function to get section by key
- */
-export const getSectionByKey = (key: string): CVSectionConfig | undefined => {
-  return CV_SECTIONS.find(section => section.key === key);
-};
-
-/**
- * Helper function to get required sections
- */
-export const getRequiredSections = (): CVSectionConfig[] => {
-  return CV_SECTIONS.filter(section => section.required);
-};
-
-/**
- * Helper function to get optional sections
- */
-export const getOptionalSections = (): CVSectionConfig[] => {
-  return CV_SECTIONS.filter(section => !section.required);
-};

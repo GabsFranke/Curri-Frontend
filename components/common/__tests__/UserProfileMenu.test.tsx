@@ -168,6 +168,18 @@ describe("UserProfileMenu", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
+  it("removes the stored chat ids and CV filters when logging out, so the next user starts clean", () => {
+    for (const key of ["chat-session-storage", "cv-management-storage", "cv-view-storage"]) localStorage.setItem(key, "{}");
+    renderMenu();
+    fireEvent.click(screen.getByRole("button", { name: "Account: Maya Patel" }));
+
+    fireEvent.click(screen.getByRole("menuitem", { name: "Log out" }));
+
+    for (const key of ["chat-session-storage", "cv-management-storage", "cv-view-storage"]) {
+      expect(localStorage.getItem(key)).toBeNull();
+    }
+  });
+
   it("names an email sign-up (whose name is its email) by its nickname, with the email under it", () => {
     mockUser = { name: "blog-bot@curri.demo", nickname: "blog-bot", email: "blog-bot@curri.demo" };
     renderMenu();
@@ -177,10 +189,10 @@ describe("UserProfileMenu", () => {
     expect(screen.getByRole("menu")).toHaveTextContent(/^Bblog-botblog-bot@curri\.demo/);
   });
 
-  it("is a Login button when signed out", () => {
+  it("is a Log in button when signed out", () => {
     mockUser = undefined;
     renderMenu({ loginHref: "/auth/login?returnTo=/jobs" });
 
-    expect(screen.getByRole("link", { name: "Login" })).toHaveAttribute("href", "/auth/login?returnTo=/jobs");
+    expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/auth/login?returnTo=/jobs");
   });
 });

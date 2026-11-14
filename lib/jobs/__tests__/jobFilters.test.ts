@@ -3,8 +3,6 @@ import {
   FILTER_CATEGORIES,
   FILTER_GROUPS,
   MAX_FILTER_TERMS,
-  activeCategories,
-  clearCategory,
   countActiveValues,
   countGroupValues,
   describeExperience,
@@ -273,15 +271,7 @@ describe("counts and clearing", () => {
     expect(countGroupValues({ sources: ["fixture"] }, "results")).toBe(0);
   });
 
-  it("lists the active categories in nav order", () => {
-    expect(activeCategories({ salaryMin: 50000, remote: true, datePosted: "day" })).toEqual([
-      "datePosted",
-      "workplace",
-      "salary",
-    ]);
-  });
-
-  it("removes one open country, and clears the whole Location category", () => {
+  it("removes one open country", () => {
     const chips = describeFilters({ eligibleCountries: ["AR", "BR"], excludeWorldwide: true, remote: true });
     expect(chips.find((chip) => chip.label === "Open to: Argentina")?.remove()).toEqual({
       remote: true,
@@ -292,18 +282,12 @@ describe("counts and clearing", () => {
       remote: true,
       eligibleCountries: ["AR", "BR"],
     });
-    expect(clearCategory({ eligibleCountries: ["AR"], excludeWorldwide: true, locations: ["Berlin"], remote: true }, "location")).toEqual({
-      remote: true,
-    });
   });
 
-  it("labels the unknown reach switch with a removable chip that clearing Location also drops", () => {
+  it("labels the unknown reach switch with a removable chip", () => {
     const chips = describeFilters({ eligibleCountries: ["AR"], includeUnknownReach: true });
     expect(chips.map((chip) => chip.label)).toEqual(["Open to: Argentina", "Includes jobs that don't say who can apply"]);
     expect(chips[1].remove()).toEqual({ eligibleCountries: ["AR"] });
-    expect(clearCategory({ eligibleCountries: ["AR"], includeUnknownReach: true, remote: true }, "location")).toEqual({
-      remote: true,
-    });
   });
 
   it("labels the salary minimum with its currency and period, and removes all three together", () => {
@@ -312,16 +296,6 @@ describe("counts and clearing", () => {
     const chips = describeFilters({ salaryMin: 2000000, salaryCurrency: "ARS", salaryPeriod: "month", remote: true });
     expect(chips.map((chip) => chip.label.replace(/\u00a0/g, " "))).toEqual(["Remote", "ARS 2M+/month"]);
     expect(chips[1].remove()).toEqual({ remote: true });
-    expect(clearCategory({ salaryMin: 1, salaryCurrency: "EUR", salaryPeriod: "month", remote: true }, "salary")).toEqual({
-      remote: true,
-    });
-  });
-
-  it("clears one category and keeps the others", () => {
-    expect(clearCategory({ salaryMin: 50000, salaryRequired: true, remote: true }, "salary")).toEqual({ remote: true });
-    expect(clearCategory({ seniorities: ["mid"], maxYearsExperience: 2, sources: ["fixture"] }, "experience")).toEqual({
-      sources: ["fixture"],
-    });
   });
 });
 

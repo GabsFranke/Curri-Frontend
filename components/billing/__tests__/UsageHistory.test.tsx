@@ -184,11 +184,21 @@ describe("UsageHistory", () => {
     expect(within(rows()[0]).getByText("balance")).toBeInTheDocument();
   });
 
-  it("shows one page of rows, its label with a hyphen", () => {
-    renderHistory({ rowsPerPage: 5, page: 0, transactions: Array.from({ length: 7 }, (_, i) => transaction({ id: `p${i}` })) });
+  it("shows one page of rows, and a next page when the server sent a row more", () => {
+    // 6 rows for 5 per page: the sixth only says that another page follows.
+    renderHistory({ rowsPerPage: 5, page: 0, transactions: Array.from({ length: 6 }, (_, i) => transaction({ id: `p${i}` })) });
 
     expect(rows()).toHaveLength(5);
-    expect(screen.getByText("1-5 of 7")).toBeInTheDocument();
+    expect(screen.getByText("1-5 of more than 5")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Go to next page" })).toBeEnabled();
+  });
+
+  it("counts the rows of the last page, with no next page", () => {
+    renderHistory({ rowsPerPage: 5, page: 2, transactions: Array.from({ length: 3 }, (_, i) => transaction({ id: `l${i}` })) });
+
+    expect(rows()).toHaveLength(3);
+    expect(screen.getByText("11-13 of 13")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Go to next page" })).toBeDisabled();
   });
 
   it("filters by kind with the chips", () => {

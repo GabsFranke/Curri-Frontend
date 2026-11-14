@@ -15,4 +15,11 @@ describe("HOME_FAQ", () => {
   it("reads the GLM saving from the prices", () => {
     expect(answer("What's the difference between Claude and GLM?")).toContain(`about ${GLM_SAVING_PERCENT}% less per CV`);
   });
+
+  it("names the three levels, with the GLM saving at Standard", () => {
+    const text = answer("What's the difference between Claude and GLM?");
+
+    expect(text).toContain("At the Standard level GLM costs");
+    expect(text).toContain("switch between Fast, Standard and Best");
+  });
 });

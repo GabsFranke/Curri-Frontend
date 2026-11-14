@@ -15,7 +15,7 @@ import type { UiAction } from "@/lib/api/agent";
 jest.mock("swr", () => ({ ...jest.requireActual("swr"), mutate: jest.fn() }));
 jest.mock("@/store/uiStore");
 jest.mock("@/store/cvViewStore", () => ({
-  useCvViewStore: jest.fn(() => ({ optimisticallyUpdateCvData: jest.fn() })),
+  useCvViewStore: Object.assign(jest.fn(), { getState: () => ({ optimisticallyUpdateCvData: jest.fn() }) }),
 }));
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }));
 
@@ -43,7 +43,8 @@ const section = (cvId: string, name: string, content: unknown, updatedAt?: strin
 describe("useUiActionHandler - Curri writing a CV", () => {
   beforeEach(() => {
     jest.useFakeTimers();
-    (useUiStore as unknown as jest.Mock).mockReturnValue({ showSnackbar: jest.fn() });
+    const showSnackbar = jest.fn();
+    (useUiStore as unknown as jest.Mock).mockImplementation((select: (state: unknown) => unknown) => select({ showSnackbar }));
     useCvSuggestionStore.setState({ byCv: {}, parked: {}, writing: {}, runs: {}, wrote: {} });
     useChatStore.setState({ sessions: {} });
     ["cv-1", "cv-2", "cv-3"].forEach((id) => useDocumentEditingStore.getState().cleanupDocument(id));

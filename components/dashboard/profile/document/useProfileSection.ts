@@ -3,7 +3,7 @@
 import { useCallback, useMemo } from "react";
 import type { ItemVersion, ProfileItem } from "@/types/profile-schema.types";
 import { useSection } from "@/hooks/useSection";
-import { useBulkVersionHistory, revalidateVersionHistory } from "@/hooks/useVersionHistory";
+import { useBulkVersionHistory } from "@/hooks/useVersionHistory";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { useVersionStore } from "@/store/versionStore";
 import * as versionApi from "@/lib/api/version";
@@ -127,13 +127,10 @@ export function useProfileSection(sectionType: string) {
   const acceptDraft = useVersionStore((state) => state.acceptDraft);
   const rejectDraft = useVersionStore((state) => state.rejectDraft);
 
-  const refresh = useCallback(
-    async (canonicalId?: string) => {
-      await mutate();
-      if (canonicalId) await revalidateVersionHistory(canonicalId);
-    },
-    [mutate]
-  );
+  // The histories refetch on their own: their key holds every shown version's id and status
+  const refresh = useCallback(async () => {
+    await mutate();
+  }, [mutate]);
 
   /**
    * Saves a change to an entry as a new version, after the entry's earlier
@@ -190,7 +187,7 @@ export function useProfileSection(sectionType: string) {
           saveLines.forEach((other, otherKey) => {
             if (other === own) saveLines.delete(otherKey);
           });
-          await refresh(entry?.canonicalId ?? createdItems.get(key)?.id);
+          await refresh();
         }
       }
     },
@@ -213,7 +210,7 @@ export function useProfileSection(sectionType: string) {
       } else {
         await acceptDraft(draft.version.id);
       }
-      await refresh(entry.canonicalId);
+      await refresh();
     },
     [acceptDraft, refresh]
   );
@@ -222,7 +219,7 @@ export function useProfileSection(sectionType: string) {
   const undo = useCallback(
     async (entry: ProfileEntryState, draft: ProfileItem<ProfileData>) => {
       await rejectDraft(draft.version.id);
-      await refresh(entry.canonicalId);
+      await refresh();
     },
     [rejectDraft, refresh]
   );
@@ -236,7 +233,7 @@ export function useProfileSection(sectionType: string) {
     async (entry: ProfileEntryState, draft: ProfileItem<ProfileData>, data: ProfileData, accept = false) => {
       await versionApi.updateDraft(draft.version.id, cleanItemData(data, sectionType), true);
       if (accept) await acceptDraft(draft.version.id);
-      await refresh(entry.canonicalId);
+      await refresh();
     },
     [sectionType, acceptDraft, refresh]
   );
@@ -245,7 +242,7 @@ export function useProfileSection(sectionType: string) {
   const restore = useCallback(
     async (entry: ProfileEntryState, versionId: string) => {
       await versionApi.revertToVersion(entry.canonicalId, versionId);
-      await refresh(entry.canonicalId);
+      await refresh();
     },
     [refresh]
   );

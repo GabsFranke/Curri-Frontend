@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { ModelGroup } from "@/lib/modelLevels";
 import { ThemeVariant } from "@/styles/theme";
 import {
   DEFAULT_THEME_VARIANT,
@@ -16,13 +15,6 @@ interface SnackbarState {
   id: number;
 }
 
-interface RecentlyUpdatedItem {
-  sectionKey: string;
-  itemId?: string; // Optional for section-level updates like aboutMe
-  timestamp: number; // For tracking when the update occurred (not used for expiration)
-  updateType: "highlight" | "metadata" | "field";
-}
-
 interface UiState {
   theme: ThemeVariant;
   /** True once the user picked a theme (or one was saved before): only then is it persisted. */
@@ -32,8 +24,6 @@ interface UiState {
   modalPayload: unknown;
   openModal: (modalId: string, payload?: unknown) => void;
   closeModal: () => void;
-  selectedModelGroup: ModelGroup;
-  setSelectedModelGroup: (group: ModelGroup) => void;
   /** Whether the chat panel is open on the current route. */
   isChatDrawerOpen: boolean;
   /** Opens or closes the chat, and remembers that choice for the current route. */
@@ -53,11 +43,6 @@ interface UiState {
   snackbar: SnackbarState;
   showSnackbar: (message: string, severity?: SnackbarState["severity"]) => void;
   hideSnackbar: () => void;
-  recentlyUpdatedItems: RecentlyUpdatedItem[];
-  addRecentlyUpdatedItem: (
-    item: Omit<RecentlyUpdatedItem, "timestamp">
-  ) => void;
-  clearRecentlyUpdatedItem: (sectionKey: string, itemId?: string) => void;
 }
 
 /** Whether a stored (serialized) UI state holds a theme. */
@@ -88,8 +73,6 @@ export const useUiStore = create<UiState>()(
       openModal: (modalId, payload) =>
         set({ openModalId: modalId, modalPayload: payload || null }),
       closeModal: () => set({ openModalId: null, modalPayload: null }),
-      selectedModelGroup: "fast",
-      setSelectedModelGroup: (group) => set({ selectedModelGroup: group }),
       isChatDrawerOpen: false,
       setChatDrawerOpen: (isOpen) =>
         set((state) => ({
@@ -135,33 +118,6 @@ export const useUiStore = create<UiState>()(
       hideSnackbar: () =>
         set((state) => ({
           snackbar: { ...state.snackbar, isOpen: false },
-        })),
-      recentlyUpdatedItems: [],
-      addRecentlyUpdatedItem: (item) =>
-        set((state) => {
-          const newItem: RecentlyUpdatedItem = {
-            ...item,
-            timestamp: Date.now(),
-          };
-          // Remove any existing entry for the same item
-          const filteredItems = state.recentlyUpdatedItems.filter(
-            (existing) =>
-              !(
-                existing.sectionKey === item.sectionKey &&
-                existing.itemId === item.itemId
-              )
-          );
-          // Add the new item and keep only the last 50 items
-          return {
-            recentlyUpdatedItems: [...filteredItems, newItem].slice(-50),
-          };
-        }),
-      clearRecentlyUpdatedItem: (sectionKey, itemId) =>
-        set((state) => ({
-          recentlyUpdatedItems: state.recentlyUpdatedItems.filter(
-            (item) =>
-              !(item.sectionKey === sectionKey && item.itemId === itemId)
-          ),
         })),
     }),
     {
@@ -219,15 +175,3 @@ export function useBulkBarPresence(active = true): void {
     return () => setBulkBarCount((count) => count - 1);
   }, [active]);
 }
-
-// Selector function for checking if an item has pending changes
-export const isItemRecentlyUpdated = (
-  state: UiState,
-  sectionKey: string,
-  itemId?: string
-): boolean => {
-  return state.recentlyUpdatedItems.some(
-    (item: RecentlyUpdatedItem) =>
-      item.sectionKey === sectionKey && item.itemId === itemId
-  );
-};

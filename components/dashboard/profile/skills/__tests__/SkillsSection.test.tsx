@@ -172,6 +172,44 @@ describe("SkillsSection", () => {
     });
   });
 
+  it("builds a bulk save from the name just saved, not from the props the refresh has not updated yet", async () => {
+    let finishFirst: () => void = () => undefined;
+    store.updateActiveItem.mockImplementationOnce(() => new Promise<object>((resolve) => (finishFirst = () => resolve({}))));
+    renderSkills();
+
+    editName("Leadership", "Leadership coaching");
+    await waitFor(() => expect(store.updateActiveItem).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Leadership coaching" }));
+    fireEvent.click(screen.getByRole("button", { name: "Set category" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Soft Skill" }));
+    await act(async () => finishFirst());
+
+    await waitFor(() => expect(store.updateActiveItem).toHaveBeenCalledTimes(2));
+    expect(store.updateActiveItem).toHaveBeenNthCalledWith(2, "skills", "skill-lead", {
+      skill_name: "Leadership coaching",
+      category: "Soft Skill",
+    });
+  });
+
+  it("builds a row save from the category a bulk save just queued", async () => {
+    let finishFirst: () => void = () => undefined;
+    store.updateActiveItem.mockImplementationOnce(() => new Promise<object>((resolve) => (finishFirst = () => resolve({}))));
+    renderSkills();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Leadership" }));
+    fireEvent.click(screen.getByRole("button", { name: "Set category" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Soft Skill" }));
+    await waitFor(() => expect(store.updateActiveItem).toHaveBeenCalledTimes(1));
+    editName("Leadership", "Leadership coaching");
+    await act(async () => finishFirst());
+
+    await waitFor(() => expect(store.updateActiveItem).toHaveBeenCalledTimes(2));
+    expect(store.updateActiveItem).toHaveBeenNthCalledWith(2, "skills", "skill-lead", {
+      skill_name: "Leadership coaching",
+      category: "Soft Skill",
+    });
+  });
+
   it("does not save an empty name and says why", async () => {
     renderSkills();
 
@@ -302,6 +340,33 @@ describe("SkillsSection", () => {
 
     await waitFor(() => expect(mockedApi.bulkDeleteDrafts).toHaveBeenCalledWith(["d-react", "d-go"]));
     expect(screen.queryByRole("group", { name: "Undo all 2 suggestions?" })).not.toBeInTheDocument();
+  });
+
+  it("renames a category for all its skills while a search shows only some of them", async () => {
+    const many = [
+      ...ACTIVE,
+      skill("skill-js", { skill_name: "JavaScript", category: "Programming Language", proficiency: "Advanced" }),
+      skill("skill-py", { skill_name: "Python", category: "Programming Language", proficiency: "Beginner" }),
+      skill("skill-git", { skill_name: "Git", category: "Tool", proficiency: "Expert" }),
+      skill("skill-figma", { skill_name: "Figma", category: "Software" }),
+      skill("skill-vue", { skill_name: "Vue", category: "Framework", proficiency: "Intermediate" }),
+      skill("skill-sql", { skill_name: "SQL", category: "Technical Skill" }),
+    ];
+    renderSkills(many);
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search skills" }), { target: { value: "script" } });
+    fireEvent.click(screen.getByRole("button", { name: "Category: Programming Language. Click to edit" }));
+    const input = screen.getByRole("textbox", { name: "Category" });
+    fireEvent.change(input, { target: { value: "Languages" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() => expect(store.updateActiveItem).toHaveBeenCalledTimes(3));
+    const saved = store.updateActiveItem.mock.calls.map(([, id, data]) => [id, data.category]).sort();
+    expect(saved).toEqual([
+      ["skill-js", "Languages"],
+      ["skill-py", "Languages"],
+      ["skill-ts", "Languages"],
+    ]);
   });
 
   it("filters a long list by search, proficiency and category", () => {

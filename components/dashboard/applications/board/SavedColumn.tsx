@@ -31,7 +31,7 @@ import { useDraggable, useDroppable } from "@dnd-kit/core";
 import type { SavedJob } from "@/lib/api/applications";
 import type { ApplicationStatus } from "../../cv-management/types";
 import { MATCH_TIER_FILTER_LABELS } from "@/lib/jobs/jobFilters";
-import { formatJobLocation } from "@/lib/jobs/jobUtils";
+import { formatJobLocation, isHttpUrl } from "@/lib/jobs/jobUtils";
 import { JOBS_FOR_YOU_PATH } from "@/lib/jobs/boardUrlState";
 import CompanyTile from "@/components/jobs/CompanyTile";
 import { jobsPaperSx } from "@/components/jobs/JobsDialog";
@@ -275,7 +275,7 @@ function SavedJobCard({ job, onOpen, onUnsave, onApply }: { job: SavedJob } & Sa
           />
         ))}
         <Divider />
-        {job.url && (
+        {isHttpUrl(job.url) && (
           <MenuItem
             component="a"
             href={job.url}

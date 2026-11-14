@@ -225,24 +225,6 @@ export function fieldDefinitionToZod(field: FieldDefinition): z.ZodTypeAny {
 }
 
 /**
- * Create a Zod object schema from an array of field definitions
- *
- * This is useful for validating entire objects, but for field-level validation
- * in DynamicItemCard, we use fieldDefinitionToZod directly.
- */
-export function createSchemaFromFields(
-  fields: FieldDefinition[]
-): z.ZodObject<Record<string, z.ZodTypeAny>> {
-  const shape: Record<string, z.ZodTypeAny> = {};
-
-  for (const field of fields) {
-    shape[field.key] = fieldDefinitionToZod(field);
-  }
-
-  return z.object(shape);
-}
-
-/**
  * Validate a single field value using its field definition
  *
  * Returns validation result with typed error messages

@@ -67,26 +67,3 @@ export const schemaRegistry = {
   awards: () => import('./awards.schema').then((m) => m.awardsSchema),
   volunteerExperience: () => import('./volunteerExperience.schema').then((m) => m.volunteerExperienceSchema),
 };
-
-/**
- * Get schema by section ID
- * 
- * @param sectionId - Section identifier
- * @returns Promise resolving to the schema
- */
-export async function getSchema(sectionId: string) {
-  const loader = schemaRegistry[sectionId as keyof typeof schemaRegistry];
-  if (!loader) {
-    throw new Error(`Schema not found for section: ${sectionId}`);
-  }
-  return loader();
-}
-
-/**
- * Get all available schema IDs
- * 
- * @returns Array of section IDs
- */
-export function getAvailableSchemas(): string[] {
-  return Object.keys(schemaRegistry);
-}

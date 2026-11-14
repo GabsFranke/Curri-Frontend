@@ -1,4 +1,4 @@
-import { ApiError } from "@/lib/api/client";
+import { ApiError, joinReasons } from "@/lib/api/client";
 import { SHELL_PATHS } from "@/components/dashboard/shell/shellRoutes";
 
 /** A template's workspace. */
@@ -17,6 +17,6 @@ export function serverMessage(error: unknown): string | null {
   if (!(error instanceof ApiError) || error.statusCode < 400 || error.statusCode >= 500) return null;
   // The backend's exception filter wraps a body: `{ message: { message, ... } }`.
   const body = error.errorData.message;
-  const message = typeof body === "object" && body !== null ? body.message : body;
-  return typeof message === "string" && message !== "" ? message : null;
+  const message = joinReasons(typeof body === "object" && body !== null ? body.message : body);
+  return message !== "" ? message : null;
 }

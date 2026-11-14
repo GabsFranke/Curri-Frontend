@@ -28,7 +28,8 @@ const mockMutate = mutate as jest.Mock;
 describe("useUiActionHandler - FOCUS_CV", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (useUiStore as unknown as jest.Mock).mockReturnValue({ showSnackbar: jest.fn() });
+    const showSnackbar = jest.fn();
+    (useUiStore as unknown as jest.Mock).mockImplementation((select: (state: unknown) => unknown) => select({ showSnackbar }));
   });
 
   it("revalidates the CV keys with no data argument and opens the CV", () => {

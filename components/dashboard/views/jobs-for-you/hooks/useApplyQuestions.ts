@@ -37,6 +37,7 @@ export interface ApplyPanelQuestionProps {
   pending: boolean;
   onPendingChange: (pending: boolean) => void;
   onTracked: (cvId: string) => void;
+  onCreated: (applicationId: string) => void;
   /** Said in an error snackbar when the panel went away while its request ran. */
   onError: (message: string) => void;
   /** Apply just opened the panel here: it takes focus once. */
@@ -55,9 +56,10 @@ export interface UseApplyQuestionsOptions {
   onApplied: (item: FeedItem, state: JobState, onCard: boolean) => void;
   /**
    * The job was marked applied where its "Marked as applied" could not be
-   * seen: the caller says so (with an Undo).
+   * seen: the caller says so (with an Undo). `createdApplicationId` is the
+   * application that same answer made, null when the job had one already.
    */
-  onAppliedUnseen: (item: FeedItem) => void;
+  onAppliedUnseen: (item: FeedItem, createdApplicationId: string | null) => void;
 }
 
 /**
@@ -90,6 +92,8 @@ export function useApplyQuestions({ items, drawerPostingId, onApplied, onApplied
   onAppliedUnseenRef.current = onAppliedUnseen;
   const questionsRef = useRef(questions);
   questionsRef.current = questions;
+  /** The application each job's latest "Yes, I applied" made, until the answer is undone or marked not applied. */
+  const createdApplications = useRef(new Map<string, string>());
   const { showSnackbar } = useSnackbar();
 
   const update = useCallback(
@@ -121,10 +125,20 @@ export function useApplyQuestions({ items, drawerPostingId, onApplied, onApplied
 
   /**
    * The job was marked not applied: its panels ask again. Its recorded
-   * application is remembered, so answering again records no second one.
+   * application is remembered, so answering again records no second one;
+   * with `deleted` (the answer was undone and its application deleted) it
+   * is forgotten and the next answer records a new one.
    */
   const forgetApplied = useCallback(
-    (postingId: string) => update(postingId, (question) => ({ ...question, open: null, applied: false })),
+    (postingId: string, deleted = false) => {
+      createdApplications.current.delete(postingId);
+      update(postingId, (question) => ({
+        ...question,
+        open: null,
+        applied: false,
+        trackedCvId: deleted ? null : question.trackedCvId,
+      }));
+    },
     [update]
   );
 
@@ -142,7 +156,9 @@ export function useApplyQuestions({ items, drawerPostingId, onApplied, onApplied
       const shown = question.open === "card" ? onScreen.has(postingId) : drawerPostingId === postingId;
       if (shown) continue;
       // The card left the list under its "Marked as applied" (the user closing the drawer saw it).
-      if (question.applied && question.open === "card" && question.item) onAppliedUnseenRef.current(question.item);
+      if (question.applied && question.open === "card" && question.item) {
+        onAppliedUnseenRef.current(question.item, createdApplications.current.get(postingId) ?? null);
+      }
       close(postingId);
     }
   }, [questions, items, drawerPostingId, close, update]);
@@ -161,6 +177,7 @@ export function useApplyQuestions({ items, drawerPostingId, onApplied, onApplied
         pending: question.pending,
         onPendingChange: (pending) => update(item.postingId, (current) => ({ ...current, pending })),
         onTracked: (cvId) => update(item.postingId, (current) => ({ ...current, trackedCvId: cvId })),
+        onCreated: (applicationId) => createdApplications.current.set(item.postingId, applicationId),
         onError: (message) => {
           // The panel that would show it is gone (e.g. the drawer closed while the request ran).
           if (questionsRef.current.get(item.postingId)?.open !== placement) showSnackbar(message, "error");
@@ -171,7 +188,7 @@ export function useApplyQuestions({ items, drawerPostingId, onApplied, onApplied
           const openAt = questionsRef.current.get(item.postingId)?.open ?? null;
           // No panel of the job shows any more: nothing on screen says it. A panel at the
           // other placement shows its own confirmation (`applied`).
-          if (!openAt) onAppliedUnseenRef.current(applied);
+          if (!openAt) onAppliedUnseenRef.current(applied, createdApplications.current.get(item.postingId) ?? null);
           update(item.postingId, (current) => ({ ...current, applied: true }));
           onAppliedRef.current(applied, state, openAt === "card");
         },

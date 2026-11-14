@@ -12,7 +12,6 @@ This directory contains modularized API client functions organized by domain.
 - **profile.ts** - User profile and profile section APIs
 - **templates.ts** - CV template APIs
 - **models.ts** - LLM model configuration APIs
-- **testing.ts** - Testing and development APIs
 - **index.ts** - Barrel export for convenient imports
 
 ## Usage
@@ -22,13 +21,13 @@ This directory contains modularized API client functions organized by domain.
 ```typescript
 import { axiosInstance, ApiError } from '@/lib/api';
 import { fetchUserProfile, bulkUpdateExperience } from '@/lib/api';
-import { fetchCvs, createApplication } from '@/lib/api';
+import { finalizeCvPdf, createApplication } from '@/lib/api';
 ```
 
 ### Legacy (Backward Compatible)
 
 ```typescript
-import { fetchUserProfile, fetchCvs } from '@/lib/apiClient';
+import { fetchUserProfile, finalizeCvPdf } from '@/lib/apiClient';
 ```
 
 The original `apiClient.ts` now re-exports everything from this modular structure for backward compatibility.

@@ -25,9 +25,6 @@ export * from "./version";
 // Model configuration APIs
 export * from "./models";
 
-// Testing APIs
-export * from "./testing";
-
 // User APIs (consent, data export, account deletion)
 export * from "./users";
 

@@ -333,7 +333,7 @@ export const IframeRenderer: React.FC<IframeRendererProps> = ({
   useEffect(() => {
     if (!isIframeReady || !iframeRef.current) return;
 
-    const _ = sendInlineEditToggle(enableInlineEdit);
+    sendInlineEditToggle(enableInlineEdit);
   }, [enableInlineEdit, isIframeReady, sendInlineEditToggle]);
 
   // Create stable iframe content WITHOUT renderedHtml or baseCSS dependency

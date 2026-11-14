@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -18,22 +18,20 @@ import InlineConfirm from "@/components/ui/InlineConfirm";
 import { useBillingStore } from "@/store/billingStore";
 import { useBillingActions } from "@/hooks/useBillingActions";
 import { useSnackbar } from "@/hooks/useSnackbar";
+import { tierName } from "./PlanChangeDialog";
 
 type StatusTone = "success" | "info" | "warning" | "error" | "default";
 
 const STATUS: Record<SubscriptionStatus, { label: string; tone: StatusTone }> = {
   ACTIVE: { label: "Active", tone: "success" },
   TRIALING: { label: "Trial", tone: "info" },
-  CANCELED: { label: "Canceled", tone: "error" },
+  CANCELED: { label: "Cancelled", tone: "error" },
   PASTDUE: { label: "Past due", tone: "warning" },
   PAUSED: { label: "Paused", tone: "warning" },
   INCOMPLETE: { label: "Incomplete", tone: "default" },
 };
 
 const monoSx = (theme: Theme) => ({ fontFamily: theme.tokens.font.mono });
-
-/** "STANDARD" as "Standard". */
-const tierName = (tier: string) => tier.charAt(0) + tier.slice(1).toLowerCase();
 
 /** A subscription status as a small soft label in its status colour. */
 function StatusLabel({ status }: { status: SubscriptionStatus }) {
@@ -109,7 +107,7 @@ export function BalancePanel({
       await cancelSubscription();
       setConfirmingCancel(false);
       await fetchSubscription();
-      showSnackbar("Subscription will be canceled at the end of your billing period", "success");
+      showSnackbar("Subscription will be cancelled at the end of your billing period", "success");
     } catch (err) {
       setConfirmingCancel(false);
       showSnackbar(err instanceof Error ? err.message : "Failed to cancel subscription", "error");

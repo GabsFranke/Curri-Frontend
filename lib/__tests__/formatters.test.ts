@@ -1,4 +1,4 @@
-import { formatCredit, formatCreditCompact } from "../formatters";
+import { formatCredit, formatCreditCompact, formatCurrency, formatElapsedTime } from "../formatters";
 
 describe("formatCredit", () => {
   it("shows dollars and cents", () => {
@@ -52,5 +52,38 @@ describe("formatCreditCompact", () => {
     for (const cents of [0, 482, 999.99, 4572, 99999, 100000, 999999, 9999999, 99999999]) {
       expect(formatCreditCompact(cents).length).toBeLessThanOrEqual(5);
     }
+  });
+});
+
+describe("formatCurrency", () => {
+  it("writes a charge to the nearest cent, with thousands separators", () => {
+    expect(formatCurrency(5.1)).toBe("$0.05");
+    expect(formatCurrency(46.21)).toBe("$0.46");
+    expect(formatCurrency(154.9)).toBe("$1.55");
+    expect(formatCurrency(123456)).toBe("$1,234.56");
+    expect(formatCurrency(0)).toBe("$0.00");
+  });
+
+  it("never prints a fraction of a cent: under a cent reads <$0.01", () => {
+    expect(formatCurrency(0.096)).toBe("<$0.01");
+    expect(formatCurrency(0.9999)).toBe("<$0.01");
+    expect(formatCurrency(1)).toBe("$0.01");
+  });
+
+  it("does not let float noise tip a cent", () => {
+    expect(formatCurrency(52.00000000001)).toBe("$0.52");
+  });
+});
+
+describe("formatElapsedTime", () => {
+  it.each<[number, string]>([
+    [45.2, "45s"],
+    [59.4, "59s"],
+    [59.7, "1m 0s"],
+    [119.6, "2m 0s"],
+    [83, "1m 23s"],
+    [120, "2m 0s"],
+  ])("writes %p seconds as %p", (seconds, text) => {
+    expect(formatElapsedTime(seconds)).toBe(text);
   });
 });

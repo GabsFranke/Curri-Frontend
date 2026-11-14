@@ -1,7 +1,6 @@
 import {
   swrFetcher,
   swrArrayFetcher,
-  conditionalSwrFetcher,
   fetcherCvs,
 } from "../swrFetchers";
 import { axiosInstance } from "@/lib/api";
@@ -242,28 +241,6 @@ describe("swrFetchers", () => {
       await new Promise((resolve) => setTimeout(resolve, 10));
       // The first page, then the three asked for together.
       expect(mockAxiosInstance.get).toHaveBeenCalledTimes(4);
-    });
-  });
-
-  describe("conditionalSwrFetcher", () => {
-    it("should return swrFetcher when condition is true", () => {
-      const fetcher = conditionalSwrFetcher(true);
-      expect(fetcher).toBe(swrFetcher);
-    });
-
-    it("should return null when condition is false", () => {
-      const fetcher = conditionalSwrFetcher(false);
-      expect(fetcher).toBeNull();
-    });
-
-    it("should work with dynamic conditions", () => {
-      let condition = false;
-      let fetcher = conditionalSwrFetcher(condition);
-      expect(fetcher).toBeNull();
-
-      condition = true;
-      fetcher = conditionalSwrFetcher(condition);
-      expect(fetcher).toBe(swrFetcher);
     });
   });
 

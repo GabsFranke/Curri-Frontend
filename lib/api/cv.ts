@@ -31,15 +31,6 @@ export interface UpdateCvApplicationDto {
   source?: string;
 }
 
-export const fetchCvs = (params?: Record<string, unknown>) =>
-  axiosInstance.get("/api/v1/cvs", { params });
-
-export const fetchCvById = (cvId: string) =>
-  axiosInstance.get(`/api/v1/cvs/${cvId}`);
-
-export const fetchCvWithTemplate = (cvId: string) =>
-  axiosInstance.get(`/api/v1/cvs/${cvId}/view`);
-
 export const finalizeCvPdf = (cvId: string) =>
   axiosInstance.post(`/api/v1/cvs/${cvId}/finalize-pdf`, {});
 

@@ -23,10 +23,14 @@ export const createDocumentStateSlice: SliceCreator<DocumentStateSlice> = (
       return;
     }
 
+    // Worked out on the plain state, outside the producer: inside it every nested object of the
+    // CV the compare reads would become an immer draft.
+    const updatedData = { ...docState.current, ...updates };
+    const isDirty = !isEqual(updatedData, docState.original);
+
     set((state) => {
       const docState = state.documents.get(docId);
       if (docState) {
-        const updatedData = { ...docState.current, ...updates };
 
         // Add to history before updating, unless this change belongs to the
         // history entry an earlier change of the same gesture already made
@@ -48,7 +52,7 @@ export const createDocumentStateSlice: SliceCreator<DocumentStateSlice> = (
           data: updatedData,
           timestamp: new Date(),
         };
-        docState.isDirty = !isEqual(docState.current, docState.original);
+        docState.isDirty = isDirty;
 
         // If style-related fields are in the updates, bump the revision
         if ("style_overrides" in updates || "style_variables" in updates) {

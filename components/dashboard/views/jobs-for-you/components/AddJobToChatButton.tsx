@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import { CircularProgress, IconButton, Tooltip } from "@mui/material";
 import ChatIcon from "@mui/icons-material/Chat";
 import type { FeedItem } from "@/types/jobs.types";

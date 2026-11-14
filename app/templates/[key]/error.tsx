@@ -1,6 +1,6 @@
 "use client";
 
-import React, { startTransition, useEffect } from "react";
+import { startTransition, useEffect } from "react";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import { Box, Link } from "@mui/material";

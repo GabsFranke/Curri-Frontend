@@ -285,6 +285,36 @@ describe("History Slice with Inline Edit Integration", () => {
     });
   });
 
+  describe("Dirty flag", () => {
+    const withSummary = (summary: string) => ({
+      preview_content: { ...mockDocumentData.preview_content, summary },
+    });
+
+    it("follows the document through an edit, setting it back, undo and redo", () => {
+      const { updateDocument, undo, redo } = store.getState();
+      const dirty = () => getCvDocumentState(store, docId)?.isDirty;
+      expect(dirty()).toBe(false);
+
+      updateDocument(docId, withSummary("Changed"));
+      expect(dirty()).toBe(true);
+
+      updateDocument(docId, withSummary("Original summary"));
+      expect(dirty()).toBe(false);
+
+      undo(docId);
+      expect(dirty()).toBe(true);
+
+      undo(docId);
+      expect(dirty()).toBe(false);
+
+      redo(docId);
+      expect(dirty()).toBe(true);
+
+      redo(docId);
+      expect(dirty()).toBe(false);
+    });
+  });
+
   describe("Style revision", () => {
     const revision = () => getCvDocumentState(store, docId)?.styleRevision ?? 0;
     const blue = { colors: { primary: "#1d4ed8" } };
@@ -352,24 +382,6 @@ describe("History Slice with Inline Edit Integration", () => {
       // Verify editing mode is active
       let docState = getCvDocumentState(store, docId);
       expect(docState?.inlineEdit.isEditingMode).toBe(true);
-
-      // Cleanup document
-      cleanupDocument(docId);
-
-      // Verify document is removed
-      docState = getCvDocumentState(store, docId);
-      expect(docState).toBeUndefined();
-    });
-
-    it("should hide toolbar when cleaning up document", () => {
-      const { showToolbar, cleanupDocument } = store.getState();
-
-      // Show toolbar
-      showToolbar(docId, "summary", { x: 100, y: 100 });
-
-      // Verify toolbar is visible
-      let docState = getCvDocumentState(store, docId);
-      expect(docState?.inlineEdit.toolbarVisible).toBe(true);
 
       // Cleanup document
       cleanupDocument(docId);

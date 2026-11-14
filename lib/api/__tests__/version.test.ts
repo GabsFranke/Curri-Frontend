@@ -8,8 +8,6 @@
 import { axiosInstance } from '../client';
 import {
   getSectionData,
-  getVersionHistory,
-  getConflicts,
   createItem,
   updateDraft,
   updateActiveItem,
@@ -19,8 +17,6 @@ import {
   promoteDraft,
   revertToVersion,
   resolveConflict,
-  acceptAllDrafts,
-  rejectAllDrafts,
   bulkPromoteDrafts,
   bulkDeleteDrafts,
 } from '../version';
@@ -82,61 +78,6 @@ describe('Version API Client', () => {
 
       await getSectionData('volunteerExperience', false);
       expect(axiosInstance.get).toHaveBeenCalledWith('/api/v1/profile/VOLUNTEER_EXPERIENCE');
-    });
-  });
-
-  describe('getVersionHistory', () => {
-    it('should get version history for a canonical ID', async () => {
-      const mockResponse = {
-        data: {
-          canonical_id: 'experience-123',
-          versions: [
-            { id: '1', version: 2, status: 'ACTIVE' },
-            { id: '2', version: 1, status: 'SUPERSEDED' },
-          ],
-          current: { id: '1', version: 2, status: 'ACTIVE' },
-        },
-      };
-      (axiosInstance.get as jest.Mock).mockResolvedValue(mockResponse);
-
-      const result = await getVersionHistory('experience-123');
-
-      expect(axiosInstance.get).toHaveBeenCalledWith('/api/v1/profile/versions/experience-123');
-      expect(result).toEqual(mockResponse.data);
-    });
-  });
-
-  describe('getConflicts', () => {
-    it('should get all conflicts', async () => {
-      const mockResponse = {
-        data: [
-          {
-            canonical_id: 'experience-123',
-            section_type: 'EXPERIENCE',
-            active: { id: '1', version: 1 },
-            drafts: [
-              { id: '2', version: 2 },
-              { id: '3', version: 3 },
-            ],
-          },
-        ],
-      };
-      (axiosInstance.get as jest.Mock).mockResolvedValue(mockResponse);
-
-      const result = await getConflicts();
-
-      expect(axiosInstance.get).toHaveBeenCalledWith('/api/v1/profile/conflicts');
-      expect(result).toEqual(mockResponse.data);
-    });
-
-    it('should get conflicts for a specific section with camelCase conversion', async () => {
-      const mockResponse = { data: [] };
-      (axiosInstance.get as jest.Mock).mockResolvedValue(mockResponse);
-
-      const result = await getConflicts('experience');
-
-      expect(axiosInstance.get).toHaveBeenCalledWith('/api/v1/profile/conflicts?sectionType=EXPERIENCE');
-      expect(result).toEqual(mockResponse.data);
     });
   });
 
@@ -332,51 +273,6 @@ describe('Version API Client', () => {
   });
 
   describe('Bulk operations', () => {
-    describe('acceptAllDrafts', () => {
-      it('should use bulk promote endpoint', async () => {
-        const mockResponse = {
-          data: {
-            results: [
-              { id: 'draft-1', status: 'ACTIVE' },
-              { id: 'draft-2', status: 'ACTIVE' },
-              { id: 'draft-3', status: 'ACTIVE' },
-            ],
-            errors: [],
-          },
-        };
-        (axiosInstance.post as jest.Mock).mockResolvedValue(mockResponse);
-
-        const draftIds = ['draft-1', 'draft-2', 'draft-3'];
-        const results = await acceptAllDrafts('experience', draftIds);
-
-        expect(axiosInstance.post).toHaveBeenCalledTimes(1);
-        expect(axiosInstance.post).toHaveBeenCalledWith('/api/v1/profile/versions/bulk-promote', {
-          versionIds: draftIds,
-        });
-        expect(results).toHaveLength(3);
-      });
-    });
-
-    describe('rejectAllDrafts', () => {
-      it('should use bulk delete endpoint', async () => {
-        const mockResponse = {
-          data: {
-            successCount: 3,
-            errors: [],
-          },
-        };
-        (axiosInstance.post as jest.Mock).mockResolvedValue(mockResponse);
-
-        const draftIds = ['draft-1', 'draft-2', 'draft-3'];
-        await rejectAllDrafts('experience', draftIds);
-
-        expect(axiosInstance.post).toHaveBeenCalledTimes(1);
-        expect(axiosInstance.post).toHaveBeenCalledWith('/api/v1/profile/versions/bulk-delete', {
-          versionIds: draftIds,
-        });
-      });
-    });
-
     describe('250 ids, over the backend cap of 100 per request', () => {
       const ids = Array.from({ length: 250 }, (_, index) => `version-${index}`);
       const sentChunks = () => (axiosInstance.post as jest.Mock).mock.calls.map(([, body]) => body.versionIds);

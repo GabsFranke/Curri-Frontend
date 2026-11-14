@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import { Tab, Tabs } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import type { FeedCounts, FeedView } from "@/types/jobs.types";

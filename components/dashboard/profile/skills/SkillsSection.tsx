@@ -144,6 +144,9 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
   const busyRef = useRef(false);
   // The saves of each skill, in line: two versions of one skill never race for one version number.
   const saveLines = useRef(new Map<string, Promise<unknown>>());
+  // The data last queued for each skill. The props only catch up after a save and a refresh, so a save built
+  // from them while an earlier one is in flight would write the old values back.
+  const queued = useRef(new Map<string, SkillItem>());
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // Bumped when a save fails, so the rows show the stored text again instead of the rejected one.
@@ -234,8 +237,8 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
   // A refresh that fails shows in the section's own error line, with Retry.
   const refresh = () => onRevalidate().catch(() => undefined);
 
-  /** A save or an add: it runs alongside others, and a failure shows above the skills. */
-  const apply = async (action: () => Promise<unknown>) => {
+  /** A save or an add: it runs alongside others, and a failure shows above the skills. `writes` are the saves it queued. */
+  const apply = async (action: () => Promise<unknown>, writes: (readonly [string, SkillItem])[] = []) => {
     setError(null);
     setNotice(null);
     try {
@@ -244,6 +247,8 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
       fail(errorText(err));
     }
     await refresh();
+    // The props have this data now, unless a later save queued more.
+    for (const [canonicalId, data] of writes) if (queued.current.get(canonicalId) === data) queued.current.delete(canonicalId);
   };
 
   /** Accepting, undoing and deleting run one at a time, so a second click never acts on what the first changed. */
@@ -267,8 +272,12 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
 
   /** Saves a skill after its earlier saves, whether they went through or not. */
   const saveInLine = (canonicalId: string, data: SkillItem) => {
+    queued.current.set(canonicalId, data);
     const job = (saveLines.current.get(canonicalId) ?? Promise.resolve()).then(() => updateActiveItem(SECTION, canonicalId, data));
-    const tail = job.catch(() => undefined);
+    const tail = job.catch(() => {
+      // A rejected save is not what the skill holds: the next one builds from the section's data again.
+      if (queued.current.get(canonicalId) === data) queued.current.delete(canonicalId);
+    });
     saveLines.current.set(canonicalId, tail);
     void tail.then(() => {
       if (saveLines.current.get(canonicalId) === tail) saveLines.current.delete(canonicalId);
@@ -276,14 +285,19 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
     return job;
   };
 
-  const saveSkill = async (skill: Skill, data: SkillItem) => {
-    const check = validateField(NAME_FIELD, data.skill_name);
-    if (!check.success) return fail(check.error);
-    await apply(() => saveInLine(skill.version.canonical_id, data));
+  /** Saves a change to each skill, built on the data last queued for it. */
+  const updateAll = (items: (SkillEntry & { active: Skill })[], change: Partial<SkillItem>) => {
+    const writes = items.map((entry) => [entry.canonicalId, { ...(queued.current.get(entry.canonicalId) ?? entry.active.data), ...change }] as const);
+    return apply(() => Promise.all(writes.map(([canonicalId, data]) => saveInLine(canonicalId, data))), writes);
   };
 
-  const updateAll = (items: (SkillEntry & { active: Skill })[], change: Partial<SkillItem>) =>
-    apply(() => Promise.all(items.map((entry) => saveInLine(entry.canonicalId, { ...entry.active.data, ...change }))));
+  const saveSkill = async (entry: SkillEntry & { active: Skill }, change: Partial<SkillItem>) => {
+    if (change.skill_name !== undefined) {
+      const check = validateField(NAME_FIELD, change.skill_name);
+      if (!check.success) return fail(check.error);
+    }
+    await updateAll([entry], change);
+  };
 
   const add = (text: string, category: string) => {
     setAdding(null);
@@ -500,7 +514,13 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
                 <Box sx={(theme) => ({ minWidth: 0, pt: 0.75, color: "text.secondary", [theme.containerQueries.down(600)]: { pt: 1 } })}>
                   <InlineEditable
                     value={group.category}
-                    onSave={(next) => void updateAll(group.rows.filter(editable), { category: next.trim() || undefined })}
+                    onSave={(next) =>
+                      void updateAll(
+                        // Every skill of the category, not only the ones a search or filter shows.
+                        entries.filter(editable).filter((entry) => categoryOf(entry.active.data) === group.category),
+                        { category: next.trim() || undefined }
+                      )
+                    }
                     label="Category"
                     placeholder="No category"
                     variant="body2"
@@ -530,7 +550,7 @@ export function SkillsSection({ activeItems, draftItems, error: loadError, onRev
                           selected={selected.has(entry.canonicalId)}
                           selecting={selectedCount > 0}
                           onSelectedChange={(on) => setSelectedOne(entry.canonicalId, on)}
-                          onSave={(data) => saveSkill(entry.active as Skill, data)}
+                          onSave={(change) => saveSkill(entry as SkillEntry & { active: Skill }, change)}
                           onDelete={() => {
                             setSelectedOne(entry.canonicalId, false);
                             void run(() => deleteItem(entry.canonicalId));

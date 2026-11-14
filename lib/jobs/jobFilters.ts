@@ -695,17 +695,6 @@ export function countGroupValues(raw: unknown, group: FilterGroupId): number {
   return describeFilters(raw).filter((chip) => getFilterCategory(chip.category).group === group).length;
 }
 
-/** Categories with at least one active value, in navigation order. */
-export function activeCategories(raw: unknown): FilterCategoryId[] {
-  const active = new Set(describeFilters(raw).map((chip) => chip.category));
-  return FILTER_CATEGORIES.filter((category) => active.has(category.id)).map((category) => category.id);
-}
-
-/** The (normalized) filters without any value of `category`. */
-export function clearCategory(raw: unknown, category: FilterCategoryId): JobSearchFilters {
-  return withoutKeys(normalizeFilters(raw), getFilterCategory(category).keys);
-}
-
 // ==================== PER VIEW ====================
 
 /**

@@ -11,6 +11,9 @@ import isEqual from "lodash/isEqual";
 import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
 import { revalidateSection } from "./useSection";
 import { isCvListKey } from "./useCvList";
+import { revalidateTemplateLists } from "./useTemplates";
+import { templateKey } from "./useTemplateData";
+import { composedKey } from "./useComposedTemplate";
 import { getSessionTodos } from "@/lib/api/agent";
 import { useChatStore } from "@/store/chatStore";
 import { useCvSuggestionStore } from "@/store/cvSuggestionStore";
@@ -18,10 +21,9 @@ import { isRunAlive } from "./useCurriRunStatus";
 
 export const useUiActionHandler = (sessionId: string | null) => {
   const router = useRouter();
-  const { showSnackbar } = useUiStore();
-  const { updateDocument, getDocumentState, initializeDocument, refreshDocument } =
-    useDocumentEditingStore();
-  const { optimisticallyUpdateCvData } = useCvViewStore();
+  // One selector for the one action this hook renders with; the other stores are read when an action runs,
+  // so a write to them (a CV line edit) does not re-render the chat.
+  const showSnackbar = useUiStore((state) => state.showSnackbar);
 
   // When this session's run ends, Curri is no longer writing the CVs it wrote to or opened.
   // Only a run that ends counts: a session that has not started yet keeps them.
@@ -59,7 +61,8 @@ export const useUiActionHandler = (sessionId: string | null) => {
     const { cvId, updates, updatedAt } = cvSectionBatchRef.current;
     cvSectionBatchRef.current = null;
 
-    const docState = getDocumentState(cvId);
+    const editing = useDocumentEditingStore.getState();
+    const docState = editing.getDocumentState(cvId);
     if (!docState) {
       logger.warn(`[UiActionHandler] No document state found for CV ${cvId}`);
       return;
@@ -93,8 +96,8 @@ export const useUiActionHandler = (sessionId: string | null) => {
       );
 
     // Single optimistic update for all sections
-    optimisticallyUpdateCvData(cvId, newDocumentState);
-    updateDocument(cvId, newDocumentState);
+    useCvViewStore.getState().optimisticallyUpdateCvData(cvId, newDocumentState);
+    editing.updateDocument(cvId, newDocumentState);
     // Curri saved these sections on the server already: they are not unsaved changes.
     useDocumentEditingStore.setState((state) => {
       const doc = state.documents.get(cvId);
@@ -105,7 +108,7 @@ export const useUiActionHandler = (sessionId: string | null) => {
       // The CV's version moved on with Curri's write: the next save expects it.
       if (updatedAt) doc.serverUpdatedAt = updatedAt;
     });
-  }, [getDocumentState, optimisticallyUpdateCvData, updateDocument, sessionId]);
+  }, [sessionId]);
 
   const batchCvSectionUpdate = useCallback(
     (cvId: string, section: string, content: unknown, updatedAt: string | null) => {
@@ -199,13 +202,8 @@ export const useUiActionHandler = (sessionId: string | null) => {
             const { template } = uiAction.payload as {
               template: { id: string };
             };
-            // Revalidate templates list
-            mutate(
-              (key) =>
-                typeof key === "string" && key.includes("/api/v1/templates"),
-              undefined,
-              { revalidate: true }
-            );
+            // The lists, the paged gallery and the pickers; a template nothing has opened has no cache to empty.
+            void revalidateTemplateLists();
             router.push(`/dashboard/cv-templates/${template.id}`);
             return true;
           }
@@ -216,36 +214,23 @@ export const useUiActionHandler = (sessionId: string | null) => {
             
             logger.debug(`[UiActionHandler] TEMPLATE_UPDATED for ${templateId}`);
             
-            // Revalidate BOTH the template metadata AND the composed template
-            // The composed template is what's actually used for rendering
-            Promise.all([
-              mutate(`/api/v1/templates/${templateId}`, undefined, {
-                revalidate: true,
-              }),
-              mutate(`/api/v1/templates/${templateId}/compose`, undefined, {
-                revalidate: true,
-              }),
-            ]).then(([freshData]) => {
+            // Revalidate the template and its composed form (what renders). No data argument: even
+            // `undefined` would empty the cache, closing the open inspector until the refetch lands.
+            Promise.all([mutate(templateKey(templateId)), mutate(composedKey(templateId))]).then(([freshData]) => {
               logger.debug(`[UiActionHandler] Fresh template data received:`, freshData);
-              
-              // After SWR revalidates, sync the document editing store with fresh data
-              if (freshData) {
-                const docState = getDocumentState(templateId);
-                if (docState) {
-                  logger.debug(`[UiActionHandler] Refreshing document editing store for ${templateId}`);
-                  // Curri replaced the template: its new values are the editor's baseline. An open
-                  // template workspace re-applies any style edit of the user's still waiting to save.
-                  refreshDocument(templateId, freshData, { rebase: true });
-                } else {
-                  // If document isn't in the store yet, initialize it
-                  logger.debug(`[UiActionHandler] Initializing document in store for ${templateId}`);
-                  initializeDocument(templateId, freshData, "template");
-                }
+
+              // Curri replaced the template: its new values are the editor's baseline. An open
+              // template workspace re-applies any style edit of the user's still waiting to save.
+              // Without a document in the store nothing is open, and the next open reads the fresh cache.
+              const editing = useDocumentEditingStore.getState();
+              if (freshData && editing.getDocumentState(templateId)) {
+                logger.debug(`[UiActionHandler] Refreshing document editing store for ${templateId}`);
+                editing.refreshDocument(templateId, freshData, { rebase: true });
               }
             }).catch((error) => {
               logger.error(`[UiActionHandler] Error revalidating template ${templateId}:`, error);
             });
-            
+
             return true;
           }
           break;
@@ -384,15 +369,7 @@ export const useUiActionHandler = (sessionId: string | null) => {
       }
       return false;
     },
-    [
-      router,
-      showSnackbar,
-      getDocumentState,
-      refreshDocument,
-      initializeDocument,
-      batchCvSectionUpdate,
-      sessionId,
-    ]
+    [router, showSnackbar, batchCvSectionUpdate, sessionId]
   );
 
   return { processUiAction };

@@ -13,7 +13,7 @@ import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import { SWRConfig } from "swr";
 import * as jobsApi from "@/lib/api/jobs";
-import { createApplication } from "@/lib/api/applications";
+import { createApplication, deleteApplication } from "@/lib/api/applications";
 import { fetcherCvs } from "@/lib/swrFetchers";
 import type { FeedFacets, FeedItem, FeedQuery, FeedResponse, JobListing, JobMatchScore, JobState, MatchRun, ScoreEstimate, ScoreSettings, SearchDraft, SearchRun, SearchStatus } from "@/types/jobs.types";
 import JobsForYouView from "../../JobsForYouView";
@@ -35,6 +35,7 @@ jest.mock("@/lib/api/jobs");
 jest.mock("@/lib/api/applications", () => ({
   ...jest.requireActual("@/lib/api/applications"),
   createApplication: jest.fn(),
+  deleteApplication: jest.fn(),
 }));
 jest.mock("@/lib/swrFetchers", () => ({ fetcherCvs: jest.fn() }));
 
@@ -122,6 +123,7 @@ jest.mock("@/store/userSettingsStore", () => ({
 
 export const api = jobsApi as jest.Mocked<typeof jobsApi>;
 export const mockCreateApplication = createApplication as jest.MockedFunction<typeof createApplication>;
+export const mockDeleteApplication = deleteApplication as jest.MockedFunction<typeof deleteApplication>;
 export const mockFetcherCvs = fetcherCvs as jest.MockedFunction<typeof fetcherCvs>;
 
 // ---------- Fixtures ----------
@@ -435,6 +437,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   // The server's answer to a new application, without a CV unless a test says otherwise.
   mockCreateApplication.mockResolvedValue(recordedApplication());
+  mockDeleteApplication.mockResolvedValue(undefined);
   mockHistory = [""];
   window.localStorage.clear();
   openSpy = jest.spyOn(window, "open").mockReturnValue(null);

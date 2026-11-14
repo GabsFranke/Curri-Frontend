@@ -818,7 +818,7 @@ describe("JobsForYouView: inbox", () => {
           charge: { free: false, costCents: 4.2, promptTokens: 3300, completionTokens: 600 },
           draft: makeDraft({ queries: ["Frontend engineer", "React developer", "UI engineer"] }),
         }),
-      "Added 3 searches (charged $0.042)",
+      "Added 3 searches (charged $0.04)",
       "success",
     ],
     [
@@ -829,7 +829,7 @@ describe("JobsForYouView: inbox", () => {
           charge: { free: false, costCents: 4.2, promptTokens: 3300, completionTokens: 20 },
           draft: makeDraft({ queries: [] }),
         }),
-      "No searches could be built from your profile this time (charged $0.042)",
+      "No searches could be built from your profile this time (charged $0.04)",
       "info",
     ],
   ])("says so when Build from my profile %s", async (_label, mockBuild, message, severity) => {
@@ -918,7 +918,7 @@ describe("JobsForYouView: inbox", () => {
         "UI engineer",
       ])
     );
-    expect(mockShowSnackbar).toHaveBeenCalledWith("Added 3 searches (charged $0.042)", "success");
+    expect(mockShowSnackbar).toHaveBeenCalledWith("Added 3 searches (charged $0.04)", "success");
   });
 
   it("says nothing about the cost of a free or cached build", async () => {

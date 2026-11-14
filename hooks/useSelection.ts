@@ -105,5 +105,3 @@ export function useSelection(renderedIds: readonly string[] | undefined) {
 
   return { selectedIds, toggle, selectRange, setMany, selectAll, replace, clear };
 }
-
-export type ItemSelection = ReturnType<typeof useSelection>;

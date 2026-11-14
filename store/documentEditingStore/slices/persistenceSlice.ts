@@ -177,13 +177,18 @@ export const createPersistenceSlice: SliceCreator<PersistenceSlice> = (set, get)
       const saved = cloneDeep(sent);
       if (savedAsDraft) (saved as { status?: string }).status = "DRAFT";
 
+      // Compared on the plain state: inside the producer the compare would draft every nested object.
+      const latest = get().documents.get(docId);
+      const plainCurrent = latest && savedAsDraft ? { ...latest.current, status: "DRAFT" } : latest?.current;
+      const stillDirty = plainCurrent ? !isEqual(plainCurrent, saved) : false;
+
       set((state) => {
         const doc = state.documents.get(docId);
         if (!doc) return;
         if (savedAsDraft) (doc.current as { status?: string }).status = "DRAFT";
         // What was sent is on the server now; edits made meanwhile are still unsaved.
         doc.original = cloneDeep(saved);
-        doc.isDirty = !isEqual(doc.current, doc.original);
+        doc.isDirty = stillDirty;
         doc.isSaving = false;
         doc.error = null;
         doc.lastSaved = new Date();
@@ -201,19 +206,26 @@ export const createPersistenceSlice: SliceCreator<PersistenceSlice> = (set, get)
       const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
       const conflict = isConflict(error);
       const newerSaveApplied = (appliedSave.get(docId) ?? 0) > sendNumber;
+      // A part that landed before the failure is on the server, with a new version: the retry
+      // expects that version and leaves the part alone. Compared on the plain state, outside the producer.
+      const latest = get().documents.get(docId);
+      let landedOriginal: DocumentData | null = null;
+      if (latest && docState.type === "cv" && !conflict && landed.length > 0 && !newerSaveApplied) {
+        const savedFrom = sent as Record<string, unknown>;
+        landedOriginal = { ...latest.original } as DocumentData;
+        for (const field of landed) (landedOriginal as Record<string, unknown>)[field] = cloneDeep(savedFrom[field]);
+      }
+      const stillDirty = latest && landedOriginal ? !isEqual(latest.current, landedOriginal) : false;
+
       set((state) => {
         const doc = state.documents.get(docId);
         if (!doc) return;
         doc.error = errorMessage;
         doc.isSaving = false;
         if (conflict) doc.conflict = true;
-        // A part that landed before the failure is on the server, with a new version: the retry
-        // expects that version and leaves the part alone.
-        if (docState.type === "cv" && !conflict && landed.length > 0 && !newerSaveApplied) {
-          const original = doc.original as Record<string, unknown>;
-          const savedFrom = sent as Record<string, unknown>;
-          for (const field of landed) original[field] = cloneDeep(savedFrom[field]);
-          doc.isDirty = !isEqual(doc.current, doc.original);
+        if (landedOriginal) {
+          doc.original = landedOriginal;
+          doc.isDirty = stillDirty;
           doc.serverUpdatedAt = landedAt;
         }
       });

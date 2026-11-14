@@ -76,13 +76,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: `${baseUrl}/terms`,
-      lastModified: new Date('2026-02-09'),
+      lastModified: new Date('2026-11-13'),
       changeFrequency: 'monthly',
       priority: 0.5,
     },
     {
       url: `${baseUrl}/privacy`,
-      lastModified: new Date('2026-10-20'),
+      lastModified: new Date('2026-11-13'),
       changeFrequency: 'monthly',
       priority: 0.5,
     },

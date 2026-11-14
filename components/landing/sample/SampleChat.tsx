@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { SWRConfig } from "swr";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";

@@ -10,6 +10,7 @@ const purchaseCredits = jest.fn();
 const fetchBalance = jest.fn();
 const fetchSubscription = jest.fn();
 const mutate = jest.fn();
+const reactivateSubscription = jest.fn();
 const billingState: { subscription: Subscription | null } = { subscription: null };
 const listeners: Record<string, (data?: unknown) => void> = {};
 
@@ -23,7 +24,7 @@ jest.mock("swr", () => ({
   mutate: (...args: unknown[]) => mutate(...args),
 }));
 jest.mock("@/hooks/useBillingActions", () => ({
-  useBillingActions: () => ({ subscribeToPlan, purchaseCredits, isLoading: false }),
+  useBillingActions: () => ({ subscribeToPlan, purchaseCredits, reactivateSubscription, isLoading: false }),
 }));
 
 const TIERS: SubscriptionTierConfig[] = [
@@ -34,9 +35,12 @@ const CONFIG = {
   lowBalanceThresholdCents: 500,
 };
 
+let mockTiers = TIERS;
 jest.mock("@/hooks/useBillingConfig", () => ({
-  useBillingConfig: () => ({ config: CONFIG, tiers: TIERS, isLoading: false, error: undefined }),
+  useBillingConfig: () => ({ config: CONFIG, tiers: mockTiers, isLoading: false, error: undefined }),
 }));
+jest.mock("@/hooks/useSnackbar", () => ({ useSnackbar: () => ({ showSnackbar: jest.fn() }) }));
+jest.mock("@/lib/logger", () => ({ __esModule: true, default: { debug: jest.fn(), info: jest.fn(), error: jest.fn() } }));
 jest.mock("@/lib/lemon-squeezy", () => ({
   subscribeToLemonSqueezyEvent: (event: string, callback: (data?: unknown) => void) => {
     listeners[event] = callback;
@@ -54,6 +58,7 @@ const renderAddCredit = (props: AddCreditProps = {}) =>
 describe("AddCredit", () => {
   beforeEach(() => {
     billingState.subscription = null;
+    mockTiers = TIERS;
     jest.clearAllMocks();
   });
 
@@ -74,6 +79,31 @@ describe("AddCredit", () => {
     expect(subscribeToPlan).toHaveBeenCalledWith("v-basic", "BASIC");
   });
 
+  it("asks a subscriber to confirm a plan change, and sends it only on Confirm", async () => {
+    mockTiers = [
+      ...TIERS,
+      { ...TIERS[0], tier: "PREMIUM", variantId: "v-premium", totalCreditsCents: 9000, billingIntervalMonths: 3, totalPrice: 30 },
+    ];
+    billingState.subscription = {
+      tier: "BASIC",
+      status: "ACTIVE",
+      current_period_start: "2026-11-01T12:00:00Z",
+      current_period_end: "2026-12-01T12:00:00Z",
+    } as Subscription;
+    subscribeToPlan.mockResolvedValue(undefined);
+    renderAddCredit();
+
+    fireEvent.click(within(screen.getByRole("article", { name: "Quarterly" })).getByRole("button", { name: "Upgrade" }));
+
+    expect(screen.getByRole("dialog", { name: "Switch to Premium" })).toBeInTheDocument();
+    expect(subscribeToPlan).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+    await waitFor(() => expect(subscribeToPlan).toHaveBeenCalledWith("v-premium", "PREMIUM"));
+    expect(subscribeToPlan).toHaveBeenCalledTimes(1);
+  });
+
   it("marks the current plan instead of offering it", () => {
     billingState.subscription = { tier: "BASIC", status: "ACTIVE" } as Subscription;
     renderAddCredit();
@@ -82,6 +112,60 @@ describe("AddCredit", () => {
     expect(within(plan).getByText("Current")).toBeInTheDocument();
     expect(within(plan).getByText("Active plan")).toBeInTheDocument();
     expect(within(plan).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("while the plan is cancelled, offers Resume on it and a disabled From button on lower plans", async () => {
+    mockTiers = [
+      ...TIERS,
+      { ...TIERS[0], tier: "PREMIUM", variantId: "v-premium", totalCreditsCents: 9000, billingIntervalMonths: 3, totalPrice: 30 },
+    ];
+    billingState.subscription = {
+      tier: "PREMIUM",
+      plan_id: "v-premium",
+      status: "ACTIVE",
+      cancel_at_period_end: true,
+      current_period_start: "2026-11-01T12:00:00Z",
+      current_period_end: "2026-12-01T12:00:00Z",
+    } as Subscription;
+    reactivateSubscription.mockResolvedValue(undefined);
+    renderAddCredit();
+
+    const lower = screen.getByRole("article", { name: "Monthly" });
+    expect(within(lower).getByRole("button", { name: "From Dec 1, 2026" })).toBeDisabled();
+
+    const paid = screen.getByRole("article", { name: "Quarterly" });
+    expect(within(paid).queryByText("Active plan")).not.toBeInTheDocument();
+    fireEvent.click(within(paid).getByRole("button", { name: "Resume Premium" }));
+
+    expect(screen.getByRole("dialog", { name: "Resume Premium" })).toHaveTextContent(
+      "Premium renews on Dec 1, 2026 at $30.00 a quarter, as before. Nothing is charged now."
+    );
+    expect(reactivateSubscription).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+    await waitFor(() => expect(reactivateSubscription).toHaveBeenCalledTimes(1));
+    expect(subscribeToPlan).not.toHaveBeenCalled();
+  });
+
+  it("while the plan is cancelled, a higher plan is still offered", () => {
+    mockTiers = [
+      ...TIERS,
+      { ...TIERS[0], tier: "PREMIUM", variantId: "v-premium", totalCreditsCents: 9000, billingIntervalMonths: 3, totalPrice: 30 },
+    ];
+    billingState.subscription = {
+      tier: "BASIC",
+      plan_id: "v-basic",
+      status: "ACTIVE",
+      cancel_at_period_end: true,
+      current_period_start: "2026-11-01T12:00:00Z",
+      current_period_end: "2026-12-01T12:00:00Z",
+    } as Subscription;
+    renderAddCredit();
+
+    const higher = screen.getByRole("article", { name: "Quarterly" });
+    expect(within(higher).getByRole("button", { name: "Upgrade" })).toBeEnabled();
+    expect(within(screen.getByRole("article", { name: "Monthly" })).getByRole("button", { name: "Resume Basic" })).toBeEnabled();
   });
 
   it("buys a one-time top-up, with $25.00 marked popular", () => {

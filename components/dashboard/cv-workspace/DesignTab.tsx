@@ -35,6 +35,7 @@ import { parseColor, toHex } from "@/utils/color";
 import { getEffectiveStyles } from "@/utils/styleUtils";
 import { AVAILABLE_FONTS } from "@/config/fonts";
 import { templateKey } from "@/hooks/useTemplateData";
+import { revalidateTemplateLists } from "@/hooks/useTemplates";
 import { swrFetcher } from "@/lib/swrFetchers";
 import { useApiClient } from "@/hooks/useApiClient";
 import { useSnackbar } from "@/hooks/useSnackbar";
@@ -744,7 +745,11 @@ export default function DesignTab(props: DesignTabProps) {
       madeCopy.current = { sourceId: reuse?.sourceId ?? templateId, copy };
       await updateTemplate(copy.id, { style_variables: styles });
       cvProps.onChange({ template_id: copy.id, template: { ...copy, style_variables: styles }, style_overrides: {} });
-      await cvProps.onSave();
+      try {
+        await cvProps.onSave();
+      } catch {
+        // The template is saved: a CV save that failed shows in the checks below, not as a failed template.
+      }
       // A save that did not happen (the CV changed elsewhere, or edits are still waiting) leaves the CV on its old template.
       const saved = useDocumentEditingStore.getState().getDocumentState(cvProps.cv.id);
       if (saved?.conflict || saved?.isDirty) {
@@ -757,7 +762,7 @@ export default function DesignTab(props: DesignTabProps) {
         return;
       }
       madeCopy.current = null;
-      mutate((key) => typeof key === "string" && key.includes("/api/v1/templates"), undefined, { revalidate: true });
+      void revalidateTemplateLists();
       showSnackbar(`Saved as "${copy.name}". This CV now uses it.`, "success");
     } catch {
       showSnackbar("Could not save the template. Try again.", "error");

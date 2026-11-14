@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import Box from "@mui/material/Box";
 import JobsDialog, { useDialogMount } from "@/components/jobs/JobsDialog";
 import type { TemplateListItem } from "@/types/style.types";

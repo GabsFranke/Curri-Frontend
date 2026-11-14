@@ -126,6 +126,7 @@ export default function ProfileEntry({ schema, sectionType, entry, section, auto
     schema,
     active: entry?.active ?? null,
     drafts: entry?.drafts ?? [],
+    busy,
     onAccept: (draft) => {
       if (entry) void run(() => section.accept(entry, draft));
     },

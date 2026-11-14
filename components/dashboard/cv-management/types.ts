@@ -82,16 +82,6 @@ export const ApplicationStatuses = {
 } as const;
 
 /**
- * Application stage constants
- * Must match backend CvApplicationStage enum
- */
-export const ApplicationStages = {
-  APPLIED: "APPLIED",
-  INTERVIEWING: "INTERVIEWING",
-  OFFER: "OFFER",
-} as const;
-
-/**
  * Application priority constants
  * Must match backend CvApplicationPriority enum
  */

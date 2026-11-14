@@ -3,7 +3,10 @@ import { getAccessToken } from "@auth0/nextjs-auth0";
 import logger from "../logger";
 
 interface ApiErrorData {
-  /** A text, or `{ message, code }` when the server names the error with a code (PHOTO_REQUIRED, TEMPLATE_RENDER_FAILED). */
+  /**
+   * A text, or `{ message, code }` when the server names the error with a code (PHOTO_REQUIRED, TEMPLATE_RENDER_FAILED).
+   * A validation error's inner `message` is a list of reasons; `joinReasons` turns it into one text.
+   */
   message?: string | { message?: string; code?: string };
   error_description?: string;
   error?: string;
@@ -27,11 +30,19 @@ export class ApiError extends Error {
   }
 }
 
+/** The text of a server message: a list of validation reasons becomes one sentence list. */
+export function joinReasons(message: unknown): string {
+  if (Array.isArray(message)) return message.join(". ");
+  return typeof message === "string" ? message : "";
+}
+
 /** The text of a failed response: the server's message (also inside `{ message, code }`), else its error text, else `fallback`. */
 function errorTextOf(errorData: ApiErrorData | undefined, fallback: string): string {
   const message = errorData?.message;
-  const text = typeof message === "object" && message !== null ? message.message : message;
-  return text || errorData?.error_description || errorData?.error || fallback;
+  // A list of reasons is an object too; only a `{ message, code }` body has an inner message
+  const text =
+    typeof message === "object" && message !== null && !Array.isArray(message) ? message.message : message;
+  return joinReasons(text) || errorData?.error_description || errorData?.error || fallback;
 }
 
 const NEXT_PUBLIC_API_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -40,6 +51,8 @@ const NEXT_PUBLIC_AUTH0_AUDIENCE = process.env.NEXT_PUBLIC_AUTH0_AUDIENCE;
 // Token cache to avoid repeated calls to getAccessToken
 let cachedToken: string | null = null;
 let tokenExpiryTime: number = 0;
+// The cached token's own exp, or its cache limit when the exp cannot be read
+let tokenHardExpiry: number = 0;
 let tokenPromise: Promise<string | null> | null = null;
 
 // Stop using a token this long before its own exp
@@ -103,6 +116,7 @@ async function getCachedAccessToken(): Promise<string | null> {
                 expiry - TOKEN_EXPIRY_MARGIN_MS,
                 now + MAX_TOKEN_CACHE_MS
               );
+        tokenHardExpiry = expiry ?? tokenExpiryTime;
         return tokenResponse;
       }
 
@@ -129,6 +143,7 @@ function invalidateToken(rejectedToken: string): void {
   if (cachedToken === rejectedToken) {
     cachedToken = null;
     tokenExpiryTime = 0;
+    tokenHardExpiry = 0;
   }
 }
 
@@ -138,6 +153,7 @@ function invalidateToken(rejectedToken: string): void {
 export function clearTokenCache(): void {
   cachedToken = null;
   tokenExpiryTime = 0;
+  tokenHardExpiry = 0;
   tokenPromise = null;
 }
 
@@ -211,7 +227,13 @@ axiosInstance.interceptors.request.use(
           "CRITICAL: NEXT_PUBLIC_AUTH0_AUDIENCE is not set in environment variables for apiClient."
         );
       }
-      const token = await getCachedAccessToken();
+      // A keepalive request is sent as the page closes, and a request that
+      // waits on a token refetch never goes out. It uses the cached token
+      // while that token has not expired, even past its cache time.
+      const token =
+        config.fetchOptions?.keepalive && cachedToken && Date.now() < tokenHardExpiry
+          ? cachedToken
+          : await getCachedAccessToken();
 
       if (token) {
         config.headers.Authorization = `Bearer ${token}`;

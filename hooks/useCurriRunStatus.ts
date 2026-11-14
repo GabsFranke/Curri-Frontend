@@ -36,12 +36,9 @@ export const runOutcome = (session: SessionState | undefined): "done" | "stopped
 /** The focused chat session's run state, for the top bar while the chat is closed. */
 export function useCurriRunStatus(): CurriRunStatus {
   const focusedSessionId = useChatSessionStore((state) => state.focusedSessionId);
-  const session = useChatStore((state) =>
-    focusedSessionId ? state.sessions[focusedSessionId] : undefined
-  );
-  const streamState = session?.streamState ?? "idle";
+  const streamState = useChatStore((state) => (focusedSessionId ? state.sessions[focusedSessionId]?.streamState : undefined)) ?? "idle";
   const isRunning = isRunningState(streamState);
-  const messages = session?.messages ?? NO_MESSAGES;
+  const messages = useChatStore((state) => (focusedSessionId ? state.sessions[focusedSessionId]?.messages : undefined)) ?? NO_MESSAGES;
   const label = useMemo(() => (isRunning ? runActivity(messages) : null), [isRunning, messages]);
 
   return { isRunning, label };

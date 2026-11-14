@@ -6,11 +6,12 @@
 
 /**
  * Estimates, measured 2026-11-06 from billed tokens at prod's 45% markup and
- * rounded up to the next 5 cents. A CV: GLM $0.30 (one prod run); Claude Sonnet
- * $0.45 on average at its default thinking level (five local runs, $0.39 to
- * $0.60; two prod runs at xhigh cost $0.70 and $0.83). A profile import is a
- * projection for an empty profile: Claude's merges into an existing profile
- * cost $0.31 to $0.40, and GLM has no run yet.
+ * rounded up to the next 5 cents. A CV: GLM $0.35, Claude Sonnet $0.50. The
+ * measurements under them: one GLM prod run $0.30 and Claude Sonnet $0.45 on
+ * average at its default thinking level (five local runs, $0.39 to $0.60; two
+ * prod runs at xhigh cost $0.70 and $0.83); the constants sit above those
+ * averages. A profile import is a projection for an empty profile: Claude's
+ * merges into an existing profile cost $0.31 to $0.40, and GLM has no run yet.
  */
 export const MODEL_PRICES = {
   glm: { label: "GLM", cv: 0.35, profileImport: 0.2 },

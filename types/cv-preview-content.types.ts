@@ -4,8 +4,6 @@ export const SectionMetadataSchema = z.object({
   title: z.string(),
 });
 
-export type SectionMetadataType = z.infer<typeof SectionMetadataSchema>;
-
 export const SectionMetadataRecordSchema = z.object({
   about_me: SectionMetadataSchema.optional(),
   summary: SectionMetadataSchema.optional(),

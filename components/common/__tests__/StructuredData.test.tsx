@@ -65,13 +65,13 @@ describe("home page WebApplication", () => {
 
   it("lists only AI providers the home page shows", () => {
     const featureList = jsonLdOf(<WebsiteStructuredData />).featureList as string[];
-    const models = featureList.map((feature) => /^Multiple AI models \((.+)\)$/.exec(feature)?.[1]).filter(Boolean);
+    const models = featureList.map((feature) => /^Fast, Standard and Best AI levels \((.+)\)$/.exec(feature)?.[1]).filter(Boolean);
     // The pricing section's model toggle names every model the home page offers.
     renderThemed(<PricingSection />);
 
     expect(models).toHaveLength(1);
-    for (const model of models[0]!.split(", ")) {
-      expect(screen.getByRole("radio", { name: model })).toBeInTheDocument();
+    for (const model of models[0]!.split(" and ")) {
+      expect(screen.getByRole("radio", { name: new RegExp(model) })).toBeInTheDocument();
     }
   });
 

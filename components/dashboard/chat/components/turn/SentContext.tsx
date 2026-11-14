@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useId, useState } from "react";
+import { useId, useState } from "react";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
 import Collapse from "@mui/material/Collapse";

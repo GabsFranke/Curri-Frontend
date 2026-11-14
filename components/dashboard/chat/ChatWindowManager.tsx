@@ -33,7 +33,10 @@ interface ChatWindowManagerProps {
 const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className, historyOpen = false, onHistoryClose = () => {} }) => {
   // Use SWR for session data (History and new chat detection)
   const { sessions, isLoading, error, mutate } = useSession();
-  const { cleanupSession, revalidateMessages, getSessionState } = useChatStore();
+  // One selector per action: the whole store would re-render every open chat on each stream frame.
+  const cleanupSession = useChatStore((state) => state.cleanupSession);
+  const revalidateMessages = useChatStore((state) => state.revalidateMessages);
+  const getSessionState = useChatStore((state) => state.getSessionState);
 
   // Use a ref to store the previous activeStreams to avoid unnecessary re-renders
   const prevActiveStreamsRef = React.useRef<Record<string, StreamingAgentState>>({});
@@ -192,8 +195,8 @@ const ChatWindowManager: React.FC<ChatWindowManagerProps> = ({ className, histor
     );
   }
 
-  // Render error state if initial session fetch fails
-  if (error) {
+  // Render error state if the first session fetch fails. A failed refetch keeps the list: the open chats stay mounted.
+  if (error && sessions.length === 0) {
     return (
       <Box
         className={className}

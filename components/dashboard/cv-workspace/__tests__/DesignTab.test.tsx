@@ -7,6 +7,7 @@ import type { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.typ
 import type { StyleVariables } from "@/types/style.types";
 import { useDocumentEditingStore } from "@/store/documentEditingStore/documentEditingStore";
 import { pickerState, resetPickerState } from "@/components/dashboard/templates/gallery/pickerHooks.harness";
+import { revalidateTemplateLists } from "@/hooks/useTemplates";
 
 const mockDuplicateTemplate = jest.fn();
 const mockUpdateTemplate = jest.fn();
@@ -697,6 +698,48 @@ describe("DesignTab Save as my template", () => {
     store.cleanupDocument("cv-1");
   });
 
+  it("says the CV changed elsewhere when its save is refused with a conflict, not that the template was not saved", async () => {
+    jest.useRealTimers();
+    mockDuplicateTemplate.mockResolvedValue({ data: { id: "t-2", name: "Classic (mine)", style_variables: {} } });
+    mockUpdateTemplate.mockResolvedValue({});
+    const store = openCv();
+    const { onSave } = renderCv();
+    onSave.mockImplementation(async () => {
+      useDocumentEditingStore.setState((state) => {
+        state.documents.get("cv-1")!.conflict = true;
+      });
+      throw Object.assign(new Error("This CV changed elsewhere."), { statusCode: 409 });
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save as my template" }));
+    });
+    expect(mockShowSnackbar).toHaveBeenLastCalledWith(
+      "This CV changed elsewhere, so it did not switch to your template. Reload it first.",
+      "error"
+    );
+    expect(mockShowSnackbar).not.toHaveBeenCalledWith("Could not save the template. Try again.", "error");
+    store.cleanupDocument("cv-1");
+  });
+
+  it("says the CV was not saved when its save fails, with the template saved", async () => {
+    jest.useRealTimers();
+    mockDuplicateTemplate.mockResolvedValue({ data: { id: "t-2", name: "Classic (mine)", style_variables: {} } });
+    mockUpdateTemplate.mockResolvedValue({});
+    const store = openCv();
+    const { onSave } = renderCv();
+    onSave.mockImplementation(async () => {
+      store.updateDocument("cv-1", { template_id: "t-2" } as never);
+      throw new Error("offline");
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save as my template" }));
+    });
+    expect(mockShowSnackbar).toHaveBeenLastCalledWith("Saved the template, but not this CV. Try again.", "error");
+    store.cleanupDocument("cv-1");
+  });
+
   it("says the CV changed elsewhere when its save stopped on a conflict", async () => {
     jest.useRealTimers();
     mockDuplicateTemplate.mockResolvedValue({ data: { id: "t-2", name: "Classic (mine)", style_variables: {} } });
@@ -730,6 +773,8 @@ describe("DesignTab Save as my template", () => {
       fireEvent.click(screen.getByRole("button", { name: "Save as my template" }));
     });
     expect(mockShowSnackbar).toHaveBeenLastCalledWith('Saved as "Classic (mine)". This CV now uses it.', "success");
+    // The lists (the paged gallery and the pickers too) learn about the new template.
+    expect(revalidateTemplateLists).toHaveBeenCalled();
     store.cleanupDocument("cv-1");
   });
 

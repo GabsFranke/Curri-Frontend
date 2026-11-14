@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import { Box, Tooltip } from "@mui/material";
 import RequirementChip, { type RequirementStatus } from "@/components/ui/RequirementChip";
 import { formatYears } from "@/lib/jobs/jobUtils";

@@ -76,39 +76,6 @@ let isInitialized = false;
  */
 const eventListeners = new Map<LemonSqueezyEventType, Set<LemonSqueezyEventCallback>>();
 
-// Lemon.js Initialization
-
-/**
- * Initialize Lemon.js
- * This should be called once when the app loads
- * 
- * According to Lemon Squeezy docs, call window.createLemonSqueezy() to initialize
- */
-export function initializeLemonSqueezy(): void {
-  if (isInitialized) {
-    return;
-  }
-
-  if (typeof window === 'undefined') {
-    return;
-  }
-
-  // Call createLemonSqueezy if available (from the loaded script)
-  if (typeof window.createLemonSqueezy === 'function') {
-    window.createLemonSqueezy();
-  }
-
-  // Set up event handler if LemonSqueezy is available
-  if (window.LemonSqueezy) {
-    window.LemonSqueezy.Setup({
-      eventHandler: (eventData: LemonSqueezyEventData) => {
-        dispatchEvent(eventData.event, eventData);
-      }
-    });
-    isInitialized = true;
-  }
-}
-
 /**
  * Ensure Lemon.js is loaded and initialized
  * Call this before opening checkout to make sure everything is ready
@@ -223,13 +190,4 @@ export function openLemonSqueezyCheckout(checkoutUrl: string): void {
 
   // Open checkout overlay
   window.LemonSqueezy.Url.Open(checkoutUrl);
-}
-
-/**
- * Check if Lemon.js is loaded and available
- * 
- * @returns true if Lemon.js is available, false otherwise
- */
-export function isLemonSqueezyAvailable(): boolean {
-  return typeof window !== 'undefined' && !!window.LemonSqueezy;
 }

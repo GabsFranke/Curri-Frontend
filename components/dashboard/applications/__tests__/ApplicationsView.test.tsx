@@ -193,7 +193,7 @@ describe("ApplicationsView", () => {
     renderView();
 
     const top = screen.getByRole("region", { name: "Job search summary" }).closest("[data-applications-top]") as HTMLElement;
-    const search = screen.getByRole("textbox", { name: "Search applications" });
+    const search = screen.getByRole("searchbox", { name: "Search applications" });
     const board = screen.getByRole("region", { name: /^Applied/ });
     expect(top.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(search.compareDocumentPosition(board) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -255,7 +255,7 @@ describe("ApplicationsView", () => {
 
   it("searches company, job title and CV name", () => {
     renderView();
-    const search = screen.getByRole("textbox", { name: "Search applications" });
+    const search = screen.getByRole("searchbox", { name: "Search applications" });
 
     fireEvent.change(search, { target: { value: "frontend" } });
     expect(boardCompanies()).toEqual(["Stripe"]);
@@ -369,17 +369,28 @@ describe("ApplicationsView", () => {
     expect(screen.getByText("Chart: Interviews")).toBeInTheDocument();
 
     // Stripe is still waiting for an answer: no interviews among the search's applications.
-    fireEvent.change(screen.getByRole("textbox", { name: "Search applications" }), { target: { value: "stripe" } });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search applications" }), { target: { value: "stripe" } });
 
     expect(screen.queryByText("Chart: Interviews")).not.toBeInTheDocument();
     expect(boardCompanies()).toEqual(["Stripe"]);
+  });
+
+  it("puts the focus back on the search after Clear search", () => {
+    renderView();
+    const search = screen.getByRole("searchbox", { name: "Search applications" });
+    fireEvent.change(search, { target: { value: "stripe" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+
+    expect(search).toHaveValue("");
+    expect(search).toHaveFocus();
   });
 
   it("keeps the chart filter when its node still has applications", () => {
     renderView();
     fireEvent.click(screen.getByRole("button", { name: /^Interviews:/ }));
 
-    fireEvent.change(screen.getByRole("textbox", { name: "Search applications" }), { target: { value: "linear" } });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search applications" }), { target: { value: "linear" } });
 
     expect(screen.getByText("Chart: Interviews")).toBeInTheDocument();
     expect(boardCompanies()).toEqual(["Linear"]);
@@ -451,7 +462,7 @@ describe("ApplicationsView", () => {
       fireEvent.click(screen.getByRole("button", { name: /^Interviews:/ }));
       expect(listCompanies()).toEqual(["Linear", "Vercel"]);
 
-      fireEvent.change(screen.getByRole("textbox", { name: "Search applications" }), { target: { value: "vercel" } });
+      fireEvent.change(screen.getByRole("searchbox", { name: "Search applications" }), { target: { value: "vercel" } });
       expect(listCompanies()).toEqual(["Vercel"]);
     });
 
@@ -489,7 +500,7 @@ describe("ApplicationsView", () => {
       fireEvent.click(checkbox("Vercel"), { shiftKey: true });
       expect(checkbox("Linear")).toBeChecked();
 
-      fireEvent.keyDown(screen.getByRole("textbox", { name: "Search applications" }), { key: "Escape" });
+      fireEvent.keyDown(screen.getByRole("searchbox", { name: "Search applications" }), { key: "Escape" });
       expect(checkbox("Linear")).toBeChecked();
     });
 
@@ -678,8 +689,8 @@ describe("ApplicationsView", () => {
       fireEvent.click(checkbox("Stripe"));
       fireEvent.click(checkbox("Linear"));
 
-      fireEvent.change(screen.getByRole("textbox", { name: "Search applications" }), { target: { value: "linear" } });
-      fireEvent.change(screen.getByRole("textbox", { name: "Search applications" }), { target: { value: "" } });
+      fireEvent.change(screen.getByRole("searchbox", { name: "Search applications" }), { target: { value: "linear" } });
+      fireEvent.change(screen.getByRole("searchbox", { name: "Search applications" }), { target: { value: "" } });
 
       expect(checkbox("Linear")).toBeChecked();
       expect(checkbox("Stripe")).not.toBeChecked();
@@ -705,7 +716,7 @@ describe("ApplicationsView", () => {
     fireEvent.click(within(item).getByRole("button", { name: "Open" }));
     expect(router.push).toHaveBeenCalledWith(`${PATH}?application=a4`, { scroll: false });
 
-    fireEvent.change(screen.getByRole("textbox", { name: "Search applications" }), { target: { value: "linear" } });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search applications" }), { target: { value: "linear" } });
     expect(screen.getByRole("region", { name: "Needs attention" })).toHaveTextContent("Nothing needs you right now.");
     expect(screen.getByText('All your applications, matching "linear"')).toBeInTheDocument();
   });
@@ -782,7 +793,7 @@ describe("ApplicationsView", () => {
 
     it("searches the saved jobs by company and job title", () => {
       renderView("", {}, SAVED);
-      const search = screen.getByRole("textbox", { name: "Search applications" });
+      const search = screen.getByRole("searchbox", { name: "Search applications" });
 
       fireEvent.change(search, { target: { value: "designer" } });
       expect(savedCompanies()).toEqual(["Notion"]);
@@ -833,7 +844,7 @@ describe("ApplicationsView", () => {
       renderView("cv=none", { applications: [] }, SAVED);
 
       expect(screen.getByText("No applications yet")).toBeInTheDocument();
-      expect(screen.getByRole("textbox", { name: "Search applications" })).toBeInTheDocument();
+      expect(screen.getByRole("searchbox", { name: "Search applications" })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /^CV/ })).toBeInTheDocument();
     });
 

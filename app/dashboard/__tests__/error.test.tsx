@@ -23,6 +23,23 @@ describe("DashboardError", () => {
     expect(screen.getByRole("link", { name: "Go home" })).toHaveAttribute("href", "/");
   });
 
+  it("logs the error it shows", () => {
+    const logged = jest.spyOn(console, "error").mockImplementation(() => {});
+    renderError();
+
+    expect(logged).toHaveBeenCalledWith("[ERROR] Dashboard page failed", expect.objectContaining({ message: "Profile not found" }));
+    logged.mockRestore();
+  });
+
+  it("clears the signed-in user's stored chat ids before Log out", () => {
+    localStorage.setItem("chat-session-storage", "{}");
+    renderError();
+
+    fireEvent.click(screen.getByRole("link", { name: "Log out" }));
+
+    expect(localStorage.getItem("chat-session-storage")).toBeNull();
+  });
+
   it("tries again with Next's reset", () => {
     const reset = renderError();
 

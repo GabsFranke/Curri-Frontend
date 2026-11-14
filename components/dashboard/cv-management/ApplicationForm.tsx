@@ -83,6 +83,12 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
 
     if (!formData.application_date) {
       newErrors.application_date = "Application date is required";
+    } else if (!formData.application_date.isValid()) {
+      newErrors.application_date = "Enter a valid date";
+    }
+
+    if (formData.follow_up_date && !formData.follow_up_date.isValid()) {
+      newErrors.follow_up_date = "Enter a valid date";
     }
 
     if (formData.application_url && !isValidUrl(formData.application_url)) {
@@ -201,7 +207,9 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
               follow_up_date: date ? (dayjs.isDayjs(date) ? date : dayjs(date)) : null,
             })
           }
-          slotProps={{ textField: { fullWidth: true } }}
+          slotProps={{
+            textField: { fullWidth: true, error: !!errors.follow_up_date, helperText: errors.follow_up_date },
+          }}
         />
 
         {/* Status and Priority */}

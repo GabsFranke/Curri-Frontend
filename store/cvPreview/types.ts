@@ -6,10 +6,6 @@
  * while domain data (cvData, content, styles) remains as props.
  */
 
-import { StyleVariables } from "@/types/style.types";
-import { PreviewContent } from "@/components/dashboard/preview/LivePreview";
-import { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.types";
-
 /** The page's scale: 1 is A4 at its real size, from MIN_ZOOM to MAX_ZOOM. */
 export type ZoomLevel = number;
 
@@ -43,17 +39,6 @@ export interface CVPreviewState {
 
   // Error handling
   error: string | null;
-}
-
-/**
- * Derived state (computed via selectors, not stored)
- */
-export interface CVPreviewDerived {
-  canZoomIn: boolean;
-  canZoomOut: boolean;
-  canPrevPage: boolean;
-  canNextPage: boolean;
-  zoomPercent: number;
 }
 
 /**
@@ -136,52 +121,6 @@ export interface CVPreviewStoreConfig {
 
   // Store instance identifier for devtools
   storeId?: string;
-}
-
-/**
- * Props that remain as direct prop passing (domain data)
- */
-export interface CVPreviewDomainProps {
-  cvData: CvWithTemplate | null;
-  content: PreviewContent; // PreviewContent from LivePreview
-  styles: StyleVariables;
-  styleRevision?: number;
-  isTemplate?: boolean;
-  onContentChange?: (content: Partial<PreviewContent>) => void;
-  isLoading?: boolean;
-  error?: Error | null;
-  onRetry?: () => void;
-}
-
-/**
- * Selector return types for optimized subscriptions
- */
-export interface ZoomSelectors {
-  zoom: ZoomLevel;
-  canZoomIn: boolean;
-  canZoomOut: boolean;
-  zoomPercent: number;
-}
-
-export interface PageSelectors {
-  currentPage: number;
-  totalPages: number;
-  canPrevPage: boolean;
-  canNextPage: boolean;
-}
-
-export interface UIToggleSelectors {
-  showToolbar: boolean;
-  showPageBreaks: boolean;
-  enableInlineEdit: boolean;
-}
-
-export interface ActionStateSelectors {
-  isFinalizing: boolean;
-  isPerformingAction: boolean;
-  isSaving: boolean;
-  hasError: boolean;
-  error: string | null;
 }
 
 /**

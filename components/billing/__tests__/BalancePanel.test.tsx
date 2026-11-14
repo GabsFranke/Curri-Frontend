@@ -136,7 +136,7 @@ describe("BalancePanel", () => {
 
     await waitFor(() => expect(fetchSubscription).toHaveBeenCalled());
     expect(cancelSubscription).toHaveBeenCalledTimes(1);
-    expect(showSnackbar).toHaveBeenCalledWith("Subscription will be canceled at the end of your billing period", "success");
+    expect(showSnackbar).toHaveBeenCalledWith("Subscription will be cancelled at the end of your billing period", "success");
     expect(screen.queryByRole("group", { name: "Cancel subscription?" })).not.toBeInTheDocument();
   });
 

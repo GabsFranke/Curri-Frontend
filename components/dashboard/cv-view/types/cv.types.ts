@@ -103,27 +103,3 @@ export type CvWithTemplate = CvMetadata & {
   /** The Jobs posting the CV was tailored for (or sent to, when it was sent to just one); null when none. */
   posting_id?: string | null;
 };
-
-// Corresponds to the PaginatedCvMetadataListDto in backend/src/cv/dto/cv.dto.ts
-export interface PaginatedCvList {
-  data: CvMetadata[];
-  total: number;
-  limit: number;
-  page: number;
-  totalPages: number;
-}
-
-import { DocumentData } from "@/store/documentEditingStore/types";
-export function isCvWithTemplate(
-  document: DocumentData | null | undefined
-): document is DocumentData<CvWithTemplate> {
-  return (
-    document !== null &&
-    typeof document === "object" &&
-    "template" in document &&
-    "style_overrides" in document &&
-    "section_visibility" in document &&
-    "status" in document &&
-    document.status !== undefined
-  );
-}

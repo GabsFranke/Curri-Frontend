@@ -10,7 +10,6 @@ export interface TutorialState {
   activeTour: 'onboarding' | null;
   currentError: TutorialError | null;
   isErrorDialogOpen: boolean;
-  isImporting: boolean; // Track if user is currently importing
   devMode: boolean; // Dev mode bypasses orchestrator guards
   mockUserData: { hasCredits: boolean; hasProfile: boolean; creditBalance: number } | null; // Mock data for testing
   isInitialized: boolean; // Track if tutorial progress has been loaded
@@ -22,17 +21,18 @@ export interface TutorialState {
   startTour: (tour: 'onboarding') => void;
   completeTour: () => void;
   skipTutorial: () => void;
-  resetTutorial: () => void;
+  /** Resolves false when the new step could not be saved. */
+  resetTutorial: () => Promise<boolean>;
   setError: (error: TutorialError | null) => void;
   openErrorDialog: (error: TutorialError) => void;
   closeErrorDialog: () => void;
   clearError: () => void;
-  setIsImporting: (isImporting: boolean) => void;
   setDevMode: (devMode: boolean) => void;
   setMockUserData: (data: { hasCredits: boolean; hasProfile: boolean; creditBalance: number } | null) => void;
 
   // Async actions
-  saveTutorialProgress: () => Promise<void>;
+  /** Resolves false when the save failed. */
+  saveTutorialProgress: () => Promise<boolean>;
   loadTutorialProgress: () => Promise<void>;
 }
 
@@ -44,7 +44,6 @@ export const useTutorialStore = create<TutorialState>((set, get) => ({
   activeTour: null,
   currentError: null,
   isErrorDialogOpen: false,
-  isImporting: false,
   devMode: false,
   mockUserData: null,
   isInitialized: false,
@@ -101,7 +100,7 @@ export const useTutorialStore = create<TutorialState>((set, get) => ({
       currentError: null,
       isErrorDialogOpen: false,
     });
-    get().saveTutorialProgress();
+    return get().saveTutorialProgress();
   },
 
   setError: (error) => set({ currentError: error }),
@@ -120,8 +119,6 @@ export const useTutorialStore = create<TutorialState>((set, get) => ({
       isErrorDialogOpen: false,
     }),
 
-  setIsImporting: (isImporting) => set({ isImporting }),
-
   setDevMode: (devMode) => set({ devMode }),
 
   setMockUserData: (data) => set({ mockUserData: data }),
@@ -132,8 +129,10 @@ export const useTutorialStore = create<TutorialState>((set, get) => ({
       await axiosInstance.patch('/api/v1/users/me/preferences', {
         tutorial: { currentStep },
       });
+      return true;
     } catch (error) {
       console.error('Failed to save tutorial progress:', error);
+      return false;
     }
   },
 

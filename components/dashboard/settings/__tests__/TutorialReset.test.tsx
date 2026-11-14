@@ -1,10 +1,10 @@
 import React from "react";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createAppTheme } from "@/styles/theme";
 import TutorialReset from "../TutorialReset";
 
-const resetTutorial = jest.fn();
+const resetTutorial = jest.fn().mockResolvedValue(true);
 const startTour = jest.fn();
 
 jest.mock("@/store/tutorial/tutorialStore", () => ({
@@ -36,7 +36,7 @@ describe("TutorialReset", () => {
     expect(screen.queryByRole("group", { name: "Restart interactive tour?" })).not.toBeInTheDocument();
   });
 
-  it("resets the tutorial from an inline confirmation and says so", () => {
+  it("resets the tutorial from an inline confirmation and says so", async () => {
     renderReset();
 
     fireEvent.click(screen.getByRole("button", { name: "Reset tutorial" }));
@@ -44,7 +44,21 @@ describe("TutorialReset", () => {
     fireEvent.click(within(confirm).getByRole("button", { name: "Reset tutorial" }));
 
     expect(resetTutorial).toHaveBeenCalledTimes(1);
-    expect(screen.getByText(/Tutorial has been reset successfully/)).toBeInTheDocument();
+    expect(await screen.findByText(/Tutorial has been reset successfully/)).toBeInTheDocument();
+  });
+
+  it("says the reset failed when the progress could not be saved", async () => {
+    resetTutorial.mockResolvedValueOnce(false);
+    const error = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    renderReset();
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset tutorial" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Reset tutorial?" })).getByRole("button", { name: "Reset tutorial" }));
+
+    expect(await screen.findByText("Failed to reset tutorial. Please try again.")).toBeInTheDocument();
+    expect(screen.queryByText(/Tutorial has been reset successfully/)).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled());
+    error.mockRestore();
   });
 
   it("closes a confirmation with Cancel", () => {
@@ -69,12 +83,13 @@ describe("TutorialReset", () => {
     expect(screen.getByRole("button", { name: "Restart tour" })).toHaveFocus();
   });
 
-  it("keeps a confirmation opened after a reset open past the reset's delayed close", () => {
+  it("keeps a confirmation opened after a reset open past the reset's delayed close", async () => {
     jest.useFakeTimers();
     try {
       renderReset();
       fireEvent.click(screen.getByRole("button", { name: "Reset tutorial" }));
       fireEvent.click(within(screen.getByRole("group", { name: "Reset tutorial?" })).getByRole("button", { name: "Reset tutorial" }));
+      await act(async () => undefined);
 
       fireEvent.click(screen.getByRole("button", { name: "Restart tour" }));
       act(() => {

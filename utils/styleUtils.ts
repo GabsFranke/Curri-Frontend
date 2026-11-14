@@ -97,12 +97,3 @@ export const getEffectiveStyles = (
     styleOverrides || {}
   );
 };
-
-/**
- * Check if style overrides differ from template defaults
- */
-export const hasStyleOverrides = (
-  currentOverrides: Partial<StyleVariables> = {}
-): boolean => {
-  return Object.keys(currentOverrides).length > 0;
-};

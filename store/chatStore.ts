@@ -22,8 +22,6 @@ export interface SessionState {
   messages: ChatMessage[];
   todos: TodoItem[]; // Store todos directly instead of deriving from messages
   streamingMessage: string;
-  /** Curri's thinking text for the model call in progress; its row holds it once that arrives. */
-  liveReasoning: string;
   /** The running turn as one ordered element list, built from the stream's block events (see lib/chat/turnStream). */
   turnStream: TurnStream;
   /** What went wrong with the stream (an error, a dropped connection): shown apart from Curri's text, never saved as it. */
@@ -73,6 +71,20 @@ export interface ChatStoreActions {
   updateTodosFromApi: (sessionId: string, todos: TodoItem[]) => void;
 }
 
+/** The name of the file a message carries, from its metadata. */
+const fileNameOf = (message: ChatMessage): string | undefined => {
+  const attachment = message.metadata?.attachment as { filename?: string } | undefined;
+  return (message.metadata?.fileName as string | undefined) || attachment?.filename;
+};
+
+/** Whether `saved` is the server's copy of the optimistic message `opt`: the same text and role, or the same file name and role. */
+const isSavedCopy = (opt: ChatMessage, saved: ChatMessage): boolean => {
+  if (opt.content === saved.content && opt.role === saved.role) return true;
+  const optFileName = fileNameOf(opt);
+  const savedFileName = fileNameOf(saved);
+  return !!optFileName && !!savedFileName && optFileName === savedFileName && opt.role === saved.role;
+};
+
 /** The abort reason of a stream a newer one replaced: its stream closes, its task is not cancelled. */
 export const STREAM_SUPERSEDED = "superseded";
 
@@ -80,7 +92,6 @@ const createDefaultSessionState = (): SessionState => ({
   messages: [],
   todos: [],
   streamingMessage: "",
-  liveReasoning: "",
   turnStream: EMPTY_TURN_STREAM,
   streamNotice: "",
   uiAction: null,
@@ -147,7 +158,6 @@ export const useChatStore = create(
           messages: existingSession?.messages || [],
           todos: existingSession?.todos || [],
           streamingMessage: "",
-          liveReasoning: "",
           turnStream: EMPTY_TURN_STREAM,
           streamNotice: "",
           uiAction: null,
@@ -217,38 +227,23 @@ export const useChatStore = create(
 
         // Only replace if we have fetched messages or no optimistic messages exist
         if (fetchedMessages.length > 0 || optimisticMessages.length === 0) {
-          // Merge optimistic messages with fetched messages
-          // Remove optimistic messages that might have been confirmed by server
-          // For file attachments, match by filename in metadata
-          const confirmedMessages = fetchedMessages.filter((msg) => {
-            return !optimisticMessages.some((opt) => {
-              // Check if it's the same message by comparing content and role
-              if (opt.content === msg.content && opt.role === msg.role) {
-                return true;
-              }
-              // For file attachments, also check filename
-              const optAttachment = opt.metadata?.attachment as
-                | { filename?: string }
-                | undefined;
-              const msgAttachment = msg.metadata?.attachment as
-                | { filename?: string }
-                | undefined;
-              const optFileName =
-                opt.metadata?.fileName || optAttachment?.filename;
-              const msgFileName =
-                msg.metadata?.fileName || msgAttachment?.filename;
-              if (
-                optFileName &&
-                msgFileName &&
-                optFileName === msgFileName &&
-                opt.role === msg.role
-              ) {
-                return true;
-              }
-              return false;
-            });
-          });
-          session.messages = [...optimisticMessages, ...confirmedMessages];
+          // An optimistic message the server has saved takes the place of its saved copy (the latest
+          // one that matches): it keeps its local preview and shows no duplicate. One the server has
+          // not saved yet follows the saved ones, where it was sent.
+          const merged = [...fetchedMessages];
+          const claimed = new Set<number>();
+          const unsaved: ChatMessage[] = [];
+          for (const opt of optimisticMessages) {
+            let index = merged.length - 1;
+            while (index >= 0 && (claimed.has(index) || !isSavedCopy(opt, merged[index]))) index--;
+            if (index >= 0) {
+              merged[index] = opt;
+              claimed.add(index);
+            } else {
+              unsaved.push(opt);
+            }
+          }
+          session.messages = [...merged, ...unsaved];
         }
         // If we have optimistic messages and no fetched messages, keep optimistic messages
       });
@@ -310,7 +305,6 @@ export const useChatStore = create(
           // The aborted controller stays: the run reads as stopped (runOutcome), not done.
           // The unfinished text is not kept: nothing of it shows after the Stopped note.
           session.streamingMessage = "";
-          session.liveReasoning = "";
           session.turnStream = finishTurnStream(session.turnStream);
           // Nothing is left to wait for: the offline notice goes with the run.
           session.streamNotice = "";
@@ -446,9 +440,6 @@ export const useChatStore = create(
 export const selectStreamState =
   (sessionId: string) => (state: ChatStoreState) =>
     state.sessions[sessionId]?.streamState || "idle";
-
-export const selectMessages = (sessionId: string) => (state: ChatStoreState) =>
-  state.sessions[sessionId]?.messages || EMPTY_MESSAGES;
 
 export const selectTodos = (sessionId: string) => (state: ChatStoreState) =>
   state.sessions[sessionId]?.todos || EMPTY_TODOS;

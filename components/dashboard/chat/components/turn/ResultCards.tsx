@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useId, useState } from "react";
+import { useId, useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import Box from "@mui/material/Box";

@@ -14,7 +14,7 @@ import type { CvWithTemplate } from "@/components/dashboard/cv-view/types/cv.typ
 import { applicationsPath } from "@/components/dashboard/cv-management/cvRoutes";
 import { usePostingDetail } from "@/components/dashboard/views/jobs-for-you/hooks/usePostingDetail";
 import { getEffectiveStyles } from "@/utils/styleUtils";
-import { createApplication, type CreateApplicationRequest } from "@/lib/api/applications";
+import { createApplication, updateApplication, type CreateApplicationRequest } from "@/lib/api/applications";
 import { useCvData } from "@/hooks/useCvData";
 import { swrFetcher } from "@/lib/swrFetchers";
 import { useCvActions } from "@/hooks/useCvActions";
@@ -71,6 +71,26 @@ const PENDING_ACTION_MS = 1000;
 
 /** The CV saves this long after its last change. */
 const AUTOSAVE_MS = 800;
+
+/**
+ * A line being edited reaches the store when the page reports its blur, a moment after a toolbar
+ * click: wait for it (at most PENDING_ACTION_MS), so the save before Finalize or Favorite carries it.
+ */
+function openEditLanded(docId: string): Promise<void> {
+  const editing = () => useDocumentEditingStore.getState().getInlineEditState(docId)?.isEditingMode === true;
+  if (!editing()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      unsubscribe();
+      resolve();
+    };
+    const unsubscribe = useDocumentEditingStore.subscribe(() => {
+      if (!editing()) done();
+    });
+    const timer = setTimeout(done, PENDING_ACTION_MS);
+  });
+}
 
 /** What Reset puts back: the CV's text, design and name as they were when it opened. */
 const RESET_FIELDS = [
@@ -139,6 +159,8 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   const [photoClicks, setPhotoClicks] = useState(0);
   // The CV is being finalized: the PDF is made from the photo as it is now, so the photo waits.
   const finalizingRef = useRef(false);
+  // Finalize and Favorite move the CV's version on the server: the autosave waits until they end.
+  const saveHeldRef = useRef(false);
   const pendingActionRef = useRef<{ action: LineAction; elementId: string; instruction?: string } | null>(null);
   // The CV content as the selected line last saw it (its click, new bullet or save):
   // the toolbar stays until the CV changes otherwise.
@@ -283,6 +305,7 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
   // ---- Saving ----
 
   const saveNow = useCallback(() => {
+    if (saveHeldRef.current) return;
     const store = useDocumentEditingStore.getState();
     if (!store.getDocumentState(cvId)?.isDirty) return;
     // A failure shows as "Not saved" with Retry; a CV changed elsewhere, as "Changed elsewhere".
@@ -498,12 +521,25 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
         };
     setApplying(true);
     try {
-      await createApplication(request);
+      const { application, created } = await createApplication(request);
+      // The posting was tracked already, with another CV or none: the application moves to this CV.
+      if ((application.cv_metadata_id ?? null) !== cvId) {
+        try {
+          await updateApplication(application.id, { cv_id: cvId });
+        } catch {
+          void mutate(APPLICATIONS_KEY);
+          showSnackbar("This job is already in Applications; could not switch it to this CV. Change it there.", "warning");
+          return;
+        }
+      }
       setTracked(true);
       void mutate(APPLICATIONS_KEY);
       void mutate(isCvListKey);
       void mutateCvData();
-      showSnackbar("Added to Applications with this CV.", "success");
+      showSnackbar(
+        created ? "Added to Applications with this CV." : "This job was already in Applications. It now has this CV.",
+        "success"
+      );
       router.push(applicationsPath(cvId));
     } catch {
       showSnackbar("Could not add the application. Please try again.", "error");
@@ -739,6 +775,29 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
     if (fresh) useDocumentEditingStore.getState().syncServerFields(cvIdRef.current, fresh as unknown as DocumentData);
   }, [mutateCvData]);
 
+  // The server answers 409 to a save that expects an old version, and Finalize moves it: the pending
+  // changes are saved first, no autosave starts while the action runs, and what was typed meanwhile
+  // is saved after it. A save that fails stops the action: the toolbar shows Not saved, with Retry.
+  const withSaveFirst = useCallback(
+    async (action: () => Promise<void>) => {
+      saveHeldRef.current = true;
+      await openEditLanded(cvIdRef.current);
+      try {
+        await useDocumentEditingStore.getState().saveDocument(cvIdRef.current, "cv", apiClientRef.current, true);
+      } catch (error) {
+        saveHeldRef.current = false;
+        throw error;
+      }
+      try {
+        await action();
+      } finally {
+        saveHeldRef.current = false;
+        saveNow();
+      }
+    },
+    [saveNow]
+  );
+
   // A photo change moves a finalized CV on a photo template back to draft: the CV is read again
   // (so the toolbar offers Finalize and PDF), and the page renders again with the new photo.
   const { upload: uploadPhoto, remove: removePhoto } = usePhotoActions(cvId);
@@ -789,30 +848,32 @@ const CVWorkspace: React.FC<CVWorkspaceProps> = ({ cvId }) => {
 
   const domainActions: CVPreviewDomainActions = useMemo(
     () => ({
-      onFinalize: async () => {
-        // A photo template without a photo is asked for in the toolbar's confirm, not in a snackbar.
-        finalizingRef.current = true;
-        usePhotoStore.getState().setPhotoExporting(true);
-        try {
-          await finalizeCv(cvIdRef.current, { photoPrompt: true });
-          await syncServerFields();
-        } finally {
-          finalizingRef.current = false;
-          usePhotoStore.getState().setPhotoExporting(false);
-        }
-      },
+      onFinalize: () =>
+        withSaveFirst(async () => {
+          // A photo template without a photo is asked for in the toolbar's confirm, not in a snackbar.
+          finalizingRef.current = true;
+          usePhotoStore.getState().setPhotoExporting(true);
+          try {
+            await finalizeCv(cvIdRef.current, { photoPrompt: true });
+            await syncServerFields();
+          } finally {
+            finalizingRef.current = false;
+            usePhotoStore.getState().setPhotoExporting(false);
+          }
+        }),
       onDownload: async () => downloadCv(cvIdRef.current),
       onDuplicate: async () => duplicateCv(cvIdRef.current),
       onArchive: async () => archiveCv(cvIdRef.current),
       onDelete: async () => deleteCv(cvIdRef.current),
-      onToggleFavorite: async () => {
-        // The favorite state comes from the server's CV: the editor's copy only changes with a refresh.
-        await toggleFavorite(cvIdRef.current, cvDataRef.current?.is_favorite ?? false);
-        await syncServerFields();
-      },
+      onToggleFavorite: () =>
+        withSaveFirst(async () => {
+          // The favorite state comes from the server's CV: the editor's copy only changes with a refresh.
+          await toggleFavorite(cvIdRef.current, cvDataRef.current?.is_favorite ?? false);
+          await syncServerFields();
+        }),
       onSave: async () => saveNow(),
     }),
-    [finalizeCv, downloadCv, duplicateCv, archiveCv, deleteCv, toggleFavorite, syncServerFields, saveNow]
+    [finalizeCv, downloadCv, duplicateCv, archiveCv, deleteCv, toggleFavorite, syncServerFields, saveNow, withSaveFirst]
   );
 
   const storeConfig = useMemo(

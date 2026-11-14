@@ -5,10 +5,12 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import { NARROW, START_FREE_HREF, Segmented } from "@/components/public";
+import PlanChangeDialog, { tierName } from "@/components/billing/PlanChangeDialog";
 import { useBillingActions } from "@/hooks/useBillingActions";
 import { useBillingConfig } from "@/hooks/useBillingConfig";
 import { useBillingStore } from "@/store/billingStore";
 import { MONTHLY_PLAN, SIGNUP_CREDIT, TOP_UP_AMOUNTS, cvsFor, formatMoney, type PricedModel } from "@/lib/pricing";
+import { formatShortDate } from "@/lib/formatters";
 import logger from "@/lib/logger";
 
 export interface PlanCardsProps {
@@ -53,12 +55,14 @@ const loginHref = (variantId?: string) =>
 export default function PlanCards({ model, preselectedPriceId, isAuthenticated, isAuthLoading, onError }: PlanCardsProps) {
   const subscription = useBillingStore((state) => state.subscription);
   const fetchSubscription = useBillingStore((state) => state.fetchSubscription);
+  const subscriptionError = useBillingStore((state) => state.subscriptionError);
   const { subscribeToPlan, purchaseCredits, isLoading: isBuying } = useBillingActions();
   // Public endpoints. The cards render from the constants until (or unless) these load.
   const { config, tiers } = useBillingConfig({ enabled: true });
 
   // A subscriber who pressed Subscribe would start a second subscription, so
-  // the plan buttons wait until the current subscription is known.
+  // the plan buttons wait until the current subscription is known, and stay
+  // off when reading it failed.
   const [subscriptionChecked, setSubscriptionChecked] = useState(false);
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -71,6 +75,12 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
     };
   }, [isAuthenticated, fetchSubscription]);
 
+  useEffect(() => {
+    if (subscriptionError) {
+      onError("Could not load your subscription, so plans cannot be changed right now. Reload the page to try again.");
+    }
+  }, [subscriptionError, onError]);
+
   const plans: Plan[] =
     tiers.length > 0
       ? tiers.map((tier) => ({
@@ -82,6 +92,8 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
         }))
       : [{ months: 1, price: MONTHLY_PLAN.price, credits: MONTHLY_PLAN.credits }];
   const currentIndex = subscription ? plans.findIndex((plan) => plan.tier === subscription.tier) : -1;
+  // A cancelled plan stays active until the period ends; it can be resumed, and a lower plan waits for the end.
+  const cancelling = !!subscription?.cancel_at_period_end;
 
   const topUps = config?.fundingOptions ?? [];
   const sortedTopUps = [...topUps].sort((a, b) => a.amountCents - b.amountCents);
@@ -91,7 +103,14 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
   const smallestTopUp = sortedTopUps.length > 0 ? sortedTopUps[0].amountCents / 100 : TOP_UP_AMOUNTS[0];
   const topUpDollars = topUp ? topUp.amountCents / 100 : smallestTopUp;
 
+  const [changingTo, setChangingTo] = useState<string | null>(null);
+
   const buy = async (variantId: string, tier?: string) => {
+    // A subscriber's plan change asks first; the dialog sends it on Confirm.
+    if (tier && subscription) {
+      setChangingTo(variantId);
+      return;
+    }
     try {
       if (tier) await subscribeToPlan(variantId, tier);
       else await purchaseCredits(variantId);
@@ -102,11 +121,21 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
   };
 
   const busy = isBuying || isAuthLoading;
-  const planBusy = busy || (isAuthenticated && !subscriptionChecked);
+  const planBusy = busy || (isAuthenticated && (!subscriptionChecked || !!subscriptionError));
 
   const planAction = (plan: Plan, index: number) => {
-    if (index === currentIndex) return <QuietLabel>Active plan</QuietLabel>;
-    const label = currentIndex === -1 ? "Subscribe" : currentIndex < index ? "Upgrade" : "Switch plan";
+    const resuming = cancelling && index === currentIndex;
+    if (index === currentIndex && !cancelling) return <QuietLabel>Active plan</QuietLabel>;
+    const waiting = cancelling && currentIndex !== -1 && index < currentIndex;
+    const label = resuming
+      ? `Resume ${tierName(plan.tier ?? "")}`
+      : waiting
+        ? `From ${formatShortDate(subscription?.current_period_end ?? "")}`
+        : currentIndex === -1
+          ? "Subscribe"
+          : currentIndex < index
+            ? "Upgrade"
+            : "Switch plan";
     return (
       <Button
         // The one primary button: the first plan's Subscribe, for visitors and accounts without a plan.
@@ -114,7 +143,7 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
         size="large"
         fullWidth
         // Without the tiers there is nothing to subscribe to yet; visitors can still log in.
-        disabled={planBusy || (isAuthenticated && !plan.variantId)}
+        disabled={planBusy || waiting || (isAuthenticated && !plan.variantId)}
         {...(isAuthenticated
           ? { onClick: () => plan.variantId && buy(plan.variantId, plan.tier) }
           : { href: loginHref(plan.variantId) })}
@@ -207,6 +236,12 @@ export default function PlanCards({ model, preselectedPriceId, isAuthenticated, 
             </Button>
           </Box>
         }
+      />
+      <PlanChangeDialog
+        variantId={changingTo}
+        tiers={tiers}
+        onClose={() => setChangingTo(null)}
+        onError={(error) => onError(error.message)}
       />
     </Box>
   );

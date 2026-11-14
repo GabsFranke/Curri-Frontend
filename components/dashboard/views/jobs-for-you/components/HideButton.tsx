@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import { IconButton, Tooltip } from "@mui/material";
 import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
 import type { FeedItem } from "@/types/jobs.types";

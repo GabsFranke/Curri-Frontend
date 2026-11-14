@@ -173,16 +173,6 @@ export interface ComposedTemplate {
   };
 }
 
-/**
- * Section status information for listing sections
- */
-export interface SectionStatus {
-  name: string;
-  filled: boolean;
-  hasCustomCss: boolean;
-  type: 'array' | 'singleton';
-}
-
 // ==================== CV METADATA EXTENSIONS ====================
 
 /**

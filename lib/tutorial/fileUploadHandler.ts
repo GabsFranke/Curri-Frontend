@@ -9,22 +9,6 @@ import type { InvokeAgentPayload } from '@/lib/api/agent';
 import type { ModelGroup } from '@/lib/modelLevels';
 import { getImportMessage } from './profileDetection';
 
-/**
- * Handle file upload via chat session
- */
-export async function handleFileUpload(
-  file: File,
-  createSessionWithInitialAction: (payload: Omit<InvokeAgentPayload, 'session_id'>, file?: File) => { sessionId: string },
-  modelGroup: ModelGroup,
-  activeModel: { provider: string | undefined },
-  hasExistingData: boolean,
-  userId?: string
-): Promise<{ success: boolean; error?: TutorialError }> {
-  return uploadProfileFile(file, createSessionWithInitialAction, modelGroup, activeModel, hasExistingData, userId);
-}
-
-export const ALLOWED_FILE_TYPES = ['application/pdf'];
-export const ALLOWED_FILE_EXTENSIONS = ['.pdf'];
 export const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB (matching ProfilePdfImportButton)
 
 export interface FileValidationResult {
@@ -66,7 +50,7 @@ export function validateFile(file: File, userId?: string): FileValidationResult 
 /**
  * Handle file upload via chat session (same mechanism as ProfilePdfImportButton)
  */
-export async function uploadProfileFile(
+export async function handleFileUpload(
   file: File,
   createSessionWithInitialAction: (payload: Omit<InvokeAgentPayload, 'session_id'>, file?: File) => { sessionId: string },
   modelGroup: ModelGroup,
@@ -104,18 +88,4 @@ export async function uploadProfileFile(
     );
     return { success: false, error };
   }
-}
-
-/**
- * Get user-friendly error message for upload errors
- */
-export function getUploadErrorMessage(error: TutorialError): string {
-  return error.message;
-}
-
-/**
- * Check if error is retryable
- */
-export function isRetryableError(error: TutorialError): boolean {
-  return error.retryable;
 }

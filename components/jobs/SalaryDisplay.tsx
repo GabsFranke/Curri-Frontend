@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import { Tooltip, Typography } from "@mui/material";
 import type { TypographyProps } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";

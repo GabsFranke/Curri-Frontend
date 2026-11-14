@@ -1,7 +1,6 @@
 import {
   COUNTRY_CODES,
   countryName,
-  formatCountryList,
   isCountryCode,
   normalizeCountryCodes,
   searchCountries,
@@ -46,8 +45,7 @@ describe("countryName", () => {
     }
   });
 
-  it("formats and sorts lists by name", () => {
-    expect(formatCountryList(["BR", "AR"])).toBe("Brazil, Argentina");
+  it("sorts lists by name", () => {
     expect(sortByCountryName(["DE", "AR", "BR"])).toEqual(["AR", "BR", "DE"]);
   });
 });

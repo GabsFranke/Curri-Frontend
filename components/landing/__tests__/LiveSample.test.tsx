@@ -182,6 +182,23 @@ describe("LiveSample", () => {
     expect(fetchMock.mock.calls.map(([url]) => url).sort()).toEqual([`/landing-sample/${ARJUN.id}.json`, `/landing-sample/${ARJUN.id}/${ownSlug(ARJUN)}.json`].sort());
   });
 
+  it("reads no file and loads no pane until the section is near the viewport", async () => {
+    preferReducedMotion();
+    const report = mockIntersection();
+    renderSample();
+    await flush();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("sample-chat-messages")).toBeNull();
+    expect(screen.queryByTestId("iframe-renderer")).toBeNull();
+
+    report(0.1);
+    await flush();
+
+    expect(fetchMock).toHaveBeenCalledWith(`/landing-sample/${ARJUN.id}.json`);
+    expectEnd(ARJUN);
+  });
+
   it("hands the page the template's styles and CSS, and the photo in place of its token", async () => {
     preferReducedMotion();
     renderSample();
@@ -242,6 +259,7 @@ describe("LiveSample", () => {
     await flush();
 
     report(0.2);
+    await flush();
     expectEnd(ARJUN);
 
     report(0.4);
@@ -273,7 +291,9 @@ describe("LiveSample", () => {
     const report = mockIntersection();
     renderSample();
     await flush();
-    const end = `<p>${ownSlug(ARJUN)}:${lastFrameIndex}:${PHOTO}</p>`;
+    report(0.1);
+    await flush();
+    const end =`<p>${ownSlug(ARJUN)}:${lastFrameIndex}:${PHOTO}</p>`;
     expect(mockFrame.htmls.at(-1)).toBe(end);
 
     report(0.4);

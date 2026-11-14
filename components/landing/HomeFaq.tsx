@@ -11,7 +11,7 @@ export const HOME_FAQ: FaqItem[] = [
   },
   {
     question: "What's the difference between Claude and GLM?",
-    answer: `The features are the same. GLM costs about ${GLM_SAVING_PERCENT}% less per CV; Claude costs more. You can switch any time in settings.`,
+    answer: `The features are the same. At the Standard level GLM costs about ${GLM_SAVING_PERCENT}% less per CV than Claude Sonnet. You can switch between Fast, Standard and Best any time in settings.`,
   },
   {
     question: "Can I edit the CV myself?",

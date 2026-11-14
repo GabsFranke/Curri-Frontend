@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import { TextField } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import { CV_INSTRUCTIONS_MAX_LENGTH } from "@/lib/chat/cvAgentMessages";

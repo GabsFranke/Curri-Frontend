@@ -1,6 +1,6 @@
 import { useCallback, useRef, useEffect } from "react";
 import { mutate } from "swr";
-import { useChatStore, selectStreamState, STREAM_SUPERSEDED } from "@/store/chatStore";
+import { useChatStore, selectStreamState, STREAM_SUPERSEDED, type SessionState } from "@/store/chatStore";
 import { selectUiAction, selectStreamingMessage } from "@/store/chat/selectors";
 import type { InvokeAgentPayload, UiAction } from "@/lib/api";
 import { chatRunActiveMessage, createStreamTicket, getActiveTaskForSession, getTaskStatus } from "@/lib/api";
@@ -128,88 +128,59 @@ export const useStreamingAgent = (sessionId: string | null) => {
     [enqueueUiAction]
   );
 
-  // Tokens come far faster than the screen draws, several in one browser task. Each one as a store
-  // update is a sync React commit; in one task the commits pile up with a Default-lane update still
+  // Tokens and block events come far faster than the screen draws, several in one browser task. Each one as
+  // a store update is a sync React commit; in one task the commits pile up with a Default-lane update still
   // pending (any MUI TextField leaves one) and React throws "Maximum update depth exceeded" at 50.
-  // So tokens are gathered and handed to the store once per frame.
+  // So both are gathered and handed to the store together, once per frame: one write, one commit. The
+  // turn's events are applied whole, in order, before anything reads the store.
   const pendingTokensRef = useRef<{ sid: string; text: string } | null>(null);
-  const tokenFrameRef = useRef<number | null>(null);
-
-  /** Drops the gathered tokens (the run stopped or failed: its text is not kept). */
-  const dropTokens = useCallback(() => {
-    if (tokenFrameRef.current !== null) cancelAnimationFrame(tokenFrameRef.current);
-    tokenFrameRef.current = null;
-    pendingTokensRef.current = null;
-  }, []);
-
-  /** Hands the gathered tokens to the store now; anything that reads or ends the streamed text calls it first. */
-  const flushTokens = useCallback(() => {
-    const pending = pendingTokensRef.current;
-    dropTokens();
-    if (!pending) return;
-    updateSessionState(pending.sid, {
-      streamingMessage: (getSessionState(pending.sid).streamingMessage || "") + pending.text,
-    });
-  }, [dropTokens, updateSessionState, getSessionState]);
-
-  // Thinking deltas are gathered per frame the same way, for the same reason.
-  const pendingReasoningRef = useRef<{ sid: string; text: string } | null>(null);
-  const reasoningFrameRef = useRef<number | null>(null);
-
-  /** Drops the gathered thinking text (the run stopped or failed). */
-  const dropReasoning = useCallback(() => {
-    if (reasoningFrameRef.current !== null) cancelAnimationFrame(reasoningFrameRef.current);
-    reasoningFrameRef.current = null;
-    pendingReasoningRef.current = null;
-  }, []);
-
-  /** Hands the gathered thinking text to the store now. */
-  const flushReasoning = useCallback(() => {
-    const pending = pendingReasoningRef.current;
-    dropReasoning();
-    if (!pending) return;
-    updateSessionState(pending.sid, {
-      liveReasoning: (getSessionState(pending.sid).liveReasoning || "") + pending.text,
-    });
-  }, [dropReasoning, updateSessionState, getSessionState]);
-
-  // The turn's element list is fed every event, in order, once per frame (block deltas come as fast as tokens).
-  // The queue is applied whole before anything reads the store, so the order of the events never changes.
   const pendingTurnEventsRef = useRef<{ sid: string; events: TurnEventInput[] } | null>(null);
-  const turnFrameRef = useRef<number | null>(null);
+  const frameRef = useRef<number | null>(null);
 
-  /** Drops the queued events (the run stopped: the store finalizes the list itself). */
-  const dropTurnEvents = useCallback(() => {
-    if (turnFrameRef.current !== null) cancelAnimationFrame(turnFrameRef.current);
-    turnFrameRef.current = null;
+  /** Drops what was gathered (the run stopped or failed: the store finalizes the list itself, the text is not kept). */
+  const dropPending = useCallback(() => {
+    if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+    frameRef.current = null;
+    pendingTokensRef.current = null;
     pendingTurnEventsRef.current = null;
   }, []);
 
-  /** Applies the queued events to the session's element list now. */
-  const flushTurnEvents = useCallback(() => {
-    const pending = pendingTurnEventsRef.current;
-    dropTurnEvents();
-    if (!pending || !useChatStore.getState().sessions[pending.sid]) return;
-    const current = getSessionState(pending.sid).turnStream;
-    const next = applyTurnEvents(current, pending.events);
-    if (next !== current) updateSessionState(pending.sid, { turnStream: next });
-  }, [dropTurnEvents, getSessionState, updateSessionState]);
+  /** Hands what was gathered to the store now; anything that reads or ends the streamed text calls it first. */
+  const flushPending = useCallback(() => {
+    const tokens = pendingTokensRef.current;
+    const turn = pendingTurnEventsRef.current;
+    dropPending();
+    const patches = new Map<string, Partial<SessionState>>();
+    if (tokens) {
+      patches.set(tokens.sid, { streamingMessage: (getSessionState(tokens.sid).streamingMessage || "") + tokens.text });
+    }
+    if (turn && useChatStore.getState().sessions[turn.sid]) {
+      const current = getSessionState(turn.sid).turnStream;
+      const next = applyTurnEvents(current, turn.events);
+      if (next !== current) patches.set(turn.sid, { ...patches.get(turn.sid), turnStream: next });
+    }
+    patches.forEach((patch, sid) => updateSessionState(sid, patch));
+  }, [dropPending, getSessionState, updateSessionState]);
+
+  /** Makes sure the next frame hands the gathered text and events to the store. */
+  const scheduleFlush = useCallback(() => {
+    if (frameRef.current !== null) return;
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = null;
+      flushPending();
+    });
+  }, [flushPending]);
 
   /** Queues one event for the element list; the frame (or the next flush) applies it. */
   const queueTurnEvent = useCallback(
     (sid: string, input: TurnEventInput) => {
-      if (pendingTurnEventsRef.current && pendingTurnEventsRef.current.sid !== sid) flushTurnEvents();
+      if (pendingTurnEventsRef.current && pendingTurnEventsRef.current.sid !== sid) flushPending();
       const pending = pendingTurnEventsRef.current ?? { sid, events: [] };
       pending.events.push(input);
       pendingTurnEventsRef.current = pending;
-      if (turnFrameRef.current === null) {
-        turnFrameRef.current = requestAnimationFrame(() => {
-          turnFrameRef.current = null;
-          flushTurnEvents();
-        });
-      }
+      scheduleFlush();
     },
-    [flushTurnEvents]
+    [flushPending, scheduleFlush]
   );
 
   /**
@@ -228,21 +199,15 @@ export const useStreamingAgent = (sessionId: string | null) => {
           });
           // These read or end the run right here: the list is current before they do.
           if (parsedData.event === "message" || parsedData.event === "end" || parsedData.event === "error") {
-            flushTurnEvents();
+            flushPending();
           }
         }
 
         switch (parsedData.event) {
           case "message":
             const message = parsedData.data as ChatMessage;
-            flushTokens();
-            flushReasoning();
+            flushPending();
             addMessageToStore(sid, message);
-
-            // The row that carries a model call's thinking now holds that text (a started Curri's rows are not the live ones).
-            if (message.metadata?.reasoning && !message.metadata.parent_tool_call_id && getSessionState(sid).liveReasoning) {
-              updateSessionState(sid, { liveReasoning: "" });
-            }
 
             // The reply was already streamed as tokens: drop that text so the end does not add it again.
             if (message.role === "AGENT" && getSessionState(sid).streamingMessage) {
@@ -256,37 +221,18 @@ export const useStreamingAgent = (sessionId: string | null) => {
             }
             break;
           case "token":
-            if (pendingTokensRef.current && pendingTokensRef.current.sid !== sid) flushTokens();
+            if (pendingTokensRef.current && pendingTokensRef.current.sid !== sid) flushPending();
             pendingTokensRef.current = {
               sid,
               text: (pendingTokensRef.current?.text || "") + (parsedData.data.text || ""),
             };
-            if (tokenFrameRef.current === null) {
-              tokenFrameRef.current = requestAnimationFrame(() => {
-                tokenFrameRef.current = null;
-                flushTokens();
-              });
-            }
-            break;
-          case "reasoning":
-            if (pendingReasoningRef.current && pendingReasoningRef.current.sid !== sid) flushReasoning();
-            pendingReasoningRef.current = {
-              sid,
-              text: (pendingReasoningRef.current?.text || "") + (parsedData.data.text || ""),
-            };
-            if (reasoningFrameRef.current === null) {
-              reasoningFrameRef.current = requestAnimationFrame(() => {
-                reasoningFrameRef.current = null;
-                flushReasoning();
-              });
-            }
+            scheduleFlush();
             break;
           case "ui_action":
             throttledEnqueueUiAction(sid, parsedData.data as UiAction);
             break;
           case "end": {
-            flushTokens();
-            flushReasoning();
+            flushPending();
             flushUiActions(sid);
             // Every row was saved before the end. A run that never dropped showed all of them live, so
             // nothing is fetched (a fetch would only swap equal rows). After a drop the saved list is
@@ -296,7 +242,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
             const run = getSessionState(sid).abortController;
             if (!rejoined) finalizeStream(sid);
             es.close();
-            updateSessionState(sid, { streamState: "closed", liveReasoning: "" });
+            updateSessionState(sid, { streamState: "closed" });
 
             currentTaskIdRef.current = null;
             mutate("/api/v1/chat/sessions");
@@ -313,13 +259,11 @@ export const useStreamingAgent = (sessionId: string | null) => {
           }
           case "error":
             logger.error("Stream error event received:", parsedData.data);
-            dropTokens();
-            dropReasoning();
+            dropPending();
             es.close();
             updateSessionState(sid, {
               streamState: "error",
               streamingMessage: "",
-              liveReasoning: "",
               streamNotice:
                 (parsedData.data.message as string) ||
                 "An error occurred during streaming",
@@ -339,12 +283,10 @@ export const useStreamingAgent = (sessionId: string | null) => {
       revalidateMessages,
       throttledEnqueueUiAction,
       flushUiActions,
-      flushTokens,
-      dropTokens,
-      flushReasoning,
-      dropReasoning,
+      flushPending,
+      dropPending,
+      scheduleFlush,
       queueTurnEvent,
-      flushTurnEvents,
     ]
   );
 
@@ -357,9 +299,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
       signal.addEventListener(
         "abort",
         () => {
-          dropTokens();
-          dropReasoning();
-          dropTurnEvents();
+          dropPending();
           eventSourceRef.current?.close();
           if (currentTaskIdRef.current === taskId) currentTaskIdRef.current = null;
           if (signal.reason === STREAM_SUPERSEDED) return;
@@ -371,7 +311,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
         { once: true }
       );
     },
-    [cancelTask, sessionId, dropTokens, dropReasoning, dropTurnEvents]
+    [cancelTask, sessionId, dropPending]
   );
 
   // attemptReconnect and handleDisconnection call each other (a reconnected stream can drop again).
@@ -412,7 +352,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
         eventSourceRef.current?.close();
 
         // Events already received are applied first, then the server replays only what came after the last one.
-        flushTurnEvents();
+        flushPending();
         const after = getSessionState(sessionId).turnStream.lastSeq;
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || "";
         const url =
@@ -475,7 +415,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
         return "failed";
       }
     },
-    [sessionId, updateSessionState, getSessionState, revalidateMessages, handleStreamMessage, flushTurnEvents]
+    [sessionId, updateSessionState, getSessionState, revalidateMessages, handleStreamMessage, flushPending]
   );
 
   /**
@@ -693,12 +633,10 @@ export const useStreamingAgent = (sessionId: string | null) => {
       if (eventSourceRef.current) {
         eventSourceRef.current.close();
       }
-      dropTokens();
-      dropReasoning();
-      dropTurnEvents();
+      dropPending();
       if (sessionId) flushUiActions(sessionId);
     };
-  }, [sessionId, flushUiActions, dropTokens, dropReasoning, dropTurnEvents]);
+  }, [sessionId, flushUiActions, dropPending]);
 
   /**
    * Reconnect to an existing task (e.g., after page refresh)

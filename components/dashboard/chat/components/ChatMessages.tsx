@@ -12,7 +12,7 @@ import { usePrefersReducedMotion } from "@/components/landing/motion";
 import ChatTurn from "./turn/ChatTurn";
 import ErrorMessage from "./messages/ErrorMessage";
 import CurriRow, { Spinner } from "./turn/CurriRow";
-import { buildTurns, planAnchorIndex } from "./turn/turnModel";
+import { buildTurns, planAnchorIndex, type TurnCache } from "./turn/turnModel";
 import { EMPTY_TURN_STREAM, type TurnStream } from "@/lib/chat/turnStream";
 import { thinScrollbarSx } from "@/components/jobs/JobsDialog";
 
@@ -57,8 +57,10 @@ const ChatMessages: React.FC<ChatMessagesProps> = ({
   const { containerRef, scrollToBottom } = useSmartScroll();
   const motion = !usePrefersReducedMotion();
 
+  // Settled turns are kept between frames: only the last turn is built again while Curri streams.
+  const turnCacheRef = useRef<TurnCache>({ turns: [] });
   const turns = useMemo(
-    () => buildTurns(messages, { lastTurnRunning: isAgentProcessing, stoppedTurns, stream: turnStream.elements }),
+    () => buildTurns(messages, { lastTurnRunning: isAgentProcessing, stoppedTurns, stream: turnStream.elements }, turnCacheRef.current),
     [messages, isAgentProcessing, stoppedTurns, turnStream.elements]
   );
 

@@ -19,6 +19,9 @@ export const createHistorySlice: SliceCreator<HistorySlice> = (set, get) => ({
       return;
     }
 
+    // The compare runs on the plain state: inside the producer it would draft every nested object.
+    const isDirty = !isEqual(docState.history.past[docState.history.past.length - 1].data, docState.original);
+
     set((state) => {
       const docState = state.documents.get(docId);
       if (docState && docState.history.past.length > 0) {
@@ -34,13 +37,17 @@ export const createHistorySlice: SliceCreator<HistorySlice> = (set, get) => ({
         docState.history.future.unshift(docState.history.present);
         docState.history.present = previousState;
         docState.current = previousState.data;
-        docState.isDirty = !isEqual(docState.current, docState.original);
+        docState.isDirty = isDirty;
         if (stylesDiffer(before, docState.current)) docState.styleRevision += 1;
       }
     });
   },
 
   redo: (docId) => {
+    const plain = get().documents.get(docId);
+    const next = plain?.history.future[0];
+    const isDirty = plain && next ? !isEqual(next.data, plain.original) : false;
+
     set((state) => {
       const docState = state.documents.get(docId);
       if (docState && docState.history.future.length > 0) {
@@ -56,7 +63,7 @@ export const createHistorySlice: SliceCreator<HistorySlice> = (set, get) => ({
         docState.history.past.push(docState.history.present);
         docState.history.present = nextState;
         docState.current = nextState.data;
-        docState.isDirty = !isEqual(docState.current, docState.original);
+        docState.isDirty = isDirty;
         if (stylesDiffer(before, docState.current)) docState.styleRevision += 1;
       }
     });

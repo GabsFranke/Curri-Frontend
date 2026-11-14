@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { auth0 } from "../lib/auth0";
-import { config, isPublicPath, proxy } from "../proxy";
+import { config, isPrivatePath, proxy } from "../proxy";
 
 // jsdom has no Fetch API globals, so the request and NextResponse are stubbed.
 jest.mock("next/server", () => ({
@@ -18,44 +18,27 @@ const mockRedirect = NextResponse.redirect as jest.Mock;
 const requestFor = (url: string) =>
   ({ url, nextUrl: new URL(url) }) as unknown as NextRequest;
 
-describe("isPublicPath", () => {
-  it.each(["/jobs", "/jobs/", "/jobs/jsearch/abc%2Fdef%3D%3D", "/jobs/fixture/fx-1"])(
-    "treats %s as public",
+describe("isPrivatePath", () => {
+  it.each(["/dashboard", "/dashboard/", "/dashboard/applications", "/dashboard/jobs-for-you"])(
+    "treats %s as private",
     (pathname) => {
-      expect(isPublicPath(pathname)).toBe(true);
+      expect(isPrivatePath(pathname)).toBe(true);
     }
   );
 
-  it.each(["/blog", "/blog/", "/blog/tailor-your-cv", "/blog/images/tailor-your-cv/cover.webp"])(
-    "treats the blog's %s as public",
-    (pathname) => {
-      expect(isPublicPath(pathname)).toBe(true);
-    }
-  );
-
-  it.each(["/templates", "/templates/", "/templates/term-sheet"])(
-    "treats the template pages' %s as public",
-    (pathname) => {
-      expect(isPublicPath(pathname)).toBe(true);
-    }
-  );
-
-  it.each(["/jobs-x", "/jobsx", "/jobs-board/1", "/dashboard/jobs-for-you", "/blogx", "/blog-admin", "/templatesx", "/dashboard/cv-templates"])(
-    "keeps %s protected",
-    (pathname) => {
-      expect(isPublicPath(pathname)).toBe(false);
-    }
-  );
-
-  it("keeps the existing rules: exact root, prefix for marketing pages", () => {
-    expect(isPublicPath("/")).toBe(true);
-    expect(isPublicPath("/pricing")).toBe(true);
-    expect(isPublicPath("/features/resume-builder")).toBe(true);
-    expect(isPublicPath("/dashboard")).toBe(false);
-  });
-
-  it.each(["/changelog", "/roadmap"])("no longer serves the archived %s page publicly", (path) => {
-    expect(isPublicPath(path)).toBe(false);
+  it.each([
+    "/",
+    "/pricing",
+    "/features/resume-builder",
+    "/jobs/jsearch/abc%2Fdef%3D%3D",
+    "/blog/tailor-your-cv",
+    "/templates/term-sheet",
+    "/dashboard-x",
+    "/dashboardx",
+    "/apple-touch-icon.png",
+    "/nope",
+  ])("serves %s without a session", (pathname) => {
+    expect(isPrivatePath(pathname)).toBe(false);
   });
 });
 
@@ -139,11 +122,33 @@ describe("proxy", () => {
     expect(mockRedirect).not.toHaveBeenCalled();
   });
 
-  it("redirects /jobs-x to login when there is no session", async () => {
-    const response = await proxy(requestFor("http://localhost:3000/jobs-x"));
+  it("lets an unknown URL through to the 404 page for a visitor without a session", async () => {
+    const response = await proxy(requestFor("http://localhost:3000/nope"));
+
+    expect(response).toBe(authResponse);
+    expect(mockGetSession).not.toHaveBeenCalled();
+    expect(mockRedirect).not.toHaveBeenCalled();
+  });
+
+  it("redirects /dashboard to login with the page to come back to when there is no session", async () => {
+    const response = await proxy(
+      requestFor("http://localhost:3000/dashboard/applications?view=board&q=a%20b")
+    );
+    const target = `http://localhost:3000/auth/login?returnTo=${encodeURIComponent(
+      "/dashboard/applications?view=board&q=a%20b"
+    )}`;
 
     expect(mockGetSession).toHaveBeenCalledTimes(1);
-    expect(mockRedirect).toHaveBeenCalledWith("http://localhost:3000/auth/login");
-    expect(response).toEqual({ redirectedTo: "http://localhost:3000/auth/login" });
+    expect(mockRedirect).toHaveBeenCalledWith(target);
+    expect(response).toEqual({ redirectedTo: target });
+  });
+
+  it("serves /dashboard to a visitor with a session", async () => {
+    mockGetSession.mockResolvedValue({ user: { sub: "u1" } });
+
+    const response = await proxy(requestFor("http://localhost:3000/dashboard"));
+
+    expect(response).toBe(authResponse);
+    expect(mockRedirect).not.toHaveBeenCalled();
   });
 });

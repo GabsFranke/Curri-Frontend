@@ -567,7 +567,7 @@ describe("JobsForYouView: page load and F5", () => {
 
     await advance(RUN_POLL_INTERVAL_MS);
     expect(await screen.findByText("Found 7 jobs, 3 new.")).toBeInTheDocument();
-    expect(await screen.findByText("Scored 3 jobs. Charged $0.042.")).toBeInTheDocument();
+    expect(await screen.findByText("Scored 3 jobs. Charged $0.04.")).toBeInTheDocument();
     expect(mockFetchBalance).toHaveBeenCalledTimes(1);
     expect(api.startSearchRun).not.toHaveBeenCalled();
     expect(api.startMatchRun).not.toHaveBeenCalled();
