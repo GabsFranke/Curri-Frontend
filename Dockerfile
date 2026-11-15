@@ -37,6 +37,8 @@ COPY messages ./messages
 COPY public ./public
 COPY next.config.* ./
 COPY tsconfig.json ./
+# The message types next-intl checks keys against (without it the type check fails)
+COPY global.d.ts ./
 COPY proxy.ts ./
 
 # Build the Next.js application
