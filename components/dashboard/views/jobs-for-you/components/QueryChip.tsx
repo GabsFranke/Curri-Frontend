@@ -1,12 +1,11 @@
 "use client";
 
 import React from "react";
+import { useTranslations } from "next-intl";
 import { Chip, Tooltip } from "@mui/material";
 import type { ChipProps } from "@mui/material";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import CancelIcon from "@mui/icons-material/Cancel";
-
-export const AI_QUERY_TITLE = "Suggested by AI";
 
 export interface QueryChipProps extends Pick<ChipProps, "size" | "disabled" | "sx"> {
   query: string;
@@ -27,6 +26,7 @@ export interface QueryChipProps extends Pick<ChipProps, "size" | "disabled" | "s
  * hear as its description.
  */
 export default function QueryChip({ query, fromAi = false, reason, onRemove, chipRef, size, disabled, sx }: QueryChipProps) {
+  const t = useTranslations("jobsForYou");
   const chip = (
     <Chip
       ref={chipRef}
@@ -34,9 +34,9 @@ export default function QueryChip({ query, fromAi = false, reason, onRemove, chi
       variant="outlined"
       size={size}
       disabled={disabled}
-      icon={fromAi ? <AutoAwesomeIcon titleAccess={AI_QUERY_TITLE} /> : undefined}
+      icon={fromAi ? <AutoAwesomeIcon titleAccess={t("queryChip.suggestedByAi")} /> : undefined}
       onDelete={onRemove}
-      deleteIcon={onRemove ? <CancelIcon titleAccess={`Remove ${query}`} /> : undefined}
+      deleteIcon={onRemove ? <CancelIcon titleAccess={t("queryChip.remove", { query })} /> : undefined}
       // A removable chip is focusable already; one with only a reason becomes so, for its tooltip.
       tabIndex={reason && !onRemove ? 0 : undefined}
       sx={[

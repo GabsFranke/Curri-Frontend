@@ -132,8 +132,9 @@ export interface ManagementSlice {
    */
   refreshDocument: (docId: DocumentId, freshData: DocumentData, options?: { rebase?: boolean }) => void;
   /**
-   * A CV changed on the server without this editor (Favorite, Finalize): takes its new version,
-   * favorite flag and status, as saved, without marking the document dirty or touching other edits.
+   * A CV changed on the server without this editor (Favorite, Finalize, Curri): takes its new version,
+   * favorite flag, status and language, and its section titles while the user has not edited them,
+   * as saved, without marking the document dirty or touching other edits.
    */
   syncServerFields: (docId: DocumentId, fresh: DocumentData) => void;
   cleanupDocument: (docId: DocumentId) => void;

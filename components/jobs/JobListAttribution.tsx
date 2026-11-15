@@ -3,6 +3,7 @@
 import { Box, Link, Typography } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import { EXCHANGE_RATES_CREDIT, isConvertedSalary } from "@/lib/jobs/jobUtils";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import type { JobListing } from "@/types/jobs.types";
 
 export interface JobListAttributionProps {
@@ -84,13 +85,14 @@ export default function JobListAttribution({
   exchangeRatesInUse = false,
   sx,
 }: JobListAttributionProps) {
+  const { t } = useJobsText();
   const credits = listCredits(jobs);
   const ratesUsed = exchangeRatesInUse || (creditExchangeRates && jobs.some(isConvertedSalary));
   if (credits.length === 0 && !ratesUsed) return null;
   return (
     <Box sx={[{ display: "flex", flexWrap: "wrap", columnGap: 2, rowGap: 0.5 }, ...(Array.isArray(sx) ? sx : [sx])]}>
       {credits.map(({ name, href, remoteOnly }) => {
-        const label = `${remoteOnly ? "Remote jobs" : "Jobs"} from ${name}`;
+        const label = t(remoteOnly ? "attribution.remoteJobsFrom" : "attribution.jobsFrom", { name });
         return (
           <Typography key={name} variant="caption" sx={{ color: "text.secondary" }}>
             {href ? (
@@ -106,7 +108,7 @@ export default function JobListAttribution({
       {ratesUsed && (
         <Typography variant="caption" sx={{ color: "text.secondary" }}>
           <Link href={EXCHANGE_RATES_CREDIT.href} target="_blank" rel="noopener" underline="hover">
-            {EXCHANGE_RATES_CREDIT.label}
+            {t("salary.ratesCredit")}
           </Link>
         </Typography>
       )}

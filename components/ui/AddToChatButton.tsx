@@ -3,8 +3,9 @@
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import AddCommentOutlinedIcon from "@mui/icons-material/AddCommentOutlined";
+import { useTranslations } from "next-intl";
 import { useSnackbar } from "@/hooks/useSnackbar";
-import { CONTEXT_FULL_MESSAGE, useChatContextStore, type ChatContextInput } from "@/store/chatContextStore";
+import { MAX_CONTEXT_ITEMS, useChatContextStore, type ChatContextInput } from "@/store/chatContextStore";
 import { useUiStore } from "@/store/uiStore";
 
 export interface AddToChatButtonProps {
@@ -20,13 +21,15 @@ export function useAddToChat() {
   const addToContext = useChatContextStore((state) => state.addToContext);
   const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
   const { showSnackbar } = useSnackbar();
+  const t = useTranslations("common");
+  const tContext = useTranslations("app.chatContext");
   return (item: ChatContextInput) => {
     const added = addToContext(item);
     setChatDrawerOpen(true);
     if (added) {
-      showSnackbar(`Added "${item.label}" to chat context`, "success");
+      showSnackbar(t("ui.addToChat.added", { label: item.label }), "success");
     } else {
-      showSnackbar(CONTEXT_FULL_MESSAGE, "warning");
+      showSnackbar(tContext("full", { max: MAX_CONTEXT_ITEMS }), "warning");
     }
   };
 }
@@ -34,12 +37,13 @@ export function useAddToChat() {
 /** Makes the entity the chat's context, opens the chat, and says so in a snackbar. */
 export default function AddToChatButton({ item, size = "small", label }: AddToChatButtonProps) {
   const addToChat = useAddToChat();
+  const t = useTranslations("common");
 
   return (
-    <Tooltip title="Add to chat">
+    <Tooltip title={t("ui.addToChat.tooltip")}>
       <IconButton
         size={size}
-        aria-label={label ? `Add ${label} to chat` : "Add to chat"}
+        aria-label={label ? t("ui.addToChat.labelled", { label }) : t("ui.addToChat.tooltip")}
         onClick={(event) => {
           event.stopPropagation();
           addToChat(item);

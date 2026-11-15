@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { memo, useCallback, useState } from "react";
 import { Box, Card, Typography, Chip, useTheme } from "@mui/material";
 import { alpha } from "@mui/material/styles";
@@ -55,6 +56,7 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
     onSelect,
     variant = "card",
   }) => {
+    const t = useTranslations("cv.templateThumbnail");
     const theme = useTheme();
     // The state belongs to one URL: a new URL starts unloaded and not failed (a failed image is tried again).
     const [imageState, setImageState] = useState<{ url?: string; loaded: boolean; failed: boolean }>({
@@ -100,7 +102,7 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
             component="img"
             ref={measured}
             src={thumbnailUrl}
-            alt={`${template.name} template preview`}
+            alt={t("alt", { name: template.name })}
             onLoad={() => setImageState({ url: thumbnailUrl, loaded: true, failed: false })}
             onError={() => setImageState({ url: thumbnailUrl, loaded: false, failed: true })}
             loading="lazy"
@@ -130,7 +132,7 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
           >
             <ImageIcon sx={{ fontSize: theme.typography.h1.fontSize, opacity: 0.3 }} />
             <Typography variant="caption" sx={{ color: "text.disabled" }}>
-              {state.failed ? "Preview unavailable" : "Generating preview..."}
+              {state.failed ? t("unavailable") : t("generating")}
             </Typography>
           </Box>
         )}
@@ -233,17 +235,17 @@ const TemplateThumbnail: React.FC<TemplateThumbnailProps> = memo(
                   <Chip key={styleId} label={styleId} size="small" variant="outlined" sx={{ ...tagSx, maxWidth: 80 }} />
                 ))}
                 {template.styleIds.length > 3 && (
-                  <Chip label={`+${template.styleIds.length - 3}`} size="small" variant="outlined" sx={tagSx} />
+                  <Chip label={t("moreStyles", { count: template.styleIds.length - 3 })} size="small" variant="outlined" sx={tagSx} />
                 )}
               </>
             ) : (
               <Typography variant="caption" sx={onPaper}>
-                No styles
+                {t("noStyles")}
               </Typography>
             )}
             {template.is_public && (
               <Chip
-                label="Public"
+                label={t("public")}
                 size="small"
                 variant="filled"
                 sx={{

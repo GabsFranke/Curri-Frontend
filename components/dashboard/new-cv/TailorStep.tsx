@@ -1,7 +1,8 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useId, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { useSWRConfig } from "swr";
 import {
   Alert,
@@ -20,15 +21,14 @@ import CvInstructionsField from "@/components/dashboard/chat/CvInstructionsField
 import { cvPath } from "@/components/dashboard/cv-management/cvRoutes";
 import {
   JOBS_SELECT_MENU_PROPS,
-  describeJob,
   getCvLabel,
   getPreferredCvId,
 } from "@/components/dashboard/views/jobs-for-you/components/cvOptions";
 import {
   CollapsedFullDescriptionField,
-  SAVE_DESCRIPTION_FAILED,
   fullDescriptionError,
 } from "@/components/dashboard/views/jobs-for-you/components/FullDescriptionField";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import { usePostingDescription } from "@/components/dashboard/views/jobs-for-you/hooks/usePostingDescription";
 import type { InvokeAgentPayload } from "@/lib/apiClient";
 import { tailorPosting } from "@/lib/api/jobs";
@@ -70,6 +70,10 @@ export interface TailorStepProps {
  * workspace is on its way, every action stays off until the page changes.
  */
 export default function TailorStep({ item, initialTemplateId = null }: TailorStepProps) {
+  const t = useTranslations("cv.tailorStep");
+  const tCommon = useTranslations("common");
+  const tJobsForYou = useTranslations("jobsForYou");
+  const jobs = useJobsText();
   const { job } = item;
   const forceNew = item.state.tailoredCvId !== null;
   const router = useRouter();
@@ -135,7 +139,7 @@ export default function TailorStep({ item, initialTemplateId = null }: TailorSte
     const { jobTitle, companyName, jobDescription, jobPostUrl } = result.job;
     // The run carries the CV and the job as items, as the chat's chips do, so no chip is left behind.
     const payload: Omit<InvokeAgentPayload, "session_id"> = {
-      user_message: withInstructions(tailorCvMessage(jobTitle, companyName), instructions),
+      user_message: withInstructions(tailorCvMessage(jobTitle, companyName, tCommon), instructions, tCommon),
       model_group: modelGroup,
       provider: activeModel.provider,
       context: {
@@ -144,7 +148,7 @@ export default function TailorStep({ item, initialTemplateId = null }: TailorSte
             type: "cv",
             cvId: result.cvId,
             ...(result.cvName ? { cvName: result.cvName } : {}),
-            label: result.cvName || "Untitled CV",
+            label: result.cvName || t("untitledCv"),
           },
           {
             type: "job",
@@ -153,7 +157,7 @@ export default function TailorStep({ item, initialTemplateId = null }: TailorSte
             ...(companyName ? { companyName } : {}),
             ...(jobDescription ? { jobDescription } : {}),
             ...(jobPostUrl ? { jobPostUrl } : {}),
-            label: jobTitle || companyName || "Job Opportunity",
+            label: jobTitle || companyName || t("jobOpportunity"),
           },
         ],
       },
@@ -165,9 +169,13 @@ export default function TailorStep({ item, initialTemplateId = null }: TailorSte
     setChatDrawerOpen(true);
   };
 
+  /** "Senior Engineer at Acme", or what is known of it, else "Tailored CV": the name the CV gets when the user names none. */
+  const describeJob = ({ title, company }: { title?: string | null; company?: string | null }) =>
+    title && company ? t("jobAtCompany", { title, company }) : title || company || t("tailoredCvName");
+
   const handleSubmit = async () => {
     if (!canSubmit) return;
-    const pastedError = descriptionSaved ? null : fullDescriptionError(description);
+    const pastedError = descriptionSaved ? null : fullDescriptionError(description, tJobsForYou);
     setDescriptionError(pastedError);
     if (pastedError) return;
     setSubmitting(true);
@@ -177,7 +185,7 @@ export default function TailorStep({ item, initialTemplateId = null }: TailorSte
         try {
           await saveDescription(item.postingId, description);
         } catch (err) {
-          setDescriptionError(getJobsErrorMessage(err, SAVE_DESCRIPTION_FAILED));
+          setDescriptionError(getJobsErrorMessage(err, tJobsForYou("fullDescription.saveFailed"), jobs));
           return;
         }
         setDescriptionSaved(true);
@@ -195,9 +203,9 @@ export default function TailorStep({ item, initialTemplateId = null }: TailorSte
         // The saved jobs name the job's tailored CV (a saved job made an application is sent with it).
         void mutate(SAVED_JOBS_KEY);
         if (result.reused) {
-          showSnackbar("Opening your tailored CV", "info");
+          showSnackbar(t("opening"), "info");
         } else {
-          showSnackbar("CV ready", "success");
+          showSnackbar(t("ready"), "success");
           void mutate(isCvListKey);
         }
       }
@@ -220,7 +228,7 @@ export default function TailorStep({ item, initialTemplateId = null }: TailorSte
       // The tailor endpoint is not billed (no 402 here), and the AI run only
       // starts when the chat window sends the queued initial message. A 409
       // TAILOR_IN_PROGRESS gets its own message from getJobsErrorMessage.
-      setError(getJobsErrorMessage(err, "Could not tailor your CV. Please try again."));
+      setError(getJobsErrorMessage(err, t("tailorFailed"), jobs));
       setNavigating(false);
       // The chosen CV or template is gone: the lists load again without it, and a
       // hand-picked choice is dropped so the next try uses the default one.
@@ -241,23 +249,23 @@ export default function TailorStep({ item, initialTemplateId = null }: TailorSte
 
   const renderTemplates = () => {
     if (templatesLoading) {
-      return <CircularProgress size={24} aria-label="Loading templates" sx={{ alignSelf: "center" }} />;
+      return <CircularProgress size={24} aria-label={t("loadingTemplates")} sx={{ alignSelf: "center" }} />;
     }
     if (templatesError) {
-      return <Alert severity="error">Could not load templates. Reload the page and try again.</Alert>;
+      return <Alert severity="error">{t("templatesFailed")}</Alert>;
     }
     // A search keeps the picker, whatever it finds.
     const searching = templatePicker.query !== "";
-    if (templates.length === 0 && !searching) return <Alert severity="info">No templates available yet.</Alert>;
+    if (templates.length === 0 && !searching) return <Alert severity="info">{t("noTemplates")}</Alert>;
     if (searching || templates.some(hasPreview)) {
       return (
         <Box>
           <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, mb: 1 }}>
             <Typography id={templateLabelId} variant="subtitle2" component="h3">
-              Template
+              {t("template")}
             </Typography>
             <Button size="small" variant="text" color="inherit" disabled={locked} onClick={() => setBrowsing(true)}>
-              Browse all templates
+              {t("browseAll")}
             </Button>
           </Box>
           <TemplatePicker
@@ -280,7 +288,7 @@ export default function TailorStep({ item, initialTemplateId = null }: TailorSte
       <TextField
         select
         fullWidth
-        label="Template"
+        label={t("template")}
         value={templateId}
         onChange={(event) => setTemplateChoice(event.target.value)}
         disabled={locked}
@@ -296,28 +304,28 @@ export default function TailorStep({ item, initialTemplateId = null }: TailorSte
   };
 
   const renderExistingCv = () => {
-    if (cvsLoading) return <CircularProgress size={24} aria-label="Loading your CVs" sx={{ alignSelf: "center" }} />;
-    if (cvsError) return <Alert severity="error">Could not load your CVs. Reload the page and try again.</Alert>;
+    if (cvsLoading) return <CircularProgress size={24} aria-label={t("loadingCvs")} sx={{ alignSelf: "center" }} />;
+    if (cvsError) return <Alert severity="error">{t("cvsFailed")}</Alert>;
     if (cvList.length === 0) {
-      return <Alert severity="info">You have no CVs yet. Create a new one from a template instead.</Alert>;
+      return <Alert severity="info">{t("noCvs")}</Alert>;
     }
     return (
       <TextField
         select
         fullWidth
-        label="CV"
+        label={t("cv")}
         value={cvId}
         onChange={(event) => setCvChoice(event.target.value)}
         disabled={locked}
-        helperText="The job title, company, description and link are written onto this CV."
+        helperText={t("cvHelper")}
         slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true, MenuProps: JOBS_SELECT_MENU_PROPS } }}
       >
         <MenuItem value="" disabled>
-          Choose a CV
+          {t("chooseCv")}
         </MenuItem>
         {cvList.map((cv) => (
           <MenuItem key={cv.id} value={cv.id}>
-            {getCvLabel(cv)}
+            {getCvLabel(cv, t("untitledCv"))}
           </MenuItem>
         ))}
       </TextField>
@@ -327,7 +335,7 @@ export default function TailorStep({ item, initialTemplateId = null }: TailorSte
   return (
     <Box component="section" aria-labelledby={headingId} sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
       <Typography id={headingId} variant="h6" component="h2">
-        Tailor your CV
+        {t("heading")}
       </Typography>
 
       <ToggleButtonGroup
@@ -340,10 +348,10 @@ export default function TailorStep({ item, initialTemplateId = null }: TailorSte
           if (value) setMode(value);
         }}
         disabled={locked}
-        aria-label="Tailor target"
+        aria-label={t("target")}
       >
-        <ToggleButton value="new">New CV</ToggleButton>
-        <ToggleButton value="existing">Existing CV</ToggleButton>
+        <ToggleButton value="new">{t("newCv")}</ToggleButton>
+        <ToggleButton value="existing">{t("existingCv")}</ToggleButton>
       </ToggleButtonGroup>
 
       {mode === "new" ? (
@@ -351,7 +359,7 @@ export default function TailorStep({ item, initialTemplateId = null }: TailorSte
           {renderTemplates()}
           <TextField
             fullWidth
-            label="CV name (optional)"
+            label={t("cvNameLabel")}
             value={cvName}
             placeholder={describeJob(job).slice(0, CV_NAME_MAX_LENGTH)}
             onChange={(event) => setCvName(event.target.value)}
@@ -369,15 +377,15 @@ export default function TailorStep({ item, initialTemplateId = null }: TailorSte
         !tailored &&
         (descriptionSaved ? (
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            Full description saved. It is written onto the CV and used for tailoring.
+            {t("fullSaved")}
           </Typography>
         ) : (
           <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
             <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              This job only has a short description.
+              {t("shortDescription")}
             </Typography>
             <CollapsedFullDescriptionField
-              label="Full description (optional)"
+              label={t("fullDescriptionLabel")}
               value={description}
               onChange={(value) => {
                 setDescription(value);
@@ -392,8 +400,7 @@ export default function TailorStep({ item, initialTemplateId = null }: TailorSte
 
       {tailored && aiStartFailed && (
         <Alert severity="info">
-          Your CV &quot;{tailored.cvName}&quot; is ready, but the AI assistant did not start. Select Open CV to try
-          again.
+          {t("aiStartFailed", { name: tailored.cvName })}
         </Alert>
       )}
 
@@ -412,10 +419,10 @@ export default function TailorStep({ item, initialTemplateId = null }: TailorSte
             )
           }
         >
-          {aiStartFailed ? "Open CV" : "Tailor CV"}
+          {aiStartFailed ? t("openCv") : t("tailorCv")}
         </Button>
         <Typography variant="caption" sx={{ color: "text.secondary" }}>
-          The AI assistant then tailors the content in the chat panel. This uses AI credits.
+          {t("hint")}
         </Typography>
       </Box>
 

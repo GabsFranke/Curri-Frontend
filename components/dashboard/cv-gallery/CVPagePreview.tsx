@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React from "react";
 import { Box } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
@@ -31,12 +32,13 @@ interface CVPagePreviewProps {
  * crops the page to its top, where the name and headline are.
  */
 const CVPagePreview: React.FC<CVPagePreviewProps> = ({ cv, size = "tile", className, sx }) => {
+  const t = useTranslations("cv.gallery");
   // The list's signed URL, else the CV's own request.
   const { thumbnailUrl: hookThumbnailUrl } = useCvThumbnail(
     !cv.thumbnailUrl && cv.thumbnail_storage_location_key ? cv.id : null
   );
   const thumbnailUrl = cv.thumbnailUrl || hookThumbnailUrl;
-  const heading = cv.job_title || cv.cv_name || "Untitled CV";
+  const heading = cv.job_title || cv.cv_name || t("untitled");
   const tile = size === "tile";
   // The job title, company and every line: large enough to read (tile and page), not beside text (small).
   const typeset = size !== "small";

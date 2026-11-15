@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useTranslations } from "next-intl";
 import { Box, Typography, IconButton, Collapse, useTheme } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 
@@ -15,6 +16,7 @@ const ContextWarningBanner: React.FC<ContextWarningBannerProps> = ({
   percentage,
   onDismiss,
 }) => {
+  const t = useTranslations("chat");
   const theme = useTheme();
   const [isVisible, setIsVisible] = useState(false);
 
@@ -37,17 +39,17 @@ const ContextWarningBanner: React.FC<ContextWarningBannerProps> = ({
       case "low":
         return {
           icon: "💡",
-          message: `${displayPercentage}% context used. Tip: Keep conversations short to save credits.`,
+          message: t("contextWarning.low", { percentage: displayPercentage }),
         };
       case "medium":
         return {
           icon: "⚠️",
-          message: `${displayPercentage}% context used. Reminder: Consider new chat or summarize soon.`,
+          message: t("contextWarning.medium", { percentage: displayPercentage }),
         };
       case "high":
         return {
           icon: "🚨",
-          message: `This conversation has grown too long for this agent. Start a new one or summarize.`,
+          message: t("contextWarning.high"),
         };
     }
   };
@@ -80,7 +82,7 @@ const ContextWarningBanner: React.FC<ContextWarningBannerProps> = ({
           {content.message}
         </Typography>
         <IconButton
-          aria-label="dismiss"
+          aria-label={t("contextWarning.dismiss")}
           size="small"
           onClick={handleDismiss}
           sx={{

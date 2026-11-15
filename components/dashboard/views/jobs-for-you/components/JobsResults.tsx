@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Alert, Box, Button, CircularProgress } from "@mui/material";
 import { keyframes } from "@mui/material/styles";
 import type { Theme } from "@mui/material/styles";
@@ -13,13 +14,8 @@ import Toast from "@/components/common/Toast";
 import EmptyState, { type EmptyStateProps } from "@/components/ui/EmptyState";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { REDUCED_MOTION } from "@/lib/motion";
-import {
-  JOB_NOT_FOUND_MESSAGE,
-  SHORT_DESCRIPTION_NOT_SCORED_NOTE,
-  getApiErrorStatus,
-  getJobsErrorMessage,
-  scoreNotice,
-} from "@/lib/jobs/jobUtils";
+import { getApiErrorStatus, getJobsErrorMessage, scoreNotice } from "@/lib/jobs/jobUtils";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import type { FeedItem } from "@/types/jobs.types";
 import type { JobsResults as JobsResultsData } from "../hooks/useJobsResults";
 import type { useJobsUrlState } from "../hooks/useJobsUrlState";
@@ -143,7 +139,7 @@ export default function JobsResults({
   searching = false,
   cardHref,
   pageHref,
-  describeError = getJobsErrorMessage,
+  describeError: describeErrorProp,
   listRef,
   stackBar,
   onSeen,
@@ -156,6 +152,12 @@ export default function JobsResults({
 }: JobsResultsProps) {
   const { state, setFilters, setSort, setView, setPage, openJob, closeJob } = url;
   const { feedQuery, feed, stackListId, feedStacks, stacks, items, cardItems, hasFilters } = results;
+  const t = useTranslations("jobsForYou");
+  const text = useJobsText();
+  // `handleNotFound` keeps its identity: it reads the latest words from here.
+  const textRef = useRef(text);
+  textRef.current = text;
+  const describeError = describeErrorProp ?? ((error: unknown, fallback: string) => getJobsErrorMessage(error, fallback, text));
   const { showSnackbar } = useSnackbar();
 
   /**
@@ -181,7 +183,7 @@ export default function JobsResults({
   // board (a search keeps its plain count; the inbox never has `baseCapped`).
   const board = feed.data && "baseCapped" in feed.data ? feed.data : undefined;
   const baseCapped = Boolean(board?.baseCapped) && !feedQuery.q?.length;
-  const totalLabel = board && baseCapped ? cappedTotalLabel(feed.total, hasFilters, board.baseTotal) : undefined;
+  const totalLabel = board && baseCapped ? cappedTotalLabel(feed.total, hasFilters, board.baseTotal, t) : undefined;
   /** The board's search, carried by its feed query (the inbox has none): the salary options are for its Location. */
   const boardSearch = useMemo(() => ({ q: feedQuery.q, where: feedQuery.where }), [feedQuery.q, feedQuery.where]);
   /** The facets also take the list's remote filter, so the board searches for them what it searched for the list. */
@@ -193,7 +195,7 @@ export default function JobsResults({
   const { facets } = useFeedFacets(filtersOpen || filtersShown ? state.view : null, facetsSearch);
 
   const handleNotFound = useCallback(() => {
-    showSnackbar(JOB_NOT_FOUND_MESSAGE, "info");
+    showSnackbar(textRef.current.t("errors.jobNotFound"), "info");
     closeJob();
   }, [showSnackbar, closeJob]);
 
@@ -221,7 +223,7 @@ export default function JobsResults({
         updating={notice === "updating"}
         outdatedReason={item.outdatedReason}
         hasCustomDescription={item.state.hasCustomDescription}
-        shortDescriptionNote={SHORT_DESCRIPTION_NOT_SCORED_NOTE}
+        shortDescriptionNote={text.t("shortDescriptionNotScored")}
         onRescore={onRescore && (() => onRescore(item))}
         stateChips={stateChips?.(item)}
         onClick={() => openJob(item.postingId)}
@@ -238,44 +240,44 @@ export default function JobsResults({
     if (jobsComing && state.view === "all") {
       return {
         icon: <CircularProgress size={24} />,
-        title: "Loading jobs",
-        description: "The list fills in as the jobs arrive.",
+        title: t("jobsResults.loadingTitle"),
+        description: t("jobsResults.loadingDescription"),
       };
     }
     if (state.page > 1 && feed.total > 0) {
       return {
         icon: <SearchOffIcon />,
-        title: "No jobs on this page",
-        description: "The list has fewer pages than that now.",
-        action: { label: "Back to the first page", onClick: () => setPage(1) },
+        title: t("jobsResults.noPageTitle"),
+        description: t("jobsResults.noPageDescription"),
+        action: { label: t("jobsResults.backToFirstPage"), onClick: () => setPage(1) },
       };
     }
     if (hasFilters) {
       return {
         icon: <SearchOffIcon />,
-        title: "No jobs match these filters",
-        description: "Try removing some filters.",
-        action: { label: "Clear filters", onClick: () => setFilters({}) },
+        title: t("jobsResults.noMatchTitle"),
+        description: t("jobsResults.noMatchDescription"),
+        action: { label: t("jobsResults.clearFilters"), onClick: () => setFilters({}) },
       };
     }
     switch (state.view) {
       case "saved":
         return {
           icon: <BookmarkBorderIcon />,
-          title: "No saved jobs yet",
-          description: "Bookmark jobs to keep them here.",
+          title: t("jobsResults.noSavedTitle"),
+          description: t("jobsResults.noSavedDescription"),
         };
       case "applied":
         return {
           icon: <CheckCircleOutlineIcon />,
-          title: "No applied jobs yet",
-          description: "Jobs you mark as applied show up here.",
+          title: t("jobsResults.noAppliedTitle"),
+          description: t("jobsResults.noAppliedDescription"),
         };
       case "hidden":
         return {
           icon: <VisibilityOffOutlinedIcon />,
-          title: "No hidden jobs",
-          description: "Jobs you mark as not interested show up here, where you can unhide them.",
+          title: t("jobsResults.noHiddenTitle"),
+          description: t("jobsResults.noHiddenDescription"),
         };
       default:
         return emptyAll;
@@ -290,11 +292,11 @@ export default function JobsResults({
           severity="error"
           action={
             <Button color="inherit" size="small" onClick={() => void feed.refresh()}>
-              Try again
+              {t("jobsResults.tryAgain")}
             </Button>
           }
         >
-          {describeError(feed.error, "Could not load your jobs. Please try again.")}
+          {describeError(feed.error, t("jobsResults.loadFailed"))}
         </Alert>
       );
     }
@@ -304,8 +306,8 @@ export default function JobsResults({
     const status = getApiErrorStatus(feed.error);
     const retryable = status === null || status === 429 || status >= 500;
     const retry = retryable ? (
-      <Button color="inherit" size="small" onClick={() => void feed.refresh()} aria-label="Try again to load the list">
-        Try again
+      <Button color="inherit" size="small" onClick={() => void feed.refresh()} aria-label={t("jobsResults.tryAgainLabel")}>
+        {t("jobsResults.tryAgain")}
       </Button>
     ) : undefined;
     // No cards to show: the grid stays mounted, empty, so the cards that were here fade out, and a notice follows it.
@@ -315,14 +317,14 @@ export default function JobsResults({
         {!empty && feed.error && !feedErrorDismissed && (
           // Over the earlier results: a toast, so the list keeps its place.
           <Toast severity="warning" action={retry} onClose={() => setFeedErrorDismissed(true)}>
-            {`${describeError(feed.error, "Could not update the list.")} Showing earlier results.`}
+            {t("jobsResults.updateFailed", { error: describeError(feed.error, t("jobsResults.updateFailedFallback")) })}
           </Toast>
         )}
         <JobCardGrid
           loading={!empty && feed.isLoading && !feed.data}
           // The earlier search's cards while the new list is on its way.
           stale={Boolean(feed.data) && !feed.dataIsCurrent && feed.isValidating}
-          aria-label="Your jobs"
+          aria-label={t("jobsResults.yourJobs")}
         >
           {empty
             ? null
@@ -357,7 +359,7 @@ export default function JobsResults({
             // An empty state would say why this list is empty, which the failed request could not tell:
             // the reason takes its place (inline, it is all there is to see).
             <Alert severity="warning" action={retry} sx={{ mb: 2 }}>
-              {describeError(feed.error, "Could not load this list.")}
+              {describeError(feed.error, t("jobsResults.loadListFailed"))}
             </Alert>
           ) : (
             <EmptyState {...renderEmptyFeed()} sx={emptyStateSx} />
@@ -411,7 +413,7 @@ export default function JobsResults({
           page={state.page}
           limit={feed.data.limit}
           total={feed.data.stacks ? (feed.data.stackTotal ?? feed.data.stacks.length) : feed.total}
-          unit={feed.data.stacks ? "companies" : "jobs"}
+          unit={feed.data.stacks ? t("jobsResults.unitCompanies") : undefined}
           onPageChange={setPage}
           getPageHref={pageHref}
         />

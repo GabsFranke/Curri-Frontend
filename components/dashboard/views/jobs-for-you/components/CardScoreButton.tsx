@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import NextLink from "next/link";
+import { useTranslations } from "next-intl";
+import { Link as NextLink } from "@/i18n/navigation";
 import { Box, Button, CircularProgress, Tooltip, Typography } from "@mui/material";
 import InsightsIcon from "@mui/icons-material/Insights";
 import PostAddIcon from "@mui/icons-material/PostAdd";
@@ -9,16 +10,14 @@ import ScheduleIcon from "@mui/icons-material/Schedule";
 import { PROFILE_PATH, needsFullDescription } from "@/lib/jobs/jobUtils";
 import type { FeedItem } from "@/types/jobs.types";
 import type { CardScoreError } from "../hooks/useCardScoring";
+import { englishJobsT } from "../jobsT";
 import { BILLING_PATH } from "./InsufficientFundsAlert";
 
-export const CARD_SCORE_TOOLTIP = "Score this job, usually 1 to 2 cents";
-
-/** The Score's description while free scores are left: "Score this job, free (12 left)". */
-export const cardFreeScoreTooltip = (left: number) => `Score this job, free (${left} left)`;
-
-export const CARD_QUEUED_TOOLTIP = "Waiting to be scored";
-
-export const CARD_ADD_DESCRIPTION_TOOLTIP = "Paste the full description from the job posting to score this job";
+// English, from the message file, for callers outside the area and the tests (`cardScore.*`).
+export const CARD_SCORE_TOOLTIP = englishJobsT("cardScore.tooltip");
+export const cardFreeScoreTooltip = (left: number) => englishJobsT("cardScore.freeTooltip", { count: left });
+export const CARD_QUEUED_TOOLTIP = englishJobsT("cardScore.queuedTooltip");
+export const CARD_ADD_DESCRIPTION_TOOLTIP = englishJobsT("cardScore.addDescriptionTooltip");
 
 /** A job's own Score (no dialog) and its state, for its card and its drawer. */
 export interface CardScoring {
@@ -80,6 +79,7 @@ export function CardScoreState({
   describing = false,
   freeScoresLeft = 0,
 }: CardScoreButtonProps) {
+  const t = useTranslations("jobsForYou");
   const { scoring } = item;
   // This button queued the job: its states are said until the job settles (or the request is refused,
   // or the Add description dialog closes without queueing it).
@@ -92,24 +92,24 @@ export function CardScoreState({
   if (addDescription && (!onAddDescription || !needsFullDescription(item))) return null;
   const actionable = !scoring && !requesting;
 
-  let label = "Score";
-  let name = "Score this job";
-  const scoreTooltip = freeScoresLeft > 0 ? cardFreeScoreTooltip(freeScoresLeft) : CARD_SCORE_TOOLTIP;
+  let label = t("cardScore.score");
+  let name = t("cardScore.scoreThisJob");
+  const scoreTooltip = freeScoresLeft > 0 ? t("cardScore.freeTooltip", { count: freeScoresLeft }) : t("cardScore.tooltip");
   let tooltip = requesting ? "" : scoreTooltip;
   let icon = requesting ? <CircularProgress size={14} color="inherit" /> : <InsightsIcon fontSize="small" />;
   if (addDescription) {
-    label = "Add description";
-    name = "Add the full description to score this job";
-    tooltip = CARD_ADD_DESCRIPTION_TOOLTIP;
+    label = t("cardScore.addDescription");
+    name = t("cardScore.addDescriptionName");
+    tooltip = t("cardScore.addDescriptionTooltip");
     icon = <PostAddIcon fontSize="small" />;
   } else if (scoring === "queued") {
-    label = "Queued";
-    name = "Queued";
-    tooltip = CARD_QUEUED_TOOLTIP;
+    label = t("cardScore.queued");
+    name = t("cardScore.queued");
+    tooltip = t("cardScore.queuedTooltip");
     icon = <ScheduleIcon fontSize="small" />;
   } else if (scoring === "scoring") {
-    label = "Scoring...";
-    name = "Scoring";
+    label = t("cardScore.scoringLabel");
+    name = t("cardScore.scoring");
     tooltip = "";
     icon = <CircularProgress size={14} color="inherit" />;
   }
@@ -155,7 +155,7 @@ export function CardScoreState({
         </Button>
       </Tooltip>
       <Box component="span" role="status" sx={visuallyHiddenSx}>
-        {!pressed ? "" : scoring === "queued" ? "Queued" : scoring === "scoring" ? "Scoring" : ""}
+        {!pressed ? "" : scoring === "queued" ? t("cardScore.queued") : scoring === "scoring" ? t("cardScore.scoring") : ""}
       </Box>
     </>
   );
@@ -166,6 +166,7 @@ export function CardScoreState({
  * with Add balance, an empty profile with Go to my profile, and the like.
  */
 export function CardScoreErrorLine({ error }: { error: CardScoreError }) {
+  const t = useTranslations("jobsForYou");
   return (
     <Box
       role="alert"
@@ -176,12 +177,12 @@ export function CardScoreErrorLine({ error }: { error: CardScoreError }) {
       </Typography>
       {error.addBalance && (
         <Button component={NextLink} href={BILLING_PATH} size="small" sx={{ minWidth: 0 }}>
-          Add balance
+          {t("cardScore.addBalance")}
         </Button>
       )}
       {error.profileLink && (
         <Button component={NextLink} href={PROFILE_PATH} size="small" sx={{ minWidth: 0 }}>
-          Go to my profile
+          {t("cardScore.goToProfile")}
         </Button>
       )}
     </Box>

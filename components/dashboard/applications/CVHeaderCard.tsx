@@ -1,7 +1,8 @@
 "use client";
 
 import { useId, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import { useRouter } from "@/i18n/navigation";
 import useSWR, { useSWRConfig } from "swr";
 import { Alert, Box, Button, Chip, CircularProgress, Collapse, Skeleton, Typography } from "@mui/material";
 import type { Theme } from "@mui/material/styles";
@@ -14,7 +15,7 @@ import {
 } from "@mui/icons-material";
 import { CvMetadata, CvStatus } from "../cv-view/types/cv.types";
 import CVPagePreview from "../cv-gallery/CVPagePreview";
-import { STATUS_DOT_COLORS, STATUS_LABELS } from "../cv-gallery/groupCvs";
+import { STATUS_DOT_COLORS, statusLabels } from "../cv-gallery/groupCvs";
 import EditableField from "../cv-management/EditableField";
 import { cvPath } from "../cv-management/cvRoutes";
 import { swrFetcher } from "@/lib/swrFetchers";
@@ -45,14 +46,6 @@ const bannerSx = (theme: Theme) => ({
 /** The CV fields the card edits. */
 type CvField = "cv_name" | "job_title" | "company_name" | "job_post_url" | "job_description";
 
-const FIELD_NAMES: Record<CvField, string> = {
-  cv_name: "CV name",
-  job_title: "job title",
-  company_name: "company",
-  job_post_url: "job post URL",
-  job_description: "job description",
-};
-
 /**
  * One CV's metadata (`GET /cvs/:id`, the card's data), loaded once.
  * `notFound` once the server says the CV is not there (deleted).
@@ -82,6 +75,9 @@ export function useCvMetadata(cvId: string | null) {
  * under the line, each edited in place. It wraps on a narrow page.
  */
 export default function CVHeaderCard({ cvId }: { cvId: string }) {
+  const t = useTranslations("app.applications.cvCard");
+  const tCv = useTranslations("cv");
+  const locale = useLocale();
   const router = useRouter();
   const detailsId = useId();
   const { mutate } = useSWRConfig();
@@ -111,11 +107,11 @@ export default function CVHeaderCard({ cvId }: { cvId: string }) {
         severity="error"
         action={
           <Button color="inherit" size="small" onClick={() => void refreshCv()} sx={{ fontWeight: 600 }}>
-            Retry
+            {t("retry")}
           </Button>
         }
       >
-        Could not load this CV. Please try again.
+        {t("loadFailed")}
       </Alert>
     );
   }
@@ -127,7 +123,7 @@ export default function CVHeaderCard({ cvId }: { cvId: string }) {
       await mutate(isCvListKey);
       if (field === "cv_name") void mutate(APPLICATIONS_KEY);
     } catch (updateError) {
-      showSnackbar(`Could not save the ${FIELD_NAMES[field]}. Please try again.`, "error");
+      showSnackbar(t("saveFailed", { field }), "error");
       throw updateError;
     }
   };
@@ -144,11 +140,11 @@ export default function CVHeaderCard({ cvId }: { cvId: string }) {
     }
   };
 
-  const statusLabel = cv.status ? (STATUS_LABELS[cv.status] ?? cv.status) : null;
-  const jobLine = [cv.job_title, cv.company_name].filter(Boolean).join(" at ");
+  const statusLabel = cv.status ? (statusLabels({ t: tCv, locale })[cv.status] ?? cv.status) : null;
+  const jobLine = cv.job_title && cv.company_name ? t("jobAtCompany", { job: cv.job_title, company: cv.company_name }) : (cv.job_title || cv.company_name || "");
 
   return (
-    <Box component="section" aria-label="The CV this page shows" sx={bannerSx}>
+    <Box component="section" aria-label={t("region")} sx={bannerSx}>
       <Box
         sx={{
           display: "flex",
@@ -164,13 +160,13 @@ export default function CVHeaderCard({ cvId }: { cvId: string }) {
         <CVPagePreview cv={cv} size="small" sx={{ width: 24, flexShrink: 0 }} />
         <Box sx={{ minWidth: 0, maxWidth: "100%", mx: -0.5, "& .MuiTypography-root": { fontWeight: 600 } }}>
           <EditableField
-            label="CV name"
+            label={t("cvName")}
             hideLabel
             value={cv.cv_name || ""}
             onSave={handleUpdateField("cv_name")}
-            placeholder="Enter CV name..."
+            placeholder={t("cvNamePlaceholder")}
             variant="body2"
-            emptyText="Untitled CV"
+            emptyText={t("untitledCv")}
           />
         </Box>
         {(statusLabel || jobLine) && (
@@ -223,7 +219,7 @@ export default function CVHeaderCard({ cvId }: { cvId: string }) {
             }
             sx={{ color: "text.secondary", height: 30, ...focusRingSx }}
           >
-            Job details
+            {t("jobDetails")}
           </Button>
           <Button
             variant="outlined"
@@ -233,7 +229,7 @@ export default function CVHeaderCard({ cvId }: { cvId: string }) {
             onClick={() => router.push(cvPath(cvId))}
             sx={actionButtonSx}
           >
-            Open CV
+            {t("openCv")}
           </Button>
           {/* Finalize while not finalized, Download once finalized */}
           {cv.status !== CvStatus.FINALIZED ? (
@@ -246,7 +242,7 @@ export default function CVHeaderCard({ cvId }: { cvId: string }) {
               disabled={isFinalizing}
               sx={actionButtonSx}
             >
-              Finalize PDF
+              {t("finalizePdf")}
             </Button>
           ) : (
             <Button
@@ -257,7 +253,7 @@ export default function CVHeaderCard({ cvId }: { cvId: string }) {
               onClick={() => void downloadCv(cvId)}
               sx={actionButtonSx}
             >
-              Download PDF
+              {t("downloadPdf")}
             </Button>
           )}
         </Box>
@@ -274,38 +270,38 @@ export default function CVHeaderCard({ cvId }: { cvId: string }) {
             }}
           >
             <EditableField
-              label="Job title"
+              label={t("jobTitle")}
               value={cv.job_title || ""}
               onSave={handleUpdateField("job_title")}
-              placeholder="e.g., Senior Software Engineer"
-              emptyText="No job title"
+              placeholder={t("jobTitlePlaceholder")}
+              emptyText={t("noJobTitle")}
             />
             <EditableField
-              label="Company"
+              label={t("company")}
               value={cv.company_name || ""}
               onSave={handleUpdateField("company_name")}
-              placeholder="e.g., Acme Corp"
-              emptyText="No company"
+              placeholder={t("companyPlaceholder")}
+              emptyText={t("noCompany")}
             />
             <Box sx={{ gridColumn: { xs: "1", md: "1 / -1" } }}>
               <EditableField
-                label="Job post URL"
+                label={t("jobPostUrl")}
                 value={cv.job_post_url || ""}
                 onSave={handleUpdateField("job_post_url")}
                 placeholder="https://..."
-                emptyText="No URL"
+                emptyText={t("noUrl")}
                 isUrl
               />
             </Box>
             <Box sx={{ gridColumn: { xs: "1", md: "1 / -1" } }}>
               <EditableField
-                label="Job description"
+                label={t("jobDescription")}
                 value={cv.job_description || ""}
                 onSave={handleUpdateField("job_description")}
-                placeholder="Paste the job description here..."
+                placeholder={t("jobDescriptionPlaceholder")}
                 multiline
                 rows={3}
-                emptyText="No job description"
+                emptyText={t("noJobDescription")}
               />
             </Box>
           </Box>
@@ -319,7 +315,7 @@ export default function CVHeaderCard({ cvId }: { cvId: string }) {
                   mb: 0.75,
                   display: "block"
                 }}>
-                Tags
+                {t("tags")}
               </Typography>
               <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
                 {cv.tags.map((tag: string) => (

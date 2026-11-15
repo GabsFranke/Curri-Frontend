@@ -18,7 +18,7 @@ import { boardFeedSearchParams, parseBoardUrlState, toBoardFeedQuery } from "./b
 import { getJobsErrorCode } from "./jobUtils";
 
 /**
- * Server-side fetchers for the public job board (`app/jobs`, JSON-LD slot).
+ * Server-side fetchers for the public job board (`app/[locale]/jobs`, JSON-LD slot).
  *
  * Every request is made from the Next server, so the backend would otherwise
  * rate limit all visitors as one IP. These calls send the visitor's IP in

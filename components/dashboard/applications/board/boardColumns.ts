@@ -1,6 +1,7 @@
 import type { Application } from "@/lib/api/applications";
 import type { ApplicationStatus } from "../../cv-management/types";
-import { APPLICATION_STATUS_LABELS } from "../applicationStatus";
+import { statusLabel } from "../applicationStatus";
+import type { ApplicationsT } from "../applicationsT";
 import { calendarDay } from "../applicationDates";
 import { flowNodeFullLabel, matchesFlowNode, type FlowNodeId } from "../summary/jobSearchFlow";
 
@@ -16,16 +17,15 @@ export type BoardColumnId = "APPLIED" | "INTERVIEWING" | "OFFER" | "CLOSED";
 
 export interface BoardColumn {
   id: BoardColumnId;
-  title: string;
   /** The statuses a card can be dropped as in this column, top to bottom. */
   targets: ApplicationStatus[];
 }
 
 export const BOARD_COLUMNS: readonly BoardColumn[] = [
-  { id: "APPLIED", title: "Applied", targets: ["APPLIED"] },
-  { id: "INTERVIEWING", title: "Interviewing", targets: ["INTERVIEWING"] },
-  { id: "OFFER", title: "Offer", targets: ["OFFER"] },
-  { id: "CLOSED", title: "Closed", targets: ["ACCEPTED", "REJECTED", "WITHDRAWN"] },
+  { id: "APPLIED", targets: ["APPLIED"] },
+  { id: "INTERVIEWING", targets: ["INTERVIEWING"] },
+  { id: "OFFER", targets: ["OFFER"] },
+  { id: "CLOSED", targets: ["ACCEPTED", "REJECTED", "WITHDRAWN"] },
 ];
 
 /** Every drop target in board order, also the order of the "Move to" menu. */
@@ -37,8 +37,8 @@ const columnIndexOf = (status: ApplicationStatus) =>
 export const columnOf = (status: ApplicationStatus): BoardColumnId => BOARD_COLUMNS[columnIndexOf(status)]?.id ?? "CLOSED";
 
 /** A drop target's name: its column's for an open one ("Offer"), the status for a closed one ("Rejected"). */
-export const dropTargetLabel = (status: ApplicationStatus): string =>
-  columnOf(status) === "CLOSED" ? APPLICATION_STATUS_LABELS[status] : (BOARD_COLUMNS[columnIndexOf(status)]?.title ?? status);
+export const dropTargetLabel = (status: ApplicationStatus, t: ApplicationsT): string =>
+  columnOf(status) === "CLOSED" ? statusLabel(status, t) : t(`board.columns.${columnOf(status)}`);
 
 /** Newest day applied first (the day each card shows), then the latest added. */
 const byNewest = (a: Application, b: Application) =>
@@ -65,10 +65,10 @@ const CLOSED_OUTCOMES: readonly FlowNodeId[] = [
 ];
 
 /** How a closed application ended, in the chart's words ("Rejected after interviews"); null while open. */
-export function closedOutcome(application: Pick<Application, "status" | "stage">): string | null {
+export function closedOutcome(application: Pick<Application, "status" | "stage">, t: ApplicationsT): string | null {
   if (columnOf(application.status) !== "CLOSED") return null;
   const outcome = CLOSED_OUTCOMES.find((id) => matchesFlowNode(id, application));
-  return outcome ? flowNodeFullLabel(outcome) : APPLICATION_STATUS_LABELS[application.status];
+  return outcome ? flowNodeFullLabel(outcome, t) : statusLabel(application.status, t);
 }
 
 /**
@@ -81,8 +81,8 @@ export const SAVED_TARGET = "SAVED";
 export type BoardTarget = ApplicationStatus | typeof SAVED_TARGET;
 
 /** A place's name on the board: "Saved", or a drop target's (`dropTargetLabel`). */
-export const boardTargetLabel = (target: BoardTarget): string =>
-  target === SAVED_TARGET ? "Saved" : dropTargetLabel(target);
+export const boardTargetLabel = (target: BoardTarget, t: ApplicationsT): string =>
+  target === SAVED_TARGET ? t("board.columns.SAVED") : dropTargetLabel(target, t);
 
 /**
  * Where an arrow key takes a card carried by keyboard from `current`:

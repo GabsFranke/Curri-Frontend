@@ -6,8 +6,19 @@
  * `npm run landing:samples` writes from `src/cv/scripts/landing-samples/samples.ts`.
  *
  * In a requirement, `{key:text}` marks a keyword of the posting: picked out in
- * the Job tab and marked in the CV wherever it appears as a whole word.
+ * the Job tab and marked in the CV wherever it appears as a whole word. So
+ * each language's keywords are words its CV (the persona's translation and the
+ * tailored text of the backend's `locales/`) has as whole words.
+ *
+ * This file is English; the other languages are in `samplePeople/<locale>.ts`,
+ * the same people with the same statuses, and `samplePeople(locale)` picks them.
  */
+
+import { SAMPLE_PEOPLE_DE } from "./samplePeople/de";
+import { SAMPLE_PEOPLE_ES } from "./samplePeople/es";
+import { SAMPLE_PEOPLE_FR } from "./samplePeople/fr";
+import { SAMPLE_PEOPLE_IT } from "./samplePeople/it";
+import { SAMPLE_PEOPLE_PT } from "./samplePeople/pt";
 
 export type RequirementStatus = "met" | "partial" | "missing";
 
@@ -43,6 +54,10 @@ export interface SamplePerson {
   check: string;
   /** Curri's answer, in Markdown. */
   answer: string;
+  /** What the CV is called: the posting's title at its company. */
+  cvName: string;
+  /** The text of Curri's own chat rows (the ones that are not CV writes). */
+  rows: { planning: string; setup: string; updating: string; finishing: string };
 }
 
 export const SAMPLE_PEOPLE: SamplePerson[] = [
@@ -85,6 +100,8 @@ export const SAMPLE_PEOPLE: SamplePerson[] = [
       "",
       "The posting asks for PCI DSS, and your profile doesn't mention it. If you've worked under PCI DSS, tell me and I'll add it.",
     ].join("\n"),
+    cvName: "Senior Backend Engineer, Payments at Settlr",
+    rows: { planning: "Planning the Settlr CV", setup: "Setting up your Settlr CV", updating: "Updating the plan", finishing: "Marking all CV tasks complete" },
   },
   {
     id: "amara-nwosu",
@@ -126,6 +143,8 @@ export const SAMPLE_PEOPLE: SamplePerson[] = [
       "",
       "The posting asks for current ACLS and BLS, and your profile lists neither. If you hold them, add them to your profile and I'll put them on the CV.",
     ].join("\n"),
+    cvName: "Charge Nurse, Cardiovascular ICU at Pinewood Heart & Vascular",
+    rows: { planning: "Planning the Pinewood Heart & Vascular CV", setup: "Setting up your Pinewood Heart & Vascular CV", updating: "Updating the plan", finishing: "Marking all CV tasks complete" },
   },
   {
     id: "kenji-watanabe",
@@ -167,5 +186,18 @@ export const SAMPLE_PEOPLE: SamplePerson[] = [
       "",
       "Nothing the posting asks for is missing from your profile.",
     ].join("\n"),
+    cvName: "Executive Chef, Restaurant & Banquets at Alder & Pine Lodge",
+    rows: { planning: "Planning the Alder & Pine Lodge CV", setup: "Setting up your Alder & Pine Lodge CV", updating: "Updating the plan", finishing: "Marking all CV tasks complete" },
   },
 ];
+
+const PEOPLE_BY_LOCALE: Record<string, SamplePerson[]> = {
+  es: SAMPLE_PEOPLE_ES,
+  pt: SAMPLE_PEOPLE_PT,
+  fr: SAMPLE_PEOPLE_FR,
+  de: SAMPLE_PEOPLE_DE,
+  it: SAMPLE_PEOPLE_IT,
+};
+
+/** The sample people in the locale's language: English for English and for a locale without them. */
+export const samplePeople = (locale: string): SamplePerson[] => PEOPLE_BY_LOCALE[locale] ?? SAMPLE_PEOPLE;

@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
+import { useTranslations } from "next-intl";
 import { useUser } from "@auth0/nextjs-auth0";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -67,14 +68,6 @@ const ROW_BATCH = 6;
 
 /** How far past the visible area the next batch of rows is asked for. */
 const NEXT_BATCH_MARGIN = 800;
-
-/** The names of the groups that are not a style, as a grid's heading shows them. */
-const GROUP_LABELS: Record<string, string> = {
-  yours: "Your templates",
-  everything: "All templates",
-  "with-photo": "With photo",
-  "without-photo": "Without photo",
-};
 
 /** The groups that are not a style: the chips' views, the rows' ends and the photo rows. */
 const FIXED_GROUPS = ["all", "yours", "everything", "with-photo", "without-photo"];
@@ -165,6 +158,7 @@ function RowPage({
   renderCard: RenderCard;
   onState: (page: number, status: PageState["status"], n: number) => void;
 }) {
+  const t = useTranslations("cv.templateGallery");
   const { templates, isLoading, error, mutate } = useTemplates(
     { group: list.group, sort: list.sort, photo: list.photo, styleIds: list.styleIds, page, limit: PREVIEW_PAGE_SIZE },
     enabled
@@ -182,7 +176,7 @@ function RowPage({
       {failed && (
         <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
           <Button size="small" color="inherit" onClick={() => void mutate()} sx={{ fontWeight: 600 }}>
-            Retry
+            {t("retry")}
           </Button>
         </Box>
       )}
@@ -222,6 +216,7 @@ function TemplateGroup({
   renderCard: RenderCard;
   onSeeAll: () => void;
 }) {
+  const t = useTranslations("cv.templateGallery");
   const collapsed = useTemplateGalleryStore((state) => state.collapsedGroups.includes(groupKey));
   const toggleCollapsed = useTemplateGalleryStore((state) => state.toggleGroupCollapsed);
   const [columns, setColumns] = useState<number | null>(null);
@@ -375,14 +370,14 @@ function TemplateGroup({
         <Box aria-hidden sx={{ flex: 1, height: "1px", bgcolor: "divider" }} />
         {!collapsed && count > Math.min(columns ?? Number.POSITIVE_INFINITY, ROW_CARDS) && (
           <Button size="small" color="inherit" onClick={onSeeAll} sx={{ flexShrink: 0 }}>
-            See all {count}
+            {t("seeAll", { count })}
           </Button>
         )}
         {arrows && (
           <Box sx={{ display: "flex", flexShrink: 0, gap: 0.5 }}>
             <IconButton
               size="small"
-              aria-label={`Previous: ${label}`}
+              aria-label={t("previous", { label })}
               aria-controls={gridId}
               disabled={edges.start}
               onClick={() => slide(-1)}
@@ -392,7 +387,7 @@ function TemplateGroup({
             </IconButton>
             <IconButton
               size="small"
-              aria-label={`Next: ${label}`}
+              aria-label={t("next", { label })}
               aria-controls={gridId}
               disabled={edges.end && !more}
               onClick={() => slide(1)}
@@ -503,15 +498,16 @@ function GalleryCard({
   /** Fades the card in after this long (the cards Show more adds); without it the card is simply there. */
   delayMs?: number;
 }) {
+  const t = useTranslations("cv.templateGallery");
   const router = useRouter();
   const addToChat = useAddToChat();
   const { browse, userId, onPreview, onDuplicate, onDelete } = actions;
   const chatItem = templateChatItem(template);
   const own = !isCurriTemplate(template, userId);
   const menuActions: EntityMenuAction[] = [
-    { label: "Open", icon: <OpenIcon fontSize="small" />, onClick: () => router.push(templatePath(template.id)) },
-    { label: "Add to chat", icon: <AddToChatIcon fontSize="small" />, onClick: () => addToChat(chatItem) },
-    { label: "Duplicate", icon: <DuplicateIcon fontSize="small" />, onClick: () => onDuplicate(template.id) },
+    { label: t("card.open"), icon: <OpenIcon fontSize="small" />, onClick: () => router.push(templatePath(template.id)) },
+    { label: t("card.addToChat"), icon: <AddToChatIcon fontSize="small" />, onClick: () => addToChat(chatItem) },
+    { label: t("card.duplicate"), icon: <DuplicateIcon fontSize="small" />, onClick: () => onDuplicate(template.id) },
   ];
   return (
     <Box
@@ -572,13 +568,13 @@ function GalleryCard({
           browse ? (
             <EntityMenu
               actions={menuActions}
-              entityName="template"
+              entityName={t("card.entityName")}
               onDelete={own ? () => onDelete(template.id) : undefined}
-              label={`More for ${template.name}`}
+              label={t("card.moreFor", { name: template.name })}
             />
           ) : undefined
         }
-        tags={templateTags(template)}
+        tags={templateTags(template, t("photoTag"))}
         maxTags={MAX_TAGS}
       />
     </Box>
@@ -751,10 +747,11 @@ function TemplatePages({ segment, list, renderCard }: { segment: GridSegment; li
 
 /** Skeleton cards in the gallery's grid, announced as loading. */
 function LoadingTemplates() {
+  const t = useTranslations("cv.templateGallery");
   return (
     <Box role="status" aria-busy sx={{ ...fullRowSx, ...TEMPLATE_GRID_SX }}>
       <Box component="span" sx={visuallyHidden}>
-        Loading templates
+        {t("loading")}
       </Box>
       <TemplateSkeletons count={8} />
     </Box>
@@ -762,17 +759,18 @@ function LoadingTemplates() {
 }
 
 function FailedTemplates({ onRetry }: { onRetry: () => void }) {
+  const t = useTranslations("cv.templateGallery");
   return (
     <Alert
       severity="error"
       sx={fullRowSx}
       action={
         <Button color="inherit" size="small" onClick={onRetry} sx={{ fontWeight: 600 }}>
-          Retry
+          {t("retry")}
         </Button>
       }
     >
-      Failed to load templates. Please try again.
+      {t("failed")}
     </Alert>
   );
 }
@@ -814,9 +812,17 @@ export function useTemplateGallery({
   initial,
   onStateChange,
 }: TemplateGalleryOptions = {}): GalleryState {
+  const t = useTranslations("cv.templateGallery");
   const router = useRouter();
   const { user, isLoading: userLoading } = useUser();
   const userId = user?.sub ?? null;
+  // The names of the groups that are not a style, as a grid's heading shows them.
+  const groupLabels: Record<string, string> = {
+    yours: t("groups.yours"),
+    everything: t("groups.everything"),
+    "with-photo": t("groups.withPhoto"),
+    "without-photo": t("groups.withoutPhoto"),
+  };
   const { duplicateTemplate, deleteTemplate } = useTemplateActions();
   const { styles, isLoading: stylesLoading } = useTemplateStylesInUse();
   const sort = useTemplateGalleryStore((state) => state.sort);
@@ -916,27 +922,27 @@ export function useTemplateGallery({
         <Box sx={fullRowSx}>
           <EmptyState
             icon={<TemplatesIcon />}
-            title="No templates found"
-            description={filtered ? "No template matches these filters." : "No templates available."}
-            action={filtered ? { label: "Clear filters", onClick: clearFilters } : undefined}
+            title={t("empty.title")}
+            description={filtered ? t("empty.noMatchFilters") : t("empty.noneAvailable")}
+            action={filtered ? { label: t("empty.clearFilters"), onClick: clearFilters } : undefined}
           />
         </Box>
       );
     } else {
       content = (
         <>
-          <TemplateRow group="yours" label="Your templates" shape={shape} renderCard={renderCard} onSeeAll={() => setFilter("yours")} />
+          <TemplateRow group="yours" label={groupLabels.yours} shape={shape} renderCard={renderCard} onSeeAll={() => setFilter("yours")} />
           <TemplateRowsBatch by={groupBy === "photo" ? "photo" : "style"} offset={0} shape={shape} renderCard={renderCard} onSeeAll={setFilter} />
           {groupBy === "styles" && (
-            <TemplateRow group="everything" label="All templates" shape={shape} renderCard={renderCard} onSeeAll={() => setFilter("everything")} />
+            <TemplateRow group="everything" label={groupLabels.everything} shape={shape} renderCard={renderCard} onSeeAll={() => setFilter("everything")} />
           )}
         </>
       );
     }
   } else {
     // A group's grid has a heading, with the way back, whatever it holds.
-    const label = group === "all" ? null : (GROUP_LABELS[group] ?? styles.find((style) => style.id === group)?.name ?? group);
-    const backLabel = groupBy === "styles" ? "All styles" : "All templates";
+    const label = group === "all" ? null : (groupLabels[group] ?? styles.find((style) => style.id === group)?.name ?? group);
+    const backLabel = groupBy === "styles" ? t("backToStyles") : t("backToTemplates");
     const failed = Boolean(first.error) && first.templates.length === 0;
     const waiting = first.isLoading || userLoading || (segmented && yoursFirst.isLoading);
     const yoursTotal = segmented ? yoursFirst.total : 0;
@@ -948,18 +954,18 @@ export function useTemplateGallery({
       content = <FailedTemplates onRetry={() => void first.mutate()} />;
     } else if (total === 0) {
       const action = filtered
-        ? { label: "Clear filters", onClick: clearFilters }
+        ? { label: t("empty.clearFilters"), onClick: clearFilters }
         : search
-          ? { label: "Clear search", onClick: () => setQuery("") }
-          : { label: "Show all templates", onClick: () => setFilter("all") };
+          ? { label: t("empty.clearSearch"), onClick: () => setQuery("") }
+          : { label: t("empty.showAll"), onClick: () => setFilter("all") };
       content = (
         <>
           {label !== null && <GridHeading label={label} count={0} backLabel={backLabel} onBack={() => setFilter("all")} />}
           <Box sx={fullRowSx}>
             <EmptyState
               icon={<TemplatesIcon />}
-              title="No templates found"
-              description={filtered ? "No template matches these filters." : search ? "Try another word, or clear the search." : "No templates here yet."}
+              title={t("empty.title")}
+              description={filtered ? t("empty.noMatchFilters") : search ? t("empty.tryAnother") : t("empty.noneHere")}
               action={action}
             />
           </Box>
@@ -983,10 +989,10 @@ export function useTemplateGallery({
           {total > shown && (
             <Box sx={{ ...fullRowSx, display: "flex", flexDirection: "column", alignItems: "center", gap: 1, pt: 1 }}>
               <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                Showing {shown} of {total}
+                {t("showing", { shown, total })}
               </Typography>
               <Button variant="outlined" color="inherit" sx={{ borderColor: "divider" }} onClick={() => setPaged({ key: viewKey, pages: shownPages + 1 })}>
-                Show more
+                {t("showMore")}
               </Button>
             </Box>
           )}
@@ -1042,7 +1048,7 @@ export function useTemplateGallery({
                   sx={{ borderColor: "divider", whiteSpace: "nowrap" }}
                   onClick={() => router.push(templatePath(template.id))}
                 >
-                  Open
+                  {t("preview.open")}
                 </Button>
                 <Button
                   size="small"
@@ -1050,7 +1056,7 @@ export function useTemplateGallery({
                   sx={{ whiteSpace: "nowrap" }}
                   onClick={() => router.push(newCvPath(null, null, template.id))}
                 >
-                  Use this template
+                  {t("preview.useThis")}
                 </Button>
               </>
             ) : (
@@ -1063,7 +1069,7 @@ export function useTemplateGallery({
                   onChoose?.(template);
                 }}
               >
-                Choose this template
+                {t("preview.choose")}
               </Button>
             )
           }

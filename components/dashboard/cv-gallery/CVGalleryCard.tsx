@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import React from "react";
 import { Box, IconButton, Tooltip } from "@mui/material";
 import {
@@ -20,7 +21,7 @@ import EntityMenu, { type EntityMenuAction } from "@/components/ui/EntityMenu";
 import StatusDot, { type EntityStatus } from "@/components/ui/StatusDot";
 import type { ChatContextInput } from "@/store/chatContextStore";
 import { CvMetadata, CvStatus } from "../cv-view/types/cv.types";
-import { applicationsStayNote, formatDate } from "../cv-management/cvCardShared";
+import { deleteNote, formatDate } from "../cv-management/cvCardShared";
 import { cvRoleLabel, cvSeniorityLabel } from "./groupCvs";
 import CVPagePreview from "./CVPagePreview";
 
@@ -65,8 +66,17 @@ const STATUS_DOT: Record<CvStatus, EntityStatus> = {
   [CvStatus.ERROR]: "Draft",
 };
 
+/** The key of each status's word in `cv.cardStatus`. */
+const STATUS_WORD = {
+  [CvStatus.DRAFT]: "draft",
+  [CvStatus.PREVIEW_READY]: "ready",
+  [CvStatus.FINALIZED]: "finalized",
+  [CvStatus.ARCHIVED]: "archived",
+  [CvStatus.ERROR]: "error",
+} as const satisfies Record<CvStatus, string>;
+
 /** The CV as chat context, as the chat store's own `addCvToContext` builds it. */
-export function cvChatItem(cv: CvMetadata): ChatContextInput {
+export function cvChatItem(cv: CvMetadata, untitledLabel = "Untitled CV"): ChatContextInput {
   return {
     id: `cv-${cv.id}`,
     type: "cv",
@@ -80,7 +90,7 @@ export function cvChatItem(cv: CvMetadata): ChatContextInput {
       templateId: cv.template_id,
       status: cv.status,
     },
-    label: cv.cv_name || "Untitled CV",
+    label: cv.cv_name || untitledLabel,
   };
 }
 
@@ -97,36 +107,42 @@ export function cvChatItem(cv: CvMetadata): ChatContextInput {
  * selecting (or with Shift, Ctrl or Cmd), selects it.
  */
 const CVGalleryCard: React.FC<CVGalleryCardProps> = ({ cv, position, selected, selecting, actions }) => {
+  const t = useTranslations("cv.galleryCard");
+  const tCv = useTranslations("cv");
+  const tJobs = useTranslations("jobs");
+  const locale = useLocale();
   const addToChat = useAddToChat();
-  const name = cv.cv_name || "Untitled CV";
+  const untitled = tCv("gallery.untitled");
+  const name = cv.cv_name || untitled;
   const isArchived = cv.status === CvStatus.ARCHIVED;
   const tags = cv.tags ?? [];
   const applicationCount = cv.application_count ?? 0;
-  const chatItem = cvChatItem(cv);
+  const chatItem = cvChatItem(cv, untitled);
   const favorite = Boolean(cv.is_favorite);
-  const favoriteLabel = favorite ? "Remove from favorites" : "Add to favorites";
+  const favoriteLabel = favorite ? t("removeFavorite") : t("addFavorite");
   // A finalized CV has its PDF, and archiving keeps it.
   const hasPdf =
     Boolean(cv.pdf_storage_location_key) && (cv.status === CvStatus.FINALIZED || cv.status === CvStatus.ARCHIVED);
 
-  const facts = [cvSeniorityLabel(cv), cvRoleLabel(cv)].filter((fact): fact is string => Boolean(fact));
+  const jobsText = { t: tJobs, locale };
+  const facts = [cvSeniorityLabel(cv, jobsText), cvRoleLabel(cv, jobsText)].filter((fact): fact is string => Boolean(fact));
   // The status chips' words: Draft, Ready, Finalized, Archived (Error says so).
-  const statusLabel = cv.status === CvStatus.ERROR ? "Error" : cv.status ? STATUS_DOT[cv.status] : null;
+  const statusLabel = cv.status ? tCv(`cardStatus.${STATUS_WORD[cv.status]}`) : null;
 
   const menuActions: EntityMenuAction[] = [
-    { label: "Open", icon: <OpenIcon fontSize="small" />, onClick: () => actions.onOpen(cv.id) },
-    { label: "Add to chat", icon: <AddToChatIcon fontSize="small" />, onClick: () => addToChat(chatItem) },
+    { label: t("open"), icon: <OpenIcon fontSize="small" />, onClick: () => actions.onOpen(cv.id) },
+    { label: t("addToChat"), icon: <AddToChatIcon fontSize="small" />, onClick: () => addToChat(chatItem) },
     {
-      label: "Download PDF",
+      label: t("downloadPdf"),
       icon: <DownloadIcon fontSize="small" />,
       onClick: () => actions.onDownload(cv.id),
       disabled: !hasPdf,
     },
-    { label: "Duplicate", icon: <DuplicateIcon fontSize="small" />, onClick: () => actions.onDuplicate(cv.id) },
-    { label: "Applications", icon: <ApplicationsIcon fontSize="small" />, onClick: () => actions.onApplications(cv.id) },
+    { label: t("duplicate"), icon: <DuplicateIcon fontSize="small" />, onClick: () => actions.onDuplicate(cv.id) },
+    { label: t("applications"), icon: <ApplicationsIcon fontSize="small" />, onClick: () => actions.onApplications(cv.id) },
     isArchived
-      ? { label: "Restore", icon: <RestoreIcon fontSize="small" />, onClick: () => actions.onRestore(cv.id) }
-      : { label: "Archive", icon: <ArchiveIcon fontSize="small" />, onClick: () => actions.onArchive(cv.id) },
+      ? { label: t("restore"), icon: <RestoreIcon fontSize="small" />, onClick: () => actions.onRestore(cv.id) }
+      : { label: t("archive"), icon: <ArchiveIcon fontSize="small" />, onClick: () => actions.onArchive(cv.id) },
   ];
 
   return (
@@ -175,21 +191,21 @@ const CVGalleryCard: React.FC<CVGalleryCardProps> = ({ cv, position, selected, s
       menu={
         <EntityMenu
           actions={menuActions}
-          entityName="CV"
+          entityName={t("entityName")}
           onDelete={() => actions.onDelete(cv.id)}
-          confirmQuestion={`Delete "${name}"?`}
-          confirmNote={`${applicationsStayNote(applicationCount)} You can't undo this.`.trim()}
-          label={`More for ${name}`}
+          confirmQuestion={t("deleteQuestion", { name })}
+          confirmNote={deleteNote(applicationCount, 1, { t: tCv, locale })}
+          label={t("moreFor", { name })}
         />
       }
       meta={
         <>
           {cv.status && statusLabel && (
-            <StatusDot status={STATUS_DOT[cv.status]} label={`${statusLabel} · ${formatDate(cv.updated_at)}`} />
+            <StatusDot status={STATUS_DOT[cv.status]} label={t("statusWithDate", { status: statusLabel, date: formatDate(cv.updated_at, locale) })} />
           )}
           <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
             <SentIcon aria-hidden sx={(theme) => ({ fontSize: theme.typography.body2.fontSize })} />
-            {`${applicationCount} sent`}
+            {t("sent", { count: applicationCount })}
           </Box>
         </>
       }

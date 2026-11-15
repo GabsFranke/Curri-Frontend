@@ -5,6 +5,7 @@ import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
 import BookmarkIcon from "@mui/icons-material/Bookmark";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlined";
 import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import type { JobState } from "@/types/jobs.types";
 
 export interface JobStateChipsProps {
@@ -20,6 +21,7 @@ export interface JobStateChipsProps {
  * no state is set.
  */
 export default function JobStateChips({ state }: JobStateChipsProps) {
+  const { t } = useJobsText();
   const saved = state.savedAt !== null;
   const applied = state.appliedAt !== null;
   const hidden = state.hiddenAt !== null;
@@ -29,7 +31,7 @@ export default function JobStateChips({ state }: JobStateChipsProps) {
   return (
     <>
       {saved && (
-        <Chip size="small" variant="outlined" color="primary" icon={<BookmarkIcon />} label="Saved" />
+        <Chip size="small" variant="outlined" color="primary" icon={<BookmarkIcon />} label={t("stateChips.saved")} />
       )}
       {applied && (
         <Chip
@@ -37,7 +39,7 @@ export default function JobStateChips({ state }: JobStateChipsProps) {
           variant="outlined"
           color="success"
           icon={<CheckCircleOutlineIcon />}
-          label="Applied"
+          label={t("stateChips.applied")}
         />
       )}
       {tailored && (
@@ -45,7 +47,7 @@ export default function JobStateChips({ state }: JobStateChipsProps) {
           size="small"
           variant="outlined"
           icon={<AutoAwesomeOutlinedIcon />}
-          label="Tailored"
+          label={t("stateChips.tailored")}
           sx={{ bgcolor: "primary.soft", borderColor: "primary.line", color: "text.primary" }}
         />
       )}
@@ -54,7 +56,7 @@ export default function JobStateChips({ state }: JobStateChipsProps) {
           size="small"
           variant="outlined"
           icon={<VisibilityOffOutlinedIcon />}
-          label="Hidden"
+          label={t("stateChips.hidden")}
           sx={{ color: "text.secondary" }}
         />
       )}

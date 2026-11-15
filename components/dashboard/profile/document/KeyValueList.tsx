@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
@@ -65,13 +66,15 @@ export default function KeyValueList({
   maxRows,
   disabled = false,
 }: KeyValueListProps) {
+  const t = useTranslations("app.profile.keyValue");
+  const locale = useLocale();
   // The row being added: its key once typed (null while asking for it), and the text a rejected add opens again with.
   const [adding, setAdding] = useState<{ key: string | null; value?: string } | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
   // After a remove: the position whose row takes focus (or the add button when none is left).
   const focusAt = useRef<number | null>(null);
-  const name = (text: string) => (owner ? `${text} in ${owner}` : text);
+  const name = (text: string) => (owner ? t("owned", { text, owner }) : text);
 
   useEffect(() => {
     if (focusAt.current === null) return;
@@ -120,7 +123,7 @@ export default function KeyValueList({
                 <InlineEditable
                   value={row.key}
                   onSave={(key) => update(index, { key })}
-                  label={name(`${rowName} ${index + 1} name`)}
+                  label={name(t("rowName", { row: rowName, number: index + 1 }))}
                   placeholder={keyPlaceholder}
                   variant="body2"
                   maxLength={keyMaxLength}
@@ -131,7 +134,7 @@ export default function KeyValueList({
                 <InlineEditable
                   value={row.value}
                   onSave={(value) => update(index, { value })}
-                  label={name(`${rowName} ${index + 1} value`)}
+                  label={name(t("rowValue", { row: rowName, number: index + 1 }))}
                   placeholder={valuePlaceholder}
                   variant="body2"
                   maxLength={valueMaxLength}
@@ -140,11 +143,11 @@ export default function KeyValueList({
               </Box>
               <Box sx={(theme) => ({ ...cellSx(theme, index > 0), px: 0.5, [theme.containerQueries.down(600)]: { borderTop: 0, pt: 0.25 } })}>
                 {!disabled && (
-                  <Tooltip title="Remove">
+                  <Tooltip title={t("remove")}>
                     <IconButton
                       size="small"
                       data-row-remove
-                      aria-label={name(`Remove ${row.key || `${rowName} ${index + 1}`}`)}
+                      aria-label={name(t("removeRow", { name: row.key || t("rowNumber", { row: rowName, number: index + 1 }) }))}
                       onClick={() => {
                         focusAt.current = index;
                         void onChange(rows.filter((_, other) => other !== index));
@@ -169,7 +172,7 @@ export default function KeyValueList({
               >
                 {adding.key === null ? (
                   <InlineAdd
-                    label={name(`New ${rowName.toLowerCase()} name`)}
+                    label={name(t("newName", { row: rowName.toLocaleLowerCase(locale) }))}
                     placeholder={keyPlaceholder}
                     maxLength={keyMaxLength}
                     returnFocusRef={addRef}
@@ -186,7 +189,7 @@ export default function KeyValueList({
               <Box sx={(theme) => ({ ...cellSx(theme, rows.length > 0), [theme.containerQueries.down(600)]: { borderTop: 0, pt: 0.25 } })}>
                 {adding.key !== null && (
                   <InlineAdd
-                    label={name(`New ${rowName.toLowerCase()} value`)}
+                    label={name(t("newValue", { row: rowName.toLocaleLowerCase(locale) }))}
                     placeholder={valuePlaceholder}
                     maxLength={valueMaxLength}
                     initialValue={adding.value}

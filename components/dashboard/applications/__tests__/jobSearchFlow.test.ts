@@ -1,4 +1,5 @@
 import type { ApplicationStage, ApplicationStatus } from "../../cv-management/types";
+import { t } from "./applicationsT.harness";
 import { buildJobSearchFlow, flowNodeFullLabel, flowPath, matchesFlowNode, type FlowNodeId } from "../summary/jobSearchFlow";
 
 const app = (status: ApplicationStatus, stage: ApplicationStage = "APPLIED") => ({ status, stage });
@@ -134,9 +135,9 @@ describe("matchesFlowNode", () => {
 
 describe("flowNodeFullLabel", () => {
   it("names any node, with or without applications in it", () => {
-    expect(flowNodeFullLabel("rejected-interview")).toBe("Rejected after interviews");
-    expect(flowNodeFullLabel("deciding")).toBe("Offer received, not decided");
-    expect(flowNodeFullLabel("offers")).toBe("Offers");
+    expect(flowNodeFullLabel("rejected-interview", t)).toBe("Rejected after interviews");
+    expect(flowNodeFullLabel("deciding", t)).toBe("Offer received, not decided");
+    expect(flowNodeFullLabel("offers", t)).toBe("Offers");
   });
 });
 

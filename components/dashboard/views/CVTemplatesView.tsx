@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
-import NextLink from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Link as NextLink } from "@/i18n/navigation";
+import { useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { usePathname, useRouter } from "@/i18n/navigation";
 import { Box, Button } from "@mui/material";
 import { Add as AddIcon } from "@mui/icons-material";
 import PageHeader from "@/components/ui/PageHeader";
@@ -10,7 +12,6 @@ import CollectionLayout from "@/components/ui/patterns/CollectionLayout";
 import { withParams } from "@/components/dashboard/cv-management/cvRoutes";
 import { NEW_TEMPLATE_PATH } from "@/components/dashboard/shell/shellRoutes";
 import { TEMPLATE_CARD_MIN_WIDTH, useTemplateGallery } from "@/components/dashboard/templates/gallery/TemplateGallery";
-import { pluralTemplates } from "@/components/dashboard/templates/gallery/templateGalleryUtils";
 import { thinScrollbarSx } from "@/components/jobs/JobsDialog";
 
 /** The page's group chip and search, in the address: `?group=modern&q=serif`. */
@@ -29,6 +30,8 @@ const SEARCH_PARAM = "q";
  * ctrl or middle click opens the template workspace.
  */
 const CVTemplatesView: React.FC = () => {
+  const t = useTranslations("cv.templatesView");
+  const tGallery = useTranslations("cv.templateGallery");
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -73,16 +76,16 @@ const CVTemplatesView: React.FC = () => {
         minCardWidth={TEMPLATE_CARD_MIN_WIDTH}
         header={
           <PageHeader
-            title="Templates"
+            title={t("title")}
             description={
               // Announces the count as the search and the filters change it; the line is there before the first count, so nothing moves when it arrives.
               <Box component="span" role="status">
-                {count === null ? " " : pluralTemplates(count)}
+                {count === null ? " " : tGallery("templatesCount", { count })}
               </Box>
             }
             actions={
               <Button component={NextLink} href={NEW_TEMPLATE_PATH} variant="contained" startIcon={<AddIcon />}>
-                New template
+                {t("newTemplate")}
               </Button>
             }
           />

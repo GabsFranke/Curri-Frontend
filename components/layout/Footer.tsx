@@ -1,45 +1,48 @@
 "use client";
 
-import NextLink from "next/link";
+import { Link as LocaleLink } from "@/i18n/navigation";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
-import { focusRing, Logo, NARROW, PublicContainer } from "@/components/public";
+import { focusRing, LanguageMenu, Logo, NARROW, PublicContainer } from "@/components/public";
 import { useHydrated } from "@/hooks/useHydrated";
+import { useTranslations } from "next-intl";
 
+/** The footer's columns: `id` names the column's title and each link's label in messages `common.footer`. */
 const COLUMNS = [
   {
-    title: "Product",
+    id: "product",
     links: [
-      { label: "Jobs", href: "/jobs" },
-      { label: "Features", href: "/features" },
-      { label: "Resume builder", href: "/features/resume-builder" },
-      { label: "ATS optimization", href: "/features/ats-optimization" },
-      { label: "Job search", href: "/features/job-search" },
-      { label: "Application tracker", href: "/features/application-tracker" },
-      { label: "Pricing", href: "/pricing" },
+      { id: "jobs", href: "/jobs" },
+      { id: "features", href: "/features" },
+      { id: "resumeBuilder", href: "/features/resume-builder" },
+      { id: "atsOptimization", href: "/features/ats-optimization" },
+      { id: "jobSearch", href: "/features/job-search" },
+      { id: "applicationTracker", href: "/features/application-tracker" },
+      { id: "pricing", href: "/pricing" },
     ],
   },
   {
-    title: "Resources",
+    id: "resources",
     links: [
-      { label: "Blog", href: "/blog" },
-      { label: "Templates", href: "/templates" },
-      { label: "Career coaching", href: "/features/career-coaching" },
-      { label: "Contact", href: "mailto:contact@curri-ai.com" },
+      { id: "blog", href: "/blog" },
+      { id: "templates", href: "/templates" },
+      { id: "careerCoaching", href: "/features/career-coaching" },
+      { id: "contact", href: "mailto:contact@curri-ai.com" },
     ],
   },
   {
-    title: "Legal",
+    id: "legal",
     links: [
-      { label: "Terms", href: "/terms" },
-      { label: "Privacy", href: "/privacy" },
-      { label: "Refunds", href: "/refund" },
+      { id: "terms", href: "/terms" },
+      { id: "privacy", href: "/privacy" },
+      { id: "refunds", href: "/refund" },
     ],
   },
-];
+] as const;
 
 /** The public site's footer: the brand, three columns of links and the copyright. */
 export default function Footer() {
+  const t = useTranslations("common");
   // A static page was built in a year the browser's clock may have left.
   const year = useHydrated() ? ` ${new Date().getFullYear()}` : "";
 
@@ -65,7 +68,7 @@ export default function Footer() {
               mt: 1.5,
               maxWidth: "20rem"
             }}>
-            AI resume builder and free job board.
+            {t("footer.tagline")}
           </Typography>
           <Typography
             variant="caption"
@@ -73,11 +76,12 @@ export default function Footer() {
             sx={[{
               color: "text.secondary"
             }, (theme) => ({ mt: 2, fontFamily: theme.tokens.font.mono, fontWeight: 400 })]}>
-            {`©${year} Curri`}
+            {t("footer.copyright", { year })}
           </Typography>
+          <LanguageMenu />
         </Box>
         {COLUMNS.map((column) => (
-          <Box key={column.title}>
+          <Box key={column.id}>
             <Typography
               variant="overline"
               component="h2"
@@ -92,13 +96,13 @@ export default function Footer() {
                 letterSpacing: "0.1em",
                 lineHeight: 1,
               })]}>
-              {column.title}
+              {t(`footer.columns.${column.id}`)}
             </Typography>
             <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gap: 0.5 }}>
               {column.links.map((link) => (
                 <li key={link.href}>
                   <Box
-                    component={link.href.startsWith("/") ? NextLink : "a"}
+                    component={link.href.startsWith("/") ? LocaleLink : "a"}
                     href={link.href}
                     sx={(theme) => ({
                       typography: "body2",
@@ -110,7 +114,7 @@ export default function Footer() {
                       "&:focus-visible": focusRing(theme),
                     })}
                   >
-                    {link.label}
+                    {t(`footer.links.${link.id}`)}
                   </Box>
                 </li>
               ))}

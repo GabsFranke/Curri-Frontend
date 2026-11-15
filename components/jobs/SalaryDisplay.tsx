@@ -5,6 +5,7 @@ import type { TypographyProps } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import PaymentsOutlinedIcon from "@mui/icons-material/PaymentsOutlined";
 import { formatSalaryRange } from "@/lib/jobs/jobUtils";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import type { SalaryPeriod } from "@/types/jobs.types";
 
 export interface SalaryDisplayProps {
@@ -41,7 +42,8 @@ export default function SalaryDisplay({
   variant = "body2",
   sx,
 }: SalaryDisplayProps) {
-  const text = formatSalaryRange(min, max, currency, period);
+  const jobsText = useJobsText();
+  const text = formatSalaryRange(min, max, currency, period, jobsText);
   if (!text && !fallback) return null;
 
   const salary = (

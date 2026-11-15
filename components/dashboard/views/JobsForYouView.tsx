@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { unstable_serialize, useSWRConfig } from "swr";
 import { Alert, Box, Button, CircularProgress, Tab, Tabs } from "@mui/material";
 import type { AlertColor } from "@mui/material";
@@ -20,13 +21,12 @@ import { deleteApplication } from "@/lib/api/applications";
 import type { JobsTab } from "@/lib/jobs/feedUrlState";
 import { filtersInView, normalizeFilters } from "@/lib/jobs/jobFilters";
 import {
-  ACCOUNT_NOT_FOUND_MESSAGE,
-  LOCATION_REQUIRED_MESSAGE,
   getJobsErrorCode,
   getJobsErrorMessage,
   parseInsufficientFunds,
   type InsufficientFundsInfo,
 } from "@/lib/jobs/jobUtils";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import { formatCurrency } from "@/lib/formatters";
 import { useBillingStore } from "@/store/billingStore";
 import type {
@@ -41,13 +41,12 @@ import type {
 } from "@/types/jobs.types";
 import ApplyPanel from "./jobs-for-you/components/ApplyPanel";
 import AutoScoreControl from "./jobs-for-you/components/AutoScoreControl";
-import { NO_PROFILE_SEARCHES_MESSAGE, describeBuildError } from "./jobs-for-you/components/buildMessages";
+import { describeBuildError } from "./jobs-for-you/components/buildMessages";
 import { InsufficientFundsToast } from "./jobs-for-you/components/InsufficientFundsAlert";
 import JobCardActions from "./jobs-for-you/components/JobCardActions";
 import JobSearchBar from "./jobs-for-you/components/JobSearchBar";
 import JobFiltersPanel, { type JobFiltersProps } from "./jobs-for-you/components/JobFiltersPanel";
 import JobsResults from "./jobs-for-you/components/JobsResults";
-import { MARK_APPLIED_LABEL } from "./jobs-for-you/components/MarkAppliedButton";
 import PostingDescriptionDialog from "./jobs-for-you/components/PostingDescriptionDialog";
 import RunProgressBanner, { type RemainingSelection } from "./jobs-for-you/components/RunProgressBanner";
 import SaveSearchButton, { type SaveSearchButtonProps } from "./jobs-for-you/components/SaveSearchButton";
@@ -56,7 +55,7 @@ import ScoreMatchesButton from "./jobs-for-you/components/ScoreMatchesButton";
 import ScoreMatchesDialog, { type ScoreChoices } from "./jobs-for-you/components/ScoreMatchesDialog";
 import { useApplyQuestions } from "./jobs-for-you/hooks/useApplyQuestions";
 import { CARRY_OVER_KEYS, useBoardCarryOver } from "./jobs-for-you/hooks/useBoardCarryOver";
-import { BOARD_IMPORT_FAILED_MESSAGE, useBoardImport } from "./jobs-for-you/hooks/useBoardImport";
+import { useBoardImport } from "./jobs-for-you/hooks/useBoardImport";
 import { useBoardStats } from "./jobs-for-you/hooks/useBoardStats";
 import { useCardScoring } from "./jobs-for-you/hooks/useCardScoring";
 import { toggled, useDrawerStack } from "./jobs-for-you/hooks/useDrawerStack";
@@ -83,8 +82,6 @@ const NO_CARDS: FeedItem[] = [];
 const FOCUSABLE = "button:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])";
 
 /** Why the drawer's stack arrows wait: moving would lose the open question about the job shown. */
-const DRAWER_STACK_LOCKED = 'Answer "Did you apply?" first';
-
 interface Notice {
   severity: AlertColor;
   message: string;
@@ -99,10 +96,10 @@ interface UndoTarget {
 }
 
 /** The control a left card's place focuses next: the same action, on the job that takes its place. */
-const NEXT_FOCUS_LABEL: Record<UndoTarget["kind"], string> = {
-  hidden: "Not interested",
-  applied: MARK_APPLIED_LABEL,
-};
+const NEXT_FOCUS_LABEL_KEY = {
+  hidden: "hideButton.label",
+  applied: "markAppliedButton.markApplied",
+} as const satisfies Record<UndoTarget["kind"], "hideButton.label" | "markAppliedButton.markApplied">;
 
 interface ScoreDialogState {
   /** Bumped by every request; the dialog is keyed by it, so a request made while it is open remounts it. */
@@ -145,6 +142,11 @@ function TabPanel({ tab, current, children }: { tab: JobsTab; current: JobsTab; 
  * Score.
  */
 export default function JobsForYouView() {
+  const t = useTranslations("jobsForYou");
+  const text = useJobsText();
+  // Callbacks that effects depend on read the latest words from here, so they keep their identity.
+  const wordsRef = useRef({ t, text });
+  wordsRef.current = { t, text };
   // One instance for the view: its record of what it wrote drives Back and the drawer's moves. Its writes
   // drop the board's keys, which a write made before the carry-over's own replace lands would keep.
   const jobsUrl = useJobsUrlState({ dropKeys: CARRY_OVER_KEYS });
@@ -329,9 +331,10 @@ export default function JobsForYouView() {
       const costCents = response.charge?.costCents ?? 0;
       if (!(costCents > 0)) return false;
       const added = response.addedQueries;
-      const charged = `charged ${formatCurrency(costCents)}`;
-      if (added > 0) showSnackbar(`Added ${added} ${added === 1 ? "search" : "searches"} (${charged})`, "success");
-      else showSnackbar(`No searches could be built from your profile this time (${charged})`, "info");
+      const { t: words, text: jobsText } = wordsRef.current;
+      const charged = words("jobSearchBar.charged", { amount: formatCurrency(costCents, jobsText.locale) });
+      if (added > 0) showSnackbar(words("view.buildAdded", { count: added, charged }), "success");
+      else showSnackbar(words("view.buildNone", { charged }), "info");
       return true;
     },
     [showSnackbar]
@@ -396,8 +399,8 @@ export default function JobsForYouView() {
         severity: code === "SEARCH_IN_PROGRESS" || code === "LOCATION_REQUIRED" ? "info" : "error",
         message:
           savedSearch && code === "SEARCH_IN_PROGRESS"
-            ? "Another search is already running. Run this saved search again when it finishes."
-            : getJobsErrorMessage(err, "Could not start the search. Please try again."),
+            ? t("view.searchRunning")
+            : getJobsErrorMessage(err, t("view.startFailed"), text),
       });
     }
   };
@@ -468,7 +471,7 @@ export default function JobsForYouView() {
       .build("seed")
       .then((response) => {
         if (!announceBuildCharge(response) && response.built.queries.length === 0) {
-          showSnackbar(NO_PROFILE_SEARCHES_MESSAGE, "info");
+          showSnackbar(t("buildMessages.noSearches"), "info");
         }
       })
       .catch((err: unknown) => {
@@ -493,13 +496,13 @@ export default function JobsForYouView() {
         setSort(applied.sort);
         // Neither the saved search nor the draft had a Location: the run would be refused.
         if ((applied.locations ?? []).length === 0) {
-          setNotice({ severity: "info", message: LOCATION_REQUIRED_MESSAGE });
+          setNotice({ severity: "info", message: text.t("errors.locationRequired") });
           return;
         }
       } catch (err) {
         setNotice({
           severity: "error",
-          message: getJobsErrorMessage(err, "Could not load the saved search. Please try again."),
+          message: getJobsErrorMessage(err, t("view.loadSavedFailed"), text),
         });
         return;
       }
@@ -512,14 +515,14 @@ export default function JobsForYouView() {
 
   const saveCurrentSearch = async (name: string) => {
     await savedSearches.save(name);
-    showSnackbar("Search saved", "success");
+    showSnackbar(t("view.searchSaved"), "success");
   };
 
   const deleteSavedSearch = (saved: SavedJobSearch) => {
     savedSearches
       .remove(saved.id)
       .catch((err: unknown) =>
-        showSnackbar(getJobsErrorMessage(err, "Could not delete the saved search."), "error")
+        showSnackbar(getJobsErrorMessage(err, t("view.deleteSavedFailed"), text), "error")
       );
   };
 
@@ -540,7 +543,7 @@ export default function JobsForYouView() {
       const stack = showInstead(item.postingId);
       leaveFocusRef.current =
         stack && moveFocus
-          ? { postingId: item.postingId, key: stack.key, cell: stack.cell, label: NEXT_FOCUS_LABEL[kind] }
+          ? { postingId: item.postingId, key: stack.key, cell: stack.cell, label: wordsRef.current.t(NEXT_FOCUS_LABEL_KEY[kind]) }
           : null;
     },
     [showInstead]
@@ -556,7 +559,10 @@ export default function JobsForYouView() {
       hide(item.postingId).catch((err: unknown) => {
         leaveFocusRef.current = null;
         setUndo((current) => (current?.kind === "hidden" && current.item.postingId === item.postingId ? null : current));
-        showSnackbar(getJobsErrorMessage(err, "Could not hide the job."), "error");
+        showSnackbar(
+          getJobsErrorMessage(err, wordsRef.current.t("view.hideFailed"), wordsRef.current.text),
+          "error"
+        );
       });
     },
     [hide, showSnackbar, leaveList]
@@ -573,7 +579,7 @@ export default function JobsForYouView() {
     const cells = feedListRef.current?.querySelectorAll<HTMLElement>("ul > li");
     if (!cells || cells.length === 0) return;
     if (cell !== -1) {
-      cells[cell]?.querySelector<HTMLElement>(`button[aria-label='${pending.label}']`)?.focus();
+      cells[cell]?.querySelector<HTMLElement>(`button[aria-label='${pending.label.replace(/'/g, "\\'")}']`)?.focus();
       return;
     }
     cells[Math.min(pending.cell, cells.length - 1)].querySelector<HTMLElement>(FOCUSABLE)?.focus();
@@ -584,7 +590,10 @@ export default function JobsForYouView() {
       setHiddenHere((current) => toggled(current, item.postingId, false));
       unhide(item.postingId).catch((err: unknown) => {
         setHiddenHere((current) => toggled(current, item.postingId, true));
-        showSnackbar(getJobsErrorMessage(err, "Could not restore the job."), "error");
+        showSnackbar(
+          getJobsErrorMessage(err, wordsRef.current.t("view.restoreFailed"), wordsRef.current.text),
+          "error"
+        );
       });
     },
     [unhide, showSnackbar]
@@ -629,7 +638,10 @@ export default function JobsForYouView() {
       forgetApplied(item.postingId);
       unmarkApplied(item.postingId).catch((err: unknown) => {
         setAppliedHere((current) => toggled(current, item.postingId, true));
-        showSnackbar(getJobsErrorMessage(err, "Could not mark the job as not applied."), "error");
+        showSnackbar(
+          getJobsErrorMessage(err, wordsRef.current.t("view.unmarkFailed"), wordsRef.current.text),
+          "error"
+        );
       });
     },
     [unmarkApplied, forgetApplied, showSnackbar]
@@ -647,7 +659,11 @@ export default function JobsForYouView() {
           void mutate(isCvListKey);
           handleUnmarkApplied(item);
         },
-        (err: unknown) => showSnackbar(getJobsErrorMessage(err, "Could not undo the application."), "error")
+        (err: unknown) =>
+          showSnackbar(
+            getJobsErrorMessage(err, wordsRef.current.t("view.undoFailed"), wordsRef.current.text),
+            "error"
+          )
       );
     },
     [forgetApplied, handleUnmarkApplied, mutate, showSnackbar]
@@ -692,7 +708,7 @@ export default function JobsForYouView() {
         focusAfterCancel();
       })
       .catch((err: unknown) =>
-        showSnackbar(getJobsErrorMessage(err, "Could not cancel the scoring. Please try again."), "error")
+        showSnackbar(getJobsErrorMessage(err, t("view.cancelFailed"), text), "error")
       )
       .finally(() =>
         setCancellingRunIds((current) => new Set(Array.from(current).filter((runId) => runId !== run.id)))
@@ -817,7 +833,7 @@ export default function JobsForYouView() {
 
   /** The drawer's stack bar: its arrows wait while "Did you apply?" is open for the job it shows. */
   const drawerStackBar = renderStackBar(
-    drawerJob !== null && applyQuestions.isOpen(drawerJob, "drawer") ? DRAWER_STACK_LOCKED : undefined
+    drawerJob !== null && applyQuestions.isOpen(drawerJob, "drawer") ? t("view.drawerStackLocked") : undefined
   );
 
   const searching = searchRun.isActive || searchRun.starting || searchResultsLoading;
@@ -842,16 +858,16 @@ export default function JobsForYouView() {
     if (searching) {
       return {
         icon: <TravelExploreIcon />,
-        title: "Searching for jobs",
-        description: "Jobs show up here as they are found.",
+        title: t("view.searchingTitle"),
+        description: t("view.searchingDescription"),
       };
     }
     // All holds the newest search's jobs, and this one ended without any.
     if (searchRun.run?.status === "failed") {
       return {
         icon: <SearchOffIcon />,
-        title: "The last search did not finish",
-        description: "Search again to see its jobs.",
+        title: t("view.failedTitle"),
+        description: t("view.failedDescription"),
       };
     }
     if (status?.hasPreviousSearch) {
@@ -859,16 +875,16 @@ export default function JobsForYouView() {
       return (feed.counts?.hidden ?? 0) > 0
         ? {
             icon: <SearchOffIcon />,
-            title: "No jobs to show",
-            description: "Jobs you hid are in the Hidden tab. Try different or broader searches.",
+            title: t("view.allHiddenTitle"),
+            description: t("view.allHiddenDescription"),
           }
-        : { icon: <SearchOffIcon />, title: "No jobs found", description: "Try different or broader searches." };
+        : { icon: <SearchOffIcon />, title: t("view.noJobsTitle"), description: t("view.noJobsDescription") };
     }
     return {
       icon: <TravelExploreIcon />,
-      title: "Start a search",
-      description: "Add searches above, or let us build them from your profile.",
-      action: draft.queries.length === 0 ? { label: "Build from my profile", onClick: buildIntoEditor } : undefined,
+      title: t("view.startTitle"),
+      description: t("view.startDescription"),
+      action: draft.queries.length === 0 ? { label: t("view.buildFromProfile"), onClick: buildIntoEditor } : undefined,
     };
   };
 
@@ -919,17 +935,17 @@ export default function JobsForYouView() {
               // Without an account a retry fails the same way: signing in again is the way out.
               getJobsErrorCode(inboxBuildError) === "ACCOUNT_NOT_FOUND" ? undefined : (
                 <Button color="inherit" size="small" onClick={buildIntoEditor} disabled={draft.building}>
-                  Try again
+                  {t("view.tryAgain")}
                 </Button>
               )
             }
           >
-            {describeBuildError(inboxBuildError)}
+            {describeBuildError(inboxBuildError, t, text)}
           </Toast>
         )}
         {boardImport.failed && (
           <Toast severity="info" onClose={boardImport.dismissFailed}>
-            {BOARD_IMPORT_FAILED_MESSAGE}
+            {t("boardImport.failed")}
           </Toast>
         )}
         {draft.error !== undefined && !draftLoaded && (
@@ -937,11 +953,11 @@ export default function JobsForYouView() {
             severity="error"
             action={
               <Button color="inherit" size="small" onClick={() => void draft.refresh()}>
-                Try again
+                {t("view.tryAgain")}
               </Button>
             }
           >
-            Could not load your searches.
+            {t("view.loadSearchesFailed")}
           </Alert>
         )}
         {draft.saveError !== null &&
@@ -949,11 +965,11 @@ export default function JobsForYouView() {
           // Without an account no save can work: sending it again would fail the same way.
           (getJobsErrorCode(draft.saveError) === "ACCOUNT_NOT_FOUND" ? (
             <Toast severity="error" onClose={() => setDismissedSaveError(draft.saveError)}>
-              {ACCOUNT_NOT_FOUND_MESSAGE}
+              {text.t("errors.accountNotFound")}
             </Toast>
           ) : (
             <Toast severity="warning" onClose={() => setDismissedSaveError(draft.saveError)}>
-              Your latest search changes are not saved yet. They are sent again with your next change or search.
+              {t("view.changesNotSaved")}
             </Toast>
           ))}
       </Box>
@@ -976,14 +992,14 @@ export default function JobsForYouView() {
       <JobFiltersPanel {...filters} open={filters.open && state.tab === "jobs"}>
         <Page>
           <PageHeader
-            title="Jobs For You"
+            title={t("view.title")}
             description={
               <>
-                Jobs matched to your profile, with the skills you have and the ones you are missing.
+                {t("view.description")}
                 {/* About Curri's whole board, not this list. */}
                 {boardStats && (
                   <Box component="span" sx={{ display: "block", mt: 0.5 }}>
-                    {`Curri has ${openJobsText(boardStats)}, updated daily.`}
+                    {t("view.boardLine", { stats: openJobsText(boardStats, text) })}
                   </Box>
                 )}
               </>
@@ -994,13 +1010,13 @@ export default function JobsForYouView() {
             value={state.tab}
             onChange={(_event, next: JobsTab) => setTab(next)}
             variant="scrollable"
-            aria-label="Jobs For You sections"
+            aria-label={t("view.sections")}
             sx={{ borderBottom: 1, borderColor: "divider" }}
           >
-            <Tab value="jobs" label="Jobs" id={tabId("jobs")} aria-controls={panelId("jobs")} />
+            <Tab value="jobs" label={t("view.jobsTab")} id={tabId("jobs")} aria-controls={panelId("jobs")} />
             <Tab
               value="searches"
-              label={`Saved searches (${savedSearches.savedSearches.length})`}
+              label={t("view.savedSearchesTab", { count: savedSearches.savedSearches.length })}
               id={tabId("searches")}
               aria-controls={panelId("searches")}
             />
@@ -1018,7 +1034,7 @@ export default function JobsForYouView() {
                 boardCarryOver.notice.undo &&
                 !searchRun.starting && (
                   <Button size="small" color="inherit" onClick={boardCarryOver.notice.undo}>
-                    Undo
+                    {t("view.undo")}
                   </Button>
                 )
               }
@@ -1058,15 +1074,15 @@ export default function JobsForYouView() {
                     severity="error"
                     action={
                       <Button color="inherit" size="small" onClick={() => void refreshStatus()}>
-                        Try again
+                        {t("view.tryAgain")}
                       </Button>
                     }
                   >
-                    Could not load Jobs For You. Please try again.
+                    {t("view.loadFailed")}
                   </Alert>
                 ) : (
                   <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
-                    <CircularProgress aria-label="Loading Jobs For You" />
+                    <CircularProgress aria-label={t("view.loading")} />
                   </Box>
                 ))}
               {status && renderInbox(list)}
@@ -1082,7 +1098,7 @@ export default function JobsForYouView() {
               onLoad={(saved) => void runSavedSearch(saved)}
               onDelete={deleteSavedSearch}
               disabled={searching || applying}
-              saveAction={renderSaveSearch({ label: "Save current search" })}
+              saveAction={renderSaveSearch({ label: t("view.saveCurrentSearch") })}
             />
           </TabPanel>
         </Page>
@@ -1092,8 +1108,8 @@ export default function JobsForYouView() {
 
       <PostingDescriptionDialog
         open={describeTarget !== null}
-        title="Add the full description"
-        submitLabel="Save and score"
+        title={t("view.addDescriptionTitle")}
+        submitLabel={t("view.saveAndScore")}
         onSave={saveDescriptionAndScore}
         onClose={() => setDescribeTarget(null)}
       />
@@ -1127,20 +1143,20 @@ export default function JobsForYouView() {
         }}
         title={
           shownCancelTarget
-            ? `Cancel scoring ${shownCancelTarget.total} ${shownCancelTarget.total === 1 ? "job" : "jobs"}?`
+            ? t("view.cancelTitle", { count: shownCancelTarget.total })
             : ""
         }
         // The sentence describes the dialog, so it is announced with the title.
         subtitle={
           shownCancelTarget?.total === 1
-            ? "It has not started, so nothing is charged. You can score it again later."
-            : "They have not started, so nothing is charged. You can score them again later."
+            ? t("view.cancelSubtitleOne")
+            : t("view.cancelSubtitleMany")
         }
         actions={
           <>
-            <Button onClick={() => setCancelTarget(null)}>Keep waiting</Button>
+            <Button onClick={() => setCancelTarget(null)}>{t("view.keepWaiting")}</Button>
             <Button variant="contained" autoFocus onClick={() => cancelTarget && cancelRun(cancelTarget, true)}>
-              Cancel scoring
+              {t("view.cancelScoring")}
             </Button>
           </>
         }
@@ -1154,11 +1170,13 @@ export default function JobsForYouView() {
           onClose={() => setUndo(null)}
           action={
             <Button size="small" onClick={handleUndo}>
-              Undo
+              {t("view.undo")}
             </Button>
           }
         >
-          {undo.kind === "hidden" ? `Hidden "${undo.item.job.title}"` : `Marked "${undo.item.job.title}" as applied`}
+          {undo.kind === "hidden"
+            ? t("view.hiddenToast", { title: undo.item.job.title })
+            : t("view.appliedToast", { title: undo.item.job.title })}
         </Toast>
       )}
     </Box>

@@ -3,6 +3,8 @@
 import { Box, Tooltip } from "@mui/material";
 import RequirementChip, { type RequirementStatus } from "@/components/ui/RequirementChip";
 import { formatYears } from "@/lib/jobs/jobUtils";
+import { englishText, type JobsText } from "@/lib/jobs/jobsText";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import type { ExperienceVerdict, JobMatchScore, MatchExperience } from "@/types/jobs.types";
 import { skillKey } from "./JobSkillChips";
 
@@ -32,22 +34,27 @@ const EXPERIENCE_STATUS: Record<ExperienceVerdict, RequirementStatus | null> = {
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** "3+ years", else "Senior level", else nothing (the judge said the posting asks something but not what). */
-function experienceLabel(experience: MatchExperience): string | null {
+function experienceLabel(experience: MatchExperience, { t }: JobsText): string | null {
   if (experience.requiredYears !== null && experience.requiredYears > 0) {
-    return `${Math.round(experience.requiredYears * 10) / 10}+ years`;
+    return t("experience.askedYears", { years: Math.round(experience.requiredYears * 10) / 10 });
   }
-  return experience.requiredLevel ? `${capitalize(experience.requiredLevel)} level` : null;
+  return experience.requiredLevel ? t("requirementChips.level", { level: capitalize(experience.requiredLevel) }) : null;
 }
 
 /** The experience chip, or null when the score has none to show. */
-export function experienceChipEntry(experience: MatchExperience | null | undefined): RequirementChipEntry | null {
+export function experienceChipEntry(
+  experience: MatchExperience | null | undefined,
+  text: JobsText = englishText
+): RequirementChipEntry | null {
   if (!experience) return null;
   const status = EXPERIENCE_STATUS[experience.verdict];
-  const label = experienceLabel(experience);
+  const label = experienceLabel(experience, text);
   if (!status || !label) return null;
   // Only a requirement not fully met says what the user has.
   const note =
-    status !== "met" && experience.candidateYears !== null ? `you have ${formatYears(experience.candidateYears)}` : undefined;
+    status !== "met" && experience.candidateYears !== null
+      ? text.t("requirementChips.youHave", { duration: formatYears(experience.candidateYears, text) })
+      : undefined;
   return { label, status, note };
 }
 
@@ -60,9 +67,12 @@ export function experienceChipEntry(experience: MatchExperience | null | undefin
  * Empty for a score with neither requirements nor an experience chip (an
  * older score).
  */
-export function requirementChipEntries(match: Pick<JobMatchScore, "requirements" | "experience"> | null | undefined): RequirementChipEntry[] {
+export function requirementChipEntries(
+  match: Pick<JobMatchScore, "requirements" | "experience"> | null | undefined,
+  text: JobsText = englishText
+): RequirementChipEntry[] {
   const requirements = match?.requirements ?? [];
-  const experience = experienceChipEntry(match?.experience);
+  const experience = experienceChipEntry(match?.experience, text);
   if (requirements.length === 0 && !experience) return [];
   const seen = new Set<string>();
   const toEntries = (kind: "must" | "nice") =>
@@ -91,11 +101,13 @@ const visuallyHiddenSx = {
   whiteSpace: "nowrap",
 } as const;
 
-const STATUS_WORD: Record<RequirementStatus, string> = { met: "met", partial: "partly met", missing: "missing" };
-
 /** A requirement in the "+N" tooltip: "5+ years (partly met, you have 1.5 years)". */
-const restText = (entry: RequirementChipEntry) =>
-  `${entry.label} (${STATUS_WORD[entry.status]}${entry.note ? `, ${entry.note}` : ""})`;
+const restText = (entry: RequirementChipEntry, { t }: JobsText) => {
+  const status = t(`requirementChips.${entry.status}`);
+  return entry.note
+    ? t("requirementChips.restWithNote", { label: entry.label, status, note: entry.note })
+    : t("requirementChips.rest", { label: entry.label, status });
+};
 
 export interface JobRequirementChipsProps {
   entries: RequirementChipEntry[];
@@ -110,6 +122,7 @@ export interface JobRequirementChipsProps {
  * entries.
  */
 export default function JobRequirementChips({ entries, max = MAX_REQUIREMENT_CHIPS }: JobRequirementChipsProps) {
+  const text = useJobsText();
   if (entries.length === 0) return null;
   const shown = entries.slice(0, max);
   const rest = entries.slice(max);
@@ -120,7 +133,7 @@ export default function JobRequirementChips({ entries, max = MAX_REQUIREMENT_CHI
         <RequirementChip key={`${index}:${entry.label}`} label={entry.label} status={entry.status} note={entry.note} />
       ))}
       {rest.length > 0 && (
-        <Tooltip title={rest.map(restText).join(", ")} describeChild arrow>
+        <Tooltip title={rest.map((entry) => restText(entry, text)).join(", ")} describeChild arrow>
           <Box
             component="span"
             tabIndex={0}
@@ -144,7 +157,7 @@ export default function JobRequirementChips({ entries, max = MAX_REQUIREMENT_CHI
           >
             {`+${rest.length}`}
             <Box component="span" sx={visuallyHiddenSx}>
-              {` more ${rest.length === 1 ? "requirement" : "requirements"}`}
+              {text.t("requirementChips.more", { count: rest.length })}
             </Box>
           </Box>
         </Tooltip>

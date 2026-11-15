@@ -1,20 +1,24 @@
 import React from 'react';
+import { useTranslations } from 'next-intl';
 import { Typography } from '@mui/material';
 
-const TourStep: React.FC = () => (
+const TourStep: React.FC = () => {
+  const t = useTranslations('app.tutorial.tour');
+  return (
   <>
     <Typography variant="subtitle1" component="h3" sx={{ fontWeight: 600 }}>
-      Take a Quick Tour
+      {t('title')}
     </Typography>
 
     <Typography variant="body2" sx={{ color: "text.secondary" }}>
-      Let&apos;s explore the dashboard together! We&apos;ll show you where everything is and how to make the most of Curri&apos;s features.
+      {t('body')}
     </Typography>
 
     <Typography variant="caption" sx={{ color: "text.secondary" }}>
-      This will only take a minute!
+      {t('hint')}
     </Typography>
   </>
-);
+  );
+};
 
 export default TourStep;

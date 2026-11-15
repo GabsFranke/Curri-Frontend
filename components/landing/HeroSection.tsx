@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useRef, type PointerEvent } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
-import { DisplayTitle, Lede, PublicContainer, START_FREE_HREF } from "@/components/public";
-import { formatCount } from "@/components/jobs/BoardStatsLine";
+import { DisplayTitle, Lede, PublicContainer, startFreeHref } from "@/components/public";
 import { useBoardStats } from "@/components/dashboard/views/jobs-for-you/hooks/useBoardStats";
-import { MODEL_PRICES, SIGNUP_CREDIT, formatMoney } from "@/lib/pricing";
+import { MODEL_PRICES, SIGNUP_CREDIT } from "@/lib/pricing";
 import type { BoardStats } from "@/types/jobs.types";
 import ArrowLink from "./ArrowLink";
 import HeroField from "./HeroField";
@@ -24,6 +24,8 @@ export interface HeroSectionProps {
 
 /** The home page's first band: the pitch and its two calls to action, the 2.5D scene, over the WebGL field. */
 export default function HeroSection({ boardStats }: HeroSectionProps) {
+  const locale = useLocale();
+  const t = useTranslations("marketing");
   // The page's stats can be missing (the backend did not answer in time) or old: a new server
   // instance first serves the page as it was built. Without the countries the globe draws the
   // land only, so the browser then asks for the stats itself.
@@ -123,19 +125,16 @@ export default function HeroSection({ boardStats }: HeroSectionProps) {
           })}
         >
           <Box sx={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
-            <DisplayTitle level={1} id="hero-title" eyebrow="AI resume builder + free job board">
-              A resume tailored to every job you apply{" "}to.
+            <DisplayTitle level={1} id="hero-title" eyebrow={t("landing.hero.eyebrow")}>
+              {t("landing.hero.title")}
             </DisplayTitle>
-            <Lede>
-              Paste a job posting. Curri picks the experience that fits, writes the CV, and shows you each step and what
-              it cost.
-            </Lede>
+            <Lede>{t("landing.hero.lede")}</Lede>
             <Box sx={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", alignItems: "center" }}>
-              <Button variant="contained" size="large" href={START_FREE_HREF} sx={{ height: 48, px: 2.5 }}>
-                Start free with ${SIGNUP_CREDIT} credit
+              <Button variant="contained" size="large" href={startFreeHref(locale)} sx={{ height: 48, px: 2.5 }}>
+                {t("landing.hero.startFree", { credit: SIGNUP_CREDIT })}
               </Button>
               <ArrowLink href="/jobs">
-                {stats ? `Browse ${formatCount(stats.jobs)} open jobs` : "Browse open jobs"}
+                {stats ? t("landing.hero.browseCount", { count: stats.jobs }) : t("landing.hero.browse")}
               </ArrowLink>
             </Box>
             <Typography
@@ -150,7 +149,7 @@ export default function HeroSection({ boardStats }: HeroSectionProps) {
                 lineHeight: 1.5,
                 "& b": { color: "text.primary", fontWeight: 500 },
               })]}>
-              CVs from about <b>{formatMoney(MODEL_PRICES.glm.cv)}</b> · Every feature on every account
+              {t.rich("landing.hero.caption", { price: MODEL_PRICES.glm.cv, b: (chunks) => <b>{chunks}</b> })}
             </Typography>
           </Box>
           <HeroScene stageRef={stageRef} />

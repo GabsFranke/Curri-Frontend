@@ -1,13 +1,14 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
+import { usePathname } from "@/i18n/navigation";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 
 import { bottomNavHeight } from "@/styles/theme";
 import { NAV_ICONS } from "./DashboardNav";
-import { SECTION_LABELS, SHELL_PATHS, getShellRoute, type ShellSection } from "./shellRoutes";
+import { SHELL_PATHS, getShellRoute, type ShellSection } from "./shellRoutes";
 
 const SECTIONS: ShellSection[] = ["jobs", "cvs", "templates", "applications", "profile"];
 
@@ -16,12 +17,13 @@ const SECTIONS: ShellSection[] = ["jobs", "cvs", "templates", "applications", "p
  * rail. The rail's small label keeps "Applications" inside a fifth of a 360px screen.
  */
 export default function MobileBottomNav() {
+  const t = useTranslations("app.shell");
   const { section: activeSection } = getShellRoute(usePathname() ?? "");
 
   return (
     <Box
       component="nav"
-      aria-label="Main"
+      aria-label={t("nav.main")}
       className="mobile-bottom-nav"
       sx={(theme) => ({
         position: "fixed",
@@ -61,7 +63,7 @@ export default function MobileBottomNav() {
           >
             <Icon fontSize="small" />
             <Typography variant="navLabel" component="span">
-              {SECTION_LABELS[section]}
+              {t(`sections.${section}`)}
             </Typography>
           </Box>
         );

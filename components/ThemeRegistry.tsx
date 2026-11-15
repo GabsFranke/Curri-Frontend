@@ -3,7 +3,7 @@
 import * as React from "react";
 import { ThemeProvider } from "@mui/material/styles";
 import CssBaseline from "@mui/material/CssBaseline";
-import { usePathname } from "next/navigation";
+import { usePathname } from "@/i18n/navigation";
 import { useUiStore } from "../store/uiStore";
 import { createAppTheme } from "../styles/theme";
 import { revealThemedPage } from "../styles/themeInitScript";

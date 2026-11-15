@@ -1,0 +1,376 @@
+{
+  "age": {
+    "today": "Aujourd'hui",
+    "todayInline": "aujourd'hui",
+    "days": "il y a {count} j",
+    "weeks": "il y a {count} sem.",
+    "months": "il y a {count} mois"
+  },
+  "updatedAgo": {
+    "justNow": "à l'instant",
+    "minutes": "{count, plural, one {il y a # minute} other {il y a # minutes}}",
+    "hours": "{count, plural, one {il y a # heure} other {il y a # heures}}",
+    "days": "{count, plural, one {il y a {count} jour} other {il y a {count} jours}}"
+  },
+  "matchTier": {
+    "strong": "Forte correspondance",
+    "moderate": "Bonne correspondance",
+    "weak": "Ambitieux",
+    "unscored": "Non évalué"
+  },
+  "matchTierRange": {
+    "strong": "{min}+",
+    "moderate": "{min}-{max}",
+    "weak": "moins de {max}"
+  },
+  "matchBadge": "{score} % {tier}",
+  "roleCategory": {
+    "frontend": "Frontend",
+    "backend": "Backend",
+    "fullstack": "Full stack",
+    "mobile": "Mobile",
+    "data": "Data",
+    "ml_ai": "Machine learning et IA",
+    "devops_platform": "DevOps et plateforme",
+    "security": "Sécurité",
+    "qa": "QA et tests",
+    "design": "Design",
+    "product": "Produit",
+    "engineering_management": "Direction technique",
+    "other": "Autre"
+  },
+  "experience": {
+    "none": "Aucune expérience requise",
+    "upToYears": "Jusqu'à {years} ans d'expérience",
+    "years": "{years}+ {years, plural, one {an} other {ans}} d'expérience",
+    "chipNone": "Sans expérience",
+    "chipYears": "{years}+ ans",
+    "duration": "{years, plural, one {# an} other {# ans}}",
+    "askedYears": "{years}+ ans",
+    "you": "Vous : {details}.",
+    "asks": "Demandé : {details}."
+  },
+  "experienceVerdict": {
+    "meets": "Correspond à l'expérience demandée",
+    "close": "Proche de l'expérience demandée",
+    "below": "En dessous de l'expérience demandée",
+    "above": "Au-dessus du niveau demandé",
+    "not_stated": "L'offre ne demande pas d'expérience particulière",
+    "fallback": "Expérience"
+  },
+  "roleVerdict": {
+    "match": "votre domaine principal",
+    "adjacent": "proche de votre domaine principal",
+    "different": "en dehors de votre domaine principal"
+  },
+  "roleVerdictAlone": {
+    "match": "Votre domaine principal",
+    "adjacent": "Proche de votre domaine principal",
+    "different": "En dehors de votre domaine principal"
+  },
+  "roleWithCategory": "{category} : {verdict}",
+  "withNote": "{sentence}. {note}",
+  "sentenceEnd": "{sentence}.",
+  "outdatedReason": {
+    "profile": "Votre profil a changé depuis ce score",
+    "description": "La description a changé",
+    "scorer": "Évalué avec une version antérieure"
+  },
+  "shortDescriptionNote": "Description courte : ouvrez l'offre pour tous les détails",
+  "shortDescriptionNotScored": "Description courte, cette offre n'est donc pas évaluée",
+  "location": {
+    "remote": "Télétravail",
+    "withRemote": "{location} (télétravail)"
+  },
+  "salary": {
+    "perPeriod": {
+      "hour": "{amount}/heure",
+      "day": "{amount}/jour",
+      "week": "{amount}/semaine",
+      "month": "{amount}/mois",
+      "year": "{amount}/an"
+    },
+    "from": "À partir de {amount}",
+    "upTo": "Jusqu'à {amount}",
+    "estimate": {
+      "range": "environ {amounts} USD par an",
+      "from": "à partir d'environ {amount} USD par an",
+      "upTo": "jusqu'à environ {amount} USD par an",
+      "partTime": "{text} (estimation à temps plein)"
+    },
+    "ratesCredit": "Taux de change : Exchange Rate API"
+  },
+  "cost": {
+    "about": "environ {amount}",
+    "lessThan": "moins de {amount}"
+  },
+  "errors": {
+    "locationRequired": "Ajoutez le pays depuis lequel vous pouvez travailler dans Localisation, puis lancez la recherche.",
+    "jobNotFound": "Cette offre n'est plus dans votre liste.",
+    "accountNotFound": "Votre compte est introuvable. Reconnectez-vous.",
+    "nothingToScore": "Toutes ces offres sont déjà évaluées ou en attente d'évaluation.",
+    "nothingScorable": "Aucune de ces offres ne peut être évaluée : leurs descriptions sont trop courtes. Ajoutez la description complète d'une offre depuis sa carte pour l'évaluer.",
+    "profileEmpty": "Remplissez d'abord votre profil : un score compare l'offre à celui-ci.",
+    "matchQueueFull": "Trop de demandes d'évaluation sont en attente. Réessayez quand certaines seront terminées.",
+    "estimateChanged": "Le coût a changé. Vérifiez la nouvelle estimation.",
+    "noResponse": "Impossible de joindre Curri. Vérifiez votre connexion et réessayez.",
+    "publicSearchUnavailable": "La recherche d'offres est temporairement indisponible. Réessayez dans quelques minutes.",
+    "providerBudgetExceeded": "Vous avez lancé beaucoup de recherches en peu de temps. Patientez quelques minutes et réessayez.",
+    "templateNotFound": "Ce modèle n'est plus disponible. Choisissez-en un autre.",
+    "cvNotFound": "Ce CV n'existe plus. Choisissez-en un autre.",
+    "searchInProgress": "Une recherche est déjà en cours. Ses offres apparaîtront ici au fur et à mesure.",
+    "draftEmpty": "Ajoutez d'abord au moins une requête de recherche.",
+    "unknownCurrency": "Les salaires dans cette devise ne peuvent pas encore être comparés. Choisissez une autre devise pour le filtre de salaire.",
+    "tailorInProgress": "Un CV est déjà en cours d'adaptation pour cette offre. Patientez un instant et réessayez.",
+    "savedSearchNotFound": "Cette recherche enregistrée n'existe plus.",
+    "runNotCancellable": "Cette évaluation a déjà commencé et ne peut plus être annulée.",
+    "descriptionTooShort": "Cette offre n'a qu'une courte description. Ajoutez sa description complète pour l'évaluer.",
+    "tooManyRequests": "Trop de requêtes. Patientez un instant et réessayez."
+  },
+  "employmentType": {
+    "FULLTIME": "Temps plein",
+    "PARTTIME": "Temps partiel",
+    "CONTRACTOR": "Contrat",
+    "INTERN": "Stage",
+    "TEMPORARY": "Temporaire",
+    "VOLUNTEER": "Bénévolat",
+    "PER_DIEM": "À la journée",
+    "OTHER": "Autre"
+  },
+  "seniority": {
+    "intern": "Stagiaire",
+    "entry": "Débutant",
+    "mid": "Confirmé",
+    "senior": "Senior",
+    "lead": "Lead / Staff / Principal",
+    "director": "Directeur / Dirigeant"
+  },
+  "requiredSeniority": {
+    "entry": "Débutant",
+    "junior": "Junior",
+    "mid": "Confirmé",
+    "senior": "Senior",
+    "lead": "Lead / Staff / Principal",
+    "executive": "Directeur / Dirigeant"
+  },
+  "datePosted": {
+    "day": "Dernières 24 heures",
+    "3days": "3 derniers jours",
+    "week": "Dernière semaine",
+    "2weeks": "2 dernières semaines",
+    "month": "Dernier mois",
+    "any": "N'importe quand"
+  },
+  "sort": {
+    "found": "Trouvées récemment",
+    "posted": "Publiées récemment",
+    "match": "Meilleure correspondance",
+    "relevance": "Pertinence de la recherche"
+  },
+  "eligibility": {
+    "worldwide": "Tout le monde, dans le monde entier",
+    "unknown": "Non précisé",
+    "candidatesIn": "Candidats : {countries}",
+    "candidatesInMore": "Candidats : {countries} <toggle>et {count} de plus</toggle>",
+    "candidatesInAll": "Candidats : {countries} <toggle>Afficher moins</toggle>"
+  },
+  "timeZones": {
+    "any": "Tous fuseaux horaires",
+    "range": "{from} à {to}"
+  },
+  "filters": {
+    "groups": {
+      "results": "Résultats",
+      "role": "Poste",
+      "location": "Lieu",
+      "pay": "Rémunération",
+      "company": "Entreprise"
+    },
+    "categories": {
+      "datePosted": "Date de publication",
+      "exclude": "Exclure des offres",
+      "matchScore": "Score de correspondance",
+      "jobTitle": "Intitulé du poste",
+      "keywords": "Mots-clés et compétences",
+      "experience": "Expérience",
+      "jobType": "Type de contrat",
+      "workplace": "Lieu de travail",
+      "location": "Lieu",
+      "salary": "Salaire",
+      "company": "Entreprise"
+    },
+    "prefix": {
+      "titleIncludes": "Titre",
+      "titleExcludes": "Titre sans",
+      "keywordIncludes": "Mot-clé",
+      "keywordExcludes": "Sans",
+      "companies": "Entreprise",
+      "excludeCompanies": "Masquer l'entreprise",
+      "locations": "Lieu",
+      "eligibleCountries": "Ouvert à"
+    },
+    "chipWithPrefix": "{prefix} : {value}",
+    "flags": {
+      "excludeWorldwide": "Pas d'offres mondiales",
+      "includeUnknownReach": "Inclut les offres qui n'indiquent pas qui peut postuler",
+      "salaryRequired": "Salaire indiqué",
+      "hideStale": "Masquer les offres peut-être closes",
+      "hideViewed": "Masquer les offres vues"
+    },
+    "remote": "Télétravail",
+    "onSite": "Sur site",
+    "groupNames": {
+      "employmentTypes": "Type de contrat",
+      "seniorities": "Niveau",
+      "matchTiers": "Score de correspondance"
+    },
+    "twoValues": "{first}, {second}",
+    "moreValues": "{first}, {second} +{count}"
+  },
+  "facts": {
+    "location": "Lieu",
+    "whoCanApply": "Qui peut postuler",
+    "timeZones": "Fuseaux horaires",
+    "experience": "Expérience",
+    "jobType": "Type de contrat",
+    "posted": "Publiée",
+    "salary": "Salaire",
+    "remote": "Télétravail",
+    "postedDate": "<time>{date}</time>",
+    "postedWithAge": "<time>{date}</time> ({age})"
+  },
+  "stale": {
+    "label": "Peut-être close",
+    "noLongerAccepting": "Cette offre n'accepte peut-être plus de candidatures.",
+    "expiredOn": "L'annonce a expiré le {date}.",
+    "postedOn": "Publiée le {date}.",
+    "postedUnknown": "Date de publication inconnue."
+  },
+  "outdatedChip": "Score peut-être obsolète",
+  "stateChips": {
+    "saved": "Enregistrée",
+    "applied": "Envoyée",
+    "tailored": "Adaptée",
+    "hidden": "Masquée"
+  },
+  "card": {
+    "viewed": "Vue",
+    "requirements": "Exigences",
+    "skills": "Compétences",
+    "updating": "Mise à jour...",
+    "rescore": "Réévaluer"
+  },
+  "skills": {
+    "inYourProfile": ", dans votre profil",
+    "more": " {count, plural, one {autre compétence} other {autres compétences}}"
+  },
+  "requirementChips": {
+    "level": "niveau {level}",
+    "youHave": "vous avez {duration}",
+    "met": "remplie",
+    "partial": "en partie",
+    "missing": "manquante",
+    "rest": "{label} ({status})",
+    "restWithNote": "{label} ({status}, {note})",
+    "more": " {count, plural, one {autre exigence} other {autres exigences}}"
+  },
+  "checklist": {
+    "notFound": "Introuvable dans votre profil",
+    "mustHave": "Indispensable",
+    "niceToHave": "Atout",
+    "met": "Remplies : ",
+    "missing": "Manquantes : ",
+    "experience": "Expérience",
+    "role": "Poste"
+  },
+  "stackBar": {
+    "position": "<position>{index} sur {total} offres chez </position><name>{company}</name>",
+    "previous": "Offre précédente chez {company}",
+    "next": "Offre suivante chez {company}",
+    "loadFailed": "Impossible de charger plus d'offres de {company}.",
+    "announcement": "Offre {index} sur {total} : {title}"
+  },
+  "grid": {
+    "label": "Offres"
+  },
+  "pagination": {
+    "summary": "Affichage de {first} à {last} sur {total} {unit}",
+    "unitJobs": "offres",
+    "goToPage": "Aller à la page {page}",
+    "page": "page {page}",
+    "goToFirst": "Aller à la première page",
+    "goToLast": "Aller à la dernière page",
+    "goToNext": "Aller à la page suivante",
+    "goToPrevious": "Aller à la page précédente"
+  },
+  "searchBar": {
+    "label": "Rechercher des offres",
+    "placeholder": "Intitulé, compétence ou entreprise",
+    "submit": "Rechercher",
+    "searchingFor": "Recherche de",
+    "empty": "Aucune requête de recherche pour l'instant"
+  },
+  "dialog": {
+    "close": "Fermer"
+  },
+  "attribution": {
+    "remoteJobsFrom": "Offres en télétravail de {name}",
+    "jobsFrom": "Offres d'emploi de {name}"
+  },
+  "stats": {
+    "openJobs": "{jobs, number} {jobs, plural, one {offre ouverte} other {offres ouvertes}} de {companies, number} {companies, plural, one {entreprise} other {entreprises}}",
+    "line": "{stats}.",
+    "lineFresh": "{stats}. Mise à jour quotidienne ; sites carrière des entreprises vérifiés le <time>{date}</time>.",
+    "lineChecked": "{stats}. Sites carrière des entreprises vérifiés le <time>{date}</time>."
+  },
+  "board": {
+    "title": "Offres d'emploi gratuites : parcourez les dernières annonces",
+    "description": "Parcourez les offres d'emploi les plus récentes des sites carrière d'entreprises et des sites d'emploi. Filtrez par télétravail, salaire et niveau d'expérience. Inscrivez-vous gratuitement pour voir à quel point vous correspondez à chaque offre.",
+    "descriptionWithStats": "Cherchez parmi {jobs, number} {jobs, plural, one {offre d'emploi ouverte} other {offres d'emploi ouvertes}} de {companies, number} {companies, plural, one {entreprise} other {entreprises}}, gratuitement. Mise à jour quotidienne. Filtrez par télétravail, salaire et niveau d'expérience.",
+    "searchTitle": "Offres d'emploi : {words}",
+    "searchDescription": "Parcourez les offres d'emploi ouvertes ({words}) des sites carrière d'entreprises et des sites d'emploi. Filtrez par télétravail, salaire et niveau d'expérience. Inscrivez-vous gratuitement pour voir à quel point vous correspondez.",
+    "shareImageAlt": "Curri - Créateur de CV avec IA",
+    "breadcrumbHome": "Accueil",
+    "breadcrumbJobs": "Offres",
+    "loading": "Chargement des offres",
+    "stillLooking": "Nous vérifions encore d'autres sites d'emploi. Les nouvelles offres apparaissent ici dès leur arrivée.",
+    "tooManySearches": "Trop de recherches en ce moment. Patientez une minute et réessayez.",
+    "searchingTitle": "Recherche d'offres",
+    "searchingDescription": "Les nouvelles offres apparaissent ici dès leur arrivée.",
+    "unavailableTitle": "Recherche indisponible",
+    "noJobsTitle": "Aucune offre trouvée",
+    "noJobsDescription": "Essayez d'autres mots ou retirez un filtre.",
+    "noJobsYetTitle": "Aucune offre pour l'instant",
+    "noJobsYetDescription": "Réessayez bientôt.",
+    "foundCount": "{count, plural, one {# offre trouvée} other {# offres trouvées}}",
+    "foundSoFar": "{count, plural, one {# offre trouvée pour l'instant} other {# offres trouvées pour l'instant}}",
+    "latestJobs": "Dernières offres",
+    "heading": "Offres d'emploi : {words}",
+    "intro": "Cherchez des offres ouvertes, gratuitement. Inscrivez-vous pour voir comment votre profil correspond à chacune.",
+    "scoreJobs": "Évaluer les offres",
+    "sectionsLabel": "Sections des offres d'emploi",
+    "tabJobs": "Offres",
+    "tabSavedSearches": "Recherches enregistrées",
+    "saveSearch": "Enregistrer la recherche",
+    "autoScore": "Évaluation auto",
+    "jobListings": "Liste des offres"
+  },
+  "detail": {
+    "backToJobs": "Retour aux offres",
+    "viewOn": "Voir sur {name}",
+    "applyOnEmployer": "Postuler sur le site de l'employeur",
+    "noApplyLink": "Cette annonce n'a pas de lien pour postuler. Cherchez le poste sur le site de l'employeur.",
+    "dataFrom": "Données de l'offre : {name}",
+    "ctaTitle": "Voyez comment votre profil correspond",
+    "ctaBody": "Obtenez un score de correspondance, les compétences qui vous manquent et un CV adapté à ce poste.",
+    "signUp": "S'inscrire gratuitement",
+    "descriptionHeading": "Description du poste",
+    "noDescription": "Aucune description n'a été fournie pour cette annonce.",
+    "metaTitleFallback": "Détails de l'offre",
+    "metaTitleNotFound": "Offre introuvable",
+    "metaTitle": "{title} chez {company}",
+    "metaDescriptionFallback": "{title}. Postulez sur le site de l'employeur.",
+    "tooManyTitle": "Trop de requêtes en ce moment",
+    "tooManyDescription": "Réessayez dans une minute."
+  }
+}

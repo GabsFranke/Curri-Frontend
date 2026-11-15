@@ -5,6 +5,7 @@ import { Box, Card, CardContent, Skeleton } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import type { Breakpoint, SxProps, Theme } from "@mui/material/styles";
 import { REDUCED_MOTION, animate, usePrefersReducedMotion } from "@/lib/motion";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 
 export interface JobCardGridProps {
   /** Usually `JobCard` elements; each child is wrapped in a list item. */
@@ -17,7 +18,7 @@ export interface JobCardGridProps {
   stale?: boolean;
   /** Columns per breakpoint, defaults to one column, two from `lg`. */
   columns?: Partial<Record<Breakpoint, number>>;
-  /** Accessible name of the list, defaults to "Jobs". */
+  /** Accessible name of the list, defaults to the "Jobs" message. */
   "aria-label"?: string;
   sx?: SxProps<Theme>;
 }
@@ -155,10 +156,12 @@ export default function JobCardGrid({
   skeletonCount = 6,
   stale = false,
   columns = DEFAULT_COLUMNS,
-  "aria-label": ariaLabel = "Jobs",
+  "aria-label": ariaLabelProp,
   sx,
 }: JobCardGridProps) {
   const theme = useTheme();
+  const { t } = useJobsText();
+  const ariaLabel = ariaLabelProp ?? t("grid.label");
   const reducedMotion = usePrefersReducedMotion();
   const listRef = useRef<HTMLUListElement>(null);
   const snapshotRef = useRef<Snapshot | undefined>(undefined);

@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Alert, Button, CircularProgress } from "@mui/material";
 import JobsDialog, { useDialogMount } from "@/components/jobs/JobsDialog";
 import { getJobsErrorMessage } from "@/lib/jobs/jobUtils";
-import FullDescriptionField, { SAVE_DESCRIPTION_FAILED, fullDescriptionError } from "./FullDescriptionField";
+import { useJobsText } from "@/lib/jobs/useJobsText";
+import FullDescriptionField, { fullDescriptionError } from "./FullDescriptionField";
 
 export interface PostingDescriptionDialogProps {
   open: boolean;
@@ -24,7 +26,9 @@ interface ContentProps extends PostingDescriptionDialogProps {
   onExited: () => void;
 }
 
-function DialogBody({ open, title, initialText = "", submitLabel = "Save", onSave, onClose, onExited }: ContentProps) {
+function DialogBody({ open, title, initialText = "", submitLabel, onSave, onClose, onExited }: ContentProps) {
+  const t = useTranslations("jobsForYou");
+  const jobsText = useJobsText();
   const [text, setText] = useState(initialText);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -35,7 +39,7 @@ function DialogBody({ open, title, initialText = "", submitLabel = "Save", onSav
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const error = fullDescriptionError(text);
+    const error = fullDescriptionError(text, t);
     setFieldError(error);
     if (error || !text.trim()) return;
     setSaving(true);
@@ -44,7 +48,7 @@ function DialogBody({ open, title, initialText = "", submitLabel = "Save", onSav
       await onSave(text);
       onClose();
     } catch (err) {
-      setSaveError(getJobsErrorMessage(err, SAVE_DESCRIPTION_FAILED));
+      setSaveError(getJobsErrorMessage(err, t("fullDescription.saveFailed"), jobsText));
     } finally {
       setSaving(false);
     }
@@ -62,7 +66,7 @@ function DialogBody({ open, title, initialText = "", submitLabel = "Save", onSav
       actions={
         <>
           <Button onClick={onClose} disabled={saving}>
-            Cancel
+            {t("postingDescriptionDialog.cancel")}
           </Button>
           <Button
             type="submit"
@@ -70,7 +74,7 @@ function DialogBody({ open, title, initialText = "", submitLabel = "Save", onSav
             disabled={saving || !text.trim()}
             startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}
           >
-            {submitLabel}
+            {submitLabel ?? t("postingDescriptionDialog.save")}
           </Button>
         </>
       }

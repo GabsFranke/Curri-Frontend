@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useId, useLayoutEffect, useRef } from "r
 import { Box, Drawer, IconButton, LinearProgress, Typography } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import { thinScrollbarSx } from "@/components/jobs/JobsDialog";
+import { useTranslations } from "next-intl";
 
 /** How wide the panel is from the small breakpoint up (the whole width on a phone). */
 export const DETAIL_PANEL_WIDTH = 640;
@@ -160,12 +161,13 @@ export default function DetailPanel({
   beforeActions,
   actions,
   loading = false,
-  loadingLabel = "Loading",
+  loadingLabel,
   contentKey,
   footer,
   disableRestoreFocus,
   children,
 }: DetailPanelProps) {
+  const t = useTranslations("common");
   const bodyRef = useRef<HTMLDivElement | null>(null);
   /**
    * The body takes focus when the panel opens, before the drawer's focus trap
@@ -232,7 +234,7 @@ export default function DetailPanel({
           {actions}
         </Box>
       )}
-      {loading && <LinearProgress aria-label={loadingLabel} sx={{ flexShrink: 0 }} />}
+      {loading && <LinearProgress aria-label={loadingLabel ?? t("ui.detailPanel.loading")} sx={{ flexShrink: 0 }} />}
       <Box
         ref={bodyCallbackRef}
         tabIndex={0}

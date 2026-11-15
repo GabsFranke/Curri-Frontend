@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useId, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import ClickAwayListener from "@mui/material/ClickAwayListener";
 import IconButton from "@mui/material/IconButton";
@@ -16,9 +17,7 @@ import { useModelConfig } from "@/hooks/useModelConfig";
 import { MODEL_LEVELS, modelIdForGroup, type ModelGroup } from "@/lib/modelLevels";
 import { useUserSettingsStore } from "@/store/userSettingsStore";
 import type { ModelConfig, ThinkingLevel } from "@/types/modelConfig";
-import { THINKING_LEVEL_LABELS, ThinkingMeter, currentThinkingLevel } from "../ThinkingMeter";
-
-const DEFAULT_NOTE = "Used for all new chats and actions that start Curri";
+import { ThinkingMeter, currentThinkingLevel } from "../ThinkingMeter";
 
 const STEP_KEYS: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
@@ -67,6 +66,7 @@ export default function ChatOptions({
   thinkingLevel,
   onThinkingLevelChange,
 }: ChatOptionsProps) {
+  const t = useTranslations("chat");
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<HTMLButtonElement>(null);
   const advancedMode = useUserSettingsStore((state) => state.advancedMode);
@@ -112,9 +112,11 @@ export default function ChatOptions({
     setModel(activeModelId);
   };
 
+  const currentLabel = t(`options.level.${current.value}.label`);
   const triggerLabel = levels
-    ? `Chat options: ${current.label}, thinking ${THINKING_LEVEL_LABELS[currentThinkingLevel(levels, thinkingLevel)]}`
-    : `Chat options: ${current.label}`;
+    ? t("options.triggerWithThinking", { level: currentLabel, thinking: t(`thinkingMeter.level.${currentThinkingLevel(levels, thinkingLevel)}`) })
+    : t("options.trigger", { level: currentLabel });
+  const defaultNote = t("options.defaultNote");
 
   const close = () => {
     setOpen(false);
@@ -172,7 +174,7 @@ export default function ChatOptions({
           <Paper
             id="chat-options"
             role="group"
-            aria-label="Chat options"
+            aria-label={t("options.panelLabel")}
             onKeyDown={(event) => {
               if (event.key === "Escape") {
                 event.stopPropagation();
@@ -195,7 +197,7 @@ export default function ChatOptions({
           >
             <Box>
               <Typography id="chat-options-answer" variant="eyebrow" component="div" sx={{ color: "text.secondary", mb: 0.75 }}>
-                Answer with
+                {t("options.answerWith")}
               </Typography>
               <Box
                 role="radiogroup"
@@ -213,7 +215,7 @@ export default function ChatOptions({
                   bgcolor: "background.default",
                 })}
               >
-                {groups.map(({ value, label, hint, Icon }) => {
+                {groups.map(({ value, Icon }) => {
                   const checked = value === selectedModelGroup;
                   return (
                     <Box
@@ -223,7 +225,7 @@ export default function ChatOptions({
                       role="radio"
                       aria-checked={checked}
                       tabIndex={checked ? 0 : -1}
-                      title={hint}
+                      title={t(`options.level.${value}.hint`)}
                       disabled={disabled}
                       autoFocus={checked}
                       onClick={() => onModelGroupChange(value)}
@@ -250,14 +252,14 @@ export default function ChatOptions({
                       })}
                     >
                       <Icon fontSize="inherit" />
-                      {label}
+                      {t(`options.level.${value}.label`)}
                     </Box>
                   );
                 })}
               </Box>
               <Typography variant="caption" component="p" sx={{ color: "text.secondary", mt: 0.75 }}>
-                {activeModelName ? `${activeModelName}. ` : ""}
-                {current.hint}
+                {activeModelName ? t("options.modelPrefix", { name: activeModelName }) : ""}
+                {t(`options.level.${current.value}.hint`)}
               </Typography>
             </Box>
 
@@ -268,7 +270,7 @@ export default function ChatOptions({
             {advancedMode && models.length > 0 && (
               <Box>
                 <Typography id="chat-options-model" variant="eyebrow" component="div" sx={{ color: "text.secondary", mb: 0.75 }}>
-                  Model
+                  {t("options.model")}
                 </Typography>
                 <Box
                   role="radiogroup"
@@ -330,7 +332,7 @@ export default function ChatOptions({
             )}
 
             {/* The row, not the switch, carries the tooltip, so it still shows while the switch is disabled. */}
-            <Tooltip title={DEFAULT_NOTE} placement="top" describeChild>
+            <Tooltip title={defaultNote} placement="top" describeChild>
               <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1 }}>
                 <Typography
                   variant="body2"
@@ -338,11 +340,11 @@ export default function ChatOptions({
                   htmlFor={defaultSwitchId}
                   sx={{ color: "text.primary", cursor: disabled || isDefault ? "default" : "pointer" }}
                 >
-                  Make this my default
+                  {t("options.makeDefault")}
                 </Typography>
                 {/* Read with the switch where a tooltip only shows on a long press. */}
                 <Box component="span" id={defaultNoteId} sx={visuallyHidden}>
-                  {DEFAULT_NOTE}
+                  {defaultNote}
                 </Box>
                 <Switch
                   id={defaultSwitchId}

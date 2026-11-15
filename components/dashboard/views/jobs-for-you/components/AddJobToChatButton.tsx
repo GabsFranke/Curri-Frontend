@@ -1,6 +1,7 @@
 "use client";
 
 import { CircularProgress, IconButton, Tooltip } from "@mui/material";
+import { useTranslations } from "next-intl";
 import ChatIcon from "@mui/icons-material/Chat";
 import type { FeedItem } from "@/types/jobs.types";
 import { useAddJobToChat } from "../hooks/useAddJobToChat";
@@ -19,12 +20,13 @@ export interface AddJobToChatButtonProps {
  * busy.
  */
 export default function AddJobToChatButton({ item, onAdded }: AddJobToChatButtonProps) {
+  const t = useTranslations("jobsForYou");
   const { adding, add } = useAddJobToChat(item, { onAdded });
   return (
-    <Tooltip title="Add to Chat">
+    <Tooltip title={t("addJobToChatButton.label")}>
       <IconButton
         size="small"
-        aria-label="Add to Chat"
+        aria-label={t("addJobToChatButton.label")}
         aria-busy={adding || undefined}
         onClick={(event) => {
           event.stopPropagation();

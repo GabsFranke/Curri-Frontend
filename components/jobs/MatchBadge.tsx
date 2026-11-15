@@ -4,15 +4,17 @@ import { Chip } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import type { MatchTier } from "@/types/jobs.types";
 import { toMatchTier } from "@/lib/jobs/jobUtils";
+import { englishText } from "@/lib/jobs/jobsText";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 
-/** Label and theme colour of each match tier (strong >= 80, moderate >= 60, weak < 60). */
+/** English label and theme colour of each match tier (strong >= 80, moderate >= 60, weak < 60). */
 export const MATCH_TIER_META: Record<
   MatchTier,
   { label: string; color: "success" | "warning" | "error" }
 > = {
-  strong: { label: "Strong match", color: "success" },
-  moderate: { label: "Good match", color: "warning" },
-  weak: { label: "Stretch", color: "error" },
+  strong: { label: englishText.t("matchTier.strong"), color: "success" },
+  moderate: { label: englishText.t("matchTier.moderate"), color: "warning" },
+  weak: { label: englishText.t("matchTier.weak"), color: "error" },
 };
 
 export interface MatchBadgeProps {
@@ -30,13 +32,14 @@ export interface MatchBadgeProps {
 export default function MatchBadge({ score, size = "medium", sx }: MatchBadgeProps) {
   const value = Math.min(100, Math.max(0, Math.round(score)));
   const tier = toMatchTier(value);
-  const { label, color } = MATCH_TIER_META[tier];
+  const { t } = useJobsText();
+  const { color } = MATCH_TIER_META[tier];
 
   return (
     <Chip
       size={size}
       color={color}
-      label={`${value}% ${label}`}
+      label={t("matchBadge", { score: value, tier: t(`matchTier.${tier}`) })}
       data-tier={tier}
       sx={[{ fontWeight: 600 }, ...(Array.isArray(sx) ? sx : [sx])]}
     />

@@ -8,6 +8,7 @@ import { useTheme } from "@mui/material/styles";
 import ViewSidebarOutlinedIcon from "@mui/icons-material/ViewSidebarOutlined";
 import SidePanel, { useRememberedOpen } from "./SidePanel";
 import { thinScrollbarSx } from "@/components/jobs/JobsDialog";
+import { useTranslations } from "next-intl";
 
 /** localStorage key of the viewer's choice to hide or show the inspector, one for every workspace. */
 export const INSPECTOR_OPEN_KEY = "curri_workspace_inspector_open";
@@ -40,6 +41,7 @@ export interface WorkspaceLayoutProps {
  * scrolls.
  */
 export default function WorkspaceLayout({ inspector, toolbar, children, inspectorOpen, onInspectorOpenChange }: WorkspaceLayoutProps) {
+  const t = useTranslations("common");
   const theme = useTheme();
   const phone = useMediaQuery(theme.breakpoints.down("sm"));
   const panelId = useId();
@@ -72,7 +74,7 @@ export default function WorkspaceLayout({ inspector, toolbar, children, inspecto
         <Box
           ref={toolbarRef}
           role="toolbar"
-          aria-label="Canvas"
+          aria-label={t("ui.workspace.canvas")}
           sx={{
             display: "flex",
             alignItems: "center",
@@ -105,7 +107,7 @@ export default function WorkspaceLayout({ inspector, toolbar, children, inspecto
                 }),
               })}
             >
-              Panel
+              {t("ui.workspace.panel")}
             </Button>
           )}
           {toolbar}
@@ -138,7 +140,7 @@ export default function WorkspaceLayout({ inspector, toolbar, children, inspecto
         // to size itself (a block or flex wrapper of auto height leaves it at the browser's default 150px).
         <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)" }}>
           {canvas}
-          <Box component="aside" aria-label="Inspector" sx={{ borderTop: 1, borderColor: "divider" }}>
+          <Box component="aside" aria-label={t("ui.workspace.inspector")} sx={{ borderTop: 1, borderColor: "divider" }}>
             {inspector}
           </Box>
         </Box>
@@ -146,7 +148,7 @@ export default function WorkspaceLayout({ inspector, toolbar, children, inspecto
         <SidePanel
           id={panelId}
           name="inspector"
-          label="Inspector"
+          label={t("ui.workspace.inspector")}
           role="complementary"
           open={open}
           onOpenChange={setOpen}

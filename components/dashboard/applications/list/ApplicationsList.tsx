@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useLocale, useTranslations } from "next-intl";
 import {
   Box,
   Checkbox,
@@ -23,7 +24,7 @@ import { thinScrollbarSx } from "@/components/jobs/JobsDialog";
 import AddToChatButton from "@/components/ui/AddToChatButton";
 import { JOBS_SELECT_MENU_PROPS } from "../../views/jobs-for-you/components/cvOptions";
 import { StatusDot } from "../ApplicationDrawer";
-import { APPLICATION_STATUS_LABELS, APPLICATION_STATUS_ORDER } from "../applicationStatus";
+import { APPLICATION_STATUS_ORDER, statusLabel } from "../applicationStatus";
 import { followUpOf, formatDay } from "../applicationDates";
 import { CARD_ATTR, CARD_TITLE_ATTR, NoDrag, applicationChatItem } from "../board/ApplicationBoardCard";
 import { closedOutcome } from "../board/boardColumns";
@@ -94,15 +95,17 @@ function ApplicationRow({
   selected: boolean;
   busy: boolean;
 } & Pick<ApplicationsListProps, "onSelect" | "onMove" | "onOpen">) {
+  const t = useTranslations("app.applications");
+  const locale = useLocale();
   const company = application.company_name;
   // The row's controls name it as the row shows it: "Stripe, Frontend Engineer".
   const rowName = application.job_title ? `${company}, ${application.job_title}` : company;
-  const outcome = closedOutcome(application);
+  const outcome = closedOutcome(application, t);
   const followUpDate = shownFollowUpDate(application);
-  const followUp = followUpDate ? followUpOf(followUpDate) : null;
+  const followUp = followUpDate ? followUpOf(followUpDate, t) : null;
 
-  const cvName = application.cv ? application.cv.cv_name || "Untitled CV" : null;
-  const chatItem = applicationChatItem(application);
+  const cvName = application.cv ? application.cv.cv_name || t("card.untitledCv") : null;
+  const chatItem = applicationChatItem(application, t);
 
   return (
     <TableRow hover selected={selected} {...{ [CARD_ATTR]: application.id }}>
@@ -111,7 +114,7 @@ function ApplicationRow({
           size="small"
           checked={selected}
           onClick={(event) => onSelect(application.id, position, event.shiftKey)}
-          slotProps={{ input: { "aria-label": `Select ${rowName}` } }}
+          slotProps={{ input: { "aria-label": t("list.select", { name: rowName }) } }}
         />
       </TableCell>
       <TableCell>
@@ -164,7 +167,7 @@ function ApplicationRow({
           slotProps={{
             input: { disableUnderline: true },
             select: { MenuProps: JOBS_SELECT_MENU_PROPS },
-            htmlInput: { "aria-label": `Status of ${rowName}` },
+            htmlInput: { "aria-label": t("list.statusOf", { name: rowName }) },
           }}
           sx={(theme) => ({
             maxWidth: "100%",
@@ -184,7 +187,7 @@ function ApplicationRow({
             <MenuItem key={status} value={status}>
               <Box sx={{ display: "flex", alignItems: "center" }}>
                 <StatusDot status={status} />
-                {APPLICATION_STATUS_LABELS[status]}
+                {statusLabel(status, t)}
               </Box>
             </MenuItem>
           ))}
@@ -203,9 +206,9 @@ function ApplicationRow({
         )}
       </TableCell>
       <TableCell title={cvName ?? undefined} sx={[ellipsisSx, cvName ? {} : { color: "text.secondary" }]}>
-        {cvName ?? "No CV"}
+        {cvName ?? t("list.noCv")}
       </TableCell>
-      <TableCell sx={ellipsisSx}>{formatDay(application.application_date)}</TableCell>
+      <TableCell sx={ellipsisSx}>{formatDay(application.application_date, new Date(), locale)}</TableCell>
       <TableCell sx={[ellipsisSx, followUp?.overdue ? { color: "error.main" } : {}]}>{followUp?.text}</TableCell>
       <TableCell title={application.source ?? undefined} sx={ellipsisSx}>
         {application.source}
@@ -237,6 +240,7 @@ export default function ApplicationsList({
   onOpen,
   busyIds = NO_IDS,
 }: ApplicationsListProps) {
+  const t = useTranslations("app.applications");
   const selectedCount = applications.filter((application) => selectedIds.has(application.id)).length;
   const allSelected = applications.length > 0 && selectedCount === applications.length;
   const header = { sort, onSortChange };
@@ -255,7 +259,7 @@ export default function ApplicationsList({
         <Table
           size="small"
           stickyHeader
-          aria-label="Applications"
+          aria-label={t("list.table")}
           sx={{
             tableLayout: "fixed",
             // Company takes what the other columns leave, never under 120px (784 = 120 + the other six).
@@ -281,15 +285,15 @@ export default function ApplicationsList({
                   indeterminate={selectedCount > 0 && !allSelected}
                   disabled={applications.length === 0}
                   onChange={() => onSelectAll(!allSelected)}
-                  slotProps={{ input: { "aria-label": "Select every application shown" } }}
+                  slotProps={{ input: { "aria-label": t("list.selectAll") } }}
                 />
               </TableCell>
-              <SortableHeader sortKey="company" label="Company" {...header} />
-              <SortableHeader sortKey="status" label="Status" sx={{ width: 152 }} {...header} />
-              <TableCell sx={{ width: 100 }}>CV</TableCell>
-              <SortableHeader sortKey="applied" label="Applied" sx={{ width: 96 }} {...header} />
-              <SortableHeader sortKey="followUp" label="Follow-up" sx={{ width: 148 }} {...header} />
-              <TableCell sx={{ width: 120 }}>Source</TableCell>
+              <SortableHeader sortKey="company" label={t("list.company")} {...header} />
+              <SortableHeader sortKey="status" label={t("list.status")} sx={{ width: 152 }} {...header} />
+              <TableCell sx={{ width: 100 }}>{t("list.cv")}</TableCell>
+              <SortableHeader sortKey="applied" label={t("list.applied")} sx={{ width: 96 }} {...header} />
+              <SortableHeader sortKey="followUp" label={t("list.followUp")} sx={{ width: 148 }} {...header} />
+              <TableCell sx={{ width: 120 }}>{t("list.source")}</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -308,7 +312,7 @@ export default function ApplicationsList({
             {applications.length === 0 && (
               <TableRow>
                 <TableCell colSpan={COLUMN_COUNT} sx={{ py: 4, textAlign: "center", color: "text.secondary", borderBottom: 0 }}>
-                  No applications match these filters.
+                  {t("list.noMatch")}
                 </TableCell>
               </TableRow>
             )}

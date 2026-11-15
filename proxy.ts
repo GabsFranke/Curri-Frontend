@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import createMiddleware from "next-intl/middleware";
 import { auth0 } from "./lib/auth0";
+import { routing } from "./i18n/routing";
+import { authUiLocalesQuery } from "./lib/i18n/authLocale";
+
+const handleI18nRouting = createMiddleware(routing);
 
 // The only pages that need a session. Everything else is served to anyone, so
 // an unknown URL reaches the 404 page instead of the login screen. A new
@@ -7,11 +12,45 @@ import { auth0 } from "./lib/auth0";
 // "/dashboard/..." are private, "/dashboard-x" is not.
 const privateSections = ["/dashboard"];
 
-/** True when `pathname` needs a session. */
-export function isPrivatePath(pathname: string): boolean {
-  return privateSections.some(
-    (section) => pathname === section || pathname.startsWith(`${section}/`)
+/** `pathname` without its locale prefix: "/es/dashboard" is "/dashboard". */
+function withoutLocale(pathname: string): string {
+  for (const locale of routing.locales) {
+    if (pathname === `/${locale}`) return "/";
+    if (pathname.startsWith(`/${locale}/`)) return pathname.slice(locale.length + 1);
+  }
+  return pathname;
+}
+
+/** The locale prefix of `pathname`: "/es/dashboard" is "es"; no prefix is the default locale. */
+function localeOf(pathname: string): string {
+  const prefix = routing.locales.find(
+    (locale) => pathname === `/${locale}` || pathname.startsWith(`/${locale}/`)
   );
+  return prefix ?? routing.defaultLocale;
+}
+
+/** True when `pathname` needs a session, with or without a locale prefix. */
+export function isPrivatePath(pathname: string): boolean {
+  const path = withoutLocale(pathname);
+  return privateSections.some(
+    (section) => path === section || path.startsWith(`${section}/`)
+  );
+}
+
+/**
+ * Puts the cookies Auth0 set (a rolling session's cookie, in several headers when it is chunked) on
+ * next-intl's response, with the cache headers Auth0 sets beside them so a response carrying a
+ * session is never cached.
+ */
+function withAuthCookies(response: NextResponse, authRes: NextResponse): NextResponse {
+  const cookies = authRes.headers.getSetCookie();
+  if (cookies.length === 0) return response;
+  cookies.forEach((cookie) => response.headers.append("set-cookie", cookie));
+  for (const name of ["cache-control", "pragma", "expires"]) {
+    const value = authRes.headers.get(name);
+    if (value) response.headers.set(name, value);
+  }
+  return response;
 }
 
 export async function proxy(request: NextRequest) {
@@ -22,23 +61,29 @@ export async function proxy(request: NextRequest) {
     return authRes;
   }
 
-  // public routes: no need to check for session
-  if (!isPrivatePath(request.nextUrl.pathname)) {
+  // Auth0 answered the request itself (its /me/ and /my-org/ proxies): that is the response.
+  if (!authRes.headers.get("x-middleware-next")) {
     return authRes;
   }
 
-  const { origin } = new URL(request.url);
-  const session = await auth0.getSession(request);
+  // private routes: a user without a session goes to login, then back to this page
+  if (isPrivatePath(request.nextUrl.pathname)) {
+    const { origin } = new URL(request.url);
+    const session = await auth0.getSession(request);
 
-  // user does not have a session: redirect to login, then back to this page
-  if (!session) {
-    const returnTo = request.nextUrl.pathname + request.nextUrl.search;
-    return NextResponse.redirect(
-      `${origin}/auth/login?returnTo=${encodeURIComponent(returnTo)}`
-    );
+    if (!session) {
+      const returnTo = request.nextUrl.pathname + request.nextUrl.search;
+      // Auth0's login screen opens in the language of the page asked for.
+      const uiLocales = authUiLocalesQuery(localeOf(request.nextUrl.pathname));
+      return NextResponse.redirect(
+        `${origin}/auth/login?returnTo=${encodeURIComponent(returnTo)}${uiLocales}`
+      );
+    }
   }
 
-  return authRes;
+  // The locale of the URL (the rewrite to /en/... or the redirect off /en/...) is next-intl's;
+  // Auth0's pass-through response only carries its cookies over to it.
+  return withAuthCookies(handleI18nRouting(request), authRes);
 }
 
 export const config = {
@@ -62,7 +107,9 @@ export const config = {
      *   with the rewritten request on top of the original, which doubles the
      *   headers: a signed-in visitor's image request then passed the backend's
      *   16 KB header limit and got a 431, so the image stayed blank.
+     * - .../opengraph-image (share images): Next names them by their route, /en/features/opengraph-image
+     *   for an English page, and next-intl would redirect that URL off its /en prefix.
      */
-    "/((?!_next/static|_next/image|favicon.ico|robots.txt|og-image.png|logo.png|iframe-controller[.]js$|scene-host[.]js$|.*\\.xml|api|videos|images|landing-sample/|blog/images/|features/professional-templates/images/).*)",
+    "/((?!_next/static|_next/image|favicon.ico|robots.txt|og-image.png|logo.png|iframe-controller[.]js$|scene-host[.]js$|.*\\.xml|api|videos|images|landing-sample/|blog/images/|features/professional-templates/images/|.*/opengraph-image).*)",
   ],
 };

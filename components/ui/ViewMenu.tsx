@@ -7,6 +7,7 @@ import Chip from "@mui/material/Chip";
 import Popover from "@mui/material/Popover";
 import Typography from "@mui/material/Typography";
 import TuneIcon from "@mui/icons-material/Tune";
+import { useTranslations } from "next-intl";
 import { jobsPaperSx } from "@/components/jobs/JobsDialog";
 import { CountBadge } from "@/components/dashboard/views/jobs-for-you/components/FilterPill";
 import { toolbarButtonSx } from "@/components/dashboard/views/jobs-for-you/components/SortMenuButton";
@@ -66,6 +67,7 @@ export interface ViewMenuProps {
 export default function ViewMenu({ activeCount, onClear, children }: ViewMenuProps) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const viewId = useId();
+  const t = useTranslations("common");
   return (
     <>
       <Button
@@ -75,11 +77,11 @@ export default function ViewMenu({ activeCount, onClear, children }: ViewMenuPro
         aria-haspopup="dialog"
         aria-expanded={Boolean(anchor)}
         aria-controls={anchor ? viewId : undefined}
-        aria-label={activeCount > 0 ? `View, ${activeCount} ${activeCount === 1 ? "filter" : "filters"} on` : "View"}
+        aria-label={activeCount > 0 ? t("ui.viewMenu.labelWithFilters", { count: activeCount }) : t("ui.viewMenu.label")}
         onClick={(event) => setAnchor(event.currentTarget)}
         sx={[toolbarButtonSx, { ml: "auto" }]}
       >
-        View
+        {t("ui.viewMenu.label")}
         {activeCount > 0 && (
           <Box component="span" sx={{ display: "inline-flex", ml: 1 }}>
             <CountBadge count={activeCount} />
@@ -96,7 +98,7 @@ export default function ViewMenu({ activeCount, onClear, children }: ViewMenuPro
         slotProps={{
           paper: {
             role: "dialog",
-            "aria-label": "View",
+            "aria-label": t("ui.viewMenu.label"),
             sx: { ...jobsPaperSx, mt: 1, p: 2, width: 340, maxWidth: "calc(100% - 32px)" },
           },
         }}
@@ -105,7 +107,7 @@ export default function ViewMenu({ activeCount, onClear, children }: ViewMenuPro
           {children}
           {activeCount > 0 && (
             <Button size="small" onClick={onClear} sx={{ alignSelf: "flex-start", ml: -0.5 }}>
-              Clear filters
+              {t("ui.viewMenu.clear")}
             </Button>
           )}
         </Box>

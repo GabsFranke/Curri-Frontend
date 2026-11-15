@@ -1,9 +1,10 @@
 "use client";
 
 import React from "react";
+import { useTranslations } from "next-intl";
 import { Box, Typography } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
-import { formatCount } from "@/components/jobs/BoardStatsLine";
+import { englishJobsT, type JobsT } from "../jobsT";
 
 /** The cap of the board's latest jobs (the backend's `BOARD_BASE_MAX_ROWS`): only for a backend without `baseTotal`. */
 export const BOARD_BASE_CAP = 2000;
@@ -15,10 +16,9 @@ export const BOARD_BASE_CAP = 2000;
  * feed's `baseTotal`); without it, the unfiltered count names `total` and
  * the filtered one the 2,000 cap.
  */
-export function cappedTotalLabel(total: number, filtered: boolean, baseTotal?: number): string {
-  if (filtered) return `${formatCount(total)} of the newest ${formatCount(baseTotal ?? BOARD_BASE_CAP)} jobs`;
-  const newest = baseTotal ?? total;
-  return `Newest ${formatCount(newest)} ${newest === 1 ? "job" : "jobs"}`;
+export function cappedTotalLabel(total: number, filtered: boolean, baseTotal?: number, t: JobsT = englishJobsT): string {
+  if (filtered) return t("actionBar.cappedFiltered", { total, newest: baseTotal ?? BOARD_BASE_CAP });
+  return t("actionBar.cappedNewest", { count: baseTotal ?? total });
 }
 
 export interface ActionBarProps {
@@ -37,6 +37,7 @@ export interface ActionBarProps {
  * also says when it last ran.
  */
 export default function ActionBar({ total, totalLabel, scoreAction, sx }: ActionBarProps) {
+  const t = useTranslations("jobsForYou");
   return (
     <Box
       sx={[
@@ -52,7 +53,7 @@ export default function ActionBar({ total, totalLabel, scoreAction, sx }: Action
     >
       <Typography variant="body2" component="p" sx={{ color: "text.secondary" }}>
         <Box component="span" aria-live="polite" sx={{ fontWeight: 500 }}>
-          {total === null ? "Loading jobs..." : (totalLabel ?? `${total} ${total === 1 ? "job" : "jobs"}`)}
+          {total === null ? t("actionBar.loading") : (totalLabel ?? t("actionBar.jobCount", { count: total }))}
         </Box>
       </Typography>
       {scoreAction && <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>{scoreAction}</Box>}

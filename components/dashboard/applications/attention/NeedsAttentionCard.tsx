@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Box, Button, Typography } from "@mui/material";
 import type { Theme } from "@mui/material/styles";
 import { CalendarTodayOutlined as FlagIcon } from "@mui/icons-material";
@@ -45,6 +46,7 @@ function AttentionRow({
   onOpen,
   onDone,
 }: { item: AttentionItem; today: Date; onDone: () => void } & ItemActions) {
+  const t = useTranslations("app.applications");
   const textId = useId();
   const [saving, setSaving] = useState(false);
   const { application, reason } = item;
@@ -107,23 +109,23 @@ function AttentionRow({
           })}
         >
           <FlagIcon aria-hidden />
-          {attentionText(item)}
+          {attentionText(item, t)}
         </Typography>
       </Box>
       {/* Its buttons wrap only on a line of their own too narrow for them (a phone). */}
       <Box sx={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", ml: "auto", gap: 0.5 }}>
         {reason === "no-reply" ? (
           <>
-            {action("Mark rejected", () => {
+            {action(t("attentionCard.markRejected"), () => {
               onDone();
               onMove(application.id, ApplicationStatuses.REJECTED);
             }, true)}
-            {action("Follow up in a week", () => void followUp(format(addDays(today, 7), "yyyy-MM-dd")), true)}
+            {action(t("attentionCard.followUpWeek"), () => void followUp(format(addDays(today, 7), "yyyy-MM-dd")), true)}
           </>
         ) : (
-          action("Done", () => void followUp(null), true)
+          action(t("attentionCard.done"), () => void followUp(null), true)
         )}
-        {action("Open", (event) => onOpen(application.id, event.currentTarget))}
+        {action(t("attentionCard.open"), (event) => onOpen(application.id, event.currentTarget))}
       </Box>
     </Box>
   );
@@ -178,6 +180,7 @@ function AttentionCard({
   onOpen,
   onFocusLeave,
 }: { items: AttentionItem[]; today: Date } & Omit<NeedsAttentionCardProps, "applications" | "today">) {
+  const t = useTranslations("app.applications");
   const titleId = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -200,8 +203,8 @@ function AttentionCard({
     } catch {
       showSnackbar(
         day === null
-          ? `Could not clear the follow-up for ${application.company_name}. Please try again.`
-          : `Could not set a follow-up for ${application.company_name}. Please try again.`,
+          ? t("attentionCard.clearFailed", { company: application.company_name })
+          : t("attentionCard.setFailed", { company: application.company_name }),
         "error"
       );
     }
@@ -220,13 +223,13 @@ function AttentionCard({
           variant="subtitle1"
           sx={{ fontWeight: 600, lineHeight: 1.4, outline: "none" }}
         >
-          Needs attention
+          {t("attentionCard.title")}
         </Typography>
         {items.length > 0 && <CountBadge count={items.length} />}
       </Box>
       {items.length === 0 ? (
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          Nothing needs you right now.
+          {t("attentionCard.empty")}
         </Typography>
       ) : (
         <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
@@ -247,7 +250,7 @@ function AttentionCard({
       {items.length > SHOWN && (
         <Box sx={{ pt: 0.75, borderTop: 1, borderColor: "divider" }}>
           <Button size="small" onClick={() => setExpanded(!expanded)} aria-expanded={expanded} sx={{ ml: -0.75 }}>
-            {expanded ? "Show fewer" : `Show all (${items.length})`}
+            {expanded ? t("attentionCard.showFewer") : t("attentionCard.showAll", { count: items.length })}
           </Button>
         </Box>
       )}

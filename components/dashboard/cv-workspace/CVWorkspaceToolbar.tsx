@@ -1,7 +1,8 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -76,6 +77,7 @@ export default function CVWorkspaceToolbar({
   writing = false,
   applyAndTrack,
 }: CVWorkspaceToolbarProps) {
+  const t = useTranslations("cv.cvToolbar");
   const router = useRouter();
   const cvId = cvData.id;
 
@@ -188,50 +190,50 @@ export default function CVWorkspaceToolbar({
 
   return (
     <>
-      <Tooltip title="Undo (Ctrl+Z)">
+      <Tooltip title={t("undoTooltip")}>
         <span>
-          <IconButton size="small" aria-label="Undo" onClick={handleUndo} disabled={!canUndo}>
+          <IconButton size="small" aria-label={t("undo")} onClick={handleUndo} disabled={!canUndo}>
             <UndoIcon fontSize="small" />
           </IconButton>
         </span>
       </Tooltip>
-      <Tooltip title="Redo (Ctrl+Y)">
+      <Tooltip title={t("redoTooltip")}>
         <span>
-          <IconButton size="small" aria-label="Redo" onClick={handleRedo} disabled={!canRedo}>
+          <IconButton size="small" aria-label={t("redo")} onClick={handleRedo} disabled={!canRedo}>
             <RedoIcon fontSize="small" />
           </IconButton>
         </span>
       </Tooltip>
 
-      <Tooltip title="Zoom out">
+      <Tooltip title={t("zoomOut")}>
         <span>
-          <IconButton size="small" aria-label="Zoom out" onClick={zoomOut} disabled={zoom <= MIN_ZOOM}>
+          <IconButton size="small" aria-label={t("zoomOut")} onClick={zoomOut} disabled={zoom <= MIN_ZOOM}>
             <ZoomOutIcon fontSize="small" />
           </IconButton>
         </span>
       </Tooltip>
-      <Tooltip title="Fit to width">
+      <Tooltip title={t("fitToWidth")}>
         <Button
           size="small"
           color="inherit"
           onClick={resetZoom}
-          aria-label={`Zoom ${Math.round(zoom * 100)}%, fit to width`}
+          aria-label={t("zoomLabel", { percent: Math.round(zoom * 100) })}
           sx={(theme) => ({ minWidth: 0, px: 0.75, fontFamily: theme.tokens.font.mono, typography: "caption" })}
         >
           {Math.round(zoom * 100)}%
         </Button>
       </Tooltip>
-      <Tooltip title="Zoom in">
+      <Tooltip title={t("zoomIn")}>
         <span>
-          <IconButton size="small" aria-label="Zoom in" onClick={zoomIn} disabled={zoom >= MAX_ZOOM}>
+          <IconButton size="small" aria-label={t("zoomIn")} onClick={zoomIn} disabled={zoom >= MAX_ZOOM}>
             <ZoomInIcon fontSize="small" />
           </IconButton>
         </span>
       </Tooltip>
-      <Tooltip title={showPageBreaks ? "Hide page breaks" : "Show page breaks"}>
+      <Tooltip title={showPageBreaks ? t("hidePageBreaks") : t("showPageBreaks")}>
         <IconButton
           size="small"
-          aria-label="Show page breaks"
+          aria-label={t("pageBreaksLabel")}
           aria-pressed={showPageBreaks}
           onClick={togglePageBreaks}
           color={showPageBreaks ? "primary" : "default"}
@@ -245,7 +247,7 @@ export default function CVWorkspaceToolbar({
         sx={[{
           color: "text.secondary"
         }, (theme) => ({ fontFamily: theme.tokens.font.mono, whiteSpace: "nowrap" })]}>
-        {totalPages} {totalPages === 1 ? "page" : "pages"}
+        {t("pages", { count: totalPages })}
       </Typography>
       <Typography
         role="status"
@@ -261,39 +263,39 @@ export default function CVWorkspaceToolbar({
         {writing && saveStatus !== "conflict" ? (
           <>
             <CircularProgress size={11} thickness={5} color="inherit" aria-hidden />
-            Curri is writing
+            {t("writing")}
           </>
         ) : (
           <>
-            {saveStatus === "saving" && "Saving..."}
-            {saveStatus === "saved" && "Saved"}
-            {saveStatus === "failed" && "Not saved"}
-            {saveStatus === "conflict" && "Changed elsewhere"}
+            {saveStatus === "saving" && t("saving")}
+            {saveStatus === "saved" && t("saved")}
+            {saveStatus === "failed" && t("notSaved")}
+            {saveStatus === "conflict" && t("changedElsewhere")}
           </>
         )}
       </Typography>
       {!writing && saveStatus === "failed" && (
         <Button size="small" color="inherit" onClick={onRetrySave}>
-          Retry
+          {t("retry")}
         </Button>
       )}
       {saveStatus === "conflict" && (
         <Tooltip
-          title="This CV was saved from another tab or device. Reload it to keep working; changes made here since then are dropped."
+          title={t("reloadTooltip")}
           describeChild
         >
           <Button size="small" color="inherit" onClick={onReload}>
-            Reload
+            {t("reload")}
           </Button>
         </Tooltip>
       )}
       {pendingChanges > 0 && (
         <Tooltip
-          title={`Accept Curri's ${pendingChanges === 1 ? "change" : `${pendingChanges} changes`} on the page`}
+          title={t("acceptTooltip", { count: pendingChanges })}
           describeChild
         >
           <Button size="small" variant="text" onClick={onAcceptAll} sx={{ minWidth: 0, px: 0.75 }}>
-            Accept all
+            {t("acceptAll")}
           </Button>
         </Tooltip>
       )}
@@ -303,7 +305,7 @@ export default function CVWorkspaceToolbar({
       {keywordCoverage && keywordCoverage.total > 0 && (
         <Typography
           variant="caption"
-          title="The posting's keywords found in this CV"
+          title={t("keywordsTooltip")}
           sx={(theme) => ({
             px: 1,
             py: 0.625,
@@ -314,7 +316,7 @@ export default function CVWorkspaceToolbar({
             whiteSpace: "nowrap",
           })}
         >
-          Keywords {keywordCoverage.matched}/{keywordCoverage.total}
+          {t("keywords", { matched: keywordCoverage.matched, total: keywordCoverage.total })}
         </Typography>
       )}
 
@@ -332,14 +334,14 @@ export default function CVWorkspaceToolbar({
             templateId: cvData.template_id,
             status: cvData.status,
           },
-          label: cvData.cv_name || "Untitled CV",
+          label: cvData.cv_name || t("untitledCv"),
         }}
       />
-      <Tooltip title={cvData.is_favorite ? "Remove from favorites" : "Add to favorites"}>
+      <Tooltip title={cvData.is_favorite ? t("removeFavorite") : t("addFavorite")}>
         <span>
           <IconButton
             size="small"
-            aria-label="Favorite"
+            aria-label={t("favorite")}
             aria-pressed={!!cvData.is_favorite}
             onClick={() => run(toggleFavorite)}
             disabled={isBusy}
@@ -352,11 +354,11 @@ export default function CVWorkspaceToolbar({
       {applyAndTrack &&
         (applyAndTrack.tracked ? (
           <Button size="small" variant="outlined" onClick={() => router.push(applicationsPath(cvId))}>
-            Tracked in Applications
+            {t("tracked")}
           </Button>
         ) : (
           <Tooltip
-            title="Download it, then apply on the company site. Curri adds the application to your board."
+            title={t("applyTooltip")}
             describeChild
           >
             {/* A disabled button gets no pointer events: the span keeps the tooltip working while it is busy */}
@@ -370,7 +372,7 @@ export default function CVWorkspaceToolbar({
                   applyAndTrack.busy ? <CircularProgress size={14} color="inherit" /> : <OpenInNewIcon fontSize="small" />
                 }
               >
-                Apply and track
+                {t("applyAndTrack")}
               </Button>
             </span>
           </Tooltip>
@@ -392,7 +394,7 @@ export default function CVWorkspaceToolbar({
             )
           }
         >
-          {isFinalized ? "Download PDF" : "Finalize and PDF"}
+          {isFinalized ? t("downloadPdf") : t("finalize")}
         </Button>
         {askingPhoto && (
           <Box
@@ -419,12 +421,12 @@ export default function CVWorkspaceToolbar({
       </Box>
       <Box ref={menuRef} sx={{ position: "relative", display: "flex" }}>
         <EntityMenu
-          entityName="CV"
+          entityName={t("entityName")}
           actions={[
-            { label: "Reset all changes", onClick: askReset, disabled: !canUndo },
-            { label: "Duplicate", onClick: () => run(duplicate) },
-            { label: `Applications (${applications})`, onClick: () => router.push(applicationsPath(cvId)) },
-            { label: "Archive", onClick: () => run(archive) },
+            { label: t("resetAll"), onClick: askReset, disabled: !canUndo },
+            { label: t("duplicate"), onClick: () => run(duplicate) },
+            { label: t("applications", { count: applications }), onClick: () => router.push(applicationsPath(cvId)) },
+            { label: t("archive"), onClick: () => run(archive) },
           ]}
           onDelete={() => run(store.getState().delete)}
         />
@@ -443,21 +445,21 @@ export default function CVWorkspaceToolbar({
             })}
           >
             <InlineConfirm
-              label="Reset all changes"
+              label={t("resetAll")}
               onClose={() => setConfirmingReset(false)}
               returnFocusRef={moreButtonRef}
               actions={
                 <>
                   <Button size="small" variant="outlined" onClick={handleReset}>
-                    Reset
+                    {t("reset")}
                   </Button>
                   <Button size="small" onClick={() => setConfirmingReset(false)}>
-                    Keep
+                    {t("keep")}
                   </Button>
                 </>
               }
             >
-              <Typography variant="body2">Reset all changes since you opened this CV?</Typography>
+              <Typography variant="body2">{t("resetQuestion")}</Typography>
             </InlineConfirm>
           </Box>
         )}

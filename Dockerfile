@@ -32,6 +32,8 @@ COPY styles ./styles
 COPY types ./types
 COPY utils ./utils
 COPY config ./config
+COPY i18n ./i18n
+COPY messages ./messages
 COPY public ./public
 COPY next.config.* ./
 COPY tsconfig.json ./

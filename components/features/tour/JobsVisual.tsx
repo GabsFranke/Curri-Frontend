@@ -4,6 +4,7 @@ import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import { StripCard } from "@/components/landing/JobsStrip";
 import { openJobsText } from "@/components/jobs/BoardStatsLine";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import type { BoardStats, FeedItem } from "@/types/jobs.types";
 import { FitWidth, tourFrameSx } from "./parts";
 
@@ -28,6 +29,7 @@ export interface JobsVisualProps {
  * Nothing without jobs. Drawn at the cards' width and scaled down on phones.
  */
 export default function JobsVisual({ jobs, stats }: JobsVisualProps) {
+  const text = useJobsText();
   const shown = jobs.slice(0, SHOWN);
   if (shown.length === 0) return null;
 
@@ -46,7 +48,7 @@ export default function JobsVisual({ jobs, stats }: JobsVisualProps) {
           component="p"
           sx={[{ color: "text.secondary", textAlign: "center" }, (theme) => ({ fontFamily: theme.tokens.font.mono, fontWeight: 400 })]}
         >
-          {`${openJobsText(stats)}.`}
+          {`${openJobsText(stats, text)}.`}
         </Typography>
       )}
     </Box>

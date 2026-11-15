@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { useRouter } from "@/i18n/navigation";
 import Box from "@mui/material/Box";
 import Alert from "@mui/material/Alert";
 import { BillingView as BillingViewComponent } from "@/components/billing";
@@ -11,6 +13,7 @@ import { useBillingStore } from "@/store/billingStore";
 import logger from "@/lib/logger";
 
 const BillingView = () => {
+  const t = useTranslations("app.billingPage");
   const searchParams = useSearchParams();
   const router = useRouter();
   const { fetchBalance, fetchSubscription } = useBillingStore();
@@ -35,7 +38,7 @@ const BillingView = () => {
 
     if (error === "true") {
       setShowError(true);
-      setErrorMessage(errorMsg || "Payment failed. Please try again.");
+      setErrorMessage(errorMsg || "");
       logger.error("[Billing] Payment failed:", errorMsg);
       router.replace("/dashboard/billing");
     }
@@ -65,17 +68,17 @@ const BillingView = () => {
   return (
     <Box sx={{ height: "100%", overflow: "auto", bgcolor: "background.default" }}>
       <Page>
-        <PageHeader title="Billing" description="Your balance, subscription and usage history." />
+        <PageHeader title={t("title")} description={t("description")} />
 
         {showError && (
           <Alert severity="error" onClose={handleDismissError}>
-            {errorMessage}
+            {errorMessage || t("paymentFailed")}
           </Alert>
         )}
 
         {showSuccess && (
           <Alert severity="success" onClose={handleDismissSuccess}>
-            Payment successful! Your balance has been updated.
+            {t("paymentSuccess")}
           </Alert>
         )}
 

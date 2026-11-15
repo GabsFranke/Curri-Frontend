@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import InputBase from "@mui/material/InputBase";
@@ -32,6 +33,7 @@ const COMPLETE = /^\d{4}-\d{2}-\d{2}$/;
  * optional date is emptied with Clear.
  */
 export default function InlineDate({ value, display, onSave, label, clearable = false, disabled = false }: InlineDateProps) {
+  const t = useTranslations("app.profile.inline");
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
   const endedRef = useRef(false);
@@ -117,7 +119,7 @@ export default function InlineDate({ value, display, onSave, label, clearable = 
             size="small"
             variant="text"
             color="inherit"
-            aria-label={`Clear ${label}`}
+            aria-label={t("clearLabel", { label })}
             // Keeps focus in the date while pressed, so the click is not lost to its blur.
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
@@ -126,7 +128,7 @@ export default function InlineDate({ value, display, onSave, label, clearable = 
             }}
             sx={{ minWidth: 0, py: 0, color: "text.secondary" }}
           >
-            Clear
+            {t("clear")}
           </Button>
         )}
       </Box>
@@ -139,7 +141,7 @@ export default function InlineDate({ value, display, onSave, label, clearable = 
       ref={displayRef}
       role="button"
       tabIndex={disabled ? -1 : 0}
-      aria-label={`${label}: ${display || "empty"}. Click to edit`}
+      aria-label={display ? t("dateLabel", { label, value: display }) : t("dateLabelEmpty", { label })}
       aria-disabled={disabled || undefined}
       onClick={start}
       onKeyDown={(event) => {

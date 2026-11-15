@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import LinearProgress from "@mui/material/LinearProgress";
@@ -18,21 +19,12 @@ import { FitWidth, tourFrameSx } from "./parts";
 /** The inspector's width in the workspace (300px) with room for the tour's longer lines. */
 const PANEL_WIDTH = 380;
 
-/** The workspace's tabs, with the Job tab open. */
-const TABS = [
-  { value: "job", label: "Job" },
-  { value: "design", label: "Design" },
-  { value: "outline", label: "Outline" },
-];
-
-const JOB: JobListing = {
+const JOB: Omit<JobListing, "title" | "location"> = {
   id: "bloom-frontend-developer",
   source: "sample",
-  title: "Frontend Developer",
   company: "Bloom Health Tech",
   description: "",
   url: "https://curri-ai.com/jobs",
-  location: "Remote",
   isRemote: true,
   postedDate: "2026-11-08T00:00:00.000Z",
 };
@@ -41,30 +33,18 @@ const JOB: JobListing = {
 const NOW = new Date("2026-11-11T00:00:00.000Z");
 
 const MATCH = 78;
-const SUMMARY = "React, TypeScript and accessibility are all on your profile. GraphQL is not.";
-
-/** The job description as stored on the CV. */
-const DESCRIPTION =
-  "We are hiring a Frontend Developer to build patient-facing screens in React and TypeScript, with accessible interfaces and deploys through GitHub Actions. You will work with Docker in development.";
 
 /**
  * The match's checklist, in the tab's order: the must-haves, the experience,
- * then the nice-to-haves. One list, as the tab draws it. Only the experience
- * row can be partly met (`experienceChipEntry`), with what the user has as its note.
+ * then the nice-to-haves. One list, as the tab draws it. Each one's status here;
+ * the labels are `features.visuals.tailoring.requirements`.
  */
-const REQUIREMENTS: Array<RequirementChipEntry & { why: string | null }> = [
-  { label: "React and TypeScript", status: "met", why: null },
-  { label: "Accessible interfaces (WCAG 2.1 AA)", status: "met", why: null },
-  { label: "CI/CD with GitHub Actions", status: "met", why: null },
-  { label: "3+ years", status: "partial", why: "you have 2 years" },
-  { label: "Docker", status: "met", why: null },
-  { label: "GraphQL", status: "missing", why: "Not found in your profile" },
-];
+const STATUSES: RequirementChipEntry["status"][] = ["met", "met", "met", "partial", "met", "missing"];
 
 /** The words of the requirements the posting stands on, picked out as in the app. */
 const KEYWORDS = ["React", "TypeScript", "WCAG 2.1 AA", "GitHub Actions", "Docker", "GraphQL"];
 
-const met = REQUIREMENTS.filter((requirement) => requirement.status === "met").length;
+const met = STATUSES.filter((status) => status === "met").length;
 
 /**
  * The Job tab of a CV's inspector as the workspace draws a CV made for a job
@@ -76,10 +56,30 @@ const met = REQUIREMENTS.filter((requirement) => requirement.status === "met").l
  * the inspector's desktop width and scaled down on phones.
  */
 export default function TailoringVisual() {
+  const t = useTranslations("pages");
+  const job: JobListing = {
+    ...JOB,
+    title: t("features.visuals.tailoring.jobTitle"),
+    location: t("features.visuals.tailoring.jobLocation"),
+  };
+  // The workspace's tabs, with the Job tab open.
+  const tabs = [
+    { value: "job", label: t("features.visuals.tailoring.tabJob") },
+    { value: "design", label: t("features.visuals.tailoring.tabDesign") },
+    { value: "outline", label: t("features.visuals.tailoring.tabOutline") },
+  ];
+  // Only the experience row can be partly met (`experienceChipEntry`), with what the user has as its note.
+  const notes: Record<string, string> = {
+    partial: t("features.visuals.tailoring.experienceNote"),
+    missing: t("features.visuals.tailoring.missingNote"),
+  };
+  const requirements: Array<RequirementChipEntry & { why: string | null }> = (
+    t.raw("features.visuals.tailoring.requirements") as string[]
+  ).map((label, index) => ({ label, status: STATUSES[index], why: notes[STATUSES[index]] ?? null }));
   return (
     <Box
       role="img"
-      aria-label="The Job tab of a CV: the posting, an overall match of 78%, its requirements marked met, partly met or missing, and the job description"
+      aria-label={t("features.visuals.tailoring.label", { match: MATCH })}
       sx={(theme) => ({ ...tourFrameSx(theme), display: "flex", alignItems: "center" })}
     >
       <FitWidth width={PANEL_WIDTH}>
@@ -92,34 +92,34 @@ export default function TailoringVisual() {
             overflow: "hidden",
           })}
         >
-          <Inspector tabs={TABS} value="job" onChange={() => {}} label="CV inspector">
+          <Inspector tabs={tabs} value="job" onChange={() => {}} label={t("features.visuals.tailoring.inspectorLabel")}>
             <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1.25 }}>
-              <CompanyTile name={JOB.company} size={32} />
+              <CompanyTile name={job.company} size={32} />
               <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Typography variant="caption" component="p" sx={{ color: "text.secondary", fontWeight: 600 }}>
-                  {`${JOB.company} · ${JOB.location}`}
+                  {`${job.company} · ${job.location}`}
                 </Typography>
                 <Typography variant="h6" component="p">
-                  {JOB.title}
+                  {job.title}
                 </Typography>
               </Box>
             </Box>
 
-            <JobFactChips job={JOB} now={NOW} showSkills={false} />
+            <JobFactChips job={job} now={NOW} showSkills={false} />
 
             <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
               <MatchRing score={MATCH} />
               <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                {SUMMARY}
+                {t("features.visuals.tailoring.summary")}
               </Typography>
             </Box>
 
             <Box>
               <Typography variant="eyebrow" component="p" sx={{ color: "text.secondary", mb: 1 }}>
-                Requirements
+                {t("features.visuals.tailoring.requirementsTitle")}
               </Typography>
               <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gap: 1.125 }}>
-                {REQUIREMENTS.map(({ why, ...entry }) => (
+                {requirements.map(({ why, ...entry }) => (
                   <RequirementRow key={entry.label} entry={entry} keywords={KEYWORDS} why={why} />
                 ))}
               </Box>
@@ -139,31 +139,31 @@ export default function TailoringVisual() {
             >
               <Box sx={{ display: "flex", justifyContent: "space-between" }}>
                 <Typography variant="body2" id="tour-requirements-met">
-                  Requirements you meet
+                  {t("features.visuals.tailoring.requirementsMet")}
                 </Typography>
                 <Typography variant="body2" sx={(theme) => ({ fontFamily: theme.tokens.font.mono, fontWeight: 500 })}>
-                  {met}/{REQUIREMENTS.length}
+                  {met}/{requirements.length}
                 </Typography>
               </Box>
               <LinearProgress
                 variant="determinate"
                 color="success"
-                value={(met / REQUIREMENTS.length) * 100}
+                value={(met / requirements.length) * 100}
                 aria-labelledby="tour-requirements-met"
                 sx={(theme) => ({ height: 6, borderRadius: `${theme.tokens.radius.pill}px`, bgcolor: "background.alternate" })}
               />
             </Box>
 
-            <JobDescription text={DESCRIPTION} titleComponent="p" />
+            <JobDescription text={t("features.visuals.tailoring.description")} titleComponent="p" />
 
             <Button
               size="small"
               variant="outlined"
-              href={JOB.url}
+              href={job.url}
               startIcon={<OpenInNewIcon fontSize="small" />}
               sx={{ alignSelf: "flex-start" }}
             >
-              View the full posting
+              {t("features.visuals.tailoring.viewPosting")}
             </Button>
           </Inspector>
         </Box>

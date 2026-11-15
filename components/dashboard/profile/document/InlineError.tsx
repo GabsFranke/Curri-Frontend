@@ -1,11 +1,13 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
 import CloseIcon from "@mui/icons-material/Close";
 
 /** A save the server rejected, shown where it happened, with the server's message. */
 export default function InlineError({ message, onDismiss }: { message: string; onDismiss: () => void }) {
+  const t = useTranslations("app.profile.inline");
   return (
     <Box
       role="alert"
@@ -24,7 +26,7 @@ export default function InlineError({ message, onDismiss }: { message: string; o
       })}
     >
       <Box sx={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{message}</Box>
-      <IconButton size="small" aria-label="Dismiss" onClick={onDismiss} sx={{ color: "inherit", p: 0.25 }}>
+      <IconButton size="small" aria-label={t("dismiss")} onClick={onDismiss} sx={{ color: "inherit", p: 0.25 }}>
         <CloseIcon fontSize="inherit" />
       </IconButton>
     </Box>

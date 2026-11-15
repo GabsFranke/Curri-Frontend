@@ -6,9 +6,6 @@ import type { BoardImportRequest } from "@/types/jobs.types";
 import { revalidateFeeds } from "./useJobsFeed";
 import { SEARCH_STATUS_KEY } from "./useSearchStatus";
 
-/** The board's jobs could not come over with a visitor's search (`useBoardImport().failed`). */
-export const BOARD_IMPORT_FAILED_MESSAGE = "Could not bring the job board's jobs over. Search to find them.";
-
 export interface UseBoardImportOptions {
   /**
    * Everything it reads has loaded: the search status, the latest search run,

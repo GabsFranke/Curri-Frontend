@@ -4,6 +4,8 @@
  * asked for.
  */
 
+import { englishCommon, type CommonTranslator } from "@/lib/englishCommon";
+
 /** Longest instructions the New template page sends. */
 export const TEMPLATE_INSTRUCTIONS_MAX_LENGTH = 1000;
 
@@ -20,15 +22,14 @@ export interface TemplateDesignRequest {
  * visual references for the layout, colours and typography. Instructions:
  * keep it to one page". Only the parts the user set are included.
  */
-export function templateDesignMessage({ styles, instructions, imageCount }: TemplateDesignRequest): string {
-  const parts = ["Design this template."];
-  if (styles.length > 0) parts.push(`Styles: ${styles.join(", ")}.`);
-  if (imageCount === 1) {
-    parts.push("Use the attached image as a visual reference for the layout, colours and typography.");
-  } else if (imageCount > 1) {
-    parts.push(`Use the ${imageCount} attached images as visual references for the layout, colours and typography.`);
-  }
+export function templateDesignMessage(
+  { styles, instructions, imageCount }: TemplateDesignRequest,
+  t: CommonTranslator = englishCommon,
+): string {
+  const parts = [t("agentMessages.designTemplate")];
+  if (styles.length > 0) parts.push(t("agentMessages.designStyles", { styles: styles.join(", ") }));
+  if (imageCount > 0) parts.push(t("agentMessages.designImages", { count: imageCount }));
   const text = instructions.trim().slice(0, TEMPLATE_INSTRUCTIONS_MAX_LENGTH);
-  if (text) parts.push(`Instructions: ${text}`);
+  if (text) parts.push(t("agentMessages.designInstructions", { instructions: text }));
   return parts.join(" ");
 }

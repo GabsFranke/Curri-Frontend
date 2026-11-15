@@ -1,14 +1,14 @@
 import { useCallback, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { unstable_serialize, useSWRConfig } from "swr";
 import { useSnackbar } from "@/hooks/useSnackbar";
 import { getPosting } from "@/lib/api/jobs";
 import { getJobsErrorMessage } from "@/lib/jobs/jobUtils";
-import { CONTEXT_FULL_MESSAGE, useChatContextStore } from "@/store/chatContextStore";
+import { useJobsText } from "@/lib/jobs/useJobsText";
+import { MAX_CONTEXT_ITEMS, useChatContextStore } from "@/store/chatContextStore";
 import { useUiStore } from "@/store/uiStore";
 import type { FeedItem } from "@/types/jobs.types";
 import { postingDetailKey } from "./usePostingDetail";
-
-export const ADD_JOB_TO_CHAT_FAILED = "Could not add this job to the chat. Please try again.";
 
 /** The latest Add to Chat press on any job: the last press wins. */
 let latestAdd = 0;
@@ -32,6 +32,12 @@ export interface AddJobToChatOptions {
  * later press (on any job) adds nothing and says nothing.
  */
 export function useAddJobToChat(item: FeedItem, { onAdded }: AddJobToChatOptions = {}) {
+  const t = useTranslations("jobsForYou");
+  const text = useJobsText();
+  const tContext = useTranslations("app.chatContext");
+  // `add` keeps its identity: it reads the latest words from here.
+  const wordsRef = useRef({ t, text, tContext });
+  wordsRef.current = { t, text, tContext };
   const { cache, mutate } = useSWRConfig();
   const addJobToContext = useChatContextStore((state) => state.addJobToContext);
   const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
@@ -52,7 +58,10 @@ export function useAddJobToChat(item: FeedItem, { onAdded }: AddJobToChatOptions
         detail = await getPosting(item.postingId);
         void mutate(key, detail, { revalidate: false });
       } catch (err) {
-        if (ticket === latestAdd) showSnackbar(getJobsErrorMessage(err, ADD_JOB_TO_CHAT_FAILED), "error");
+        if (ticket === latestAdd) showSnackbar(
+            getJobsErrorMessage(err, wordsRef.current.t("addJobToChat.failed"), wordsRef.current.text),
+            "error"
+          );
         return;
       } finally {
         addingRef.current = false;
@@ -62,18 +71,22 @@ export function useAddJobToChat(item: FeedItem, { onAdded }: AddJobToChatOptions
       if (ticket !== latestAdd) return;
     }
     const { job } = detail;
-    const added = addJobToContext({
-      jobTitle: job.title || undefined,
-      companyName: job.company || undefined,
-      jobDescription: detail.customDescription || job.description,
-      jobPostUrl: job.url || undefined,
-    });
+    const { t: words, tContext: contextWords } = wordsRef.current;
+    const added = addJobToContext(
+      {
+        jobTitle: job.title || undefined,
+        companyName: job.company || undefined,
+        jobDescription: detail.customDescription || job.description,
+        jobPostUrl: job.url || undefined,
+      },
+      contextWords("job")
+    );
     setChatDrawerOpen(true);
     if (!added) {
-      showSnackbar(CONTEXT_FULL_MESSAGE, "warning");
+      showSnackbar(contextWords("full", { max: MAX_CONTEXT_ITEMS }), "warning");
       return;
     }
-    showSnackbar(`Added "${job.title || job.company || "Job"}" to chat context`, "success");
+    showSnackbar(words("addJobToChat.added", { title: job.title || job.company || words("addJobToChat.job") }), "success");
     onAdded?.();
   }, [item.postingId, cache, mutate, addJobToContext, setChatDrawerOpen, showSnackbar, onAdded]);
 

@@ -2,6 +2,7 @@ import type { Application } from "@/lib/api/applications";
 import { nextApplicationStage } from "@/lib/applications/applicationStage";
 import type { ApplicationStage } from "../../cv-management/types";
 import type { ApplicationStatusColor } from "../applicationStatus";
+import type { ApplicationsT } from "../applicationsT";
 
 /**
  * The job search as a flow, from all applications to where each one is:
@@ -43,9 +44,9 @@ export type FlowTone = "primary" | ApplicationStatusColor;
 
 export interface JobSearchFlowNode {
   id: FlowNodeId;
-  /** Short, for the chart ("Rejected"). */
+  /** Short, for the chart ("Rejected"), in English: the Applications page names a node with `flowNodeLabel`. */
   label: string;
-  /** Says where it sits without the chart ("Rejected after interviews"). */
+  /** Says where it sits without the chart ("Rejected after interviews"), in English: see `flowNodeFullLabel`. */
   fullLabel: string;
   count: number;
   /** 0 for all applications, 1 to 3 down the flow. */
@@ -141,8 +142,28 @@ const SPECS = new Map(FLOW.map((spec) => [spec.id, spec]));
 const flowStage = ({ status, stage }: ApplicationStatusAndStage): ApplicationStage =>
   nextApplicationStage(status, stage ?? "APPLIED");
 
+/** The key of a node's messages (`app.applications.flow.<key>.label` and `.full`). */
+const FLOW_KEYS = {
+  applications: "applications",
+  "no-reply": "noReply",
+  interviews: "interviews",
+  "rejected-applied": "rejectedApplied",
+  "withdrawn-applied": "withdrawnApplied",
+  interviewing: "interviewing",
+  offers: "offers",
+  "rejected-interview": "rejectedInterview",
+  "withdrawn-interview": "withdrawnInterview",
+  accepted: "accepted",
+  deciding: "deciding",
+  declined: "declined",
+  rescinded: "rescinded",
+} as const satisfies Record<FlowNodeId, string>;
+
+/** A node's short label for the chart, in the site language. */
+export const flowNodeLabel = (nodeId: FlowNodeId, t: ApplicationsT): string => t(`flow.${FLOW_KEYS[nodeId]}.label`);
+
 /** A node's full label, also for a node nobody is in now (e.g. the board's chart filter chip). */
-export const flowNodeFullLabel = (nodeId: FlowNodeId): string => SPECS.get(nodeId)?.fullLabel ?? nodeId;
+export const flowNodeFullLabel = (nodeId: FlowNodeId, t: ApplicationsT): string => t(`flow.${FLOW_KEYS[nodeId]}.full`);
 
 /**
  * Whether an application is in a node: on the path to it and, for a leaf,
@@ -173,10 +194,14 @@ export function flowPath(flow: readonly JobSearchFlowNode[], nodeId: FlowNodeId 
   return ids;
 }
 
-/** The flow's nodes in flow order (by column), with their counts; nodes nobody is in are left out. */
-export function buildJobSearchFlow(applications: readonly ApplicationStatusAndStage[]): JobSearchFlowNode[] {
+/**
+ * The flow's nodes in flow order (by column), with their counts; nodes nobody is in are left out. With
+ * `t` the labels are in the site language, else the English ones.
+ */
+export function buildJobSearchFlow(applications: readonly ApplicationStatusAndStage[], t?: ApplicationsT): JobSearchFlowNode[] {
   return FLOW.map(({ matches: _matches, ...node }) => ({
     ...node,
+    ...(t && { label: flowNodeLabel(node.id, t), fullLabel: flowNodeFullLabel(node.id, t) }),
     count: applications.filter((application) => matchesFlowNode(node.id, application)).length,
   })).filter((node) => node.count > 0);
 }

@@ -5,6 +5,7 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Tooltip from "@mui/material/Tooltip";
 import type { Theme } from "@mui/material/styles";
+import { useTranslations } from "next-intl";
 
 export interface SuggestionProps {
   /** The current text, shown struck out. */
@@ -54,6 +55,7 @@ const compactButton = { minWidth: 0, py: 0, px: 0.75, typography: "caption", ver
 
 /** A change Curri suggests, as a tracked change: old text struck out, new text inserted, Accept or Undo. */
 export default function Suggestion({ before, after, reason, onAccept, onUndo, undoDisabledReason, variant = "block" }: SuggestionProps) {
+  const t = useTranslations("common");
   // Accept and Undo are described by the reason, so each pair can be told apart in a list.
   const reasonId = useId();
   const describedBy = reason ? reasonId : undefined;
@@ -68,7 +70,7 @@ export default function Suggestion({ before, after, reason, onAccept, onUndo, un
       aria-describedby={describedBy}
       sx={inline ? compactButton : undefined}
     >
-      Undo
+      {t("ui.suggestion.undo")}
     </Button>
   );
   if (inline) {
@@ -78,7 +80,7 @@ export default function Suggestion({ before, after, reason, onAccept, onUndo, un
           {before != null && (
             <del>
               <Box component="span" sx={visuallyHidden}>
-                Current text:{" "}
+                {t("ui.suggestion.current")}{" "}
               </Box>
               {before}
             </del>
@@ -87,7 +89,7 @@ export default function Suggestion({ before, after, reason, onAccept, onUndo, un
           {after != null && (
             <ins>
               <Box component="span" sx={visuallyHidden}>
-                Suggested:{" "}
+                {t("ui.suggestion.suggested")}{" "}
               </Box>
               {after}
             </ins>
@@ -98,7 +100,7 @@ export default function Suggestion({ before, after, reason, onAccept, onUndo, un
             </Box>
           )}{" "}
           <Button size="small" variant="outlined" color="inherit" onClick={onAccept} aria-describedby={describedBy} sx={compactButton}>
-            Accept
+            {t("ui.suggestion.accept")}
           </Button>{" "}
           {undoDisabledReason ? (
             <Tooltip title={undoDisabledReason}>
@@ -120,13 +122,13 @@ export default function Suggestion({ before, after, reason, onAccept, onUndo, un
       >
         <del>
           <Box component="span" sx={visuallyHidden}>
-            Current text:{" "}
+            {t("ui.suggestion.current")}{" "}
           </Box>
           {before}
         </del>{" "}
         <ins>
           <Box component="span" sx={visuallyHidden}>
-            Suggested:{" "}
+            {t("ui.suggestion.suggested")}{" "}
           </Box>
           {after}
         </ins>
@@ -134,7 +136,7 @@ export default function Suggestion({ before, after, reason, onAccept, onUndo, un
       <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, flexWrap: "wrap", mt: 0.75, color: "text.secondary", typography: "caption" }}>
         {reason && <span id={reasonId}>{reason}</span>}
         <Button size="small" variant="outlined" color="inherit" onClick={onAccept} aria-describedby={describedBy}>
-          Accept
+          {t("ui.suggestion.accept")}
         </Button>
         {undoDisabledReason ? (
           <Tooltip title={undoDisabledReason}>

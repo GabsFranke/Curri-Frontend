@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useState, type ReactNode } from "react";
-import NextLink from "next/link";
+import { useLocale, useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
@@ -9,27 +9,32 @@ import Skeleton from "@mui/material/Skeleton";
 import { alpha } from "@mui/material/styles";
 import MenuIcon from "@mui/icons-material/Menu";
 import { useUser } from "@auth0/nextjs-auth0";
-import { usePathname, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { Link as LocaleLink, usePathname } from "@/i18n/navigation";
 import UserProfileMenu from "../common/UserProfileMenu";
-import { focusRing, LOG_IN_HREF, Logo, NARROW, NAV_HEIGHT, PublicContainer, START_FREE_HREF, WIDE } from "@/components/public";
+import { focusRing, LanguageMenu, logInToDashboardHref, Logo, NARROW, NAV_HEIGHT, PublicContainer, startFreeHref, WIDE } from "@/components/public";
+import { localePath } from "@/lib/i18n/seo";
 import { BOARD_PATH, carryOverPath, logInHref, parseBoardUrlState } from "@/lib/jobs/boardUrlState";
 
 const LINKS = [
-  { label: "Jobs", href: "/jobs" },
-  { label: "Features", href: "/features" },
-  { label: "Templates", href: "/templates" },
-  { label: "Pricing", href: "/pricing" },
-  { label: "Blog", href: "/blog" },
-];
+  { id: "jobs", href: "/jobs" },
+  { id: "features", href: "/features" },
+  { id: "templates", href: "/templates" },
+  { id: "pricing", href: "/pricing" },
+  { id: "blog", href: "/blog" },
+] as const;
 
 const MENU_ID = "public-nav-menu";
 
 /** Log in; on the job board it carries the board's search into Jobs For You, as its locked features do. */
 function BoardAwareLogInHref({ children }: { children: (href: string) => ReactNode }) {
+  const locale = useLocale();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const href =
-    pathname === BOARD_PATH && searchParams ? logInHref(carryOverPath(parseBoardUrlState(searchParams))) : LOG_IN_HREF;
+    pathname === BOARD_PATH && searchParams
+      ? logInHref(localePath(locale, carryOverPath(parseBoardUrlState(searchParams))), locale)
+      : logInToDashboardHref(locale);
   return children(href);
 }
 
@@ -39,8 +44,9 @@ function BoardAwareLogInHref({ children }: { children: (href: string) => ReactNo
  * server HTML has the default Log in, the browser the board's.
  */
 function LogInHref({ children }: { children: (href: string) => ReactNode }) {
+  const locale = useLocale();
   return (
-    <Suspense fallback={children(LOG_IN_HREF)}>
+    <Suspense fallback={children(logInToDashboardHref(locale))}>
       <BoardAwareLogInHref>{children}</BoardAwareLogInHref>
     </Suspense>
   );
@@ -49,9 +55,19 @@ function LogInHref({ children }: { children: (href: string) => ReactNode }) {
 const barButton = { height: 38, px: "14px", flex: "none" };
 const hideWhenNarrow = { [NARROW]: { display: "none" } };
 
-/** The public site's top bar: logo, links, and log in or the dashboard. Not shown in the dashboard. */
+// The links fit the bar beside the language, Log in and Start free buttons from this width up, in every
+// language (French is the longest); below it they are in the menu.
+const LINKS_FIT = "@media (min-width: 960px)";
+const LINKS_DONT_FIT = "@media (max-width: 959px)";
+
+/**
+ * The public site's top bar: logo, links, the language, and log in or the dashboard. Below 960px the links
+ * move into the menu; on phones log in, the dashboard and the language do too. Not shown in the dashboard.
+ */
 export default function Navbar() {
   const { user, isLoading } = useUser();
+  const locale = useLocale();
+  const t = useTranslations("common");
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -77,11 +93,11 @@ export default function Navbar() {
     >
       <PublicContainer sx={{ display: "flex", alignItems: "center", gap: "28px", height: NAV_HEIGHT }}>
         <Logo />
-        <Box component="nav" aria-label="Main" sx={{ display: "flex", gap: "2px", ...hideWhenNarrow }}>
+        <Box component="nav" aria-label={t("navbar.main")} sx={{ display: "flex", gap: "2px", [LINKS_DONT_FIT]: { display: "none" } }}>
           {LINKS.map((link) => (
             <Box
               key={link.href}
-              component={NextLink}
+              component={LocaleLink}
               href={link.href}
               sx={(theme) => ({
                 typography: "body2",
@@ -96,17 +112,20 @@ export default function Navbar() {
                 "&:focus-visible": focusRing(theme),
               })}
             >
-              {link.label}
+              {t(`navbar.links.${link.id}`)}
             </Box>
           ))}
         </Box>
         <Box sx={{ ml: "auto", display: "flex", alignItems: "center", gap: 1 }}>
+          <Box sx={{ display: "flex", ...hideWhenNarrow }}>
+            <LanguageMenu variant="bar" />
+          </Box>
           {isLoading ? (
             <Skeleton variant="rounded" width={104} height={38} aria-hidden />
           ) : user ? (
             <>
-              <Button variant="contained" href="/dashboard" sx={{ ...barButton, ...hideWhenNarrow }}>
-                Dashboard
+              <Button variant="contained" href={localePath(locale, "/dashboard")} sx={{ ...barButton, ...hideWhenNarrow }}>
+                {t("navbar.dashboard")}
               </Button>
               <UserProfileMenu showTheme={false} />
             </>
@@ -126,17 +145,17 @@ export default function Navbar() {
                       "&:hover": { borderColor: "text.secondary", bgcolor: "transparent" },
                     }}
                   >
-                    Log in
+                    {t("navbar.logIn")}
                   </Button>
                 )}
               </LogInHref>
-              <Button variant="contained" href={START_FREE_HREF} sx={barButton}>
-                Start free
+              <Button variant="contained" href={startFreeHref(locale)} sx={barButton}>
+                {t("navbar.startFree")}
               </Button>
             </>
           )}
           <IconButton
-            aria-label="Open menu"
+            aria-label={t("navbar.openMenu")}
             aria-expanded={menuOpen}
             aria-controls={MENU_ID}
             onClick={() => setMenuOpen((open) => !open)}
@@ -147,7 +166,7 @@ export default function Navbar() {
               borderColor: "divider",
               borderRadius: `${theme.tokens.radius.sm}px`,
               color: "text.primary",
-              [WIDE]: { display: "none" },
+              [LINKS_FIT]: { display: "none" },
             })}
           >
             <MenuIcon fontSize="small" />
@@ -157,40 +176,56 @@ export default function Navbar() {
       <PublicContainer
         id={MENU_ID}
         component="nav"
-        aria-label="Menu"
+        aria-label={t("navbar.menu")}
         hidden={!menuOpen}
-        sx={{ borderTop: 1, borderColor: "divider", py: 1, [WIDE]: { display: "none" } }}
+        sx={{ borderTop: 1, borderColor: "divider", py: 1, [LINKS_FIT]: { display: "none" } }}
       >
         {LINKS.map((link) => (
           <MenuLink key={link.href} href={link.href} onClick={closeMenu}>
-            {link.label}
+            {t(`navbar.links.${link.id}`)}
           </MenuLink>
         ))}
+        {/* The bar has these from 761px up. */}
         {user ? (
-          <MenuLink href="/dashboard" onClick={closeMenu}>
-            Dashboard
+          <MenuLink href={localePath(locale, "/dashboard")} plain phoneOnly onClick={closeMenu}>
+            {t("navbar.dashboard")}
           </MenuLink>
         ) : (
           !isLoading && (
             <LogInHref>
               {(href) => (
-                <MenuLink href={href} onClick={closeMenu}>
-                  Log in
+                <MenuLink href={href} plain phoneOnly onClick={closeMenu}>
+                  {t("navbar.logIn")}
                 </MenuLink>
               )}
             </LogInHref>
           )
         )}
+        <Box sx={{ [WIDE]: { display: "none" } }}>
+          <LanguageMenu variant="row" />
+        </Box>
       </PublicContainer>
     </Box>
   );
 }
 
-/** A row of the phone menu. Site pages go through the router; log in and the dashboard load in full. */
-function MenuLink({ href, onClick, children }: { href: string; onClick: () => void; children: ReactNode }) {
+/** A row of the menu. Site pages go through the router; log in and the dashboard load in full. `phoneOnly`: hidden from 761px up. */
+function MenuLink({
+  href,
+  plain,
+  phoneOnly,
+  onClick,
+  children,
+}: {
+  href: string;
+  plain?: boolean;
+  phoneOnly?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
   return (
     <Box
-      component={href.startsWith("/auth/") || href === "/dashboard" ? "a" : NextLink}
+      component={plain ? "a" : LocaleLink}
       href={href}
       onClick={onClick}
       sx={(theme) => ({
@@ -200,6 +235,7 @@ function MenuLink({ href, onClick, children }: { href: string; onClick: () => vo
         color: "text.primary",
         textDecoration: "none",
         "&:focus-visible": focusRing(theme),
+        ...(phoneOnly && { [WIDE]: { display: "none" } }),
       })}
     >
       {children}

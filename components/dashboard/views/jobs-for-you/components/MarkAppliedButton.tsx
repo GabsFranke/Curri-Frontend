@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useTranslations } from "next-intl";
 import { IconButton, Tooltip } from "@mui/material";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlined";
@@ -16,9 +17,6 @@ export interface MarkAppliedButtonProps {
   panelOpen?: boolean;
 }
 
-export const MARK_APPLIED_LABEL = "Mark as applied";
-export const MARK_NOT_APPLIED_LABEL = "Mark as not applied";
-
 /**
  * "Mark as applied" for a job applied to elsewhere, or after its "Did you
  * apply?" was closed: it shows that panel without opening the posting, so
@@ -31,6 +29,7 @@ export default function MarkAppliedButton({
   onUnmarkApplied,
   panelOpen = false,
 }: MarkAppliedButtonProps) {
+  const t = useTranslations("jobsForYou");
   const applied = item.state.appliedAt !== null;
   const buttonRef = useRef<HTMLButtonElement>(null);
   const wasOpenRef = useRef(panelOpen);
@@ -44,7 +43,7 @@ export default function MarkAppliedButton({
     if (wasOpen && !panelOpen && (!active || active === document.body)) buttonRef.current?.focus();
   }, [panelOpen]);
 
-  const label = applied ? MARK_NOT_APPLIED_LABEL : MARK_APPLIED_LABEL;
+  const label = applied ? t("markAppliedButton.markNotApplied") : t("markAppliedButton.markApplied");
 
   return (
     <Tooltip title={label}>

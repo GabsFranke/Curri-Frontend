@@ -1,8 +1,9 @@
 "use client";
 
 import { useId, useState } from "react";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import useSWR from "swr";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Collapse from "@mui/material/Collapse";
@@ -18,8 +19,6 @@ import BoundedArea from "./BoundedArea";
 import { Appear, Chevron } from "./parts";
 import type { ResultCard } from "./turnModel";
 
-const ACTIONS: Record<ResultCard["kind"], string> = { template: "Open in editor", cv: "Open CV", profile: "Review" };
-
 /** A CV's name from the CV list cache (the list loads when the cache has none). */
 function useCardTitle(card: ResultCard): string {
   const { data: cvs } = useSWR<CvMetadata[]>(card.kind === "cv" ? CV_LIST_KEY : null, fetcherCvs);
@@ -28,6 +27,7 @@ function useCardTitle(card: ResultCard): string {
 }
 
 function ResultCardView({ card }: { card: ResultCard }) {
+  const t = useTranslations("chat");
   const [open, setOpen] = useState(false);
   const title = useCardTitle(card);
   const id = `card-${useId()}`;
@@ -50,7 +50,7 @@ function ResultCardView({ card }: { card: ResultCard }) {
             {title}
           </Typography>
           <Typography variant="caption" component="div" sx={{ color: "text.secondary", fontWeight: 400 }}>
-            {`${card.changes.length} ${card.changes.length === 1 ? "change" : "changes"}`}
+            {t("results.changes", { count: card.changes.length })}
           </Typography>
           <Button
             component={Link}
@@ -58,18 +58,18 @@ function ResultCardView({ card }: { card: ResultCard }) {
             size="small"
             sx={{ mt: 0.5, ml: -0.75, minWidth: 0, px: 0.75, color: "primary.text", typography: "caption", fontWeight: 600 }}
           >
-            {ACTIONS[card.kind]}
+            {t(`results.action.${card.kind}`)}
           </Button>
         </Box>
         {card.changes.length > 0 && (
-          <IconButton size="small" aria-label={open ? "Hide changes" : "Show changes"} aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)} sx={{ color: "text.secondary", width: 28, height: 28 }}>
+          <IconButton size="small" aria-label={open ? t("results.hideChanges") : t("results.showChanges")} aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)} sx={{ color: "text.secondary", width: 28, height: 28 }}>
             <Chevron open={open} />
           </IconButton>
         )}
       </Box>
       <Collapse in={open} unmountOnExit>
         <Box sx={{ mt: 1, pt: 1, borderTop: 1, borderColor: "divider" }}>
-          <BoundedArea id={id} label="Changes">
+          <BoundedArea id={id} label={t("results.changesLabel")}>
             <Box component="ul" sx={{ m: 0, pl: 2, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 0.25, color: "text.secondary" }}>
               {card.changes.map((change, i) => (
                 <Typography key={`${change}-${i}`} component="li" variant="caption" sx={{ fontWeight: 400 }}>

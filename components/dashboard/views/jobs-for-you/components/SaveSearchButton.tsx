@@ -1,22 +1,31 @@
 "use client";
 
 import React, { useId, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { Box, Button, Chip, CircularProgress, TextField, Typography } from "@mui/material";
 import type { ButtonProps } from "@mui/material";
 import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
 import JobsDialog from "@/components/jobs/JobsDialog";
-import { countryName } from "@/lib/jobs/countries";
-import { SORT_LABELS, describeFilters, groupFilterChips } from "@/lib/jobs/jobFilters";
+import { countryNameIn } from "@/lib/jobs/countries";
+import { describeFilters, groupFilterChips, sortLabels } from "@/lib/jobs/jobFilters";
 import { getJobsErrorCode, getJobsErrorMessage } from "@/lib/jobs/jobUtils";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import type { FeedSort, JobSearchFilters } from "@/types/jobs.types";
+import { englishJobsT, type JobsT } from "../jobsT";
 
 /** `CreateSavedSearchRequest.name` limit. */
 export const MAX_SAVED_SEARCH_NAME = 80;
 
 /** "React developer in Argentina": the first search and the first Location country, cut to the name limit. */
-export function defaultSearchName(queries: readonly string[], locations: readonly string[]): string {
+export function defaultSearchName(
+  queries: readonly string[],
+  locations: readonly string[],
+  t: JobsT = englishJobsT,
+  locale = "en"
+): string {
   const [query = ""] = queries;
-  const name = locations.length > 0 && query ? `${query} in ${countryName(locations[0])}` : query;
+  const name =
+    locations.length > 0 && query ? t("saveSearch.defaultName", { query, country: countryNameIn(locations[0], locale) }) : query;
   return name.slice(0, MAX_SAVED_SEARCH_NAME);
 }
 
@@ -75,10 +84,13 @@ export default function SaveSearchButton({
   sort,
   onSave,
   disabled = false,
-  label = "Save search",
+  label,
   variant = "outlined",
   size,
 }: SaveSearchButtonProps) {
+  const t = useTranslations("jobsForYou");
+  const locale = useLocale();
+  const text = useJobsText();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
@@ -86,17 +98,17 @@ export default function SaveSearchButton({
   const [showDetails, setShowDetails] = useState(false);
   const detailsId = useId();
 
-  const filterChips = describeFilters(filters);
+  const filterChips = describeFilters(filters, text);
   const filterCount = filterChips.length;
   const summary = [
-    `${queries.length} ${queries.length === 1 ? "search" : "searches"}`,
-    locations.length > 0 ? locations.map(countryName).join(", ") : "No location",
-    filterCount > 0 ? `${filterCount} ${filterCount === 1 ? "filter" : "filters"}` : "No filters",
-    `Sorted by ${SORT_LABELS[sort]}`,
+    t("saveSearch.searchCount", { count: queries.length }),
+    locations.length > 0 ? locations.map((code) => countryNameIn(code, locale)).join(", ") : t("saveSearch.noLocation"),
+    filterCount > 0 ? t("saveSearch.filterCount", { count: filterCount }) : t("saveSearch.noFilters"),
+    t("saveSearch.sortedBy", { sort: sortLabels(text)[sort] }),
   ].join(" · ");
 
   const openDialog = () => {
-    setName(defaultSearchName(queries, locations));
+    setName(defaultSearchName(queries, locations, t, locale));
     setSaveError(null);
     setShowDetails(false);
     setOpen(true);
@@ -114,8 +126,8 @@ export default function SaveSearchButton({
     } catch (err) {
       setSaveError(
         getJobsErrorCode(err) === "SAVED_SEARCHES_LIMIT"
-          ? "You can keep up to 20 saved searches. Delete one first."
-          : getJobsErrorMessage(err, "Could not save the search. Please try again.")
+          ? t("saveSearch.limit")
+          : getJobsErrorMessage(err, t("saveSearch.failed"), text)
       );
     } finally {
       setSaving(false);
@@ -132,19 +144,19 @@ export default function SaveSearchButton({
         startIcon={<SaveOutlinedIcon />}
         aria-haspopup="dialog"
       >
-        {label}
+        {label ?? t("saveSearch.save")}
       </Button>
 
       <JobsDialog
         open={open}
         onClose={() => setOpen(false)}
         busy={saving}
-        title="Save this search"
+        title={t("saveSearch.title")}
         onSubmit={handleSave}
         actions={
           <>
             <Button onClick={() => setOpen(false)} disabled={saving}>
-              Cancel
+              {t("saveSearch.cancel")}
             </Button>
             <Button
               type="submit"
@@ -152,7 +164,7 @@ export default function SaveSearchButton({
               disabled={saving || !name.trim()}
               startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}
             >
-              Save
+              {t("saveSearch.confirm")}
             </Button>
           </>
         }
@@ -161,11 +173,11 @@ export default function SaveSearchButton({
           autoFocus
           fullWidth
           margin="dense"
-          label="Name"
+          label={t("saveSearch.name")}
           value={name}
           onChange={(event) => setName(event.target.value)}
           error={Boolean(saveError)}
-          helperText={saveError ?? "Saving with an existing name replaces it."}
+          helperText={saveError ?? t("saveSearch.nameHelp")}
           slotProps={{ htmlInput: { maxLength: MAX_SAVED_SEARCH_NAME } }}
         />
         <Box>
@@ -179,15 +191,15 @@ export default function SaveSearchButton({
             aria-controls={showDetails ? detailsId : undefined}
             sx={{ ml: -1, mt: 0.5 }}
           >
-            {showDetails ? "Hide details" : "Show details"}
+            {showDetails ? t("saveSearch.hideDetails") : t("saveSearch.showDetails")}
           </Button>
         </Box>
         {showDetails && (
           <Box id={detailsId} sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-            <SummaryList label="Searches" items={queries} />
-            {locations.length > 0 && <SummaryList label="Location" items={locations.map(countryName)} />}
+            <SummaryList label={t("saveSearch.searches")} items={queries} />
+            {locations.length > 0 && <SummaryList label={t("saveSearch.location")} items={locations.map((code) => countryNameIn(code, locale))} />}
             {filterCount > 0 && (
-              <SummaryList label="Filters" items={groupFilterChips(filterChips).map((group) => group.label)} />
+              <SummaryList label={t("saveSearch.filters")} items={groupFilterChips(filterChips, text).map((group) => group.label)} />
             )}
           </Box>
         )}

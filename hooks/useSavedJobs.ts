@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
+import { useCallback, useMemo, useRef, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { SAVED_JOBS_API, listSavedJobs, type SavedJob } from "@/lib/api/applications";
 import { unsavePosting } from "@/lib/api/jobs";
@@ -24,6 +25,10 @@ const EMPTY: SavedJob[] = [];
  */
 export function useSavedJobs() {
   const { showSnackbar } = useSnackbar();
+  const t = useTranslations("app.hooks.savedJobs");
+  // Read when a removal fails, not a dependency: `unsave` keeps its identity.
+  const tRef = useRef(t);
+  tRef.current = t;
   const { mutate: mutateCache } = useSWRConfig();
   const { data, error, isLoading, mutate } = useSWR<SavedJob[]>(SAVED_JOBS_KEY, listSavedJobs);
   /** The postings being unsaved: out of the list until the server answers. */
@@ -38,7 +43,7 @@ export function useSavedJobs() {
         void mutate((list) => list?.filter((saved) => saved.posting_id !== postingId), { revalidate: false });
         return true;
       } catch {
-        showSnackbar(`Could not remove ${job.company || "the job"} from your saved jobs. Please try again.`, "error");
+        showSnackbar(job.company ? tRef.current("removeFailed", { company: job.company }) : tRef.current("removeFailedUnnamed"), "error");
         return false;
       } finally {
         setUnsaving((current) => {

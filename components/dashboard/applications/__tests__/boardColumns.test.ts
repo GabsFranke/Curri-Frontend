@@ -11,6 +11,7 @@ import {
   type BoardTarget,
 } from "../board/boardColumns";
 import { calendarDay, followUpOf, formatDay } from "../applicationDates";
+import { t } from "./applicationsT.harness";
 
 describe("boardColumns", () => {
   it("puts each status in its column, the closed ones together", () => {
@@ -22,8 +23,8 @@ describe("boardColumns", () => {
       "CLOSED",
       "CLOSED",
     ]);
-    expect(dropTargetLabel("OFFER")).toBe("Offer");
-    expect(dropTargetLabel("WITHDRAWN")).toBe("Withdrawn");
+    expect(dropTargetLabel("OFFER", t)).toBe("Offer");
+    expect(dropTargetLabel("WITHDRAWN", t)).toBe("Withdrawn");
   });
 
   it.each([
@@ -35,7 +36,7 @@ describe("boardColumns", () => {
     ["WITHDRAWN", "INTERVIEWING", "Withdrawn after interviews"],
     ["WITHDRAWN", "OFFER", "Declined an offer"],
   ] as [ApplicationStatus, ApplicationStage, string][])("says how a %s application at %s ended", (status, stage, outcome) => {
-    expect(closedOutcome({ status, stage })).toBe(outcome);
+    expect(closedOutcome({ status, stage }, t)).toBe(outcome);
   });
 
   it("orders a column by the day each card shows, then by the latest added", () => {
@@ -52,7 +53,7 @@ describe("boardColumns", () => {
   });
 
   it("says nothing about an open application's outcome", () => {
-    expect(closedOutcome({ status: "INTERVIEWING", stage: "INTERVIEWING" })).toBeNull();
+    expect(closedOutcome({ status: "INTERVIEWING", stage: "INTERVIEWING" }, t)).toBeNull();
   });
 
   it.each([
@@ -82,9 +83,9 @@ describe("boardColumns", () => {
   });
 
   it("names Saved and the drop targets", () => {
-    expect(boardTargetLabel(SAVED_TARGET)).toBe("Saved");
-    expect(boardTargetLabel("APPLIED")).toBe("Applied");
-    expect(boardTargetLabel("REJECTED")).toBe("Rejected");
+    expect(boardTargetLabel(SAVED_TARGET, t)).toBe("Saved");
+    expect(boardTargetLabel("APPLIED", t)).toBe("Applied");
+    expect(boardTargetLabel("REJECTED", t)).toBe("Rejected");
   });
 });
 
@@ -113,10 +114,10 @@ describe("applicationDates", () => {
   });
 
   it("says how a follow-up stands", () => {
-    expect(followUpOf("2026-10-20T00:00:00.000Z", today)).toEqual({ text: "Follow up today", overdue: false });
-    expect(followUpOf("2026-10-21T00:00:00.000Z", today)).toEqual({ text: "Follow up tomorrow", overdue: false });
-    expect(followUpOf("2026-10-25T00:00:00.000Z", today)).toEqual({ text: "Follow up in 5 days", overdue: false });
-    expect(followUpOf("2026-10-19T00:00:00.000Z", today)).toEqual({ text: "Follow-up 1 day late", overdue: true });
-    expect(followUpOf("2026-10-12T00:00:00.000Z", today)).toEqual({ text: "Follow-up 8 days late", overdue: true });
+    expect(followUpOf("2026-10-20T00:00:00.000Z", t, today)).toEqual({ text: "Follow up today", overdue: false });
+    expect(followUpOf("2026-10-21T00:00:00.000Z", t, today)).toEqual({ text: "Follow up tomorrow", overdue: false });
+    expect(followUpOf("2026-10-25T00:00:00.000Z", t, today)).toEqual({ text: "Follow up in 5 days", overdue: false });
+    expect(followUpOf("2026-10-19T00:00:00.000Z", t, today)).toEqual({ text: "Follow-up 1 day late", overdue: true });
+    expect(followUpOf("2026-10-12T00:00:00.000Z", t, today)).toEqual({ text: "Follow-up 8 days late", overdue: true });
   });
 });

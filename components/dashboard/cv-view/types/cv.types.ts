@@ -55,6 +55,8 @@ export interface CvMetadata {
   /** Section keys in the order the user put them; the others follow in the template's order. */
   section_order?: string[];
   section_metadata?: SectionMetadataRecord;
+  /** The two-letter code the CV is written in; null or absent means English. */
+  language?: string | null;
   created_at: Date;
   updated_at: Date;
   // New fields for advanced CV management

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import useSWR from "swr";
 import Box from "@mui/material/Box";
@@ -30,6 +31,7 @@ export interface CvPhotoGroupProps {
  * as it was.
  */
 export default function CvPhotoGroup({ cvId, open, onToggle, onChanged }: CvPhotoGroupProps) {
+  const t = useTranslations("cv.cvPhotoGroup");
   const { data, error: loadError, mutate: reload } = useSWR(cvPhotoKey(cvId), () => getCvPhoto(cvId));
   const { upload, remove, frame, busy: changing, error } = usePhotoActions(cvId);
   const exporting = usePhotoStore((state) => state.photoExporting);
@@ -45,16 +47,16 @@ export default function CvPhotoGroup({ cvId, open, onToggle, onChanged }: CvPhot
   const { input, open: pickFile } = usePhotoPicker((file) => void changed(upload(file)));
 
   return (
-    <InspectorGroup title="Photo" open={open} onToggle={onToggle}>
+    <InspectorGroup title={t("title")} open={open} onToggle={onToggle}>
       {input}
       {!data && loadError && (
         <>
           <Typography role="alert" variant="body2" sx={{ color: "error.text" }}>
-            Could not load the photo.
+            {t("loadFailed")}
           </Typography>
           <Box>
             <Button size="small" variant="outlined" onClick={() => void reload()}>
-              Try again
+              {t("tryAgain")}
             </Button>
           </Box>
         </>
@@ -70,18 +72,18 @@ export default function CvPhotoGroup({ cvId, open, onToggle, onChanged }: CvPhot
                 disabled={exporting}
               />
               <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                {data.own ? "This photo is only for this CV." : "Using the photo from your profile."}
+                {data.own ? t("own") : t("fromProfile")}
               </Typography>
             </>
           )}
           {!data.original && (
             <>
               <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                Your photo fills the spot on this template. Location and camera details are removed when you upload.
+                {t("empty")}
               </Typography>
               <Box>
                 <Button size="small" variant="outlined" onClick={pickFile} disabled={busy}>
-                  Add photo
+                  {t("addPhoto")}
                 </Button>
               </Box>
             </>
@@ -94,7 +96,7 @@ export default function CvPhotoGroup({ cvId, open, onToggle, onChanged }: CvPhot
           {data.original && (
             <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
               <Button size="small" variant="outlined" onClick={pickFile} disabled={busy}>
-                Replace photo
+                {t("replace")}
               </Button>
               {data.own && (
                 <Button
@@ -105,14 +107,14 @@ export default function CvPhotoGroup({ cvId, open, onToggle, onChanged }: CvPhot
                   onClick={() => setConfirmingRemove(true)}
                   disabled={busy}
                 >
-                  Remove
+                  {t("remove")}
                 </Button>
               )}
             </Box>
           )}
           {data.original && data.own && confirmingRemove && (
             <InlineConfirm
-              label="Remove this photo from this CV?"
+              label={t("confirmLabel")}
               tone="error"
               onClose={() => setConfirmingRemove(false)}
               returnFocusRef={removeButtonRef}
@@ -128,16 +130,16 @@ export default function CvPhotoGroup({ cvId, open, onToggle, onChanged }: CvPhot
                       void changed(remove());
                     }}
                   >
-                    Remove
+                    {t("remove")}
                   </Button>
                   <Button size="small" variant="text" color="inherit" onClick={() => setConfirmingRemove(false)}>
-                    Keep
+                    {t("keep")}
                   </Button>
                 </>
               }
             >
               <Typography variant="body2">
-                Remove this photo from this CV? It shows your profile photo again, or the placeholder. If it was finalized, it goes back to draft and its PDF is deleted.
+                {t("confirmText")}
               </Typography>
             </InlineConfirm>
           )}

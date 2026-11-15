@@ -6,6 +6,7 @@ import ListSubheader from "@mui/material/ListSubheader";
 import MenuItem from "@mui/material/MenuItem";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
+import { useTranslations } from "next-intl";
 
 export interface SelectRowOption {
   value: string;
@@ -35,6 +36,7 @@ export interface SelectRowProps {
  * group headings.
  */
 export default function SelectRow({ label, options, value, onChange, disabled }: SelectRowProps) {
+  const t = useTranslations("common");
   const labelId = useId();
   const chosen = options.find((option) => option.value === value);
 
@@ -98,7 +100,7 @@ export default function SelectRow({ label, options, value, onChange, disabled }:
                 component="span"
                 sx={{ fontFamily: chosen?.fontFamily, fontWeight: chosen?.fontWeight, color: chosen ? undefined : "text.secondary" }}
               >
-                {chosen?.label ?? "Choose"}
+                {chosen?.label ?? t("ui.selectRow.choose")}
               </Box>
             ),
             // Wider than the field when the options need it (font names in their own face).

@@ -1,10 +1,11 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import type { Theme } from "@mui/material/styles";
 import type { TemplateCheck } from "@/types/style.types";
-import { fieldLabel } from "./fieldLabel";
+import { fieldLabel, type FieldLabelTranslator } from "./fieldLabel";
 
 /** The warning note's look: soft warning fill and line, radius md. */
 export const warningNoteSx = (theme: Theme) => ({
@@ -21,19 +22,19 @@ export const warningNoteSx = (theme: Theme) => ({
   color: "text.primary",
 });
 
-/** What the note says about the photo spot, by what the server found. */
-const PHOTO_NOTES: Partial<Record<TemplateCheck["photo"], string>> = {
-  hidden: "The photo spot cannot be seen.",
-  covered: "Something sits on top of the photo spot, so it cannot be clicked to change the photo.",
-  not_editable: "The photo spot is not set up so the photo can be changed.",
-  as_text: "The photo spot is not set up so the photo can be changed.",
+/** The message of what the note says about the photo spot, by what the server found. */
+const PHOTO_NOTES: Partial<Record<TemplateCheck["photo"], "hidden" | "covered" | "notEditable">> = {
+  hidden: "hidden",
+  covered: "covered",
+  not_editable: "notEditable",
+  as_text: "notEditable",
 };
 
-function FieldList({ paths }: { paths: string[] }) {
+function FieldList({ paths, t }: { paths: string[]; t: FieldLabelTranslator }) {
   return (
     <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
       {paths.map((path) => (
-        <li key={path}>{fieldLabel(path)}</li>
+        <li key={path}>{fieldLabel(path, t)}</li>
       ))}
     </Box>
   );
@@ -51,12 +52,14 @@ export interface TemplateCheckNoteProps {
  * template is clean. Goes first in the template workspace's Design tab.
  */
 export default function TemplateCheckNote({ check }: TemplateCheckNoteProps) {
+  const t = useTranslations("cv.templateCheck");
+  const tFields = useTranslations("cv.fieldLabels");
   if (!check) return null;
 
   if (check.render_failed) {
     return (
-      <Box role="note" aria-label="Template check" sx={warningNoteSx}>
-        <Typography variant="body2">This template does not render.</Typography>
+      <Box role="note" aria-label={t("ariaLabel")} sx={warningNoteSx}>
+        <Typography variant="body2">{t("renderFailed")}</Typography>
       </Box>
     );
   }
@@ -67,23 +70,23 @@ export default function TemplateCheckNote({ check }: TemplateCheckNoteProps) {
   if (missing.length === 0 && notEditable.length === 0 && !photo) return null;
 
   return (
-    <Box role="note" aria-label="Template check" sx={warningNoteSx}>
+    <Box role="note" aria-label={t("ariaLabel")} sx={warningNoteSx}>
       {missing.length > 0 && (
         <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
           <Typography variant="subtitle2" sx={{ color: "warning.text" }}>
-            {missing.length === 1 ? "1 CV field does not show on this template" : `${missing.length} CV fields do not show on this template`}
+            {t("missingTitle", { count: missing.length })}
           </Typography>
-          <Typography variant="body2">Someone using it would not see what they wrote here:</Typography>
-          <FieldList paths={missing} />
+          <Typography variant="body2">{t("missingNote")}</Typography>
+          <FieldList paths={missing} t={tFields} />
         </Box>
       )}
       {notEditable.length > 0 && (
         <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
-          <Typography variant="body2">These show but cannot be edited on the page:</Typography>
-          <FieldList paths={notEditable} />
+          <Typography variant="body2">{t("notEditableNote")}</Typography>
+          <FieldList paths={notEditable} t={tFields} />
         </Box>
       )}
-      {photo && <Typography variant="body2">{photo}</Typography>}
+      {photo && <Typography variant="body2">{t(`photo.${photo}`)}</Typography>}
     </Box>
   );
 }

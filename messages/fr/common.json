@@ -1,0 +1,442 @@
+{
+  "ui": {
+    "loading": "Chargement...",
+    "addToChat": {
+      "added": "« {label} » ajouté au contexte de la discussion",
+      "tooltip": "Ajouter à la discussion",
+      "labelled": "Ajouter {label} à la discussion"
+    },
+    "colorPicker": {
+      "area": "Saturation et luminosité",
+      "areaValue": "Saturation {saturation} %, luminosité {brightness} %",
+      "hue": "Teinte",
+      "hueValue": "{degrees} degrés",
+      "hex": "Hex",
+      "hexError": "Saisissez six chiffres hexadécimaux, comme 2C5282."
+    },
+    "entityCard": {
+      "select": "Sélectionner {title}",
+      "open": "Ouvrir {title}",
+      "tags": "Étiquettes",
+      "moreTags": "{count, plural, one {étiquette de plus} other {étiquettes de plus}}"
+    },
+    "entityMenu": {
+      "more": "Plus d'actions",
+      "delete": "Supprimer",
+      "keep": "Garder",
+      "confirm": "Supprimer ce {name} ?"
+    },
+    "fontPicker": {
+      "web": "Polices web",
+      "system": "Polices système",
+      "inUse": "Utilisée"
+    },
+    "inlineEditable": {
+      "edit": "{label} : {value}. Cliquez pour modifier",
+      "empty": "vide"
+    },
+    "matchRing": {
+      "Strong": "Forte correspondance",
+      "Good": "Bonne correspondance",
+      "Stretch": "Ambitieux"
+    },
+    "requirement": {
+      "met": "Rempli",
+      "partial": "En partie",
+      "missing": "Manquant"
+    },
+    "status": {
+      "Draft": "Brouillon",
+      "Ready": "Prêt",
+      "Finalized": "Finalisé",
+      "Archived": "Archivé",
+      "Saved": "Enregistrée",
+      "Applied": "Envoyée",
+      "Interviewing": "En entretien",
+      "Offer": "Offre",
+      "Closed": "Clôturée"
+    },
+    "selectRow": {
+      "choose": "Choisir"
+    },
+    "sliderRow": {
+      "mixed": "Mixte"
+    },
+    "toolbar": {
+      "clearSearch": "Effacer la recherche"
+    },
+    "viewMenu": {
+      "label": "Affichage",
+      "labelWithFilters": "Affichage, {count, plural, one {# filtre actif} other {# filtres actifs}}",
+      "clear": "Effacer les filtres"
+    },
+    "errors": {
+      "somethingWrong": "Une erreur s'est produite",
+      "unexpected": "Une erreur inattendue s'est produite",
+      "generic": "Une erreur s'est produite",
+      "tryAgain": "Réessayer",
+      "retry": "réessayer",
+      "sessionsTitle": "Impossible de charger les sessions",
+      "createSession": "Créer une session",
+      "cvTitle": "Impossible de charger le CV",
+      "goBack": "Retour",
+      "networkTitle": "Problème de connexion",
+      "networkMessage": "Vérifiez votre connexion internet et réessayez.",
+      "deniedTitle": "Accès refusé",
+      "deniedMessage": "Vous n'avez pas l'autorisation d'accéder à cette ressource.",
+      "signIn": "Se connecter",
+      "notFoundTitle": "Introuvable",
+      "notFoundMessage": "L'élément que vous cherchez ({resource}) n'existe pas ou a été supprimé.",
+      "resource": "ressource",
+      "goHome": "Accueil",
+      "appTitle": "Erreur de l'application",
+      "appMessage": "Une erreur s'est produite dans l'application. Essayez d'actualiser la page.",
+      "refresh": "Actualiser la page",
+      "timeoutTitle": "Délai dépassé",
+      "timeoutMessage": "La requête prend plus de temps que prévu ({seconds} s). Réessayez."
+    },
+    "collection": {
+      "bulkActions": "Actions groupées"
+    },
+    "detailPanel": {
+      "loading": "Chargement"
+    },
+    "document": {
+      "outline": "Plan",
+      "suggestions": "{count, plural, one {# suggestion} other {# suggestions}}"
+    },
+    "workspace": {
+      "canvas": "Zone de travail",
+      "panel": "Panneau",
+      "inspector": "Inspecteur"
+    },
+    "suggestion": {
+      "undo": "Annuler",
+      "accept": "Accepter",
+      "current": "Texte actuel :",
+      "suggested": "Suggestion :"
+    },
+    "swr": {
+      "empty": "Aucune donnée disponible",
+      "noSessions": "Aucune session de discussion trouvée",
+      "cvNotFound": "CV introuvable",
+      "signIn": "Connectez-vous pour accéder à cette ressource.",
+      "notFound": "La ressource demandée est introuvable.",
+      "server": "Une erreur serveur s'est produite. Réessayez plus tard.",
+      "network": "Erreur réseau. Vérifiez votre connexion.",
+      "unexpected": "Une erreur inattendue s'est produite."
+    }
+  },
+  "structuredData": {
+    "description": "Créateur de CV avec IA qui adapte votre CV à chaque offre d'emploi. Importez votre CV, choisissez une offre ou collez une annonce, validez chaque modification et téléchargez le PDF.",
+    "browserRequirements": "JavaScript requis. HTML5 requis.",
+    "featureList": [
+      "Rédaction de contenu par IA",
+      "Modèles de CV professionnels",
+      "Mise en forme compatible ATS",
+      "Niveaux d'IA Rapide, Standard et Optimal (Claude et GLM)",
+      "Optimisation du profil",
+      "Adaptation du CV à chaque offre",
+      "Génération de PDF",
+      "Modèles personnalisés",
+      "Modification directe",
+      "Personnalisation du style",
+      "Offres d'emploi avec scores de correspondance",
+      "Suivi des candidatures"
+    ]
+  },
+  "cookies": {
+    "region": "Paramètres des cookies",
+    "title": "Paramètres des cookies",
+    "rejectClose": "Refuser les cookies non essentiels",
+    "intro": "Nous utilisons des cookies pour améliorer votre expérience sur notre site. Les cookies essentiels sont nécessaires à son fonctionnement. Les cookies d'analyse nous aident à comprendre comment vous utilisez Curri afin de l'améliorer.",
+    "essentialTitle": "Cookies essentiels (toujours actifs)",
+    "essentialBody": "Nécessaires à l'authentification, à la sécurité et aux fonctions de base du site. Ils ne peuvent pas être désactivés.",
+    "analyticsTitle": "Cookies d'analyse (facultatifs)",
+    "analyticsBody": "Google Analytics nous aide à comprendre comment les visiteurs utilisent notre site. Ces données sont anonymisées et nous aident à améliorer Curri.",
+    "acceptAll": "Tout accepter",
+    "rejectAll": "Refuser le non essentiel",
+    "hideDetails": "Masquer les détails",
+    "showDetails": "Détails des cookies",
+    "legal": "Lisez notre <privacy>Politique de confidentialité</privacy> et nos <terms>Conditions d'utilisation</terms>"
+  },
+  "theme": {
+    "groups": {
+      "light": "Thèmes clairs",
+      "dark": "Thèmes sombres",
+      "accessible": "Thèmes accessibles"
+    }
+  },
+  "toast": {
+    "notifications": "Notifications",
+    "close": "Fermer"
+  },
+  "profileMenu": {
+    "logIn": "Se connecter",
+    "account": "Votre compte",
+    "accountLabel": "Compte : {name}",
+    "back": "Retour",
+    "settings": "Paramètres",
+    "billing": "Facturation",
+    "theme": "Thème",
+    "language": "Langue",
+    "logOut": "Se déconnecter"
+  },
+  "languageMenu": {
+    "label": "Langue : {language} ({code})",
+    "saveFailed": "Impossible d'enregistrer votre langue. Réessayez."
+  },
+  "footer": {
+    "tagline": "Créateur de CV avec IA et offres d'emploi gratuites.",
+    "copyright": "©{year} Curri",
+    "columns": {
+      "product": "Produit",
+      "resources": "Ressources",
+      "legal": "Mentions légales"
+    },
+    "links": {
+      "jobs": "Offres d'emploi",
+      "features": "Fonctionnalités",
+      "resumeBuilder": "Créateur de CV",
+      "atsOptimization": "Optimisation ATS",
+      "jobSearch": "Recherche d'emploi",
+      "applicationTracker": "Suivi des candidatures",
+      "pricing": "Tarifs",
+      "blog": "Blog",
+      "templates": "Modèles",
+      "careerCoaching": "Coaching carrière",
+      "contact": "Contact",
+      "terms": "Conditions",
+      "privacy": "Confidentialité",
+      "refunds": "Remboursements"
+    }
+  },
+  "navbar": {
+    "main": "Principal",
+    "menu": "Menu",
+    "openMenu": "Ouvrir le menu",
+    "dashboard": "Tableau de bord",
+    "logIn": "Se connecter",
+    "startFree": "Essayer gratuitement",
+    "links": {
+      "jobs": "Offres",
+      "features": "Fonctionnalités",
+      "templates": "Modèles",
+      "pricing": "Tarifs",
+      "blog": "Blog"
+    }
+  },
+  "consent": {
+    "title": "Bienvenue sur Curri !",
+    "subtitle": "Avant de commencer, lisez et acceptez nos politiques :",
+    "accept": "Accepter et continuer",
+    "processing": "Traitement...",
+    "saveFailed": "Impossible d'enregistrer votre consentement. Réessayez.",
+    "terms": "J'ai lu et j'accepte les <link>Conditions d'utilisation</link>",
+    "privacy": "J'ai lu et j'accepte la <link>Politique de confidentialité</link>",
+    "notice": "En acceptant, vous reconnaissez que vos données seront traitées sur Amazon Web Services (Amazon Bedrock) par des modèles d'IA d'Anthropic (Claude) et de Z.ai (GLM) pour générer le contenu de votre CV, et stockées sur Google Cloud."
+  },
+  "publicCta": {
+    "startFree": "Commencez gratuitement avec {credit} de crédit",
+    "priceLine": "Sans abonnement. Environ {price} par CV avec {model}."
+  },
+  "costEstimate": {
+    "title": "Estimation · premier mois",
+    "model": "Modèle",
+    "cvsThisMonth": "CV ce mois-ci",
+    "includeImport": "Inclure l'import de mon premier profil",
+    "summaryCovered": "{count, plural, one {# CV} other {# CV}} avec {model}, couverts par votre crédit de {credit}",
+    "summaryOver": "{count, plural, one {# CV} other {# CV}} avec {model}, {due} au-delà de votre crédit de {credit}",
+    "spoken": "{total} : {summary}",
+    "import": "Import du profil",
+    "cvsLine": "{count, plural, one {# CV} other {# CV}} × {price}",
+    "signUpCredit": "Crédit d'inscription",
+    "due": "À payer",
+    "creditLeft": "Crédit restant",
+    "meter": "Crédit d'inscription utilisé",
+    "meterCovered": "{used} sur {total}",
+    "meterOver": "tout le crédit de {total}, et vous paieriez {due}",
+    "creditUsed": "{used} sur {total} de crédit",
+    "left": "{left} restant",
+    "youPay": "vous paieriez {due}",
+    "caption": "Coûts estimés, premier mois",
+    "plan": "Au-delà de votre crédit gratuit. Le forfait mensuel offre {credits} de crédits pour {price}, soit environ {count, plural, one {# CV} other {# CV}} avec {model}. <link>Voir les forfaits</link>",
+    "note": "Une estimation. Le coût réel d'un CV dépend de votre profil et de la longueur de l'offre."
+  },
+  "errorBoundary": {
+    "title": "Une erreur s'est produite.",
+    "body": "Nous avons été prévenus et nous nous en occupons."
+  },
+  "notFound": {
+    "metaTitle": "Page introuvable",
+    "title": "Page introuvable.",
+    "body": "Cette page n'existe pas.",
+    "home": "Aller à l'accueil",
+    "jobs": "Parcourir les offres"
+  },
+  "routeErrors": {
+    "description": "Un problème est survenu de notre côté. Réessayez dans un instant.",
+    "tryAgain": "Réessayer",
+    "blog": {
+      "title": "Impossible de charger cet article",
+      "back": "Retour au blog"
+    },
+    "template": {
+      "title": "Impossible de charger ce modèle",
+      "back": "Tous les modèles"
+    },
+    "job": {
+      "title": "Impossible de charger cette offre",
+      "back": "Retour aux offres"
+    }
+  },
+  "markdown": {
+    "failed": "<strong>Échec de l'affichage du Markdown.</strong> Affichage en texte brut."
+  },
+  "agentMessages": {
+    "tailorRoleAtCompany": "Adapte mon CV pour le poste de {title} chez {company}",
+    "tailorRole": "Adapte mon CV pour le poste de {title}",
+    "tailorCompany": "Adapte mon CV pour un poste chez {company}",
+    "tailorJob": "Adapte mon CV pour cette offre d'emploi",
+    "instructions": "Mes instructions : {instructions}",
+    "designTemplate": "Conçois ce modèle.",
+    "designStyles": "Styles : {styles}.",
+    "designImages": "{count, plural, one {Utilise l'image jointe comme référence visuelle pour la mise en page, les couleurs et la typographie.} other {Utilise les # images jointes comme références visuelles pour la mise en page, les couleurs et la typographie.}}",
+    "designInstructions": "Instructions : {instructions}",
+    "importExisting": "Ajoute les informations de ce PDF à mon profil existant : {fileName}",
+    "import": "Importe mon profil depuis ce PDF : {fileName}",
+    "chatBusy": "Curri travaille encore sur cette discussion."
+  },
+  "fileUpload": {
+    "tooLarge": "Le fichier dépasse la limite de 2 Mo. Votre fichier fait {size, number, ::.00} Mo.",
+    "notPdf": "Type de fichier invalide. Seuls les fichiers PDF sont acceptés.",
+    "startFailed": "Impossible de lancer l'import du profil. Réessayez."
+  },
+  "validation": {
+    "email": "Adresse e-mail invalide",
+    "phone": "Saisissez un numéro de téléphone valide (par ex. +33 6 12 34 56 78)",
+    "urlFormat": "Format d'URL invalide",
+    "url": "URL invalide",
+    "date": "Format de date invalide (attendu : AAAA-MM-JJ)",
+    "min": "Doit être au moins {min}",
+    "max": "Doit être au plus {max}",
+    "labelRequired": "Le libellé est obligatoire",
+    "required": "{label} est obligatoire",
+    "invalid": "{label} invalide"
+  },
+  "styleControls": {
+    "enterValue": "Saisir une valeur...",
+    "weights": {
+      "100": "Fin",
+      "200": "Extra-léger",
+      "300": "Léger",
+      "400": "Normal",
+      "500": "Moyen",
+      "600": "Demi-gras",
+      "700": "Gras",
+      "800": "Extra-gras",
+      "900": "Noir"
+    },
+    "sides": {
+      "vertical": "Vertical",
+      "horizontal": "Horizontal",
+      "top": "Haut",
+      "right": "Droite",
+      "bottom": "Bas",
+      "left": "Gauche",
+      "value": "Valeur"
+    }
+  },
+  "apiErrors": {
+    "CV_ID_NOT_FOUND": "Le CV avec l'ID {cvId} est introuvable pour cet utilisateur.",
+    "CV_ID_NOT_ACCESSIBLE": "Le CV avec l'ID « {cvId} » est introuvable ou vous n'y avez pas accès.",
+    "CV_CHANGED_ELSEWHERE": "Ce CV a été modifié ailleurs.",
+    "CV_CHANGED_DURING_EXPORT": "Ce CV a changé pendant son exportation. Réessayez.",
+    "CV_CHANGED_MEANWHILE": "Le CV a changé entre-temps. Réessayez.",
+    "CV_MODIFIED_RETRY": "Le CV a été modifié par une autre opération. Veuillez réessayer.",
+    "CV_STATUS_CHANGED": "Le statut du CV a changé pendant la mise à jour. Veuillez réessayer.",
+    "CV_DATA_INCOMPLETE": "Les données du CV (ID {cvId}) sont incomplètes pour générer le PDF.",
+    "CV_THUMBNAIL_MISSING": "Le CV {cvId} n'a pas de miniature",
+    "CV_PDF_NOT_FOUND": "PDF introuvable pour le CV avec l'ID {cvId} pour cet utilisateur. Générez d'abord le PDF.",
+    "PHOTO_REQUIRED": "Ce modèle a un emplacement pour une photo. Ajoutez une photo avant d'exporter.",
+    "LINE_CHANGED": "La ligne ne figure plus dans le CV tel qu'il a été envoyé. Rechargez le CV et réessayez.",
+    "LINE_REWRITE_FAILED": "Curri n'a pas pu réécrire la ligne.",
+    "LINE_REWRITE_EMPTY": "Curri n'a renvoyé aucun texte pour la ligne.",
+    "PHOTO_NOT_AN_IMAGE": "La photo doit être une image JPEG, PNG ou WebP",
+    "NO_PHOTO_TO_FRAME": "Il n'y a aucune photo à cadrer",
+    "PHOTO_FIELD_MISSING": "Envoyez la photo dans le champ « photo »",
+    "TEMPLATE_ID_NOT_FOUND": "Le modèle avec l'ID {templateId} est introuvable",
+    "TEMPLATE_ACCESS_DENIED": "Modèle introuvable ou accès refusé",
+    "TEMPLATE_PUBLIC_READ_ONLY": "Impossible de modifier les modèles publics. Dupliquez d'abord le modèle pour créer votre propre copie modifiable.",
+    "TEMPLATE_UPDATE_FORBIDDEN": "Vous ne pouvez modifier que vos propres modèles",
+    "TEMPLATE_DELETE_FORBIDDEN": "Vous ne pouvez supprimer que vos propres modèles",
+    "TEMPLATE_STYLES_FORBIDDEN": "Vous ne pouvez modifier les styles que de vos propres modèles",
+    "TEMPLATE_MODIFY_FORBIDDEN": "Vous n'avez pas l'autorisation de modifier ce modèle",
+    "TEMPLATE_IN_USE": "Impossible de supprimer un modèle utilisé par des CV",
+    "TEMPLATE_NAME_NOT_UNIQUE": "Le nom du modèle doit être unique",
+    "TEMPLATE_THUMBNAIL_MISSING": "Le modèle {templateId} n'a pas de miniature",
+    "INVALID_STYLE_VARIABLES": "Structure des variables de style non valide",
+    "STYLE_ID_NOT_FOUND": "Le style avec l'ID {styleId} est introuvable",
+    "STYLES_NOT_FOUND": "Les styles suivants sont introuvables : {names}",
+    "STYLE_VARIABLES_TOO_LARGE": "Les variables de style font {sizeKb} Ko, soit plus que la limite de {limitKb} Ko. Supprimez les variables inutilisées.",
+    "VIEW_STYLE_VARIABLES_TOO_LARGE": "style_variables fait {sizeKb} Ko, soit plus que la limite de {limitKb} Ko.",
+    "JOB_POSTING_ID_NOT_FOUND": "L'offre d'emploi avec l'ID « {postingId} » est introuvable.",
+    "COMPANY_NAME_REQUIRED": "company_name est obligatoire sans posting_id.",
+    "APPLICATION_ID_NOT_FOUND": "La candidature avec l'ID « {applicationId} » est introuvable ou vous n'y avez pas accès.",
+    "CHAT_RUN_ACTIVE": "Curri travaille encore sur cette discussion.",
+    "SESSION_NOT_FOUND": "Session introuvable",
+    "TASK_NOT_FOUND": "Tâche introuvable",
+    "TASK_ID_NOT_FOUND": "La tâche avec l'ID {taskId} est introuvable.",
+    "TASK_ID_NOT_ACTIVE": "La tâche avec l'ID {taskId} est introuvable ou n'est pas active.",
+    "TOO_MANY_FILES": "{max, plural, one {Un seul fichier est autorisé par message} other {Au maximum # fichiers sont autorisés par message}}",
+    "FILE_TOO_LARGE": "La taille du fichier dépasse la limite de 5 Mo",
+    "INVALID_FILE_TYPE": "Type de fichier non valide : {mimetype}. Seuls les fichiers PDF et image sont autorisés.",
+    "ATTACHMENT_ACCESS_DENIED": "Accès refusé à cette pièce jointe",
+    "VERSION_NOT_FOUND": "Version introuvable",
+    "VERSION_NOT_DRAFT": "Seules les versions brouillon peuvent être modifiées",
+    "INVALID_SECTION_TYPE": "Type de section non valide : {sectionType}",
+    "SECTION_TYPE_MISMATCH": "Le type de section dans le corps de la requête doit correspondre au paramètre du chemin",
+    "INSUFFICIENT_FUNDS": "Solde insuffisant",
+    "SUBSCRIPTION_EXISTS": "Vous avez déjà un abonnement. Changez plutôt de forfait.",
+    "NO_ACTIVE_SUBSCRIPTION": "Aucun abonnement actif trouvé",
+    "ALREADY_CANCELLING": "L'annulation de l'abonnement est déjà programmée",
+    "NO_SUBSCRIPTION_TO_CANCEL": "Aucun abonnement valide à annuler n'a été trouvé",
+    "NO_CANCELLING_SUBSCRIPTION": "Aucun abonnement dont l'annulation est programmée n'a été trouvé",
+    "NO_SUBSCRIPTION_TO_REACTIVATE": "Aucun abonnement valide à réactiver n'a été trouvé",
+    "PLAN_UPDATE_UNSUPPORTED": "Ce type d'abonnement ne permet pas de changer de forfait via ce point d'accès",
+    "INVALID_VARIANT": "ID de variante non valide",
+    "ALREADY_ON_PLAN": "Vous avez déjà ce forfait",
+    "LOWER_PLAN_NEEDS_CANCEL": "Pour passer à un forfait inférieur, annulez votre forfait actuel. Il reste actif jusqu'à la fin de la période, puis souscrivez au nouveau forfait.",
+    "PLAN_NOT_CHANGED": "Lemon Squeezy n'a pas changé le forfait. Veuillez réessayer.",
+    "MANAGEMENT_URL_UNAVAILABLE": "URL de gestion indisponible pour ce type d'abonnement",
+    "EMAIL_NOT_VERIFIED": "Vérifiez votre adresse e-mail, puis reconnectez-vous.",
+    "JOB_NOT_FOUND": "Offre introuvable",
+    "UNKNOWN_SOURCE": "Source d'offres inconnue : {source}",
+    "PROVIDER_UNAVAILABLE": "Le fournisseur d'offres est temporairement indisponible. Réessayez plus tard.",
+    "PROVIDER_BUDGET_EXCEEDED": "Trop de recherches d'offres en peu de temps. Réessayez dans quelques minutes.",
+    "MATCH_IN_PROGRESS": "{variant, select, build {Une suggestion de requêtes ou une création de recherches est déjà en cours pour ce compte. Attendez qu'elle se termine.} other {Une suggestion de requêtes est déjà en cours pour ce compte. Attendez qu'elle se termine.}}",
+    "MATCH_QUEUE_FULL": "Trop de demandes d'évaluation sont en attente. Réessayez quand certaines seront terminées.",
+    "NOTHING_TO_SCORE": "{variant, select, tooShort {Aucune de ces offres ne peut être évaluée : leurs descriptions sont trop courtes.} other {Toutes ces offres sont déjà évaluées ou en attente d'évaluation.}}",
+    "ESTIMATE_CHANGED": "Le coût a changé. Vérifiez la nouvelle estimation.",
+    "RUN_NOT_CANCELLABLE": "Cette évaluation a déjà commencé ou est terminée.",
+    "FREE_MATCH_UNAVAILABLE": "Il ne reste plus d'évaluations gratuites.",
+    "SEARCH_IN_PROGRESS": "Une recherche est déjà en cours pour ce compte.",
+    "DRAFT_EMPTY": "{variant, select, save {Ajoutez au moins une requête de recherche avant d'enregistrer la recherche.} other {Ajoutez au moins une requête de recherche avant de lancer la recherche.}}",
+    "LOCATION_REQUIRED": "Ajoutez un lieu pour lancer la recherche.",
+    "RUN_NOT_FOUND": "Exécution introuvable",
+    "TAILOR_IN_PROGRESS": "Un CV est déjà en cours d'adaptation pour cette offre",
+    "TAILOR_TARGET_INVALID": "Choisissez un modèle ou l'un de vos CV.",
+    "TEMPLATE_NOT_FOUND": "Modèle introuvable",
+    "CV_NOT_FOUND": "CV introuvable",
+    "SAVED_SEARCHES_LIMIT": "Vous pouvez conserver au plus {maxSavedSearches, plural, one {# recherche enregistrée} other {# recherches enregistrées}}. Supprimez-en une pour en enregistrer une autre.",
+    "SAVED_SEARCH_NOT_FOUND": "Recherche enregistrée introuvable",
+    "MANUAL_POSTINGS_LIMIT": "Vous pouvez conserver au plus {maxPostings, plural, one {# offre collée} other {# offres collées}}. Retirez-en une de vos offres enregistrées pour en coller une autre.",
+    "UNKNOWN_CURRENCY": "Aucun taux de change n'est connu pour {currency}. Choisissez une autre devise.",
+    "ACCOUNT_NOT_FOUND": "Votre compte est introuvable. Reconnectez-vous.",
+    "DESCRIPTION_TOO_SHORT": "Cette offre n'a qu'une courte description. Ajoutez sa description complète pour l'évaluer.",
+    "PROFILE_EMPTY": "{variant, select, suggest {Décrivez ce que vous cherchez, ou ajoutez d'abord votre expérience à votre profil.} other {Ajoutez d'abord votre profil : l'évaluation compare l'offre à votre profil.}}",
+    "STATS_UNAVAILABLE": "Les chiffres des offres d'emploi ne sont pas disponibles pour le moment.",
+    "SEARCH_BUILD_UNAVAILABLE": "Impossible de créer des recherches à partir de votre profil. Réessayez plus tard.",
+    "QUERY_SUGGESTIONS_UNAVAILABLE": "Les suggestions de requêtes sont temporairement indisponibles. Réessayez plus tard."
+  }
+}

@@ -5,6 +5,7 @@ import { Box, CircularProgress, IconButton, Tooltip, Typography } from "@mui/mat
 import type { SxProps, Theme } from "@mui/material/styles";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 
 export interface JobStackBarProps {
   /** Jobs in the stack (2 or more). */
@@ -102,6 +103,10 @@ export default function JobStackBar({
   lockedReason,
   sx,
 }: JobStackBarProps) {
+  const { t } = useJobsText();
+  /** Read by the effect that speaks, which runs for the bar's position, not for the translator. */
+  const tRef = useRef(t);
+  tRef.current = t;
   const labelId = useId();
   const reasonId = useId();
   const barRef = useRef<HTMLDivElement>(null);
@@ -175,7 +180,7 @@ export default function JobStackBar({
     const asked = announceRef.current;
     if (asked !== null && asked !== index) return;
     announceRef.current = null;
-    setAnnouncement(asked === index ? `Job ${index + 1} of ${total}: ${title}` : "");
+    setAnnouncement(asked === index ? tRef.current("stackBar.announcement", { index: index + 1, total, title }) : "");
   }, [index, shownKey, title, total]);
 
   // An arrow that became disabled under focus hands it to the other one.
@@ -224,15 +229,24 @@ export default function JobStackBar({
             whiteSpace: "nowrap"
           }}>
           {/* The company name truncates first, so the position always shows. */}
-          <Box component="span" sx={{ flexShrink: 0, whiteSpace: "pre" }}>
-            {`${index + 1} of ${total} jobs at `}
-          </Box>
-          <Box
-            component="span"
-            sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", fontWeight: 500, color: "text.primary" }}
-          >
-            {company}
-          </Box>
+          {t.rich("stackBar.position", {
+            index: index + 1,
+            total,
+            company,
+            position: (chunks) => (
+              <Box component="span" sx={{ flexShrink: 0, whiteSpace: "pre" }}>
+                {chunks}
+              </Box>
+            ),
+            name: (chunks) => (
+              <Box
+                component="span"
+                sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", fontWeight: 500, color: "text.primary" }}
+              >
+                {chunks}
+              </Box>
+            ),
+          })}
         </Typography>
         <Tooltip title={lockedReason ?? ""} describeChild {...lockTooltip}>
           <Box component="span" sx={arrowHolderSx}>
@@ -242,7 +256,7 @@ export default function JobStackBar({
               onClick={goPrevious}
               disabled={atStart}
               aria-disabled={locked || undefined}
-              aria-label={`Previous job at ${company}`}
+              aria-label={t("stackBar.previous", { company })}
               aria-describedby={locked ? reasonId : undefined}
               sx={arrowSx}
             >
@@ -260,7 +274,7 @@ export default function JobStackBar({
               aria-disabled={locked || undefined}
               // Never disabled while it waits: focus stays, and a press moves once the job comes.
               aria-busy={nextPending || undefined}
-              aria-label={`Next job at ${company}`}
+              aria-label={t("stackBar.next", { company })}
               aria-describedby={locked ? reasonId : undefined}
               sx={arrowSx}
             >
@@ -271,7 +285,7 @@ export default function JobStackBar({
       </Box>
       {loadMoreFailed && (
         <Typography variant="caption" color="error" component="p" role="alert" sx={{ px: 2, pb: 0.75 }}>
-          {`Could not load more jobs from ${company}.`}
+          {t("stackBar.loadFailed", { company })}
         </Typography>
       )}
       {locked && (

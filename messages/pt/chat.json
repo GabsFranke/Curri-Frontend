@@ -1,0 +1,431 @@
+{
+  "chips": {
+    "label": "Contexto do chat",
+    "remove": "Remover {label} do contexto do chat",
+    "hideDetails": "Ocultar detalhes",
+    "showDetails": "Mostrar detalhes",
+    "hideContextDetails": "Ocultar detalhes do contexto",
+    "showContextDetails": "Mostrar detalhes do contexto"
+  },
+  "context": {
+    "type": {
+      "cv": "CV",
+      "job": "Vaga",
+      "template": "Modelo",
+      "profile": "Perfil",
+      "line": "Linha do CV"
+    },
+    "item": "{type}: {label}",
+    "jobAt": "{title} na {company}",
+    "fallback": {
+      "cv": "CV",
+      "job": "Vaga",
+      "template": "Modelo",
+      "line": "Linha do CV",
+      "profile": "Seu perfil"
+    }
+  },
+  "contextDetails": {
+    "from": "De {name}",
+    "cv": "CV:",
+    "jobTitle": "Cargo:",
+    "company": "Empresa:",
+    "description": "Descrição:",
+    "viewJobPost": "Ver a vaga →"
+  },
+  "sentContext": {
+    "with": "Com {items}"
+  },
+  "contextWarning": {
+    "low": "{percentage}% do contexto usado. Dica: mantenha as conversas curtas para economizar créditos.",
+    "medium": "{percentage}% do contexto usado. Lembrete: considere abrir um novo chat ou resumir em breve.",
+    "high": "Esta conversa ficou longa demais para este agente. Comece uma nova ou resuma.",
+    "dismiss": "dispensar"
+  },
+  "header": {
+    "untitledCv": "CV sem título",
+    "kind": {
+      "cv": " · CV",
+      "template": " · modelo"
+    },
+    "live": {
+      "live": "Ao vivo",
+      "reconnecting": "Reconectando",
+      "offline": "Offline",
+      "failed": "Falhou"
+    },
+    "liveTitle": {
+      "live": "Conectado",
+      "reconnecting": "Reconectando ao Curri",
+      "offline": "Offline: o Curri retoma quando você voltar a ficar online",
+      "failed": "A execução parou com um erro"
+    },
+    "newChat": "Novo chat",
+    "history": "Histórico de chats",
+    "historyRunningTitle": "Histórico de chats: {count} em execução",
+    "historyRunningLabel": "Histórico de chats, {count} em execução em segundo plano",
+    "close": "Fechar chat"
+  },
+  "summary": {
+    "loading": "Resumindo a conversa...",
+    "title": "Resumo da conversa",
+    "failed": "Não foi possível resumir a conversa",
+    "areaLabel": "Resumo da conversa"
+  },
+  "system": {
+    "collapse": "Recolher",
+    "expand": "Expandir"
+  },
+  "errorMessage": {
+    "title": "Erro",
+    "serverRestarted": "Servidor reiniciado",
+    "connectionLost": "Conexão perdida"
+  },
+  "attachment": {
+    "sizeBytes": "{size} B",
+    "sizeKb": "{size} KB",
+    "sizeMb": "{size} MB",
+    "failedToLoad": "{filename} (não carregou)",
+    "openImage": "Abrir imagem: {filename}",
+    "closeImage": "Fechar imagem",
+    "fileChip": "{filename} ({size})"
+  },
+  "thinkingMeter": {
+    "title": "Raciocínio",
+    "default": "padrão",
+    "hint": "Níveis mais altos pensam por mais tempo e custam mais.",
+    "level": {
+      "off": "Desligado",
+      "low": "Baixo",
+      "medium": "Médio",
+      "high": "Alto",
+      "xhigh": "Muito alto",
+      "max": "Máximo",
+      "on": "Ligado"
+    }
+  },
+  "options": {
+    "trigger": "Opções do chat: {level}",
+    "triggerWithThinking": "Opções do chat: {level}, raciocínio {thinking}",
+    "panelLabel": "Opções do chat",
+    "answerWith": "Responder com",
+    "modelPrefix": "{name}. ",
+    "model": "Modelo",
+    "makeDefault": "Tornar este o meu padrão",
+    "defaultNote": "Usado em todos os novos chats e nas ações que iniciam o Curri",
+    "level": {
+      "fast": {
+        "label": "Rápido",
+        "hint": "O mais veloz e barato"
+      },
+      "quality": {
+        "label": "Padrão",
+        "hint": "Para a maior parte do trabalho"
+      },
+      "best": {
+        "label": "Melhor",
+        "hint": "O mais lento e minucioso"
+      }
+    }
+  },
+  "history": {
+    "newChatTitle": "Novo chat",
+    "activity": {
+      "running": "Em execução",
+      "reconnecting": "Reconectando",
+      "failed": "Parou com um erro"
+    },
+    "closeChat": "Fechar chat",
+    "closeNamed": "Fechar {title}",
+    "closeThisChat": "Fechar este chat?",
+    "close": "Fechar",
+    "keep": "Manter",
+    "closeRunningNote": "O Curri ainda está trabalhando neste chat. Fechá-lo interrompe a execução.",
+    "label": "Histórico de chats",
+    "search": "Buscar chats",
+    "openChats": "Chats abertos",
+    "open": "Abrir",
+    "closeAll": "Fechar todos",
+    "closeAllTitle": "Fechar todos os chats?",
+    "closeAllNote": "Todos os chats abertos são fechados, e os que ainda estão em execução param. Seu histórico continua.",
+    "earlierChats": "Chats anteriores",
+    "earlier": "Anteriores",
+    "noMatch": "Nenhum chat corresponde.",
+    "noEarlier": "Nenhum chat anterior."
+  },
+  "input": {
+    "placeholder": "Digite sua mensagem...",
+    "disabledPlaceholder": "Selecione ou inicie um novo chat.",
+    "label": "Mensagem para o Curri",
+    "pdfTooBig": "O arquivo PDF passa do limite de 5 MB.",
+    "noImageSupport": "O modelo selecionado não aceita imagens anexadas. Escolha outro modelo ou anexe um PDF.",
+    "imageTypes": "Só são aceitas imagens PNG, JPEG, GIF e WEBP.",
+    "imageTooBig": "O arquivo de imagem passa do limite de 5 MB.",
+    "fileTypes": "Só são aceitos arquivos PDF e de imagem.",
+    "removeNamed": "Remover {name}",
+    "dropHere": "Solte o arquivo aqui",
+    "noImageSupportTooltip": "O modelo atual não aceita imagens anexadas",
+    "removeFile": "Remover arquivo",
+    "attach": "Anexar imagem ou PDF",
+    "stop": "Parar",
+    "sendMessage": "Enviar mensagem",
+    "send": "Enviar"
+  },
+  "interface": {
+    "askPlaceholder": "Peça ao Curri para mudar qualquer coisa...",
+    "newConversationPlaceholder": "Comece uma nova conversa...",
+    "authenticating": "Autenticando...",
+    "authError": "Erro de autenticação: {message}",
+    "authErrorHint": "Tente sair e entrar de novo.",
+    "loginRequired": "Entre para usar o chat."
+  },
+  "cvInstructions": {
+    "label": "Instruções para a IA (opcional)",
+    "placeholder": "Por exemplo: deixe os projetos de fora, mantenha em uma página",
+    "count": "{count} / {max} caracteres"
+  },
+  "messages": {
+    "empty": "Pergunte sobre uma vaga, um CV ou suas candidaturas."
+  },
+  "workLine": {
+    "worked": "Trabalhou",
+    "workedFor": "Trabalhou por {time}",
+    "steps": "{count, plural, one {# etapa} other {# etapas}}"
+  },
+  "plan": {
+    "title": "Plano",
+    "status": {
+      "pending": "Aguardando",
+      "in_progress": "Em execução",
+      "completed": "Concluída",
+      "cancelled": "Cancelada"
+    },
+    "progress": "{done} de {total} etapas concluídas",
+    "step": "Etapa {id}"
+  },
+  "results": {
+    "changes": "{count, plural, one {# mudança} other {# mudanças}}",
+    "action": {
+      "template": "Abrir no editor",
+      "cv": "Abrir CV",
+      "profile": "Revisar"
+    },
+    "hideChanges": "Ocultar mudanças",
+    "showChanges": "Mostrar mudanças",
+    "changesLabel": "Mudanças"
+  },
+  "parts": {
+    "state": {
+      "failed": "Falhou",
+      "rejected": "Recusado",
+      "stopped": "Interrompido"
+    },
+    "showAll": "Mostrar tudo",
+    "showLess": "Mostrar menos",
+    "wroteTo": "Gravou em {target}",
+    "wroteToFile": "Gravou em um arquivo",
+    "edited": "Editou {target}",
+    "editedFile": "Editou um arquivo",
+    "stepDetails": "Detalhes da etapa",
+    "turnedDownRetry": "Recusado, o Curri tenta de novo",
+    "toolError": "A ferramenta retornou um erro",
+    "result": "Resultado",
+    "readable": "Legível",
+    "raw": "Bruto",
+    "issuesFixed": "{count} corrigidos",
+    "issues": "{count, plural, one {# problema} other {# problemas}}",
+    "thinking": "Pensando",
+    "thoughtFor": "Pensou por {seconds}s",
+    "thought": "Pensou",
+    "followed": "Seguiu {names}",
+    "templatePage": "Página do modelo",
+    "close": "Fechar",
+    "templatePageLarge": "Página do modelo, ampliada",
+    "openPage": "Abrir a página {page} ampliada",
+    "report": "Relatório",
+    "startedCurri": "Um Curri iniciado",
+    "steps": "{count, plural, one {# etapa} other {# etapas}}",
+    "brief": "Instruções"
+  },
+  "turn": {
+    "stoppedNote": "Interrompido. Nada depois da última etapa concluída foi mantido.",
+    "laneTitle": "Curri iniciado",
+    "earlierSteps": "{count, plural, one {# etapa anterior} other {# etapas anteriores}}",
+    "activity": {
+      "working": "Trabalhando",
+      "thinking": "Pensando",
+      "writing": "Escrevendo",
+      "readingRules": "Lendo as regras",
+      "workingOnIt": "Trabalhando nisso",
+      "workingOnSteps": "Trabalhando em {count} etapas",
+      "atOnce": "{title} · {count} ao mesmo tempo"
+    },
+    "results": {
+      "template": "Seu modelo",
+      "cv": "Seu CV",
+      "profile": "Seu perfil"
+    },
+    "skills": {
+      "template": "Modelos",
+      "template-design": "Design de modelos",
+      "cv": "CVs",
+      "cv-tailoring": "Adaptação",
+      "job-analysis": "Análise de vagas",
+      "profile": "Perfil",
+      "profile-coaching": "Coaching de perfil",
+      "profile-interview": "Entrevista de perfil",
+      "resume-import": "Importação de currículo"
+    },
+    "target": {
+      "variables": "Variáveis de estilo",
+      "layout": "Layout",
+      "styles": "Estilos globais",
+      "preview": "Página de prévia {page}",
+      "section": "Seção {name}",
+      "sectionStyles": "Estilos de {name}"
+    },
+    "thing": {
+      "variables": "as variáveis de estilo",
+      "layout": "o layout",
+      "styles": "os estilos globais",
+      "preview": "a página de prévia {page}",
+      "section": "a seção {name}",
+      "sectionStyles": "os estilos de {name}",
+      "file": "o arquivo {name}",
+      "sectionFiles": "os arquivos das seções",
+      "templateFiles": "os arquivos do modelo"
+    },
+    "preview": {
+      "running": "Verificando a página de prévia {page}",
+      "done": "Página de prévia {page} verificada",
+      "failed": "Não foi possível verificar a página de prévia {page}"
+    },
+    "fileTool": {
+      "read_file": {
+        "running": "Lendo {thing}",
+        "done": "Leu {thing}"
+      },
+      "write_file": {
+        "running": "Gravando {thing}",
+        "done": "Gravou {thing}"
+      },
+      "edit_file": {
+        "running": "Editando {thing}",
+        "done": "Editou {thing}"
+      },
+      "ls": {
+        "running": "Listando {thing}",
+        "done": "Listou {thing}"
+      },
+      "glob": {
+        "running": "Listando {thing}",
+        "done": "Listou {thing}"
+      },
+      "grep": {
+        "running": "Buscando em {thing}",
+        "done": "Buscou em {thing}"
+      }
+    },
+    "fileFailed": {
+      "read_file": "Falha ao ler {thing}",
+      "write_file": "Falha ao gravar {thing}",
+      "edit_file": "Falha ao editar {thing}",
+      "ls": "Falha ao listar {thing}",
+      "glob": "Falha ao listar {thing}",
+      "grep": "Falha ao buscar em {thing}"
+    },
+    "failedTo": {
+      "fetch": "Falha ao buscar {object}",
+      "load": "Falha ao carregar {object}",
+      "add": "Falha ao adicionar {object}",
+      "create": "Falha ao criar {object}",
+      "update": "Falha ao atualizar {object}",
+      "delete": "Falha ao excluir {object}",
+      "remove": "Falha ao remover {object}",
+      "set": "Falha ao definir {object}",
+      "generate": "Falha ao gerar {object}",
+      "finalize": "Falha ao finalizar {object}",
+      "analyze": "Falha ao analisar {object}",
+      "search": "Falha ao buscar {object}"
+    },
+    "failedSuffix": "{label} (falhou)",
+    "stoppedSuffix": "{label} (interrompido)",
+    "task": {
+      "running": "Trabalhando nisso",
+      "done": "Trabalhou nisso"
+    },
+    "fallback": {
+      "get_template_by_id": {
+        "running": "Lendo os detalhes do modelo",
+        "done": "Leu os detalhes do modelo"
+      },
+      "list_user_cvs": {
+        "running": "Procurando seus CVs",
+        "done": "Procurou seus CVs"
+      },
+      "get_cv_by_id": {
+        "running": "Lendo o CV",
+        "done": "Leu o CV"
+      },
+      "get_user_profile": {
+        "running": "Lendo seu perfil",
+        "done": "Leu seu perfil"
+      },
+      "get_job": {
+        "running": "Lendo a vaga",
+        "done": "Leu a vaga"
+      },
+      "analyze_job": {
+        "running": "Analisando a vaga",
+        "done": "Analisou a vaga"
+      },
+      "search_profile_for_job": {
+        "running": "Buscando suas experiências mais relevantes",
+        "done": "Encontrou suas experiências mais relevantes"
+      }
+    },
+    "groupRunning": "{title} · {done} de {total}",
+    "groups": {
+      "template-write": {
+        "running": "Gravando os arquivos do modelo",
+        "done": "Gravou {count} arquivos do modelo"
+      },
+      "template-read": {
+        "running": "Verificando o modelo",
+        "done": "Verificou {count} arquivos do modelo"
+      },
+      "cv-write": {
+        "running": "Atualizando o CV",
+        "done": "Fez {count} mudanças no CV"
+      },
+      "cv-read": {
+        "running": "Verificando seus CVs",
+        "done": "Verificou seus CVs"
+      },
+      "profile-read": {
+        "running": "Lendo seu perfil",
+        "done": "Leu seu perfil"
+      },
+      "profile-write": {
+        "running": "Atualizando seu perfil",
+        "done": "Fez {count} mudanças no seu perfil"
+      },
+      "job": {
+        "running": "Lendo as vagas",
+        "done": "Leu e analisou as vagas"
+      },
+      "files": {
+        "running": "Trabalhando nos arquivos",
+        "done": "Trabalhou em {count} arquivos"
+      },
+      "reads": {
+        "running": "Consultando informações",
+        "done": "Consultou {count} informações"
+      },
+      "other": {
+        "running": "Trabalhando",
+        "done": "{count} etapas"
+      }
+    }
+  }
+}

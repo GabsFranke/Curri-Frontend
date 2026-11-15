@@ -1,6 +1,6 @@
 import React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { TemplatePreviewContainer } from "../TemplatePreviewContainer";
+import { TemplatePreviewContainer, sampleOptions } from "../TemplatePreviewContainer";
 import { ApiError } from "@/lib/api/client";
 import type { StyleVariables } from "@/types/style.types";
 
@@ -114,6 +114,19 @@ describe("TemplatePreviewContainer", () => {
       persona: "maya-chen",
       section_visibility: { languages: true },
     }, undefined, undefined);
+  });
+
+  it("asks for the sample in the visitor's locale, outside the default one", async () => {
+    const nextIntl = jest.requireMock("next-intl");
+    jest.spyOn(nextIntl, "useLocale").mockReturnValue("es");
+    try {
+      render(tree());
+      await flush();
+    } finally {
+      jest.restoreAllMocks();
+    }
+
+    expect(mockRender).toHaveBeenCalledWith("tpl-1", undefined, undefined, { locale: "es" }, undefined, undefined);
   });
 
   it("keeps inline editing off and has no photo click, so the sample photo shows no ring and no action", async () => {
@@ -355,5 +368,19 @@ describe("TemplatePreviewContainer", () => {
 
     expect(document.querySelector(".MuiSkeleton-root")).toBeNull();
     expect(frameProps.renderedHtml).toBe("<p>first</p>");
+  });
+});
+
+describe("sampleOptions", () => {
+  const none = { persona: null, section_visibility: {}, section_order: [] };
+
+  it("asks for nothing in the default locale when nothing was changed", () => {
+    expect(sampleOptions(none, "en")).toBeUndefined();
+  });
+
+  it("names the locale outside the default one, with what the user changed", () => {
+    expect(sampleOptions(none, "pt")).toEqual({ locale: "pt" });
+    expect(sampleOptions({ ...none, persona: "maya-chen" }, "pt")).toEqual({ locale: "pt", persona: "maya-chen" });
+    expect(sampleOptions({ ...none, persona: "maya-chen" }, "en")).toEqual({ persona: "maya-chen" });
   });
 });

@@ -2,6 +2,7 @@
 
 import React from "react";
 import dynamic from "next/dynamic";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import CircularProgress from "@mui/material/CircularProgress";
 import FocusTrap from "@mui/material/Unstable_TrapFocus";
@@ -43,6 +44,7 @@ interface ChatPanelProps {
  * Reduced motion turns both off.
  */
 export default function ChatPanel({ open, onClose, variant }: ChatPanelProps) {
+  const t = useTranslations("app.shell");
   const isSheet = variant === "sheet";
   const reducedMotion = usePrefersReducedMotion();
   const [historyOpen, setHistoryOpen] = React.useState(false);
@@ -101,7 +103,7 @@ export default function ChatPanel({ open, onClose, variant }: ChatPanelProps) {
         aria-hidden={open ? undefined : true}
         inert={!open}
         id="curri-chat"
-        aria-label="Curri chat"
+        aria-label={t("chatPanel")}
         className="chat-panel"
         data-open={open ? "true" : "false"}
         tabIndex={-1}

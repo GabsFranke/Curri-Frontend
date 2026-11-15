@@ -1,7 +1,8 @@
 "use client";
 
 import { useId, useState } from "react";
-import NextLink from "next/link";
+import { useTranslations } from "next-intl";
+import { Link as LocaleLink } from "@/i18n/navigation";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import type { SxProps, Theme } from "@mui/material/styles";
@@ -11,7 +12,6 @@ import PauseIcon from "@mui/icons-material/Pause";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import { Marquee, PublicContainer, PublicSection, SectionHead } from "@/components/public";
 import JobCard from "@/components/jobs/JobCard";
-import { formatCount } from "@/components/jobs/BoardStatsLine";
 import { getPublicJobPath, isHttpUrl } from "@/lib/jobs/jobUtils";
 import type { FeedItem } from "@/types/jobs.types";
 import ArrowLink from "./ArrowLink";
@@ -30,6 +30,7 @@ export interface StripCardProps {
 
 /** One job as the board's own card without its description, with Tailor CV and Apply. */
 export function StripCard({ item, copy = false, sx }: StripCardProps) {
+  const t = useTranslations("marketing");
   const href = getPublicJobPath(item.job);
   const applyUrl = isHttpUrl(item.job.url) ? item.job.url : null;
   return (
@@ -44,7 +45,7 @@ export function StripCard({ item, copy = false, sx }: StripCardProps) {
       actions={
         <>
           <Button
-            component={NextLink}
+            component={LocaleLink}
             href={href}
             size="small"
             startIcon={<AutoAwesomeOutlinedIcon />}
@@ -55,7 +56,7 @@ export function StripCard({ item, copy = false, sx }: StripCardProps) {
               "&:hover": { bgcolor: "primary.soft", borderColor: "primary.main" },
             })}
           >
-            Tailor CV
+            {t("landing.jobs.tailorCv")}
           </Button>
           {applyUrl && (
             <Button
@@ -66,7 +67,7 @@ export function StripCard({ item, copy = false, sx }: StripCardProps) {
               endIcon={<OpenInNewIcon />}
               sx={{ color: "text.primary" }}
             >
-              Apply
+              {t("landing.jobs.apply")}
             </Button>
           )}
         </>
@@ -89,6 +90,7 @@ export interface JobsStripProps {
  * motion it scrolls by hand, shows each job once and has no button.
  */
 export default function JobsStrip({ jobs, items }: JobsStripProps) {
+  const t = useTranslations("marketing");
   const [paused, setPaused] = useState(false);
   const marqueeId = useId();
 
@@ -97,10 +99,10 @@ export default function JobsStrip({ jobs, items }: JobsStripProps) {
       <PublicContainer>
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 2, flexWrap: "wrap" }}>
           <SectionHead
-            eyebrow="Job board"
-            title={jobs ? `${formatCount(jobs)} open jobs.` : "Open jobs."}
+            eyebrow={t("landing.jobs.eyebrow")}
+            title={jobs ? t("landing.jobs.title", { count: jobs }) : t("landing.jobs.titleNoCount")}
             titleId="jobs-title"
-            text="Browse them free, without an account. Tailor a CV to any of them from the job page."
+            text={t("landing.jobs.text")}
             sx={{ mb: 0 }}
           />
           <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
@@ -114,15 +116,15 @@ export default function JobsStrip({ jobs, items }: JobsStripProps) {
                 onClick={() => setPaused((value) => !value)}
                 sx={{ borderColor: "divider", [REDUCED_MOTION]: { display: "none" } }}
               >
-                {paused ? "Play" : "Pause"}
+                {paused ? t("landing.jobs.play") : t("landing.jobs.pause")}
               </Button>
             )}
-            <ArrowLink href="/jobs">Browse all jobs</ArrowLink>
+            <ArrowLink href="/jobs">{t("landing.jobs.browseAll")}</ArrowLink>
           </Box>
         </Box>
       </PublicContainer>
       {items.length > 0 && (
-        <Marquee id={marqueeId} label="Newest jobs" testId="jobs-marquee" paused={paused} duration={LOOP_SECONDS}>
+        <Marquee id={marqueeId} label={t("landing.jobs.marqueeLabel")} testId="jobs-marquee" paused={paused} duration={LOOP_SECONDS}>
           {(copy) => items.map((item) => <StripCard key={item.postingId} item={item} copy={copy} />)}
         </Marquee>
       )}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import React, { useCallback, useEffect, useState } from "react";
 import { Alert, Box, Button, CircularProgress, Divider } from "@mui/material";
 import { visuallyHidden } from "@mui/utils";
@@ -8,11 +9,13 @@ import PageHeader from "@/components/ui/PageHeader";
 import EmptyState from "@/components/ui/EmptyState";
 import FlowLayout from "@/components/ui/patterns/FlowLayout";
 import { NEW_CV_PATH } from "@/components/dashboard/cv-management/cvRoutes";
+import { getPathname } from "@/i18n/navigation";
 import { useCardScoring } from "@/components/dashboard/views/jobs-for-you/hooks/useCardScoring";
 import { useMatchRuns } from "@/components/dashboard/views/jobs-for-you/hooks/useMatchRuns";
 import { usePostingDetail } from "@/components/dashboard/views/jobs-for-you/hooks/usePostingDetail";
 import { useSearchStatus } from "@/components/dashboard/views/jobs-for-you/hooks/useSearchStatus";
-import { JOB_NOT_FOUND_MESSAGE, getJobsErrorMessage } from "@/lib/jobs/jobUtils";
+import { getJobsErrorMessage } from "@/lib/jobs/jobUtils";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import type { MatchRun } from "@/types/jobs.types";
 import PasteStep from "./PasteStep";
 import ScoredJob, { scoreStatusOf } from "./ScoredJob";
@@ -47,6 +50,11 @@ const panelSx = {
  * mounted before the job loads, so its first message is read out.
  */
 function PostingSteps({ postingId, runId, templateId }: { postingId: string; runId: string | null; templateId: string | null }) {
+  const t = useTranslations("cv.newCv");
+  const tCv = useTranslations("cv");
+  const tJobsForYou = useTranslations("jobsForYou");
+  const jobs = useJobsText();
+  const locale = useLocale();
   const { item, error, notFound, refresh } = usePostingDetail(postingId);
   const { status: searchStatus, refresh: refreshStatus } = useSearchStatus();
   const [finishedRun, setFinishedRun] = useState<MatchRun | null>(null);
@@ -83,16 +91,16 @@ function PostingSteps({ postingId, runId, templateId }: { postingId: string; run
   }, [scoringRunId, adopt]);
 
   const requesting = scoring.isRequesting(postingId);
-  const scoreStatus = item ? scoreStatusOf(item, requesting, finishedRun) : null;
+  const scoreStatus = item ? scoreStatusOf(item, requesting, finishedRun, { cv: tCv, jobsForYou: tJobsForYou, jobs }) : null;
 
   let steps: React.ReactNode;
   if (notFound) {
     steps = (
       <EmptyState
         icon={<WorkOutlineIcon />}
-        title={JOB_NOT_FOUND_MESSAGE}
-        description="Paste the job posting to tailor a CV for it."
-        action={{ label: "Paste a posting", href: NEW_CV_PATH }}
+        title={jobs.t("errors.jobNotFound")}
+        description={t("pasteDescription")}
+        action={{ label: t("pasteAction"), href: getPathname({ href: NEW_CV_PATH, locale }) }}
       />
     );
   } else if (!item && error) {
@@ -101,15 +109,15 @@ function PostingSteps({ postingId, runId, templateId }: { postingId: string; run
         severity="error"
         action={
           <Button color="inherit" size="small" onClick={() => void refresh()}>
-            Retry
+            {t("retry")}
           </Button>
         }
       >
-        {getJobsErrorMessage(error, "Could not load this job. Please try again.")}
+        {getJobsErrorMessage(error, t("loadFailed"), jobs)}
       </Alert>
     );
   } else if (!item) {
-    steps = <CircularProgress aria-label="Loading the job" sx={{ alignSelf: "center" }} />;
+    steps = <CircularProgress aria-label={t("loadingJob")} sx={{ alignSelf: "center" }} />;
   } else {
     steps = (
       <Box sx={[panelSx, (theme) => ({ borderRadius: `${theme.tokens.radius.lg}px` })]}>
@@ -145,16 +153,17 @@ function PostingSteps({ postingId, runId, templateId }: { postingId: string; run
  * from a job card's Tailor CV) the paste step is skipped.
  */
 export default function NewCvView({ postingId, runId = null, templateId = null }: NewCvViewProps) {
+  const t = useTranslations("cv.newCv");
   return (
     <Box sx={{ height: "100%", overflowY: "auto", bgcolor: "background.default" }}>
       <FlowLayout
         header={
           <PageHeader
-            title="New CV"
+            title={t("title")}
             description={
               postingId
-                ? "Tailor a CV for the job. Scoring it against your profile is optional."
-                : "Paste any job posting, from our board or anywhere else, then tailor a CV for it. Scoring it against your profile is optional."
+                ? t("descriptionPosting")
+                : t("descriptionPaste")
             }
           />
         }

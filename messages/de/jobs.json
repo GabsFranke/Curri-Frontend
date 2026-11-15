@@ -1,0 +1,376 @@
+{
+  "age": {
+    "today": "Heute",
+    "todayInline": "heute",
+    "days": "{count, plural, one {vor {count} Tag} other {vor {count} Tagen}}",
+    "weeks": "{count, plural, one {vor {count} Woche} other {vor {count} Wochen}}",
+    "months": "{count, plural, one {vor {count} Monat} other {vor {count} Monaten}}"
+  },
+  "updatedAgo": {
+    "justNow": "gerade eben",
+    "minutes": "{count, plural, one {vor # Minute} other {vor # Minuten}}",
+    "hours": "{count, plural, one {vor # Stunde} other {vor # Stunden}}",
+    "days": "{count, plural, one {vor {count} Tag} other {vor {count} Tagen}}"
+  },
+  "matchTier": {
+    "strong": "Sehr gute Passung",
+    "moderate": "Gute Passung",
+    "weak": "Ambitioniert",
+    "unscored": "Nicht bewertet"
+  },
+  "matchTierRange": {
+    "strong": "{min}+",
+    "moderate": "{min}-{max}",
+    "weak": "unter {max}"
+  },
+  "matchBadge": "{score} % {tier}",
+  "roleCategory": {
+    "frontend": "Frontend",
+    "backend": "Backend",
+    "fullstack": "Full Stack",
+    "mobile": "Mobile",
+    "data": "Daten",
+    "ml_ai": "Machine Learning und KI",
+    "devops_platform": "DevOps und Plattform",
+    "security": "Sicherheit",
+    "qa": "QA und Testing",
+    "design": "Design",
+    "product": "Produkt",
+    "engineering_management": "Engineering Management",
+    "other": "Sonstiges"
+  },
+  "experience": {
+    "none": "Keine Erfahrung erforderlich",
+    "upToYears": "Bis zu {years} J. Erfahrung",
+    "years": "{years}+ {years, plural, one {Jahr} other {Jahre}} Erfahrung",
+    "chipNone": "Keine Erfahrung",
+    "chipYears": "{years}+ J.",
+    "duration": "{years, plural, one {# Jahr} other {# Jahre}}",
+    "askedYears": "{years}+ Jahre",
+    "you": "Du: {details}.",
+    "asks": "Gefordert: {details}."
+  },
+  "experienceVerdict": {
+    "meets": "Erfüllt die geforderte Erfahrung",
+    "close": "Nah an der geforderten Erfahrung",
+    "below": "Unter der geforderten Erfahrung",
+    "above": "Über dem geforderten Level",
+    "not_stated": "Die Anzeige fordert keine bestimmte Erfahrung",
+    "fallback": "Erfahrung"
+  },
+  "roleVerdict": {
+    "match": "deine Haupttätigkeit",
+    "adjacent": "nah an deiner Haupttätigkeit",
+    "different": "außerhalb deiner Haupttätigkeit"
+  },
+  "roleVerdictAlone": {
+    "match": "Deine Haupttätigkeit",
+    "adjacent": "Nah an deiner Haupttätigkeit",
+    "different": "Außerhalb deiner Haupttätigkeit"
+  },
+  "roleWithCategory": "{category}: {verdict}",
+  "withNote": "{sentence}. {note}",
+  "sentenceEnd": "{sentence}.",
+  "outdatedReason": {
+    "profile": "Dein Profil hat sich seit dieser Bewertung geändert",
+    "description": "Die Beschreibung hat sich geändert",
+    "scorer": "Mit einer früheren Version bewertet"
+  },
+  "shortDescriptionNote": "Kurze Beschreibung: Öffne die Anzeige für alle Details",
+  "shortDescriptionNotScored": "Kurze Beschreibung, deshalb wird dieser Job nicht bewertet",
+  "location": {
+    "remote": "Remote",
+    "withRemote": "{location} (Remote)"
+  },
+  "salary": {
+    "perPeriod": {
+      "hour": "{amount}/Stunde",
+      "day": "{amount}/Tag",
+      "week": "{amount}/Woche",
+      "month": "{amount}/Monat",
+      "year": "{amount}/Jahr"
+    },
+    "from": "Ab {amount}",
+    "upTo": "Bis zu {amount}",
+    "estimate": {
+      "range": "etwa {amounts} USD im Jahr",
+      "from": "ab etwa {amount} USD im Jahr",
+      "upTo": "bis zu etwa {amount} USD im Jahr",
+      "partTime": "{text} (Schätzung für Vollzeit)"
+    },
+    "ratesCredit": "Wechselkurse von Exchange Rate API"
+  },
+  "cost": {
+    "about": "etwa {amount}",
+    "lessThan": "weniger als {amount}"
+  },
+  "errors": {
+    "locationRequired": "Gib unter Ort das Land an, aus dem du arbeiten kannst, und suche dann.",
+    "jobNotFound": "Dieser Job ist nicht mehr in deiner Liste.",
+    "accountNotFound": "Dein Konto wurde nicht gefunden. Melde dich erneut an.",
+    "nothingToScore": "Alle diese Jobs sind schon bewertet oder warten auf ihre Bewertung.",
+    "nothingScorable": "Keiner dieser Jobs kann bewertet werden: Die Beschreibungen sind zu kurz. Füge die vollständige Beschreibung eines Jobs über seine Karte hinzu, um ihn zu bewerten.",
+    "profileEmpty": "Ergänze zuerst dein Profil: Eine Bewertung vergleicht den Job damit.",
+    "matchQueueFull": "Zu viele Bewertungsanfragen warten. Versuche es erneut, wenn einige fertig sind.",
+    "estimateChanged": "Die Kosten haben sich geändert. Prüfe die neue Schätzung.",
+    "noResponse": "Curri ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
+    "publicSearchUnavailable": "Die Jobsuche ist vorübergehend nicht verfügbar. Bitte versuche es in einigen Minuten erneut.",
+    "providerBudgetExceeded": "Du hast in kurzer Zeit sehr viele Jobsuchen gestartet. Bitte warte ein paar Minuten und versuche es erneut.",
+    "templateNotFound": "Diese Vorlage ist nicht mehr verfügbar. Wähle eine andere Vorlage.",
+    "cvNotFound": "Dieser CV existiert nicht mehr. Wähle einen anderen CV.",
+    "searchInProgress": "Es läuft bereits eine Suche. Ihre Jobs erscheinen hier, sobald sie gefunden werden.",
+    "draftEmpty": "Füge zuerst mindestens eine Suchanfrage hinzu.",
+    "unknownCurrency": "Gehälter in dieser Währung können noch nicht verglichen werden. Wähle für den Gehaltsfilter eine andere Währung.",
+    "tailorInProgress": "Für diesen Job wird bereits ein CV angepasst. Bitte warte einen Moment und versuche es erneut.",
+    "savedSearchNotFound": "Diese gespeicherte Suche existiert nicht mehr.",
+    "runNotCancellable": "Diese Bewertung hat bereits begonnen und kann nicht mehr abgebrochen werden.",
+    "descriptionTooShort": "Dieser Job hat nur eine kurze Beschreibung. Füge die vollständige Beschreibung hinzu, um ihn zu bewerten.",
+    "tooManyRequests": "Zu viele Anfragen. Bitte warte einen Moment und versuche es erneut."
+  },
+  "employmentType": {
+    "FULLTIME": "Vollzeit",
+    "PARTTIME": "Teilzeit",
+    "CONTRACTOR": "Freiberuflich",
+    "INTERN": "Praktikum",
+    "TEMPORARY": "Befristet",
+    "VOLUNTEER": "Ehrenamt",
+    "PER_DIEM": "Tageweise",
+    "OTHER": "Sonstiges"
+  },
+  "seniority": {
+    "intern": "Praktikum",
+    "entry": "Einstieg",
+    "mid": "Mittleres Level",
+    "senior": "Senior",
+    "lead": "Lead / Staff / Principal",
+    "director": "Leitung / Executive"
+  },
+  "requiredSeniority": {
+    "entry": "Einstieg",
+    "junior": "Junior",
+    "mid": "Mittleres Level",
+    "senior": "Senior",
+    "lead": "Lead / Staff / Principal",
+    "executive": "Leitung / Executive"
+  },
+  "datePosted": {
+    "day": "Letzte 24 Stunden",
+    "3days": "Letzte 3 Tage",
+    "week": "Letzte Woche",
+    "2weeks": "Letzte 2 Wochen",
+    "month": "Letzter Monat",
+    "any": "Beliebig"
+  },
+  "sort": {
+    "found": "Zuletzt gefunden",
+    "posted": "Zuletzt veröffentlicht",
+    "match": "Beste Passung",
+    "relevance": "Suchrelevanz"
+  },
+  "eligibility": {
+    "worldwide": "Alle, weltweit",
+    "unknown": "Nicht angegeben",
+    "candidatesIn": "Bewerbende in {countries}",
+    "candidatesInMore": "Bewerbende in {countries} <toggle>und {count} weitere</toggle>",
+    "candidatesInAll": "Bewerbende in {countries} <toggle>Weniger anzeigen</toggle>"
+  },
+  "timeZones": {
+    "any": "Beliebige Zeitzone",
+    "range": "{from} bis {to}"
+  },
+  "filters": {
+    "groups": {
+      "results": "Ergebnisse",
+      "role": "Rolle",
+      "location": "Ort",
+      "pay": "Gehalt",
+      "company": "Unternehmen"
+    },
+    "categories": {
+      "datePosted": "Veröffentlichungsdatum",
+      "exclude": "Jobs ausschließen",
+      "matchScore": "Match-Wert",
+      "jobTitle": "Jobtitel",
+      "keywords": "Stichwörter und Skills",
+      "experience": "Erfahrung",
+      "jobType": "Jobart",
+      "workplace": "Arbeitsort",
+      "location": "Ort",
+      "salary": "Gehalt",
+      "company": "Unternehmen"
+    },
+    "prefix": {
+      "titleIncludes": "Titel",
+      "titleExcludes": "Titel ohne",
+      "keywordIncludes": "Stichwort",
+      "keywordExcludes": "Ohne",
+      "companies": "Unternehmen",
+      "excludeCompanies": "Unternehmen ausblenden",
+      "locations": "Ort",
+      "eligibleCountries": "Offen für"
+    },
+    "chipWithPrefix": "{prefix}: {value}",
+    "flags": {
+      "excludeWorldwide": "Keine weltweiten Jobs",
+      "includeUnknownReach": "Enthält Jobs ohne Angabe, wer sich bewerben kann",
+      "salaryRequired": "Gehalt angegeben",
+      "hideStale": "Möglicherweise geschlossene ausblenden",
+      "hideViewed": "Angesehene ausblenden"
+    },
+    "remote": "Remote",
+    "onSite": "Vor Ort",
+    "groupNames": {
+      "employmentTypes": "Jobart",
+      "seniorities": "Karrierestufe",
+      "matchTiers": "Match-Wert"
+    },
+    "twoValues": "{first}, {second}",
+    "moreValues": "{first}, {second} +{count}"
+  },
+  "facts": {
+    "location": "Ort",
+    "whoCanApply": "Wer sich bewerben kann",
+    "timeZones": "Zeitzonen",
+    "experience": "Erfahrung",
+    "jobType": "Jobart",
+    "posted": "Veröffentlicht",
+    "salary": "Gehalt",
+    "remote": "Remote",
+    "postedDate": "<time>{date}</time>",
+    "postedWithAge": "<time>{date}</time> ({age})"
+  },
+  "stale": {
+    "label": "Möglicherweise geschlossen",
+    "noLongerAccepting": "Dieser Job nimmt möglicherweise keine Bewerbungen mehr an.",
+    "expiredOn": "Die Anzeige ist am {date} abgelaufen.",
+    "postedOn": "Veröffentlicht am {date}.",
+    "postedUnknown": "Veröffentlichungsdatum unbekannt."
+  },
+  "outdatedChip": "Bewertung evtl. veraltet",
+  "stateChips": {
+    "saved": "Gespeichert",
+    "applied": "Beworben",
+    "tailored": "Angepasst",
+    "hidden": "Ausgeblendet"
+  },
+  "card": {
+    "viewed": "Angesehen",
+    "requirements": "Anforderungen",
+    "skills": "Skills",
+    "updating": "Wird aktualisiert ...",
+    "rescore": "Neu bewerten"
+  },
+  "skills": {
+    "inYourProfile": ", in deinem Profil",
+    "more": " weitere {count, plural, one {Skill} other {Skills}}"
+  },
+  "requirementChips": {
+    "level": "Level {level}",
+    "youHave": "du hast {duration}",
+    "met": "erfüllt",
+    "partial": "teilweise erfüllt",
+    "missing": "fehlt",
+    "rest": "{label} ({status})",
+    "restWithNote": "{label} ({status}, {note})",
+    "more": " weitere {count, plural, one {Anforderung} other {Anforderungen}}"
+  },
+  "checklist": {
+    "notFound": "In deinem Profil nicht gefunden",
+    "mustHave": "Voraussetzung",
+    "niceToHave": "Wünschenswert",
+    "met": "Erfüllt: ",
+    "missing": "Fehlt: ",
+    "experience": "Erfahrung",
+    "role": "Rolle"
+  },
+  "stackBar": {
+    "position": "<position>{index} von {total} Jobs bei </position><name>{company}</name>",
+    "previous": "Vorheriger Job bei {company}",
+    "next": "Nächster Job bei {company}",
+    "loadFailed": "Weitere Jobs von {company} konnten nicht geladen werden.",
+    "announcement": "Job {index} von {total}: {title}"
+  },
+  "grid": {
+    "label": "Jobs"
+  },
+  "pagination": {
+    "summary": "{first} bis {last} von {total} {unit}",
+    "unitJobs": "Jobs",
+    "goToPage": "Zu Seite {page}",
+    "page": "Seite {page}",
+    "goToFirst": "Zur ersten Seite",
+    "goToLast": "Zur letzten Seite",
+    "goToNext": "Zur nächsten Seite",
+    "goToPrevious": "Zur vorherigen Seite"
+  },
+  "searchBar": {
+    "label": "Jobs suchen",
+    "placeholder": "Jobtitel, Skill oder Unternehmen",
+    "submit": "Suchen",
+    "searchingFor": "Suche nach",
+    "empty": "Noch keine Suchanfragen"
+  },
+  "dialog": {
+    "close": "Schließen"
+  },
+  "attribution": {
+    "remoteJobsFrom": "Remote-Jobs von {name}",
+    "jobsFrom": "Jobs von {name}"
+  },
+  "stats": {
+    "openJobs": "{jobs, number} {jobs, plural, one {offener Job} other {offene Jobs}} von {companies, number} {companies, plural, one {Unternehmen} other {Unternehmen}}",
+    "line": "{stats}.",
+    "lineFresh": "{stats}. Täglich aktualisiert; Karriereseiten der Unternehmen zuletzt geprüft am <time>{date}</time>.",
+    "lineChecked": "{stats}. Karriereseiten der Unternehmen zuletzt geprüft am <time>{date}</time>."
+  },
+  "board": {
+    "title": "Kostenlose Jobbörse: Die neuesten Jobs durchsuchen",
+    "description": "Durchsuche die neuesten Jobs von Karriereseiten und Jobportalen. Filtere nach Remote-Arbeit, Gehalt und Karrierestufe. Melde dich kostenlos an und sieh, wie gut du zu jedem Job passt.",
+    "descriptionWithStats": "Durchsuche kostenlos {jobs, number} {jobs, plural, one {offenen Job} other {offene Jobs}} von {companies, number} {companies, plural, one {Unternehmen} other {Unternehmen}}. Täglich aktualisiert. Filtere nach Remote-Arbeit, Gehalt und Karrierestufe.",
+    "searchTitle": "{words} Jobs",
+    "searchDescription": "Durchsuche offene {words} Jobs von Karriereseiten und Jobportalen. Filtere nach Remote-Arbeit, Gehalt und Karrierestufe. Melde dich kostenlos an und sieh, wie gut du passt.",
+    "shareImageAlt": "Curri - KI-gestützter Lebenslauf-Generator",
+    "breadcrumbHome": "Startseite",
+    "breadcrumbJobs": "Jobs",
+    "loading": "Jobs werden geladen",
+    "stillLooking": "Weitere Jobportale werden noch geprüft. Neue Jobs erscheinen hier, sobald sie eintreffen.",
+    "tooManySearches": "Im Moment zu viele Suchen. Bitte warte eine Minute und versuche es erneut.",
+    "searchingTitle": "Jobs werden gesucht",
+    "searchingDescription": "Neue Jobs erscheinen hier, sobald sie eintreffen.",
+    "unavailableTitle": "Suche nicht verfügbar",
+    "noJobsTitle": "Keine Jobs gefunden",
+    "noJobsDescription": "Probiere andere Suchbegriffe oder entferne einen Filter.",
+    "noJobsYetTitle": "Noch keine Jobs",
+    "noJobsYetDescription": "Versuche es bald erneut.",
+    "foundCount": "{count, plural, one {# Job gefunden} other {# Jobs gefunden}}",
+    "foundSoFar": "{count, plural, one {# Job bisher gefunden} other {# Jobs bisher gefunden}}",
+    "latestJobs": "Neueste Jobs",
+    "heading": "{words} Jobs",
+    "intro": "Durchsuche offene Jobs kostenlos. Melde dich an und sieh, wie dein Profil zu jedem passt.",
+    "scoreJobs": "Jobs bewerten",
+    "sectionsLabel": "Bereiche der Jobbörse",
+    "tabJobs": "Jobs",
+    "tabSavedSearches": "Gespeicherte Suchen",
+    "saveSearch": "Suche speichern",
+    "autoScore": "Auto-Bewertung",
+    "jobListings": "Stellenanzeigen"
+  },
+  "detail": {
+    "backToJobs": "Zurück zu den Jobs",
+    "viewOn": "Ansehen auf {name}",
+    "applyOnEmployer": "Auf der Seite des Arbeitgebers bewerben",
+    "noApplyLink": "Diese Anzeige hat keinen Bewerbungslink. Suche die Stelle auf der Seite des Arbeitgebers.",
+    "dataFrom": "Jobdaten von {name}",
+    "ctaTitle": "Sieh, wie dein Profil passt",
+    "ctaBody": "Erhalte einen Match-Wert, die Skills, die dir fehlen, und einen auf diese Stelle angepassten CV.",
+    "signUp": "Kostenlos registrieren",
+    "descriptionHeading": "Stellenbeschreibung",
+    "noDescription": "Für diese Anzeige wurde keine Beschreibung angegeben.",
+    "metaTitleFallback": "Jobdetails",
+    "metaTitleNotFound": "Job nicht gefunden",
+    "metaTitle": "{title} bei {company}",
+    "metaDescriptionFallback": "{title}. Bewirb dich auf der Seite des Arbeitgebers.",
+    "tooManyTitle": "Im Moment zu viele Anfragen",
+    "tooManyDescription": "Bitte versuche es in einer Minute erneut."
+  }
+}

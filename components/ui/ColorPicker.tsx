@@ -6,6 +6,7 @@ import Popover from "@mui/material/Popover";
 import Slider from "@mui/material/Slider";
 import Typography from "@mui/material/Typography";
 import { alpha } from "@mui/material/styles";
+import { useTranslations } from "next-intl";
 import SwatchPicker, { type Swatch } from "@/components/ui/SwatchPicker";
 import { hsvToRgb, normalizeHex, parseColor, rgbToHsv, toHex, type Hsv } from "@/utils/color";
 
@@ -50,6 +51,7 @@ const SATURATION_ENDS: Record<string, number> = { Home: 0, End: 1 };
  * closes the picker and drops what was typed in the field.
  */
 export default function ColorPicker({ label, value, onChange, presets = [] }: ColorPickerProps) {
+  const t = useTranslations("common");
   const id = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -201,11 +203,11 @@ export default function ColorPicker({ label, value, onChange, presets = [] }: Co
         <Box
           role="slider"
           tabIndex={0}
-          aria-label="Saturation and brightness"
+          aria-label={t("ui.colorPicker.area")}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={percent(hsv.s)}
-          aria-valuetext={`Saturation ${percent(hsv.s)}%, brightness ${percent(hsv.v)}%`}
+          aria-valuetext={t("ui.colorPicker.areaValue", { saturation: percent(hsv.s), brightness: percent(hsv.v) })}
           onKeyDown={handleAreaKeys}
           onPointerDown={(event) => {
             event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -249,8 +251,8 @@ export default function ColorPicker({ label, value, onChange, presets = [] }: Co
           min={0}
           max={359}
           step={1}
-          aria-label="Hue"
-          getAriaValueText={(h) => `${h} degrees`}
+          aria-label={t("ui.colorPicker.hue")}
+          getAriaValueText={(h) => t("ui.colorPicker.hueValue", { degrees: h })}
           onChange={(_event, h) => pick({ ...hsv, h: h as number })}
           sx={(theme) => ({
             display: "block",
@@ -283,7 +285,7 @@ export default function ColorPicker({ label, value, onChange, presets = [] }: Co
           })}
         >
           <Typography component="label" htmlFor={`${id}-hex`} variant="caption" sx={{ color: "text.secondary" }}>
-            Hex
+            {t("ui.colorPicker.hex")}
           </Typography>
           <Box
             component="input"
@@ -325,7 +327,7 @@ export default function ColorPicker({ label, value, onChange, presets = [] }: Co
         </Box>
         {invalid && (
           <Typography id={`${id}-hex-error`} variant="caption" role="alert" sx={{ mt: -1, color: "error.text" }}>
-            Type six hex digits, like 2C5282.
+            {t("ui.colorPicker.hexError")}
           </Typography>
         )}
 

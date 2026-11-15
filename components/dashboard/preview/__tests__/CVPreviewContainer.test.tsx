@@ -117,6 +117,7 @@ describe("CVPreviewContainer", () => {
       section_metadata: METADATA,
       section_visibility: { summary: true, skills: true },
       section_order: ["summary", "skills"],
+      cv_language: null,
     }, "cv-1", undefined, undefined, undefined);
     expect(frameProps.renderedHtml).toBe("<p>summary,skills</p>");
   });

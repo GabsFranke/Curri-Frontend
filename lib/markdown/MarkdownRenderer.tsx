@@ -2,6 +2,7 @@ import React from 'react';
 import ReactMarkdown from 'react-markdown';
 import { useTheme } from '@mui/material/styles';
 import { markdownConfig, createMarkdownComponents, remarkPlugins } from './config';
+import { useTranslations } from 'next-intl';
 
 export interface MarkdownRendererProps {
   /**
@@ -50,6 +51,7 @@ const MarkdownRendererBase: React.FC<MarkdownRendererProps> = ({
   style = {}
 }) => {
   const theme = useTheme();
+  const t = useTranslations('common');
   
   // Create theme-aware components
   const markdownComponents = React.useMemo(
@@ -113,7 +115,7 @@ const MarkdownRendererBase: React.FC<MarkdownRendererProps> = ({
           marginBottom: '1rem',
           color: theme.palette.warning.text
         }}>
-          <strong>Markdown rendering failed.</strong> Displaying as plain text.
+          {t.rich('markdown.failed', { strong: (chunks) => <strong>{chunks}</strong> })}
         </div>
         <pre style={{
           whiteSpace: 'pre-wrap',

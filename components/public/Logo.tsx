@@ -1,6 +1,6 @@
 "use client";
 
-import NextLink from "next/link";
+import { Link as LocaleLink } from "@/i18n/navigation";
 import Box from "@mui/material/Box";
 import { focusRing } from "./constants";
 
@@ -40,7 +40,7 @@ export function LogoMark({ size = "md" }: LogoMarkProps) {
 export default function Logo() {
   return (
     <Box
-      component={NextLink}
+      component={LocaleLink}
       href="/"
       sx={(theme) => ({
         typography: "h5",

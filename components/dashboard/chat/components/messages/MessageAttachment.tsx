@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
 import Chip from "@mui/material/Chip";
@@ -13,16 +14,11 @@ import CloseIcon from "@mui/icons-material/Close";
 import ImageIcon from "@mui/icons-material/Image";
 import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
 import { useApiClient } from "@/hooks/useApiClient";
+import { intlLocale } from "@/lib/i18n/format";
 import type { ChatAttachment } from "../../attachments";
 
 /** The side of a thumbnail in a row of several attachments, in px. */
 const THUMBNAIL_SIZE = 96;
-
-const formatFileSize = (bytes: number): string => {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-};
 
 interface MessageAttachmentProps {
   attachment: ChatAttachment;
@@ -36,6 +32,8 @@ interface MessageAttachmentProps {
  * else the signed URL of its stored file.
  */
 export default function MessageAttachment({ attachment, thumbnail = false }: MessageAttachmentProps) {
+  const t = useTranslations("chat");
+  const locale = useLocale();
   const theme = useTheme();
   const { getAttachmentUrl } = useApiClient();
   const [attachmentUrl, setAttachmentUrl] = useState<string | null>(null);
@@ -93,11 +91,20 @@ export default function MessageAttachment({ attachment, thumbnail = false }: Mes
       <AttachFileIcon fontSize="small" />
     );
 
+  const oneDecimal = (value: number) =>
+    value.toLocaleString(intlLocale(locale), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const fileSize =
+    attachment.size < 1024
+      ? t("attachment.sizeBytes", { size: attachment.size })
+      : attachment.size < 1024 * 1024
+        ? t("attachment.sizeKb", { size: oneDecimal(attachment.size / 1024) })
+        : t("attachment.sizeMb", { size: oneDecimal(attachment.size / (1024 * 1024)) });
+
   if (attachment.type === "image" && imageError) {
     return (
       <Chip
         icon={<ImageIcon fontSize="small" />}
-        label={`${attachment.filename} (Failed to load)`}
+        label={t("attachment.failedToLoad", { filename: attachment.filename })}
         color="error"
         variant="outlined"
         sx={{ maxWidth: "100%" }}
@@ -110,7 +117,7 @@ export default function MessageAttachment({ attachment, thumbnail = false }: Mes
       <>
         <ButtonBase
           onClick={() => setIsLightboxOpen(true)}
-          aria-label={`Open image: ${attachment.filename}`}
+          aria-label={t("attachment.openImage", { filename: attachment.filename })}
           sx={{
             display: "block",
             maxWidth: "100%",
@@ -163,7 +170,7 @@ export default function MessageAttachment({ attachment, thumbnail = false }: Mes
             onClick={() => setIsLightboxOpen(false)}
           >
             <IconButton
-              aria-label="Close image"
+              aria-label={t("attachment.closeImage")}
               onClick={() => setIsLightboxOpen(false)}
               sx={{
                 position: "absolute",
@@ -218,7 +225,7 @@ export default function MessageAttachment({ attachment, thumbnail = false }: Mes
   return (
     <Chip
       icon={loadingUrl ? <CircularProgress size={16} /> : icon}
-      label={`${attachment.filename} (${formatFileSize(attachment.size)})`}
+      label={t("attachment.fileChip", { filename: attachment.filename, size: fileSize })}
       onClick={() => attachmentUrl && window.open(attachmentUrl, "_blank", "noopener,noreferrer")}
       sx={{
         maxWidth: "100%",

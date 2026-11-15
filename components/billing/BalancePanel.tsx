@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -22,20 +23,24 @@ import { tierName } from "./PlanChangeDialog";
 
 type StatusTone = "success" | "info" | "warning" | "error" | "default";
 
-const STATUS: Record<SubscriptionStatus, { label: string; tone: StatusTone }> = {
-  ACTIVE: { label: "Active", tone: "success" },
-  TRIALING: { label: "Trial", tone: "info" },
-  CANCELED: { label: "Cancelled", tone: "error" },
-  PASTDUE: { label: "Past due", tone: "warning" },
-  PAUSED: { label: "Paused", tone: "warning" },
-  INCOMPLETE: { label: "Incomplete", tone: "default" },
+/** The status colours; the labels are the `app.billing.balance.status` messages. */
+const STATUS_TONES: Record<SubscriptionStatus, StatusTone> = {
+  ACTIVE: "success",
+  TRIALING: "info",
+  CANCELED: "error",
+  PASTDUE: "warning",
+  PAUSED: "warning",
+  INCOMPLETE: "default",
 };
 
 const monoSx = (theme: Theme) => ({ fontFamily: theme.tokens.font.mono });
 
 /** A subscription status as a small soft label in its status colour. */
 function StatusLabel({ status }: { status: SubscriptionStatus }) {
-  const { label, tone } = STATUS[status] ?? { label: status, tone: "default" };
+  const t = useTranslations("app.billing.balance");
+  const known = status in STATUS_TONES;
+  const tone = STATUS_TONES[status] ?? "default";
+  const label = known ? t(`status.${status}`) : status;
   return (
     <Box
       component="span"
@@ -96,6 +101,8 @@ export function BalancePanel({
   onRefresh,
   lowBalanceThresholdCents = 500,
 }: BalancePanelProps) {
+  const t = useTranslations("app.billing.balance");
+  const locale = useLocale();
   const { fetchSubscription } = useBillingStore();
   const { cancelSubscription, reactivateSubscription, getManagementUrl, isLoading: isActionLoading } = useBillingActions();
   const { showSnackbar } = useSnackbar();
@@ -107,10 +114,10 @@ export function BalancePanel({
       await cancelSubscription();
       setConfirmingCancel(false);
       await fetchSubscription();
-      showSnackbar("Subscription will be cancelled at the end of your billing period", "success");
+      showSnackbar(t("cancelled"), "success");
     } catch (err) {
       setConfirmingCancel(false);
-      showSnackbar(err instanceof Error ? err.message : "Failed to cancel subscription", "error");
+      showSnackbar(err instanceof Error ? err.message : t("cancelFailed"), "error");
       logger.error("[BalancePanel] Cancel failed:", err);
     }
   };
@@ -119,9 +126,9 @@ export function BalancePanel({
     try {
       await reactivateSubscription();
       await fetchSubscription();
-      showSnackbar("Subscription reactivated successfully", "success");
+      showSnackbar(t("reactivated"), "success");
     } catch (err) {
-      showSnackbar(err instanceof Error ? err.message : "Failed to reactivate subscription", "error");
+      showSnackbar(err instanceof Error ? err.message : t("reactivateFailed"), "error");
       logger.error("[BalancePanel] Reactivate failed:", err);
     }
   };
@@ -131,7 +138,7 @@ export function BalancePanel({
       // Opens the payment provider's management page in a new tab.
       await getManagementUrl();
     } catch (err) {
-      showSnackbar(err instanceof Error ? err.message : "Failed to get management URL", "error");
+      showSnackbar(err instanceof Error ? err.message : t("managementFailed"), "error");
       logger.error("[BalancePanel] Manage payment failed:", err);
     }
   };
@@ -144,11 +151,11 @@ export function BalancePanel({
   return (
     <SettingsSection
       id="balance"
-      title="Balance"
+      title={t("title")}
       actions={
         onRefresh && (
-          <Tooltip title="Refresh">
-            <IconButton size="small" onClick={onRefresh} aria-label="Refresh balance">
+          <Tooltip title={t("refresh")}>
+            <IconButton size="small" onClick={onRefresh} aria-label={t("refreshBalance")}>
               <RefreshIcon fontSize="small" />
             </IconButton>
           </Tooltip>
@@ -162,19 +169,19 @@ export function BalancePanel({
           data-testid="billing-balance"
           sx={(theme) => ({ ...monoSx(theme), fontWeight: 500, letterSpacing: "-0.02em" })}
         >
-          {formatCredit(balanceCents ?? 0)}
+          {formatCredit(balanceCents ?? 0, locale)}
         </Typography>
         {isLowBalance && (
-          <Tooltip title="Low balance">
-            <WarningIcon titleAccess="Low balance" sx={{ color: "warning.text" }} />
+          <Tooltip title={t("lowBalance")}>
+            <WarningIcon titleAccess={t("lowBalance")} sx={{ color: "warning.text" }} />
           </Tooltip>
         )}
       </Box>
 
       {subscriptionBalanceCents !== null && purchasedBalanceCents !== null && (
         <Box sx={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-          <Figure label="Subscription" value={formatCredit(subscriptionBalanceCents)} />
-          <Figure label="Purchased" value={formatCredit(purchasedBalanceCents)} />
+          <Figure label={t("subscription")} value={formatCredit(subscriptionBalanceCents, locale)} />
+          <Figure label={t("purchased")} value={formatCredit(purchasedBalanceCents, locale)} />
         </Box>
       )}
 
@@ -183,10 +190,10 @@ export function BalancePanel({
       >
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
           <Typography variant="caption" sx={{ color: "text.secondary" }}>
-            Current plan
+            {t("currentPlan")}
           </Typography>
           <Typography variant="body1" component="p" sx={{ fontWeight: 600 }}>
-            {subscription ? tierName(subscription.tier) : "Free plan"}
+            {subscription ? tierName(subscription.tier) : t("freePlan")}
           </Typography>
           {subscription && <StatusLabel status={subscription.status} />}
         </Box>
@@ -199,15 +206,15 @@ export function BalancePanel({
           )
         ) : (
           <Box sx={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-            <Figure label="Monthly credits" value={formatCredit(tierConfig?.monthlyCreditsCents ?? 0)} />
+            <Figure label={t("monthlyCredits")} value={formatCredit(tierConfig?.monthlyCreditsCents ?? 0, locale)} />
             {isActive && (
               <Figure
-                label={subscription.cancel_at_period_end ? "Ends on" : "Next billing"}
-                value={subscription.current_period_end ? formatShortDate(subscription.current_period_end) : "N/A"}
+                label={subscription.cancel_at_period_end ? t("endsOn") : t("nextBilling")}
+                value={subscription.current_period_end ? formatShortDate(subscription.current_period_end, locale) : t("notAvailable")}
               />
             )}
             {subscription.trial_ends_at && (
-              <Figure label="Trial ends" value={formatShortDate(subscription.trial_ends_at)} />
+              <Figure label={t("trialEnds")} value={formatShortDate(subscription.trial_ends_at, locale)} />
             )}
           </Box>
         )}
@@ -216,7 +223,7 @@ export function BalancePanel({
           <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
             {isActive && (
               <Button variant="outlined" size="small" onClick={handleManagePayment} disabled={isActionLoading}>
-                Payment method
+                {t("paymentMethod")}
               </Button>
             )}
             {canReactivate && (
@@ -228,7 +235,7 @@ export function BalancePanel({
                 disabled={isActionLoading}
                 startIcon={isActionLoading ? <CircularProgress size={14} color="inherit" /> : <RefreshIcon />}
               >
-                Reactivate plan
+                {t("reactivate")}
               </Button>
             )}
             {canCancel && (
@@ -239,7 +246,7 @@ export function BalancePanel({
                 color="error"
                 onClick={() => setConfirmingCancel(true)}
               >
-                Cancel plan
+                {t("cancelPlan")}
               </Button>
             )}
           </Box>
@@ -247,23 +254,23 @@ export function BalancePanel({
 
         {confirmingCancel && (
           <InlineConfirm
-            label="Cancel subscription?"
+            label={t("cancelTitle")}
             tone="error"
             onClose={() => !isActionLoading && setConfirmingCancel(false)}
             returnFocusRef={cancelButtonRef}
             actions={
               <>
                 <Button variant="outlined" size="small" color="error" onClick={handleCancel} disabled={isActionLoading}>
-                  {isActionLoading ? <CircularProgress size={16} color="inherit" /> : "Cancel subscription"}
+                  {isActionLoading ? <CircularProgress size={16} color="inherit" /> : t("cancelSubscription")}
                 </Button>
                 <Button size="small" onClick={() => setConfirmingCancel(false)} disabled={isActionLoading}>
-                  Keep subscription
+                  {t("keepSubscription")}
                 </Button>
               </>
             }
           >
             <Typography variant="body2">
-              Cancel your subscription? You keep the plan and its credits until the end of the period you paid for. Credits you bought stay.
+              {t("cancelBody")}
             </Typography>
           </InlineConfirm>
         )}

@@ -25,6 +25,8 @@ import type {
 } from "@/types/jobs.types";
 
 import { countryName } from "./countries";
+import { englishText, type JobsText } from "./jobsText";
+import { intlLocale } from "@/lib/i18n/format";
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -95,20 +97,18 @@ export function isMatchRunActive(
  */
 export function formatUpdatedAgo(
   iso: string | null | undefined,
-  now: Date = new Date()
+  now: Date = new Date(),
+  { t } = englishText
 ): string | null {
   if (!iso) return null;
   const time = new Date(iso).getTime();
   if (Number.isNaN(time)) return null;
 
   const elapsed = Math.max(0, now.getTime() - time);
-  const plural = (count: number, unit: string) =>
-    `${count} ${unit}${count === 1 ? "" : "s"} ago`;
-
-  if (elapsed < MINUTE_MS) return "just now";
-  if (elapsed < HOUR_MS) return plural(Math.floor(elapsed / MINUTE_MS), "minute");
-  if (elapsed < DAY_MS) return plural(Math.floor(elapsed / HOUR_MS), "hour");
-  return plural(Math.floor(elapsed / DAY_MS), "day");
+  if (elapsed < MINUTE_MS) return t("updatedAgo.justNow");
+  if (elapsed < HOUR_MS) return t("updatedAgo.minutes", { count: Math.floor(elapsed / MINUTE_MS) });
+  if (elapsed < DAY_MS) return t("updatedAgo.hours", { count: Math.floor(elapsed / HOUR_MS) });
+  return t("updatedAgo.days", { count: Math.floor(elapsed / DAY_MS) });
 }
 
 // ==================== MATCH TIERS ====================
@@ -118,35 +118,36 @@ export const MATCH_TIER_THRESHOLDS = { strong: 80, moderate: 60 } as const;
 
 // ==================== SCORE CHECKLIST ====================
 
-/** Names of the role categories a posting is filed under (the backend's `ROLE_CATEGORIES`). */
-const ROLE_CATEGORY_LABELS: Record<string, string> = {
-  frontend: "Frontend",
-  backend: "Backend",
-  fullstack: "Full stack",
-  mobile: "Mobile",
-  data: "Data",
-  ml_ai: "Machine learning and AI",
-  devops_platform: "DevOps and platform",
-  security: "Security",
-  qa: "QA and testing",
-  design: "Design",
-  product: "Product",
-  engineering_management: "Engineering management",
-  other: "Other",
-};
+/** Keys of the role categories a posting is filed under (the backend's `ROLE_CATEGORIES`). */
+const ROLE_CATEGORY_KEYS = [
+  "frontend",
+  "backend",
+  "fullstack",
+  "mobile",
+  "data",
+  "ml_ai",
+  "devops_platform",
+  "security",
+  "qa",
+  "design",
+  "product",
+  "engineering_management",
+  "other",
+] as const;
+
+const isRoleCategory = (category: string): category is (typeof ROLE_CATEGORY_KEYS)[number] =>
+  (ROLE_CATEGORY_KEYS as readonly string[]).includes(category);
 
 /** A role category's name: a known key's label, else the key with spaces for underscores. */
-export function formatRoleCategory(category: string): string {
-  const known = ROLE_CATEGORY_LABELS[category];
-  if (known) return known;
+export function formatRoleCategory(category: string, { t } = englishText): string {
+  if (isRoleCategory(category)) return t(`roleCategory.${category}`);
   const spaced = category.replace(/_/g, " ").trim();
-  return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : "Other";
+  return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : t("roleCategory.other");
 }
 
 /** "1 year", "3 years", "2.5 years": whole years as they are, others to one decimal. */
-export function formatYears(years: number): string {
-  const rounded = Math.round(years * 10) / 10;
-  return `${rounded} ${rounded === 1 ? "year" : "years"}`;
+export function formatYears(years: number, { t } = englishText): string {
+  return t("experience.duration", { years: Math.round(years * 10) / 10 });
 }
 
 /**
@@ -154,63 +155,82 @@ export function formatYears(years: number): string {
  * knows (either half may be left out); null when it knows none of it.
  * Years asked of 0 are not stated.
  */
-export function describeMatchExperience(experience: MatchExperience | null | undefined): string | null {
+export function describeMatchExperience(
+  experience: MatchExperience | null | undefined,
+  text: JobsText = englishText
+): string | null {
   if (!experience) return null;
+  const { t } = text;
   const you = [
-    experience.candidateYears !== null ? formatYears(experience.candidateYears) : null,
+    experience.candidateYears !== null ? formatYears(experience.candidateYears, text) : null,
     experience.candidateLevel,
   ].filter(Boolean);
   const asked = [
     experience.requiredYears !== null && experience.requiredYears > 0
-      ? `${Math.round(experience.requiredYears * 10) / 10}+ years`
+      ? t("experience.askedYears", { years: Math.round(experience.requiredYears * 10) / 10 })
       : null,
     experience.requiredLevel,
   ].filter(Boolean);
-  const lines = [you.length > 0 ? `You: ${you.join(", ")}.` : null, asked.length > 0 ? `Asks: ${asked.join(", ")}.` : null];
+  const lines = [
+    you.length > 0 ? t("experience.you", { details: you.join(", ") }) : null,
+    asked.length > 0 ? t("experience.asks", { details: asked.join(", ") }) : null,
+  ];
   return lines.filter(Boolean).join(" ") || null;
 }
 
 /** The judge's experience verdict in words. */
 export const EXPERIENCE_VERDICT_TEXT: Record<ExperienceVerdict, string> = {
-  meets: "Meets the experience asked",
-  close: "Close to the experience asked",
-  below: "Below the experience asked",
-  above: "Above the level asked",
-  not_stated: "The posting asks for no particular experience",
+  meets: englishText.t("experienceVerdict.meets"),
+  close: englishText.t("experienceVerdict.close"),
+  below: englishText.t("experienceVerdict.below"),
+  above: englishText.t("experienceVerdict.above"),
+  not_stated: englishText.t("experienceVerdict.not_stated"),
 };
 
 /** The judge's role verdict in words, after the role's name. */
 export const ROLE_VERDICT_TEXT: Record<RoleVerdict, string> = {
-  match: "your main kind of work",
-  adjacent: "close to your main kind of work",
-  different: "outside your main kind of work",
+  match: englishText.t("roleVerdict.match"),
+  adjacent: englishText.t("roleVerdict.adjacent"),
+  different: englishText.t("roleVerdict.different"),
 };
 
 /** A sentence and the judge's note after it ("Below the experience asked. Has 2 years of the 5 asked."). */
-const withNote = (sentence: string, note: string | null | undefined) =>
-  note && note.trim() ? `${sentence}. ${note.trim()}` : `${sentence}.`;
+const withNote = (sentence: string, note: string | null | undefined, { t }: JobsText) =>
+  note && note.trim() ? t("withNote", { sentence, note: note.trim() }) : t("sentenceEnd", { sentence });
 
 /** The experience line: the verdict in words and the judge's note; null without experience. */
-export function describeExperienceVerdict(experience: MatchExperience | null | undefined): string | null {
+export function describeExperienceVerdict(
+  experience: MatchExperience | null | undefined,
+  text: JobsText = englishText
+): string | null {
   if (!experience) return null;
-  return withNote(EXPERIENCE_VERDICT_TEXT[experience.verdict] ?? "Experience", experience.note);
+  const { t } = text;
+  const verdict = experience.verdict in EXPERIENCE_VERDICT_TEXT
+    ? t(`experienceVerdict.${experience.verdict}`)
+    : t("experienceVerdict.fallback");
+  return withNote(verdict, experience.note, text);
 }
 
 /** The role line: "Frontend: outside your main kind of work." and the judge's note; null without role. */
-export function describeRoleVerdict(role: MatchRole | null | undefined): string | null {
+export function describeRoleVerdict(role: MatchRole | null | undefined, text: JobsText = englishText): string | null {
   if (!role) return null;
-  const verdict = ROLE_VERDICT_TEXT[role.verdict] ?? "";
-  const sentence = role.category
-    ? `${formatRoleCategory(role.category)}: ${verdict}`
-    : verdict.charAt(0).toUpperCase() + verdict.slice(1);
-  return withNote(sentence, role.note);
+  const { t } = text;
+  const known = role.verdict in ROLE_VERDICT_TEXT;
+  let sentence = "";
+  if (role.category) {
+    const verdict = known ? t(`roleVerdict.${role.verdict}`) : "";
+    sentence = t("roleWithCategory", { category: formatRoleCategory(role.category, text), verdict });
+  } else if (known) {
+    sentence = t(`roleVerdictAlone.${role.verdict}`);
+  }
+  return withNote(sentence, role.note, text);
 }
 
 /** Why a score may be outdated, for the tooltip of "Score may be outdated". */
 export const OUTDATED_REASON_TEXT: Record<ScoreOutdatedReason, string> = {
-  profile: "Your profile changed since this score",
-  description: "The description changed",
-  scorer: "Scored with an earlier version",
+  profile: englishText.t("outdatedReason.profile"),
+  description: englishText.t("outdatedReason.description"),
+  scorer: englishText.t("outdatedReason.scorer"),
 };
 
 /**
@@ -241,17 +261,16 @@ export function scoreNotice(
 }
 
 /** Note under a description that is only the source's short excerpt. */
-export const SHORT_DESCRIPTION_NOTE = "Short description: open the posting for full details";
+export const SHORT_DESCRIPTION_NOTE = englishText.t("shortDescriptionNote");
 
 /**
  * The card's note under a job that only has the source's short description
  * and no pasted full description: such a job is never scored.
  */
-export const SHORT_DESCRIPTION_NOT_SCORED_NOTE = "Short description, so this job is not scored";
+export const SHORT_DESCRIPTION_NOT_SCORED_NOTE = englishText.t("shortDescriptionNotScored");
 
 /** The card's Score of a job that only has a short description (422 `DESCRIPTION_TOO_SHORT`). */
-export const DESCRIPTION_TOO_SHORT_MESSAGE =
-  "This job only has a short description. Add its full description to score it.";
+export const DESCRIPTION_TOO_SHORT_MESSAGE = englishText.t("errors.descriptionTooShort");
 
 /** Whether the listing's description is only the source's short excerpt. */
 export function hasShortDescription(job: Pick<JobListing, "descriptionComplete">): boolean {
@@ -332,7 +351,8 @@ export interface AgeBucket {
  */
 export function getAgeBucket(
   postedDate: string,
-  now: Date = new Date()
+  now: Date = new Date(),
+  { t } = englishText
 ): AgeBucket | null {
   const posted = new Date(postedDate).getTime();
   if (Number.isNaN(posted)) return null;
@@ -341,10 +361,10 @@ export function getAgeBucket(
   const color = days < 7 ? "success" : days < 21 ? "warning" : "error";
 
   let label: string;
-  if (days === 0) label = "Today";
-  else if (days < 7) label = `${days}d ago`;
-  else if (days < 30) label = `${Math.floor(days / 7)}w ago`;
-  else label = `${Math.floor(days / 30)}mo ago`;
+  if (days === 0) label = t("age.today");
+  else if (days < 7) label = t("age.days", { count: days });
+  else if (days < 30) label = t("age.weeks", { count: Math.floor(days / 7) });
+  else label = t("age.months", { count: Math.floor(days / 30) });
 
   return { color, label };
 }
@@ -353,10 +373,10 @@ export function getAgeBucket(
  * "Oct 4, 2026" for a posted date (the age's title), in the browser's time
  * zone or the one given; null for an unparseable date.
  */
-export function formatPostedDate(postedDate: string, timeZone?: string): string | null {
+export function formatPostedDate(postedDate: string, timeZone?: string, { locale } = englishText): string | null {
   const date = new Date(postedDate);
   if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone });
+  return date.toLocaleDateString(intlLocale(locale), { year: "numeric", month: "short", day: "numeric", timeZone });
 }
 
 /**
@@ -376,10 +396,10 @@ export function withRequiredExperience<T extends Pick<JobListing, "minYearsExper
  * The Location of a job's key facts: a remote job whose location does not
  * say "remote" reads "Berlin, DE (Remote)", or "Remote" without a location.
  */
-export function formatJobLocation(job: Pick<JobListing, "location" | "isRemote">): string {
+export function formatJobLocation(job: Pick<JobListing, "location" | "isRemote">, { t } = englishText): string {
   const location = (job.location || "").trim();
   if (!job.isRemote || /remote/i.test(location)) return location;
-  return location ? `${location} (Remote)` : "Remote";
+  return location ? t("location.withRemote", { location }) : t("location.remote");
 }
 
 // ==================== DESCRIPTION ====================
@@ -519,14 +539,6 @@ export const SALARY_PERIOD_MULTIPLIERS: Record<SalaryPeriod, number> = {
   year: 1,
 };
 
-const SALARY_PERIOD_SUFFIXES: Record<SalaryPeriod, string> = {
-  hour: "/hour",
-  day: "/day",
-  week: "/week",
-  month: "/month",
-  year: "/yr",
-};
-
 const normalizeCurrency = (currency: string | null | undefined) =>
   (currency ?? "").trim().toUpperCase() || "USD";
 
@@ -553,7 +565,8 @@ interface MoneyFormat {
 /** Fraction digits of the currency's minor unit (USD 2, JPY 0); 2 for codes Intl cannot format. */
 function currencyFractionDigits(currency: string): number {
   try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
+    // The minor unit does not depend on the language.
+    return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
   } catch {
     return 2;
   }
@@ -562,7 +575,12 @@ function currencyFractionDigits(currency: string): number {
 /** An amount under 1,000 with a fractional part in cents. */
 const hasCents = (amount: number) => amount < 1000 && Math.round(amount * 100) % 100 !== 0;
 
-function formatMoney(amount: number, currency: string, { significant, cents = false, floor = false }: MoneyFormat = {}): string {
+function formatMoney(
+  amount: number,
+  currency: string,
+  { significant, cents = false, floor = false }: MoneyFormat = {},
+  locale = "en"
+): string {
   const fraction = currencyFractionDigits(currency);
   const digits: Intl.NumberFormatOptions = significant
     ? { notation: "compact", maximumSignificantDigits: significant }
@@ -571,9 +589,9 @@ function formatMoney(amount: number, currency: string, { significant, cents = fa
       : { minimumFractionDigits: cents ? fraction : 0, maximumFractionDigits: fraction };
   if (floor) digits.roundingMode = "floor";
   try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency, ...digits }).format(amount);
+    return new Intl.NumberFormat(intlLocale(locale), { style: "currency", currency, ...digits }).format(amount);
   } catch {
-    return `${currency} ${new Intl.NumberFormat("en-US", digits).format(amount)}`;
+    return `${currency} ${new Intl.NumberFormat(intlLocale(locale), digits).format(amount)}`;
   }
 }
 
@@ -582,10 +600,10 @@ function formatMoney(amount: number, currency: string, { significant, cents = fa
  * code once). Equal bounds read as one amount; when either bound has cents,
  * both show them ("$25.50 - $28.85").
  */
-function formatMoneyRange(low: number, high: number, currency: string, significant?: number): string {
+function formatMoneyRange(low: number, high: number, currency: string, significant?: number, locale = "en"): string {
   const cents = !significant && (hasCents(low) || hasCents(high));
-  const lowText = formatMoney(Math.min(low, high), currency, { significant, cents });
-  const highText = formatMoney(Math.max(low, high), currency, { significant, cents });
+  const lowText = formatMoney(Math.min(low, high), currency, { significant, cents }, locale);
+  const highText = formatMoney(Math.max(low, high), currency, { significant, cents }, locale);
   if (lowText === highText) return lowText;
   const prefix = new RegExp(`^${currency}\\s*`);
   const shownHigh = prefix.test(lowText) ? highText.replace(prefix, "") : highText;
@@ -601,37 +619,45 @@ export function formatSalaryRange(
   min: number | undefined,
   max: number | undefined,
   currency: string = "USD",
-  period?: SalaryPeriod | null
+  period?: SalaryPeriod | null,
+  { t, locale } = englishText
 ): string | null {
   const salaryPeriod = toSalaryPeriod(period);
   const divisor = SALARY_PERIOD_MULTIPLIERS[salaryPeriod];
   const low = toPositiveAmount(min);
   const high = toPositiveAmount(max);
   const code = normalizeCurrency(currency);
-  const suffix = SALARY_PERIOD_SUFFIXES[salaryPeriod];
+  const perPeriod = (amount: string) => t(`salary.perPeriod.${salaryPeriod}`, { amount });
 
-  if (low !== null && high !== null) return `${formatMoneyRange(low / divisor, high / divisor, code)}${suffix}`;
-  if (low !== null) return `From ${formatMoney(low / divisor, code, { cents: hasCents(low / divisor) })}${suffix}`;
-  if (high !== null) return `Up to ${formatMoney(high / divisor, code, { cents: hasCents(high / divisor) })}${suffix}`;
+  if (low !== null && high !== null) return perPeriod(formatMoneyRange(low / divisor, high / divisor, code, undefined, locale));
+  if (low !== null) {
+    return perPeriod(t("salary.from", { amount: formatMoney(low / divisor, code, { cents: hasCents(low / divisor) }, locale) }));
+  }
+  if (high !== null) {
+    return perPeriod(t("salary.upTo", { amount: formatMoney(high / divisor, code, { cents: hasCents(high / divisor) }, locale) }));
+  }
   return null;
 }
 
 /** A suggested salary filter amount in compact notation, e.g. "ARS 1.5M", "$50K". */
-export function formatSalaryAmount(amount: number, currency: string = "USD"): string {
-  return formatMoney(Math.max(0, amount), normalizeCurrency(currency));
+export function formatSalaryAmount(amount: number, currency: string = "USD", { locale } = englishText): string {
+  return formatMoney(Math.max(0, amount), normalizeCurrency(currency), {}, locale);
 }
 
 /** Minimum salary filter label, rounded down: "$50K+/yr", "ARS 2M+/month" (2,050,000 too). */
 export function formatSalaryFloor(
   amount: number,
   currency: string = "USD",
-  period: SalaryFilterPeriod = "year"
+  period: SalaryFilterPeriod = "year",
+  { t, locale } = englishText
 ): string {
-  return `${formatMoney(Math.max(0, amount), normalizeCurrency(currency), { floor: true })}+${SALARY_PERIOD_SUFFIXES[period]}`;
+  return t(`salary.perPeriod.${period}`, {
+    amount: `${formatMoney(Math.max(0, amount), normalizeCurrency(currency), { floor: true }, locale)}+`,
+  });
 }
 
 /** Credit the exchange rate terms require wherever converted amounts are used. */
-export const EXCHANGE_RATES_CREDIT = { label: "Rates By Exchange Rate API", href: "https://www.exchangerate-api.com" } as const;
+export const EXCHANGE_RATES_CREDIT = { label: englishText.t("salary.ratesCredit"), href: "https://www.exchangerate-api.com" } as const;
 
 type ConvertibleSalary = Pick<
   JobListing,
@@ -666,7 +692,10 @@ export interface SalaryEstimate {
  * salaries their own annualized ones. Null for yearly USD salaries and when
  * no USD amount is known.
  */
-export function formatSalaryEstimate(job: ConvertibleSalary & Pick<JobListing, "salaryPeriod">): SalaryEstimate | null {
+export function formatSalaryEstimate(
+  job: ConvertibleSalary & Pick<JobListing, "salaryPeriod">,
+  { t, locale } = englishText
+): SalaryEstimate | null {
   const period = toSalaryPeriod(job.salaryPeriod);
   const converted = isConvertedSalary(job);
   const inUsd = !converted && normalizeCurrency(job.salaryCurrency) === "USD";
@@ -674,36 +703,38 @@ export function formatSalaryEstimate(job: ConvertibleSalary & Pick<JobListing, "
 
   const low = toPositiveAmount(converted ? job.salaryMinUsd : job.salaryMin);
   const high = toPositiveAmount(converted ? job.salaryMaxUsd : job.salaryMax);
-  let amounts: string;
-  if (low !== null && high !== null) amounts = `about ${formatMoneyRange(low, high, "USD", 2)}`;
-  else if (low !== null) amounts = `from about ${formatMoney(low, "USD", { significant: 2 })}`;
-  else if (high !== null) amounts = `up to about ${formatMoney(high, "USD", { significant: 2 })}`;
+  let text: string;
+  if (low !== null && high !== null) text = t("salary.estimate.range", { amounts: formatMoneyRange(low, high, "USD", 2, locale) });
+  else if (low !== null) text = t("salary.estimate.from", { amount: formatMoney(low, "USD", { significant: 2 }, locale) });
+  else if (high !== null) text = t("salary.estimate.upTo", { amount: formatMoney(high, "USD", { significant: 2 }, locale) });
   else return null;
 
   const partTime = period === "hour" || period === "day" || period === "week";
-  return { text: `${amounts} USD a year${partTime ? " (full-time estimate)" : ""}`, converted };
+  return { text: partTime ? t("salary.estimate.partTime", { text }) : text, converted };
 }
 
 // ==================== ESTIMATES ====================
 
-const CENTS_FORMAT = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
+const centsFormat = (locale: string) =>
+  new Intl.NumberFormat(intlLocale(locale), {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 
 /**
  * An estimated cost in words, the one way estimates are written: "about
  * $0.06" (rounded up to the cent), "less than $0.01" for a fraction of a
  * cent, "$0.00" for nothing. Charges and balances keep their exact amounts.
  */
-export function formatEstimatedCost(cents: number): string {
+export function formatEstimatedCost(cents: number, { t, locale } = englishText): string {
   // Estimates carry up to 4 decimals: round those first, so 52.0000000001 is not 53.
   const amount = Math.round(cents * 10_000) / 10_000;
-  if (!(amount > 0)) return CENTS_FORMAT.format(0);
-  if (amount < 1) return "less than $0.01";
-  return `about ${CENTS_FORMAT.format(Math.ceil(amount) / 100)}`;
+  const format = centsFormat(locale);
+  if (!(amount > 0)) return format.format(0);
+  if (amount < 1) return t("cost.lessThan", { amount: format.format(0.01) });
+  return t("cost.about", { amount: format.format(Math.ceil(amount) / 100) });
 }
 
 // ==================== API ERRORS ====================
@@ -841,92 +872,104 @@ export function isNoResponse(err: unknown): boolean {
 }
 
 /** What a search without a Location needs (400 LOCATION_REQUIRED, or caught before the request). */
-export const LOCATION_REQUIRED_MESSAGE = "Add the country you can work from under Location, then search.";
+export const LOCATION_REQUIRED_MESSAGE = englishText.t("errors.locationRequired");
 
 /** A posting that is no longer in the user's feed (404 JOB_NOT_FOUND). */
-export const JOB_NOT_FOUND_MESSAGE = "This job is no longer in your list.";
+export const JOB_NOT_FOUND_MESSAGE = englishText.t("errors.jobNotFound");
 
 /** No account row for the signed-in user (404 ACCOUNT_NOT_FOUND): nothing works until a new sign-in. */
-export const ACCOUNT_NOT_FOUND_MESSAGE = "Your account could not be found. Sign in again.";
+export const ACCOUNT_NOT_FOUND_MESSAGE = englishText.t("errors.accountNotFound");
 
 /** Every job of a scoring request is already scored or waiting to be scored (409 NOTHING_TO_SCORE). */
-export const NOTHING_TO_SCORE_MESSAGE = "All of these jobs are already scored or waiting to be scored.";
+export const NOTHING_TO_SCORE_MESSAGE = englishText.t("errors.nothingToScore");
 
 /** Nothing of a scoring request can be scored: the jobs left only have a short description. */
-export const NOTHING_SCORABLE_MESSAGE =
-  "None of these jobs can be scored: their descriptions are too short. Add a job's full description from its card to score it.";
+export const NOTHING_SCORABLE_MESSAGE = englishText.t("errors.nothingScorable");
 
 /**
  * Why a scoring request has nothing to score, from its counts (an estimate's
  * `alreadyQueuedJobs` and `unscorableJobs`, or a 409 NOTHING_TO_SCORE's
  * `details.alreadyQueued` and `details.unscorable`): too short descriptions
- * when that is the whole reason, else {@link NOTHING_TO_SCORE_MESSAGE}.
+ * when that is the whole reason, else the "already scored" message.
  */
-export function nothingToScoreMessage(alreadyQueued: unknown, unscorable: unknown): string {
+export function nothingToScoreMessage(alreadyQueued: unknown, unscorable: unknown, { t } = englishText): string {
   const count = (value: unknown) => toFiniteNumber(value) ?? 0;
-  return count(alreadyQueued) === 0 && count(unscorable) > 0 ? NOTHING_SCORABLE_MESSAGE : NOTHING_TO_SCORE_MESSAGE;
+  return count(alreadyQueued) === 0 && count(unscorable) > 0 ? t("errors.nothingScorable") : t("errors.nothingToScore");
 }
 
 /** A score with no filled profile section (422 PROFILE_EMPTY): there is nothing to compare the job with. */
-export const PROFILE_EMPTY_MESSAGE = "Add your profile first: a score compares the job with it.";
+export const PROFILE_EMPTY_MESSAGE = englishText.t("errors.profileEmpty");
 
 /** Where the user fills the profile that scores compare jobs with. */
 export const PROFILE_PATH = "/dashboard/profile";
 
 /** The user's scoring queue is full (409 MATCH_QUEUE_FULL). */
-export const MATCH_QUEUE_FULL_MESSAGE = "Too many scoring requests are waiting. Try again when some finish.";
+export const MATCH_QUEUE_FULL_MESSAGE = englishText.t("errors.matchQueueFull");
 
 /** The cost of a scoring request is no longer the one the user confirmed (409 ESTIMATE_CHANGED). */
-export const ESTIMATE_CHANGED_MESSAGE = "The cost changed. Check the new estimate.";
+export const ESTIMATE_CHANGED_MESSAGE = englishText.t("errors.estimateChanged");
 
 /** The server could not be reached (`isNoResponse`). */
-export const NO_RESPONSE_MESSAGE = "Could not reach Curri. Check your connection and try again.";
+export const NO_RESPONSE_MESSAGE = englishText.t("errors.noResponse");
 
 /** The public board's search failed, or every job source failed (`PublicJobSearchResponse.unavailable`). */
-export const PUBLIC_SEARCH_UNAVAILABLE_MESSAGE =
-  "Job search is temporarily unavailable. Please try again in a few minutes.";
+export const PUBLIC_SEARCH_UNAVAILABLE_MESSAGE = englishText.t("errors.publicSearchUnavailable");
 
-/** Text for each jobs code a user can understand and act on; other codes get the caller's fallback. */
-const FRIENDLY_ERROR_MESSAGES: Partial<Record<JobsErrorCode, string>> = {
-  JOB_NOT_FOUND: JOB_NOT_FOUND_MESSAGE,
+/** The message key of each jobs code a user can understand and act on; other codes get the caller's fallback. */
+const FRIENDLY_ERROR_KEYS: Partial<Record<JobsErrorCode, FriendlyErrorKey>> = {
+  JOB_NOT_FOUND: "jobNotFound",
   // A search run refused because the job sources were asked too often.
-  PROVIDER_BUDGET_EXCEEDED:
-    "You have run a lot of job searches in a short time. Please wait a few minutes and try again.",
-  TEMPLATE_NOT_FOUND: "That template is no longer available. Choose another template.",
-  CV_NOT_FOUND: "That CV no longer exists. Choose another CV.",
-  SEARCH_IN_PROGRESS:
-    "A search is already running. Its jobs will appear here as they are found.",
-  DRAFT_EMPTY: "Add at least one search query first.",
-  LOCATION_REQUIRED: LOCATION_REQUIRED_MESSAGE,
-  UNKNOWN_CURRENCY: "Salaries in that currency cannot be compared yet. Choose another currency for the salary filter.",
-  TAILOR_IN_PROGRESS:
-    "A CV is already being tailored for this job. Please wait a moment and try again.",
-  SAVED_SEARCH_NOT_FOUND: "This saved search no longer exists.",
-  ACCOUNT_NOT_FOUND: ACCOUNT_NOT_FOUND_MESSAGE,
-  MATCH_QUEUE_FULL: MATCH_QUEUE_FULL_MESSAGE,
-  NOTHING_TO_SCORE: NOTHING_TO_SCORE_MESSAGE,
-  ESTIMATE_CHANGED: ESTIMATE_CHANGED_MESSAGE,
+  PROVIDER_BUDGET_EXCEEDED: "providerBudgetExceeded",
+  TEMPLATE_NOT_FOUND: "templateNotFound",
+  CV_NOT_FOUND: "cvNotFound",
+  SEARCH_IN_PROGRESS: "searchInProgress",
+  DRAFT_EMPTY: "draftEmpty",
+  LOCATION_REQUIRED: "locationRequired",
+  UNKNOWN_CURRENCY: "unknownCurrency",
+  TAILOR_IN_PROGRESS: "tailorInProgress",
+  SAVED_SEARCH_NOT_FOUND: "savedSearchNotFound",
+  ACCOUNT_NOT_FOUND: "accountNotFound",
+  MATCH_QUEUE_FULL: "matchQueueFull",
+  NOTHING_TO_SCORE: "nothingToScore",
+  ESTIMATE_CHANGED: "estimateChanged",
   // A queued scoring run that started before the cancel arrived.
-  RUN_NOT_CANCELLABLE: "This scoring already started and can no longer be cancelled.",
-  DESCRIPTION_TOO_SHORT: DESCRIPTION_TOO_SHORT_MESSAGE,
-  PROFILE_EMPTY: PROFILE_EMPTY_MESSAGE,
+  RUN_NOT_CANCELLABLE: "runNotCancellable",
+  DESCRIPTION_TOO_SHORT: "descriptionTooShort",
+  PROFILE_EMPTY: "profileEmpty",
 };
+
+type FriendlyErrorKey =
+  | "jobNotFound"
+  | "providerBudgetExceeded"
+  | "templateNotFound"
+  | "cvNotFound"
+  | "searchInProgress"
+  | "draftEmpty"
+  | "locationRequired"
+  | "unknownCurrency"
+  | "tailorInProgress"
+  | "savedSearchNotFound"
+  | "accountNotFound"
+  | "matchQueueFull"
+  | "nothingToScore"
+  | "estimateChanged"
+  | "runNotCancellable"
+  | "descriptionTooShort"
+  | "profileEmpty";
 
 /**
  * A message written for users for any API error; the server's and the
  * transport's own texts (unknown codes, 5xx bodies, validation messages,
  * "Network Error...") are never shown. In order: the text of a known jobs
- * code, a retry message for any 429, `NO_RESPONSE_MESSAGE` when the server
- * could not be reached, else `fallback` (what the caller was doing).
+ * code, a retry message for any 429, the "could not reach Curri" message when
+ * the server could not be reached, else `fallback` (what the caller was doing).
  */
-export function getJobsErrorMessage(err: unknown, fallback: string): string {
+export function getJobsErrorMessage(err: unknown, fallback: string, { t } = englishText): string {
   const code = getJobsErrorCode(err);
-  const friendly = code ? FRIENDLY_ERROR_MESSAGES[code] : undefined;
-  if (friendly) return friendly;
-  if (getApiErrorStatus(err) === 429) {
-    return "Too many requests. Please wait a moment and try again.";
-  }
-  return isNoResponse(err) ? NO_RESPONSE_MESSAGE : fallback;
+  const key = code ? FRIENDLY_ERROR_KEYS[code] : undefined;
+  if (key) return t(`errors.${key}`);
+  if (getApiErrorStatus(err) === 429) return t("errors.tooManyRequests");
+  return isNoResponse(err) ? t("errors.noResponse") : fallback;
 }
 
 // ==================== URLS ====================

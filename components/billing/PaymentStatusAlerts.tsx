@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { Alert, AlertTitle, Button, Box } from "@mui/material";
 import {
   WarningAmber as WarningIcon,
@@ -40,6 +41,8 @@ export const PaymentStatusAlerts: React.FC<PaymentStatusAlertsProps> = ({
   onManagePayment,
   isLoading = false,
 }) => {
+  const t = useTranslations("app.billing.alerts");
+  const locale = useLocale();
   const alerts: React.ReactNode[] = [];
 
   // 1. PAST DUE - Critical
@@ -59,15 +62,14 @@ export const PaymentStatusAlerts: React.FC<PaymentStatusAlertsProps> = ({
               disabled={isLoading}
               sx={{ fontWeight: 600 }}
             >
-              Update payment
+              {t("updatePayment")}
             </Button>
           )
         }
         sx={{ mb: 1.5 }}
       >
-        <AlertTitle sx={{ fontWeight: 600 }}>Payment past due</AlertTitle>
-        Your subscription payment has failed. Please update your payment method
-        immediately to avoid service interruption.
+        <AlertTitle sx={{ fontWeight: 600 }}>{t("pastDueTitle")}</AlertTitle>
+        {t("pastDueBody")}
       </Alert>
     );
   }
@@ -91,10 +93,8 @@ export const PaymentStatusAlerts: React.FC<PaymentStatusAlertsProps> = ({
           variant="outlined"
           sx={{ mb: 1.5 }}
         >
-          <AlertTitle sx={{ fontWeight: 600 }}>Trial ending soon</AlertTitle>
-          Your trial ends on {formatShortDate(subscription.trial_ends_at)} (
-          {daysUntilEnd} {daysUntilEnd === 1 ? "day" : "days"} remaining).
-          Ensure your payment method is set up to continue service.
+          <AlertTitle sx={{ fontWeight: 600 }}>{t("trialTitle")}</AlertTitle>
+          {t("trialBody", { date: formatShortDate(subscription.trial_ends_at, locale), days: daysUntilEnd })}
         </Alert>
       );
     }
@@ -115,10 +115,8 @@ export const PaymentStatusAlerts: React.FC<PaymentStatusAlertsProps> = ({
         variant="outlined"
         sx={{ mb: 1.5 }}
       >
-        <AlertTitle sx={{ fontWeight: 600 }}>Subscription ending</AlertTitle>
-        Your subscription will end on{" "}
-        {formatShortDate(subscription.current_period_end)} (
-        {daysUntilEnd > 0 ? `${daysUntilEnd} days remaining` : "ending today"}).
+        <AlertTitle sx={{ fontWeight: 600 }}>{t("endingTitle")}</AlertTitle>
+        {t("endingBody", { date: formatShortDate(subscription.current_period_end, locale), days: daysUntilEnd, state: daysUntilEnd > 0 ? "later" : "today" })}
       </Alert>
     );
   }
@@ -137,9 +135,8 @@ export const PaymentStatusAlerts: React.FC<PaymentStatusAlertsProps> = ({
         variant="outlined"
         sx={{ mb: 1.5 }}
       >
-        <AlertTitle sx={{ fontWeight: 600 }}>Low balance</AlertTitle>
-        Your balance is running low ({formatCredit(balanceCents)}).
-        Consider purchasing more credits to avoid service interruption.
+        <AlertTitle sx={{ fontWeight: 600 }}>{t("lowTitle")}</AlertTitle>
+        {t("lowBody", { balance: formatCredit(balanceCents, locale) })}
       </Alert>
     );
   }
@@ -154,9 +151,8 @@ export const PaymentStatusAlerts: React.FC<PaymentStatusAlertsProps> = ({
         variant="outlined"
         sx={{ mb: 1.5 }}
       >
-        <AlertTitle sx={{ fontWeight: 600 }}>No credits available</AlertTitle>
-        Your balance is empty. Purchase credits or subscribe to continue using
-        AI features and PDF generation.
+        <AlertTitle sx={{ fontWeight: 600 }}>{t("zeroTitle")}</AlertTitle>
+        {t("zeroBody")}
       </Alert>
     );
   }
@@ -178,17 +174,16 @@ export const PaymentStatusAlerts: React.FC<PaymentStatusAlertsProps> = ({
               disabled={isLoading}
               sx={{ fontWeight: 600 }}
             >
-              Complete setup
+              {t("completeSetup")}
             </Button>
           )
         }
         sx={{ mb: 1.5 }}
       >
         <AlertTitle sx={{ fontWeight: 600 }}>
-          Subscription incomplete
+          {t("incompleteTitle")}
         </AlertTitle>
-        Your subscription setup is incomplete. Please complete the payment setup
-        to activate your subscription.
+        {t("incompleteBody")}
       </Alert>
     );
   }

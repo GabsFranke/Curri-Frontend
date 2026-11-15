@@ -1,16 +1,18 @@
 import { useCallback, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import useSWR from "swr";
 import { JOBS_DASHBOARD_API, getScoreSettings, putScoreSettings } from "@/lib/api/jobs";
 import type { PutScoreSettingsRequest, PutScoreSettingsResponse, ScoreSettings } from "@/types/jobs.types";
+import { englishJobsT, type JobsT } from "../jobsT";
 
 /** SWR key of `GET /dashboard/jobs/score-settings`. */
 export const SCORE_SETTINGS_KEY = `${JOBS_DASHBOARD_API}/score-settings`;
 
 /** A failed save that carried only the on or off. */
-export const AUTO_SCORE_TOGGLE_FAILED = "Could not change auto-score. Please try again.";
+export const AUTO_SCORE_TOGGLE_FAILED = englishJobsT("autoScore.toggleFailed");
 
 /** A failed save that carried the limit. */
-export const SCORE_SETTINGS_CHECK = "Could not save your auto-score settings. Please check them and try again.";
+export const SCORE_SETTINGS_CHECK = englishJobsT("autoScore.settingsCheck");
 
 type Field = keyof PutScoreSettingsRequest;
 
@@ -22,11 +24,11 @@ const fieldsOf = (patch: PutScoreSettingsRequest): Field[] =>
 type Failures = Partial<Record<Field, number>>;
 
 /** What the failures say: the limit's text when the limit is among them. */
-const describeFailures = (failures: Failures): string | null =>
+const describeFailures = (failures: Failures, t: JobsT): string | null =>
   failures.limitCents !== undefined
-    ? SCORE_SETTINGS_CHECK
+    ? t("autoScore.settingsCheck")
     : failures.autoScore !== undefined
-      ? AUTO_SCORE_TOGGLE_FAILED
+      ? t("autoScore.toggleFailed")
       : null;
 
 const toSettings = ({ cancelledRunIds: _cancelled, ...settings }: PutScoreSettingsResponse): ScoreSettings => settings;
@@ -54,6 +56,7 @@ const toSettings = ({ cancelledRunIds: _cancelled, ...settings }: PutScoreSettin
  * opening). Not revalidated on focus: only this page changes the settings.
  */
 export function useScoreSettings() {
+  const t = useTranslations("jobsForYou");
   /** The settings the server last answered and the page applied: what a failed save goes back to. */
   const confirmedRef = useRef<ScoreSettings | undefined>(undefined);
   const { data, error, isLoading, mutate } = useSWR<ScoreSettings>(SCORE_SETTINGS_KEY, () => getScoreSettings(), {
@@ -146,7 +149,7 @@ export function useScoreSettings() {
     error: error as unknown,
     isLoading,
     save,
-    saveError: describeFailures(failures),
+    saveError: describeFailures(failures, t),
     clearSaveError,
     setToggleWaiting,
     refresh: () => mutate(),

@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type Ref } from "react";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import { alpha, keyframes, type Theme } from "@mui/material/styles";
-import { BASE_CV, SAMPLE_JOBS, keysOf, toSegments, type SampleCv } from "./heroData";
+import { heroSample, keysOf, toSegments, type SampleCv, type SampleJob } from "./heroData";
 import { REDUCED_MOTION, animate, createLoop, ignoreStop, inBlur, usePrefersReducedMotion, watchVisibility, type Loop } from "./motion";
 import { cvPaperSx } from "./paper";
 
@@ -46,8 +47,8 @@ const startState = (job: number): SceneState => ({
 });
 
 /** A job's last frame: every keyword lit, the CV rewritten and fully covered. */
-function finishedState(job: number): SceneState {
-  const sample = SAMPLE_JOBS[job];
+function finishedState(job: number, jobs: SampleJob[]): SceneState {
+  const sample = jobs[job];
   return {
     ...startState(job),
     tailored: ALL_LINES,
@@ -56,9 +57,9 @@ function finishedState(job: number): SceneState {
   };
 }
 
-function coverageOf(state: SceneState): number {
+function coverageOf(state: SceneState, jobs: SampleJob[]): number {
   const keys = new Set(state.hits.map((hit) => hit.split(":")[1]));
-  return Math.max(SAMPLE_JOBS[state.job].base, keys.size);
+  return Math.max(jobs[state.job].base, keys.size);
 }
 
 type Update = (patch: Partial<SceneState> | ((state: SceneState) => Partial<SceneState>)) => void;
@@ -109,7 +110,7 @@ function fly(loop: Loop, els: SceneElements, from: Element, to: Element): Promis
 }
 
 /** One job, from its posting to the CV fully covered; `crossfade` fades out the job before it first. */
-async function heroCycle(loop: Loop, update: Update, els: SceneElements, job: number, crossfade: boolean) {
+async function heroCycle(loop: Loop, update: Update, els: SceneElements, jobs: SampleJob[], job: number, crossfade: boolean) {
   const w = (ms: number) => loop.wait(ms);
   const rewrite = async (line: LineKey) => {
     update({ out: line });
@@ -127,7 +128,7 @@ async function heroCycle(loop: Loop, update: Update, els: SceneElements, job: nu
   update(startState(job));
   await w(800);
   update((state) => ({ scan: state.scan + 1 }));
-  const keywords = SAMPLE_JOBS[job].requirements.flatMap(keysOf).length;
+  const keywords = jobs[job].requirements.flatMap(keysOf).length;
   for (let lit = 1; lit <= keywords; lit += 1) {
     await w(190);
     update({ lit });
@@ -152,11 +153,11 @@ async function heroCycle(loop: Loop, update: Update, els: SceneElements, job: nu
   await w(3400);
 }
 
-async function runHero(loop: Loop, update: Update, els: SceneElements) {
+async function runHero(loop: Loop, update: Update, els: SceneElements, jobsOf: () => SampleJob[]) {
   await loop.wait(1500);
   // The first job is on screen from the first paint, so the first cycle does not fade into it.
-  for (let job = 0, cycle = 0; ; job = (job + 1) % SAMPLE_JOBS.length, cycle += 1) {
-    await heroCycle(loop, update, els, job, cycle > 0);
+  for (let job = 0, cycle = 0; ; job = (job + 1) % jobsOf().length, cycle += 1) {
+    await heroCycle(loop, update, els, jobsOf(), job, cycle > 0);
   }
 }
 
@@ -380,6 +381,11 @@ export interface HeroSceneProps {
  * shows the first job's finished state, still.
  */
 export default function HeroScene({ stageRef }: HeroSceneProps) {
+  const t = useTranslations("marketing");
+  const { baseCv, jobs } = heroSample(t);
+  // The effect below reads the sample through this, so a new translator never restarts the loop.
+  const jobsRef = useRef(jobs);
+  jobsRef.current = jobs;
   const reduced = usePrefersReducedMotion();
   const [state, setState] = useState<SceneState>(() => startState(0));
   const [fit, setFit] = useState<number | null>(null);
@@ -391,7 +397,7 @@ export default function HeroScene({ stageRef }: HeroSceneProps) {
 
   useEffect(() => {
     if (reduced) {
-      setState(finishedState(0));
+      setState(finishedState(0, jobsRef.current));
       return;
     }
     const scene = sceneRef.current;
@@ -406,7 +412,7 @@ export default function HeroScene({ stageRef }: HeroSceneProps) {
     const loop = createLoop(() => visible);
     const update: Update = (patch) =>
       setState((current) => ({ ...current, ...(typeof patch === "function" ? patch(current) : patch) }));
-    runHero(loop, update, { scene, posting, cv, flyers }).catch(ignoreStop);
+    runHero(loop, update, { scene, posting, cv, flyers }, () => jobsRef.current).catch(ignoreStop);
     return () => {
       unwatch();
       loop.stop();
@@ -425,13 +431,13 @@ export default function HeroScene({ stageRef }: HeroSceneProps) {
     return () => window.removeEventListener("resize", measure);
   }, []);
 
-  const sample = SAMPLE_JOBS[state.job];
-  const coverage = coverageOf(state);
+  const sample = jobs[state.job];
+  const coverage = coverageOf(state, jobs);
   let keywordIndex = 0;
 
   const renderLine = (line: LineKey, Tag: "div" | "p" | "li", className?: string) => {
     const classes = [className, state.out === line && "out", state.entering === line && "in"].filter(Boolean);
-    const text = lineText(state.tailored.includes(line) ? sample.cv : BASE_CV, line);
+    const text = lineText(state.tailored.includes(line) ? sample.cv : baseCv, line);
     return (
       <Tag data-line={line} className={classes.join(" ") || undefined}>
         {toSegments(text).map((segment, index) =>
@@ -471,7 +477,7 @@ export default function HeroScene({ stageRef }: HeroSceneProps) {
               </div>
             </div>
             <div className="p-title">{sample.title}</div>
-            <div className="p-label">What you&apos;ll need</div>
+            <div className="p-label">{t("landing.scene.needLabel")}</div>
             <ul className="p-reqs">
               {sample.requirements.map((requirement) => (
                 <li key={requirement}>
@@ -491,10 +497,7 @@ export default function HeroScene({ stageRef }: HeroSceneProps) {
           </article>
           <article ref={cvRef} className="cvp" data-testid="hero-cv">
             <span className={coverage === sample.total ? "cov full" : "cov"}>
-              Keywords{" "}
-              <b>
-                {coverage}/{sample.total}
-              </b>
+              {t.rich("landing.scene.coverage", { covered: coverage, total: sample.total, b: (chunks) => <b>{chunks}</b> })}
             </span>
             <header>
               <div className="cv-name">Maya Patel</div>
@@ -502,29 +505,28 @@ export default function HeroScene({ stageRef }: HeroSceneProps) {
               <div className="cv-contact">Brooklyn, NY · mayapatel.dev</div>
             </header>
             {/* Section titles are not headings: the whole scene is hidden from assistive tech. */}
-            <div className="cv-h">Summary</div>
+            <div className="cv-h">{t("landing.scene.summaryHeading")}</div>
             {renderLine("summary", "p")}
-            <div className="cv-h">Experience</div>
+            <div className="cv-h">{t("landing.scene.experienceHeading")}</div>
             <div className="cv-role">
               <div>
                 <b>Digital Studio Co</b>
               </div>
-              <span>Aug 2023 to now</span>
+              <span>{t("landing.scene.period")}</span>
             </div>
             <ul>
               {renderLine("b0", "li")}
               {renderLine("b1", "li")}
               {renderLine("b2", "li")}
             </ul>
-            <div className="cv-h">Skills</div>
+            <div className="cv-h">{t("landing.scene.skillsHeading")}</div>
             {renderLine("skills", "p")}
           </article>
         </div>
         <div ref={flyersRef} className="flyers" />
       </Box>
       <Box component="p" sx={srOnlySx}>
-        Animation: keywords from a job posting are matched and moved into Maya Patel&apos;s CV, which is rewritten for the
-        job.
+        {t("landing.scene.description", { name: "Maya Patel" })}
       </Box>
     </Box>
   );

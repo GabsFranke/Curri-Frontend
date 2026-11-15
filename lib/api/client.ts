@@ -1,13 +1,14 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
 import { getAccessToken } from "@auth0/nextjs-auth0";
 import logger from "../logger";
+import { translatedApiError } from "./errorMessages";
 
 interface ApiErrorData {
   /**
-   * A text, or `{ message, code }` when the server names the error with a code (PHOTO_REQUIRED, TEMPLATE_RENDER_FAILED).
+   * A text, or `{ message, code, params }` when the server names the error with a code (PHOTO_REQUIRED, TEMPLATE_RENDER_FAILED).
    * A validation error's inner `message` is a list of reasons; `joinReasons` turns it into one text.
    */
-  message?: string | { message?: string; code?: string };
+  message?: string | { message?: string; code?: string; params?: Record<string, unknown> };
   error_description?: string;
   error?: string;
   statusCode?: number;
@@ -36,8 +37,13 @@ export function joinReasons(message: unknown): string {
   return typeof message === "string" ? message : "";
 }
 
-/** The text of a failed response: the server's message (also inside `{ message, code }`), else its error text, else `fallback`. */
+/**
+ * The text of a failed response: the message translated to the site language when the server sent a code
+ * with one, else the server's message (also inside `{ message, code }`), else its error text, else `fallback`.
+ */
 function errorTextOf(errorData: ApiErrorData | undefined, fallback: string): string {
+  const translated = translatedApiError(errorData);
+  if (translated) return translated;
   const message = errorData?.message;
   // A list of reasons is an object too; only a `{ message, code }` body has an inner message
   const text =

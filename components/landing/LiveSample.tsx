@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import { useLocale, useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import ButtonBase from "@mui/material/ButtonBase";
@@ -14,7 +15,7 @@ import ReplayIcon from "@mui/icons-material/Replay";
 import { LogoMark, PublicSection, SectionHead } from "@/components/public";
 import { MODEL_PRICES } from "@/lib/pricing";
 import { REDUCED_MOTION, createLoop, ignoreStop, usePrefersReducedMotion, watchVisibility } from "./motion";
-import { SAMPLE_PEOPLE } from "./samplePersonas";
+import { SAMPLE_PEOPLE, samplePeople } from "./samplePersonas";
 import SampleInspector from "./sample/SampleInspector";
 import { loadPersona, loadTemplate, type PersonaFile, type TemplateFile } from "./sample/sampleFiles";
 import { START_STATE, applyStep, buildRun, finalState, sampleKeywords, sampleSummary, shiftTimes, type RunState } from "./sample/sampleRun";
@@ -60,53 +61,62 @@ const PHONE_INSPECTOR_HEIGHT = 520;
 const SHEET_HEIGHT = 260;
 const SHEET_COLLAPSED_HEIGHT = 110;
 
-const templateKey = (personId: string, slug: string) => `${personId}/${slug}`;
+const templateKey = (lang: string, personId: string, slug: string) => `${lang}/${personId}/${slug}`;
 
 /**
- * The files of the person shown: its own file and its templates, read when needed
- * (the person's file and its own template as the section mounts, another template
+ * The files of the person shown, in the page's language: its own file and its templates, read
+ * when needed (the person's file and its own template as the section mounts, another template
  * when it is picked). `template` is the one picked, or the one shown until it has loaded.
- * Nothing is read until `enabled`.
+ * Nothing is read until `enabled`. When the language has no files, the sample is the English one:
+ * `lang` is the language it plays in.
  */
-function useSampleFiles(personId: string, picked: string | null, enabled: boolean) {
-  const [persona, setPersona] = useState<PersonaFile | null>(null);
+function useSampleFiles(personId: string, picked: string | null, enabled: boolean, locale: string) {
+  const [persona, setPersona] = useState<{ file: PersonaFile; lang: string } | null>(null);
   const [templates, setTemplates] = useState<Record<string, TemplateFile>>({});
   const [shown, setShown] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
-  const file = persona?.persona === personId ? persona : null;
+  const [missing, setMissing] = useState<string | null>(null);
+  const lang = missing === locale ? "en" : locale;
+  const file = persona?.file.persona === personId && persona.lang === lang ? persona.file : null;
   const slug = picked ?? file?.templates[0]?.slug ?? null;
 
   useEffect(() => {
     if (!enabled) return;
     let current = true;
     setFailed(false);
-    loadPersona(personId).then(
-      (loaded) => current && setPersona(loaded),
-      () => current && setFailed(true)
+    loadPersona(personId, lang).then(
+      (loaded) => current && setPersona({ file: loaded, lang }),
+      () => {
+        if (!current) return;
+        if (lang === "en") setFailed(true);
+        else setMissing(locale);
+      }
     );
     return () => {
       current = false;
     };
-  }, [personId, enabled]);
+  }, [personId, enabled, lang, locale]);
 
   useEffect(() => {
     if (!enabled || !slug) return;
     let current = true;
-    loadTemplate(personId, slug).then(
+    loadTemplate(personId, slug, lang).then(
       (loaded) => {
         if (!current) return;
-        setTemplates((all) => ({ ...all, [templateKey(personId, slug)]: loaded }));
-        setShown(templateKey(personId, slug));
+        setTemplates((all) => ({ ...all, [templateKey(lang, personId, slug)]: loaded }));
+        setShown(templateKey(lang, personId, slug));
       },
+      // The persona's file decides whether the language has files; a template alone failing is a failure.
       () => current && setFailed(true)
     );
     return () => {
       current = false;
     };
-  }, [personId, slug, enabled]);
+  }, [personId, slug, enabled, lang]);
 
-  const template = (slug && templates[templateKey(personId, slug)]) || (shown?.startsWith(`${personId}/`) ? templates[shown] : null) || null;
-  return { persona: file, template, slug, failed };
+  const template =
+    (slug && templates[templateKey(lang, personId, slug)]) || (shown?.startsWith(`${lang}/${personId}/`) ? templates[shown] : null) || null;
+  return { persona: file, template, slug, failed, lang };
 }
 
 /*
@@ -242,6 +252,9 @@ const chipSx = (theme: Theme) => ({
  * at any time, and once the run ends every line of the CV can be edited.
  */
 export default function LiveSample() {
+  const t = useTranslations("marketing");
+  const common = useTranslations("common");
+  const locale = useLocale();
   const theme = useTheme();
   const reduced = usePrefersReducedMotion();
   const phone = useMediaQuery(theme.breakpoints.down("md"));
@@ -259,11 +272,15 @@ export default function LiveSample() {
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
   const appRef = useRef<HTMLDivElement>(null);
-  const person = SAMPLE_PEOPLE[personIndex];
   /** Set once the section is within NEAR_MARGIN of the viewport (at once without IntersectionObserver). */
   const [near, setNear] = useState(false);
-  const { persona, template, slug, failed } = useSampleFiles(person.id, picked, near);
-  const keywords = useMemo(() => sampleKeywords(person), [person]);
+  // The people are the same ones in every language: the files are found by the id of the one in English.
+  const { persona, template, slug, failed, lang } = useSampleFiles(SAMPLE_PEOPLE[personIndex].id, picked, near, locale);
+  const people = samplePeople(lang);
+  const person = people[personIndex];
+  // The user's first message is in the page's language, unless the sample fell back to English.
+  const userT = lang === locale ? common : undefined;
+  const keywords = useMemo(() => sampleKeywords(samplePeople(lang)[personIndex]), [lang, personIndex]);
 
   useEffect(() => {
     const app = appRef.current;
@@ -285,8 +302,8 @@ export default function LiveSample() {
 
   // The run's end, for the first paint and reduced motion: its rows are stamped from now.
   useEffect(() => {
-    setEnd(persona ? finalState(buildRun(person, persona), Date.now()) : null);
-  }, [person, persona]);
+    setEnd(persona ? finalState(buildRun(person, persona, userT), Date.now()) : null);
+  }, [person, persona, userT]);
 
   useEffect(() => {
     const app = appRef.current;
@@ -306,7 +323,7 @@ export default function LiveSample() {
       setLive(state);
       setPlaying(true);
       let last = Date.now();
-      for (const step of buildRun(person, persona)) {
+      for (const step of buildRun(person, persona, userT)) {
         await loop.wait(step.delay);
         const now = Date.now();
         // The work line's clock must not count the time the run was held.
@@ -327,7 +344,7 @@ export default function LiveSample() {
       unwatch();
       loop.stop();
     };
-  }, [reduced, run, person, persona]);
+  }, [reduced, run, person, persona, userT]);
 
   // The work line's clock stands still while paused: its start moves forward as fast as time passes.
   useEffect(() => {
@@ -362,20 +379,20 @@ export default function LiveSample() {
   const state = live ?? end ?? BEFORE_FILES;
   // A run that plays starts on the empty page (the first frame) until Curri creates the CV.
   const frame = state.frame ?? (live ? 0 : null);
-  const cvName = `${person.posting.title} at ${person.posting.company}`;
+  const cvName = person.cvName;
   const collapsed = phone && !sheetOpen;
 
   return (
     <PublicSection id="sample" alt labelledBy="sample-title">
       <SectionHead
-        eyebrow="Sample session"
-        title="Watch Curri tailor a CV."
+        eyebrow={t("landing.sample.eyebrow")}
+        title={t("landing.sample.title")}
         titleId="sample-title"
-        text="Curri reads the job and the profile, then writes the CV in a real template. Pick a sample person. When it finishes, try another template in Design or click any line to edit it."
+        text={t("landing.sample.text")}
       />
       <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1.5, mb: 2 }}>
-        <Box role="group" aria-label="Sample person" sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
-          {SAMPLE_PEOPLE.map((sample, index) => (
+        <Box role="group" aria-label={t("landing.sample.personLabel")} sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
+          {people.map((sample, index) => (
             <ButtonBase key={sample.id} aria-pressed={index === personIndex} onClick={() => start(index)} sx={chipSx}>
               {sample.name}&nbsp;<span>· {sample.role}</span>
             </ButtonBase>
@@ -395,10 +412,10 @@ export default function LiveSample() {
               "&[aria-disabled='true']:hover": { bgcolor: "transparent" },
             }}
           >
-            {paused ? "Play" : "Pause"}
+            {paused ? t("landing.sample.play") : t("landing.sample.pause")}
           </Button>
           <Button variant="outlined" color="inherit" size="small" startIcon={<ReplayIcon />} onClick={() => start(personIndex)}>
-            Replay
+            {t("landing.sample.replay")}
           </Button>
         </Box>
       </Box>
@@ -406,19 +423,18 @@ export default function LiveSample() {
       <Box ref={appRef} data-testid="sample-app" data-playing={playing || undefined} data-paused={paused || undefined} sx={appSx}>
         <div className="top">
           <LogoMark size="sm" />
-          <span>
-            CVs / <b>{cvName}</b>
-          </span>
+          <span>{t.rich("landing.sample.cvPath", { name: cvName, b: (chunks) => <b>{chunks}</b> })}</span>
         </div>
         <div className="body">
           <div className="inspector">
-            <SampleInspector person={person} file={persona} tab={tab} onTab={setTab} scored={state.scored} slug={slug} onTemplate={setPicked} />
+            <SampleInspector person={person} locale={lang} file={persona} tab={tab} onTab={setTab} scored={state.scored} slug={slug} onTemplate={setPicked} />
           </div>
           <div className="canvas">
             {near ? (
               <SampleCanvas
                 key={`${person.id}:${run}`}
                 personId={person.id}
+                locale={lang}
                 persona={persona}
                 template={template}
                 frame={frame}
@@ -430,11 +446,11 @@ export default function LiveSample() {
               <CanvasPlaceholder />
             )}
           </div>
-          <section className="chat" id={sheetId} aria-label="Chat" data-collapsed={collapsed || undefined}>
-            <div className="chat-top">Chat</div>
+          <section className="chat" id={sheetId} aria-label={t("landing.sample.chat")} data-collapsed={collapsed || undefined}>
+            <div className="chat-top">{t("landing.sample.chat")}</div>
             <ButtonBase className="handle" aria-expanded={sheetOpen} aria-controls={sheetId} onClick={() => setSheetOpen((open) => !open)}>
               <span className="bar" />
-              Chat
+              {t("landing.sample.chat")}
             </ButtonBase>
             {near ? <SampleChat state={state} playing={playing && !paused} cvName={cvName} collapsed={collapsed} /> : <ChatPlaceholder />}
           </section>
@@ -442,14 +458,14 @@ export default function LiveSample() {
       </Box>
 
       <Typography variant="body2" sx={{ color: "text.secondary", mt: 1.75 }}>
-        A recorded session with sample data, sped up: no AI runs here. The cost is our estimate for one CV with {MODEL_PRICES.claude.label}.{" "}
+        {t("landing.sample.note", { model: MODEL_PRICES.claude.label })}{" "}
         <Box component="span" sx={{ color: "text.primary", fontWeight: 500, visibility: playing ? "hidden" : "visible" }}>
-          Click any line of the CV to edit it.
+          {t("landing.sample.editHint")}
         </Box>
-        {failed && " The sample files could not be loaded."}
+        {failed && ` ${t("landing.sample.loadFailed")}`}
       </Typography>
       <Box component="p" sx={visuallyHidden}>
-        {sampleSummary(person, persona?.templates[0]?.name)}
+        {sampleSummary(person, persona?.templates[0]?.name, t, lang)}
       </Box>
     </PublicSection>
   );

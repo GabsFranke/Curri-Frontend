@@ -1,7 +1,8 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
+import { usePathname } from "@/i18n/navigation";
 import useSWR from "swr";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
@@ -19,7 +20,7 @@ import { fetcherCvs } from "@/lib/swrFetchers";
 import { useUiStore } from "@/store/uiStore";
 import CVSwitcherMenu from "@/components/dashboard/cv-view/CVSwitcherMenu";
 import CurriMark from "./CurriMark";
-import { SECTION_LABELS, SHELL_PATHS, getShellRoute, type ShellRoute } from "./shellRoutes";
+import { SHELL_PATHS, getShellRoute, type ShellRoute } from "./shellRoutes";
 
 export const TOP_BAR_HEIGHT = 56;
 
@@ -50,31 +51,34 @@ interface Crumb {
 
 /** The name of the CV or template a workspace edits (null until it loads). */
 function useWorkspaceName(route: ShellRoute): string | null {
+  const t = useTranslations("app.shell");
   const cvId = route.isWorkspace && route.section === "cvs" ? route.entityId : null;
   const templateId = route.isWorkspace && route.section === "templates" ? route.entityId : null;
   const { data: cvs } = useSWR<CvMetadata[]>(cvId ? CV_LIST_KEY : null, fetcherCvs);
   const { template } = useTemplateData(templateId);
   if (cvId) {
     const cv = cvs?.find((item) => item.id === cvId);
-    return cv ? cv.cv_name || "Untitled CV" : null;
+    return cv ? cv.cv_name || t("topBar.untitledCv") : null;
   }
   return template?.name ?? null;
 }
 
 function useCrumbs(): Crumb[] {
+  const t = useTranslations("app.shell");
   const route = getShellRoute(usePathname() ?? "");
   const name = useWorkspaceName(route);
   if (!route.section) return [];
-  const section = { label: SECTION_LABELS[route.section], href: SHELL_PATHS[route.section] };
-  if (route.pageLabel) return [section, { label: route.pageLabel }];
+  const section = { label: t(`sections.${route.section}`), href: SHELL_PATHS[route.section] };
+  if (route.pageLabel) return [section, { label: route.section === "cvs" ? t("pages.newCv") : t("pages.newTemplate") }];
   if (!route.isWorkspace) return [{ label: section.label, openCvs: route.section === "cvs" }];
   if (!name) return [{ label: section.label }];
   return [section, { label: name, cvId: route.section === "cvs" ? (route.entityId ?? undefined) : undefined }];
 }
 
 function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
+  const t = useTranslations("app.shell");
   return (
-    <Box component="nav" aria-label="Breadcrumb" sx={{ minWidth: 0 }}>
+    <Box component="nav" aria-label={t("topBar.breadcrumb")} sx={{ minWidth: 0 }}>
       <Typography
         component="ol"
         variant="body2"
@@ -129,6 +133,7 @@ function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
 
 /** Opens and closes the chat; looks pressed while it is open and, while it is closed, shows what Curri is doing. */
 function ChatToggle({ compact }: { compact: boolean }) {
+  const t = useTranslations("app.shell");
   const isOpen = useUiStore((state) => state.isChatDrawerOpen);
   const setChatDrawerOpen = useUiStore((state) => state.setChatDrawerOpen);
   const { isRunning, label } = useCurriRunStatus();
@@ -167,7 +172,7 @@ function ChatToggle({ compact }: { compact: boolean }) {
           <ChatBubbleOutlineRounded data-testid="chat-toggle-icon-closed" fontSize="small" />
         )}
         <Typography variant="body2" component="span" sx={{ fontWeight: 500 }}>
-          Chat
+          {t("topBar.chat")}
         </Typography>
         {showStatus && (
           <Box
@@ -187,7 +192,7 @@ function ChatToggle({ compact }: { compact: boolean }) {
       </ButtonBase>
       {/* Announced as it changes; kept apart from the button so its name stays put. */}
       <Box component="span" role="status" aria-live="polite" sx={visuallyHidden}>
-        {showStatus && label ? `Curri is working: ${label}` : ""}
+        {showStatus && label ? t("topBar.working", { label }) : ""}
       </Box>
     </>
   );
@@ -198,6 +203,7 @@ function ChatToggle({ compact }: { compact: boolean }) {
  * the phone version, with the logo and the account menu.
  */
 export default function DashboardTopBar({ compact = false }: { compact?: boolean }) {
+  const t = useTranslations("app.shell");
   const crumbs = useCrumbs();
 
   return (
@@ -217,7 +223,7 @@ export default function DashboardTopBar({ compact = false }: { compact?: boolean
       }}
     >
       {compact && (
-        <Box component={Link} href="/" aria-label="Curri home" sx={{ display: "flex" }}>
+        <Box component={Link} href="/" aria-label={t("nav.home")} sx={{ display: "flex" }}>
           <CurriMark />
         </Box>
       )}

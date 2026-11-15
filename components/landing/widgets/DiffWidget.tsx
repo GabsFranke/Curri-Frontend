@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import type { Theme } from "@mui/material/styles";
 import { focusRing } from "@/components/public";
@@ -9,33 +10,11 @@ import { CV_SERIF } from "../paper";
 import { strongLine, widgetFrameSx } from "./frame";
 
 type View = "before" | "changes" | "after";
-type Part = readonly ["text" | "del" | "ins", string];
 
-const TABS: { view: View; label: string }[] = [
-  { view: "before", label: "Profile" },
-  { view: "changes", label: "Changes" },
-  { view: "after", label: "Tailored" },
-];
+const VIEWS: View[] = ["before", "changes", "after"];
 
-const DIFF: Record<View, Part[]> = {
-  before: [["text", "Implemented accessibility features achieving WCAG 2.1 AA compliance"]],
-  changes: [
-    ["del", "Implemented accessibility features achieving"],
-    ["text", " "],
-    ["ins", "Brought 5+ client sites to"],
-    ["text", " WCAG 2.1 AA "],
-    ["del", "compliance"],
-    ["text", " "],
-    ["ins", "with accessible React components"],
-  ],
-  after: [
-    ["text", "Brought 5+ client sites to "],
-    ["ins", "WCAG 2.1 AA"],
-    ["text", " with accessible "],
-    ["ins", "React"],
-    ["text", " components"],
-  ],
-};
+/** The company the sample line was matched for. */
+const COMPANY = "Bloom Health Tech";
 
 /** The views the widget steps through on its own, every three seconds. */
 const AUTO_ORDER: View[] = ["after", "before", "changes"];
@@ -126,6 +105,7 @@ const diffSx = (theme: Theme) => {
  * until the visitor picks one.
  */
 export default function DiffWidget() {
+  const t = useTranslations("marketing");
   const reduced = usePrefersReducedMotion();
   const [view, setView] = useState<View>("changes");
   const [auto, setAuto] = useState(true);
@@ -162,52 +142,47 @@ export default function DiffWidget() {
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    const index = TABS.findIndex((tab) => tab.view === view);
+    const index = VIEWS.indexOf(view);
     const moves: Record<string, number> = {
-      ArrowRight: (index + 1) % TABS.length,
-      ArrowLeft: (index - 1 + TABS.length) % TABS.length,
+      ArrowRight: (index + 1) % VIEWS.length,
+      ArrowLeft: (index - 1 + VIEWS.length) % VIEWS.length,
       Home: 0,
-      End: TABS.length - 1,
+      End: VIEWS.length - 1,
     };
     if (!(event.key in moves)) return;
     event.preventDefault();
-    choose(TABS[moves[event.key]].view, true);
+    choose(VIEWS[moves[event.key]], true);
   };
 
   return (
     <Box ref={rootRef} sx={diffSx}>
-      <div role="tablist" aria-label="Compare versions">
-        {TABS.map((tab) => (
+      <div role="tablist" aria-label={t("landing.widgets.diff.tabsLabel")}>
+        {VIEWS.map((tab) => (
           <button
-            key={tab.view}
+            key={tab}
             ref={(element) => {
-              tabRefs.current[tab.view] = element;
+              tabRefs.current[tab] = element;
             }}
             type="button"
             role="tab"
-            id={`${id}-${tab.view}`}
-            aria-selected={tab.view === view}
+            id={`${id}-${tab}`}
+            aria-selected={tab === view}
             aria-controls={`${id}-panel`}
-            tabIndex={tab.view === view ? 0 : -1}
-            onClick={() => choose(tab.view)}
+            tabIndex={tab === view ? 0 : -1}
+            onClick={() => choose(tab)}
             onKeyDown={handleKeyDown}
           >
-            {tab.label}
+            {t(`landing.widgets.diff.tabs.${tab}`)}
           </button>
         ))}
       </div>
       <p role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${view}`} tabIndex={0}>
         <span key={view} className="diff">
-          {DIFF[view].map(([kind, text], index) =>
-            kind === "text" ? <span key={index}>{text}</span> : kind === "del" ? <del key={index}>{text}</del> : <ins key={index}>{text}</ins>
-          )}
+          {t.rich(`landing.widgets.diff.${view}`, { del: (chunks) => <del>{chunks}</del>, ins: (chunks) => <ins>{chunks}</ins> })}
         </span>
       </p>
       <div className="meta">
-        <span>Matched</span>
-        <span className="tag">WCAG 2.1 AA</span>
-        <span className="tag">React</span>
-        <span>for Bloom Health Tech</span>
+        {t.rich("landing.widgets.diff.matched", { company: COMPANY, tag: (chunks) => <span className="tag">{chunks}</span> })}
       </div>
     </Box>
   );

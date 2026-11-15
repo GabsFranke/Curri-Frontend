@@ -11,6 +11,7 @@ import {
   Skeleton,
   Typography,
 } from "@mui/material";
+import { useTranslations } from "next-intl";
 import { alpha } from "@mui/material/styles";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
@@ -37,7 +38,6 @@ import JobsDialog from "@/components/jobs/JobsDialog";
 import DetailPanel, { DetailPanelHeader, DetailSection } from "@/components/ui/patterns/DetailPanel";
 import { describeRequiredExperience } from "@/lib/jobs/jobFilters";
 import {
-  SHORT_DESCRIPTION_NOTE,
   getJobsErrorMessage,
   hasShortDescription,
   isHttpUrl,
@@ -47,6 +47,7 @@ import {
   toMatchTier,
   withRequiredExperience,
 } from "@/lib/jobs/jobUtils";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import type { FeedItem, JobListing, JobRequirements } from "@/types/jobs.types";
 import { useJobsAccess } from "../context/JobsAccessContext";
 import { usePostingDescription } from "../hooks/usePostingDescription";
@@ -124,13 +125,14 @@ function SkillList({ label, skills }: { label: string; skills: string[] }) {
  * old format): what the job asks for, nothing checked.
  */
 function SkillLists({ requirements }: { requirements: JobRequirements | null | undefined }) {
+  const t = useTranslations("jobsForYou");
   const mustHave = uniqueSkills(requirements?.mustHaveSkills ?? []);
   const niceToHave = uniqueSkills(requirements?.niceToHaveSkills ?? []);
   if (mustHave.length === 0 && niceToHave.length === 0) return null;
   return (
     <>
-      <SkillList label="Must-have skills" skills={mustHave} />
-      <SkillList label="Nice-to-have skills" skills={niceToHave} />
+      <SkillList label={t("jobDetail.mustHave")} skills={mustHave} />
+      <SkillList label={t("jobDetail.niceToHave")} skills={niceToHave} />
     </>
   );
 }
@@ -197,6 +199,8 @@ function MatchSection({
   scoreRequesting?: boolean;
   describing?: boolean;
 }) {
+  const t = useTranslations("jobsForYou");
+  const text = useJobsText();
   const { guest } = useJobsAccess();
   const { match } = item;
   const notice = scoreNotice(item);
@@ -217,7 +221,7 @@ function MatchSection({
 
   return (
     <Box sx={{ border: 1, borderColor: "divider", borderRadius: 2, p: { xs: 2, sm: 2.5 } }}>
-      <DetailSection title="How you match" titleId={headingId} headingRef={headingRef} headingTabIndex={-1}>
+      <DetailSection title={t("jobDetail.howYouMatch")} titleId={headingId} headingRef={headingRef} headingTabIndex={-1}>
         {guest ? (
           <>
             <LockedButton
@@ -227,7 +231,7 @@ function MatchSection({
               icon={<InsightsIcon fontSize="small" />}
               sx={{ alignSelf: "flex-start" }}
             >
-              See how you match
+              {t("jobDetail.seeHowYouMatch")}
             </LockedButton>
             <SkillLists requirements={item.requirements} />
           </>
@@ -237,11 +241,11 @@ function MatchSection({
               <ScoreRing score={match.overall} />
               <Box sx={{ flexGrow: 1, minWidth: 0, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
                 <Typography variant="subtitle2" component="p" sx={{ fontWeight: 600 }}>
-                  {MATCH_TIER_META[toMatchTier(match.overall)].label}
+                  {text.t(`matchTier.${toMatchTier(match.overall)}`)}
                 </Typography>
                 {notice === "outdated" && <OutdatedScoreChip reason={item.outdatedReason} />}
                 {notice === "updating" && (
-                  <Chip size="small" variant="outlined" icon={<AutorenewIcon />} label="Updating..." />
+                  <Chip size="small" variant="outlined" icon={<AutorenewIcon />} label={t("jobDetail.updating")} />
                 )}
               </Box>
             </Box>
@@ -270,9 +274,7 @@ function MatchSection({
               <Box sx={{ display: "flex", alignItems: "center", gap: 1, color: "text.secondary" }}>
                 {item.scoring === "scoring" && <CircularProgress size={16} color="inherit" aria-hidden />}
                 <Typography variant="body2">
-                  {item.scoring === "scoring"
-                    ? "Scoring this job. The match shows here when it is ready."
-                    : "Waiting to be scored. The match shows here when it is ready."}
+                  {item.scoring === "scoring" ? t("jobDetail.scoringNow") : t("jobDetail.waitingToScore")}
                 </Typography>
               </Box>
             ) : item.scorable === false ? (
@@ -281,8 +283,7 @@ function MatchSection({
                   sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1.5 }}
                 >
                   <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                    This job only has a short description, so it is not scored. Add the full description from the posting
-                    to score it.
+                    {t("jobDetail.shortNotScored")}
                   </Typography>
                   {onAddDescription && (
                     <Button
@@ -294,13 +295,13 @@ function MatchSection({
                         onAddDescription(item);
                       }}
                     >
-                      Add description and score
+                      {t("jobDetail.addAndScore")}
                     </Button>
                   )}
                 </Box>
               ) : (
                 <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                  This job&apos;s description is too short to score.
+                  {t("jobDetail.tooShort")}
                 </Typography>
               )
             ) : (
@@ -308,7 +309,7 @@ function MatchSection({
                 sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1.5 }}
               >
                 <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                  Not scored yet. Score this job to see how well you fit it.
+                  {t("jobDetail.notScored")}
                 </Typography>
                 {onScore && (
                   <Button
@@ -317,7 +318,7 @@ function MatchSection({
                     startIcon={<InsightsIcon fontSize="small" />}
                     onClick={() => onScore(item)}
                   >
-                    See how you match
+                    {t("jobDetail.seeHowYouMatch")}
                   </Button>
                 )}
               </Box>
@@ -336,6 +337,7 @@ function MatchSection({
  * for a provider that asks for no credit.
  */
 function Attribution({ job }: { job: JobListing }) {
+  const t = useTranslations("jobsForYou");
   const attribution = job.attribution ?? null;
   const originalUrl = attribution && isHttpUrl(attribution.url) ? attribution.url : job.url;
   const canLink = isHttpUrl(originalUrl);
@@ -366,11 +368,11 @@ function Attribution({ job }: { job: JobListing }) {
           color="inherit"
           sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}
         >
-          {attribution ? `View on ${attribution.name}` : "View original posting"}
+          {attribution ? t("jobDetail.viewOn", { name: attribution.name }) : t("jobDetail.viewOriginal")}
           <OpenInNewIcon aria-hidden fontSize="inherit" />
         </Link>
       )}
-      {attribution && <span>{`Job data from ${attribution.name}`}</span>}
+      {attribution && <span>{t("jobDetail.dataFrom", { name: attribution.name })}</span>}
     </Box>
   );
 }
@@ -398,6 +400,7 @@ function DetailContent({
   onRetryDetail: () => void;
 }) {
   const { job } = item;
+  const text = useJobsText();
 
   return (
     <>
@@ -427,7 +430,7 @@ function DetailContent({
       <JobFactsGrid
         key={`facts-${item.postingId}`}
         job={withRequiredExperience(job, item.requirements)}
-        experience={describeRequiredExperience(item.requirements, job)}
+        experience={describeRequiredExperience(item.requirements, job, text)}
       />
       <DescriptionSection
         key={item.postingId}
@@ -442,12 +445,6 @@ function DetailContent({
 }
 
 type DescriptionDialogMode = "add" | "edit" | "replace";
-
-const DESCRIPTION_DIALOG_TITLES: Record<DescriptionDialogMode, string> = {
-  add: "Add the full description",
-  edit: "Edit the full description",
-  replace: "Replace the description",
-};
 
 /**
  * The job description. A short excerpt gets its note and "Add the full
@@ -466,6 +463,8 @@ function DescriptionSection({
   detailFailed: boolean;
   onRetryDetail: () => void;
 }) {
+  const t = useTranslations("jobsForYou");
+  const text = useJobsText();
   const { job } = item;
   const { guest } = useJobsAccess();
   const { save, remove } = usePostingDescription();
@@ -505,7 +504,7 @@ function DescriptionSection({
       await remove(item.postingId);
     } catch (err) {
       focusHeadingRef.current = false;
-      setRemoveError(getJobsErrorMessage(err, "Could not remove the description. Please try again."));
+      setRemoveError(getJobsErrorMessage(err, t("jobDetail.removeFailed"), text));
     } finally {
       setRemoving(false);
     }
@@ -513,14 +512,14 @@ function DescriptionSection({
 
   return (
     <DetailSection
-      title="Job description"
+      title={t("jobDetail.description")}
       titleId={headingId}
       headingRef={headingRef}
       headingTabIndex={-1}
       aside={
         !guest && !hasCustom && !short ? (
           <Button size="small" color="inherit" onClick={() => setDialog("replace")} sx={{ color: "text.secondary" }}>
-            Replace description
+            {t("jobDetail.replaceDescription")}
           </Button>
         ) : undefined
       }
@@ -535,26 +534,26 @@ function DescriptionSection({
                 color: "text.secondary",
                 mr: "auto"
               }}>
-              Full description you added
+              {t("jobDetail.addedDescription")}
             </Typography>
             <Button
               size="small"
               startIcon={<EditOutlinedIcon />}
               onClick={() => setDialog("edit")}
               disabled={removing}
-              aria-label="Edit the full description you added"
+              aria-label={t("jobDetail.editAddedLabel")}
             >
-              Edit
+              {t("jobDetail.edit")}
             </Button>
             <Button
               size="small"
               color="error"
-              aria-label="Remove the full description you added"
+              aria-label={t("jobDetail.removeAddedLabel")}
               startIcon={removing ? <CircularProgress size={14} color="inherit" /> : <DeleteOutlineIcon />}
               onClick={() => setConfirmingRemove(true)}
               disabled={removing}
             >
-              Remove
+              {t("jobDetail.remove")}
             </Button>
           </Box>
           <JobDescriptionText text={custom} />
@@ -565,16 +564,16 @@ function DescriptionSection({
             severity="warning"
             action={
               <Button color="inherit" size="small" onClick={onRetryDetail}>
-                Try again
+                {t("jobDetail.tryAgain")}
               </Button>
             }
           >
-            Could not load the description you added.
+            {t("jobDetail.addedFailed")}
           </Alert>
         ) : (
           <Box aria-busy sx={{ display: "flex", flexDirection: "column" }}>
             <Typography variant="caption" component="p" sx={{ color: "text.secondary" }}>
-              Loading the description you added...
+              {t("jobDetail.addedLoading")}
             </Typography>
             {[100, 95, 70].map((width) => (
               <Skeleton key={width} variant="text" width={`${width}%`} />
@@ -588,23 +587,23 @@ function DescriptionSection({
               severity="warning"
               action={
                 <Button color="inherit" size="small" onClick={onRetryDetail}>
-                  Try again
+                  {t("jobDetail.tryAgain")}
                 </Button>
               }
             >
-              Could not load all the details of this job.
+              {t("jobDetail.detailsFailed")}
             </Alert>
           )}
           {short && (
             <Typography variant="caption" component="p" sx={{ color: "text.secondary" }}>
-              {SHORT_DESCRIPTION_NOTE}
+              {text.t("shortDescriptionNote")}
             </Typography>
           )}
           {job.description ? (
             <JobDescriptionText text={job.description} />
           ) : (
             <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              No description provided.
+              {t("jobDetail.noDescription")}
             </Typography>
           )}
           {short && !guest && (
@@ -615,7 +614,7 @@ function DescriptionSection({
               onClick={() => setDialog("add")}
               sx={{ alignSelf: "flex-start", mt: 0.5 }}
             >
-              Add the full description
+              {t("jobDetail.addFullDescription")}
             </Button>
           )}
         </>
@@ -623,7 +622,7 @@ function DescriptionSection({
       {removeError && <Alert severity="error">{removeError}</Alert>}
       <PostingDescriptionDialog
         open={dialog !== null}
-        title={dialog ? DESCRIPTION_DIALOG_TITLES[dialog] : ""}
+        title={dialog ? t(`jobDetail.dialogTitles.${dialog}`) : ""}
         initialText={dialog === "edit" ? (custom ?? "") : ""}
         onSave={handleSave}
         onClose={() => setDialog(null)}
@@ -633,14 +632,14 @@ function DescriptionSection({
         onClose={() => setConfirmingRemove(false)}
         maxWidth="xs"
         fullScreen={false}
-        title="Remove the description you added?"
+        title={t("jobDetail.removeTitle")}
         // The sentence describes the dialog, so it is announced with the title.
-        subtitle="The job's own description shows again, and scoring and CV tailoring use it."
+        subtitle={t("jobDetail.removeSubtitle")}
         actions={
           <>
-            <Button onClick={() => setConfirmingRemove(false)}>Cancel</Button>
+            <Button onClick={() => setConfirmingRemove(false)}>{t("jobDetail.cancel")}</Button>
             <Button variant="contained" color="error" autoFocus onClick={() => void handleRemove()}>
-              Confirm
+              {t("jobDetail.confirm")}
             </Button>
           </>
         }
@@ -680,6 +679,8 @@ export default function JobDetailDrawer({
   renderApplyPanel,
   stackBar,
 }: JobDetailDrawerProps) {
+  const t = useTranslations("jobsForYou");
+  const text = useJobsText();
   const titleId = useId();
   const { item, error, notFound, isLoading, refresh } = usePostingDetail(postingId, fallback);
   // Keeps the last posting on screen while the drawer slides out.
@@ -705,14 +706,14 @@ export default function JobDetailDrawer({
       open={postingId !== null}
       onClose={onClose}
       labelledBy={shown ? titleId : undefined}
-      label="Job details"
+      label={t("jobDetail.label")}
       header={
         <DetailPanelHeader
           titleId={shown ? titleId : undefined}
-          title={shown ? shown.job.title : "Job"}
+          title={shown ? shown.job.title : t("jobDetail.job")}
           subtitle={shown?.job.company}
           tile={shown?.job.company ? <CompanyTile name={shown.job.company} /> : undefined}
-          closeLabel="Close job details"
+          closeLabel={t("jobDetail.close")}
           onClose={onClose}
         />
       }
@@ -721,7 +722,7 @@ export default function JobDetailDrawer({
       }
       actions={shown ? renderActions(shown) : undefined}
       loading={isLoading && Boolean(shown)}
-      loadingLabel="Loading the full posting"
+      loadingLabel={t("jobDetail.loadingPosting")}
       contentKey={postingId}
     >
       {shown ? (
@@ -742,16 +743,16 @@ export default function JobDetailDrawer({
           severity="error"
           action={
             <Button color="inherit" size="small" onClick={() => void refresh()}>
-              Try again
+              {t("jobDetail.tryAgain")}
             </Button>
           }
         >
-          {getJobsErrorMessage(error, "Could not load this job. Please try again.")}
+          {getJobsErrorMessage(error, t("jobDetail.loadFailed"), text)}
         </Alert>
       ) : (
         postingId !== null && (
           <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
-            <CircularProgress aria-label="Loading the job" />
+            <CircularProgress aria-label={t("jobDetail.loadingJob")} />
           </Box>
         )
       )}

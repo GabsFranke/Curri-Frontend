@@ -13,7 +13,7 @@ export interface SampleWrite {
   input: Record<string, unknown>;
 }
 
-/** `/landing-sample/<persona>.json`. */
+/** `/landing-sample/<persona>.json`, and `/landing-sample/<locale>/<persona>.json` for a language but English. */
 export interface PersonaFile {
   persona: string;
   name: string;
@@ -26,7 +26,7 @@ export interface PersonaFile {
   writes: SampleWrite[];
 }
 
-/** `/landing-sample/<persona>/<slug>.json`. */
+/** `/landing-sample/<persona>/<slug>.json`, and under `<locale>/` the same way. */
 export interface TemplateFile {
   slug: string;
   name: string;
@@ -38,8 +38,11 @@ export interface TemplateFile {
 
 const BASE = "/landing-sample";
 
+/** Where a locale's files are: English at the base, the other languages in a folder of their own. */
+const baseOf = (locale: string) => (locale === "en" ? BASE : `${BASE}/${locale}`);
+
 /** Page 1 of the finished CV, 600 px wide: the Design tab's tile and the CV view's placeholder. */
-export const thumbnailUrl = (persona: string, slug: string) => `${BASE}/${persona}/${slug}.webp`;
+export const thumbnailUrl = (persona: string, slug: string, locale = "en") => `${baseOf(locale)}/${persona}/${slug}.webp`;
 
 const cache = new Map<string, Promise<unknown>>();
 
@@ -57,9 +60,9 @@ function load<T>(url: string): Promise<T> {
   return pending;
 }
 
-export const loadPersona = (persona: string) => load<PersonaFile>(`${BASE}/${persona}.json`);
+export const loadPersona = (persona: string, locale = "en") => load<PersonaFile>(`${baseOf(locale)}/${persona}.json`);
 
-export const loadTemplate = (persona: string, slug: string) => load<TemplateFile>(`${BASE}/${persona}/${slug}.json`);
+export const loadTemplate = (persona: string, slug: string, locale = "en") => load<TemplateFile>(`${baseOf(locale)}/${persona}/${slug}.json`);
 
 /** Forgets every file read (for tests). */
 export const clearSampleFiles = () => cache.clear();

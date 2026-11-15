@@ -4,6 +4,7 @@ import { isLegacyOrchestrationTool } from "@/lib/chat/constants";
 import { getLeafTasks } from "@/lib/chat/taskUtils";
 import type { TodoItem } from "@/hooks/useTodoState";
 import { CONTEXT_TYPE_LABELS, type ChatContextItem } from "@/store/chatContextStore";
+import { englishChat, type ChatTranslator } from "../../chatText";
 
 /**
  * A turn of the chat: the user's message, then everything Curri did for it up
@@ -151,8 +152,6 @@ export const PLAN_TOOL = "write_todo";
 
 const PLAN_TOOLS = [PLAN_TOOL, "read_todo"];
 
-export const STOPPED_NOTE_TEXT = "Stopped. Nothing after the last finished step was kept.";
-
 /** `metadata.type` of the system rows shown as a line between turns. */
 const DIVIDER_TYPES = ["context_summarized", "model_fallback"];
 
@@ -163,43 +162,19 @@ const TEMPLATE_READ = ["get_template_by_id", "list_available_templates", "list_u
 const FILE_READ = ["read_file", "ls", "glob", "grep"];
 const FILE_WRITE = ["write_file", "edit_file"];
 
-export const SKILL_NAMES: Record<string, string> = {
-  template: "Templates",
-  "template-design": "Template design",
-  cv: "CVs",
-  "cv-tailoring": "Tailoring",
-  "job-analysis": "Job analysis",
-  profile: "Profile",
-  "profile-coaching": "Profile coaching",
-  "profile-interview": "Profile interview",
-  "resume-import": "Resume import",
-};
+/** The skills with a name of their own in the messages; any other shows its folder name in words. */
+const SKILLS = ["template", "template-design", "cv", "cv-tailoring", "job-analysis", "profile", "profile-coaching", "profile-interview", "resume-import"] as const;
+const isSkill = (folder: string): folder is (typeof SKILLS)[number] => (SKILLS as readonly string[]).includes(folder);
 
 const isRead = (name: string) => [...FILE_READ, ...CV_READ, ...PROFILE_READ, ...JOB, ...TEMPLATE_READ].includes(name);
 
-/** Labels for tools that came without their own message: [running, done]. */
-const FALLBACK_LABELS: Record<string, [string, string]> = {
-  get_template_by_id: ["Reading the template details", "Read the template details"],
-  list_user_cvs: ["Looking up your CVs", "Looked up your CVs"],
-  get_cv_by_id: ["Reading the CV", "Read the CV"],
-  get_user_profile: ["Reading your profile", "Read your profile"],
-  get_job: ["Reading the job", "Read the job"],
-  analyze_job: ["Analyzing the job", "Analyzed the job"],
-  search_profile_for_job: ["Finding your most relevant work", "Found your most relevant work"],
-};
+/** Tools that came without their own message have a label in the messages, in the step's state (running, done). */
+const FALLBACK_TOOLS = ["get_template_by_id", "list_user_cvs", "get_cv_by_id", "get_user_profile", "get_job", "analyze_job", "search_profile_for_job"] as const;
+const isFallbackTool = (name: string): name is (typeof FALLBACK_TOOLS)[number] => (FALLBACK_TOOLS as readonly string[]).includes(name);
 
-const GROUP_TITLES: Record<Area, [string, string]> = {
-  "template-write": ["Writing template files", "Wrote {n} template files"],
-  "template-read": ["Checking the template", "Checked {n} template files"],
-  "cv-write": ["Updating the CV", "Made {n} changes to the CV"],
-  "cv-read": ["Checking your CVs", "Checked your CVs"],
-  "profile-read": ["Reading your profile", "Read your profile"],
-  "profile-write": ["Updating your profile", "Made {n} changes to your profile"],
-  job: ["Reading the jobs", "Read and analyzed the jobs"],
-  files: ["Working on files", "Worked on {n} files"],
-  reads: ["Looking things up", "Looked up {n} things"],
-  other: ["Working", "{n} steps"],
-};
+/** The file tools, each with a label for working on a thing and one for failing at it. */
+const FILE_TOOLS = ["read_file", "write_file", "edit_file", "ls", "glob", "grep"] as const;
+const isFileTool = (name: string): name is (typeof FILE_TOOLS)[number] => (FILE_TOOLS as readonly string[]).includes(name);
 
 export { toolRunState };
 
@@ -267,21 +242,21 @@ function summaryState(message: ChatMessage): "loading" | "success" | "error" {
 const text = (value: unknown): string | undefined => (typeof value === "string" && value.trim() !== "" ? value : undefined);
 
 /** A label for an item from its fields, when it has none of its own. */
-function itemLabel(type: ChatContextItem["type"], data: Record<string, unknown>): string {
+function itemLabel(type: ChatContextItem["type"], data: Record<string, unknown>, t: ChatTranslator): string {
   switch (type) {
     case "cv":
-      return text(data.cvName) ?? "CV";
+      return text(data.cvName) ?? t("context.fallback.cv");
     case "job": {
       const title = text(data.jobTitle);
       const company = text(data.companyName);
-      return title && company ? `${title} at ${company}` : title ?? company ?? "Job";
+      return title && company ? t("context.jobAt", { title, company }) : title ?? company ?? t("context.fallback.job");
     }
     case "template":
-      return text(data.templateName) ?? "Template";
+      return text(data.templateName) ?? t("context.fallback.template");
     case "line":
-      return text(data.lineText) ?? "CV line";
+      return text(data.lineText) ?? t("context.fallback.line");
     case "profile":
-      return text(data.entry) ?? "Your profile";
+      return text(data.entry) ?? t("context.fallback.profile");
   }
 }
 
@@ -292,14 +267,14 @@ const ITEM_TYPES = Object.keys(CONTEXT_TYPE_LABELS) as ChatContextItem["type"][]
  * the single object older messages carry, a CV, job, template, line or
  * profile entry made from its fields.
  */
-export function contextItemsFrom(context: unknown): ChatContextItem[] {
+export function contextItemsFrom(context: unknown, t: ChatTranslator = englishChat): ChatContextItem[] {
   if (!context || typeof context !== "object") return [];
   const record = context as Record<string, unknown>;
   const make = (type: ChatContextItem["type"], data: Record<string, unknown>, index: number): ChatContextItem => ({
     id: `sent-${type}-${index}`,
     type,
     data,
-    label: text(data.label) ?? itemLabel(type, data),
+    label: text(data.label) ?? itemLabel(type, data, t),
     timestamp: 0,
   });
 
@@ -324,8 +299,8 @@ export function contextItemsFrom(context: unknown): ChatContextItem[] {
 }
 
 /** "CV: Backend CV, Job: Staff Engineer at Beta". */
-export function describeContextItems(items: ChatContextItem[]): string {
-  return items.map((item) => `${CONTEXT_TYPE_LABELS[item.type]}: ${item.label}`).join(", ");
+export function describeContextItems(items: ChatContextItem[], t: ChatTranslator = englishChat): string {
+  return items.map((item) => t("context.item", { type: t(`context.type.${item.type}`), label: item.label })).join(", ");
 }
 
 /**
@@ -348,7 +323,7 @@ const words = (key: string) => key.replace(/_/g, " ");
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
-/** "Adding your Curri project" -> "Added your Curri project". */
+/** "Adding your Curri project" -> "Added your Curri project". Backend labels are English, so this is English too. */
 export function pastTense(label: string): string {
   const [first, ...rest] = label.split(" ");
   const irregular: Record<string, string> = {
@@ -368,19 +343,38 @@ const pathOf = (input: Record<string, unknown>) =>
 
 const templateIdOf = (path: string): string | null => /^\/templates\/([^/]+)/.exec(path)?.[1] ?? null;
 
-/** A template file in words: "Experience section", "Global styles", "Preview page 2". */
-function templateTarget(path: string): string | null {
+/** The page a template's preview file shows (preview.png is page 1); null for any other path. */
+function previewPageOf(path: string): number | null {
+  const match = /^\/templates\/[^/]+\/preview(?:-(\d+))?\.png$/.exec(path);
+  return match ? Number(match[1] ?? 1) : null;
+}
+
+/** A template file in words: `text` ("Experience section") names it, `thing` ("the experience section") stands in a sentence. */
+interface TemplateTarget {
+  text: string;
+  thing: string;
+}
+
+function templateTarget(path: string, t: ChatTranslator): TemplateTarget | null {
   const rel = path.replace(/^\/templates\/[^/]+\/?/, "");
   if (rel === "" || rel === "sections" || rel === "sections/") return null;
-  if (rel === "variables.json") return "Style variables";
-  if (rel === "layout.hbs") return "Layout";
-  if (rel === "styles.css") return "Global styles";
-  const preview = /^preview(?:-(\d+))?\.png$/.exec(rel);
-  if (preview) return `Preview page ${preview[1] ?? 1}`;
+  if (rel === "variables.json") return { text: t("turn.target.variables"), thing: t("turn.thing.variables") };
+  if (rel === "layout.hbs") return { text: t("turn.target.layout"), thing: t("turn.thing.layout") };
+  if (rel === "styles.css") return { text: t("turn.target.styles"), thing: t("turn.thing.styles") };
+  const page = previewPageOf(path);
+  if (page !== null) return { text: t("turn.target.preview", { page }), thing: t("turn.thing.preview", { page }) };
   const section = /^sections\/(\w+)\.(hbs|css)$/.exec(rel);
-  if (section) return `${capitalize(words(section[1]))} ${section[2] === "css" ? "styles" : "section"}`;
-  return rel;
+  if (section) {
+    const name = words(section[1]);
+    const key = section[2] === "css" ? "sectionStyles" : "section";
+    return { text: t(`turn.target.${key}`, { name: capitalize(name) }), thing: t(`turn.thing.${key}`, { name: lowerFirst(name) }) };
+  }
+  return { text: rel, thing: t("turn.thing.file", { name: lowerFirst(rel) }) };
 }
+
+/** What a file tool works on, in a sentence: the template file, else the section files or the template files. */
+const thingOf = (target: TemplateTarget | null, path: string, t: ChatTranslator): string =>
+  target?.thing ?? (path.includes("/sections") ? t("turn.thing.sectionFiles") : t("turn.thing.templateFiles"));
 
 function areaOf(name: string, input: Record<string, unknown>): Area {
   const path = pathOf(input);
@@ -397,70 +391,56 @@ function areaOf(name: string, input: Record<string, unknown>): Area {
 }
 
 /** The verb a tool name starts with, as "Failed to <verb>" says it. */
-const FAILED_VERBS: Record<string, string> = {
+const FAILED_VERBS: Record<string, "fetch" | "load" | "add" | "create" | "update" | "delete" | "remove" | "set" | "generate" | "finalize" | "analyze" | "search" | undefined> = {
   list: "fetch", get: "load", add: "add", create: "create", update: "update", delete: "delete", remove: "remove", upsert: "update",
   set: "set", generate: "generate", finalize: "finalize", analyze: "analyze", search: "search",
 };
 
-const FILE_FAILED: Record<string, string> = {
-  read_file: "Failed to read", write_file: "Failed to write", edit_file: "Failed to edit", ls: "Failed to list", glob: "Failed to list", grep: "Failed to search",
-};
-
 /** "Failed to update Experience": the tool's verb and object in words, as the chat said it before. */
-function failedLabel(name: string, running: string): string {
+function failedLabel(name: string, running: string, t: ChatTranslator): string {
   const [verb, ...rest] = name.split("_");
   while (rest.length > 1 && ["tool", "item"].includes(rest[rest.length - 1])) rest.pop();
   const base = FAILED_VERBS[verb];
-  if (!base || rest.length === 0 || ["tool", "item"].includes(rest[0])) return `${running} (failed)`;
-  return `Failed to ${base} ${rest.map(capitalize).join(" ")}`;
+  if (!base || rest.length === 0 || ["tool", "item"].includes(rest[0])) return t("turn.failedSuffix", { label: running });
+  return t(`turn.failedTo.${base}`, { object: rest.map(capitalize).join(" ") });
 }
 
 /** The step's label in its state: its own message, else one made from the file it works on. */
-function labelOf(name: string, input: Record<string, unknown>, own: string | undefined, state: StepState, failedMsg?: string): string {
+function labelOf(name: string, input: Record<string, unknown>, own: string | undefined, state: StepState, t: ChatTranslator, failedMsg?: string): string {
   if (state === "failed") {
     if (failedMsg) return failedMsg;
-    const file = FILE_FAILED[name];
-    if (file) {
+    if (isFileTool(name)) {
       const path = pathOf(input);
-      const target = path.startsWith("/templates/") ? templateTarget(path) : null;
-      if (target?.startsWith("Preview")) return `Failed to check ${lowerFirst(target)}`;
-      return `${file} ${target ? `the ${lowerFirst(target)}` : path.includes("/sections") ? "the section files" : "the template files"}`;
+      const target = path.startsWith("/templates/") ? templateTarget(path, t) : null;
+      const page = path.startsWith("/templates/") ? previewPageOf(path) : null;
+      if (page !== null) return t("turn.preview.failed", { page });
+      return t(`turn.fileFailed.${name}`, { thing: thingOf(target, path, t) });
     }
-    return failedLabel(name, labelOf(name, input, own, "running"));
+    return failedLabel(name, labelOf(name, input, own, "running", t), t);
   }
-  if (state === "stopped") return `${labelOf(name, input, own, "running")} (stopped)`;
+  if (state === "stopped") return t("turn.stoppedSuffix", { label: labelOf(name, input, own, "running", t) });
   // Past tense once done; a running or rejected step keeps saying what it was doing.
   const running = state !== "done";
   if (own) {
-    const clean = own.trim().replace(/\s*(\.\.\.|…)$/, "");
+    const clean = own.trim().replace(/\s*(\.\.\.|â€¦)$/, "");
     return state === "done" ? pastTense(clean) : clean;
   }
   const path = pathOf(input);
-  const target = path.startsWith("/templates/") ? templateTarget(path) : null;
-  const thing = target ? `the ${lowerFirst(target)}` : null;
-  const forms: Record<string, [string, string]> = {
-    read_file: ["Reading", "Read"],
-    write_file: ["Writing", "Wrote"],
-    edit_file: ["Editing", "Edited"],
-    ls: ["Listing", "Listed"],
-    glob: ["Listing", "Listed"],
-    grep: ["Searching", "Searched"],
-  };
-  if (target?.startsWith("Preview")) return `${running ? "Checking" : "Checked"} ${lowerFirst(target)}`;
-  if (forms[name]) {
-    const [now, done] = forms[name];
-    const what = thing ?? (path.includes("/sections") ? "the section files" : "the template files");
-    return `${running ? now : done} ${what}`;
-  }
-  if (name === "task") return running ? "Working on it" : "Worked on it";
-  if (FALLBACK_LABELS[name]) return FALLBACK_LABELS[name][running ? 0 : 1];
+  const target = path.startsWith("/templates/") ? templateTarget(path, t) : null;
+  const page = path.startsWith("/templates/") ? previewPageOf(path) : null;
+  const tense = running ? "running" : "done";
+  if (page !== null) return t(`turn.preview.${tense}`, { page });
+  if (isFileTool(name)) return t(`turn.fileTool.${name}.${tense}`, { thing: thingOf(target, path, t) });
+  if (name === "task") return t(`turn.task.${tense}`);
+  if (isFallbackTool(name)) return t(`turn.fallback.${name}.${tense}`);
   return capitalize(words(name));
 }
 
-function groupTitle(area: Area, steps: Step[], state: StepState): string {
-  const [running, done] = GROUP_TITLES[area];
-  if (state === "running") return `${running} · ${steps.filter((s) => s.state !== "running").length} of ${steps.length}`;
-  return done.replace("{n}", String(steps.length));
+function groupTitle(area: Area, steps: Step[], state: StepState, t: ChatTranslator): string {
+  if (state === "running") {
+    return t("turn.groupRunning", { title: t(`turn.groups.${area}.running`), done: steps.filter((s) => s.state !== "running").length, total: steps.length });
+  }
+  return t(`turn.groups.${area}.done`, { count: steps.length });
 }
 
 function combinedState(states: StepState[]): StepState {
@@ -527,6 +507,8 @@ function resultsByCallId(messages: ChatMessage[]): Map<string, ChatMessage> {
 }
 
 interface TurnOptions {
+  /** The chat's translator: the labels and notes of the turn are made with it. */
+  t: ChatTranslator;
   /** Curri still works on this turn: its calls without a result are running, not stopped. */
   running: boolean;
   stopped: boolean;
@@ -573,7 +555,7 @@ type RawBlock =
   | { type: "message"; element: TurnElement; index: number }
   | { type: "stretch"; elements: TurnElement[]; first: number; last: number };
 
-function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { running, stopped, turnIndex, stream }: TurnOptions): Turn {
+function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { t, running, stopped, turnIndex, stream }: TurnOptions): Turn {
   const user = segment[0].role === "USER" ? segment[0] : null;
   const events: TurnEvent[] = [];
   const rows: ChatMessage[] = [];
@@ -639,7 +621,7 @@ function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { 
     const path = pathOf(input);
     const state = stateOf(element, result, runs);
     const images = result?.metadata?.images;
-    const target = path.startsWith("/templates/") ? templateTarget(path) : null;
+    const target = path.startsWith("/templates/") ? (templateTarget(path, t)?.text ?? null) : null;
     const ownLabel = str(element.row?.metadata?.user_facing_msg);
     // A failed step says what went wrong in the result's own words, when it has them.
     const output = result?.metadata?.tool_output;
@@ -649,7 +631,7 @@ function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { 
       id: element.key,
       name,
       area: areaOf(name, input),
-      label: labelOf(name, input, ownLabel, state, failedMsg),
+      label: labelOf(name, input, ownLabel, state, t, failedMsg),
       state,
       target,
       input,
@@ -694,7 +676,7 @@ function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { 
         const skill = skillOf(name, input, element.row);
         // A listing under /skills carries no skill name: it shows nothing.
         if (!skill) continue;
-        const label = SKILL_NAMES[skill] ?? capitalize(words(skill));
+        const label = isSkill(skill) ? t(`turn.skills.${skill}`) : capitalize(words(skill));
         if (last?.type === "skills") {
           if (!last.names.includes(label)) last.names.push(label);
         } else {
@@ -719,7 +701,7 @@ function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { 
         items.push({
           type: "lane",
           key: element.key,
-          title: brief.split("\n").map((line) => line.trim()).find((line) => line !== "") ?? "Started Curri",
+          title: brief.split("\n").map((line) => line.trim()).find((line) => line !== "") ?? t("turn.laneTitle"),
           brief,
           state,
           items: children,
@@ -731,7 +713,7 @@ function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { 
 
       const step = stepOf(element, runs);
       const kind = kindByName(name);
-      if (FILE_READ.includes(name) && step.target?.startsWith("Preview")) {
+      if (FILE_READ.includes(name) && previewPageOf(pathOf(step.input)) !== null) {
         // Consecutive preview reads are one item, whatever state the earlier ones are in.
         if (last?.type === "preview") {
           previewSteps.get(last.key)!.push(step);
@@ -762,7 +744,7 @@ function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { 
       // The kind said who merges; the title says what they did, from the steps' own input.
       const areas = new Set(item.steps.map((s) => s.area));
       if (areas.size === 1 && item.area !== "reads") item.area = item.steps[0].area;
-      item.title = groupTitle(item.area, item.steps, item.state);
+      item.title = groupTitle(item.area, item.steps, item.state, t);
       const bad = item.steps.filter((s) => s.state === "failed" || s.state === "rejected");
       item.issues = bad.length;
       item.fixed = bad.filter((b) => item.steps.some((s) => s.order > b.order && s.state === "done" && s.target && s.target === b.target)).length;
@@ -834,22 +816,25 @@ function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { 
 
   // What Curri does now.
   const last = elements[elements.length - 1];
-  let activity = "Working";
+  let activity = t("turn.activity.working");
   if (running) {
     const leaves = open.filter((call) => call.name !== "task");
-    if (last?.kind === "thinking") activity = "Thinking";
-    else if (last?.kind === "text") activity = "Writing";
-    else if (last?.kind === "tool_call" && FILE_READ.includes(elementName(last)) && skillOf(elementName(last), elementInput(last), last.row)) activity = "Reading the rules";
-    else if (leaves.length === 1) activity = labelOf(leaves[0].name, leaves[0].input, leaves[0].own, "running");
+    if (last?.kind === "thinking") activity = t("turn.activity.thinking");
+    else if (last?.kind === "text") activity = t("turn.activity.writing");
+    else if (last?.kind === "tool_call" && FILE_READ.includes(elementName(last)) && skillOf(elementName(last), elementInput(last), last.row)) activity = t("turn.activity.readingRules");
+    else if (leaves.length === 1) activity = labelOf(leaves[0].name, leaves[0].input, leaves[0].own, "running", t);
     else if (leaves.length > 1) {
-      const kinds = new Set(leaves.map((call) => (isRead(call.name) ? "reads" : areaOf(call.name, call.input))));
-      activity = kinds.size === 1 ? `${GROUP_TITLES[[...kinds][0]][0]} · ${leaves.length} at once` : `Working on ${leaves.length} steps`;
-    } else if (open.length > 0) activity = "Working on it";
+      const kinds = new Set<Area>(leaves.map((call) => (isRead(call.name) ? "reads" : areaOf(call.name, call.input))));
+      activity =
+        kinds.size === 1
+          ? t("turn.activity.atOnce", { title: t(`turn.groups.${[...kinds][0]}.running`), count: leaves.length })
+          : t("turn.activity.workingOnSteps", { count: leaves.length });
+    } else if (open.length > 0) activity = t("turn.activity.workingOnIt");
   }
 
   const carried = user?.metadata?.contextItems;
-  const sentContext = Array.isArray(carried) ? contextItemsFrom({ items: carried }) : contextItemsFrom(contextEvent);
-  if (stopped) events.push({ kind: "stopped", key: `stopped-${turnIndex}`, text: STOPPED_NOTE_TEXT, before: false });
+  const sentContext = Array.isArray(carried) ? contextItemsFrom({ items: carried }, t) : contextItemsFrom(contextEvent, t);
+  if (stopped) events.push({ kind: "stopped", key: `stopped-${turnIndex}`, text: t("turn.stoppedNote"), before: false });
 
   const stretches = blocks.filter((block): block is Stretch => block.type === "stretch");
   return {
@@ -865,7 +850,7 @@ function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { 
     blocks,
     // The plan sits in the first stretch that wrote it, else the first stretch: a place that never changes while the turn runs.
     planKey: (stretches.find((s) => s.writesPlan) ?? stretches[0])?.key ?? null,
-    results: resultsOf(turnItems({ blocks }), sentContext),
+    results: resultsOf(turnItems({ blocks }), sentContext, t),
     events,
     // A failed write left the plan as it was: it does not move the plan here.
     writesPlan: stretches.some((s) => s.writesPlan),
@@ -875,7 +860,7 @@ function buildTurn(segment: ChatMessage[], results: Map<string, ChatMessage>, { 
 // ---------------------------------------------------------------- results
 
 /** One card per thing the turn changed: templates (by id), CVs (by id), the profile. */
-function resultsOf(items: WorkItem[], sentContext: ChatContextItem[]): ResultCard[] {
+function resultsOf(items: WorkItem[], sentContext: ChatContextItem[], t: ChatTranslator): ResultCard[] {
   const steps: Step[] = [];
   const previews: Extract<WorkItem, { type: "preview" }>[] = [];
   const collect = (list: WorkItem[]) => {
@@ -899,17 +884,17 @@ function resultsOf(items: WorkItem[], sentContext: ChatContextItem[]): ResultCar
     return groups;
   };
 
-  const templateName = sentContext.find((item) => item.type === "template")?.label ?? "Your template";
+  const templateName = sentContext.find((item) => item.type === "template")?.label ?? t("turn.results.template");
   const lastPage = previews.flatMap((p) => p.pages).at(-1) ?? null;
   for (const [id, list] of byId(done.filter((s) => s.area === "template-write"), (s) => s.templateId)) {
     cards.push({ kind: "template", key: `template-${id}`, id, title: templateName, href: `/dashboard/cv-templates/${id}`, changes: list.map((s) => s.label), image: lastPage });
   }
   for (const [id, list] of byId(done.filter((s) => s.area === "cv-write"), (s) => s.cvId)) {
-    cards.push({ kind: "cv", key: `cv-${id}`, id, title: "Your CV", href: `/dashboard/my-cvs/${id}`, changes: list.map((s) => s.label), image: null });
+    cards.push({ kind: "cv", key: `cv-${id}`, id, title: t("turn.results.cv"), href: `/dashboard/my-cvs/${id}`, changes: list.map((s) => s.label), image: null });
   }
   const profile = done.filter((s) => s.area === "profile-write");
   if (profile.length > 0) {
-    cards.push({ kind: "profile", key: "profile", id: null, title: "Your profile", href: "/dashboard/profile", changes: profile.map((s) => s.label), image: null });
+    cards.push({ kind: "profile", key: "profile", id: null, title: t("turn.results.profile"), href: "/dashboard/profile", changes: profile.map((s) => s.label), image: null });
   }
   return cards;
 }
@@ -917,6 +902,8 @@ function resultsOf(items: WorkItem[], sentContext: ChatContextItem[]): ResultCar
 // ---------------------------------------------------------------- the conversation
 
 export interface BuildTurnsOptions {
+  /** The chat's translator (`useTranslations("chat")`); English without it. */
+  t?: ChatTranslator;
   /** Curri still works on the last turn: its calls without a result are running, not stopped. */
   lastTurnRunning?: boolean;
   /** The turns the user stopped, by their user message's number (1 for the first): each closes with the Stopped note. */
@@ -938,6 +925,8 @@ interface SettledTurn {
 /** Settled turns kept between calls, so a stream frame rebuilds only the last turn. */
 export interface TurnCache {
   turns: SettledTurn[];
+  /** The locale the kept turns were built in: another locale builds them all again. */
+  locale?: string;
 }
 
 /** The results a segment's tool calls pair with: a result landing in a later turn must rebuild this one. */
@@ -961,7 +950,7 @@ const sameItems = <T>(a: T[], b: T[]) => a.length === b.length && a.every((item,
  */
 export function buildTurns(
   messages: ChatMessage[],
-  { lastTurnRunning = true, stoppedTurns = [], stream = NO_ELEMENTS }: BuildTurnsOptions = {},
+  { t = englishChat, lastTurnRunning = true, stoppedTurns = [], stream = NO_ELEMENTS }: BuildTurnsOptions = {},
   cache?: TurnCache
 ): Turn[] {
   const results = resultsByCallId(messages);
@@ -979,6 +968,7 @@ export function buildTurns(
       return kept.turn;
     }
     const turn = buildTurn(segment, results, {
+      t,
       running: lastTurnRunning && isLast,
       stopped,
       turnIndex,
@@ -992,10 +982,10 @@ export function buildTurns(
 }
 
 /** What Curri does now in the conversation's last turn: the work line's text and the top bar's. */
-export function runActivity(messages: ChatMessage[]): string {
+export function runActivity(messages: ChatMessage[], t: ChatTranslator = englishChat): string {
   const last = segments(messages).at(-1);
-  if (!last) return "Working";
-  return buildTurn(last, resultsByCallId(messages), { running: true, stopped: false, turnIndex: 0, stream: NO_ELEMENTS }).activity;
+  if (!last) return t("turn.activity.working");
+  return buildTurn(last, resultsByCallId(messages), { t, running: true, stopped: false, turnIndex: 0, stream: NO_ELEMENTS }).activity;
 }
 
 // ---------------------------------------------------------------- plan

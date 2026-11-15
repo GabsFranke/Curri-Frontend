@@ -1,7 +1,8 @@
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import type { BlogPostLink } from "@/types/blog.types";
-import { blogPostPath } from "@/app/blog/blogSeo";
+import { blogPostPath } from "@/app/[locale]/blog/blogSeo";
 import { createTokens } from "@/styles/tokens";
 import BlogLink from "./BlogLink";
 
@@ -60,15 +61,16 @@ function NavLink({ label, post, align }: { label: string; post: BlogPostLink; al
 
 /** The posts before and after this one: the older on the left, the newer on the right. Nothing without either. */
 export default function BlogPostNav({ previous, next }: BlogPostNavProps) {
+  const t = useTranslations("pages");
   if (!previous && !next) return null;
   return (
     <Box
       component="nav"
-      aria-label="More posts"
+      aria-label={t("blog.nav.label")}
       sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2, mt: 6 }}
     >
-      {previous && <NavLink label="Previous post" post={previous} align="left" />}
-      {next && <NavLink label="Next post" post={next} align="right" />}
+      {previous && <NavLink label={t("blog.nav.previous")} post={previous} align="left" />}
+      {next && <NavLink label={t("blog.nav.next")} post={next} align="right" />}
     </Box>
   );
 }

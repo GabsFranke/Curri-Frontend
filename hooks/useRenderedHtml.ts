@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { renderTemplate, type SampleOptions } from "@/lib/api/templates";
 import { useSnackbar } from "@/hooks/useSnackbar";
@@ -104,6 +105,9 @@ export const useRenderedHtml = (
   scenesRef.current = scenes;
   const templateIdRef = useRef(templateId);
   templateIdRef.current = templateId;
+  const t = useTranslations("app.hooks.preview");
+  const tRef = useRef(t);
+  tRef.current = t;
   const showSnackbarRef = useRef(showSnackbar);
   showSnackbarRef.current = showSnackbar;
   const htmlRef = useRef("");
@@ -155,9 +159,9 @@ export const useRenderedHtml = (
     } else if (templateReason) {
       setShown((current) => ({ ...current, id, error: templateReason }));
     } else if (htmlRef.current) {
-      showSnackbarRef.current("Could not update the preview. Try again.", "error");
+      showSnackbarRef.current(tRef.current("updateFailed"), "error");
     } else {
-      setShown((current) => ({ ...current, id, error: "The preview could not load. Try again." }));
+      setShown((current) => ({ ...current, id, error: tRef.current("loadFailed") }));
     }
   }, []);
 

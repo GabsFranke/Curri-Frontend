@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -17,6 +18,8 @@ import { frameHtml, thumbnailUrl, type PersonaFile, type TemplateFile } from "./
 
 export interface SampleCanvasProps {
   personId: string;
+  /** The language of the sample: where its thumbnails are. */
+  locale: string;
   persona: PersonaFile | null;
   /** The template the CV shows; null until its file has loaded. */
   template: TemplateFile | null;
@@ -37,7 +40,8 @@ export interface SampleCanvasProps {
  * its skeleton, reveals each new line and sweeps the keywords in. Once the run is over
  * a click on a line edits it in the page; the edit stays there until the sample starts over.
  */
-export default function SampleCanvas({ personId, persona, template, frame, writing, editable, keywords }: SampleCanvasProps) {
+export default function SampleCanvas({ personId, locale, persona, template, frame, writing, editable, keywords }: SampleCanvasProps) {
+  const t = useTranslations("marketing");
   const canvasRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const { sendWriting, sendEditModeToggle } = useIframeBridge(iframeRef, {});
@@ -95,26 +99,26 @@ export default function SampleCanvas({ personId, persona, template, frame, writi
     <Box sx={{ display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0, height: "100%" }}>
       <Box
         role="toolbar"
-        aria-label="Canvas"
+        aria-label={t("landing.sample.canvas.label")}
         sx={{ display: "flex", alignItems: "center", flexWrap: "nowrap", gap: 0.75, flex: "none", px: 1.75, py: 1.125, borderBottom: 1, borderColor: "divider" }}
       >
-        <IconButton size="small" aria-label="Zoom out" onClick={() => zoomBy(-1)} disabled={zoom.level <= MIN_ZOOM}>
+        <IconButton size="small" aria-label={t("landing.sample.canvas.zoomOut")} onClick={() => zoomBy(-1)} disabled={zoom.level <= MIN_ZOOM}>
           <ZoomOutIcon fontSize="small" />
         </IconButton>
         <Button
           size="small"
           color="inherit"
           onClick={() => setZoom((current) => ({ ...current, level: current.fitLevel, fit: true }))}
-          aria-label={`Zoom ${Math.round(zoom.level * 100)}%, fit to width`}
+          aria-label={t("landing.sample.canvas.zoomFit", { percent: Math.round(zoom.level * 100) })}
           sx={(theme) => ({ minWidth: 0, px: 0.75, fontFamily: theme.tokens.font.mono, typography: "caption" })}
         >
           {Math.round(zoom.level * 100)}%
         </Button>
-        <IconButton size="small" aria-label="Zoom in" onClick={() => zoomBy(1)} disabled={zoom.level >= MAX_ZOOM}>
+        <IconButton size="small" aria-label={t("landing.sample.canvas.zoomIn")} onClick={() => zoomBy(1)} disabled={zoom.level >= MAX_ZOOM}>
           <ZoomInIcon fontSize="small" />
         </IconButton>
         <Typography variant="caption" sx={(theme) => ({ color: "text.secondary", fontFamily: theme.tokens.font.mono, whiteSpace: "nowrap" })}>
-          {pages} {pages === 1 ? "page" : "pages"}
+          {t("landing.sample.canvas.pages", { count: pages })}
         </Typography>
         {writing && (
           <Typography
@@ -123,7 +127,7 @@ export default function SampleCanvas({ personId, persona, template, frame, writi
             sx={{ color: "text.secondary", px: 0.75, whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 0.75 }}
           >
             <CircularProgress size={11} thickness={5} color="inherit" aria-hidden />
-            Curri is writing
+            {t("landing.sample.canvas.writing")}
           </Typography>
         )}
       </Box>
@@ -138,7 +142,7 @@ export default function SampleCanvas({ personId, persona, template, frame, writi
             zoomLevel={zoom.level}
             zoomFit={zoom.fit}
             editable={editable}
-            placeholderSrc={finished ? thumbnailUrl(personId, template.slug) : null}
+            placeholderSrc={finished ? thumbnailUrl(personId, template.slug, locale) : null}
             onPageCount={setPages}
             onFitZoom={(level) => setZoom((current) => ({ ...current, fitLevel: level, ...(current.fit && { level }) }))}
             onElementClick={editLine}

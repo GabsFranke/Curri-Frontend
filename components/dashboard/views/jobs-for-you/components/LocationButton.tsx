@@ -1,18 +1,19 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { Box, Button, Chip, Popover, Tooltip, Typography, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import type { SxProps, Theme } from "@mui/material/styles";
 import AddIcon from "@mui/icons-material/Add";
 import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
 import { jobsPaperSx } from "@/components/jobs/JobsDialog";
-import { countryName, suggestedCountry } from "@/lib/jobs/countries";
+import { countryNameIn, suggestedCountry } from "@/lib/jobs/countries";
 import { MAX_LOCATIONS } from "../hooks/useSearchDraft";
+import { englishJobsT, type JobsT } from "../jobsT";
 import CountryPicker from "./CountryPicker";
 
-export const LOCATION_HINT = "Add the country you can work from";
-export const LOCATION_HELP = "We look for jobs in these countries and for remote jobs open to them.";
+export const LOCATION_HINT = englishJobsT("locationButton.hint");
 
 export interface LocationButtonProps {
   /** The draft's Location (ISO codes). */
@@ -39,32 +40,42 @@ export interface LocationButtonProps {
  * "Argentina +1", or "AR +1" below `sm`), then every country when it shows
  * fewer: "Location: Argentina +1 (Argentina, Brazil)", "Location: AR (Argentina)".
  */
-export function locationButtonName(locations: readonly string[], narrow: boolean): string {
-  const names = locations.map(countryName);
-  const more = locations.length > 1 ? ` +${locations.length - 1}` : "";
-  const shown = `${narrow ? locations[0] : names[0]}${more}`;
-  return narrow || locations.length > 1 ? `Location: ${shown} (${names.join(", ")})` : `Location: ${shown}`;
+export function locationButtonName(
+  locations: readonly string[],
+  narrow: boolean,
+  t: JobsT = englishJobsT,
+  locale = "en"
+): string {
+  const names = locations.map((code) => countryNameIn(code, locale));
+  const first = narrow ? locations[0] : names[0];
+  const shown = locations.length > 1 ? t("locationButton.shownMore", { first, more: locations.length - 1 }) : first;
+  return narrow || locations.length > 1
+    ? t("locationButton.nameWithAll", { shown, names: names.join(", ") })
+    : t("locationButton.name", { shown });
 }
 
 /** "Argentina", "Argentina +1"; ISO codes ("AR +1") below `sm`. */
 function LocationLabel({ locations, compact }: { locations: string[]; compact: boolean }) {
+  const t = useTranslations("jobsForYou");
+  const locale = useLocale();
   if (locations.length === 0) {
     return compact ? (
       <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
-        Choose location
+        {t("locationButton.choose")}
       </Box>
     ) : (
-      <>Choose location</>
+      <>{t("locationButton.choose")}</>
     );
   }
-  const more = locations.length > 1 ? ` +${locations.length - 1}` : "";
+  const shown = (first: string) =>
+    locations.length > 1 ? t("locationButton.shownMore", { first, more: locations.length - 1 }) : first;
   return (
     <>
       <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
-        {`${countryName(locations[0])}${more}`}
+        {shown(countryNameIn(locations[0], locale))}
       </Box>
       <Box component="span" sx={{ display: { xs: "inline", sm: "none" } }}>
-        {`${locations[0]}${more}`}
+        {shown(locations[0])}
       </Box>
     </>
   );
@@ -89,6 +100,8 @@ export default function LocationButton({
   compactWhenEmpty = false,
   sx,
 }: LocationButtonProps) {
+  const t = useTranslations("jobsForYou");
+  const locale = useLocale();
   const [internalOpen, setInternalOpen] = useState(false);
   const open = openProp ?? internalOpen;
   const theme = useTheme();
@@ -118,14 +131,14 @@ export default function LocationButton({
   // Empty and compact: the icon alone below `sm`, so it carries the name and the hint.
   const compact = compactWhenEmpty && empty && !loading;
   let name: string | undefined;
-  if (compact) name = "Choose location";
+  if (compact) name = t("locationButton.choose");
   // Without countries (or while loading) the visible text is the name.
-  else if (!empty && !loading) name = locationButtonName(locations, narrow);
+  else if (!empty && !loading) name = locationButtonName(locations, narrow, t, locale);
 
   return (
     <>
       {/* Not over its own popover. */}
-      <Tooltip title={compact && !disabled && !open ? LOCATION_HINT : ""} describeChild>
+      <Tooltip title={compact && !disabled && !open ? t("locationButton.hint") : ""} describeChild>
         <Button
           ref={buttonRef}
           variant={variant}
@@ -147,7 +160,7 @@ export default function LocationButton({
             ...(Array.isArray(sx) ? sx : [sx]),
           ]}
         >
-          {loading ? "Location" : <LocationLabel locations={locations} compact={compact} />}
+          {loading ? t("locationButton.location") : <LocationLabel locations={locations} compact={compact} />}
         </Button>
       </Tooltip>
       <Popover
@@ -167,19 +180,19 @@ export default function LocationButton({
       >
         <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
           <Typography id={labelId} component="label" htmlFor={inputId} variant="subtitle2">
-            Location
+            {t("locationButton.location")}
           </Typography>
           <CountryPicker
             id={inputId}
             values={locations}
             onChange={onChange}
             max={MAX_LOCATIONS}
-            placeholder="Add a country"
+            placeholder={t("locationButton.addCountry")}
             disabled={disabled}
             autoFocus
           />
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            {LOCATION_HELP}
+            {t("locationButton.help")}
           </Typography>
           {empty && suggestion && (
             <Chip
@@ -187,15 +200,15 @@ export default function LocationButton({
               variant="outlined"
               color="primary"
               icon={<AddIcon />}
-              label={countryName(suggestion)}
-              aria-label={`Add ${countryName(suggestion)}`}
+              label={countryNameIn(suggestion, locale)}
+              aria-label={t("locationButton.add", { name: countryNameIn(suggestion, locale) })}
               onClick={() => onChange([suggestion])}
               disabled={disabled}
               sx={{ alignSelf: "flex-start" }}
             />
           )}
           <Button variant="contained" size="small" onClick={() => setOpen(false)} sx={{ alignSelf: "flex-end" }}>
-            Done
+            {t("locationButton.done")}
           </Button>
         </Box>
       </Popover>

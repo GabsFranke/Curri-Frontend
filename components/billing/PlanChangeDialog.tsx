@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -24,9 +25,11 @@ export const tierName = (tier: string) => tier.charAt(0) + tier.slice(1).toLower
 /** The tier order the backend uses; a plan's rank, not its price, says whether a change is an upgrade. */
 const TIER_ORDER: SubscriptionTier[] = ["FREE", "BASIC", "STANDARD", "PREMIUM", "PRO"];
 
-/** "a month", "a quarter", "a year" for a billing interval in months. */
-const perPeriod = (months: number) =>
-  months === 1 ? "a month" : months === 3 ? "a quarter" : months === 12 ? "a year" : `every ${months} months`;
+/** A billing interval in months as the values the period phrase in the messages selects on. */
+const periodValues = (months: number) => ({
+  period: months === 1 ? "month" : months === 3 ? "quarter" : months === 12 ? "year" : "other",
+  months,
+});
 
 /** The date some months on; a day the target month lacks becomes its last day, as Lemon Squeezy bills. */
 function addMonths(date: Date, months: number): Date {
@@ -39,7 +42,7 @@ function addMonths(date: Date, months: number): Date {
 }
 
 /** An amount in dollars as dollars and cents. */
-const dollars = (amount: number) => formatCurrency(amount * 100);
+const dollars = (amount: number, locale: string) => formatCurrency(amount * 100, locale);
 
 export interface PlanChangeDialogProps {
   /** The plan's variant the user picked; null keeps the dialog closed. */
@@ -63,6 +66,8 @@ export interface PlanChangeDialogProps {
  * until Confirm.
  */
 export default function PlanChangeDialog({ variantId, tiers, onClose, onError, now }: PlanChangeDialogProps) {
+  const t = useTranslations("app.billing.planChange");
+  const locale = useLocale();
   const liveSubscription = useBillingStore((state) => state.subscription);
   const { subscribeToPlan, cancelSubscription, reactivateSubscription } = useBillingActions();
   const { showSnackbar } = useSnackbar();
@@ -81,14 +86,15 @@ export default function PlanChangeDialog({ variantId, tiers, onClose, onError, n
   const subscription = shownSubscription.current;
   const current = subscription ? tiers.find((tier) => tier.tier === subscription.tier) : undefined;
 
-  const renewal = subscription?.current_period_end ? formatShortDate(subscription.current_period_end) : null;
+  const renewal = subscription?.current_period_end ? formatShortDate(subscription.current_period_end, locale) : null;
   const targetRank = target ? TIER_ORDER.indexOf(target.tier) : -1;
   const currentRank = subscription ? TIER_ORDER.indexOf(subscription.tier) : -1;
   const isUpgrade = !!target && !!subscription && targetRank > currentRank;
   const isDowngrade = !!target && !!subscription && targetRank < currentRank;
   const cancelling = !!subscription?.cancel_at_period_end;
   const currentName = subscription ? tierName(subscription.tier) : "";
-  const renewalText = renewal ?? "your next renewal";
+  // The messages name the renewal by its date, or "your next renewal" when there is none.
+  const when = { hasDate: renewal ? "yes" : "no", date: renewal ?? "" };
   const changesInterval = !!target && !!current && target.billingIntervalMonths !== current.billingIntervalMonths;
 
   // Lemon Squeezy prorates by the exact time left in the period, so the share is taken the same way;
@@ -108,10 +114,14 @@ export default function PlanChangeDialog({ variantId, tiers, onClose, onError, n
         ? target.totalPrice - (current.totalPrice * left) / (end - start)
         : ((target.totalPrice - current.totalPrice) * left) / (end - start);
     }
-    newRenewal = formatShortDate(addMonths(today, target.billingIntervalMonths).toISOString());
+    newRenewal = formatShortDate(addMonths(today, target.billingIntervalMonths).toISOString(), locale);
   }
   const creditsNow = payNow !== null && target ? (payNow * target.totalCreditsCents) / 100 / target.totalPrice : null;
-  const daysText = daysLeft === 1 ? "1 day" : `${daysLeft} days`;
+  const price = (chunks: ReactNode) => (
+    <Box component="span" sx={(theme) => ({ fontFamily: theme.tokens.font.mono })}>
+      {chunks}
+    </Box>
+  );
 
   const handleConfirm = async () => {
     if (sent.current || !target) return;
@@ -120,17 +130,17 @@ export default function PlanChangeDialog({ variantId, tiers, onClose, onError, n
     try {
       if (isUpgrade) {
         await subscribeToPlan(target.variantId, target.tier);
-        showSnackbar("Your plan has changed. The added credits appear once the payment goes through.", "success");
+        showSnackbar(t("upgraded"), "success");
       } else if (isDowngrade) {
         await cancelSubscription();
-        showSnackbar(`${currentName} ends on ${renewalText}. After that, subscribe to ${tierName(target.tier)}.`, "success");
+        showSnackbar(t("endsOn", { current: currentName, target: tierName(target.tier), ...when }), "success");
       } else {
         await reactivateSubscription();
-        showSnackbar(`${currentName} renews on ${renewalText}.`, "success");
+        showSnackbar(t("renewsOn", { current: currentName, ...when }), "success");
       }
     } catch (error) {
       logger.error("[PlanChangeDialog] Plan change failed:", error);
-      onError(error instanceof Error ? error : new Error("Could not change your plan. Please try again."));
+      onError(error instanceof Error ? error : new Error(t("changeFailed")));
     } finally {
       sent.current = false;
       setSubmitting(false);
@@ -164,7 +174,7 @@ export default function PlanChangeDialog({ variantId, tiers, onClose, onError, n
       {target && (
         <>
           <DialogTitle id="plan-change-title">
-            {isUpgrade || isDowngrade ? `Switch to ${tierName(target.tier)}` : `Resume ${currentName}`}
+            {isUpgrade || isDowngrade ? t("switchTitle", { plan: tierName(target.tier) }) : t("resumeTitle", { plan: currentName })}
           </DialogTitle>
           <DialogContent>
             <Box id="plan-change-text" sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
@@ -172,68 +182,62 @@ export default function PlanChangeDialog({ variantId, tiers, onClose, onError, n
                 <>
                   {payNow !== null && creditsNow !== null ? (
                     <Typography variant="body2">
-                      You pay{" "}
-                      <Box component="span" sx={(theme) => ({ fontFamily: theme.tokens.font.mono })}>
-                        {dollars(payNow)}
-                      </Box>{" "}
-                      now
-                      {changesInterval
-                        ? `: the ${tierName(target.tier)} price minus credit for the ${daysText} left on ${currentName}`
-                        : ` (the difference for the ${daysText} left in this period)`}
-                      , plus tax if any, and{" "}
-                      <Box component="span" sx={(theme) => ({ fontFamily: theme.tokens.font.mono })}>
-                        {dollars(creditsNow)}
-                      </Box>{" "}
-                      of credits are added once the payment goes through.
+                      {t.rich(changesInterval ? "payNowChangedInterval" : "payNowSameInterval", {
+                        amount: dollars(payNow, locale),
+                        credits: dollars(creditsNow, locale),
+                        plan: tierName(target.tier),
+                        current: currentName,
+                        days: daysLeft,
+                        price,
+                      })}
                     </Typography>
                   ) : (
                     <Typography variant="body2">
                       {changesInterval
-                        ? `You pay the ${tierName(target.tier)} price minus credit for the time left on ${currentName} now`
-                        : "You pay the difference for the days left in this period now"}
-                      , plus tax if any, and credits for it are added once the payment goes through.
+                        ? t("payUnknownChangedInterval", { plan: tierName(target.tier), current: currentName })
+                        : t("payUnknownSameInterval")}
                     </Typography>
                   )}
                   <Typography variant="body2">
-                    {changesInterval && newRenewal
-                      ? `Your new period starts today and renews on ${newRenewal} at `
-                      : `${renewal ? `From ${renewal} you` : "From your next renewal you"} pay `}
-                    <Box component="span" sx={(theme) => ({ fontFamily: theme.tokens.font.mono })}>
-                      {dollars(target.totalPrice)}
-                    </Box>{" "}
-                    {perPeriod(target.billingIntervalMonths)}.
+                    {t.rich(changesInterval && newRenewal ? "newPeriod" : "fromRenewal", {
+                      date: changesInterval && newRenewal ? newRenewal : (renewal ?? ""),
+                      hasDate: changesInterval && newRenewal ? "yes" : renewal ? "yes" : "no",
+                      amount: dollars(target.totalPrice, locale),
+                      ...periodValues(target.billingIntervalMonths),
+                      price,
+                    })}
                   </Typography>
                   {cancelling && (
                     <Typography variant="body2">
-                      This also resumes your plan, which was set to end on {renewalText}.
+                      {t("alsoResumes", when)}
                     </Typography>
                   )}
                 </>
               ) : isDowngrade ? (
                 <Typography variant="body2">
-                  Your {currentName} plan stays active, with its credits, until {renewalText}, then ends. Nothing is
-                  charged or refunded. After that, subscribe to {tierName(target.tier)} here. You can resume {currentName}{" "}
-                  until then.
+                  {t("downgradeBody", { current: currentName, target: tierName(target.tier), ...when })}
                 </Typography>
               ) : (
                 <Typography variant="body2">
-                  {currentName} renews on {renewalText} at{" "}
-                  <Box component="span" sx={(theme) => ({ fontFamily: theme.tokens.font.mono })}>
-                    {dollars(target.totalPrice)}
-                  </Box>{" "}
-                  {perPeriod(target.billingIntervalMonths)}, as before. Nothing is charged now.
+                  {t.rich("resumeBody", {
+                    current: currentName,
+                    amount: dollars(target.totalPrice, locale),
+                    ...when,
+                    ...periodValues(target.billingIntervalMonths),
+                    price,
+                  })}
                 </Typography>
               )}
               {isUpgrade && (
                 <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                  Lemon Squeezy makes the final charge and adds tax where it applies, so it can differ by a cent.
+                  {t("finalCharge")}
                 </Typography>
               )}
             </Box>
           </DialogContent>
           <DialogActions sx={{ px: 3, pb: 2.5 }}>
             <Button onClick={handleClose} disabled={submitting}>
-              Cancel
+              {t("cancel")}
             </Button>
             <Button
               variant="contained"
@@ -241,7 +245,7 @@ export default function PlanChangeDialog({ variantId, tiers, onClose, onError, n
               disabled={submitting}
               startIcon={submitting ? <CircularProgress size={14} color="inherit" /> : undefined}
             >
-              Confirm
+              {t("confirm")}
             </Button>
           </DialogActions>
         </>

@@ -8,15 +8,12 @@ import Typography from "@mui/material/Typography";
 import type { Theme } from "@mui/material/styles";
 import CheckIcon from "@mui/icons-material/Check";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import type { useTranslations } from "next-intl";
 import { getThemeConfig, getThemesByCategory, getTint, type ThemeVariant } from "@/styles/theme";
 
 export type ThemeCategory = "light" | "dark" | "accessible";
 
-const CATEGORIES: { id: ThemeCategory; label: string }[] = [
-  { id: "light", label: "Light themes" },
-  { id: "dark", label: "Dark themes" },
-  { id: "accessible", label: "Accessible themes" },
-];
+const CATEGORIES: { id: ThemeCategory }[] = [{ id: "light" }, { id: "dark" }, { id: "accessible" }];
 
 /** The group a theme is listed under (the one to open first). */
 export const categoryOf = (theme: ThemeVariant): ThemeCategory | null =>
@@ -81,11 +78,14 @@ export function themeMenuItems({
   expanded,
   onToggle,
   onSelect,
+  t,
 }: {
   currentTheme: ThemeVariant;
   expanded: ThemeCategory | null;
   onToggle: (category: ThemeCategory) => void;
   onSelect: (theme: ThemeVariant) => void;
+  /** The "common" translator, for the group names. */
+  t: ReturnType<typeof useTranslations<"common">>;
 }): React.ReactElement[] {
   return CATEGORIES.flatMap((category) => {
     const isExpanded = expanded === category.id;
@@ -97,7 +97,7 @@ export function themeMenuItems({
         sx={(theme) => ({ ...rowSx(theme), justifyContent: "space-between" })}
       >
         <Typography variant="eyebrow" sx={{ color: "text.secondary" }}>
-          {category.label}
+          {t(`theme.groups.${category.id}`)}
         </Typography>
         <ExpandMoreIcon
           fontSize="small"

@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useTranslations } from "next-intl";
 import { Box, Typography, useTheme } from "@mui/material";
 import { ChatContextItem } from "@/store/chatContextStore";
 import { isHttpUrl } from "@/lib/jobs/jobUtils";
@@ -22,6 +23,7 @@ const ChatContextDetails: React.FC<ChatContextDetailsProps> = ({
   item,
   truncationLength = DESCRIPTION_TRUNCATION_LENGTH,
 }) => {
+  const t = useTranslations("chat");
   const theme = useTheme();
 
   if (item.type === "line") {
@@ -35,7 +37,7 @@ const ChatContextDetails: React.FC<ChatContextDetailsProps> = ({
               color: "text.secondary",
               mb: 0.5
             }}>
-            From {item.data.cvName}
+            {t("contextDetails.from", { name: item.data.cvName })}
           </Typography>
         )}
         <Typography variant="body2">{String(item.data.lineText ?? "")}</Typography>
@@ -54,7 +56,7 @@ const ChatContextDetails: React.FC<ChatContextDetailsProps> = ({
               mb: 0.25,
               color: theme.palette.text.secondary
             }}>
-            <strong>CV:</strong> {item.data.cvName as string}
+            <strong>{t("contextDetails.cv")}</strong> {item.data.cvName as string}
           </Typography>
         )}
         {item.data.jobTitle && (
@@ -65,7 +67,7 @@ const ChatContextDetails: React.FC<ChatContextDetailsProps> = ({
               mb: 0.25,
               color: theme.palette.text.secondary
             }}>
-            <strong>Job Title:</strong> {item.data.jobTitle as string}
+            <strong>{t("contextDetails.jobTitle")}</strong> {item.data.jobTitle as string}
           </Typography>
         )}
         {item.data.companyName && (
@@ -76,7 +78,7 @@ const ChatContextDetails: React.FC<ChatContextDetailsProps> = ({
               mb: 0.25,
               color: theme.palette.text.secondary
             }}>
-            <strong>Company:</strong> {item.data.companyName as string}
+            <strong>{t("contextDetails.company")}</strong> {item.data.companyName as string}
           </Typography>
         )}
         {item.data.jobDescription && (
@@ -87,7 +89,7 @@ const ChatContextDetails: React.FC<ChatContextDetailsProps> = ({
               mb: 0.25,
               color: theme.palette.text.secondary
             }}>
-            <strong>Description:</strong>{" "}
+            <strong>{t("contextDetails.description")}</strong>{" "}
             {(item.data.jobDescription as string).length > truncationLength
               ? `${(item.data.jobDescription as string).substring(
                   0,
@@ -112,7 +114,7 @@ const ChatContextDetails: React.FC<ChatContextDetailsProps> = ({
               },
             }}
           >
-            View Job Post →
+            {t("contextDetails.viewJobPost")}
           </Typography>
         )}
       </>
@@ -130,7 +132,7 @@ const ChatContextDetails: React.FC<ChatContextDetailsProps> = ({
               mb: 0.25,
               color: theme.palette.text.secondary
             }}>
-            <strong>Job Title:</strong> {item.data.jobTitle as string}
+            <strong>{t("contextDetails.jobTitle")}</strong> {item.data.jobTitle as string}
           </Typography>
         )}
         {item.data.companyName && (
@@ -141,7 +143,7 @@ const ChatContextDetails: React.FC<ChatContextDetailsProps> = ({
               mb: 0.25,
               color: theme.palette.text.secondary
             }}>
-            <strong>Company:</strong> {item.data.companyName as string}
+            <strong>{t("contextDetails.company")}</strong> {item.data.companyName as string}
           </Typography>
         )}
         {item.data.jobDescription && (
@@ -152,7 +154,7 @@ const ChatContextDetails: React.FC<ChatContextDetailsProps> = ({
               mb: 0.25,
               color: theme.palette.text.secondary
             }}>
-            <strong>Description:</strong>{" "}
+            <strong>{t("contextDetails.description")}</strong>{" "}
             {(item.data.jobDescription as string).length > truncationLength
               ? `${(item.data.jobDescription as string).substring(
                   0,
@@ -177,7 +179,7 @@ const ChatContextDetails: React.FC<ChatContextDetailsProps> = ({
               },
             }}
           >
-            View Job Post →
+            {t("contextDetails.viewJobPost")}
           </Typography>
         )}
       </>

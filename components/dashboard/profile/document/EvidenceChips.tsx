@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
 import IconButton from "@mui/material/IconButton";
@@ -118,6 +119,7 @@ export function ChipList({
   actions,
   addClassName,
 }: ChipListProps) {
+  const t = useTranslations("app.profile.chips");
   // The new chip's field: closed (null), or open with its text (a rejected add opens again with it).
   const [adding, setAdding] = useState<string | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -150,7 +152,7 @@ export function ChipList({
             <InlineEditable
               value={item}
               onSave={(next) => set(items.map((other, position) => (position === index ? next : other)))}
-              label={`${itemName} ${index + 1} for ${owner}`}
+              label={t("itemLabel", { item: itemName, number: index + 1, owner })}
               variant="caption"
               maxLength={maxLength}
               disabled={disabled}
@@ -160,7 +162,7 @@ export function ChipList({
             <IconButton
               size="small"
               data-chip-remove
-              aria-label={`Remove ${item} from ${owner}`}
+              aria-label={t("removeFrom", { item, owner })}
               onClick={() => {
                 focusAt.current = index;
                 void set(items.filter((_, other) => other !== index));
@@ -241,6 +243,7 @@ export interface EvidenceChipsProps {
  * on hover or focus.
  */
 export default function EvidenceChips({ value, onChange, highlightLabel, disabled = false }: EvidenceChipsProps) {
+  const t = useTranslations("app.profile.chips");
   const [addingMetric, setAddingMetric] = useState<string | null>(null);
   const metricRef = useRef<HTMLButtonElement>(null);
   // Set when the metric is removed with its x: focus goes to "+ metric" once it shows.
@@ -260,7 +263,7 @@ export default function EvidenceChips({ value, onChange, highlightLabel, disable
   const lead = metric ? (
     <Chip
       tone="metric"
-      removeLabel={`Remove ${metric} from ${highlightLabel}`}
+      removeLabel={t("removeFrom", { item: metric, owner: highlightLabel })}
       onRemove={() => {
         focusMetricAdd.current = true;
         void setMetric("");
@@ -270,7 +273,7 @@ export default function EvidenceChips({ value, onChange, highlightLabel, disable
       <InlineEditable
         value={metric}
         onSave={setMetric}
-        label={`Metric for ${highlightLabel}`}
+        label={t("metricFor", { highlight: highlightLabel })}
         variant="caption"
         maxLength={METADATA_LIMITS.metricLength}
         disabled={disabled}
@@ -279,8 +282,8 @@ export default function EvidenceChips({ value, onChange, highlightLabel, disable
   ) : addingMetric !== null ? (
     <Box component="li" sx={(theme) => ({ ...chipSx("metric")(theme), pr: 1, minWidth: 120 })}>
       <InlineAdd
-        label={`Metric for ${highlightLabel}`}
-        placeholder="Metric"
+        label={t("metricFor", { highlight: highlightLabel })}
+        placeholder={t("metric")}
         variant="caption"
         maxLength={METADATA_LIMITS.metricLength}
         initialValue={addingMetric}
@@ -300,13 +303,13 @@ export default function EvidenceChips({ value, onChange, highlightLabel, disable
       <ChipList
         items={skills}
         onChange={(next) => onChange({ skills: next, metric })}
-        label={`Evidence for ${highlightLabel}`}
-        itemName="Skill"
+        label={t("evidenceFor", { highlight: highlightLabel })}
+        itemName={t("skill")}
         owner={highlightLabel}
-        addText="+ skill"
-        addLabel={`Add a skill to ${highlightLabel}`}
-        newLabel={`New skill for ${highlightLabel}`}
-        newPlaceholder="Skill"
+        addText={t("addSkill")}
+        addLabel={t("addSkillTo", { highlight: highlightLabel })}
+        newLabel={t("newSkillFor", { highlight: highlightLabel })}
+        newPlaceholder={t("skill")}
         maxItems={METADATA_LIMITS.evidenceSkills}
         maxLength={METADATA_LIMITS.skillLength}
         disabled={disabled}
@@ -316,8 +319,8 @@ export default function EvidenceChips({ value, onChange, highlightLabel, disable
           !metric &&
           addingMetric === null && (
             <Box component="li" className="evidence-add" sx={{ display: "flex" }}>
-              <ButtonBase ref={metricRef} sx={addSx} onClick={() => setAddingMetric("")} aria-label={`Add a metric to ${highlightLabel}`}>
-                + metric
+              <ButtonBase ref={metricRef} sx={addSx} onClick={() => setAddingMetric("")} aria-label={t("addMetricTo", { highlight: highlightLabel })}>
+                {t("addMetric")}
               </ButtonBase>
             </Box>
           )

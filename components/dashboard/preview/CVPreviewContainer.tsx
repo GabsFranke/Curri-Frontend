@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Box, Typography, Alert, Button } from "@mui/material";
 import { Error as ErrorIcon } from "@mui/icons-material";
@@ -72,6 +73,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   onEditSave,
   onEditCancel,
 }) => {
+  const t = useTranslations("cv.preview");
   // Local state for rendering
   // Errors the iframe reports; the server's render error comes from the hook
   const [iframeError, setIframeError] = useState<string | null>(null);
@@ -124,6 +126,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
       section_metadata: cv.section_metadata,
       section_visibility: cv.section_visibility,
       section_order: cv.section_order,
+      cv_language: cv.language ?? null,
     };
   }, [composedTemplate, content]);
 
@@ -168,9 +171,10 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
   const sectionMetadata = (content as CvWithTemplate | null)?.section_metadata;
   const sectionVisibility = (content as CvWithTemplate | null)?.section_visibility;
   const sectionOrder = (content as CvWithTemplate | null)?.section_order;
+  const cvLanguage = (content as CvWithTemplate | null)?.language;
   const contentSignature = useMemo(
-    () => JSON.stringify([previewContent, sectionMetadata, sectionVisibility, sectionOrder]),
-    [previewContent, sectionMetadata, sectionVisibility, sectionOrder]
+    () => JSON.stringify([previewContent, sectionMetadata, sectionVisibility, sectionOrder, cvLanguage]),
+    [previewContent, sectionMetadata, sectionVisibility, sectionOrder, cvLanguage]
   );
   // The server puts the user's photo in the page, so a new photo renders it again.
   const photoRevision = usePhotoStore((state) => state.photoRevision);
@@ -189,7 +193,7 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
     browserScenes ? false : undefined
   );
   const renderError =
-    serverError ?? iframeError ?? (controllerMissing ? "The preview did not load." : null);
+    serverError ?? iframeError ?? (controllerMissing ? t("notLoaded") : null);
 
   // The paths in the page on screen count from the lists it was rendered from. While
   // the store's lists differ (a line deleted, a render not landed or failed), a click
@@ -317,18 +321,18 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
           sx={{ maxWidth: 600 }}
           action={
             <Button color="inherit" size="small" onClick={compositionError ? reloadComposed : controllerMissing && !serverError && !iframeError && !error ? reloadFrame : retry}>
-              Try again
+              {t("tryAgain")}
             </Button>
           }
         >
           <Typography variant="h6" gutterBottom>
-            Preview error
+            {t("errorTitle")}
           </Typography>
           <Typography variant="body2">
             {error?.message ||
               compositionError?.message ||
               renderError ||
-              "An unexpected error occurred."}
+              t("unexpected")}
           </Typography>
         </Alert>
       </Box>
@@ -349,10 +353,10 @@ export const CVPreviewContainer: React.FC<CVPreviewContainerProps> = ({
         }}
       >
         <Typography variant="h5" gutterBottom sx={{ color: "text.secondary" }}>
-          No CV Selected
+          {t("noCvTitle")}
         </Typography>
         <Typography variant="body1" sx={{ color: "text.secondary" }}>
-          Select a CV to see a detailed preview.
+          {t("noCvText")}
         </Typography>
       </Box>
     );

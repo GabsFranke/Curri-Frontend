@@ -1,7 +1,8 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { mutate, preload } from "swr";
 import cloneDeep from "lodash/cloneDeep";
 import get from "lodash/get";
@@ -40,16 +41,8 @@ import TemplateSampleTab from "./TemplateSampleTab";
 import TemplateWorkspaceToolbar, { type SaveStatus } from "./TemplateWorkspaceToolbar";
 import { isCurriTemplate, serverMessage, templatePath } from "./templateUtils";
 
-const TABS = [
-  { value: "design", label: "Design" },
-  { value: "sample", label: "Sample" },
-  { value: "info", label: "Info" },
-];
-
 /** How long after the last change the template saves. */
 const SAVE_DELAY_MS = 800;
-
-const SAVE_FAILED = "Could not save your change to the template. Try again.";
 
 /** Updates the cached template (the toolbar, the breadcrumb, a later visit) without fetching it again. */
 const patchCachedTemplate = (templateId: string, changes: Partial<Template>) =>
@@ -86,6 +79,15 @@ export interface TemplateWorkspaceProps {
  * (same editor, history and zoom; the address becomes the copy's).
  */
 const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => {
+  const t = useTranslations("cv.templateWorkspace");
+  // Timers and the cleanup of an effect say the latest words.
+  const tRef = useRef(t);
+  tRef.current = t;
+  const tabs = [
+    { value: "design", label: t("tabs.design") },
+    { value: "sample", label: t("tabs.sample") },
+    { value: "info", label: t("tabs.info") },
+  ];
   const theme = useTheme();
   const router = useRouter();
   const { user, isLoading: userLoading } = useUser();
@@ -123,8 +125,8 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
   useEffect(() => {
     Promise.resolve(preload(composedKey(templateId), swrFetcher)).catch(() => undefined);
   }, [templateId]);
-  const nameRef = useRef("Untitled template");
-  nameRef.current = template?.name || "Untitled template";
+  const nameRef = useRef("");
+  nameRef.current = template?.name || t("untitled");
 
   const mountedRef = useRef(false);
   /** Where the styles save: the user's own template, or the copy once made (null before that). */
@@ -223,7 +225,7 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
   saveRef.current = save;
 
   const reportSaveFailure = () => {
-    if (mountedRef.current) showSnackbar(SAVE_FAILED, "error");
+    if (mountedRef.current) showSnackbar(t("saveFailed"), "error");
   };
 
   const scheduleSave = () => {
@@ -253,7 +255,7 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
       // The workspace is gone by the time this fails: the global snackbar says so.
       if (pendingRef.current) {
         saveRef.current().catch(() =>
-          useUiStore.getState().showSnackbar(`Your last changes to "${nameRef.current}" were not saved.`, "error")
+          useUiStore.getState().showSnackbar(tRef.current("lastNotSaved", { name: nameRef.current }), "error")
         );
       }
       useDocumentEditingStore.getState().cleanupDocument(docId);
@@ -271,13 +273,13 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
     setSaveStatus("saving");
     let copy: Template;
     try {
-      const response = await duplicateTemplate(source.id, { name: `${source.name} (mine)` });
+      const response = await duplicateTemplate(source.id, { name: t("copySuffix", { name: source.name }) });
       copy = ((response as { data?: Template })?.data ?? response) as Template;
     } catch {
       copyingRef.current = false;
       setCopying(false);
       setSaveStatus("failed");
-      if (mountedRef.current) showSnackbar("Could not make your copy of the template. Try again.", "error");
+      if (mountedRef.current) showSnackbar(t("copyFailed"), "error");
       return;
     }
     targetRef.current = copy.id;
@@ -299,9 +301,9 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
     }
     try {
       await saveRef.current();
-      if (mountedRef.current) showSnackbar(`This is now your copy: "${copy.name}".`, "success");
+      if (mountedRef.current) showSnackbar(t("copied", { name: copy.name }), "success");
     } catch {
-      if (mountedRef.current) showSnackbar("Made your copy, but your change was not saved. Try again.", "error");
+      if (mountedRef.current) showSnackbar(t("copySaveFailed"), "error");
     }
   };
 
@@ -358,7 +360,7 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
   const rename = async (name: string) => {
     const next = name.trim();
     if (!next) {
-      showSnackbar("The name can't be empty.", "error");
+      showSnackbar(t("nameEmpty"), "error");
       return false;
     }
     if (next === template?.name) return true;
@@ -368,7 +370,7 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
       void revalidateTemplateLists();
       return true;
     } catch (renameError) {
-      showSnackbar(serverMessage(renameError) ?? "Could not rename the template. Try again.", "error");
+      showSnackbar(serverMessage(renameError) ?? t("renameFailed"), "error");
       return false;
     }
   };
@@ -384,7 +386,7 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
       void revalidateTemplateLists();
     } catch (detailsError) {
       void patchCachedTemplate(activeId, previous);
-      showSnackbar(serverMessage(detailsError) ?? SAVE_FAILED, "error");
+      showSnackbar(serverMessage(detailsError) ?? t("saveFailed"), "error");
     }
   };
 
@@ -418,24 +420,24 @@ const TemplateWorkspace: React.FC<TemplateWorkspaceProps> = ({ templateId }) => 
     return (
       <EmptyState
         icon={<DashboardOutlinedIcon />}
-        title="Template not found"
-        description="The template you're looking for doesn't exist or may have been deleted."
-        action={{ label: "Back to templates", onClick: () => router.push(SHELL_PATHS.templates) }}
+        title={t("notFound.title")}
+        description={t("notFound.description")}
+        action={{ label: t("notFound.back"), onClick: () => router.push(SHELL_PATHS.templates) }}
       />
     );
   }
 
   const note = template
     ? curri
-      ? `${template.name} is a Curri template. Your first change makes your own copy.`
-      : `Editing ${template.name}. Changes save as you go.`
+      ? t("noteCurri", { name: template.name })
+      : t("noteOwn", { name: template.name })
     : "";
 
   return (
     <TemplatePreviewProvider config={{ storeId: `template-workspace-${docId}` }}>
       <WorkspaceLayout
         inspector={
-          <Inspector tabs={TABS} value={tab} onChange={openTab} label="Template inspector">
+          <Inspector tabs={tabs} value={tab} onChange={openTab} label={t("inspector")}>
             {/* The tabs show at once; their body fades in when the template is there. Both tabs stay
                 mounted, so open groups and the variable search survive a switch. */}
             {template && ready && (

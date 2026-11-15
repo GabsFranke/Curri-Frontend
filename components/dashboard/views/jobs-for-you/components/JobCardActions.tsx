@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useTranslations } from "next-intl";
 import { Box, Button } from "@mui/material";
 import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
 import BookmarkBorderIcon from "@mui/icons-material/BookmarkBorder";
@@ -15,7 +16,7 @@ import ApplyButton, { type ApplyButtonProps } from "./ApplyButton";
 import { CardScoreErrorLine, CardScoreState, type CardScoring } from "./CardScoreButton";
 import HideButton from "./HideButton";
 import { LockedButton, LockedIconButton } from "./LockedControls";
-import MarkAppliedButton, { MARK_APPLIED_LABEL } from "./MarkAppliedButton";
+import MarkAppliedButton from "./MarkAppliedButton";
 import SaveJobButton from "./SaveJobButton";
 import TailorCvButton from "./TailorCvButton";
 import UnhideButton from "./UnhideButton";
@@ -85,6 +86,7 @@ export default function JobCardActions({
   primaryApply = false,
   onAddedToChat,
 }: JobCardActionsProps): React.JSX.Element {
+  const t = useTranslations("jobsForYou");
   const { guest } = useJobsAccess();
   // The button that opened the "Did you apply?" panel: focus goes back to it.
   const [panelOpener, setPanelOpener] = useState<"apply" | "mark">("apply");
@@ -119,7 +121,7 @@ export default function JobCardActions({
           variant="outlined"
           icon={<AutoAwesomeOutlinedIcon fontSize="small" />}
         >
-          Tailor CV
+          {t("tailorCvButton.tailor")}
         </LockedButton>
         {!primaryApply && apply}
         {/* Icon only below sm, as the job's own Score. */}
@@ -128,27 +130,27 @@ export default function JobCardActions({
           size="small"
           variant="text"
           icon={<InsightsIcon fontSize="small" />}
-          aria-label="Score this job"
+          aria-label={t("jobCardActions.scoreThisJob")}
           sx={{
             minWidth: { xs: 0, sm: 64 },
             "& .MuiButton-startIcon": { mr: { xs: 0, sm: 1 }, ml: { xs: 0, sm: -0.5 } },
           }}
         >
           <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
-            Score
+            {t("jobCardActions.score")}
           </Box>
         </LockedButton>
         <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 0.5, sm: 1 }, ml: "auto" }}>
-          <LockedIconButton feature="chat" label="Add to Chat" icon={<ChatIcon fontSize="small" />} />
-          <LockedIconButton feature="save" label="Save job" icon={<BookmarkBorderIcon fontSize="small" />} />
+          <LockedIconButton feature="chat" label={t("addJobToChatButton.label")} icon={<ChatIcon fontSize="small" />} />
+          <LockedIconButton feature="save" label={t("saveJobButton.save")} icon={<BookmarkBorderIcon fontSize="small" />} />
           <LockedIconButton
             feature="applied"
-            label={MARK_APPLIED_LABEL}
+            label={t("markAppliedButton.markApplied")}
             icon={<CheckCircleOutlineIcon fontSize="small" />}
           />
           <LockedIconButton
             feature="hide"
-            label="Not interested"
+            label={t("hideButton.label")}
             icon={<VisibilityOffOutlinedIcon fontSize="small" />}
           />
         </Box>
@@ -170,9 +172,9 @@ export default function JobCardActions({
           startIcon={<InsightsIcon fontSize="small" />}
           onClick={() => onRescore(item)}
           // Short on screen, so the drawer's bar fits one row.
-          aria-label={item.match ? "Re-score this job" : undefined}
+          aria-label={item.match ? t("jobCardActions.rescoreThisJob") : undefined}
         >
-          {item.match ? "Re-score" : "Score this job"}
+          {item.match ? t("jobCardActions.rescore") : t("jobCardActions.scoreThisJob")}
         </Button>
       )}
       {/* Pushed to the end of the row, also when the row wraps. */}

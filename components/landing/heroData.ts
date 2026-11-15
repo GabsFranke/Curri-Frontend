@@ -3,6 +3,8 @@
  * `{key:text}` marks a keyword: lit in the posting, highlighted in the CV.
  */
 
+import type { MarketingT } from "./marketingT";
+
 export interface SampleCv {
   title: string;
   summary: string;
@@ -23,98 +25,28 @@ export interface SampleJob {
   cv: SampleCv;
 }
 
-export const BASE_CV: SampleCv = {
-  title: "Junior Frontend Developer",
-  summary:
-    "Enthusiastic junior frontend developer with 1.5 years of experience building responsive web applications.",
-  bullets: [
-    "Developed 5+ client websites in React from Figma designs",
-    "Improved website load times by 30% through image optimization",
-    "Created reusable component library used across 3 client projects",
-  ],
-  skills: "JavaScript · React · HTML5 · CSS3 · Git",
-};
+/** What each sample job's coverage counter does; its words are in the `marketing` messages (`landing.scene.jobs`, in this order). */
+const JOB_FACTS = [
+  { company: "Bloom Health Tech", tile: "B", base: 2, total: 6 },
+  { company: "Ledgerline", tile: "L", base: 4, total: 6 },
+  { company: "OpenShelf", tile: "O", base: 1, total: 5 },
+] as const;
 
-export const SAMPLE_JOBS: SampleJob[] = [
-  {
-    company: "Bloom Health Tech",
-    tile: "B",
-    meta: "Remote (US) · Full time",
-    title: "Junior Frontend Engineer",
-    base: 2,
-    total: 6,
-    requirements: [
-      "1+ years with {react:React} and {ts:TypeScript}",
-      "Accessible UI that meets {wcag:WCAG 2.1 AA}",
-      "Build from {figma:Figma} with our designers",
-      "Help grow our {ds:design system}",
-      "Care about {perf:performance}",
-    ],
-    cv: {
-      title: "Junior Frontend Engineer",
-      summary:
-        "Frontend developer with 1.5 years building accessible {react:React} and {ts:TypeScript} interfaces from {figma:Figma} designs.",
-      bullets: [
-        "Brought client sites to {wcag:WCAG 2.1 AA} with accessible React components",
-        "Built a reusable component library, a small {ds:design system} shared by 3 client projects",
-        "{perf:Performance}: cut load times 30% with image optimization and lazy loading",
-      ],
-      skills: "React · TypeScript · Web Accessibility · Figma · Tailwind CSS",
-    },
-  },
-  {
-    company: "Ledgerline",
-    tile: "L",
-    meta: "New York, NY · Hybrid",
-    title: "UI Engineer",
-    base: 4,
-    total: 6,
-    requirements: [
-      "{react:React} and {tw:Tailwind CSS} in production",
-      "Turn {figma:Figma} specs into precise UI",
-      "{resp:Responsive} layouts on every screen",
-      "Comfortable with {cr:code reviews} and Git",
-      "Experience with a {cl:component library}",
-    ],
-    cv: {
-      title: "UI Engineer",
-      summary:
-        "UI developer with a graphic design degree, building production UI in {react:React} and {tw:Tailwind CSS} from {figma:Figma} specs.",
-      bullets: [
-        "Shipped 5+ {resp:responsive} client sites from Figma at 95% design accuracy",
-        "Grew a reusable {cl:component library} used across 3 client projects",
-        "Raised code quality through {cr:code reviews} with senior developers",
-      ],
-      skills: "React · Tailwind CSS · Figma · Sass/SCSS · Git",
-    },
-  },
-  {
-    company: "OpenShelf",
-    tile: "O",
-    meta: "Remote · Full time",
-    title: "Frontend Developer, Accessibility",
-    base: 1,
-    total: 5,
-    requirements: [
-      "Deep knowledge of {wcag:WCAG 2.1 AA}",
-      "Semantic {html:HTML5} and CSS",
-      "Styles written in {sass:Sass}",
-      "Track quality with {lh:Lighthouse}",
-      "Ship features in a {team:small team}",
-    ],
-    cv: {
-      title: "Frontend Developer, Accessibility",
-      summary:
-        "Frontend developer focused on accessible, fast interfaces built with semantic {html:HTML5}, {sass:Sass} and React.",
-      bullets: [
-        "Brought client sites to {wcag:WCAG 2.1 AA} compliance",
-        "Built ArtConnect in a {team:team of 4}, scoring 95+ on {lh:Lighthouse}",
-        "Cut load times 30% with lazy loading and image optimization",
-      ],
-      skills: "HTML5 · CSS3 · Sass/SCSS · Web Accessibility · React",
-    },
-  },
-];
+interface JobMessages {
+  meta: string;
+  title: string;
+  requirements: string[];
+  cv: SampleCv;
+}
+
+/** The scene's sample: the base CV and the three jobs, their words read from the messages as raw text (keyword marks stay). */
+export function heroSample(t: MarketingT): { baseCv: SampleCv; jobs: SampleJob[] } {
+  const jobs = t.raw("landing.scene.jobs") as JobMessages[];
+  return {
+    baseCv: t.raw("landing.scene.baseCv") as SampleCv,
+    jobs: JOB_FACTS.map((facts, index) => ({ ...facts, ...jobs[index] })),
+  };
+}
 
 export interface Segment {
   text: string;

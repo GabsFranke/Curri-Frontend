@@ -1,11 +1,12 @@
 "use client";
 
-import NextLink from "next/link";
+import { useLocale, useTranslations } from "next-intl";
+import { Link as LocaleLink } from "@/i18n/navigation";
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
 import { DisplayTitle, focusRing } from "@/components/public";
-import { BLOG_PATH, formatBlogDate } from "@/app/blog/blogSeo";
+import { BLOG_PATH, formatBlogDate } from "@/app/[locale]/blog/blogSeo";
 
 interface BlogPostHeaderProps {
   title: string;
@@ -23,8 +24,10 @@ interface BlogPostHeaderProps {
  * only when it is a later day than the published one.
  */
 export default function BlogPostHeader({ title, publishedAt, updatedAt, minutes }: BlogPostHeaderProps) {
-  const published = formatBlogDate(publishedAt);
-  const updated = formatBlogDate(updatedAt);
+  const locale = useLocale();
+  const t = useTranslations("pages");
+  const published = formatBlogDate(publishedAt, locale);
+  const updated = formatBlogDate(updatedAt, locale);
   return (
     <Box
       sx={{
@@ -35,7 +38,7 @@ export default function BlogPostHeader({ title, publishedAt, updatedAt, minutes 
       }}
     >
       <Link
-        component={NextLink}
+        component={LocaleLink}
         href={BLOG_PATH}
         variant="overline"
         underline="hover"
@@ -49,7 +52,7 @@ export default function BlogPostHeader({ title, publishedAt, updatedAt, minutes 
           "&:focus-visible": focusRing(theme),
         })}
       >
-        Blog
+        {t("blog.header.back")}
       </Link>
       {/* A post title is longer than a hero line: the section size reads better at this width. */}
       <DisplayTitle level={1} sx={(theme) => ({ fontSize: theme.tokens.publicType.section })}>
@@ -68,11 +71,14 @@ export default function BlogPostHeader({ title, publishedAt, updatedAt, minutes 
         <time dateTime={publishedAt}>{published}</time>
         {updated !== published && (
           <span>
-            {"· Updated "}
-            <time dateTime={updatedAt}>{updated}</time>
+            {"· "}
+            {t.rich("blog.header.updated", {
+              date: updated,
+              time: (chunks) => <time dateTime={updatedAt}>{chunks}</time>,
+            })}
           </span>
         )}
-        <span>· {minutes} min read</span>
+        <span>· {t("blog.header.readTime", { minutes })}</span>
       </Typography>
     </Box>
   );

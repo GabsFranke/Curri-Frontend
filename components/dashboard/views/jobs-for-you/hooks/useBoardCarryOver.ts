@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "@/i18n/navigation";
 import { CARRY_OVER_FROM, parseBoardSearch } from "@/lib/jobs/boardUrlState";
 import { parseFeedUrlState, serializeFeedUrlState } from "@/lib/jobs/feedUrlState";
 import { filtersEqual, normalizeFilters } from "@/lib/jobs/jobFilters";
 import { queryKey } from "@/lib/jobs/jobUtils";
 import type { BoardImportRequest, FeedSort, JobSearchFilters, SearchDraft } from "@/types/jobs.types";
+import { englishJobsT } from "../jobsT";
 import { JOBS_URL_KEYS, type useJobsUrlState } from "./useJobsUrlState";
 import type { useSearchDraft } from "./useSearchDraft";
 
-export const BOARD_CARRY_OVER_MESSAGE = "Your search from the job board is ready. Press Search to search more job sites.";
+export const BOARD_CARRY_OVER_MESSAGE = englishJobsT("boardCarryOver.message");
 
 /** The keys the board's carry-over path adds to Jobs For You's own; the view's URL writes drop them too. */
 export const CARRY_OVER_KEYS: readonly string[] = ["from", "q", "where"];
@@ -91,6 +94,7 @@ function holds(draft: SearchDraft, search: DraftSearch): boolean {
  * it carried), null without a carry-over.
  */
 export function useBoardCarryOver(draft: CarryOverDraft, url: CarryOverUrl) {
+  const t = useTranslations("jobsForYou");
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
@@ -195,7 +199,7 @@ export function useBoardCarryOver(draft: CarryOverDraft, url: CarryOverUrl) {
      * The toast: shown once the draft has the board's search; `undo` when
      * there is a draft to put back, until the draft changes.
      */
-    notice: notice && { message: BOARD_CARRY_OVER_MESSAGE, undo: notice.previous ? undo : null },
+    notice: notice && { message: t("boardCarryOver.message"), undo: notice.previous ? undo : null },
     /** Closes the toast: its close button, and a search the view starts. */
     dismiss,
   };

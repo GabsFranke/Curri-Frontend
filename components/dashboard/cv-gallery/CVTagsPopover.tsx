@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useState } from "react";
 import {
   Autocomplete,
@@ -44,7 +45,7 @@ const cleanTags = (tags: string[]) => [...new Set(tags.map((tag) => tag.trim()).
  * it, Escape closes it and focus goes back to the button.
  */
 const CVTagsPopover: React.FC<CVTagsPopoverProps> = ({ anchorEl, cvCount, running, onClose, ...fields }) => {
-  const cvs = `${cvCount} ${cvCount === 1 ? "CV" : "CVs"}`;
+  const t = useTranslations("cv.tagsPopover");
   return (
     <Popover
       open={Boolean(anchorEl)}
@@ -56,7 +57,7 @@ const CVTagsPopover: React.FC<CVTagsPopoverProps> = ({ anchorEl, cvCount, runnin
       slotProps={{
         paper: {
           role: "dialog",
-          "aria-label": `Tags for ${cvs}`,
+          "aria-label": t("title", { count: cvCount }),
           sx: (theme) => ({
             mt: -0.75,
             width: theme.spacing(40),
@@ -73,19 +74,20 @@ const CVTagsPopover: React.FC<CVTagsPopoverProps> = ({ anchorEl, cvCount, runnin
       }}
     >
       {/* Mounted only while open, so the fields start fresh every time. */}
-      <TagsFields cvs={cvs} running={running} onClose={onClose} {...fields} />
+      <TagsFields cvCount={cvCount} running={running} onClose={onClose} {...fields} />
     </Popover>
   );
 };
 
 function TagsFields({
-  cvs,
+  cvCount,
   availableTags,
   selectionTags,
   running,
   onClose,
   onSubmit,
-}: Omit<CVTagsPopoverProps, "anchorEl" | "cvCount"> & { cvs: string }) {
+}: Omit<CVTagsPopoverProps, "anchorEl">) {
+  const t = useTranslations("cv.tagsPopover");
   const [mode, setMode] = useState<TagsMode>("add");
   const [tags, setTags] = useState<string[]>([]);
   const [input, setInput] = useState("");
@@ -95,16 +97,16 @@ function TagsFields({
   const tooLong = pending.find((tag) => tag.length > MAX_TAG_LENGTH);
   const tooMany = pending.length > MAX_TAGS_PER_REQUEST;
   const error = tooLong
-    ? `Tags can have at most ${MAX_TAG_LENGTH} characters.`
+    ? t("tooLong", { max: MAX_TAG_LENGTH })
     : tooMany
-      ? `Choose at most ${MAX_TAGS_PER_REQUEST} tags at a time.`
+      ? t("tooMany", { max: MAX_TAGS_PER_REQUEST })
       : null;
   const canSubmit = !running && pending.length > 0 && !error;
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
       <Typography variant="caption" component="h3" sx={{ m: 0, fontWeight: 600, color: "text.primary" }}>
-        Tags for {cvs}
+        {t("title", { count: cvCount })}
       </Typography>
       <ToggleButtonGroup
         exclusive
@@ -117,16 +119,16 @@ function TagsFields({
           setTags([]);
           setInput("");
         }}
-        aria-label="Add or remove tags"
+        aria-label={t("modeLabel")}
         disabled={running}
       >
-        <ToggleButton value="add">Add tags</ToggleButton>
-        <ToggleButton value="remove">Remove tags</ToggleButton>
+        <ToggleButton value="add">{t("addTags")}</ToggleButton>
+        <ToggleButton value="remove">{t("removeTags")}</ToggleButton>
       </ToggleButtonGroup>
 
       {mode === "remove" && selectionTags.length === 0 ? (
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          The selected CVs have no tags.
+          {t("noTagsOnSelection")}
         </Typography>
       ) : (
         <Autocomplete
@@ -143,8 +145,8 @@ function TagsFields({
               {...params}
               autoFocus
               size="small"
-              label={mode === "add" ? "Tags to add" : "Tags to remove"}
-              placeholder={mode === "add" ? "Type a tag and press Enter" : "Choose tags"}
+              label={mode === "add" ? t("labelAdd") : t("labelRemove")}
+              placeholder={mode === "add" ? t("placeholderAdd") : t("placeholderRemove")}
               error={Boolean(error)}
               helperText={error ?? " "}
             />
@@ -155,10 +157,10 @@ function TagsFields({
 
       <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 0.5 }}>
         <Button size="small" color="inherit" onClick={onClose} disabled={running}>
-          Cancel
+          {t("cancel")}
         </Button>
         <Button size="small" variant="contained" onClick={() => onSubmit(mode, pending)} disabled={!canSubmit}>
-          {mode === "add" ? "Add" : "Remove"}
+          {mode === "add" ? t("add") : t("remove")}
         </Button>
       </Box>
     </Box>

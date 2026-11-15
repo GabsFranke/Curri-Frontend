@@ -1,0 +1,442 @@
+{
+  "ui": {
+    "loading": "Loading...",
+    "addToChat": {
+      "added": "Added \"{label}\" to chat context",
+      "tooltip": "Add to chat",
+      "labelled": "Add {label} to chat"
+    },
+    "colorPicker": {
+      "area": "Saturation and brightness",
+      "areaValue": "Saturation {saturation}%, brightness {brightness}%",
+      "hue": "Hue",
+      "hueValue": "{degrees} degrees",
+      "hex": "Hex",
+      "hexError": "Type six hex digits, like 2C5282."
+    },
+    "entityCard": {
+      "select": "Select {title}",
+      "open": "Open {title}",
+      "tags": "Tags",
+      "moreTags": "{count, plural, one {more tag} other {more tags}}"
+    },
+    "entityMenu": {
+      "more": "More actions",
+      "delete": "Delete",
+      "keep": "Keep",
+      "confirm": "Delete this {name}?"
+    },
+    "fontPicker": {
+      "web": "Web fonts",
+      "system": "System fonts",
+      "inUse": "In use"
+    },
+    "inlineEditable": {
+      "edit": "{label}: {value}. Click to edit",
+      "empty": "empty"
+    },
+    "matchRing": {
+      "Strong": "Strong match",
+      "Good": "Good match",
+      "Stretch": "Stretch"
+    },
+    "requirement": {
+      "met": "Met",
+      "partial": "Partly met",
+      "missing": "Missing"
+    },
+    "status": {
+      "Draft": "Draft",
+      "Ready": "Ready",
+      "Finalized": "Finalized",
+      "Archived": "Archived",
+      "Saved": "Saved",
+      "Applied": "Applied",
+      "Interviewing": "Interviewing",
+      "Offer": "Offer",
+      "Closed": "Closed"
+    },
+    "selectRow": {
+      "choose": "Choose"
+    },
+    "sliderRow": {
+      "mixed": "Mixed"
+    },
+    "toolbar": {
+      "clearSearch": "Clear search"
+    },
+    "viewMenu": {
+      "label": "View",
+      "labelWithFilters": "View, {count, plural, one {# filter} other {# filters}} on",
+      "clear": "Clear filters"
+    },
+    "errors": {
+      "somethingWrong": "Something went wrong",
+      "unexpected": "An unexpected error occurred",
+      "generic": "An error occurred",
+      "tryAgain": "Try Again",
+      "retry": "retry",
+      "sessionsTitle": "Failed to load sessions",
+      "createSession": "Create New Session",
+      "cvTitle": "Failed to load CV",
+      "goBack": "Go Back",
+      "networkTitle": "Connection Problem",
+      "networkMessage": "Please check your internet connection and try again.",
+      "deniedTitle": "Access Denied",
+      "deniedMessage": "You don't have permission to access this resource.",
+      "signIn": "Sign In",
+      "notFoundTitle": "Not Found",
+      "notFoundMessage": "The {resource} you're looking for doesn't exist or has been removed.",
+      "resource": "resource",
+      "goHome": "Go Home",
+      "appTitle": "Application Error",
+      "appMessage": "Something went wrong in the application. Please try refreshing the page.",
+      "refresh": "Refresh Page",
+      "timeoutTitle": "Loading Timeout",
+      "timeoutMessage": "The request is taking longer than expected ({seconds}s). Please try again."
+    },
+    "collection": {
+      "bulkActions": "Bulk actions"
+    },
+    "detailPanel": {
+      "loading": "Loading"
+    },
+    "document": {
+      "outline": "Outline",
+      "suggestions": "{count, plural, one {# suggestion} other {# suggestions}}"
+    },
+    "workspace": {
+      "canvas": "Canvas",
+      "panel": "Panel",
+      "inspector": "Inspector"
+    },
+    "suggestion": {
+      "undo": "Undo",
+      "accept": "Accept",
+      "current": "Current text:",
+      "suggested": "Suggested:"
+    },
+    "swr": {
+      "empty": "No data available",
+      "noSessions": "No chat sessions found",
+      "cvNotFound": "CV not found",
+      "signIn": "Please sign in to access this resource.",
+      "notFound": "The requested resource was not found.",
+      "server": "A server error occurred. Please try again later.",
+      "network": "Network error. Please check your connection.",
+      "unexpected": "An unexpected error occurred."
+    }
+  },
+  "structuredData": {
+    "description": "AI CV builder that tailors your CV to each job posting. Upload your resume, pick a job or paste a posting, review each change and download the PDF.",
+    "browserRequirements": "Requires JavaScript. Requires HTML5.",
+    "featureList": [
+      "AI-powered content generation",
+      "Professional CV templates",
+      "ATS-friendly formatting",
+      "Fast, Standard and Best AI levels (Claude and GLM)",
+      "Profile optimization",
+      "Job-specific CV tailoring",
+      "PDF generation",
+      "Custom templates",
+      "Inline editing",
+      "Style customization",
+      "Job board with match scores",
+      "Application tracker"
+    ]
+  },
+  "cookies": {
+    "region": "Cookie settings",
+    "title": "Cookie Settings",
+    "rejectClose": "Reject non-essential cookies",
+    "intro": "We use cookies to improve your experience on our site. Essential cookies are required for the site to function. Analytics cookies help us understand how you use Curri so we can improve it.",
+    "essentialTitle": "Essential Cookies (Always Active)",
+    "essentialBody": "Required for authentication, security, and basic site functionality. These cannot be disabled.",
+    "analyticsTitle": "Analytics Cookies (Optional)",
+    "analyticsBody": "Google Analytics helps us understand how visitors use our site. This data is anonymized and helps us improve Curri.",
+    "acceptAll": "Accept All",
+    "rejectAll": "Reject Non-Essential",
+    "hideDetails": "Hide Details",
+    "showDetails": "Cookie Details",
+    "legal": "Read our <privacy>Privacy Policy</privacy> and <terms>Terms of Service</terms>"
+  },
+  "theme": {
+    "groups": {
+      "light": "Light themes",
+      "dark": "Dark themes",
+      "accessible": "Accessible themes"
+    }
+  },
+  "toast": {
+    "notifications": "Notifications",
+    "close": "Close"
+  },
+  "profileMenu": {
+    "logIn": "Log in",
+    "account": "Your account",
+    "accountLabel": "Account: {name}",
+    "back": "Back",
+    "settings": "Settings",
+    "billing": "Billing",
+    "theme": "Theme",
+    "language": "Language",
+    "logOut": "Log out"
+  },
+  "languageMenu": {
+    "label": "Language: {language} ({code})",
+    "saveFailed": "Could not save your language. Please try again."
+  },
+  "footer": {
+    "tagline": "AI resume builder and free job board.",
+    "copyright": "©{year} Curri",
+    "columns": {
+      "product": "Product",
+      "resources": "Resources",
+      "legal": "Legal"
+    },
+    "links": {
+      "jobs": "Jobs",
+      "features": "Features",
+      "resumeBuilder": "Resume builder",
+      "atsOptimization": "ATS optimization",
+      "jobSearch": "Job search",
+      "applicationTracker": "Application tracker",
+      "pricing": "Pricing",
+      "blog": "Blog",
+      "templates": "Templates",
+      "careerCoaching": "Career coaching",
+      "contact": "Contact",
+      "terms": "Terms",
+      "privacy": "Privacy",
+      "refunds": "Refunds"
+    }
+  },
+  "navbar": {
+    "main": "Main",
+    "menu": "Menu",
+    "openMenu": "Open menu",
+    "dashboard": "Dashboard",
+    "logIn": "Log in",
+    "startFree": "Start free",
+    "links": {
+      "jobs": "Jobs",
+      "features": "Features",
+      "templates": "Templates",
+      "pricing": "Pricing",
+      "blog": "Blog"
+    }
+  },
+  "consent": {
+    "title": "Welcome to Curri!",
+    "subtitle": "Before you get started, please review and accept our policies:",
+    "accept": "Accept and Continue",
+    "processing": "Processing...",
+    "saveFailed": "Failed to save your consent. Please try again.",
+    "terms": "I have read and agree to the <link>Terms of Service</link>",
+    "privacy": "I have read and agree to the <link>Privacy Policy</link>",
+    "notice": "By accepting, you acknowledge that your data will be processed on Amazon Web Services (Amazon Bedrock) by AI models from Anthropic (Claude) and Z.ai (GLM) to generate CV content, and stored on Google Cloud."
+  },
+  "publicCta": {
+    "startFree": "Start free with {credit} credit",
+    "priceLine": "No subscription needed. About {price} per CV with {model}."
+  },
+  "costEstimate": {
+    "title": "Estimate · first month",
+    "model": "Model",
+    "cvsThisMonth": "CVs this month",
+    "includeImport": "Include my first profile import",
+    "summaryCovered": "{count, plural, one {# CV} other {# CVs}} with {model}, covered by your {credit} credit",
+    "summaryOver": "{count, plural, one {# CV} other {# CVs}} with {model}, {due} past your {credit} credit",
+    "spoken": "{total}: {summary}",
+    "import": "Profile import",
+    "cvsLine": "{count, plural, one {# CV} other {# CVs}} × {price}",
+    "signUpCredit": "Sign-up credit",
+    "due": "Due",
+    "creditLeft": "Credit left",
+    "meter": "Sign-up credit used",
+    "meterCovered": "{used} of {total}",
+    "meterOver": "all {total}, and you'd pay {due}",
+    "creditUsed": "{used} of {total} credit",
+    "left": "{left} left",
+    "youPay": "you'd pay {due}",
+    "caption": "Estimated costs, first month",
+    "plan": "Past your free credit. Monthly gives {credits} in credits for {price}, about {count, plural, one {# CV} other {# CVs}} with {model}. <link>See the plans</link>",
+    "note": "An estimate. What a CV really costs depends on your profile and the length of the posting."
+  },
+  "errorBoundary": {
+    "title": "Something went wrong.",
+    "body": "We've been notified and are looking into it."
+  },
+  "notFound": {
+    "metaTitle": "Page not found",
+    "title": "Page not found.",
+    "body": "This page does not exist.",
+    "home": "Go to the home page",
+    "jobs": "Browse jobs"
+  },
+  "routeErrors": {
+    "description": "Something went wrong on our side. Please try again in a moment.",
+    "tryAgain": "Try again",
+    "blog": {
+      "title": "This post could not be loaded",
+      "back": "Back to the blog"
+    },
+    "template": {
+      "title": "This template could not be loaded",
+      "back": "All templates"
+    },
+    "job": {
+      "title": "This job could not be loaded",
+      "back": "Back to jobs"
+    }
+  },
+  "markdown": {
+    "failed": "<strong>Markdown rendering failed.</strong> Displaying as plain text."
+  },
+  "agentMessages": {
+    "tailorRoleAtCompany": "Tailor my CV for the {title} role at {company}",
+    "tailorRole": "Tailor my CV for the {title} role",
+    "tailorCompany": "Tailor my CV for a position at {company}",
+    "tailorJob": "Tailor my CV for this job opportunity",
+    "instructions": "My instructions: {instructions}",
+    "designTemplate": "Design this template.",
+    "designStyles": "Styles: {styles}.",
+    "designImages": "{count, plural, one {Use the attached image as a visual reference for the layout, colours and typography.} other {Use the # attached images as visual references for the layout, colours and typography.}}",
+    "designInstructions": "Instructions: {instructions}",
+    "importExisting": "Add information from this PDF to my existing profile: {fileName}",
+    "import": "Import my profile from this PDF: {fileName}",
+    "chatBusy": "Curri is still working on this chat."
+  },
+  "fileUpload": {
+    "tooLarge": "File size exceeds 2MB limit. Your file is {size, number, ::.00}MB.",
+    "notPdf": "Invalid file type. Only PDF files are allowed.",
+    "startFailed": "Failed to start profile import. Please try again."
+  },
+  "validation": {
+    "email": "Invalid email address",
+    "phone": "Please enter a valid phone number (e.g., +1 555-123-4567)",
+    "urlFormat": "Invalid URL format",
+    "url": "Invalid URL",
+    "date": "Invalid date format (expected YYYY-MM-DD)",
+    "min": "Must be at least {min}",
+    "max": "Must be at most {max}",
+    "labelRequired": "Label is required",
+    "required": "{label} is required",
+    "invalid": "Invalid {label}"
+  },
+  "styleControls": {
+    "enterValue": "Enter value...",
+    "weights": {
+      "100": "Thin",
+      "200": "Extra light",
+      "300": "Light",
+      "400": "Regular",
+      "500": "Medium",
+      "600": "Semibold",
+      "700": "Bold",
+      "800": "Extra bold",
+      "900": "Black"
+    },
+    "sides": {
+      "vertical": "Vertical",
+      "horizontal": "Horizontal",
+      "top": "Top",
+      "right": "Right",
+      "bottom": "Bottom",
+      "left": "Left",
+      "value": "Value"
+    }
+  },
+  "apiErrors": {
+    "CV_ID_NOT_FOUND": "CV with ID {cvId} not found for this user.",
+    "CV_ID_NOT_ACCESSIBLE": "CV with ID \"{cvId}\" not found or you do not have access to it.",
+    "CV_CHANGED_ELSEWHERE": "This CV changed elsewhere.",
+    "CV_CHANGED_DURING_EXPORT": "This CV changed while it was being exported. Try again.",
+    "CV_CHANGED_MEANWHILE": "The CV changed meanwhile. Try again.",
+    "CV_MODIFIED_RETRY": "CV was modified by another operation. Please retry.",
+    "CV_STATUS_CHANGED": "The CV status changed during the update. Please retry.",
+    "CV_DATA_INCOMPLETE": "CV data incomplete for PDF generation for CV ID {cvId}.",
+    "CV_THUMBNAIL_MISSING": "CV {cvId} does not have a thumbnail",
+    "CV_PDF_NOT_FOUND": "PDF not found for CV with ID {cvId} for this user. Please generate the PDF first.",
+    "PHOTO_REQUIRED": "This template has a photo spot. Add a photo before exporting.",
+    "LINE_CHANGED": "The line is no longer in the CV as sent. Reload the CV and try again.",
+    "LINE_REWRITE_FAILED": "Curri could not rewrite the line.",
+    "LINE_REWRITE_EMPTY": "Curri returned no text for the line.",
+    "PHOTO_NOT_AN_IMAGE": "The photo must be a JPEG, PNG or WebP image",
+    "NO_PHOTO_TO_FRAME": "There is no photo to frame",
+    "PHOTO_FIELD_MISSING": "Send the photo in the \"photo\" field",
+    "TEMPLATE_ID_NOT_FOUND": "Template with ID {templateId} not found",
+    "TEMPLATE_ACCESS_DENIED": "Template not found or access denied",
+    "TEMPLATE_PUBLIC_READ_ONLY": "Cannot modify public templates. Please duplicate the template first to create your own editable copy.",
+    "TEMPLATE_UPDATE_FORBIDDEN": "You can only update your own templates",
+    "TEMPLATE_DELETE_FORBIDDEN": "You can only delete your own templates",
+    "TEMPLATE_STYLES_FORBIDDEN": "You can only modify styles for your own templates",
+    "TEMPLATE_MODIFY_FORBIDDEN": "You do not have permission to modify this template",
+    "TEMPLATE_IN_USE": "Cannot delete template that is being used by CVs",
+    "TEMPLATE_NAME_NOT_UNIQUE": "Template name must be unique",
+    "TEMPLATE_THUMBNAIL_MISSING": "Template {templateId} does not have a thumbnail",
+    "INVALID_STYLE_VARIABLES": "Invalid style variables structure",
+    "STYLE_ID_NOT_FOUND": "Style with ID {styleId} not found",
+    "STYLES_NOT_FOUND": "The following styles were not found: {names}",
+    "STYLE_VARIABLES_TOO_LARGE": "The style variables are {sizeKb} KB, over the {limitKb} KB limit. Remove variables you do not use.",
+    "VIEW_STYLE_VARIABLES_TOO_LARGE": "style_variables is {sizeKb} KB, over the {limitKb} KB limit.",
+    "JOB_POSTING_ID_NOT_FOUND": "Job posting with ID \"{postingId}\" not found.",
+    "COMPANY_NAME_REQUIRED": "company_name is required without posting_id.",
+    "APPLICATION_ID_NOT_FOUND": "Application with ID \"{applicationId}\" not found or you do not have access to it.",
+    "CHAT_RUN_ACTIVE": "Curri is still working on this chat.",
+    "SESSION_NOT_FOUND": "Session not found",
+    "TASK_NOT_FOUND": "Task not found",
+    "TASK_ID_NOT_FOUND": "Task with ID {taskId} not found.",
+    "TASK_ID_NOT_ACTIVE": "Task with ID {taskId} not found or is not active.",
+    "TOO_MANY_FILES": "At most {max} files are allowed per message",
+    "FILE_TOO_LARGE": "File size exceeds 5MB limit",
+    "INVALID_FILE_TYPE": "Invalid file type: {mimetype}. Only PDF and image files are allowed.",
+    "ATTACHMENT_ACCESS_DENIED": "Access denied to this attachment",
+    "VERSION_NOT_FOUND": "Version not found",
+    "VERSION_NOT_DRAFT": "Can only update draft versions",
+    "INVALID_SECTION_TYPE": "Invalid section type: {sectionType}",
+    "SECTION_TYPE_MISMATCH": "Section type in body must match path parameter",
+    "INSUFFICIENT_FUNDS": "Insufficient funds",
+    "SUBSCRIPTION_EXISTS": "You already have a subscription. Change your plan instead.",
+    "NO_ACTIVE_SUBSCRIPTION": "No active subscription found",
+    "ALREADY_CANCELLING": "Subscription is already scheduled for cancellation",
+    "NO_SUBSCRIPTION_TO_CANCEL": "No valid subscription found for cancellation",
+    "NO_CANCELLING_SUBSCRIPTION": "No subscription scheduled for cancellation found",
+    "NO_SUBSCRIPTION_TO_REACTIVATE": "No valid subscription found for reactivation",
+    "PLAN_UPDATE_UNSUPPORTED": "This subscription type does not support plan updates through this endpoint",
+    "INVALID_VARIANT": "Invalid variant ID",
+    "ALREADY_ON_PLAN": "You are already on this plan",
+    "LOWER_PLAN_NEEDS_CANCEL": "To move to a lower plan, cancel your current plan. It stays active until the end of the period; then subscribe to the new plan.",
+    "PLAN_NOT_CHANGED": "Lemon Squeezy did not change the plan. Please try again.",
+    "MANAGEMENT_URL_UNAVAILABLE": "Management URL not available for this subscription type",
+    "EMAIL_NOT_VERIFIED": "Verify your email address, then sign in again.",
+    "JOB_NOT_FOUND": "Job not found",
+    "UNKNOWN_SOURCE": "Unknown job source: {source}",
+    "PROVIDER_UNAVAILABLE": "The job provider is temporarily unavailable. Try again later.",
+    "PROVIDER_BUDGET_EXCEEDED": "Too many job lookups in a short time. Try again in a few minutes.",
+    "MATCH_IN_PROGRESS": "{variant, select, build {A query suggestion or build is already running for this account. Wait for it to finish.} other {A query suggestion is already running for this account. Wait for it to finish.}}",
+    "MATCH_QUEUE_FULL": "Too many scoring requests are waiting. Try again when some finish.",
+    "NOTHING_TO_SCORE": "{variant, select, tooShort {None of these jobs can be scored: their descriptions are too short.} other {All of these jobs are already scored or waiting to be scored.}}",
+    "ESTIMATE_CHANGED": "The cost changed. Check the new estimate.",
+    "RUN_NOT_CANCELLABLE": "This scoring run has already started or ended.",
+    "FREE_MATCH_UNAVAILABLE": "No free scores are left.",
+    "SEARCH_IN_PROGRESS": "A search is already running for this account.",
+    "DRAFT_EMPTY": "{variant, select, save {Add at least one search query before saving the search.} other {Add at least one search query before searching.}}",
+    "LOCATION_REQUIRED": "Add a location to search.",
+    "RUN_NOT_FOUND": "Run not found",
+    "TAILOR_IN_PROGRESS": "A CV is already being tailored for this job",
+    "TAILOR_TARGET_INVALID": "Choose either a template or one of your CVs.",
+    "TEMPLATE_NOT_FOUND": "Template not found",
+    "CV_NOT_FOUND": "CV not found",
+    "SAVED_SEARCHES_LIMIT": "You can keep at most {maxSavedSearches} saved searches. Delete one to save another.",
+    "SAVED_SEARCH_NOT_FOUND": "Saved search not found",
+    "MANUAL_POSTINGS_LIMIT": "You can keep at most {maxPostings} pasted jobs. Unsave one to paste another.",
+    "UNKNOWN_CURRENCY": "No exchange rate is known for {currency}. Pick another currency.",
+    "ACCOUNT_NOT_FOUND": "Your account could not be found. Sign in again.",
+    "DESCRIPTION_TOO_SHORT": "This job only has a short description. Add its full description to score it.",
+    "PROFILE_EMPTY": "{variant, select, suggest {Describe what you are looking for, or add your experience to your profile first.} other {Add your profile first: a score compares the job with it.}}",
+    "STATS_UNAVAILABLE": "The job board numbers are not available right now.",
+    "SEARCH_BUILD_UNAVAILABLE": "Could not build searches from your profile. Try again later.",
+    "QUERY_SUGGESTIONS_UNAVAILABLE": "Query suggestions are temporarily unavailable. Try again later."
+  }
+}

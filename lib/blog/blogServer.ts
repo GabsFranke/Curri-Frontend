@@ -2,10 +2,12 @@ import "server-only";
 import { cache } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { logError } from "@/lib/logger";
+import { routing } from "@/i18n/routing";
+import { apiLocale } from "@/lib/i18n/apiLocale";
 import type { BlogPost, BlogPostList, BlogSitemapEntry } from "@/types/blog.types";
 
 /**
- * Server-side fetchers for the public blog (`app/blog`, the JSON-LD slot and
+ * Server-side fetchers for the public blog (`app/[locale]/blog`, the JSON-LD slot and
  * the sitemap). The answers are the same for every visitor, so no visitor
  * headers are sent and the Next server keeps each one for
  * `BLOG_REVALIDATE_S`: a new post shows up within that time. Next keeps only
@@ -60,7 +62,7 @@ function requestHeaders(): Record<string, string> {
   return result;
 }
 
-async function getBlog(path: string, revalidate: number): Promise<Response> {
+function send(path: string, revalidate: number): Promise<Response> {
   return fetch(apiUrl(path), {
     headers: requestHeaders(),
     next: { revalidate },
@@ -68,22 +70,33 @@ async function getBlog(path: string, revalidate: number): Promise<Response> {
   });
 }
 
+/**
+ * `language` is the version asked for (none: English). A backend without translations rejects the
+ * parameter as unknown (a 400): the request is sent again without it, and its answer names no languages.
+ */
+async function getBlog(path: string, revalidate: number, language?: string): Promise<Response> {
+  const wanted = language && apiLocale(language);
+  if (!wanted) return send(path, revalidate);
+  const response = await send(`${path}${path.includes("?") ? "&" : "?"}language=${wanted}`, revalidate);
+  return response.status === 400 ? send(path, revalidate) : response;
+}
+
 const clampInt = (value: number, min: number, max: number): number =>
   Number.isFinite(value) ? Math.min(max, Math.max(min, Math.trunc(value))) : min;
 
-async function getPostsPage(page: number, pageSize: number, revalidate: number): Promise<BlogPostList> {
+async function getPostsPage(page: number, pageSize: number, revalidate: number, language?: string): Promise<BlogPostList> {
   const query = new URLSearchParams({
     page: String(clampInt(page, 1, Number.MAX_SAFE_INTEGER)),
     pageSize: String(clampInt(pageSize, 1, MAX_PAGE_SIZE)),
   });
   const path = `/posts?${query}`;
-  const response = await getBlog(path, revalidate);
+  const response = await getBlog(path, revalidate, language);
   if (!response.ok) throw new BlogRequestError(response.status, path);
   return (await response.json()) as BlogPostList;
 }
 
 /**
- * GET /api/v1/blog/posts: one page of posts, newest first. Throws
+ * GET /api/v1/blog/posts: one page of posts, newest first, in `language` (default English). Throws
  * `BlogRequestError` on a non-OK answer, and rejects on a network failure,
  * a timeout (`BLOG_TIMEOUT_MS`) or a missing API URL.
  *
@@ -91,12 +104,31 @@ async function getPostsPage(page: number, pageSize: number, revalidate: number):
  * per request.
  */
 export const fetchBlogPosts = cache(
-  (page: number = 1, pageSize: number = BLOG_PAGE_SIZE): Promise<BlogPostList> =>
-    getPostsPage(page, pageSize, BLOG_REVALIDATE_S)
+  (page: number = 1, pageSize: number = BLOG_PAGE_SIZE, language?: string): Promise<BlogPostList> =>
+    getPostsPage(page, pageSize, BLOG_REVALIDATE_S, language)
+);
+
+/** A list of posts and the language it is in. */
+export interface LocalizedBlogPosts extends BlogPostList {
+  language: string;
+}
+
+/**
+ * The page's posts in `locale`; the English posts, named as such in `language`, when the locale has none
+ * (or the backend has no translations). Shared per request like `fetchBlogPosts`.
+ */
+export const fetchLocalizedBlogPosts = cache(
+  async (page: number, pageSize: number, locale: string): Promise<LocalizedBlogPosts> => {
+    if (apiLocale(locale)) {
+      const list = await fetchBlogPosts(page, pageSize, locale);
+      if (list.languagesWithPosts?.includes(locale)) return { ...list, language: locale };
+    }
+    return { ...(await fetchBlogPosts(page, pageSize)), language: routing.defaultLocale };
+  }
 );
 
 /**
- * GET /api/v1/blog/posts/:slug. Null when the post does not exist: a 404, or
+ * GET /api/v1/blog/posts/:slug, in `language` (default English). Null when the post does not exist: a 404, or
  * a slug the backend would never give a post (no request is made). Throws
  * `BlogRequestError` on any other non-OK answer, and rejects like
  * `fetchBlogPosts`.
@@ -104,17 +136,33 @@ export const fetchBlogPosts = cache(
  * Wrapped in React `cache` so `generateMetadata`, the page and the JSON-LD
  * slot share one call per request.
  */
-export const fetchBlogPost = cache(async (slug: string): Promise<BlogPost | null> => {
+export const fetchBlogPost = cache(async (slug: string, language?: string): Promise<BlogPost | null> => {
   if (slug.length > MAX_SLUG_LENGTH || !SLUG_PATTERN.test(slug)) return null;
   const path = `/posts/${slug}`;
-  const response = await getBlog(path, BLOG_REVALIDATE_S);
+  const response = await getBlog(path, BLOG_REVALIDATE_S, language);
   if (response.status === 404) return null;
   if (!response.ok) throw new BlogRequestError(response.status, path);
   return (await response.json()) as BlogPost;
 });
 
 /**
- * Every published post's slug and last update, read through the list
+ * The post in `locale` and the language it is in: the English post when it has no version in the locale
+ * (or the backend has no translations, and names no languages). Null when there is no such post at all.
+ * Shared per request, so the page, its metadata and the JSON-LD slot read it once.
+ */
+export const fetchLocalizedBlogPost = cache(
+  async (slug: string, locale: string): Promise<{ post: BlogPost; language: string } | null> => {
+    if (apiLocale(locale)) {
+      const post = await fetchBlogPost(slug, locale);
+      if (post?.languages) return { post, language: locale };
+    }
+    const post = await fetchBlogPost(slug);
+    return post && { post, language: routing.defaultLocale };
+  }
+);
+
+/**
+ * Every published post's slug, last update and languages, read through the list
  * endpoint in pages of 50. Never throws (Next.js control flow aside): [] when
  * any request fails (logged), so the sitemap keeps its static pages.
  */
@@ -123,7 +171,7 @@ export async function fetchBlogSitemapEntries(): Promise<BlogSitemapEntry[]> {
     const entries: BlogSitemapEntry[] = [];
     for (let page = 1; page <= MAX_SITEMAP_PAGES; page += 1) {
       const { items, total } = await getPostsPage(page, MAX_PAGE_SIZE, SITEMAP_REVALIDATE_S);
-      entries.push(...items.map(({ slug, updatedAt }) => ({ slug, updatedAt })));
+      entries.push(...items.map(({ slug, updatedAt, languages }) => ({ slug, updatedAt, languages })));
       if (items.length < MAX_PAGE_SIZE || entries.length >= total) break;
     }
     return entries;

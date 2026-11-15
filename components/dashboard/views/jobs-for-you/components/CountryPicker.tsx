@@ -1,13 +1,12 @@
 "use client";
 
 import React, { useMemo } from "react";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { Autocomplete, Box, Chip, TextField } from "@mui/material";
 import CancelIcon from "@mui/icons-material/Cancel";
 import { jobsPaperSx } from "@/components/jobs/JobsDialog";
-import { COUNTRY_CODES, countryName, searchCountries, sortByCountryName } from "@/lib/jobs/countries";
+import { COUNTRY_CODES, countryNameIn, searchCountries, sortByCountryName } from "@/lib/jobs/countries";
 import type { FeedFacetValue } from "@/types/jobs.types";
-
-const ALL_BY_NAME = sortByCountryName(COUNTRY_CODES);
 
 export interface CountryPickerProps {
   /** Chosen ISO codes, in order. */
@@ -28,8 +27,8 @@ export interface CountryPickerProps {
 }
 
 /**
- * Countries as removable chips plus a search to add one: names in English,
- * matched without accents (`searchCountries`). Chosen countries are not
+ * Countries as removable chips plus a search to add one: names in the site
+ * language, matched without accents (`searchCountries`). Chosen countries are not
  * offered again; at `max` nothing is offered and the list says why.
  */
 export default function CountryPicker({
@@ -44,12 +43,17 @@ export default function CountryPicker({
   disabled = false,
   autoFocus = false,
 }: CountryPickerProps) {
+  const t = useTranslations("jobsForYou");
+  const format = useFormatter();
+  const locale = useLocale();
+  const allByName = useMemo(() => sortByCountryName(COUNTRY_CODES, locale), [locale]);
+  const countryName = (code: string) => countryNameIn(code, locale);
   const countByCode = useMemo(() => new Map((counts ?? []).map((item) => [item.value, item.count])), [counts]);
   const options = useMemo(() => {
     const counted = (counts ?? []).map((item) => item.value).filter((code) => COUNTRY_CODES.includes(code));
     const seen = new Set(counted);
-    return [...counted, ...ALL_BY_NAME.filter((code) => !seen.has(code))];
-  }, [counts]);
+    return [...counted, ...allByName.filter((code) => !seen.has(code))];
+  }, [counts, allByName]);
 
   const atMax = values.length >= max;
 
@@ -70,7 +74,7 @@ export default function CountryPicker({
         return inputValue.trim() ? searchCountries(inputValue, candidates) : candidates;
       }}
       noOptionsText={
-        atMax ? `You can choose up to ${max} ${max === 1 ? "country" : "countries"}.` : "No country matches."
+        atMax ? t("countryPicker.atMax", { max }) : t("countryPicker.noMatch")
       }
       renderValue={(selected, getItemProps) =>
         selected.map((code, index) => {
@@ -82,7 +86,7 @@ export default function CountryPicker({
               size="small"
               label={name}
               {...itemProps}
-              deleteIcon={<CancelIcon titleAccess={`Remove ${name}`} />}
+              deleteIcon={<CancelIcon titleAccess={t("countryPicker.remove", { name })} />}
               sx={{ maxWidth: "100%" }}
             />
           );
@@ -97,7 +101,7 @@ export default function CountryPicker({
               <span>{countryName(code)}</span>
               {count !== undefined && (
                 <Box component="span" sx={{ color: "text.secondary", flexShrink: 0 }}>
-                  {count.toLocaleString("en-US")}
+                  {format.number(count)}
                 </Box>
               )}
             </Box>

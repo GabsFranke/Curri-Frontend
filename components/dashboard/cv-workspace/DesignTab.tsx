@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import isEqual from "lodash/isEqual";
 import { mutate } from "swr";
@@ -24,12 +25,13 @@ import type { Swatch } from "@/components/ui/SwatchPicker";
 import CvPhotoGroup from "./CvPhotoGroup";
 import TemplateThumbnail from "@/components/dashboard/templates/TemplateThumbnail";
 import BrowseTemplatesDialog from "@/components/dashboard/templates/gallery/BrowseTemplatesDialog";
-import TemplatePickerBox, { cvCountLabel, type PickerTile } from "@/components/dashboard/templates/gallery/TemplatePickerBox";
+import TemplatePickerBox, { type PickerTile } from "@/components/dashboard/templates/gallery/TemplatePickerBox";
 import { useTemplatePicker, type TemplateChoice } from "@/components/dashboard/templates/gallery/useTemplatePicker";
 import { warningNoteSx } from "@/components/dashboard/templates/TemplateCheckNote";
 import { fieldLabel } from "@/components/dashboard/templates/fieldLabel";
 import { DynamicStyleControl } from "@/components/dashboard/editor/controls";
 import { useDebouncedStyleChange } from "@/components/dashboard/editor/styleUtils";
+import type { CommonTranslator } from "@/lib/englishCommon";
 import { getControlType, humanizeKey, parseUnitValue, type StyleControlConfig } from "@/utils/styleControlUtils";
 import { parseColor, toHex } from "@/utils/color";
 import { getEffectiveStyles } from "@/utils/styleUtils";
@@ -70,20 +72,24 @@ interface Group {
   sections: Section[];
 }
 
+/** The translator of the `cv.design` messages. */
+type DesignT = ReturnType<typeof useTranslations<"cv.design">>;
+
 /** The groups the Design tab shows first, in this order; any others follow, in the template's order. */
 const GROUP_ORDER = ["typography", "colors", "layout"];
-const GROUP_TITLES: Record<string, string> = { typography: "Typography", colors: "Colors", layout: "Spacing and layout", scene: "3D" };
+/** The groups the messages name (`design.groups`). */
+const GROUP_TITLES = new Set(["typography", "colors", "layout", "scene"]);
 /** The sections each group shows first, in this order; any others follow, then the group's own variables as Other. */
 const SECTION_ORDER: Record<string, string[]> = {
   typography: ["font_family", "font_size", "font_weight", "line_height", "line_spacing", "letter_spacing"],
   colors: ["theme", "text", "background"],
   layout: ["page", "spacing", "margins", "padding", "sizing"],
 };
-/** Clearer names than the variable's own, by path. */
-const LABELS: Record<string, string> = {
-  "layout.page.allow_item_breaks": "Let entries break across pages",
-  "layout.page.allow_section_breaks": "Let sections break across pages",
-};
+/** Clearer names than the variable's own, by path: the key of the name in `design.variableNames`. */
+const VARIABLE_NAMES = {
+  "layout.page.allow_item_breaks": "allowItemBreaks",
+  "layout.page.allow_section_breaks": "allowSectionBreaks",
+} as const;
 const DEFAULT_OPEN: Record<string, boolean> = { typography: true, colors: true };
 
 /** The accent and the heading colour, as templates name them: the "Use the accent for section headings" switch. */
@@ -92,12 +98,6 @@ const HEADING_COLOR_PATHS = ["colors.text.headings", "colors.text_primary"];
 const BODY_COLOR_PATHS = ["colors.text.body", "colors.text_body"];
 /** The four page margins: the "All margins" slider. */
 const MARGIN_PATHS = ["top", "right", "bottom", "left"].map((side) => `layout.page.margin_${side}`);
-/** What the search looks in for the two extras. */
-const EXTRA_TERMS = {
-  accent: "colors use the accent for section headings heading color",
-  margins: "spacing and layout page all margins",
-  pairing: "typography font family pairing fonts",
-};
 
 /** The fonts that set the body and the headings (and the name, when the template has it). */
 const BODY_FONT_PATHS = ["typography.font_family.body"];
@@ -105,24 +105,24 @@ const HEADING_FONT_PATHS = ["typography.font_family.headings", "typography.font_
 
 const font = (label: string) => AVAILABLE_FONTS.find((item) => item.label === label)?.value ?? label;
 
-/** Body and heading fonts that go together, all from the fonts every CV can load. */
+/** Body and heading fonts that go together, all from the fonts every CV can load; `id` is also the key of its name in `design.fontPairs`. */
 export const FONT_PAIRS = [
-  { id: "serif", label: "Source Serif, Inter headings", body: font("Source Serif Pro"), headings: font("Inter") },
-  { id: "sans", label: "Inter throughout", body: font("Inter"), headings: font("Inter") },
-  { id: "display", label: "Playfair headings, Lato text", body: font("Lato"), headings: font("Playfair Display") },
-  { id: "classic", label: "Merriweather headings, Open Sans text", body: font("Open Sans"), headings: font("Merriweather") },
-  { id: "plex", label: "IBM Plex Serif headings, IBM Plex Sans text", body: font("IBM Plex Sans"), headings: font("IBM Plex Serif") },
-];
+  { id: "serif", body: font("Source Serif Pro"), headings: font("Inter") },
+  { id: "sans", body: font("Inter"), headings: font("Inter") },
+  { id: "display", body: font("Lato"), headings: font("Playfair Display") },
+  { id: "classic", body: font("Open Sans"), headings: font("Merriweather") },
+  { id: "plex", body: font("IBM Plex Sans"), headings: font("IBM Plex Serif") },
+] as const;
 
-/** Accents that read well on paper, offered by every colour's picker. */
-export const ACCENTS: Swatch[] = [
-  { value: "#5d6775", name: "Slate" },
-  { value: "#1f3a5f", name: "Navy" },
-  { value: "#0f6e6e", name: "Teal" },
-  { value: "#9a5600", name: "Ochre" },
-  { value: "#5b2a6e", name: "Plum" },
-  { value: "#9b1c1c", name: "Crimson" },
-];
+/** Accents that read well on paper, offered by every colour's picker; `key` is the key of the name in `design.accentNames`. */
+export const ACCENTS = [
+  { value: "#5d6775", key: "slate" },
+  { value: "#1f3a5f", key: "navy" },
+  { value: "#0f6e6e", key: "teal" },
+  { value: "#9a5600", key: "ochre" },
+  { value: "#5b2a6e", key: "plum" },
+  { value: "#9b1c1c", key: "crimson" },
+] as const;
 
 const getAt = (node: unknown, path: string): unknown =>
   path.split(".").reduce<unknown>((value, key) => (value as Record<string, unknown> | null)?.[key], node);
@@ -159,17 +159,23 @@ const ordered = (keys: string[], first: string[]) => [
  * top-level key, a section for each key under it, in a sensible order, with
  * readable labels. `rangeSource` holds the template's own values.
  */
-function buildGroups(tree: Record<string, unknown>, rangeSource: unknown): Group[] {
+function buildGroups(tree: Record<string, unknown>, rangeSource: unknown, t: DesignT, tCommon: CommonTranslator): Group[] {
+  /** A section's name: the message when the messages name it, else made from its key. */
+  const sectionName = (key: string) => {
+    const message = `sections.${key.replace(/_([a-z0-9])/g, (_, letter: string) => letter.toUpperCase())}` as Parameters<DesignT>[0];
+    return t.has(message) ? t(message) : readable(key);
+  };
+  const otherTitle = t("groups.other");
   const field = (path: string, label: string, value: Primitive, groupTitle: string, sectionTitle: string | null): Field => {
     const own = getAt(rangeSource, path);
     const base = isPrimitive(own) ? own : value;
     const key = path.split(".").at(-1) ?? path;
-    const name = LABELS[path] ?? label;
+    const name = path in VARIABLE_NAMES ? t(`variableNames.${VARIABLE_NAMES[path as keyof typeof VARIABLE_NAMES]}`) : label;
     return {
       path,
       label: name,
       terms: `${groupTitle} ${sectionTitle ?? ""} ${name} ${path.replace(/[._]/g, " ")}`.toLowerCase(),
-      config: getControlType(key, base, path),
+      config: getControlType(key, base, path, tCommon),
       base,
     };
   };
@@ -179,16 +185,16 @@ function buildGroups(tree: Record<string, unknown>, rangeSource: unknown): Group
   for (const groupKey of ordered(Object.keys(tree), GROUP_ORDER)) {
     const node = tree[groupKey];
     if (!isObject(node)) {
-      if (isPrimitive(node)) loose.push(field(groupKey, readable(groupKey), node, "Other", null));
+      if (isPrimitive(node)) loose.push(field(groupKey, readable(groupKey), node, otherTitle, null));
       continue;
     }
-    const title = GROUP_TITLES[groupKey] ?? readable(groupKey);
+    const title = GROUP_TITLES.has(groupKey) ? t(`groups.${groupKey as "typography" | "colors" | "layout" | "scene"}`) : readable(groupKey);
     const named = ordered(
       Object.keys(node).filter((key) => isObject(node[key])),
       SECTION_ORDER[groupKey] ?? []
     );
     const sections: Section[] = named.map((key) => {
-      const sectionTitle = readable(key);
+      const sectionTitle = sectionName(key);
       return {
         key,
         title: sectionTitle,
@@ -199,7 +205,7 @@ function buildGroups(tree: Record<string, unknown>, rangeSource: unknown): Group
     });
     const own = Object.entries(node).filter(([, value]) => isPrimitive(value)) as [string, Primitive][];
     if (own.length > 0) {
-      const ownTitle = sections.length > 0 ? "Other" : null;
+      const ownTitle = sections.length > 0 ? otherTitle : null;
       sections.push({
         key: "",
         title: ownTitle,
@@ -209,7 +215,7 @@ function buildGroups(tree: Record<string, unknown>, rangeSource: unknown): Group
     const kept = sections.filter((section) => section.fields.length > 0);
     if (kept.length > 0) groups.push({ key: groupKey, title, sections: kept });
   }
-  if (loose.length > 0) groups.push({ key: "", title: "Other", sections: [{ key: "", title: null, fields: loose }] });
+  if (loose.length > 0) groups.push({ key: "", title: otherTitle, sections: [{ key: "", title: null, fields: loose }] });
   return groups;
 }
 
@@ -258,9 +264,6 @@ const tileRowHeight = `(${pageHeight} + ${TILE_FRAME + TILE_GAP + TILE_CAPTION}p
  */
 const TEMPLATE_BOX_MAX_HEIGHT = `calc(${tileRowHeight} * 4 / 3 + ${2 * PICKER_PADDING + PICKER_GAP + PICKER_HEADING}px)`;
 
-/** "1 field", "3 fields". */
-const fieldCount = (count: number) => `${count} field${count === 1 ? "" : "s"}`;
-
 /**
  * The small marks in the top left corner of a template's tile: a warning when the
  * template leaves out CV fields (first), a camera when it has a photo spot. They
@@ -268,6 +271,7 @@ const fieldCount = (count: number) => `${count} field${count === 1 ? "" : "s"}`;
  * accessible name says the same.
  */
 function TemplateMarks({ hasPhotoSpot, missing }: { hasPhotoSpot: boolean; missing: number }) {
+  const t = useTranslations("cv.design");
   if (!hasPhotoSpot && missing === 0) return null;
   const mark = (theme: Theme) => ({
     display: "flex",
@@ -289,7 +293,7 @@ function TemplateMarks({ hasPhotoSpot, missing }: { hasPhotoSpot: boolean; missi
       })}
     >
       {missing > 0 && (
-        <Tooltip title={`Leaves out ${fieldCount(missing)}`}>
+        <Tooltip title={t("leavesOut", { count: missing })}>
           <Box
             component="span"
             sx={(theme) => ({
@@ -308,7 +312,7 @@ function TemplateMarks({ hasPhotoSpot, missing }: { hasPhotoSpot: boolean; missi
         </Tooltip>
       )}
       {hasPhotoSpot && (
-        <Tooltip title="Has a photo spot">
+        <Tooltip title={t("hasPhotoSpot")}>
           <Box
             component="span"
             sx={(theme) => ({
@@ -411,6 +415,11 @@ export type DesignTabProps = CvDesignProps | StylesDesignProps;
  * the user saves them as a template of their own.
  */
 export default function DesignTab(props: DesignTabProps) {
+  const t = useTranslations("cv.design");
+  const tCommon = useTranslations("common");
+  const tPicker = useTranslations("cv.templatePicker");
+  const tFields = useTranslations("cv.fieldLabels");
+  const extraTerms = { accent: t("searchTerms.accent"), margins: t("searchTerms.margins"), pairing: t("searchTerms.pairing") };
   const cvProps = props.cv ? props : null;
   const cv = cvProps?.cv ?? null;
   const idBase = useId();
@@ -487,7 +496,7 @@ export default function DesignTab(props: DesignTabProps) {
     debouncedPathUpdate(path, value);
   };
 
-  const groups = useMemo(() => buildGroups(tree as unknown as Record<string, unknown>, base), [tree, base]);
+  const groups = useMemo(() => buildGroups(tree as unknown as Record<string, unknown>, base, t, tCommon), [tree, base, t, tCommon]);
 
   // ---- The extras: the accent for headings, all four margins ----
 
@@ -517,8 +526,8 @@ export default function DesignTab(props: DesignTabProps) {
   );
   const marginConfig = useMemo(() => {
     const top = getAt(base, MARGIN_PATHS[0]);
-    return isPrimitive(top) ? getControlType("margin_top", top, MARGIN_PATHS[0]) : null;
-  }, [base]);
+    return isPrimitive(top) ? getControlType("margin_top", top, MARGIN_PATHS[0], tCommon) : null;
+  }, [base, tCommon]);
   const allMargins = margins.every((margin) => margin !== null) && marginConfig?.type === "SLIDER_UNIT";
 
   const bodyFontPaths = BODY_FONT_PATHS.filter((path) => isPrimitive(getAt(tree, path)));
@@ -549,7 +558,8 @@ export default function DesignTab(props: DesignTabProps) {
   // ---- Presets for every colour: the accents, then the template's own colours ----
 
   const presets = useMemo<ColorPreset[]>(() => {
-    const seen = new Set(ACCENTS.map((swatch) => swatch.value));
+    const accents: Swatch[] = ACCENTS.map((accent) => ({ value: accent.value, name: t(`accentNames.${accent.key}`) }));
+    const seen = new Set<string>(ACCENTS.map((swatch) => swatch.value));
     const own: Swatch[] = [];
     for (const group of groups) {
       for (const section of group.sections) {
@@ -564,10 +574,10 @@ export default function DesignTab(props: DesignTabProps) {
       }
     }
     return [
-      { label: "Accents", swatches: ACCENTS },
-      { label: "This template", swatches: own },
+      { label: t("presets.accents"), swatches: accents },
+      { label: t("presets.thisTemplate"), swatches: own },
     ];
-  }, [groups]);
+  }, [groups, t]);
 
   // ---- Search ----
 
@@ -581,10 +591,10 @@ export default function DesignTab(props: DesignTabProps) {
         fields: section.fields.filter((item) => matches(item.terms)),
         // The font pairing tops the typography's first section, the accent switch the colours' first,
         // and All margins the page section.
-        fontPairing: group.key === "typography" && section === group.sections[0] && hasPairing && matches(EXTRA_TERMS.pairing),
+        fontPairing: group.key === "typography" && section === group.sections[0] && hasPairing && matches(extraTerms.pairing),
         accentSwitch:
-          group.key === "colors" && section === group.sections[0] && !!accentPath && !!headingPath && matches(EXTRA_TERMS.accent),
-        allMargins: group.key === "layout" && section.key === "page" && allMargins && matches(EXTRA_TERMS.margins),
+          group.key === "colors" && section === group.sections[0] && !!accentPath && !!headingPath && matches(extraTerms.accent),
+        allMargins: group.key === "layout" && section.key === "page" && allMargins && matches(extraTerms.margins),
       }))
       .filter((shown) => shown.fields.length > 0 || shown.fontPairing || shown.accentSwitch || shown.allMargins);
   };
@@ -603,7 +613,7 @@ export default function DesignTab(props: DesignTabProps) {
     setOpen(Object.fromEntries(groups.map((group) => [group.key, sectionsFor(group, term).length > 0])));
   };
 
-  const templateName = cv?.template?.name ?? templates.find((item) => item.id === cv?.template_id)?.name ?? "the template";
+  const templateName = cv?.template?.name ?? templates.find((item) => item.id === cv?.template_id)?.name ?? t("templateFallback");
 
   // ---- The CV's template ----
 
@@ -625,7 +635,7 @@ export default function DesignTab(props: DesignTabProps) {
     } catch {
       if (latestSwitch.current !== templateId) return;
       latestSwitch.current = null;
-      showSnackbar("Could not load that template. Try again.", "error");
+      showSnackbar(t("switchFailed"), "error");
     }
   };
   const checkedTemplate = templates.findIndex((item) => item.id === cv?.template_id);
@@ -653,9 +663,9 @@ export default function DesignTab(props: DesignTabProps) {
   const tileName = (template: TemplateChoice, cvCount: number | undefined) => {
     const missing = template.check?.missing_fields.length ?? 0;
     const notes = [
-      template.has_photo_spot && "Has a photo spot",
-      missing > 0 && `Leaves out ${fieldCount(missing)}`,
-      cvCount !== undefined && cvCountLabel(cvCount),
+      template.has_photo_spot && t("hasPhotoSpot"),
+      missing > 0 && t("leavesOut", { count: missing }),
+      cvCount !== undefined && tPicker("cvCount", { count: cvCount }),
     ].filter(Boolean);
     return notes.length > 0 ? [template.name, ...notes].join(", ") : undefined;
   };
@@ -722,7 +732,7 @@ export default function DesignTab(props: DesignTabProps) {
         </Box>
         {cvCount !== undefined && (
           <Box component="span" sx={{ color: "text.secondary" }}>
-            {cvCountLabel(cvCount)}
+            {tPicker("cvCount", { count: cvCount })}
           </Box>
         )}
       </Box>
@@ -739,7 +749,7 @@ export default function DesignTab(props: DesignTabProps) {
       const reuse = made && (made.sourceId === templateId || made.copy.id === templateId) ? made : null;
       let copy = reuse?.copy;
       if (!copy) {
-        const response = await duplicateTemplate(templateId, { name: `${templateName} (mine)` });
+        const response = await duplicateTemplate(templateId, { name: t("copySuffix", { name: templateName }) });
         copy = ((response as { data?: Template })?.data ?? response) as Template;
       }
       madeCopy.current = { sourceId: reuse?.sourceId ?? templateId, copy };
@@ -754,18 +764,16 @@ export default function DesignTab(props: DesignTabProps) {
       const saved = useDocumentEditingStore.getState().getDocumentState(cvProps.cv.id);
       if (saved?.conflict || saved?.isDirty) {
         showSnackbar(
-          saved.conflict
-            ? "This CV changed elsewhere, so it did not switch to your template. Reload it first."
-            : "Saved the template, but not this CV. Try again.",
+          saved.conflict ? t("saveConflict") : t("saveCvFailed"),
           "error"
         );
         return;
       }
       madeCopy.current = null;
       void revalidateTemplateLists();
-      showSnackbar(`Saved as "${copy.name}". This CV now uses it.`, "success");
+      showSnackbar(t("savedAs", { name: copy.name }), "success");
     } catch {
-      showSnackbar("Could not save the template. Try again.", "error");
+      showSnackbar(t("saveFailed"), "error");
     } finally {
       setSaving(false);
     }
@@ -786,22 +794,22 @@ export default function DesignTab(props: DesignTabProps) {
       <SectionBlock key={id} id={id} title={section.title}>
         {shown.fontPairing && (
           <SelectRow
-            label="Font pairing"
+            label={t("fontPairing")}
             value={pairChoice}
             options={[
-              { value: "", label: "Template default" },
-              ...FONT_PAIRS.map((pair) => ({ value: pair.id, label: pair.label })),
-              ...(pairChoice === "custom" ? [{ value: "custom", label: "Your own fonts" }] : []),
+              { value: "", label: t("templateDefault") },
+              ...FONT_PAIRS.map((pair) => ({ value: pair.id, label: t(`fontPairs.${pair.id}`) })),
+              ...(pairChoice === "custom" ? [{ value: "custom", label: t("ownFonts") }] : []),
             ]}
             onChange={choosePairing}
           />
         )}
         {shown.accentSwitch && (
-          <SwitchRow label="Use the accent for section headings" checked={accentHeadings} onChange={setAccentHeadings} />
+          <SwitchRow label={t("accentHeadings")} checked={accentHeadings} onChange={setAccentHeadings} />
         )}
         {shown.allMargins && marginConfig && (
           <SliderRow
-            label="All margins"
+            label={t("allMargins")}
             value={marginValues[0].value}
             min={Math.min(marginConfig.min ?? 0, ...marginValues.map((margin) => margin.value))}
             max={Math.max(marginConfig.max ?? 30, ...marginValues.map((margin) => margin.value))}
@@ -817,7 +825,7 @@ export default function DesignTab(props: DesignTabProps) {
           // A value of another unit than the template's (an agent changed it) gets a range of its own.
           const config =
             item.config.type === "SLIDER_UNIT" && parseUnitValue(String(value).trim())?.unit !== item.config.unit
-              ? getControlType(item.path.split(".").at(-1) ?? item.path, value, item.path)
+              ? getControlType(item.path.split(".").at(-1) ?? item.path, value, item.path, tCommon)
               : item.config;
           return (
             <DynamicStyleControl
@@ -854,16 +862,13 @@ export default function DesignTab(props: DesignTabProps) {
         })}
       >
         {cv ? (
-          <>
-            Styling <b>this CV</b>, based on <b>{templateName}</b>. Changes stay on this CV until you save them as a
-            template.
-          </>
+          t.rich("styling", { name: templateName, b: (chunks) => <b>{chunks}</b> })
         ) : (
           props.note
         )}
       </Box>
 
-      {cv && picker.error && <ErrorAlert message="Could not load the templates." onRetry={() => picker.mutate()} />}
+      {cv && picker.error && <ErrorAlert message={t("templatesFailed")} onRetry={() => picker.mutate()} />}
 
       {cv && !picker.isLoading && !picker.error && (
         <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
@@ -874,13 +879,13 @@ export default function DesignTab(props: DesignTabProps) {
               color: "text.secondary",
               m: 0
             }}>
-            Template
+            {t("template")}
           </Typography>
           <TemplatePickerBox
             picker={picker}
             value={cv.template_id ?? ""}
             onChange={(templateId) => void switchTemplate(templateId)}
-            label="Template"
+            label={t("template")}
             renderTile={renderTemplateTile}
             renderSkeleton={() => (
               <Box aria-hidden>
@@ -898,17 +903,17 @@ export default function DesignTab(props: DesignTabProps) {
             }}
           />
           <Button size="small" variant="text" color="inherit" sx={{ alignSelf: "flex-start" }} onClick={() => setBrowsing(true)}>
-            Browse all templates
+            {t("browseAll")}
           </Button>
           <BrowseTemplatesDialog open={browsing} onClose={() => setBrowsing(false)} onChoose={(template) => void switchTemplate(template.id)} />
           {leftOut.length > 0 && (
             <Box role="note" sx={warningNoteSx}>
               <Typography variant="subtitle2" sx={{ color: "warning.text" }}>
-                This template leaves out {fieldCount(leftOut.length)}
+                {t("templateLeavesOut", { count: leftOut.length })}
               </Typography>
-              <Typography variant="body2">{leftOut.map(fieldLabel).join(", ")}</Typography>
+              <Typography variant="body2">{leftOut.map((path) => fieldLabel(path, tFields)).join(", ")}</Typography>
               <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                What you wrote stays saved and comes back on a template that shows it.
+                {t("leftOutNote")}
               </Typography>
             </Box>
           )}
@@ -924,7 +929,7 @@ export default function DesignTab(props: DesignTabProps) {
       <TextField
         size="small"
         type="search"
-        placeholder="Search settings"
+        placeholder={t("searchPlaceholder")}
         value={query}
         onChange={(event) => handleSearch(event.target.value)}
         onKeyDown={(event) => {
@@ -934,7 +939,7 @@ export default function DesignTab(props: DesignTabProps) {
           }
         }}
         slotProps={{
-          htmlInput: { "aria-label": "Search settings" },
+          htmlInput: { "aria-label": t("searchPlaceholder") },
           input: {
             startAdornment: (
               <InputAdornment position="start">
@@ -963,7 +968,7 @@ export default function DesignTab(props: DesignTabProps) {
 
       {search && shownGroups.length === 0 && (
         <Typography variant="body2" role="status" sx={{ color: "text.secondary" }}>
-          No setting matches &quot;{query.trim()}&quot;.
+          {t("noMatch", { query: query.trim() })}
         </Typography>
       )}
 
@@ -971,7 +976,7 @@ export default function DesignTab(props: DesignTabProps) {
         <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
           <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
             <Button size="small" variant="outlined" onClick={saveAsTemplate} disabled={saving || !cvProps.cv.template_id}>
-              {saving ? "Saving..." : "Save as my template"}
+              {saving ? t("saving") : t("saveAs")}
             </Button>
             <Button
               ref={resetRef}
@@ -981,27 +986,27 @@ export default function DesignTab(props: DesignTabProps) {
               aria-expanded={confirmReset}
               onClick={() => setConfirmReset(true)}
             >
-              Reset to {templateName}
+              {t("resetTo", { name: templateName })}
             </Button>
           </Box>
           {confirmReset && (
             <InlineConfirm
-              label={`Reset to ${templateName}?`}
+              label={t("resetQuestion", { name: templateName })}
               onClose={() => setConfirmReset(false)}
               returnFocusRef={resetRef}
               actions={
                 <>
                   <Button size="small" variant="outlined" onClick={resetToTemplate}>
-                    Reset
+                    {t("reset")}
                   </Button>
                   <Button size="small" variant="text" color="inherit" onClick={() => setConfirmReset(false)}>
-                    Keep my changes
+                    {t("keepChanges")}
                   </Button>
                 </>
               }
             >
               <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                This CV&apos;s fonts, colors and spacing go back to {templateName}&apos;s. Undo brings them back.
+                {t("resetNote", { name: templateName })}
               </Typography>
             </InlineConfirm>
           )}

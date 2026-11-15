@@ -1,9 +1,12 @@
 import type { NextConfig } from "next";
 import withBundleAnalyzer from "@next/bundle-analyzer";
+import createNextIntlPlugin from "next-intl/plugin";
 
 const bundleAnalyzer = withBundleAnalyzer({
   enabled: process.env.ANALYZE === "true",
 });
+
+const withNextIntl = createNextIntlPlugin("./i18n/request.ts");
 
 // Backend API URL from NEXT_PUBLIC_API_URL, or the local backend when it is missing or invalid.
 // It is already exposed in the browser, so naming it in the CSP adds no risk.
@@ -52,6 +55,8 @@ const nextConfig: NextConfig = {
   },
   // Optimize bundle
   experimental: {
+    // app/global-not-found.tsx: the 404 page for a URL no route matches.
+    globalNotFound: true,
     optimizePackageImports: [
       "@mui/material",
       "@mui/icons-material",
@@ -172,4 +177,4 @@ const nextConfig: NextConfig = {
   }
 };
 
-export default bundleAnalyzer(nextConfig);
+export default withNextIntl(bundleAnalyzer(nextConfig));

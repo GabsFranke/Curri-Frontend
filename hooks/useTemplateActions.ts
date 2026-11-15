@@ -1,5 +1,6 @@
-import { useCallback } from "react";
-import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { useCallback, useRef } from "react";
+import { useRouter } from "@/i18n/navigation";
 import { mutate } from "swr";
 import { useApiClient } from "@/hooks/useApiClient";
 import { useUiStore } from "@/store/uiStore";
@@ -17,6 +18,10 @@ import { Template } from "@/types/style.types";
 export const useTemplateActions = () => {
   const router = useRouter();
   const { showSnackbar } = useUiStore();
+  const t = useTranslations("app.hooks.template");
+  // Read when an action runs, not a dependency: the callbacks keep their identity.
+  const tRef = useRef(t);
+  tRef.current = t;
   const { setIsDeletingTemplate } = useTemplateViewStore();
   const { activeDocument, clearActiveDocument } = useActiveDocumentStore();
   const {
@@ -29,7 +34,7 @@ export const useTemplateActions = () => {
    */
   const toggleFavorite = useCallback(
     async (_templateId: string, _currentFavorite: boolean) => {
-      showSnackbar("Favorite functionality coming soon!", "info");
+      showSnackbar(tRef.current("favoriteSoon"), "info");
     },
     [showSnackbar]
   );
@@ -49,12 +54,7 @@ export const useTemplateActions = () => {
 
         void revalidateTemplateLists();
 
-        showSnackbar(
-          `Template duplicated as "${
-            duplicatedTemplate?.name || "New Template"
-          }"`,
-          "success"
-        );
+        showSnackbar(tRef.current("duplicated", { name: duplicatedTemplate?.name || tRef.current("newTemplate") }), "success");
 
         // Optionally navigate to edit the new template
         if (duplicatedTemplate?.id) {
@@ -63,7 +63,7 @@ export const useTemplateActions = () => {
 
         return duplicatedTemplate;
       } catch (error) {
-        showSnackbar("Failed to duplicate template", "error");
+        showSnackbar(tRef.current("duplicateFailed"), "error");
         throw error;
       }
     },
@@ -89,9 +89,9 @@ export const useTemplateActions = () => {
         mutate(templateKey(templateId), null, { revalidate: false });
         void revalidateTemplateLists();
 
-        showSnackbar("Template deleted successfully", "success");
+        showSnackbar(tRef.current("deleted"), "success");
       } catch (error) {
-        showSnackbar(serverMessage(error) ?? "Failed to delete template", "error");
+        showSnackbar(serverMessage(error) ?? tRef.current("deleteFailed"), "error");
         throw error;
       } finally {
         setIsDeletingTemplate(false);

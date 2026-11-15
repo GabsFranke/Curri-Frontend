@@ -4,6 +4,7 @@ import { Chip, Tooltip } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
 import { formatPostedDate, getAgeBucket } from "@/lib/jobs/jobUtils";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import { useHydrated } from "@/hooks/useHydrated";
 
 export interface AgeBadgeProps {
@@ -30,9 +31,10 @@ export default function AgeBadge({ postedDate, now, sx }: AgeBadgeProps) {
   // The server's time zone and clock are not the browser's: until hydrated
   // the chip shows the UTC date in a neutral colour, then the relative age.
   const hydrated = useHydrated();
+  const text = useJobsText();
   const at = now ?? (hydrated ? new Date() : null);
-  const bucket = at ? getAgeBucket(postedDate, at) : null;
-  const posted = formatPostedDate(postedDate, hydrated ? undefined : "UTC");
+  const bucket = at ? getAgeBucket(postedDate, at, text) : null;
+  const posted = formatPostedDate(postedDate, hydrated ? undefined : "UTC", text);
   if (!posted) return null;
   return (
     <Tooltip title={posted} describeChild arrow>

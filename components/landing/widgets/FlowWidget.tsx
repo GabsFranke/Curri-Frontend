@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import { useTheme, type Theme } from "@mui/material/styles";
 import type { Application } from "@/lib/api/applications";
@@ -25,10 +26,9 @@ const SAMPLE: [Application["status"], Application["stage"], number][] = [
   ["WITHDRAWN", "APPLIED", 1],
 ];
 
-const FLOW = buildJobSearchFlow(
-  SAMPLE.flatMap(([status, stage, count]) => Array.from({ length: count }, () => ({ status, stage })))
+const SAMPLE_APPLICATIONS = SAMPLE.flatMap(([status, stage, count]) =>
+  Array.from({ length: count }, () => ({ status, stage }))
 );
-const TOTAL = FLOW[0]?.count ?? 0;
 
 /**
  * The chart's own size in SVG units. It scales to fit the widget, so at
@@ -36,7 +36,6 @@ const TOTAL = FLOW[0]?.count ?? 0;
  * least width at which the sample's labels all fit.
  */
 const CHART_WIDTH = 360;
-const LAYOUT = layoutJobSearchFlow(FLOW, { width: CHART_WIDTH, height: 180, nodeWidth: FLOW_NODE_WIDTH });
 
 /** What the loop highlights in turn, as hovering a node does on the Applications page; null is the chart at rest. */
 const TOUR: (FlowNodeId | null)[] = [null, "interviews", "interviewing", "no-reply"];
@@ -66,6 +65,16 @@ const flowSx = (theme: Theme) => {
  * highlights its path, as on the Applications page.
  */
 export default function FlowWidget() {
+  const t = useTranslations("marketing");
+  const tApplications = useTranslations("app.applications");
+  const { FLOW, LAYOUT } = useMemo(() => {
+    const flow = buildJobSearchFlow(SAMPLE_APPLICATIONS, tApplications);
+    return {
+      FLOW: flow,
+      LAYOUT: layoutJobSearchFlow(flow, { width: CHART_WIDTH, height: 180, nodeWidth: FLOW_NODE_WIDTH }),
+    };
+  }, [tApplications]);
+  const TOTAL = FLOW[0]?.count ?? 0;
   const reduced = usePrefersReducedMotion();
   const theme = useTheme();
   const [step, setStep] = useState(0);
@@ -105,8 +114,12 @@ export default function FlowWidget() {
   return (
     <Box ref={rootRef} aria-hidden sx={flowSx}>
       <div className="head">
-        <b>Job search summary</b>
-        <span>{active && active.parentId ? `${active.fullLabel}: ${active.count} of ${TOTAL}` : `${TOTAL} applications`}</span>
+        <b>{t("landing.widgets.flow.title")}</b>
+        <span>
+          {active && active.parentId
+            ? t("landing.widgets.flow.node", { label: active.fullLabel, count: active.count, total: TOTAL })
+            : t("landing.widgets.flow.total", { count: TOTAL })}
+        </span>
       </div>
       <svg viewBox={`0 0 ${CHART_WIDTH} ${LAYOUT.height}`} preserveAspectRatio="xMidYMid meet">
         <g>

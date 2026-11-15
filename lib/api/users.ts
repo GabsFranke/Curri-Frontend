@@ -113,3 +113,15 @@ export const deleteCvPhoto = async (cvId: string): Promise<void> => {
   await axiosInstance.delete(cvPhotoKey(cvId));
 };
 
+
+/** The site language the user chose (or was saved from the page they signed up on); none until one is saved. */
+export const getLanguagePreference = async (): Promise<string | undefined> => {
+  const response = await axiosInstance.get('/api/v1/users/me');
+  const language = response.data?.preferences?.language;
+  return typeof language === 'string' ? language : undefined;
+};
+
+/** Saves the site language; the server merges it into the other preferences. */
+export const setLanguagePreference = async (language: string): Promise<void> => {
+  await axiosInstance.patch('/api/v1/users/me/preferences', { language });
+};

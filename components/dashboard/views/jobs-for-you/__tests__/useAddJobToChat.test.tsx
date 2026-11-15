@@ -114,12 +114,15 @@ describe("Add to Chat on a job", () => {
 
     expect(mockGetPosting).not.toHaveBeenCalled();
     expect(mockAddJobToContext).toHaveBeenCalledTimes(1);
-    expect(mockAddJobToContext).toHaveBeenCalledWith({
-      jobTitle: "Frontend Engineer",
-      companyName: "Acme",
-      jobDescription: FULL,
-      jobPostUrl: "https://jobs.example.com/1",
-    });
+    expect(mockAddJobToContext).toHaveBeenCalledWith(
+      {
+        jobTitle: "Frontend Engineer",
+        companyName: "Acme",
+        jobDescription: FULL,
+        jobPostUrl: "https://jobs.example.com/1",
+      },
+      "Job Opportunity"
+    );
     expect(mockSetChatDrawerOpen).toHaveBeenCalledWith(true);
     expect(mockShowSnackbar).toHaveBeenCalledWith('Added "Frontend Engineer" to chat context', "success");
   });

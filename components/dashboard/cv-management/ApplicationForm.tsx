@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import React, { useState } from "react";
 import { Box, TextField, MenuItem } from "@mui/material";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
@@ -13,10 +14,7 @@ import {
   ApplicationStatuses,
   ApplicationPriorities,
 } from "./types";
-import {
-  APPLICATION_STATUS_LABELS,
-  APPLICATION_STATUS_ORDER,
-} from "../applications/applicationStatus";
+import { APPLICATION_STATUS_ORDER, statusLabel } from "../applications/applicationStatus";
 
 interface ApplicationFormProps {
   /** Id of the form element: the host's submit button names it (`form`), e.g. in a panel's footer. */
@@ -31,13 +29,6 @@ interface ApplicationFormProps {
   /** More fields, full width after status and priority (e.g. the CV it was sent with). */
   children?: React.ReactNode;
 }
-
-// User-friendly labels for priority values
-const priorityLabels: Record<ApplicationPriority, string> = {
-  [ApplicationPriorities.HIGH]: "High priority",
-  [ApplicationPriorities.MEDIUM]: "Medium priority",
-  [ApplicationPriorities.LOW]: "Low priority",
-};
 
 const priorityOptions: ApplicationPriority[] = [
   ApplicationPriorities.HIGH,
@@ -59,6 +50,9 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
   initialData,
   children,
 }) => {
+  const t = useTranslations("cv.applicationForm");
+  const tApplications = useTranslations("app.applications");
+  const locale = useLocale();
   const [formData, setFormData] = useState({
     company_name: initialData?.company_name || "",
     job_title: initialData?.job_title || "",
@@ -78,21 +72,21 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
     const newErrors: Record<string, string> = {};
 
     if (!formData.company_name.trim()) {
-      newErrors.company_name = "Company name is required";
+      newErrors.company_name = t("companyRequired");
     }
 
     if (!formData.application_date) {
-      newErrors.application_date = "Application date is required";
+      newErrors.application_date = t("dateRequired");
     } else if (!formData.application_date.isValid()) {
-      newErrors.application_date = "Enter a valid date";
+      newErrors.application_date = t("dateInvalid");
     }
 
     if (formData.follow_up_date && !formData.follow_up_date.isValid()) {
-      newErrors.follow_up_date = "Enter a valid date";
+      newErrors.follow_up_date = t("dateInvalid");
     }
 
     if (formData.application_url && !isValidUrl(formData.application_url)) {
-      newErrors.application_url = "Please enter a valid URL";
+      newErrors.application_url = t("urlInvalid");
     }
 
     setErrors(newErrors);
@@ -142,7 +136,7 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
   };
 
   return (
-    <LocalizationProvider dateAdapter={AdapterDayjs}>
+    <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale={locale}>
       {/* Two columns of related fields; one on a phone. */}
       <Box
         component="form"
@@ -160,7 +154,7 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
           fullWidth
           required
           name="company_name"
-          label="Company"
+          label={t("company")}
           value={formData.company_name}
           onChange={handleInputChange}
           onBlur={handleInputBlur}
@@ -172,7 +166,7 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
         <TextField
           fullWidth
           name="job_title"
-          label="Job title"
+          label={t("jobTitle")}
           value={formData.job_title}
           onChange={handleInputChange}
           onBlur={handleInputBlur}
@@ -180,7 +174,7 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
 
         {/* Application Date (Required) and Follow-up Date */}
         <DatePicker
-          label="Applied on"
+          label={t("appliedOn")}
           value={formData.application_date}
           onChange={(date) =>
             setFormData({
@@ -199,7 +193,7 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
         />
 
         <DatePicker
-          label="Follow up on"
+          label={t("followUpOn")}
           value={formData.follow_up_date}
           onChange={(date) =>
             setFormData({
@@ -216,7 +210,7 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
         <TextField
           select
           fullWidth
-          label="Status"
+          label={t("status")}
           value={formData.status}
           onChange={(e) =>
             setFormData({
@@ -227,7 +221,7 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
         >
           {APPLICATION_STATUS_ORDER.map((option) => (
             <MenuItem key={option} value={option}>
-              {APPLICATION_STATUS_LABELS[option]}
+              {statusLabel(option, tApplications)}
             </MenuItem>
           ))}
         </TextField>
@@ -235,7 +229,7 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
         <TextField
           select
           fullWidth
-          label="Priority"
+          label={t("priorityLabel")}
           value={formData.priority}
           onChange={(e) =>
             setFormData({
@@ -246,7 +240,7 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
         >
           {priorityOptions.map((option) => (
             <MenuItem key={option} value={option}>
-              {priorityLabels[option]}
+              {t(`priority.${option}`)}
             </MenuItem>
           ))}
         </TextField>
@@ -257,8 +251,8 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
         <TextField
           fullWidth
           name="source"
-          label="Source"
-          placeholder="e.g., LinkedIn, Referral"
+          label={t("source")}
+          placeholder={t("sourcePlaceholder")}
           value={formData.source}
           onChange={handleInputChange}
           onBlur={handleInputBlur}
@@ -268,8 +262,8 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
         <TextField
           fullWidth
           name="contact_person"
-          label="Contact person"
-          placeholder="Recruiter or hiring manager"
+          label={t("contact")}
+          placeholder={t("contactPlaceholder")}
           value={formData.contact_person}
           onChange={handleInputChange}
           onBlur={handleInputBlur}
@@ -279,7 +273,7 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
         <TextField
           fullWidth
           name="application_url"
-          label="Posting link"
+          label={t("link")}
           placeholder="https://..."
           value={formData.application_url}
           onChange={handleInputChange}
@@ -295,8 +289,8 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({
           multiline
           rows={3}
           name="notes"
-          label="Notes"
-          placeholder="Additional notes about this application..."
+          label={t("notes")}
+          placeholder={t("notesPlaceholder")}
           value={formData.notes}
           onChange={handleInputChange}
           onBlur={handleInputBlur}

@@ -2,6 +2,7 @@
 
 import Box from "@mui/material/Box";
 import type { Theme } from "@mui/material/styles";
+import { useTranslations } from "next-intl";
 
 /** CV statuses, then application stages (the board's columns). */
 export type EntityStatus =
@@ -35,7 +36,9 @@ export interface StatusDotProps {
 
 /** A coloured dot and the status name, for card meta rows and lists. */
 export default function StatusDot({ status, label }: StatusDotProps) {
-  const text = label === undefined ? status : label;
+  const t = useTranslations("common");
+  const statusName = t(`ui.status.${status}`);
+  const text = label === undefined ? statusName : label;
   return (
     <Box
       component="span"
@@ -44,7 +47,7 @@ export default function StatusDot({ status, label }: StatusDotProps) {
       <Box
         component="span"
         role={text ? undefined : "img"}
-        aria-label={text ? undefined : status}
+        aria-label={text ? undefined : statusName}
         aria-hidden={text ? true : undefined}
         data-status={status}
         sx={(theme) => ({

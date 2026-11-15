@@ -1,5 +1,9 @@
-import { HOME_FAQ } from "../HomeFaq";
+import { createTranslator } from "next-intl";
+import en from "@/messages/en";
+import { homeFaqs } from "../HomeFaq";
 import { GLM_SAVING_PERCENT } from "@/lib/pricing";
+
+const HOME_FAQ = homeFaqs(createTranslator({ locale: "en", messages: en, namespace: "marketing" }));
 
 const answer = (question: string) => HOME_FAQ.find((item) => item.question === question)?.answer ?? "";
 

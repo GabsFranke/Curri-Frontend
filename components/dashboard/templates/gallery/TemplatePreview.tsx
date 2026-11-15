@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useId, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Dialog from "@mui/material/Dialog";
 import Divider from "@mui/material/Divider";
@@ -114,6 +115,8 @@ function StepButton({ label, disabled, onClick, icon }: { label: string; disable
  * The left and right arrow keys step too.
  */
 export default function TemplatePreview({ list, items, index, opened, onIndexChange, actions, onClose }: TemplatePreviewProps) {
+  const t = useTranslations("cv.templatePreview");
+  const tGallery = useTranslations("cv.templateGallery");
   const theme = useTheme();
   const phone = useMediaQuery(theme.breakpoints.down("sm"));
   const id = useId();
@@ -222,7 +225,7 @@ export default function TemplatePreview({ list, items, index, opened, onIndexCha
                 <TemplateSheet
                   key={`${current.id}:${src ?? "blank"}`}
                   src={src}
-                  alt={`${current.name}, page ${pageIndex + 1}, on a sample CV`}
+                  alt={t("pageAlt", { name: current.name, page: pageIndex + 1 })}
                   sx={[
                     {
                       flex: "none",
@@ -240,7 +243,7 @@ export default function TemplatePreview({ list, items, index, opened, onIndexCha
 
           <Box
             role="group"
-            aria-label="Template details"
+            aria-label={t("details")}
             sx={{
               position: "absolute",
               left: "50%",
@@ -281,7 +284,7 @@ export default function TemplatePreview({ list, items, index, opened, onIndexCha
             <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: { xs: "wrap", sm: "nowrap" } }}>
               <Box sx={{ display: "flex", alignItems: "center", order: { xs: 2, sm: 0 }, flexShrink: 0 }}>
                 <StepButton
-                  label="Previous template"
+                  label={t("previous")}
                   disabled={previous === null}
                   onClick={() => previous !== null && step(previous)}
                   icon={<ChevronLeftIcon fontSize="small" />}
@@ -293,11 +296,11 @@ export default function TemplatePreview({ list, items, index, opened, onIndexCha
                     aria-live="polite"
                     sx={{ fontFamily: theme.tokens.font.mono, color: "text.secondary", whiteSpace: "nowrap", px: 0.25 }}
                   >
-                    {index + 1} of {total}
+                    {t("position", { index: index + 1, total })}
                   </Typography>
                 )}
                 <StepButton
-                  label="Next template"
+                  label={t("next")}
                   disabled={next === null}
                   onClick={() => next !== null && step(next)}
                   icon={<ChevronRightIcon fontSize="small" />}
@@ -328,14 +331,14 @@ export default function TemplatePreview({ list, items, index, opened, onIndexCha
                   component="span"
                   sx={{ color: "text.secondary", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
                 >
-                  {pending ? (failed ? "Could not load this template. Try another." : "Loading the template...") : templateTags(current).join(" · ")}
+                  {pending ? (failed ? t("loadFailed") : t("loading")) : templateTags(current, tGallery("photoTag")).join(" · ")}
                 </Typography>
               </Box>
               <Box sx={{ display: "flex", alignItems: "center", gap: 1, order: { xs: 3, sm: 0 }, ml: { xs: "auto", sm: 0 }, flexShrink: 0 }}>
                 {pending ? null : actions(current)}
               </Box>
               <Divider orientation="vertical" flexItem sx={{ my: 0.5, display: { xs: "none", sm: "block" } }} />
-              <IconButton size="small" onClick={onClose} aria-label="Close" sx={{ color: "text.secondary", order: { xs: 1, sm: 0 } }}>
+              <IconButton size="small" onClick={onClose} aria-label={t("close")} sx={{ color: "text.secondary", order: { xs: 1, sm: 0 } }}>
                 <CloseIcon fontSize="small" />
               </IconButton>
             </Box>

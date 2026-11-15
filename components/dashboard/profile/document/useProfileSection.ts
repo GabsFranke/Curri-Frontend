@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useMemo } from "react";
 import type { ItemVersion, ProfileItem } from "@/types/profile-schema.types";
 import { useSection } from "@/hooks/useSection";
@@ -81,6 +82,7 @@ function sortEntries(entries: ProfileEntryState[]): ProfileEntryState[] {
 export function useProfileSection(sectionType: string) {
   const { active, drafts, isLoading, error, mutate } = useSection<ProfileData>(sectionType, true);
   const { showSnackbar } = useSnackbar();
+  const t = useTranslations("app.profile.section");
 
   const lineKey = useCallback(
     (canonicalId: string | undefined, newKey?: string) =>
@@ -257,15 +259,15 @@ export function useProfileSection(sectionType: string) {
             ? await versionApi.bulkPromoteDrafts(draftIds).then((result) => ({ done: result.results.length, failed: result.errors.length }))
             : await versionApi.bulkDeleteDrafts(draftIds).then((result) => ({ done: result.successCount, failed: result.errors.length }));
         if (failed > 0) {
-          showSnackbar(`Partially completed: ${done} succeeded, ${failed} failed`, "warning");
+          showSnackbar(t("partial", { done, failed }), "warning");
         }
       } catch (err) {
-        showSnackbar(err instanceof Error ? err.message : "Something went wrong. Please try again.", "error");
+        showSnackbar(err instanceof Error ? err.message : t("wentWrong"), "error");
       } finally {
         await refresh();
       }
     },
-    [draftIds, refresh, showSnackbar]
+    [draftIds, refresh, showSnackbar, t]
   );
 
   return {

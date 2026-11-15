@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import { useCallback, useRef, useEffect } from "react";
 import { mutate } from "swr";
 import { useChatStore, selectStreamState, STREAM_SUPERSEDED, type SessionState } from "@/store/chatStore";
@@ -53,13 +54,14 @@ const RECONNECT_BASE_DELAY = 1000;
 /** A reconnect attempt: the stream is back, the task already ended, or it failed (try again). */
 type ReconnectResult = "connected" | "finished" | "failed";
 
-const RECONNECT_FAILED_NOTICE =
-  "Connection lost. The response may have been saved. Please check your messages or try again.";
-
-const INTERRUPTED_NOTICE =
-  "Curri stopped because the server restarted. Your conversation is saved, so send a message to continue.";
-
 export const useStreamingAgent = (sessionId: string | null) => {
+  const t = useTranslations("app.hooks.stream");
+  const tCommon = useTranslations("common");
+  // Read when a notice is written, not a dependency: the callbacks keep their identity.
+  const tRef = useRef(t);
+  tRef.current = t;
+  const tCommonRef = useRef(tCommon);
+  tCommonRef.current = tCommon;
   const { createTask, cancelTask } = useApiClient();
   const eventSourceRef = useRef<EventSource | null>(null);
   const currentTaskIdRef = useRef<string | null>(null);
@@ -266,7 +268,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
               streamingMessage: "",
               streamNotice:
                 (parsedData.data.message as string) ||
-                "An error occurred during streaming",
+                tRef.current("streamError"),
             });
             currentTaskIdRef.current = null;
             break;
@@ -338,7 +340,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
           await revalidateMessages(sessionId);
           if (taskStatus.status === "interrupted") {
             // A restart ended the run: the user is told, not left with a silent chat.
-            updateSessionState(sessionId, { streamState: "interrupted", streamNotice: INTERRUPTED_NOTICE });
+            updateSessionState(sessionId, { streamState: "interrupted", streamNotice: tRef.current("interrupted") });
             return "finished";
           }
           updateSessionState(sessionId, { streamState: "idle", streamNotice: "" });
@@ -434,7 +436,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
       if (!navigator.onLine) {
         updateSessionState(sessionId, {
           streamState: "disconnected",
-          streamNotice: "Connection lost. Waiting for network to reconnect...",
+          streamNotice: tRef.current("waitingForNetwork"),
         });
 
         // Wait for network to come back
@@ -481,7 +483,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
 
       updateSessionState(sessionId, {
         streamState: "error",
-        streamNotice: RECONNECT_FAILED_NOTICE,
+        streamNotice: tRef.current("reconnectFailed"),
       });
     },
     [sessionId, updateSessionState, attemptReconnect, revalidateMessages]
@@ -581,7 +583,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
         };
         return false;
       } catch (error) {
-        const runActive = chatRunActiveMessage(error);
+        const runActive = chatRunActiveMessage(error, tCommonRef.current);
         if (runActive !== null) {
           // Not awaited: the caller gives the typed text back at once, while the join goes on.
           if (!signal.aborted) void joinRunningTask(sessionId, runActive);
@@ -592,7 +594,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
         updateSessionState(sessionId, {
           streamState: "error",
           streamNotice:
-            "Failed to connect to the server. Please check your connection and try again.",
+            tRef.current("connectFailed"),
         });
         return false;
       }
@@ -662,7 +664,7 @@ export const useStreamingAgent = (sessionId: string | null) => {
       if (result === "failed" && !signal.aborted) {
         updateSessionState(sessionId, {
           streamState: "error",
-          streamNotice: RECONNECT_FAILED_NOTICE,
+          streamNotice: tRef.current("reconnectFailed"),
         });
       }
 

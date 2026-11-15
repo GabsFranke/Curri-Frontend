@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { useSWRConfig } from "swr";
 import { scorePosting } from "@/lib/api/jobs";
 import {
-  PROFILE_EMPTY_MESSAGE,
   getJobsErrorCode,
   getJobsErrorMessage,
   isOutcomeUnknown,
   parseInsufficientFunds,
 } from "@/lib/jobs/jobUtils";
+import { englishText, type JobsText } from "@/lib/jobs/jobsText";
+import { useJobsText } from "@/lib/jobs/useJobsText";
+import { englishJobsT, type JobsT } from "../jobsT";
 import type { FeedItem, FeedResponse, PostingScoreResponse } from "@/types/jobs.types";
 import { isFeedKey, revalidateFeeds } from "./useJobsFeed";
 import { MATCH_RUN_ACTIVE_KEY } from "./useMatchRuns";
@@ -22,16 +25,16 @@ export interface CardScoreError {
   profileLink?: boolean;
 }
 
-export const CARD_SCORE_NO_BALANCE = "Not enough balance.";
-export const CARD_SCORE_QUEUE_FULL = "Too many waiting. Try again in a few minutes.";
+export const CARD_SCORE_NO_BALANCE = englishJobsT("cardScore.noBalance");
+export const CARD_SCORE_QUEUE_FULL = englishJobsT("cardScore.queueFull");
 
 /** The card's text for a failed `POST postings/:postingId/score`; never the server's own text. */
-export function toCardScoreError(err: unknown): CardScoreError {
-  if (parseInsufficientFunds(err)) return { message: CARD_SCORE_NO_BALANCE, addBalance: true };
+export function toCardScoreError(err: unknown, t: JobsT = englishJobsT, text: JobsText = englishText): CardScoreError {
+  if (parseInsufficientFunds(err)) return { message: t("cardScore.noBalance"), addBalance: true };
   const code = getJobsErrorCode(err);
-  if (code === "MATCH_QUEUE_FULL") return { message: CARD_SCORE_QUEUE_FULL, addBalance: false };
-  if (code === "PROFILE_EMPTY") return { message: PROFILE_EMPTY_MESSAGE, addBalance: false, profileLink: true };
-  return { message: getJobsErrorMessage(err, "Could not score this job. Please try again."), addBalance: false };
+  if (code === "MATCH_QUEUE_FULL") return { message: t("cardScore.queueFull"), addBalance: false };
+  if (code === "PROFILE_EMPTY") return { message: text.t("errors.profileEmpty"), addBalance: false, profileLink: true };
+  return { message: getJobsErrorMessage(err, t("cardScore.failed"), text), addBalance: false };
 }
 
 const withScoring = (item: FeedItem, response: PostingScoreResponse): FeedItem =>
@@ -59,6 +62,11 @@ const NO_IDS: ReadonlySet<string> = new Set();
  * it offers "Add description".
  */
 export function useCardScoring({ onQueued }: UseCardScoringOptions = {}) {
+  const t = useTranslations("jobsForYou");
+  const text = useJobsText();
+  // `score` keeps its identity: it reads the latest words from here.
+  const wordsRef = useRef({ t, text });
+  wordsRef.current = { t, text };
   const { mutate } = useSWRConfig();
   const [requesting, setRequesting] = useState<ReadonlySet<string>>(NO_IDS);
   const [errors, setErrors] = useState<ReadonlyMap<string, CardScoreError>>(() => new Map());
@@ -100,7 +108,7 @@ export function useCardScoring({ onQueued }: UseCardScoringOptions = {}) {
         ]);
         onQueuedRef.current?.(response);
       } catch (err) {
-        setError(postingId, toCardScoreError(err));
+        setError(postingId, toCardScoreError(err, wordsRef.current.t, wordsRef.current.text));
         if (isOutcomeUnknown(err)) {
           void revalidateFeeds(mutate);
           void mutate(MATCH_RUN_ACTIVE_KEY);

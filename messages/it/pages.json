@@ -1,0 +1,912 @@
+{
+  "features": {
+    "allFeatures": "Tutte le funzioni",
+    "ui": {
+      "home": "Home",
+      "features": "Funzioni",
+      "howItWorks": "Come funziona",
+      "step": "Passo {number}",
+      "inDetail": "Nel dettaglio",
+      "fromTheBlog": "Dal blog",
+      "relatedReading": "Letture correlate",
+      "readThePost": "Leggi l'articolo",
+      "moreFromCurri": "Altro da Curri",
+      "otherFeatures": "Altre funzioni",
+      "readMore": "Leggi di più",
+      "faq": "Domande frequenti",
+      "partsOfCurri": "Le parti di Curri",
+      "seePricing": "Vedi i prezzi"
+    },
+    "pageLinks": [
+      {
+        "title": "Creatore di CV",
+        "text": "Importa un PDF o costruisci il tuo profilo in una chat. Ogni CV che crei parte da qui."
+      },
+      {
+        "title": "Ottimizzazione ATS",
+        "text": "Curri legge l'annuncio, ne trova requisiti e parole chiave e adatta il tuo CV a questi."
+      },
+      {
+        "title": "Modelli",
+        "text": "Scegli un modello, cambia font, colori e spaziatura, oppure chiedi a Curri di progettarne uno per te."
+      },
+      {
+        "title": "Ricerca di lavoro",
+        "text": "Offerte dalle bacheche di lavoro e dalle pagine carriere delle aziende, valutate rispetto al tuo profilo."
+      },
+      {
+        "title": "Gestione delle candidature",
+        "text": "Ogni candidatura in una bacheca, con i suoi follow-up e il CV che hai inviato."
+      },
+      {
+        "title": "Coaching di carriera",
+        "text": "Chiedi di lacune, posizionamento e colloqui. Le risposte partono dal tuo profilo."
+      }
+    ],
+    "tour": {
+      "seo": {
+        "title": "Funzioni del creatore di CV con IA",
+        "description": "Curri tiene la tua carriera in un unico profilo, trova le offerte adatte, scrive un CV su misura per ogni annuncio e tiene traccia di dove ti sei candidato.",
+        "featureList": [
+          "Profilo creato da un PDF o da una chat",
+          "CV adattati a ogni annuncio di lavoro",
+          "Ogni requisito confrontato con il tuo profilo",
+          "Modelli con font, colori e spaziatura modificabili",
+          "Bacheca di lavoro con punteggi di match",
+          "Gestione delle candidature",
+          "Chat di coaching di carriera che legge il tuo profilo"
+        ]
+      },
+      "eyebrow": "Funzioni",
+      "title": "Un solo profilo. Un CV su misura per ogni offerta.",
+      "lede": "Curri tiene la tua storia professionale in un unico profilo, trova le offerte adatte, scrive un CV su misura per ogni annuncio e tiene traccia di dove ti sei candidato.",
+      "faqTitle": "Le domande che ci fanno per prime.",
+      "faqs": [
+        {
+          "question": "Quanto costa Curri?",
+          "answer": "Paghi a consumo dal tuo credito. Un CV adattato costa circa {glmCv} con {glmLabel} o circa {claudeCv} con {claudeLabel}, e i nuovi account partono con {signupCredit} di credito. Non serve nessun abbonamento."
+        },
+        {
+          "question": "Mi serve già un CV per iniziare?",
+          "answer": "No. Puoi caricare un PDF, incollare del testo o costruire il tuo profilo rispondendo alle domande nella chat."
+        },
+        {
+          "question": "Posso modificare ciò che scrive Curri?",
+          "answer": "Sì. Modifica direttamente qualsiasi sezione, cambia il modello, oppure chiedi le modifiche alla chat."
+        },
+        {
+          "question": "Chi gestisce l'accesso e i pagamenti?",
+          "answer": "L'accesso passa da Auth0 e i pagamenti da Lemon Squeezy, quindi i dati della tua carta non arrivano mai a Curri."
+        }
+      ],
+      "ctaTitle": "Parti dal CV che hai già.",
+      "bands": [
+        {
+          "label": "Profilo",
+          "title": "Parti dal CV che hai già.",
+          "text": "Carica un PDF o rispondi a qualche domanda nella chat. Curri lo trasforma in un unico profilo, e ogni CV che crei parte da lì.",
+          "facts": [
+            "Legge un PDF, o del testo incollato nella chat, per esempio da LinkedIn",
+            "Esperienza, formazione, competenze, progetti, certificazioni, lingue e altro",
+            "Modifica ogni voce direttamente, o chiedi alla chat di cambiarla"
+          ],
+          "links": [
+            {
+              "label": "Creatore di CV"
+            }
+          ]
+        },
+        {
+          "label": "Adattamento",
+          "title": "Un CV scritto per ogni annuncio.",
+          "text": "Incolla un annuncio o scegli un'offerta. Curri elenca cosa richiede, confronta ogni requisito con il tuo profilo e riscrive il CV attorno a quelli che soddisfi.",
+          "facts": [
+            "Requisiti indispensabili e graditi tenuti separati",
+            "Ogni requisito segnato come soddisfatto o mancante, e i tuoi anni di esperienza verificati",
+            "Ogni modifica compare come modifica tracciata che accetti o annulli"
+          ],
+          "links": [
+            {
+              "label": "Ottimizzazione ATS"
+            }
+          ]
+        },
+        {
+          "label": "Modelli",
+          "title": "Scegli un design, o chiedine uno a Curri.",
+          "text": "Cambia modello in qualsiasi momento senza toccare i contenuti. Cambia font, colori e spaziatura, oppure descrivi il design che vuoi e Curri lo scrive.",
+          "facts": [
+            "{fontCount} font, qualsiasi colore, la tua spaziatura",
+            "Modelli 3D, e Curri può scrivere una scena 3D per il tuo",
+            "Un design che crei si può riusare sugli altri CV"
+          ],
+          "links": [
+            {
+              "label": "Sfoglia i modelli"
+            }
+          ]
+        },
+        {
+          "label": "Offerte",
+          "title": "Offerte in linea con il tuo profilo.",
+          "text": "Curri raccoglie gli annunci di più bacheche di lavoro in un unico elenco, aggiornato ogni giorno. Ogni offerta mostra le competenze che hai e quelle che ti mancano.",
+          "facts": [
+            "Un punteggio di match: Match forte da 80, Buon match da 60",
+            "Adatta un CV a qualsiasi offerta dalla sua scheda",
+            "Salva un'offerta, segnala come inviata o nascondila"
+          ],
+          "links": [
+            {
+              "label": "Ricerca di lavoro"
+            },
+            {
+              "label": "Sfoglia le offerte"
+            }
+          ]
+        },
+        {
+          "label": "Candidature",
+          "title": "Ogni candidatura in un posto solo.",
+          "text": "Tieni traccia di dove ti sei candidato e di come sta andando ogni candidatura, in una bacheca o in un elenco.",
+          "facts": [
+            "Salvate, Inviate, Colloquio, Offerta e Chiuse",
+            "Segnala i follow-up in scadenza e le candidature senza risposta dopo tre settimane",
+            "Un grafico della tua ricerca, dall'invio all'offerta"
+          ],
+          "links": [
+            {
+              "label": "Gestione delle candidature"
+            }
+          ]
+        },
+        {
+          "label": "Coaching",
+          "title": "Consigli che partono dal tuo profilo.",
+          "text": "Chiedi di lacune, posizionamento, un cambio di carriera o un colloquio. Curri legge il tuo profilo prima di rispondere, e può scrivere nel profilo ciò che gli racconti.",
+          "facts": [
+            "Segnala le voci senza risultati e le competenze che un ruolo desiderato richiede",
+            "Simulazione di colloquio basata sulla tua esperienza",
+            "I consigli diventano modifiche, senza copia e incolla"
+          ],
+          "links": [
+            {
+              "label": "Coaching di carriera"
+            }
+          ]
+        }
+      ]
+    },
+    "resumeBuilder": {
+      "seo": {
+        "title": "Creatore di CV con IA: trasforma il tuo CV in un unico profilo",
+        "description": "Carica il tuo CV o costruisci il profilo in una chat. Curri lo trasforma in un unico profilo con ruoli, studi, competenze e link, e ogni CV parte da lì.",
+        "featureList": [
+          "Importazione da PDF in un profilo strutturato",
+          "Creazione del profilo in una chat",
+          "Importazione da testo incollato nella chat",
+          "Modifica di ogni voce direttamente o tramite la chat",
+          "Esperienza, formazione, competenze, progetti, certificazioni, premi, pubblicazioni, volontariato e lingue"
+        ]
+      },
+      "eyebrow": "Creatore di CV con IA",
+      "title": "Tutta la tua carriera in un unico profilo.",
+      "lede": "Carica il CV che hai, o rispondi a qualche domanda nella chat. Curri lo trasforma in un unico profilo, e ogni CV che crei parte da lì.",
+      "stepsTitle": "Tre modi per entrare, un solo profilo.",
+      "steps": [
+        {
+          "title": "Carica un PDF",
+          "text": "Curri legge il tuo CV e compila ruoli, studi, competenze, progetti e link."
+        },
+        {
+          "title": "Oppure costruiscilo in una chat",
+          "text": "Curri ti chiede di ogni ruolo e ti aiuta a dare numeri a ciò che hai fatto."
+        },
+        {
+          "title": "Tienilo aggiornato",
+          "text": "Modifica ogni voce direttamente, o chiedi alla chat di aggiungere, cambiare o togliere qualcosa."
+        }
+      ],
+      "example": {
+        "eyebrow": "Esempio",
+        "title": "Da una riga del tuo PDF a una voce del profilo.",
+        "text": "Curri mantiene i fatti, riscrive il testo attorno a ciò che hai fatto e annota le competenze che trova.",
+        "input": {
+          "label": "Dal tuo PDF",
+          "lines": [
+            "Frontend Dev @ Northside Clinic, 2023 a oggi",
+            "fatto le pagine di prenotazione, react, sistemato roba a11y"
+          ]
+        },
+        "output": {
+          "label": "Il tuo profilo",
+          "heading": "Esperienza · Northside Clinic",
+          "text": "Frontend Developer. Realizzate in React le pagine di prenotazione per i pazienti e corretti i problemi di accessibilità nei moduli.",
+          "marks": [
+            "React",
+            "accessibilità"
+          ]
+        }
+      },
+      "details": {
+        "title": "Come funziona il profilo.",
+        "sections": [
+          {
+            "title": "Un posto solo per la tua carriera",
+            "paragraphs": [
+              "Il profilo contiene la sezione Chi sono, una sintesi delle competenze, esperienza, formazione, competenze, progetti, certificazioni, premi, pubblicazioni e volontariato. Ogni CV che crei parte da qui, quindi un dato che aggiungi una volta c'è già per l'offerta successiva."
+            ]
+          },
+          {
+            "title": "Portare dentro ciò che hai",
+            "paragraphs": [
+              "Carica il tuo CV come PDF nella chat, oppure incolla del testo, per esempio da LinkedIn. Curri lo legge e scrive nel profilo ruoli, studi, competenze e link, riformulando ogni voce attorno a ciò che hai fatto.",
+              "Grafiche pesanti, tabelle e colonne possono confondere un'importazione, quindi controlla il risultato e correggi ogni cosa direttamente."
+            ]
+          },
+          {
+            "title": "Niente cambia finché non lo approvi",
+            "paragraphs": [
+              "Quando Curri scrive nel tuo profilo, da un'importazione o da una conversazione, la modifica arriva come bozza. Rivedi le bozze nella pagina Profilo e approvi o rifiuti ciascuna; fino ad allora il tuo profilo resta com'era.",
+              "Curri aggiunge a una voce che hai già invece di farne una seconda copia, e non inventa mai un numero che non gli hai dato: quando una riga sarebbe più forte con una cifra, te la chiede. Puoi anche modificare ogni voce tu stesso, in qualsiasi momento."
+            ]
+          }
+        ]
+      },
+      "faqTitle": "Domande sul tuo profilo.",
+      "faqs": [
+        {
+          "question": "Cosa posso caricare?",
+          "answer": "Un PDF del tuo CV. Puoi anche incollare del testo nella chat, per esempio da LinkedIn."
+        },
+        {
+          "question": "Quanto costa un'importazione?",
+          "answer": "Circa {glmImport} con {glmLabel} o circa {claudeImport} con {claudeLabel}, pagati dal tuo credito."
+        },
+        {
+          "question": "Curri cambia i miei contenuti?",
+          "answer": "Le voci importate vengono riscritte con verbi d'azione chiari e i risultati che il tuo CV cita. Dopo puoi modificare ogni voce."
+        },
+        {
+          "question": "E se il mio CV ha un layout insolito?",
+          "answer": "Grafiche pesanti, tabelle e colonne possono confondere l'importazione. Controlla il profilo dopo e correggi o aggiungi ogni cosa direttamente o tramite la chat."
+        },
+        {
+          "question": "Quali sezioni contiene il profilo?",
+          "answer": "Esperienza, formazione, competenze, progetti, certificazioni, premi, pubblicazioni, volontariato, lingue e dati di contatto."
+        }
+      ],
+      "ctaTitle": "Porta il CV che hai già."
+    },
+    "atsOptimization": {
+      "seo": {
+        "title": "Ottimizzazione ATS del CV: adattalo a ogni offerta",
+        "description": "Curri legge ogni annuncio di lavoro, confronta ogni requisito con il tuo profilo e riscrive il CV attorno a quelli che soddisfi, con le parole dell'azienda.",
+        "featureList": [
+          "Estrazione di requisiti e parole chiave dagli annunci",
+          "Requisiti indispensabili e graditi separati",
+          "Ogni requisito confrontato con il tuo profilo",
+          "Riscrittura su misura a partire dai fatti del tuo profilo",
+          "Parole chiave inserite nelle frasi, non in elenchi di parole chiave",
+          "Modelli con titoli di sezione standard"
+        ]
+      },
+      "eyebrow": "Ottimizzazione ATS del CV",
+      "title": "Scritto per l'annuncio, leggibile dal software.",
+      "lede": "Curri legge ogni annuncio di lavoro, separa i requisiti indispensabili da quelli graditi e adatta il tuo CV alle parole che usa l'azienda, in un layout che i sistemi ATS sanno leggere.",
+      "stepsTitle": "Come si adatta un CV.",
+      "steps": [
+        {
+          "title": "Incolla l'annuncio",
+          "text": "Curri estrae requisiti, competenze e parole chiave, e segna quali sono indispensabili."
+        },
+        {
+          "title": "Valuta il match",
+          "text": "Ogni requisito viene confrontato con il tuo profilo, così vedi cosa soddisfi e cosa manca."
+        },
+        {
+          "title": "Ottieni un CV su misura",
+          "text": "Curri riscrive e riordina i tuoi contenuti attorno ai requisiti che soddisfi, usando i fatti del tuo profilo."
+        }
+      ],
+      "example": {
+        "eyebrow": "Esempio",
+        "title": "Le parole dell'annuncio, nella tua esperienza.",
+        "text": "Quando il tuo profilo conferma un requisito, Curri lo descrive con i termini dell'azienda.",
+        "input": {
+          "label": "Dall'annuncio",
+          "lines": [
+            "Indispensabile: CI/CD con GitHub Actions",
+            "Gradito: Docker"
+          ]
+        },
+        "output": {
+          "label": "Il tuo CV su misura",
+          "heading": "Esperienza",
+          "text": "Configurato CI/CD con GitHub Actions per l'app di prenotazione, eseguendo i test e una build Docker a ogni pull request.",
+          "marks": [
+            "CI/CD con GitHub Actions",
+            "Docker"
+          ]
+        }
+      },
+      "details": {
+        "title": "Cosa succede quando Curri adatta un CV.",
+        "sections": [
+          {
+            "title": "Leggere l'annuncio",
+            "paragraphs": [
+              "Curri divide l'annuncio in competenze indispensabili, competenze gradite ed esperienza richiesta, in anni o come livello. Ognuna viene confrontata con il tuo profilo: una competenza è soddisfatta o mancante, e l'esperienza è soddisfatta, in parte o mancante, con quello che hai."
+            ]
+          },
+          {
+            "title": "Riscrivere dai tuoi fatti",
+            "paragraphs": [
+              "L'adattamento cambia cosa viene scelto, cosa viene per primo e come è scritto, mai ciò che hai fatto. Curri scrive un breve profilo per l'offerta, mette per prime le voci più rilevanti e usa la grafia dell'annuncio per una competenza che il tuo profilo mostra, quindi \"PostgreSQL\" dove avevi scritto \"Postgres\".",
+              "Non aggiunge mai una competenza, uno strumento, un titolo o un numero solo perché l'offerta lo chiede. Un requisito indispensabile senza prove nel tuo profilo viene nominato a parole semplici alla fine, così puoi aggiungerlo al profilo se è vero.",
+              "Ogni modifica compare nel CV come modifica tracciata, con le vecchie parole barrate e le nuove evidenziate, e Accetta e Annulla sulla riga."
+            ]
+          },
+          {
+            "title": "Cosa legge un sistema ATS",
+            "paragraphs": [
+              "Un ATS conserva il tuo CV come testo, e i recruiter spesso lo cercano per parola chiave. I PDF di Curri vengono stampati da un browser a partire dall'HTML del modello, quindi le parole che contengono sono testo vero, non immagini di parole.",
+              "Struttura semplice e titoli di sezione standard si leggono meglio. I layout con colonne o grafiche possono essere più difficili per un parser, quindi scegli un modello semplice, come uno in stile ATS, quando ti candidi attraverso uno di questi sistemi."
+            ]
+          }
+        ]
+      },
+      "faqTitle": "Domande sugli ATS.",
+      "faqs": [
+        {
+          "question": "Cos'è un ATS?",
+          "answer": "Un sistema di tracciamento delle candidature (ATS) è il software che le aziende usano per raccogliere, cercare e filtrare le candidature. I recruiter spesso lo cercano per parola chiave, quindi le parole del tuo CV contano."
+        },
+        {
+          "question": "Come adatta Curri un CV?",
+          "answer": "Legge l'annuncio, elenca requisiti e parole chiave, li confronta con il tuo profilo e riscrive i tuoi contenuti attorno a quelli che soddisfi."
+        },
+        {
+          "question": "Riempirà il mio CV di parole chiave?",
+          "answer": "No. Le parole chiave finiscono in frasi sul lavoro che c'è nel tuo profilo, non in un elenco in fondo."
+        },
+        {
+          "question": "I modelli sono compatibili con gli ATS?",
+          "answer": "I modelli sono costruiti in HTML semplice con titoli di sezione standard, che i parser leggono bene. I layout con colonne o grafiche possono essere più difficili da leggere, quindi scegline uno semplice quando ti candidi tramite un ATS."
+        },
+        {
+          "question": "Mi serve un nuovo CV per ogni offerta?",
+          "answer": "Per il miglior match, sì. Ogni CV su misura nasce dal tuo unico profilo, e uno in più costa circa {glmCv} con {glmLabel}."
+        }
+      ],
+      "ctaTitle": "Adatta la tua prossima candidatura."
+    },
+    "templates": {
+      "seo": {
+        "title": "Modelli di CV: scegline uno o fai progettare il tuo a Curri",
+        "description": "Ogni modello di CV di Curri su un CV di esempio. Cambia in qualsiasi momento senza toccare i contenuti, modifica font e colori, oppure fai progettare un modello a Curri.",
+        "featureList": [
+          "Cambio di modello senza modificare i contenuti",
+          "{fontCount} font",
+          "Controlli per colore, spaziatura, bordi e stile delle sezioni",
+          "Modelli progettati da Curri a partire da una descrizione",
+          "Modelli 3D",
+          "Modelli personalizzati riutilizzabili su ogni CV"
+        ]
+      },
+      "title": "Modelli di CV",
+      "lede": "Tutti i modelli che offre Curri, mostrati su un CV di esempio. Cambia in qualsiasi momento senza toccare i contenuti, modifica font, colori e spaziatura, oppure descrivi un design e Curri lo scrive.",
+      "stepsTitle": "Da un modello al tuo design.",
+      "steps": [
+        {
+          "title": "Scegli un modello",
+          "text": "Sfoglia la galleria e guarda l'anteprima di ogni modello su un CV di esempio."
+        },
+        {
+          "title": "Regola il design",
+          "text": "Cambia font, colori, spaziatura e stili delle sezioni nel pannello del design."
+        },
+        {
+          "title": "Oppure descrivilo",
+          "text": "Chiedi un design nella chat e Curri scrive l'HTML e il CSS del modello."
+        }
+      ],
+      "example": {
+        "eyebrow": "Esempio",
+        "title": "Una richiesta di design, applicata.",
+        "text": "Chiedi una modifica a parole semplici e Curri modifica gli stili del modello di conseguenza.",
+        "input": {
+          "label": "Lo chiedi nella chat",
+          "lines": [
+            "Usa un font con grazie per il mio nome",
+            "Metti una sottile linea ambra sotto ogni titolo"
+          ]
+        },
+        "output": {
+          "label": "Modello aggiornato",
+          "heading": "Modifiche al design",
+          "text": "Nome in Source Serif. Ogni titolo di sezione ha ora una sottile linea ambra sotto.",
+          "marks": [
+            "Source Serif",
+            "sottile linea ambra"
+          ]
+        }
+      },
+      "faqTitle": "Domande sui modelli.",
+      "faqs": [
+        {
+          "question": "Posso cambiare modello dopo aver creato un CV?",
+          "answer": "Sì. Applica qualsiasi modello a qualsiasi CV in qualsiasi momento. Cambia solo il design, mai il contenuto."
+        },
+        {
+          "question": "Cosa posso personalizzare?",
+          "answer": "Font, dimensioni, colori, spaziatura, bordi e stili delle sezioni, dal pannello del design o chiedendo alla chat."
+        },
+        {
+          "question": "Curri può progettare un modello da zero?",
+          "answer": "Sì. Descrivi cosa vuoi e Curri pianifica il design e scrive l'HTML e il CSS del modello. Continua a chiedere modifiche finché non ti convince."
+        },
+        {
+          "question": "Quale modello scelgo per un ATS?",
+          "answer": "Uno semplice: struttura chiara e titoli standard si leggono bene nei sistemi di tracciamento delle candidature. I layout creativi con colonne o grafiche sono migliori per le candidature che una persona legge per prima."
+        },
+        {
+          "question": "Il mio design viene salvato?",
+          "answer": "Sì. Le modifiche si salvano con il CV, e un modello personalizzato si può riusare sugli altri CV."
+        }
+      ],
+      "ctaTitle": "Trova uno stile adatto al tuo settore."
+    },
+    "careerCoaching": {
+      "seo": {
+        "title": "Coach di carriera con IA: consigli dal tuo profilo",
+        "description": "Chiedi a Curri di lacune, posizionamento, un cambio di carriera o un colloquio. Legge il tuo profilo prima di rispondere e può trasformare i consigli in modifiche.",
+        "featureList": [
+          "Chat di coaching che legge il tuo profilo salvato",
+          "Revisione del profilo: voci senza risultati e sezioni mancanti",
+          "Lacune rispetto a un ruolo desiderato",
+          "Simulazione di colloquio con storie STAR dalla tua esperienza",
+          "Consigli applicati come modifiche al tuo profilo"
+        ]
+      },
+      "eyebrow": "Coach di carriera con IA",
+      "title": "Consigli che partono dal tuo profilo.",
+      "lede": "Chiedi a Curri di lacune, posizionamento, un cambio di carriera o un colloquio. Legge il tuo profilo prima di rispondere, quindi i consigli parlano di te.",
+      "stepsTitle": "Come funziona il coaching.",
+      "steps": [
+        {
+          "title": "Chiedi nella chat",
+          "text": "Chiedi del tuo profilo, di un ruolo che vuoi o di un colloquio in arrivo."
+        },
+        {
+          "title": "Ricevi una revisione",
+          "text": "Curri segnala le voci senza risultati, le sezioni mancanti e le competenze che un ruolo desiderato richiede."
+        },
+        {
+          "title": "Esercitati e migliora",
+          "text": "Prova le domande del colloquio e trasforma le tue risposte in righe di CV più forti."
+        }
+      ],
+      "example": {
+        "eyebrow": "Esempio",
+        "title": "Una domanda che fa emergere un risultato.",
+        "text": "Curri chiede del lavoro dietro una riga vaga, poi scrive nel tuo profilo ciò che gli racconti.",
+        "input": {
+          "label": "Nella chat",
+          "lines": [
+            "Curri: I tuoi test hanno mai intercettato un problema prima del rilascio?",
+            "Tu: La suite Jest ha intercettato un bug di doppia prenotazione una settimana prima del lancio."
+          ]
+        },
+        "output": {
+          "label": "Il tuo profilo",
+          "heading": "Esperienza",
+          "text": "Scritta la suite Jest per il flusso di prenotazione, che ha intercettato un bug di doppia prenotazione una settimana prima del lancio.",
+          "marks": [
+            "suite Jest",
+            "una settimana prima del lancio"
+          ]
+        }
+      },
+      "details": {
+        "title": "Cosa fa il coach.",
+        "sections": [
+          {
+            "title": "Legge prima di rispondere",
+            "paragraphs": [
+              "Per una revisione, Curri legge tutto il tuo profilo; per una domanda mirata, lo cerca. Nomina la voce di cui parla, così vedi che il consiglio viene da ciò che hai scritto, e non fa promesse su colloqui o offerte."
+            ]
+          },
+          {
+            "title": "Cosa segnala",
+            "paragraphs": [
+              "Mansioni senza risultato, parole vaghe come \"mi sono occupato di\" o \"responsabile di\", una cifra che un ruolo dovrebbe avere e non ha, voci recenti scarne, duplicati, buchi nelle date su cui chi legge farà domande, un Chi sono che andrebbe bene per chiunque, competenze che niente nella tua esperienza sostiene e affermazioni che sembrano gonfiate. Dà da tre a cinque suggerimenti, prima quelli che contano di più."
+            ]
+          },
+          {
+            "title": "Consigli che diventano modifiche",
+            "paragraphs": [
+              "Riformulazioni, tempi verbali e ordine non richiedono nuovi fatti, quindi Curri scrive queste modifiche come bozze che rivedi nella pagina Profilo. Quando una riga ha bisogno di un dato che non ha, come un numero, te lo chiede invece di inventarlo."
+            ]
+          },
+          {
+            "title": "Colloqui e prossimo ruolo",
+            "paragraphs": [
+              "Per un colloquio, costruisce storie STAR (situazione, compito, azione, risultato) dalle tue voci reali e ti fa esercitare su domande adatte al ruolo e al livello. Per un ruolo che vuoi, confronta il tuo profilo con ciò che quel livello richiede di solito e nomina le lacune."
+            ]
+          }
+        ]
+      },
+      "faqTitle": "Domande sul coaching.",
+      "faqs": [
+        {
+          "question": "Come funziona il coach di carriera?",
+          "answer": "È una chat che legge il tuo profilo prima di rispondere. Chiedi con parole tue di strategia, lacune, un cambio di carriera o colloqui."
+        },
+        {
+          "question": "Può aiutarmi a prepararmi ai colloqui?",
+          "answer": "Sì. Ti pone le domande probabili per un ruolo, ti aiuta a costruire risposte dalla tua esperienza e suggerisce quali risultati portare."
+        },
+        {
+          "question": "Mi dirà cosa mi manca?",
+          "answer": "Sì. Indica un ruolo desiderato e confronta il tuo profilo con ciò che quel ruolo di solito richiede, poi suggerisce corsi, certificazioni o progetti per colmare le lacune."
+        },
+        {
+          "question": "In cosa è diverso da un chatbot generico?",
+          "answer": "Lavora sul tuo profilo salvato e può modificarlo per te, quindi i consigli diventano modifiche invece di copia e incolla."
+        },
+        {
+          "question": "Quanto costa una chat di coaching?",
+          "answer": "I messaggi della chat si pagano dal tuo credito in base all'uso, al prezzo del modello che scegli nelle impostazioni."
+        }
+      ],
+      "ctaTitle": "Fai la tua prima domanda."
+    },
+    "jobSearch": {
+      "seo": {
+        "title": "Ricerca di lavoro con IA: offerte in linea con il tuo profilo",
+        "description": "Cerca offerte dalle bacheche di lavoro e dalle pagine carriere delle aziende in un unico elenco, aggiornato ogni giorno. Curri le valuta rispetto al tuo profilo e adatta un CV a ognuna.",
+        "featureList": [
+          "Offerte dalle bacheche di lavoro e dalle pagine carriere delle aziende, aggiornate ogni giorno",
+          "Punteggio di match rispetto al tuo profilo",
+          "Le competenze che hai e quelle che ti mancano, per ogni offerta",
+          "Filtri per luogo, lavoro da remoto, ruolo, parole chiave e aziende",
+          "Un CV su misura da qualsiasi offerta",
+          "Offerte salvate e inviate nella gestione delle candidature"
+        ]
+      },
+      "eyebrow": "Ricerca di lavoro con IA",
+      "title": "Offerte che si adattano al tuo profilo.",
+      "lede": "Cerca annunci dalle bacheche di lavoro e dalle pagine carriere delle aziende in un unico elenco, aggiornato ogni giorno. Curri valuta le offerte rispetto al tuo profilo e mostra le competenze che hai e quelle che ti mancano.",
+      "stepsTitle": "Da una ricerca a una candidatura.",
+      "steps": [
+        {
+          "title": "Cerca",
+          "text": "Scrivi un ruolo e un luogo. I risultati arrivano man mano che vengono trovati, dalle bacheche di lavoro e dalle pagine carriere delle aziende."
+        },
+        {
+          "title": "Guarda il match",
+          "text": "Ogni offerta riceve un punteggio rispetto al tuo profilo, con i requisiti che soddisfi e quelli che ti mancano."
+        },
+        {
+          "title": "Adatta e candidati",
+          "text": "Adatta un CV all'offerta dalla sua scheda, candidati sul sito dell'azienda e segnala come inviata per tenerne traccia."
+        }
+      ],
+      "example": {
+        "eyebrow": "Esempio",
+        "title": "Un annuncio, confrontato con il tuo profilo.",
+        "text": "Curri elenca cosa richiede l'offerta e segna ogni requisito rispetto a ciò che dice il tuo profilo.",
+        "input": {
+          "label": "Dall'annuncio",
+          "lines": [
+            "Indispensabile: React e TypeScript",
+            "Indispensabile: CI/CD con GitHub Actions",
+            "Gradito: GraphQL"
+          ]
+        },
+        "output": {
+          "label": "Il tuo match",
+          "heading": "Buon match · 78",
+          "text": "Soddisfi React e TypeScript, e anche CI/CD con GitHub Actions. GraphQL non si trova nel tuo profilo.",
+          "marks": [
+            "React e TypeScript",
+            "CI/CD con GitHub Actions",
+            "GraphQL"
+          ]
+        }
+      },
+      "details": {
+        "title": "Come funziona la ricerca di lavoro.",
+        "sections": [
+          {
+            "title": "Da dove vengono le offerte",
+            "paragraphs": [
+              "Curri legge le bacheche di lavoro e le bacheche carriere che le aziende pubblicano tramite il loro software di selezione, e le rivisita con un passaggio giornaliero. Un'offerta restituita da due fonti viene mostrata una sola volta quando coincidono chiaramente.",
+              "La bacheca su /jobs è aperta a tutti. Un account aggiunge valutazione, salvataggio, adattamento e tracciamento."
+            ]
+          },
+          {
+            "title": "Come viene valutata un'offerta",
+            "paragraphs": [
+              "Un punteggio confronta l'annuncio con il tuo profilo, quindi serve almeno una sezione del profilo compilata. Segna ogni competenza indispensabile e gradita come soddisfatta o mancante, verifica gli anni o il livello di esperienza richiesti e dà un punteggio su 100: Match forte da 80, Buon match da 60, Match ambizioso sotto.",
+              "Le tue prime {freeScores} valutazioni sono gratuite. Dopo, una valutazione si paga dal tuo credito, e la valutazione automatica di una ricerca si ferma al limite che imposti, un dollaro se non lo cambi."
+            ]
+          },
+          {
+            "title": "Da un'offerta a un CV",
+            "paragraphs": [
+              "Adatta il CV sulla scheda di un'offerta avvia un CV per quell'annuncio con il testo completo allegato, e Curri lo scrive dal tuo profilo. Salva tiene l'offerta nella colonna Salvate della tua bacheca, Segna come inviata la mette in Inviate e Non mi interessa la nasconde."
+            ]
+          }
+        ]
+      },
+      "faqTitle": "Domande sulla ricerca di lavoro.",
+      "faqs": [
+        {
+          "question": "Da dove vengono le offerte?",
+          "answer": "Dalle bacheche di lavoro e dalle pagine carriere delle aziende che pubblicano online le loro posizioni aperte. L'elenco si aggiorna ogni giorno, e una ricerca aggiunge nuovi risultati man mano che vengono trovati."
+        },
+        {
+          "question": "Mi serve un account per sfogliare le offerte?",
+          "answer": "No. La bacheca di lavoro è aperta a tutti. Valutazione, adattamento, salvataggio e tracciamento richiedono un account."
+        },
+        {
+          "question": "Cosa significa il punteggio di match?",
+          "answer": "Quanto di ciò che l'offerta richiede è presente nel tuo profilo, su 100. Match forte parte da 80, Buon match da 60, e tutto ciò che è sotto è un Match ambizioso."
+        },
+        {
+          "question": "Quanto costa la valutazione?",
+          "answer": "Ogni account ha {freeScores} valutazioni gratuite. Dopo, una valutazione si paga dal tuo credito, e la valutazione automatica si ferma a un limite che imposti per ogni ricerca."
+        },
+        {
+          "question": "Posso cercare in qualsiasi paese?",
+          "answer": "Sì. Filtra per città o zona, per i paesi a cui un'offerta è aperta, o per il lavoro da remoto."
+        }
+      ],
+      "ctaTitle": "Trova la prossima offerta per cui vale la pena adattare il CV.",
+      "secondaryLabel": "Sfoglia le offerte"
+    },
+    "applicationTracker": {
+      "seo": {
+        "title": "Gestione delle candidature: bacheca, elenco e follow-up",
+        "description": "Tieni traccia di ogni candidatura in una bacheca o in un elenco: stato, CV inviato, note, contatti e date di follow-up, con quelle che aspettano te segnalate.",
+        "featureList": [
+          "Bacheca con Salvate, Inviate, Colloqui, Offerte e Chiuse",
+          "Vista a elenco con spostamenti ed eliminazioni di più candidature insieme",
+          "Date di follow-up e segnalazioni di mancata risposta",
+          "Il CV inviato con ogni candidatura",
+          "Note, contatti, link e priorità",
+          "Un riepilogo degli esiti come grafico o tabella"
+        ]
+      },
+      "eyebrow": "Gestione delle candidature",
+      "title": "Ogni candidatura, e cosa fare dopo.",
+      "lede": "Tieni ogni candidatura in una bacheca o in un elenco con il CV inviato, le tue note e una data di follow-up. Curri segnala quelle che aspettano te.",
+      "stepsTitle": "Come funziona il tracciamento.",
+      "steps": [
+        {
+          "title": "Salva o candidati",
+          "text": "Salva un'offerta dall'elenco delle offerte o segnala come inviata. Aggiungi a mano qualsiasi altra candidatura."
+        },
+        {
+          "title": "Falla avanzare",
+          "text": "Trascina una scheda da Inviate a Colloqui a Offerte, o spostane molte insieme dall'elenco."
+        },
+        {
+          "title": "Fai il follow-up",
+          "text": "Imposta una data di follow-up. I follow-up in ritardo e le candidature senza risposta dopo tre settimane compaiono in Da seguire."
+        }
+      ],
+      "example": {
+        "eyebrow": "Esempio",
+        "title": "Una candidatura che ha bisogno di una spinta.",
+        "text": "Da seguire elenca le candidature aperte che aspettano te, con il motivo.",
+        "input": {
+          "label": "Sulla tua bacheca",
+          "lines": [
+            "Bloom Health Tech, Frontend Developer",
+            "Inviata 23 giorni fa, ancora nessuna risposta"
+          ]
+        },
+        "output": {
+          "label": "Da seguire",
+          "heading": "Bloom Health Tech",
+          "text": "Nessuna risposta da 23 giorni. Invia un follow-up, o spostala in Chiuse.",
+          "marks": [
+            "Nessuna risposta da 23 giorni"
+          ]
+        }
+      },
+      "details": {
+        "title": "Come funziona il tracker.",
+        "sections": [
+          {
+            "title": "La bacheca e l'elenco",
+            "paragraphs": [
+              "La bacheca ha una colonna per ogni fase: Salvate, Inviate, Colloqui, Offerte e Chiuse, dove Chiuse contiene Accettata, Rifiutata e Ritirata. Trascina una scheda per spostarla, o scegli Sposta in dal suo menu.",
+              "L'elenco mostra le stesse candidature come righe che puoi ordinare, e puoi selezionarne diverse per spostarle o eliminarle insieme."
+            ]
+          },
+          {
+            "title": "Da dove arrivano le candidature",
+            "paragraphs": [
+              "Salvare un'offerta dall'elenco delle offerte la mette in Salvate, e segnarla come inviata la mette in Inviate con l'annuncio allegato. Una candidatura da qualsiasi altro posto entra con Aggiungi candidatura."
+            ]
+          },
+          {
+            "title": "Da seguire e il riepilogo",
+            "paragraphs": [
+              "Da seguire elenca le candidature aperte con un follow-up in ritardo o in scadenza oggi, poi quelle senza risposta tre settimane dopo l'invio. Un follow-up, o qualsiasi modifica, mette a tacere la segnalazione di mancata risposta per una settimana.",
+              "Il riepilogo conta quante candidature hanno raggiunto ogni fase e come si è chiusa ciascuna, come grafico o tabella."
+            ]
+          }
+        ]
+      },
+      "faqTitle": "Domande sul tracciamento.",
+      "faqs": [
+        {
+          "question": "Cosa posso conservare con ogni candidatura?",
+          "answer": "L'azienda, il ruolo, la data di invio, lo stato, il CV inviato, le note, il link dell'annuncio, una persona di contatto, una data di follow-up, una priorità e la fonte. Ogni cambio di stato resta nella cronologia."
+        },
+        {
+          "question": "Mi serve un CV creato con Curri?",
+          "answer": "No. Una candidatura si può tracciare con o senza uno dei tuoi CV di Curri."
+        },
+        {
+          "question": "Come funziona Da seguire?",
+          "answer": "Una candidatura aperta compare lì quando la data di follow-up è oggi o passata, o quando non ha risposta da tre settimane. Fare il follow-up, o qualsiasi modifica, spegne la segnalazione di mancata risposta per una settimana."
+        },
+        {
+          "question": "Il tracciamento ha un costo?",
+          "answer": "No. Il tracker non usa credito. Il credito paga ciò che fa l'IA di Curri, come adattare un CV o valutare un'offerta."
+        },
+        {
+          "question": "Posso vedere come sta andando la mia ricerca?",
+          "answer": "Sì. Il riepilogo mostra quante candidature hanno raggiunto ogni fase e come si sono chiuse, come grafico o tabella."
+        }
+      ],
+      "ctaTitle": "Inizia a tenere traccia delle tue candidature."
+    },
+    "visuals": {
+      "templates": {
+        "label": "Lo stesso CV mostrato in tre modelli: Classico, Moderno e Compatto",
+        "realLabel": "Lo stesso CV in tre modelli: {start} e {last}",
+        "classic": "Classico",
+        "modern": "Moderno",
+        "compact": "Compatto",
+        "experience": "Esperienza",
+        "personName": "Maya Patel",
+        "personRole": "Frontend Developer",
+        "design": "Design",
+        "tagFont": "Font: Bricolage",
+        "tagAccent": "Accento: ambra",
+        "tagMargins": "Margini: 18mm"
+      },
+      "tailoring": {
+        "label": "La scheda Offerta di un CV: l'annuncio, un match complessivo del {match}%, i suoi requisiti segnati come soddisfatti, in parte o mancanti, e la descrizione del lavoro",
+        "inspectorLabel": "Ispettore del CV",
+        "tabJob": "Offerta",
+        "tabDesign": "Design",
+        "tabOutline": "Struttura",
+        "jobTitle": "Frontend Developer",
+        "jobLocation": "Da remoto",
+        "summary": "React, TypeScript e accessibilità sono tutti nel tuo profilo. GraphQL no.",
+        "description": "Cerchiamo un Frontend Developer per sviluppare schermate rivolte ai pazienti in React e TypeScript, con interfacce accessibili e rilasci tramite GitHub Actions. Lavorerai con Docker in sviluppo.",
+        "requirementsTitle": "Requisiti",
+        "requirementsMet": "Requisiti che soddisfi",
+        "requirements": [
+          "React e TypeScript",
+          "Interfacce accessibili (WCAG 2.1 AA)",
+          "CI/CD con GitHub Actions",
+          "3+ anni",
+          "Docker",
+          "GraphQL"
+        ],
+        "experienceNote": "hai 2 anni",
+        "missingNote": "Non trovato nel tuo profilo",
+        "viewPosting": "Vedi l'annuncio completo"
+      },
+      "coaching": {
+        "userFirst": "La mia voce Northside Clinic mi sembra scarna. Cosa la renderebbe più forte?",
+        "agentFirst": "Un risultato aiuterebbe. I tuoi test hanno mai intercettato un problema prima del rilascio?",
+        "userSecond": "La suite Jest ha intercettato un bug di doppia prenotazione una settimana prima del lancio.",
+        "agentSecond": "L'ho aggiunto alla tua voce Northside Clinic: Scritta la suite Jest per il flusso di prenotazione, che ha intercettato un bug di doppia prenotazione una settimana prima del lancio.",
+        "step": "Aggiunta di un risultato alla tua voce Northside Clinic"
+      },
+      "applications": {
+        "label": "La bacheca delle candidature: colonne Inviate, Colloqui e Offerte con quattro candidature, una con un follow-up in ritardo",
+        "applied": "Inviate",
+        "interviewing": "Colloqui",
+        "offer": "Offerte",
+        "lumenTitle": "React Developer",
+        "bloomTitle": "Frontend Developer",
+        "tidewaterTitle": "Frontend Engineer",
+        "fernwoodTitle": "UI Engineer",
+        "cvName": "{title} presso {company}"
+      }
+    }
+  },
+  "publicTemplates": {
+    "card": {
+      "alt": "Modello di CV {name}"
+    },
+    "detail": {
+      "breadcrumb": "Percorso",
+      "home": "Home",
+      "templates": "Modelli",
+      "title": "Modello di CV {name}",
+      "pageAlt": "Modello di CV {name}, pagina {number}",
+      "styles": "Stili",
+      "photoSpot": "Spazio per la foto",
+      "yes": "Sì",
+      "no": "No",
+      "threeD": "3D",
+      "threeDText": "Immagini 3D disegnate dalla scena del modello",
+      "ats": "ATS",
+      "atsText": "Pensato per i sistemi di tracciamento delle candidature",
+      "moreStyle": "Altri modelli {style}",
+      "more": "Altri modelli",
+      "allTemplates": "Tutti i modelli"
+    },
+    "strip": {
+      "gallery": "Galleria",
+      "count": "{count, plural, one {# modello.} other {# modelli.}}",
+      "text": "Scegline uno, poi cambia font, colori e spaziatura, oppure chiedi a Curri di ridisegnarlo.",
+      "play": "Riproduci",
+      "pause": "Pausa",
+      "marquee": "Modelli",
+      "useTemplate": "Usa questo modello",
+      "templatePage": "Pagina del modello"
+    },
+    "meta": {
+      "fallbackTitle": "Modelli di CV",
+      "notFound": "Modello non trovato",
+      "title": "Modello di CV {name}",
+      "description": "Guarda l'anteprima del modello di CV {name} su un CV di esempio, poi usalo per il tuo CV con Curri.",
+      "shareLabel": "Modello di CV",
+      "shareLabelTemplates": "Modelli"
+    }
+  },
+  "blog": {
+    "title": "Blog",
+    "pageTitle": "Blog: pagina {page}",
+    "shareTitle": "Curri {title}",
+    "description": "Consigli di carriera, guide al curriculum e tutorial su Curri per chi cerca lavoro: adatta il CV a ogni offerta, supera i controlli ATS e ottieni più colloqui.",
+    "shareImageAlt": "Curri - Creatore di CV con intelligenza artificiale",
+    "postNotFound": "Articolo non trovato",
+    "breadcrumb": {
+      "home": "Home"
+    },
+    "list": {
+      "eyebrow": "Blog",
+      "heading": "Guide per la tua ricerca di lavoro.",
+      "lede": "Consigli di carriera, guide al curriculum e tutorial su Curri, scritti per chi cerca lavoro.",
+      "loadFailedTitle": "Impossibile caricare il blog",
+      "loadFailedText": "Qualcosa è andato storto da parte nostra. Riprova tra qualche minuto.",
+      "emptyTitle": "Ancora nessun articolo",
+      "emptyText": "Guide e consigli di carriera stanno arrivando. Intanto, scopri cosa sa fare Curri.",
+      "emptyAction": "Scopri le funzioni",
+      "posts": "articoli"
+    },
+    "cta": {
+      "title": "Adatta il tuo prossimo CV all'offerta.",
+      "micro": "Nessun abbonamento necessario"
+    },
+    "header": {
+      "back": "Blog",
+      "updated": "Aggiornato il <time>{date}</time>",
+      "readTime": "{minutes} min di lettura"
+    },
+    "nav": {
+      "label": "Altri articoli",
+      "previous": "Articolo precedente",
+      "next": "Articolo successivo"
+    },
+    "recent": "Articoli recenti",
+    "zoom": {
+      "open": "Apri l'immagine a dimensione intera",
+      "openWithAlt": "Apri l'immagine a dimensione intera: {alt}",
+      "image": "Immagine"
+    }
+  }
+}

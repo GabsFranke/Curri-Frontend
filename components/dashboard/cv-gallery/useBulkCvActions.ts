@@ -1,3 +1,4 @@
+import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useState } from "react";
 import { useSWRConfig } from "swr";
 import { CV_BULK_LIMIT, type BulkCvAction, type BulkCvActionResponse } from "@/lib/api/cv";
@@ -8,42 +9,32 @@ import { useSnackbar } from "@/hooks/useSnackbar";
 import { useCvViewStore } from "@/store/cvViewStore";
 import { useActiveDocumentStore } from "@/store/activeDocumentStore";
 import { useCVManagementStore } from "@/store/cvManagementStore";
+import { englishCv, type CvText } from "../cv-management/cvText";
 
-/** Done with all, part or none of the CVs: e.g. "Deleted 3 CVs" or "Deleted 10 of 12 CVs". */
-const DONE: Record<BulkCvAction, (count: string) => string> = {
-  delete: (count) => `Deleted ${count}`,
-  archive: (count) => `Archived ${count}`,
-  restore: (count) => `Restored ${count}`,
-  favorite: (count) => `Added ${count} to favorites`,
-  unfavorite: (count) => `Removed ${count} from favorites`,
-  add_tags: (count) => `Added tags to ${count}`,
-  remove_tags: (count) => `Removed tags from ${count}`,
-};
-
-const FAILED: Record<BulkCvAction, string> = {
-  delete: "Could not delete the CVs. Please try again.",
-  archive: "Could not archive the CVs. Please try again.",
-  restore: "Could not restore the CVs. Please try again.",
-  favorite: "Could not add the CVs to favorites. Please try again.",
-  unfavorite: "Could not remove the CVs from favorites. Please try again.",
-  add_tags: "Could not add the tags. Please try again.",
-  remove_tags: "Could not remove the tags. Please try again.",
-};
-
-const cvCount = (n: number) => `${n} ${n === 1 ? "CV" : "CVs"}`;
+/** The key of each action in the `cv.bulk` messages. */
+const ACTION_KEYS = {
+  delete: "delete",
+  archive: "archive",
+  restore: "restore",
+  favorite: "favorite",
+  unfavorite: "unfavorite",
+  add_tags: "addTags",
+  remove_tags: "removeTags",
+} as const satisfies Record<BulkCvAction, string>;
 
 /** The one summary of a bulk action, e.g. "Deleted 10 of 12 CVs. 2 failed." */
 export function bulkSummary(
   action: BulkCvAction,
   requested: number,
-  { succeeded, failed }: BulkCvActionResponse
+  { succeeded, failed }: BulkCvActionResponse,
+  { t }: CvText = englishCv
 ): string {
   const done = succeeded.length;
-  const count = failed.length === 0 ? cvCount(done) : `${done} of ${cvCount(requested)}`;
-  let message = `${DONE[action](count)}.`;
-  if (failed.length > 0) message += ` ${failed.length} failed.`;
-  if (failed.some((row) => row.reason === "tag_limit")) message += " A CV can have at most 30 tags.";
-  return message;
+  const key = ACTION_KEYS[action];
+  const parts = [failed.length === 0 ? t(`bulk.done.${key}`, { count: done }) : t(`bulk.partial.${key}`, { done, requested })];
+  if (failed.length > 0) parts.push(t("bulk.failedCount", { count: failed.length }));
+  if (failed.some((row) => row.reason === "tag_limit")) parts.push(t("bulk.tagLimit"));
+  return parts.join(" ");
 }
 
 interface UseBulkCvActionsOptions {
@@ -65,6 +56,8 @@ export function useBulkCvActions({ onSucceeded }: UseBulkCvActionsOptions = {}) 
   const apiClient = useApiClient();
   const { mutate } = useSWRConfig();
   const { showSnackbar } = useSnackbar();
+  const t = useTranslations("cv");
+  const locale = useLocale();
   // Requests in flight: a tile's Restore can start while a bulk delete runs.
   const [inFlight, setInFlight] = useState(0);
 
@@ -107,17 +100,17 @@ export function useBulkCvActions({ onSucceeded }: UseBulkCvActionsOptions = {}) 
         if (action === "delete") void mutate(isApplicationsKey);
 
         const severity = result.failed.length === 0 ? "success" : result.succeeded.length > 0 ? "warning" : "error";
-        showSnackbar(bulkSummary(action, ids.length, result), severity);
+        showSnackbar(bulkSummary(action, ids.length, result, { t, locale }), severity);
         onSucceeded?.(result.succeeded);
         return result;
       } catch (_error) {
-        showSnackbar(FAILED[action], "error");
+        showSnackbar(t(`bulk.failed.${ACTION_KEYS[action]}`), "error");
         return null;
       } finally {
         setInFlight((count) => count - 1);
       }
     },
-    [apiClient, mutate, showSnackbar, onSucceeded]
+    [apiClient, mutate, showSnackbar, onSucceeded, t, locale]
   );
 
   return { run, running: inFlight > 0 };

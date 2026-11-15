@@ -8,11 +8,11 @@ import path from "path";
 import React from "react";
 import { render, screen } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
-import { boardCollectionPage } from "@/app/jobs/boardSeo";
+import { boardCollectionPage } from "@/app/[locale]/jobs/boardSeo";
 import Footer from "@/components/layout/Footer";
 import PricingSection from "@/components/landing/PricingSection";
 import { createAppTheme } from "@/styles/theme";
-import { UNBACKED_CLAIMS } from "@/app/__tests__/claims.harness";
+import { UNBACKED_CLAIMS } from "@/app/[locale]/__tests__/claims.harness";
 import { FeatureStructuredData } from "../FeatureStructuredData";
 import { OrganizationStructuredData, WebsiteStructuredData } from "../StructuredData";
 
@@ -41,7 +41,7 @@ const featurePage = () =>
     <FeatureStructuredData
       name="Resume Builder - Curri"
       description="Build your resume."
-      url="https://curri-ai.com/features/resume-builder"
+      path="/features/resume-builder"
       featureList={[]}
     />
   );
@@ -99,6 +99,6 @@ describe("Organization", () => {
 
 describe("feature pages' WebPage", () => {
   it("is part of the same WebSite as the job board", () => {
-    expect(featurePage().isPartOf).toEqual(boardCollectionPage().isPartOf);
+    expect(featurePage().isPartOf).toEqual(boardCollectionPage("en").isPartOf);
   });
 });

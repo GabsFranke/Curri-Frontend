@@ -1,12 +1,13 @@
 "use client";
 
 import type { ReactNode } from "react";
-import NextLink from "next/link";
+import { useLocale, useTranslations } from "next-intl";
+import { Link as LocaleLink } from "@/i18n/navigation";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import type { Theme } from "@mui/material/styles";
 import ArrowLink from "@/components/landing/ArrowLink";
-import { DisplayTitle, NARROW, NAV_HEIGHT, PublicSection, WIDE, PRICE_LINE, focusRing } from "@/components/public";
+import { DisplayTitle, NARROW, NAV_HEIGHT, PublicSection, WIDE, priceLine, focusRing } from "@/components/public";
 import type { PublicTemplate } from "@/components/features/types";
 import PaperImage from "./PaperImage";
 import PublicTemplateCard from "./PublicTemplateCard";
@@ -54,6 +55,9 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
  * navbar, then other templates. The facts come from the template's data only.
  */
 export default function TemplateDetail({ template, more, moreTitle }: TemplateDetailProps) {
+  const t = useTranslations("pages");
+  const tCommon = useTranslations("common");
+  const locale = useLocale();
   const { name } = template;
   // The card stands in for a page that is not generated yet.
   const pages = template.pages.length > 0 ? template.pages.slice(0, 2) : [template.card];
@@ -63,20 +67,20 @@ export default function TemplateDetail({ template, more, moreTitle }: TemplateDe
   return (
     <>
       <PublicSection sx={{ pt: 4, pb: 8, [NARROW]: { pt: 3, pb: 6 } }}>
-        <Box component="nav" aria-label="Breadcrumb" sx={{ mb: 3 }}>
+        <Box component="nav" aria-label={t("publicTemplates.detail.breadcrumb")} sx={{ mb: 3 }}>
           <Box
             component="ol"
             sx={{ display: "flex", flexWrap: "wrap", gap: 1, m: 0, p: 0, listStyle: "none", typography: "body2", color: "text.secondary" }}
           >
             <li>
-              <Box component={NextLink} href="/" sx={linkSx}>
-                Home
+              <Box component={LocaleLink} href="/" sx={linkSx}>
+                {t("publicTemplates.detail.home")}
               </Box>
             </li>
             <li aria-hidden>/</li>
             <li>
-              <Box component={NextLink} href="/templates" sx={linkSx}>
-                Templates
+              <Box component={LocaleLink} href="/templates" sx={linkSx}>
+                {t("publicTemplates.detail.templates")}
               </Box>
             </li>
             <li aria-hidden>/</li>
@@ -108,7 +112,7 @@ export default function TemplateDetail({ template, more, moreTitle }: TemplateDe
               <PaperImage
                 key={src}
                 src={src}
-                alt={`${name} resume template, page ${index + 1}`}
+                alt={t("publicTemplates.detail.pageAlt", { name, number: index + 1 })}
                 eager={index === 0}
                 sx={(theme) => ({
                   border: `1px solid ${theme.tokens.paper.line}`,
@@ -129,7 +133,7 @@ export default function TemplateDetail({ template, more, moreTitle }: TemplateDe
             }}
           >
             <DisplayTitle level={1} sx={(theme) => ({ fontSize: theme.tokens.publicType.section })}>
-              {`${name} resume template`}
+              {t("publicTemplates.detail.title", { name })}
             </DisplayTitle>
             {template.description && (
               <Typography variant="body1" sx={{ color: "text.secondary" }}>
@@ -138,11 +142,11 @@ export default function TemplateDetail({ template, more, moreTitle }: TemplateDe
             )}
             <Box component="dl" sx={{ m: 0, borderBottom: 1, borderColor: "divider" }}>
               {template.styles.length > 0 && (
-                <Fact label="Styles">{template.styles.join(", ")}</Fact>
+                <Fact label={t("publicTemplates.detail.styles")}>{template.styles.join(", ")}</Fact>
               )}
-              <Fact label="Photo spot">{template.has_photo_spot ? "Yes" : "No"}</Fact>
-              {threeD && <Fact label="3D">3D pictures drawn from the template&apos;s scene</Fact>}
-              {ats && <Fact label="ATS">Built for applicant tracking systems</Fact>}
+              <Fact label={t("publicTemplates.detail.photoSpot")}>{template.has_photo_spot ? t("publicTemplates.detail.yes") : t("publicTemplates.detail.no")}</Fact>
+              {threeD && <Fact label={t("publicTemplates.detail.threeD")}>{t("publicTemplates.detail.threeDText")}</Fact>}
+              {ats && <Fact label={t("publicTemplates.detail.ats")}>{t("publicTemplates.detail.atsText")}</Fact>}
             </Box>
             <Box sx={{ display: "flex", flexDirection: "column", gap: 1.25, alignItems: "flex-start" }}>
               <UseTemplateButton templateId={template.id} />
@@ -151,7 +155,7 @@ export default function TemplateDetail({ template, more, moreTitle }: TemplateDe
                 component="p"
                 sx={(theme) => ({ m: 0, fontFamily: theme.tokens.font.mono, fontWeight: 400, lineHeight: 1.5, color: "text.secondary" })}
               >
-                {PRICE_LINE}
+                {priceLine(tCommon, locale)}
               </Typography>
             </Box>
           </Box>
@@ -178,7 +182,7 @@ export default function TemplateDetail({ template, more, moreTitle }: TemplateDe
             </Box>
           </>
         )}
-        <ArrowLink href="/templates">All templates</ArrowLink>
+        <ArrowLink href="/templates">{t("publicTemplates.detail.allTemplates")}</ArrowLink>
       </PublicSection>
     </>
   );

@@ -1,7 +1,7 @@
 /**
  * URL helpers for My CVs and the Applications page, shared by the views,
  * the tabs, the CV List panel and the CV actions (same idea as
- * `app/jobs/jobsRoutes.ts`).
+ * `app/[locale]/jobs/jobsRoutes.ts`).
  */
 
 /** My CVs: the All CVs gallery tab. */

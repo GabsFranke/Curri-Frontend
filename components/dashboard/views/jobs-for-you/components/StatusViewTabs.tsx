@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Tab, Tabs } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import type { FeedCounts, FeedView } from "@/types/jobs.types";
@@ -16,9 +17,6 @@ export interface StatusViewTabsProps {
   sx?: SxProps<Theme>;
 }
 
-const withCount = (label: string, count: number | undefined) =>
-  count === undefined ? label : `${label} (${count})`;
-
 /** Id of a status view's tab; the controlled list is labelled by the selected one. */
 export const statusViewTabId = (view: FeedView) => `jobs-status-tab-${view}`;
 
@@ -32,13 +30,20 @@ const LOCKED_VIEWS: Partial<Record<FeedView, LockedFeature>> = { saved: "save", 
  * them.
  */
 export default function StatusViewTabs({ view, counts, onChange, controlsId, sx }: StatusViewTabsProps) {
+  const t = useTranslations("jobsForYou");
   const { guest, requestAccess } = useJobsAccess();
   const lockedFeature = (value: FeedView) => (guest ? LOCKED_VIEWS[value] : undefined);
   const options: Array<{ value: FeedView; label: string }> = [
-    { value: "all", label: counts && counts.new > 0 ? `All (${counts.new} new)` : "All" },
-    { value: "saved", label: withCount("Saved", counts?.saved) },
-    { value: "applied", label: withCount("Applied", counts?.applied) },
-    { value: "hidden", label: withCount("Hidden", counts?.hidden) },
+    { value: "all", label: counts && counts.new > 0 ? t("statusViewTabs.allNew", { count: counts.new }) : t("statusViewTabs.all") },
+    { value: "saved", label: counts?.saved === undefined ? t("statusViewTabs.saved") : t("statusViewTabs.savedCount", { count: counts.saved }) },
+    {
+      value: "applied",
+      label: counts?.applied === undefined ? t("statusViewTabs.applied") : t("statusViewTabs.appliedCount", { count: counts.applied }),
+    },
+    {
+      value: "hidden",
+      label: counts?.hidden === undefined ? t("statusViewTabs.hidden") : t("statusViewTabs.hiddenCount", { count: counts.hidden }),
+    },
   ];
 
   return (
@@ -50,7 +55,7 @@ export default function StatusViewTabs({ view, counts, onChange, controlsId, sx 
         else onChange(next);
       }}
       variant="scrollable"
-      aria-label="Job status"
+      aria-label={t("statusViewTabs.label")}
       sx={[{ minHeight: 40 }, ...(Array.isArray(sx) ? sx : [sx])]}
     >
       {options.map((option) => {

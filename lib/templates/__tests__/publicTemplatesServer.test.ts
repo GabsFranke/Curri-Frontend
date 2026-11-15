@@ -153,3 +153,36 @@ describe("fetchPublicTemplate", () => {
     }
   );
 });
+
+describe("the templates in a locale", () => {
+  const urls = () => fetchMock.mock.calls.map(([url]) => url as string);
+
+  it("asks for a locale other than the default, on a page, on the whole list and on one template", async () => {
+    fetchMock.mockResolvedValue(answer({ data: templates(1, 1), total: 1 }));
+    await fetchPublicTemplatesPage(0, "es");
+    await fetchAllPublicTemplates("fr");
+    fetchMock.mockResolvedValue(answer(template(1)));
+    await fetchPublicTemplate("key-1", "pt");
+
+    expect(urls()).toEqual([
+      "https://api.test/api/v1/public/templates?limit=24&offset=0&locale=es",
+      "https://api.test/api/v1/public/templates?limit=24&offset=0&locale=fr",
+      "https://api.test/api/v1/public/templates/key-1?locale=pt",
+    ]);
+  });
+
+  it("asks for no locale in the default one", async () => {
+    fetchMock.mockResolvedValue(answer(template(1)));
+
+    await fetchPublicTemplate("key-1", "en");
+
+    expect(urls()).toEqual(["https://api.test/api/v1/public/templates/key-1"]);
+  });
+
+  it("sends the request again without the locale when a backend without translations rejects it", async () => {
+    fetchMock.mockResolvedValueOnce(answer({}, 400)).mockResolvedValueOnce(answer(template(1)));
+
+    await expect(fetchPublicTemplate("key-1", "es")).resolves.toEqual(template(1));
+    expect(urls()).toEqual(["https://api.test/api/v1/public/templates/key-1?locale=es", "https://api.test/api/v1/public/templates/key-1"]);
+  });
+});

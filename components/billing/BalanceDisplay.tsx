@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useLocale, useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import IconButton from "@mui/material/IconButton";
@@ -78,12 +79,7 @@ interface BalanceDisplayProps {
  * @param balanceCents - Balance in cents
  * @returns Formatted USD string (e.g., "$10.50")
  */
-const formatBalance = (balanceCents: number | null): string => {
-  if (balanceCents === null) {
-    return "$0.00";
-  }
-  return formatCredit(balanceCents);
-};
+const formatBalance = (balanceCents: number | null, locale: string): string => formatCredit(balanceCents ?? 0, locale);
 
 const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
   balanceCents,
@@ -99,6 +95,8 @@ const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
   showSubscriptionContext = true,
   sx,
 }) => {
+  const t = useTranslations("app.billing.display");
+  const locale = useLocale();
   const handleRefresh = () => {
     onRefresh?.();
   };
@@ -112,10 +110,10 @@ const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
   const hasActiveSubscription =
     subscription && ["ACTIVE", "TRIALING"].includes(subscription.status);
   const nextCreditDate = hasActiveSubscription
-    ? formatShortDate(subscription.current_period_end)
+    ? formatShortDate(subscription.current_period_end, locale)
     : null;
   const nextCreditAmount = tierConfig
-    ? formatCurrency(tierConfig.monthlyCreditsCents)
+    ? formatCurrency(tierConfig.monthlyCreditsCents, locale)
     : null;
 
   if (variant === "compact") {
@@ -133,7 +131,7 @@ const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
         ) : (
           <>
             {isLowBalance && (
-              <Tooltip title="Low balance">
+              <Tooltip title={t("lowBalance")}>
                 <WarningAmberIcon fontSize="inherit" sx={{ color: "warning.main" }} />
               </Tooltip>
             )}
@@ -145,7 +143,7 @@ const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
                 color: isLowBalance ? "warning.text" : "text.primary",
               })}
             >
-              {formatBalance(balanceCents)}
+              {formatBalance(balanceCents, locale)}
             </Typography>
             {showRefresh && (
               <IconButton
@@ -184,7 +182,7 @@ const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
             <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
               <CircularProgress size={20} />
               <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                Loading balance...
+                {t("loading")}
               </Typography>
             </Box>
           ) : error ? (
@@ -195,7 +193,7 @@ const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
                 fontWeight: 500,
               }}
             >
-              Error loading balance
+              {t("loadError")}
             </Typography>
           ) : (
             <Box sx={{ display: "flex", alignItems: "baseline", gap: 1 }}>
@@ -206,10 +204,10 @@ const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
                   color: isLowBalance ? "warning.text" : "primary.text",
                 })}
               >
-                {formatBalance(balanceCents)}
+                {formatBalance(balanceCents, locale)}
               </Typography>
               {isLowBalance && (
-                <Tooltip title="Low balance - consider adding funds">
+                <Tooltip title={t("lowBalanceHint")}>
                   <WarningAmberIcon fontSize="medium" sx={{ color: "warning.main" }} />
                 </Tooltip>
               )}
@@ -221,11 +219,11 @@ const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
               color: "text.secondary",
               mt: 0.5
             }}>
-            Available credits
+            {t("available")}
           </Typography>
         </Box>
         {showRefresh && (
-          <Tooltip title="Refresh balance">
+          <Tooltip title={t("refresh")}>
             <IconButton
               size="small"
               onClick={handleRefresh}
@@ -263,10 +261,10 @@ const BalanceDisplay: React.FC<BalanceDisplayProps> = ({
                 color: "text.secondary",
                 display: "block"
               }}>
-              Next credit addition
+              {t("nextCredit")}
             </Typography>
             <Typography variant="body2" sx={{ fontWeight: 600 }}>
-              {nextCreditAmount} on {nextCreditDate}
+              {t("nextCreditLine", { amount: nextCreditAmount ?? "", date: nextCreditDate ?? "" })}
             </Typography>
           </Box>
           <Chip

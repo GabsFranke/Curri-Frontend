@@ -1,27 +1,26 @@
 "use client";
 
 import { useState } from "react";
+import { useFormatter, useTranslations } from "next-intl";
 import { Box, Link, TextField } from "@mui/material";
 import {
   CUSTOM_DESCRIPTION_MAX_LENGTH,
   CUSTOM_DESCRIPTION_MIN_LENGTH,
   pastedDescriptionLength,
 } from "@/lib/jobs/jobUtils";
+import { englishJobsT, type JobsT } from "../jobsT";
 
-export const FULL_DESCRIPTION_HELP =
-  "Copy it from the original posting. It is saved for you only and used for scoring and CV tailoring.";
+export const FULL_DESCRIPTION_HELP = englishJobsT("fullDescription.help");
 
 /** The link that opens the optional field of the Tailor CV and Score dialogs. */
-export const ADD_FULL_DESCRIPTION_LABEL = "Add the full job description (optional)";
+export const ADD_FULL_DESCRIPTION_LABEL = englishJobsT("fullDescription.add");
 
 /** Fallback of a failed save of a pasted description. */
-export const SAVE_DESCRIPTION_FAILED = "Could not save the description. Please try again.";
-
-const formatCount = (count: number) => count.toLocaleString("en-US");
+export const SAVE_DESCRIPTION_FAILED = englishJobsT("fullDescription.saveFailed");
 
 /** The message for a text over the limit (shown as soon as it is pasted). */
-function tooLongMessage(length: number): string {
-  return `Too long (${formatCount(length)} / ${formatCount(CUSTOM_DESCRIPTION_MAX_LENGTH)} characters). Shorten it to save it.`;
+function tooLongMessage(length: number, t: JobsT): string {
+  return t("fullDescription.tooLong", { length, max: CUSTOM_DESCRIPTION_MAX_LENGTH });
 }
 
 /**
@@ -29,11 +28,11 @@ function tooLongMessage(length: number): string {
  * (blank means nothing to save). Counts what the backend counts
  * (`pastedDescriptionLength`).
  */
-export function fullDescriptionError(text: string): string | null {
+export function fullDescriptionError(text: string, t: JobsT = englishJobsT): string | null {
   const length = pastedDescriptionLength(text);
-  if (length > CUSTOM_DESCRIPTION_MAX_LENGTH) return tooLongMessage(length);
+  if (length > CUSTOM_DESCRIPTION_MAX_LENGTH) return tooLongMessage(length, t);
   return length > 0 && length < CUSTOM_DESCRIPTION_MIN_LENGTH
-    ? `Paste at least ${CUSTOM_DESCRIPTION_MIN_LENGTH} characters (${length} so far).`
+    ? t("fullDescription.tooShort", { min: CUSTOM_DESCRIPTION_MIN_LENGTH, length })
     : null;
 }
 
@@ -57,11 +56,13 @@ export default function FullDescriptionField({
   value,
   onChange,
   error,
-  label = "Full description",
+  label,
   disabled = false,
   autoFocus = false,
   minRows = 6,
 }: FullDescriptionFieldProps) {
+  const t = useTranslations("jobsForYou");
+  const format = useFormatter();
   const count = pastedDescriptionLength(value);
   const tooLong = count > CUSTOM_DESCRIPTION_MAX_LENGTH;
   return (
@@ -70,7 +71,7 @@ export default function FullDescriptionField({
       multiline
       minRows={minRows}
       maxRows={16}
-      label={label}
+      label={label ?? t("fullDescription.label")}
       value={value}
       onChange={(event) => onChange(event.target.value)}
       disabled={disabled}
@@ -80,10 +81,10 @@ export default function FullDescriptionField({
         <Box component="span" sx={{ display: "flex", justifyContent: "space-between", gap: 2 }}>
           {/* Errors from a save attempt are announced; the live length note is not (it changes per key). */}
           <span role={error ? "alert" : undefined}>
-            {error ?? (tooLong ? tooLongMessage(count) : FULL_DESCRIPTION_HELP)}
+            {error ?? (tooLong ? tooLongMessage(count, t) : t("fullDescription.help"))}
           </span>
           <Box component="span" sx={{ flexShrink: 0 }}>
-            {`${formatCount(count)} / ${formatCount(CUSTOM_DESCRIPTION_MAX_LENGTH)}`}
+            {`${format.number(count)} / ${format.number(CUSTOM_DESCRIPTION_MAX_LENGTH)}`}
           </Box>
         </Box>
       }
@@ -97,6 +98,7 @@ export default function FullDescriptionField({
  * A text or an error shows the field at once, so neither is ever hidden.
  */
 export function CollapsedFullDescriptionField(props: FullDescriptionFieldProps) {
+  const t = useTranslations("jobsForYou");
   const [expanded, setExpanded] = useState(false);
   if (!expanded && !props.value && !props.error) {
     return (
@@ -108,7 +110,7 @@ export function CollapsedFullDescriptionField(props: FullDescriptionFieldProps) 
         disabled={props.disabled}
         sx={{ alignSelf: "flex-start", textAlign: "left" }}
       >
-        {ADD_FULL_DESCRIPTION_LABEL}
+        {t("fullDescription.add")}
       </Link>
     );
   }

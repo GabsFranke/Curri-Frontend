@@ -3,6 +3,7 @@
  * the sign-up credit and the monthly plan. The home page receipt and the
  * pricing page both read these.
  */
+import { intlLocale } from "@/lib/i18n/format";
 
 /**
  * Estimates, measured 2026-11-06 from billed tokens at prod's 45% markup and
@@ -97,9 +98,13 @@ export function estimateMonth(model: PricedModel, cvs: number, withImport: boole
   };
 }
 
-/** Dollars and cents: "$4.82", or "-$1.00" for a negative amount. */
-export function formatMoney(value: number): string {
-  const cents = toCents(value);
-  const amount = `$${(Math.abs(cents) / 100).toFixed(2)}`;
-  return cents < 0 ? `-${amount}` : amount;
+/** Dollars and cents in the site locale's format: "$4.82" in English, or "-$1.00" for a negative amount. */
+export function formatMoney(value: number, locale = "en"): string {
+  // + 0: a rounded -0 would print as "-$0.00".
+  return new Intl.NumberFormat(intlLocale(locale), { style: "currency", currency: "USD" }).format(toDollars(toCents(value)) + 0);
+}
+
+/** Whole dollars in the site locale's format: "$5" in English. */
+export function formatWholeMoney(value: number, locale = "en"): string {
+  return new Intl.NumberFormat(intlLocale(locale), { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
 }

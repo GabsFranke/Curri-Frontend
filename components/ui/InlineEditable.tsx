@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import Box from "@mui/material/Box";
 import InputBase from "@mui/material/InputBase";
 import type { TypographyProps } from "@mui/material/Typography";
+import { useTranslations } from "next-intl";
 
 export interface InlineEditableProps {
   value: string;
@@ -49,6 +50,7 @@ export default function InlineEditable({
   disabled = false,
   maxLength,
 }: InlineEditableProps) {
+  const t = useTranslations("common");
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
   // The text last saved and the value it replaced: shown until the value prop changes.
@@ -150,7 +152,7 @@ export default function InlineEditable({
       ref={displayRef}
       role="button"
       tabIndex={disabled ? -1 : 0}
-      aria-label={`${label}: ${shown || placeholder || "empty"}. Click to edit`}
+      aria-label={t("ui.inlineEditable.edit", { label, value: shown || placeholder || t("ui.inlineEditable.empty") })}
       aria-disabled={disabled || undefined}
       onClick={start}
       onKeyDown={(event) => {

@@ -1,4 +1,5 @@
-import { useState, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
+import { useState, useCallback, useRef } from 'react';
 import { useBillingStore } from '@/store/billingStore';
 import {
   createSubscriptionCheckout,
@@ -27,6 +28,10 @@ export function useBillingActions(): UseBillingActionsReturn {
   const [isLoading, setIsLoading] = useState(false);
   const { subscription, subscriptionError, fetchBalance, fetchSubscription } = useBillingStore();
   const { showSnackbar } = useSnackbar();
+  const t = useTranslations('app.hooks.billing');
+  // Read when an action runs, not a dependency: the callbacks keep their identity.
+  const tRef = useRef(t);
+  tRef.current = t;
 
   /**
    * Subscribe to a plan
@@ -42,7 +47,7 @@ export function useBillingActions(): UseBillingActionsReturn {
         if (!subscription) {
           // A failed read says nothing about the plan: a subscriber would start a second subscription.
           if (subscriptionError) {
-            throw new Error('Could not load your subscription. Reload the page and try again.');
+            throw new Error(tRef.current('subscriptionLoadFailed'));
           }
           // Create new subscription
           const response = await createSubscriptionCheckout(variantId);
@@ -51,7 +56,7 @@ export function useBillingActions(): UseBillingActionsReturn {
           );
 
           // Show loading feedback while checkout overlay opens
-          showSnackbar('Opening checkout...', 'info');
+          showSnackbar(tRef.current('openingCheckout'), 'info');
 
           // Open Lemon Squeezy checkout overlay
           openLemonSqueezyCheckout(response.checkoutUrl);
@@ -89,7 +94,7 @@ export function useBillingActions(): UseBillingActionsReturn {
       );
 
       // Show loading feedback while checkout overlay opens
-      showSnackbar('Opening checkout...', 'info');
+      showSnackbar(tRef.current('openingCheckout'), 'info');
 
       // Open Lemon Squeezy checkout overlay
       openLemonSqueezyCheckout(response.checkoutUrl);

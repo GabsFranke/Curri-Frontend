@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useTranslations } from "next-intl";
 import { Button, Tooltip } from "@mui/material";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import { isHttpUrl } from "@/lib/jobs/jobUtils";
@@ -23,6 +24,7 @@ export interface ApplyButtonProps {
  * `window.open` runs synchronously in the click handler so popup blockers allow it.
  */
 export default function ApplyButton({ item, onApply, panelOpen = false, variant = "text" }: ApplyButtonProps) {
+  const t = useTranslations("jobsForYou");
   const { job } = item;
   const buttonRef = useRef<HTMLButtonElement>(null);
   const wasOpenRef = useRef(panelOpen);
@@ -44,7 +46,7 @@ export default function ApplyButton({ item, onApply, panelOpen = false, variant 
   };
 
   return (
-    <Tooltip title={canApply ? "Open the job posting" : "No application link for this job"}>
+    <Tooltip title={canApply ? t("applyButton.open") : t("applyButton.noLink")}>
       <span>
         <Button
           ref={buttonRef}
@@ -54,7 +56,7 @@ export default function ApplyButton({ item, onApply, panelOpen = false, variant 
           onClick={handleClick}
           disabled={!canApply}
         >
-          Apply
+          {t("applyButton.apply")}
         </Button>
       </span>
     </Tooltip>

@@ -7,7 +7,7 @@ This directory contains the centralized theme system for the TalentCV applicatio
 ### `theme.ts`
 The main theme file containing:
 - **Modern Color Palettes**: Professional light and dark mode color schemes
-- **Typography**: Geist for body text, Bricolage Grotesque for h1 to h3, Geist Mono for numbers (loaded by next/font in `app/layout.tsx`)
+- **Typography**: Geist for body text, Bricolage Grotesque for h1 to h3, Geist Mono for numbers (loaded by next/font in `styles/fonts.ts`)
 - **Comprehensive Component Overrides**: 30+ MUI component families with consistent styling
 - **Common Styles**: Reusable styling patterns and utilities
 - **Theme Helper Functions**: Utilities for theme-aware styling

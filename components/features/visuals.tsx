@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import type { Theme } from "@mui/material/styles";
@@ -60,11 +61,7 @@ function Tag({ children }: { children: ReactNode }) {
 
 type TemplateLook = "classic" | "modern" | "compact";
 
-const TEMPLATES: { look: TemplateLook; name: string }[] = [
-  { look: "classic", name: "Classic" },
-  { look: "modern", name: "Modern" },
-  { look: "compact", name: "Compact" },
-];
+const LOOKS: TemplateLook[] = ["classic", "modern", "compact"];
 
 /** A few grey text lines on CV paper. */
 function PaperLines({ widths }: { widths: string[] }) {
@@ -78,6 +75,7 @@ function PaperLines({ widths }: { widths: string[] }) {
 }
 
 function MiniCv({ look }: { look: TemplateLook }) {
+  const t = useTranslations("pages");
   const heading = (
     <Typography
       variant="caption"
@@ -93,7 +91,7 @@ function MiniCv({ look }: { look: TemplateLook }) {
         pb: look === "classic" ? 0.5 : 0,
       })}
     >
-      Experience
+      {t("features.visuals.templates.experience")}
     </Typography>
   );
   return (
@@ -122,7 +120,7 @@ function MiniCv({ look }: { look: TemplateLook }) {
             fontFamily: look === "modern" ? theme.tokens.font.display : theme.tokens.font.body,
           })}
         >
-          Maya Patel
+          {t("features.visuals.templates.personName")}
         </Typography>
         <Typography
           variant="caption"
@@ -130,7 +128,7 @@ function MiniCv({ look }: { look: TemplateLook }) {
           noWrap
           sx={(theme) => ({ lineHeight: 1.3, color: look === "modern" ? theme.tokens.paper.accent : theme.tokens.paper.muted })}
         >
-          Frontend Developer
+          {t("features.visuals.templates.personRole")}
         </Typography>
       </Box>
       {heading}
@@ -148,13 +146,14 @@ function MiniCv({ look }: { look: TemplateLook }) {
 
 /** The same CV in three templates, the middle one chosen. */
 export function TemplatesVisual() {
+  const t = useTranslations("pages");
   return (
-    <Frame label="The same CV shown in three templates: Classic, Modern and Compact">
+    <Frame label={t("features.visuals.templates.label")}>
       <Box sx={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 1.5, alignItems: "end" }}>
-        {TEMPLATES.map((template) => {
-          const chosen = template.look === "modern";
+        {LOOKS.map((look) => {
+          const chosen = look === "modern";
           return (
-            <Box key={template.look} sx={{ display: "flex", flexDirection: "column", gap: 1, minWidth: 0 }}>
+            <Box key={look} sx={{ display: "flex", flexDirection: "column", gap: 1, minWidth: 0 }}>
               <Box
                 sx={(theme) => ({
                   borderRadius: `${theme.tokens.radius.sm}px`,
@@ -163,14 +162,14 @@ export function TemplatesVisual() {
                   transform: chosen ? "translateY(-8px)" : "none",
                 })}
               >
-                <MiniCv look={template.look} />
+                <MiniCv look={look} />
               </Box>
               <Typography
                 variant="caption"
                 align="center"
                 sx={(theme) => ({ ...monoCaption(theme), color: chosen ? "primary.text" : "text.secondary" })}
               >
-                {template.name}
+                {t(`features.visuals.templates.${look}`)}
               </Typography>
             </Box>
           );
@@ -178,11 +177,11 @@ export function TemplatesVisual() {
       </Box>
       <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, alignItems: "center", mt: 2, pt: 2, borderTop: 1, borderColor: "divider" }}>
         <Typography variant="caption" sx={{ color: "text.secondary" }}>
-          Design
+          {t("features.visuals.templates.design")}
         </Typography>
-        <Tag>Font: Bricolage</Tag>
-        <Tag>Accent: amber</Tag>
-        <Tag>Margins: 18mm</Tag>
+        <Tag>{t("features.visuals.templates.tagFont")}</Tag>
+        <Tag>{t("features.visuals.templates.tagAccent")}</Tag>
+        <Tag>{t("features.visuals.templates.tagMargins")}</Tag>
       </Box>
     </Frame>
   );
@@ -194,12 +193,13 @@ export function TemplatesVisual() {
  * `templates`; `TemplatesVisual` is for when there are fewer.
  */
 export function RealTemplatesVisual({ templates }: { templates: PublicTemplate[] }) {
+  const t = useTranslations("pages");
   const shown = templates.slice(0, 3);
   const names = shown.map((template) => template.name);
   return (
     <Box
       role="img"
-      aria-label={`The same CV in three templates: ${names.slice(0, -1).join(", ")} and ${names.at(-1)}`}
+      aria-label={t("features.visuals.templates.realLabel", { start: names.slice(0, -1).join(", "), last: names.at(-1) ?? "" })}
       sx={(theme) => ({
         display: "flex",
         flexDirection: "column",

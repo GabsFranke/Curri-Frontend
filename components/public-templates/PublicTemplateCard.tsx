@@ -1,6 +1,7 @@
 "use client";
 
 import type { MouseEvent, ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import EntityCard from "@/components/ui/EntityCard";
 import type { PublicTemplate } from "@/components/features/types";
@@ -20,6 +21,7 @@ export interface PublicTemplateCardProps {
 
 /** One template: the gallery's medium card, its preview and title linking to the template's page. */
 export default function PublicTemplateCard({ template, eager = false, onOpen, meta }: PublicTemplateCardProps) {
+  const t = useTranslations("pages");
   return (
     <Box
       sx={(theme) => ({
@@ -48,7 +50,7 @@ export default function PublicTemplateCard({ template, eager = false, onOpen, me
           <Box
             sx={(theme) => ({ width: THUMBNAIL_WIDTH, flex: "none", boxShadow: theme.tokens.shadow.md, pointerEvents: "none" })}
           >
-            <PaperImage src={template.card} alt={`${template.name} resume template`} eager={eager} />
+            <PaperImage src={template.card} alt={t("publicTemplates.card.alt", { name: template.name })} eager={eager} />
           </Box>
         }
         tags={template.styles}

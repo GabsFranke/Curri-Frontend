@@ -1,17 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocale as useSiteLocale, useTranslations } from "next-intl";
 import { Autocomplete, Box, InputAdornment, TextField, Typography } from "@mui/material";
 import { jobsPaperSx } from "@/components/jobs/JobsDialog";
+import { intlLocale } from "@/lib/i18n/format";
 import { formatSalaryAmount, getJobsErrorMessage } from "@/lib/jobs/jobUtils";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import type { SalaryFilterPeriod } from "@/types/jobs.types";
 import { useSalaryOptions } from "../hooks/useSalaryOptions";
 import { ChoiceChip, SegmentedChoice } from "./FilterChoices";
-
-const PERIOD_OPTIONS: ReadonlyArray<{ value: SalaryFilterPeriod; label: string }> = [
-  { value: "month", label: "Per month" },
-  { value: "year", label: "Per year" },
-];
 
 const SHORTHAND: Record<string, number> = { k: 1_000, m: 1_000_000 };
 
@@ -38,7 +36,7 @@ const countOf = (text: string, character: string) => text.split(character).lengt
  * is decimal only when that separator is `locale`'s decimal one. Returns the
  * whole amount (rounded), `undefined` for a blank text, null for anything else.
  */
-export function parseSalaryAmount(text: string, locale = "en-US"): number | null | undefined {
+export function parseSalaryAmount(text: string, locale: string): number | null | undefined {
   if (!text.trim()) return undefined;
   let value = text
     .replace(/[\s'’]/g, "")
@@ -75,35 +73,37 @@ export function parseSalaryAmount(text: string, locale = "en-US"): number | null
 }
 
 /** An amount with the locale's grouping ("2.000.000" in es-AR). */
-export function formatAmountInput(amount: number, locale = "en-US"): string {
+export function formatAmountInput(amount: number, locale: string): string {
   try {
     return new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(amount);
   } catch {
-    return new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(amount);
+    return new Intl.NumberFormat(intlLocale("en"), { maximumFractionDigits: 0 }).format(amount);
   }
 }
 
-let currencyNames: Intl.DisplayNames | null | undefined;
+const currencyNames = new Map<string, Intl.DisplayNames | null>();
 
-/** "Argentine Peso (ARS)"; the code alone when Intl does not know it. */
-export function currencyLabel(code: string): string {
-  if (currencyNames === undefined) {
+/** "Argentine Peso (ARS)" in the site locale; the code alone when Intl does not know it. */
+export function currencyLabel(code: string, locale: string): string {
+  let names = currencyNames.get(locale);
+  if (names === undefined) {
     try {
-      currencyNames = new Intl.DisplayNames(["en"], { type: "currency" });
+      names = new Intl.DisplayNames([intlLocale(locale)], { type: "currency" });
     } catch {
-      currencyNames = null;
+      names = null;
     }
+    currencyNames.set(locale, names);
   }
   let name: string | undefined;
   try {
-    name = currencyNames?.of(code);
+    name = names?.of(code);
   } catch {
     name = undefined;
   }
   return name && name !== code ? `${name} (${code})` : code;
 }
 
-const browserLocale = () => (typeof navigator !== "undefined" && navigator.language) || "en-US";
+const browserLocale = (fallback: string) => (typeof navigator !== "undefined" && navigator.language) || fallback;
 
 export interface SalaryAmountInputProps {
   /** The public board's Location (comma-separated ISO codes), which its salary options are for. */
@@ -140,7 +140,14 @@ export default function SalaryAmountInput({
   locale: localeProp,
   where,
 }: SalaryAmountInputProps) {
-  const locale = useMemo(() => localeProp ?? browserLocale(), [localeProp]);
+  const t = useTranslations("jobsForYou");
+  const jobsText = useJobsText();
+  const siteLocale = useSiteLocale();
+  const periodOptions: ReadonlyArray<{ value: SalaryFilterPeriod; label: string }> = [
+    { value: "month", label: t("salaryAmountInput.perMonth") },
+    { value: "year", label: t("salaryAmountInput.perYear") },
+  ];
+  const locale = useMemo(() => localeProp ?? browserLocale(intlLocale(siteLocale)), [localeProp, siteLocale]);
   // Until the default currency is known nothing can be typed; if it cannot be loaded, USD (the filter's default).
   const {
     currency: shownCurrency,
@@ -175,14 +182,12 @@ export default function SalaryAmountInput({
     return shownCurrency && !list.includes(shownCurrency) ? [shownCurrency, ...list] : list;
   }, [currencies, shownCurrency]);
 
-  const perLabel = period === "month" ? "per month" : "per year";
-
   /** Reads the typed text: a valid amount is staged and shown formatted; anything else keeps the staged one. */
   const commit = () => {
     if (!shownCurrency) return;
     const parsed = parseSalaryAmount(text, locale);
     if (parsed === null) {
-      setError("Type the amount in digits, or with k or m: 80k, 1,5m.");
+      setError(t("salaryAmountInput.invalid"));
       return;
     }
     setError(null);
@@ -203,19 +208,19 @@ export default function SalaryAmountInput({
           onChange={(_event, code) => {
             if (code && code !== shownCurrency) onCurrencyChange(code);
           }}
-          getOptionLabel={currencyLabel}
+          getOptionLabel={(code) => currencyLabel(code, siteLocale)}
           loading={currencies === undefined && listError === undefined}
           disabled={!shownCurrency}
           slotProps={{ paper: { sx: jobsPaperSx } }}
           sx={{ flex: "1 1 240px", minWidth: 0 }}
-          renderInput={(params) => <TextField {...params} size="small" label="Currency" />}
+          renderInput={(params) => <TextField {...params} size="small" label={t("salaryAmountInput.currency")} />}
         />
-        <SegmentedChoice label="Salary period" options={PERIOD_OPTIONS} value={period} onChange={onPeriodChange} />
+        <SegmentedChoice label={t("salaryAmountInput.period")} options={periodOptions} value={period} onChange={onPeriodChange} />
       </Box>
 
       <TextField
         size="small"
-        label={`Minimum ${perLabel}`}
+        label={t(`salaryAmountInput.minimum.${period}`)}
         value={text}
         onChange={(event) => {
           setText(event.target.value);
@@ -230,7 +235,7 @@ export default function SalaryAmountInput({
         }}
         disabled={!shownCurrency}
         error={Boolean(error)}
-        helperText={error ?? "Type an amount, or use k and m: 80k, 1,5m."}
+        helperText={error ?? t("salaryAmountInput.helper")}
         slotProps={{
           // Text, not decimal: k and m must be on the keyboard.
           htmlInput: { inputMode: "text", autoComplete: "off" },
@@ -250,13 +255,13 @@ export default function SalaryAmountInput({
               color: "text.secondary",
               mb: 0.75
             }}>
-            {`Suggestions ${perLabel}`}
+            {t(`salaryAmountInput.suggestions.${period}`)}
           </Typography>
-          <Box role="group" aria-label={`Suggested amounts ${perLabel}`} sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+          <Box role="group" aria-label={t(`salaryAmountInput.suggestedAmounts.${period}`)} sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
             {suggestions.map((suggestion) => (
               <ChoiceChip
                 key={suggestion}
-                label={formatSalaryAmount(suggestion, shownCurrency)}
+                label={formatSalaryAmount(suggestion, shownCurrency, jobsText)}
                 numeric
                 selected={!error && amount === suggestion}
                 onClick={() => {
@@ -271,7 +276,7 @@ export default function SalaryAmountInput({
       )}
       {optionsError !== undefined && (
         <Typography variant="caption" sx={{ color: "text.secondary" }}>
-          {getJobsErrorMessage(optionsError, "Could not load the currencies and suggested amounts.")}
+          {getJobsErrorMessage(optionsError, t("salaryAmountInput.loadFailed"), jobsText)}
         </Typography>
       )}
     </Box>

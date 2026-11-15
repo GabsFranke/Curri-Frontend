@@ -1,6 +1,7 @@
 "use client";
 
 import { Component, ErrorInfo, ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import logger from "../lib/logger"; // Assuming logger.ts is in lib
 
 interface ErrorBoundaryProps {
@@ -11,6 +12,16 @@ interface ErrorBoundaryProps {
 interface ErrorBoundaryState {
   hasError: boolean;
   error?: Error;
+}
+
+function DefaultFallback() {
+  const t = useTranslations("common");
+  return (
+    <div>
+      <h2>{t("errorBoundary.title")}</h2>
+      <p>{t("errorBoundary.body")}</p>
+    </div>
+  );
 }
 
 class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
@@ -44,14 +55,7 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
       if (this.props.fallback) {
         return this.props.fallback;
       }
-      return (
-        <div>
-          <h2>Something went wrong.</h2>
-          <p>{`We've`} been notified and are looking into it.</p>
-          {/* You could add a button to try reloading or go to homepage */}
-          {/* <button onClick={() => window.location.reload()}>Try Again</button> */}
-        </div>
-      );
+      return <DefaultFallback />;
     }
 
     return this.props.children;

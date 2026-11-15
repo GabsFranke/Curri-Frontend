@@ -1,0 +1,442 @@
+{
+  "ui": {
+    "loading": "Lädt ...",
+    "addToChat": {
+      "added": "\"{label}\" zum Chat-Kontext hinzugefügt",
+      "tooltip": "Zum Chat hinzufügen",
+      "labelled": "{label} zum Chat hinzufügen"
+    },
+    "colorPicker": {
+      "area": "Sättigung und Helligkeit",
+      "areaValue": "Sättigung {saturation} %, Helligkeit {brightness} %",
+      "hue": "Farbton",
+      "hueValue": "{degrees} Grad",
+      "hex": "Hex",
+      "hexError": "Gib sechs Hex-Ziffern ein, zum Beispiel 2C5282."
+    },
+    "entityCard": {
+      "select": "{title} auswählen",
+      "open": "{title} öffnen",
+      "tags": "Schlagwörter",
+      "moreTags": "{count, plural, one {weiteres Schlagwort} other {weitere Schlagwörter}}"
+    },
+    "entityMenu": {
+      "more": "Weitere Aktionen",
+      "delete": "Löschen",
+      "keep": "Behalten",
+      "confirm": "{name} löschen?"
+    },
+    "fontPicker": {
+      "web": "Webschriften",
+      "system": "Systemschriften",
+      "inUse": "In Verwendung"
+    },
+    "inlineEditable": {
+      "edit": "{label}: {value}. Zum Bearbeiten klicken",
+      "empty": "leer"
+    },
+    "matchRing": {
+      "Strong": "Sehr gute Passung",
+      "Good": "Gute Passung",
+      "Stretch": "Ambitioniert"
+    },
+    "requirement": {
+      "met": "Erfüllt",
+      "partial": "Teilweise erfüllt",
+      "missing": "Fehlt"
+    },
+    "status": {
+      "Draft": "Entwurf",
+      "Ready": "Bereit",
+      "Finalized": "Finalisiert",
+      "Archived": "Archiviert",
+      "Saved": "Gespeichert",
+      "Applied": "Beworben",
+      "Interviewing": "Im Gespräch",
+      "Offer": "Angebot",
+      "Closed": "Abgeschlossen"
+    },
+    "selectRow": {
+      "choose": "Auswählen"
+    },
+    "sliderRow": {
+      "mixed": "Gemischt"
+    },
+    "toolbar": {
+      "clearSearch": "Suche leeren"
+    },
+    "viewMenu": {
+      "label": "Ansicht",
+      "labelWithFilters": "Ansicht, {count, plural, one {# Filter} other {# Filter}} aktiv",
+      "clear": "Filter zurücksetzen"
+    },
+    "errors": {
+      "somethingWrong": "Etwas ist schiefgelaufen",
+      "unexpected": "Ein unerwarteter Fehler ist aufgetreten",
+      "generic": "Ein Fehler ist aufgetreten",
+      "tryAgain": "Erneut versuchen",
+      "retry": "erneut versuchen",
+      "sessionsTitle": "Sitzungen konnten nicht geladen werden",
+      "createSession": "Neue Sitzung erstellen",
+      "cvTitle": "CV konnte nicht geladen werden",
+      "goBack": "Zurück",
+      "networkTitle": "Verbindungsproblem",
+      "networkMessage": "Bitte prüfe deine Internetverbindung und versuche es erneut.",
+      "deniedTitle": "Zugriff verweigert",
+      "deniedMessage": "Du hast keine Berechtigung für diese Ressource.",
+      "signIn": "Anmelden",
+      "notFoundTitle": "Nicht gefunden",
+      "notFoundMessage": "Gesucht: {resource}. Sie existiert nicht oder wurde entfernt.",
+      "resource": "Ressource",
+      "goHome": "Zur Startseite",
+      "appTitle": "Anwendungsfehler",
+      "appMessage": "In der Anwendung ist etwas schiefgelaufen. Bitte lade die Seite neu.",
+      "refresh": "Seite neu laden",
+      "timeoutTitle": "Zeitüberschreitung beim Laden",
+      "timeoutMessage": "Die Anfrage dauert länger als erwartet ({seconds} s). Bitte versuche es erneut."
+    },
+    "collection": {
+      "bulkActions": "Sammelaktionen"
+    },
+    "detailPanel": {
+      "loading": "Lädt"
+    },
+    "document": {
+      "outline": "Gliederung",
+      "suggestions": "{count, plural, one {# Vorschlag} other {# Vorschläge}}"
+    },
+    "workspace": {
+      "canvas": "Arbeitsfläche",
+      "panel": "Seitenleiste",
+      "inspector": "Inspektor"
+    },
+    "suggestion": {
+      "undo": "Rückgängig",
+      "accept": "Übernehmen",
+      "current": "Aktueller Text:",
+      "suggested": "Vorschlag:"
+    },
+    "swr": {
+      "empty": "Keine Daten verfügbar",
+      "noSessions": "Keine Chat-Sitzungen gefunden",
+      "cvNotFound": "CV nicht gefunden",
+      "signIn": "Bitte melde dich an, um auf diese Ressource zuzugreifen.",
+      "notFound": "Die angeforderte Ressource wurde nicht gefunden.",
+      "server": "Ein Serverfehler ist aufgetreten. Bitte versuche es später erneut.",
+      "network": "Netzwerkfehler. Bitte prüfe deine Verbindung.",
+      "unexpected": "Ein unerwarteter Fehler ist aufgetreten."
+    }
+  },
+  "structuredData": {
+    "description": "KI-Lebenslauf-Generator, der deinen Lebenslauf an jede Stellenanzeige anpasst. Lade deinen Lebenslauf hoch, wähle einen Job oder füge eine Stellenanzeige ein, prüfe jede Änderung und lade das PDF herunter.",
+    "browserRequirements": "Erfordert JavaScript. Erfordert HTML5.",
+    "featureList": [
+      "Inhalte per KI erstellen",
+      "Professionelle CV-Vorlagen",
+      "ATS-freundliche Formatierung",
+      "KI-Stufen Schnell, Standard und Beste (Claude und GLM)",
+      "Profiloptimierung",
+      "Lebenslauf auf die jeweilige Stelle anpassen",
+      "PDF-Erstellung",
+      "Eigene Vorlagen",
+      "Direkt im Text bearbeiten",
+      "Stil anpassen",
+      "Jobbörse mit Match-Werten",
+      "Bewerbungstracker"
+    ]
+  },
+  "cookies": {
+    "region": "Cookie-Einstellungen",
+    "title": "Cookie-Einstellungen",
+    "rejectClose": "Nicht notwendige Cookies ablehnen",
+    "intro": "Wir verwenden Cookies, um deine Erfahrung auf unserer Website zu verbessern. Notwendige Cookies sind für den Betrieb der Website erforderlich. Analyse-Cookies helfen uns zu verstehen, wie du Curri nutzt, damit wir es verbessern können.",
+    "essentialTitle": "Notwendige Cookies (immer aktiv)",
+    "essentialBody": "Erforderlich für Anmeldung, Sicherheit und die grundlegenden Funktionen der Website. Sie können nicht deaktiviert werden.",
+    "analyticsTitle": "Analyse-Cookies (optional)",
+    "analyticsBody": "Google Analytics hilft uns zu verstehen, wie Besucher unsere Website nutzen. Die Daten sind anonymisiert und helfen uns, Curri zu verbessern.",
+    "acceptAll": "Alle akzeptieren",
+    "rejectAll": "Nur notwendige",
+    "hideDetails": "Details ausblenden",
+    "showDetails": "Cookie-Details",
+    "legal": "Lies unsere <privacy>Datenschutzerklärung</privacy> und unsere <terms>Nutzungsbedingungen</terms>"
+  },
+  "theme": {
+    "groups": {
+      "light": "Helle Designs",
+      "dark": "Dunkle Designs",
+      "accessible": "Barrierefreie Designs"
+    }
+  },
+  "toast": {
+    "notifications": "Benachrichtigungen",
+    "close": "Schließen"
+  },
+  "profileMenu": {
+    "logIn": "Anmelden",
+    "account": "Dein Konto",
+    "accountLabel": "Konto: {name}",
+    "back": "Zurück",
+    "settings": "Einstellungen",
+    "billing": "Abrechnung",
+    "theme": "Design",
+    "language": "Sprache",
+    "logOut": "Abmelden"
+  },
+  "languageMenu": {
+    "label": "Sprache: {language} ({code})",
+    "saveFailed": "Deine Sprache konnte nicht gespeichert werden. Bitte versuche es erneut."
+  },
+  "footer": {
+    "tagline": "KI-Lebenslauf-Generator und kostenlose Jobbörse.",
+    "copyright": "©{year} Curri",
+    "columns": {
+      "product": "Produkt",
+      "resources": "Ressourcen",
+      "legal": "Rechtliches"
+    },
+    "links": {
+      "jobs": "Jobs",
+      "features": "Funktionen",
+      "resumeBuilder": "Lebenslauf-Generator",
+      "atsOptimization": "ATS-Optimierung",
+      "jobSearch": "Jobsuche",
+      "applicationTracker": "Bewerbungstracker",
+      "pricing": "Preise",
+      "blog": "Blog",
+      "templates": "Vorlagen",
+      "careerCoaching": "Karrierecoaching",
+      "contact": "Kontakt",
+      "terms": "Nutzungsbedingungen",
+      "privacy": "Datenschutz",
+      "refunds": "Erstattungen"
+    }
+  },
+  "navbar": {
+    "main": "Hauptmenü",
+    "menu": "Menü",
+    "openMenu": "Menü öffnen",
+    "dashboard": "Dashboard",
+    "logIn": "Anmelden",
+    "startFree": "Kostenlos starten",
+    "links": {
+      "jobs": "Jobs",
+      "features": "Funktionen",
+      "templates": "Vorlagen",
+      "pricing": "Preise",
+      "blog": "Blog"
+    }
+  },
+  "consent": {
+    "title": "Willkommen bei Curri!",
+    "subtitle": "Bevor es losgeht, lies bitte unsere Richtlinien und stimme ihnen zu:",
+    "accept": "Zustimmen und fortfahren",
+    "processing": "Wird verarbeitet ...",
+    "saveFailed": "Deine Zustimmung konnte nicht gespeichert werden. Bitte versuche es erneut.",
+    "terms": "Ich habe die <link>Nutzungsbedingungen</link> gelesen und stimme ihnen zu",
+    "privacy": "Ich habe die <link>Datenschutzerklärung</link> gelesen und stimme ihr zu",
+    "notice": "Mit deiner Zustimmung bestätigst du, dass deine Daten bei Amazon Web Services (Amazon Bedrock) von KI-Modellen von Anthropic (Claude) und Z.ai (GLM) verarbeitet werden, um CV-Inhalte zu erstellen, und bei Google Cloud gespeichert werden."
+  },
+  "publicCta": {
+    "startFree": "Kostenlos starten mit {credit} Guthaben",
+    "priceLine": "Kein Abo nötig. Etwa {price} pro CV mit {model}."
+  },
+  "costEstimate": {
+    "title": "Schätzung · erster Monat",
+    "model": "Modell",
+    "cvsThisMonth": "CVs in diesem Monat",
+    "includeImport": "Meinen ersten Profilimport einrechnen",
+    "summaryCovered": "{count, plural, one {# CV} other {# CVs}} mit {model}, gedeckt durch dein Guthaben von {credit}",
+    "summaryOver": "{count, plural, one {# CV} other {# CVs}} mit {model}, {due} über deinem Guthaben von {credit}",
+    "spoken": "{total}: {summary}",
+    "import": "Profilimport",
+    "cvsLine": "{count, plural, one {# CV} other {# CVs}} × {price}",
+    "signUpCredit": "Startguthaben",
+    "due": "Fällig",
+    "creditLeft": "Restguthaben",
+    "meter": "Startguthaben verbraucht",
+    "meterCovered": "{used} von {total}",
+    "meterOver": "alle {total}, und du zahlst {due}",
+    "creditUsed": "{used} von {total} Guthaben",
+    "left": "{left} übrig",
+    "youPay": "du zahlst {due}",
+    "caption": "Geschätzte Kosten, erster Monat",
+    "plan": "Über deinem Gratis-Guthaben. Monatlich gibt {credits} Guthaben für {price}, etwa {count, plural, one {# CV} other {# CVs}} mit {model}. <link>Pläne ansehen</link>",
+    "note": "Eine Schätzung. Was ein CV wirklich kostet, hängt von deinem Profil und der Länge der Stellenanzeige ab."
+  },
+  "errorBoundary": {
+    "title": "Etwas ist schiefgelaufen.",
+    "body": "Wir wurden benachrichtigt und kümmern uns darum."
+  },
+  "notFound": {
+    "metaTitle": "Seite nicht gefunden",
+    "title": "Seite nicht gefunden.",
+    "body": "Diese Seite existiert nicht.",
+    "home": "Zur Startseite",
+    "jobs": "Jobs durchstöbern"
+  },
+  "routeErrors": {
+    "description": "Bei uns ist etwas schiefgelaufen. Bitte versuche es gleich noch einmal.",
+    "tryAgain": "Erneut versuchen",
+    "blog": {
+      "title": "Dieser Beitrag konnte nicht geladen werden",
+      "back": "Zurück zum Blog"
+    },
+    "template": {
+      "title": "Diese Vorlage konnte nicht geladen werden",
+      "back": "Alle Vorlagen"
+    },
+    "job": {
+      "title": "Dieser Job konnte nicht geladen werden",
+      "back": "Zurück zu den Jobs"
+    }
+  },
+  "markdown": {
+    "failed": "<strong>Markdown konnte nicht dargestellt werden.</strong> Anzeige als reiner Text."
+  },
+  "agentMessages": {
+    "tailorRoleAtCompany": "Passe meinen CV an die Stelle {title} bei {company} an",
+    "tailorRole": "Passe meinen CV an die Stelle {title} an",
+    "tailorCompany": "Passe meinen CV an eine Stelle bei {company} an",
+    "tailorJob": "Passe meinen CV an diese Stelle an",
+    "instructions": "Meine Anweisungen: {instructions}",
+    "designTemplate": "Gestalte diese Vorlage.",
+    "designStyles": "Stile: {styles}.",
+    "designImages": "{count, plural, one {Nutze das angehängte Bild als visuelle Referenz für Layout, Farben und Typografie.} other {Nutze die # angehängten Bilder als visuelle Referenzen für Layout, Farben und Typografie.}}",
+    "designInstructions": "Anweisungen: {instructions}",
+    "importExisting": "Ergänze mein bestehendes Profil um Informationen aus diesem PDF: {fileName}",
+    "import": "Importiere mein Profil aus diesem PDF: {fileName}",
+    "chatBusy": "Curri arbeitet noch an diesem Chat."
+  },
+  "fileUpload": {
+    "tooLarge": "Die Datei überschreitet die Grenze von 2 MB. Deine Datei hat {size, number, ::.00} MB.",
+    "notPdf": "Ungültiger Dateityp. Nur PDF-Dateien sind erlaubt.",
+    "startFailed": "Der Profilimport konnte nicht gestartet werden. Bitte versuche es erneut."
+  },
+  "validation": {
+    "email": "Ungültige E-Mail-Adresse",
+    "phone": "Bitte gib eine gültige Telefonnummer ein (z. B. +49 151 2345678)",
+    "urlFormat": "Ungültiges URL-Format",
+    "url": "Ungültige URL",
+    "date": "Ungültiges Datumsformat (erwartet: YYYY-MM-DD)",
+    "min": "Muss mindestens {min} sein",
+    "max": "Darf höchstens {max} sein",
+    "labelRequired": "Bezeichnung ist erforderlich",
+    "required": "{label} ist erforderlich",
+    "invalid": "{label} ist ungültig"
+  },
+  "styleControls": {
+    "enterValue": "Wert eingeben ...",
+    "weights": {
+      "100": "Thin",
+      "200": "Extra Light",
+      "300": "Light",
+      "400": "Regular",
+      "500": "Medium",
+      "600": "Semibold",
+      "700": "Bold",
+      "800": "Extra Bold",
+      "900": "Black"
+    },
+    "sides": {
+      "vertical": "Vertikal",
+      "horizontal": "Horizontal",
+      "top": "Oben",
+      "right": "Rechts",
+      "bottom": "Unten",
+      "left": "Links",
+      "value": "Wert"
+    }
+  },
+  "apiErrors": {
+    "CV_ID_NOT_FOUND": "Für dieses Konto wurde kein CV mit der ID {cvId} gefunden.",
+    "CV_ID_NOT_ACCESSIBLE": "Der CV mit der ID „{cvId}“ wurde nicht gefunden oder du hast keinen Zugriff darauf.",
+    "CV_CHANGED_ELSEWHERE": "Dieser CV wurde an anderer Stelle geändert.",
+    "CV_CHANGED_DURING_EXPORT": "Dieser CV wurde während des Exports geändert. Versuche es noch einmal.",
+    "CV_CHANGED_MEANWHILE": "Der CV wurde in der Zwischenzeit geändert. Versuche es noch einmal.",
+    "CV_MODIFIED_RETRY": "Der CV wurde durch einen anderen Vorgang geändert. Bitte versuche es noch einmal.",
+    "CV_STATUS_CHANGED": "Der Status des CV hat sich während der Aktualisierung geändert. Bitte versuche es noch einmal.",
+    "CV_DATA_INCOMPLETE": "Die CV-Daten sind für die PDF-Erstellung des CV mit der ID {cvId} unvollständig.",
+    "CV_THUMBNAIL_MISSING": "Für den CV {cvId} gibt es kein Vorschaubild",
+    "CV_PDF_NOT_FOUND": "Für den CV mit der ID {cvId} wurde für dieses Konto keine PDF gefunden. Bitte erstelle zuerst die PDF.",
+    "PHOTO_REQUIRED": "Diese Vorlage hat einen Platz für ein Foto. Füge vor dem Export ein Foto hinzu.",
+    "LINE_CHANGED": "Die Zeile ist nicht mehr so im CV, wie sie gesendet wurde. Lade den CV neu und versuche es noch einmal.",
+    "LINE_REWRITE_FAILED": "Curri konnte die Zeile nicht umschreiben.",
+    "LINE_REWRITE_EMPTY": "Curri hat keinen Text für die Zeile zurückgegeben.",
+    "PHOTO_NOT_AN_IMAGE": "Das Foto muss ein JPEG-, PNG- oder WebP-Bild sein",
+    "NO_PHOTO_TO_FRAME": "Es gibt kein Foto zum Zuschneiden",
+    "PHOTO_FIELD_MISSING": "Sende das Foto im Feld „photo“",
+    "TEMPLATE_ID_NOT_FOUND": "Die Vorlage mit der ID {templateId} wurde nicht gefunden",
+    "TEMPLATE_ACCESS_DENIED": "Vorlage nicht gefunden oder Zugriff verweigert",
+    "TEMPLATE_PUBLIC_READ_ONLY": "Öffentliche Vorlagen können nicht geändert werden. Dupliziere die Vorlage zuerst, um deine eigene bearbeitbare Kopie zu erhalten.",
+    "TEMPLATE_UPDATE_FORBIDDEN": "Du kannst nur deine eigenen Vorlagen aktualisieren",
+    "TEMPLATE_DELETE_FORBIDDEN": "Du kannst nur deine eigenen Vorlagen löschen",
+    "TEMPLATE_STYLES_FORBIDDEN": "Du kannst nur die Stile deiner eigenen Vorlagen ändern",
+    "TEMPLATE_MODIFY_FORBIDDEN": "Du hast keine Berechtigung, diese Vorlage zu ändern",
+    "TEMPLATE_IN_USE": "Eine Vorlage, die von CVs verwendet wird, kann nicht gelöscht werden",
+    "TEMPLATE_NAME_NOT_UNIQUE": "Der Name der Vorlage muss eindeutig sein",
+    "TEMPLATE_THUMBNAIL_MISSING": "Für die Vorlage {templateId} gibt es kein Vorschaubild",
+    "INVALID_STYLE_VARIABLES": "Ungültige Struktur der Stilvariablen",
+    "STYLE_ID_NOT_FOUND": "Der Stil mit der ID {styleId} wurde nicht gefunden",
+    "STYLES_NOT_FOUND": "Diese Stile wurden nicht gefunden: {names}",
+    "STYLE_VARIABLES_TOO_LARGE": "Die Stilvariablen sind {sizeKb} KB groß und überschreiten das Limit von {limitKb} KB. Entferne Variablen, die du nicht verwendest.",
+    "VIEW_STYLE_VARIABLES_TOO_LARGE": "style_variables ist {sizeKb} KB groß und überschreitet das Limit von {limitKb} KB.",
+    "JOB_POSTING_ID_NOT_FOUND": "Die Stellenanzeige mit der ID „{postingId}“ wurde nicht gefunden.",
+    "COMPANY_NAME_REQUIRED": "company_name ist ohne posting_id erforderlich.",
+    "APPLICATION_ID_NOT_FOUND": "Die Bewerbung mit der ID „{applicationId}“ wurde nicht gefunden oder du hast keinen Zugriff darauf.",
+    "CHAT_RUN_ACTIVE": "Curri arbeitet noch an diesem Chat.",
+    "SESSION_NOT_FOUND": "Sitzung nicht gefunden",
+    "TASK_NOT_FOUND": "Aufgabe nicht gefunden",
+    "TASK_ID_NOT_FOUND": "Die Aufgabe mit der ID {taskId} wurde nicht gefunden.",
+    "TASK_ID_NOT_ACTIVE": "Die Aufgabe mit der ID {taskId} wurde nicht gefunden oder ist nicht aktiv.",
+    "TOO_MANY_FILES": "Pro Nachricht sind höchstens {max, plural, one {# Datei} other {# Dateien}} erlaubt",
+    "FILE_TOO_LARGE": "Die Datei überschreitet das Limit von 5 MB",
+    "INVALID_FILE_TYPE": "Ungültiger Dateityp: {mimetype}. Erlaubt sind nur PDF- und Bilddateien.",
+    "ATTACHMENT_ACCESS_DENIED": "Zugriff auf diesen Anhang verweigert",
+    "VERSION_NOT_FOUND": "Version nicht gefunden",
+    "VERSION_NOT_DRAFT": "Es können nur Entwurfsversionen aktualisiert werden",
+    "INVALID_SECTION_TYPE": "Ungültiger Abschnittstyp: {sectionType}",
+    "SECTION_TYPE_MISMATCH": "Der Abschnittstyp im Body muss mit dem Pfadparameter übereinstimmen",
+    "INSUFFICIENT_FUNDS": "Guthaben reicht nicht aus",
+    "SUBSCRIPTION_EXISTS": "Du hast bereits ein Abo. Wechsle stattdessen deinen Plan.",
+    "NO_ACTIVE_SUBSCRIPTION": "Kein aktives Abo gefunden",
+    "ALREADY_CANCELLING": "Das Abo ist bereits zur Kündigung vorgemerkt",
+    "NO_SUBSCRIPTION_TO_CANCEL": "Kein gültiges Abo zum Kündigen gefunden",
+    "NO_CANCELLING_SUBSCRIPTION": "Kein zur Kündigung vorgemerktes Abo gefunden",
+    "NO_SUBSCRIPTION_TO_REACTIVATE": "Kein gültiges Abo zum Reaktivieren gefunden",
+    "PLAN_UPDATE_UNSUPPORTED": "Diese Abo-Art unterstützt keine Planwechsel über diesen Endpunkt",
+    "INVALID_VARIANT": "Ungültige Varianten-ID",
+    "ALREADY_ON_PLAN": "Du bist bereits in diesem Plan",
+    "LOWER_PLAN_NEEDS_CANCEL": "Um zu einem niedrigeren Plan zu wechseln, kündige deinen aktuellen Plan. Er bleibt bis zum Ende des Zeitraums aktiv, danach schließt du den neuen Plan ab.",
+    "PLAN_NOT_CHANGED": "Lemon Squeezy hat den Plan nicht geändert. Bitte versuche es noch einmal.",
+    "MANAGEMENT_URL_UNAVAILABLE": "Für diese Abo-Art ist keine Verwaltungs-URL verfügbar",
+    "EMAIL_NOT_VERIFIED": "Bestätige deine E-Mail-Adresse und melde dich dann erneut an.",
+    "JOB_NOT_FOUND": "Job nicht gefunden",
+    "UNKNOWN_SOURCE": "Unbekannte Jobquelle: {source}",
+    "PROVIDER_UNAVAILABLE": "Der Jobanbieter ist vorübergehend nicht verfügbar. Versuche es später noch einmal.",
+    "PROVIDER_BUDGET_EXCEEDED": "Zu viele Jobabfragen in kurzer Zeit. Versuche es in ein paar Minuten noch einmal.",
+    "MATCH_IN_PROGRESS": "{variant, select, build {Für dieses Konto läuft bereits ein Suchvorschlag oder eine Sucherstellung. Warte, bis sie fertig ist.} other {Für dieses Konto läuft bereits ein Suchvorschlag. Warte, bis er fertig ist.}}",
+    "MATCH_QUEUE_FULL": "Zu viele Bewertungsanfragen warten. Versuche es noch einmal, wenn einige fertig sind.",
+    "NOTHING_TO_SCORE": "{variant, select, tooShort {Keiner dieser Jobs kann bewertet werden: die Beschreibungen sind zu kurz.} other {Alle diese Jobs sind bereits bewertet oder warten auf die Bewertung.}}",
+    "ESTIMATE_CHANGED": "Die Kosten haben sich geändert. Prüfe die neue Schätzung.",
+    "RUN_NOT_CANCELLABLE": "Dieser Bewertungslauf hat bereits begonnen oder ist beendet.",
+    "FREE_MATCH_UNAVAILABLE": "Es sind keine kostenlosen Bewertungen mehr übrig.",
+    "SEARCH_IN_PROGRESS": "Für dieses Konto läuft bereits eine Suche.",
+    "DRAFT_EMPTY": "{variant, select, save {Füge mindestens eine Suchanfrage hinzu, bevor du die Suche speicherst.} other {Füge mindestens eine Suchanfrage hinzu, bevor du suchst.}}",
+    "LOCATION_REQUIRED": "Füge zum Suchen einen Ort hinzu.",
+    "RUN_NOT_FOUND": "Lauf nicht gefunden",
+    "TAILOR_IN_PROGRESS": "Für diesen Job wird bereits ein CV angepasst",
+    "TAILOR_TARGET_INVALID": "Wähle entweder eine Vorlage oder einen deiner CVs.",
+    "TEMPLATE_NOT_FOUND": "Vorlage nicht gefunden",
+    "CV_NOT_FOUND": "CV nicht gefunden",
+    "SAVED_SEARCHES_LIMIT": "Du kannst höchstens {maxSavedSearches, plural, one {# gespeicherte Suche} other {# gespeicherte Suchen}} behalten. Lösche eine, um eine weitere zu speichern.",
+    "SAVED_SEARCH_NOT_FOUND": "Gespeicherte Suche nicht gefunden",
+    "MANUAL_POSTINGS_LIMIT": "Du kannst höchstens {maxPostings, plural, one {# eingefügten Job} other {# eingefügte Jobs}} behalten. Entferne einen aus deinen gespeicherten Jobs, um einen weiteren einzufügen.",
+    "UNKNOWN_CURRENCY": "Für {currency} ist kein Wechselkurs bekannt. Wähle eine andere Währung.",
+    "ACCOUNT_NOT_FOUND": "Dein Konto wurde nicht gefunden. Melde dich erneut an.",
+    "DESCRIPTION_TOO_SHORT": "Dieser Job hat nur eine kurze Beschreibung. Füge die vollständige Beschreibung hinzu, um ihn zu bewerten.",
+    "PROFILE_EMPTY": "{variant, select, suggest {Beschreibe, wonach du suchst, oder füge zuerst deine Erfahrung zu deinem Profil hinzu.} other {Füge zuerst dein Profil hinzu: Eine Bewertung vergleicht den Job damit.}}",
+    "STATS_UNAVAILABLE": "Die Zahlen der Jobbörse sind gerade nicht verfügbar.",
+    "SEARCH_BUILD_UNAVAILABLE": "Aus deinem Profil konnten keine Suchen erstellt werden. Versuche es später noch einmal.",
+    "QUERY_SUGGESTIONS_UNAVAILABLE": "Suchvorschläge sind vorübergehend nicht verfügbar. Versuche es später noch einmal."
+  }
+}

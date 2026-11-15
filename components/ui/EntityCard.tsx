@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type ChangeEvent, type MouseEvent, type ReactNode } from "react";
-import NextLink from "next/link";
+import { Link as LocaleLink } from "@/i18n/navigation";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
 import Checkbox from "@mui/material/Checkbox";
@@ -9,6 +9,7 @@ import Link from "@mui/material/Link";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import type { Theme } from "@mui/material/styles";
+import { useTranslations } from "next-intl";
 
 /** The height of a card's preview area, by `thumbnailSize`. */
 export const ENTITY_THUMBNAIL_AREA_HEIGHT = { small: 210, medium: 322 } as const;
@@ -93,11 +94,12 @@ export default function EntityCard({
   selected,
   onSelectedChange,
 }: EntityCardProps) {
+  const t = useTranslations("common");
   const selectable = selected !== undefined;
   const opens = Boolean(onOpen || href);
   // A link when the card has an address; a button otherwise.
-  const thumbnailTarget = href ? { component: NextLink, href } : { component: "div" as const };
-  const titleTarget = href ? { component: NextLink, href } : { component: "button" as const, type: "button" as const };
+  const thumbnailTarget = href ? { component: LocaleLink, href } : { component: "div" as const };
+  const titleTarget = href ? { component: LocaleLink, href } : { component: "button" as const, type: "button" as const };
   const shownTags = maxTags === undefined ? (tags ?? []) : (tags ?? []).slice(0, maxTags);
   const hiddenTags = maxTags === undefined ? [] : (tags ?? []).slice(maxTags);
   // The full title shows in a tooltip only when the clamp cut it.
@@ -141,7 +143,7 @@ export default function EntityCard({
             "&:hover": { bgcolor: "background.paper" },
           })}
           slotProps={{
-            input: { "aria-label": `Select ${title}` }
+            input: { "aria-label": t("ui.entityCard.select", { title }) }
           }}
         />
       )}
@@ -150,7 +152,7 @@ export default function EntityCard({
           {...thumbnailTarget}
           onClick={onOpen}
           disabled={!opens}
-          aria-label={opens ? `Open ${title}` : undefined}
+          aria-label={opens ? t("ui.entityCard.open", { title }) : undefined}
           sx={(theme) => ({
             display: "flex",
             justifyContent: "center",
@@ -221,7 +223,7 @@ export default function EntityCard({
           </Box>
         )}
         {(shownTags.length > 0 || hiddenTags.length > 0) && (
-          <Box component="ul" aria-label="Tags" sx={{ display: "flex", gap: 0.625, flexWrap: "wrap", listStyle: "none", m: 0, p: 0 }}>
+          <Box component="ul" aria-label={t("ui.entityCard.tags")} sx={{ display: "flex", gap: 0.625, flexWrap: "wrap", listStyle: "none", m: 0, p: 0 }}>
             {shownTags.map((tag, index) => (
               // A tag can repeat another one's text (a seniority and a tag both "Senior").
               <Box component="li" key={`${index}:${tag}`} sx={tagSx}>
@@ -237,7 +239,7 @@ export default function EntityCard({
                 >
                   {`+${hiddenTags.length}`}
                   <Box component="span" sx={visuallyHidden}>
-                    {` more ${hiddenTags.length === 1 ? "tag" : "tags"}`}
+                    {` ${t("ui.entityCard.moreTags", { count: hiddenTags.length })}`}
                   </Box>
                 </Box>
               </Tooltip>

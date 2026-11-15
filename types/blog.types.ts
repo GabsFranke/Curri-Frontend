@@ -18,6 +18,8 @@ export interface BlogPostSummary {
   publishedAt: string;
   /** ISO 8601. */
   updatedAt: string;
+  /** The languages the post's slug exists in, "en" first; missing from a backend without translations. */
+  languages?: string[];
 }
 
 /** An image of a post, as stored: its URL is the one the markdown references. */
@@ -50,10 +52,14 @@ export interface BlogPostList {
   page: number;
   pageSize: number;
   total: number;
+  /** The site languages with at least one post; missing from a backend without translations. */
+  languagesWithPosts?: string[];
 }
 
 /** A post as the sitemap lists it. */
 export interface BlogSitemapEntry {
   slug: string;
   updatedAt: string;
+  /** The languages the post exists in; missing from a backend without translations (English only). */
+  languages?: string[];
 }

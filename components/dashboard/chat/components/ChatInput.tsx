@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import TextField from "@mui/material/TextField";
 import IconButton from "@mui/material/IconButton";
@@ -87,7 +88,7 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
     onStopSending,
     isSending,
     disabled = false,
-    placeholder = "Type your message...",
+    placeholder,
     onSendFile,
     onError,
     returned,
@@ -103,6 +104,7 @@ const ChatInput: React.FC<ChatInputProps> = React.memo(
     selectedThinkingLevel,
     onThinkingLevelChange,
   }) => {
+    const t = useTranslations("chat");
     const theme = useTheme();
     const [inputText, setInputText] = useState("");
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -201,7 +203,7 @@ ${current}` : returned.text));
         // PDFs are always allowed (backend pre-processes them)
         if (isPdf) {
           if (file.size > MAX_FILE_SIZE) {
-            return "PDF file size exceeds 5MB limit.";
+            return t("input.pdfTooBig");
           }
           return null;
         }
@@ -209,22 +211,22 @@ ${current}` : returned.text));
         // Images require model support
         if (isImage) {
           if (!modelSupportsMedia) {
-            return "The selected model does not support image attachments. Please select a different model or attach a PDF instead.";
+            return t("input.noImageSupport");
           }
 
           if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-            return "Only PNG, JPEG, GIF, and WEBP images are supported.";
+            return t("input.imageTypes");
           }
 
           if (file.size > MAX_FILE_SIZE) {
-            return "Image file size exceeds 5MB limit.";
+            return t("input.imageTooBig");
           }
           return null;
         }
 
-        return "Only PDF and image files are allowed.";
+        return t("input.fileTypes");
       },
-      [modelSupportsMedia]
+      [modelSupportsMedia, t]
     );
 
     const handleFileSelection = (file: File) => {
@@ -388,7 +390,7 @@ ${current}` : returned.text));
             icon={getFileIcon() || undefined}
             label={selectedFile.name}
             onDelete={() => setSelectedFile(null)}
-            deleteIcon={<CloseIcon aria-label={`Remove ${selectedFile.name}`} />}
+            deleteIcon={<CloseIcon aria-label={t("input.removeNamed", { name: selectedFile.name })} />}
             size="small"
             sx={{
               alignSelf: "flex-start",
@@ -427,7 +429,7 @@ ${current}` : returned.text));
           <TextField
             fullWidth
             variant="standard"
-            placeholder={disabled ? "Select or start a new chat." : placeholder}
+            placeholder={disabled ? t("input.disabledPlaceholder") : (placeholder ?? t("input.placeholder"))}
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             onBlur={(e) => setInputText(e.target.value.trim())}
@@ -439,7 +441,7 @@ ${current}` : returned.text));
             maxRows={5}
             slotProps={{
               input: { disableUnderline: true },
-              htmlInput: { "aria-label": "Message Curri" },
+              htmlInput: { "aria-label": t("input.label") },
             }}
             sx={{
               m: 0,
@@ -464,7 +466,7 @@ ${current}` : returned.text));
               }}
             >
               <Typography variant="body2" sx={{ color: "primary.text", fontWeight: 600 }}>
-                Drop file here
+                {t("input.dropHere")}
               </Typography>
             </Box>
           )}
@@ -492,10 +494,10 @@ ${current}` : returned.text));
             <Tooltip
               title={
                 !modelSupportsMedia
-                  ? "Current model doesn't support image attachments"
+                  ? t("input.noImageSupportTooltip")
                   : selectedFile
-                  ? "Remove file"
-                  : "Attach image or PDF"
+                  ? t("input.removeFile")
+                  : t("input.attach")
               }
             >
               <Badge
@@ -505,11 +507,11 @@ ${current}` : returned.text));
                 sx={{ "& .MuiBadge-badge": { top: 2, right: 2 } }}
               >
                 <IconButton
-                  aria-label={selectedFile ? "Remove file" : "Attach image or PDF"}
+                  aria-label={selectedFile ? t("input.removeFile") : t("input.attach")}
                   onClick={handleAttachClick}
                   disabled={isSending || disabled}
-                  sx={(t) => ({
-                    ...iconButtonSx(t),
+                  sx={(muiTheme) => ({
+                    ...iconButtonSx(muiTheme),
                     ...(selectedFile && { color: "primary.text", bgcolor: "primary.soft" }),
                   })}
                 >
@@ -520,28 +522,28 @@ ${current}` : returned.text));
           )}
 
           {isSending ? (
-            <Tooltip title="Stop">
+            <Tooltip title={t("input.stop")}>
               <IconButton
-                aria-label="Stop"
+                aria-label={t("input.stop")}
                 onClick={onStopSending}
-                sx={(t) => ({
-                  ...iconButtonSx(t),
+                sx={(muiTheme) => ({
+                  ...iconButtonSx(muiTheme),
                   bgcolor: "primary.main",
                   color: "primary.contrastText",
-                  "&:hover": { bgcolor: getFilledShade(t.palette.primary), color: "primary.contrastText" },
+                  "&:hover": { bgcolor: getFilledShade(muiTheme.palette.primary), color: "primary.contrastText" },
                 })}
               >
                 <StopRoundedIcon fontSize="small" />
               </IconButton>
             </Tooltip>
           ) : (
-            <Tooltip title={canSend ? "Send message" : ""}>
+            <Tooltip title={canSend ? t("input.sendMessage") : ""}>
               <span>
                 <IconButton
-                  aria-label="Send"
+                  aria-label={t("input.send")}
                   onClick={handleSend}
                   disabled={!canSend}
-                  sx={(t) => ({ ...iconButtonSx(t), color: "text.primary" })}
+                  sx={(muiTheme) => ({ ...iconButtonSx(muiTheme), color: "text.primary" })}
                 >
                   <ArrowUpwardIcon fontSize="small" />
                 </IconButton>

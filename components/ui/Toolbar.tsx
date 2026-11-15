@@ -7,6 +7,7 @@ import IconButton from "@mui/material/IconButton";
 import InputBase from "@mui/material/InputBase";
 import ClearIcon from "@mui/icons-material/Clear";
 import SearchIcon from "@mui/icons-material/Search";
+import { useTranslations } from "next-intl";
 
 export interface ToolbarFilterOption {
   value: string;
@@ -36,6 +37,7 @@ export interface ToolbarProps {
 
 /** Search and one group of filter chips above a collection. One chip is pressed at a time. */
 export default function Toolbar({ search, filters, children }: ToolbarProps) {
+  const t = useTranslations("common");
   const inputRef = useRef<HTMLInputElement>(null);
   const clearable = Boolean(search?.onClear && search.value);
   return (
@@ -80,7 +82,7 @@ export default function Toolbar({ search, filters, children }: ToolbarProps) {
             <IconButton
               size="small"
               color="inherit"
-              aria-label="Clear search"
+              aria-label={t("ui.toolbar.clearSearch")}
               onClick={() => {
                 search.onClear?.();
                 inputRef.current?.focus();

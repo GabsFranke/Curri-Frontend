@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import InlineEditable from "@/components/ui/InlineEditable";
@@ -19,6 +20,7 @@ export interface TemplateInfoTabProps {
 
 /** The template's details beside Design: its description and style tags, edited in place on the user's own. */
 export default function TemplateInfoTab({ template, curri, onSave }: TemplateInfoTabProps) {
+  const t = useTranslations("cv.templateInfo");
   const { styles } = useTemplateStyles();
   const styleIds = template.styleIds ?? [];
 
@@ -27,12 +29,12 @@ export default function TemplateInfoTab({ template, curri, onSave }: TemplateInf
     return (
       <>
         <Typography variant="caption" sx={{ color: "text.secondary" }}>
-          You can edit its description and styles once it&apos;s your copy.
+          {t("curriNote")}
         </Typography>
         {template.description && (
           <Box>
             <Typography variant="caption" component="div" sx={{ color: "text.secondary" }}>
-              Description
+              {t("description")}
             </Typography>
             <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
               {template.description}
@@ -42,7 +44,7 @@ export default function TemplateInfoTab({ template, curri, onSave }: TemplateInf
         {styleNames.length > 0 && (
           <Box>
             <Typography variant="caption" component="div" sx={{ color: "text.secondary" }}>
-              Styles
+              {t("styles")}
             </Typography>
             <Typography variant="body2">{styleNames.join(", ")}</Typography>
           </Box>
@@ -55,12 +57,12 @@ export default function TemplateInfoTab({ template, curri, onSave }: TemplateInf
     <>
       <Box>
         <Typography variant="caption" component="div" sx={{ color: "text.secondary" }}>
-          Description
+          {t("description")}
         </Typography>
         <InlineEditable
           value={template.description ?? ""}
-          label="Template description"
-          placeholder="Describe what this template is best suited for"
+          label={t("descriptionLabel")}
+          placeholder={t("descriptionPlaceholder")}
           multiline
           variant="body2"
           onSave={(description) => onSave({ description: description.trim() })}

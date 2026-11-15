@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import InputBase from "@mui/material/InputBase";
 import type { TypographyProps } from "@mui/material/Typography";
@@ -42,6 +43,7 @@ export default function InlineAdd({
   variant = "body2",
   multiline = false,
 }: InlineAddProps) {
+  const t = useTranslations("app.profile.inline");
   const [value, setValue] = useState(initialValue);
   // Enter or Escape already ended it, so the blur that follows does nothing.
   const endedRef = useRef(false);
@@ -79,7 +81,7 @@ export default function InlineAdd({
   if (disabled) {
     return value.trim() ? (
       <Box component="span" sx={{ display: "block", typography: "caption", color: "text.secondary", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-        Not saved: {value}
+        {t("notSaved", { value })}
       </Box>
     ) : null;
   }

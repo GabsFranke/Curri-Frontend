@@ -17,11 +17,11 @@ export interface ChatContextItem {
 /** A context item before it is added; the store stamps the time. */
 export type ChatContextInput = Omit<ChatContextItem, "timestamp">;
 
-/** The most items one message carries (the backend takes 20 too). */
+/**
+ * The most items one message carries (the backend takes 20 too). When the cap refuses an add (the add* calls
+ * return false), the words are `useTranslations("app.chatContext")` then `t("full", { max: MAX_CONTEXT_ITEMS })`.
+ */
 export const MAX_CONTEXT_ITEMS = 20;
-
-/** What an Add to chat says when the cap refused the add (the add* calls returned false). */
-export const CONTEXT_FULL_MESSAGE = `The chat holds up to ${MAX_CONTEXT_ITEMS} items. Remove one to add another.`;
 
 /** What the chat calls each context type, on its chips and under a sent message. */
 export const CONTEXT_TYPE_LABELS: Record<ChatContextItem["type"], string> = {
@@ -32,8 +32,11 @@ export const CONTEXT_TYPE_LABELS: Record<ChatContextItem["type"], string> = {
   line: "CV line",
 };
 
-/** A CV as chat context (its Add to chat buttons, `addCvToContext`). */
-export function cvChatItem(cv: CvMetadata): ChatContextInput {
+/**
+ * A CV as chat context (its Add to chat buttons, `addCvToContext`). `untitledLabel` names a CV with no name:
+ * pass `app.chatContext.untitledCv` in the site language; the default is English.
+ */
+export function cvChatItem(cv: CvMetadata, untitledLabel = "Untitled CV"): ChatContextInput {
   return {
     id: `cv-${cv.id}`,
     type: "cv",
@@ -47,7 +50,7 @@ export function cvChatItem(cv: CvMetadata): ChatContextInput {
       templateId: cv.template_id,
       status: cv.status,
     },
-    label: cv.cv_name || "Untitled CV",
+    label: cv.cv_name || untitledLabel,
   };
 }
 
@@ -106,18 +109,22 @@ export interface ChatContextState {
    * when a new item would go past MAX_CONTEXT_ITEMS; so do the add* calls.
    */
   addToContext: (item: ChatContextInput) => boolean;
-  addCvToContext: (cv: CvMetadata) => boolean;
+  addCvToContext: (cv: CvMetadata, untitledLabel?: string) => boolean;
   addTemplateToContext: (template: {
     id: string;
     name: string;
     description?: string;
   }) => boolean;
-  addJobToContext: (jobData: {
-    jobTitle?: string;
-    companyName?: string;
-    jobDescription: string;
-    jobPostUrl?: string;
-  }) => boolean;
+  /** `fallbackLabel` names a job with neither title nor company: `app.chatContext.job` in the site language (default English). */
+  addJobToContext: (
+    jobData: {
+      jobTitle?: string;
+      companyName?: string;
+      jobDescription: string;
+      jobPostUrl?: string;
+    },
+    fallbackLabel?: string
+  ) => boolean;
   /** One line of a CV, for the CV workspace's Add to chat on a line. It sits next to its CV, never replacing it. */
   addLineToContext: (line: { cvId: string; cvName: string; lineText: string }) => boolean;
   /** Takes one item out. */
@@ -169,19 +176,19 @@ export const useChatContextStore = create<ChatContextState>((set, get) => {
 
     addToContext: add,
 
-    addCvToContext: (cv: CvMetadata) => add(cvChatItem(cv)),
+    addCvToContext: (cv: CvMetadata, untitledLabel?: string) => add(cvChatItem(cv, untitledLabel)),
 
     addTemplateToContext: (template) => {
       return add(templateChatItem(template));
     },
 
-    addJobToContext: (jobData) => {
+    addJobToContext: (jobData, fallbackLabel = "Job Opportunity") => {
       const key = jobData.jobPostUrl || [jobData.jobTitle, jobData.companyName, jobData.jobDescription].join("|");
       return add({
         id: `job-${textKey(key)}`,
         type: "job",
         data: jobData,
-        label: jobData.jobTitle || jobData.companyName || "Job Opportunity",
+        label: jobData.jobTitle || jobData.companyName || fallbackLabel,
       });
     },
 

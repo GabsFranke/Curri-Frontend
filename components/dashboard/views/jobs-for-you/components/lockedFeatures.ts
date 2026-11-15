@@ -1,4 +1,5 @@
 import type { LockedFeature } from "../context/JobsAccessContext";
+import { englishJobsT, type JobsT } from "../jobsT";
 
 /** What the sign-up prompt of a locked feature says: its title, and one line under it. */
 export interface LockedFeatureCopy {
@@ -8,62 +9,43 @@ export interface LockedFeatureCopy {
   tooltip?: string;
 }
 
-/** The prompt's words per feature, in plain words (no AI or provider names). */
-export const LOCKED_FEATURES: Record<LockedFeature, LockedFeatureCopy> = {
-  match: {
-    title: "See how well you match",
-    line: "Sign up free to check jobs against your profile and see which skills you have and which you are missing.",
-  },
-  score: {
-    title: "Check this job against your profile",
-    line: "Sign up free to see how well this job fits you.",
-    // Also on "Score jobs", for the whole list.
-    tooltip: "Score jobs against your profile",
-  },
-  autoScore: {
-    title: "Check new jobs for you",
-    line: "Sign up free and Curri checks the best new jobs of each search against your profile.",
-    tooltip: "Auto-score new jobs against your profile",
-  },
-  suggest: {
-    title: "Get search ideas",
-    line: "Sign up free and Curri suggests job titles that fit your profile.",
-    tooltip: "Get search ideas that fit your profile",
-  },
-  tailor: {
-    title: "Tailor your CV to this job",
-    line: "Sign up free to make a copy of your CV that fits this job.",
-  },
-  chat: {
-    title: "Ask Curri about this job",
-    line: "Sign up free to talk this job through with Curri.",
-  },
-  save: {
-    title: "Save jobs for later",
-    line: "Sign up free to keep the jobs you like in one list.",
-  },
-  hide: {
-    title: "Hide jobs you do not want",
-    line: "Sign up free to hide jobs so they stop showing up.",
-  },
-  viewed: {
-    title: "Hide jobs you have already seen",
-    line: "Sign up free to keep track of the jobs you opened and hide them from your list.",
-  },
-  applied: {
-    title: "Keep track of your applications",
-    line: "Sign up free to record where you applied and with which CV.",
-  },
-  savedSearches: {
-    title: "Save this search",
-    line: "Sign up free to save searches and run them again in one click.",
-    // Also on the Saved searches tab.
-    tooltip: "Save searches and run them again",
-  },
-};
+/** The features whose controls' tooltips name them differently from the prompt's title (`locked.<feature>.tooltip`). */
+const TOOLTIP_FEATURES = ["score", "autoScore", "suggest", "savedSearches"] as const;
+
+/** The prompt's words per feature, in plain words (no AI or provider names): `locked.<feature>` of the messages. */
+export function lockedFeatureCopy(feature: LockedFeature, t: JobsT = englishJobsT): LockedFeatureCopy {
+  return {
+    title: t(`locked.${feature}.title`),
+    line: t(`locked.${feature}.line`),
+    // The tooltip is also on "Score jobs" (score) and on the Saved searches tab (savedSearches).
+    tooltip: isTooltipFeature(feature) ? t(`locked.${feature}.tooltip`) : undefined,
+  };
+}
+
+const isTooltipFeature = (feature: LockedFeature): feature is (typeof TOOLTIP_FEATURES)[number] =>
+  (TOOLTIP_FEATURES as readonly string[]).includes(feature);
 
 /** The tooltip of a feature's locked controls: what it does, and that it is free with an account. */
-export function lockedTooltip(feature: LockedFeature): string {
-  const { title, tooltip } = LOCKED_FEATURES[feature];
-  return `${tooltip ?? title}. Free with an account.`;
+export function lockedTooltip(feature: LockedFeature, t: JobsT = englishJobsT): string {
+  const { title, tooltip } = lockedFeatureCopy(feature, t);
+  return t("locked.freeWithAccount", { feature: tooltip ?? title });
 }
+
+const FEATURES: readonly LockedFeature[] = [
+  "match",
+  "score",
+  "autoScore",
+  "suggest",
+  "tailor",
+  "chat",
+  "save",
+  "hide",
+  "viewed",
+  "applied",
+  "savedSearches",
+];
+
+/** The English copy of every feature, for the tests and callers with no translator. */
+export const LOCKED_FEATURES = Object.fromEntries(
+  FEATURES.map((feature) => [feature, lockedFeatureCopy(feature)])
+) as Record<LockedFeature, LockedFeatureCopy>;

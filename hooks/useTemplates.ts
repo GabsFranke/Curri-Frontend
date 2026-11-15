@@ -1,8 +1,10 @@
 import { useEffect, useMemo } from "react";
+import { useLocale } from "next-intl";
 import useSWR, { mutate } from "swr";
 import useSWRInfinite from "swr/infinite";
 import { TemplateListItem, TemplateStyle } from "@/types/style.types";
 import { swrFetcher } from "@/lib/swrFetchers";
+import { apiLocale } from "@/lib/i18n/apiLocale";
 import { rememberTemplateImages } from "@/lib/templateImageMemo";
 import type { TemplateSort } from "@/store/templateGalleryStore";
 
@@ -49,8 +51,8 @@ export interface TemplateStyleInUse {
   count: number;
 }
 
-/** The URL of one page of `GET /templates` for the options. */
-const templatesEndpoint = (options: UseTemplatesOptions) => {
+/** The URL of one page of `GET /templates` for the options, in `locale`'s descriptions and images (the default locale sends none). */
+const templatesEndpoint = (options: UseTemplatesOptions, locale: string) => {
   const { group, q, styleIds, photo, sort, isPublic, page = 1, limit = 100 } = options;
   const queryParams = new URLSearchParams();
   queryParams.set("page", page.toString());
@@ -67,6 +69,8 @@ const templatesEndpoint = (options: UseTemplatesOptions) => {
   if (sort) queryParams.set("sort", sort);
   if (typeof isPublic === "boolean")
     queryParams.set("isPublic", isPublic.toString());
+  const asked = apiLocale(locale);
+  if (asked) queryParams.set("locale", asked);
 
   return `/api/v1/templates?${queryParams.toString()}`;
 };
@@ -81,7 +85,8 @@ export const useTemplates = (
   enabled = true
 ) => {
   const { search } = options;
-  const endpoint = templatesEndpoint(options);
+  const locale = useLocale();
+  const endpoint = templatesEndpoint(options, locale);
 
   const { data, error, isLoading, mutate } = useSWR(
     enabled ? endpoint : null,
@@ -201,10 +206,11 @@ interface TemplatesPage {
  * `revalidateTemplateLists` refreshes the pages loaded.
  */
 export const useTemplatePages = (options: Omit<UseTemplatesOptions, "page"> = {}, enabled = true) => {
+  const locale = useLocale();
   const { data, error, isLoading, size, setSize, mutate: refresh } = useSWRInfinite(
     (index: number, previous: TemplatesPage | null) => {
       if (!enabled || (previous && index >= (previous.totalPages || 1))) return null;
-      return templatesEndpoint({ ...options, page: index + 1 });
+      return templatesEndpoint({ ...options, page: index + 1 }, locale);
     },
     (url: string) => swrFetcher(url) as Promise<TemplatesPage>,
     { revalidateFirstPage: false, revalidateOnFocus: false }
@@ -244,7 +250,10 @@ export const useTemplatePages = (options: Omit<UseTemplatesOptions, "page"> = {}
 
 /** The user's most used templates (`GET /templates/most-used`): list items with `cv_count`, ranked by how many of their CVs use each. */
 export const useMostUsedTemplates = (limit: number, enabled = true) => {
-  const { data, error, isLoading, mutate: refresh } = useSWR(enabled ? `/api/v1/templates/most-used?limit=${limit}` : null, swrFetcher);
+  // The page's locale, for the descriptions and card images in it (none in English, as before).
+  const asked = apiLocale(useLocale());
+  const key = `/api/v1/templates/most-used?limit=${limit}${asked ? `&locale=${asked}` : ""}`;
+  const { data, error, isLoading, mutate: refresh } = useSWR(enabled ? key : null, swrFetcher);
   const templates = useMemo(() => {
     const list = Array.isArray(data) ? (data as TemplateListItem[]) : [];
     rememberTemplateImages(list);
@@ -292,6 +301,7 @@ interface TemplateRowsResponse {
  */
 export const useTemplateRows = (options: UseTemplateRowsOptions, enabled = true) => {
   const { by, offset, rows: rowCount, cards, sort, photo, styleIds } = options;
+  const asked = apiLocale(useLocale());
   const queryParams = new URLSearchParams();
   queryParams.set("by", by);
   queryParams.set("offset", offset.toString());
@@ -300,6 +310,7 @@ export const useTemplateRows = (options: UseTemplateRowsOptions, enabled = true)
   if (sort) queryParams.set("sort", sort);
   if (photo) queryParams.set("photo", "true");
   styleIds?.forEach((id) => queryParams.append("styleId", id));
+  if (asked) queryParams.set("locale", asked);
 
   const { data, error, isLoading, mutate } = useSWR(enabled ? `/api/v1/templates/rows?${queryParams.toString()}` : null, swrFetcher);
 

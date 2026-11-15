@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { useRouter } from "@/i18n/navigation";
 import { Alert, Box, Button, Skeleton } from "@mui/material";
 import { Add as AddIcon, SendOutlined as SendIcon } from "@mui/icons-material";
 import EmptyState from "@/components/ui/EmptyState";
@@ -138,6 +139,7 @@ function LoadingContent({ view }: { view: ApplicationsViewMode }) {
  * URL too, and when the drawer closes focus goes back to its card or row.
  */
 const ApplicationsView: React.FC = () => {
+  const t = useTranslations("app.applications");
   const {
     applications,
     error,
@@ -193,7 +195,7 @@ const ApplicationsView: React.FC = () => {
     filteredCvNotFound || Boolean(filteredCvId && !filteredCv && !filteredCvError && cvs && !filteredCvInList);
   // The CV's name when the CV list does not have it (yet): from the CV itself, else from its applications.
   const cvFilterName = filteredCvDeleted
-    ? "Deleted CV"
+    ? t("view.deletedCv")
     : (filteredCv?.cv_name ??
       applications.find((application) => application.cv && application.cv.id === filteredCvId)?.cv?.cv_name ??
       undefined);
@@ -253,14 +255,14 @@ const ApplicationsView: React.FC = () => {
 
   const scope =
     cvFilter === null
-      ? "All your applications"
+      ? t("view.scopeAll")
       : cvFilter === NO_CV_FILTER
-        ? "Applications sent without a CV"
+        ? t("view.scopeNoCv")
         : filteredCvDeleted
-          ? "Applications sent with a deleted CV"
-          : `Applications sent with ${cvFilterLabel(cvFilter, cvs, cvFilterName)}`;
+          ? t("view.scopeDeletedCv")
+          : t("view.scopeCv", { cv: cvFilterLabel(cvFilter, cvs, t, cvFilterName) });
   // Said only while a filter narrows the applications.
-  const caption = cvFilter !== null || query ? (query ? `${scope}, matching "${search.trim()}"` : scope) : undefined;
+  const caption = cvFilter !== null || query ? (query ? t("view.scopeMatching", { scope, query: search.trim() }) : scope) : undefined;
 
   /** The control that opened the drawer when it is not the application's card or row (the needs attention card's Open). */
   const openerRef = useRef<HTMLElement | null>(null);
@@ -314,12 +316,12 @@ const ApplicationsView: React.FC = () => {
   const deleteApplication = async (application: Application) => {
     try {
       await remove(application.id);
-      showSnackbar(`Deleted the application to ${application.company_name}`, "success");
+      showSnackbar(t("view.deleted", { company: application.company_name }), "success");
       if (applicationId === application.id) closeApplication();
       else headingRef.current?.focus();
       return true;
     } catch {
-      showSnackbar("Could not delete the application. Please try again.", "error");
+      showSnackbar(t("view.deleteFailed"), "error");
       return false;
     }
   };
@@ -331,10 +333,10 @@ const ApplicationsView: React.FC = () => {
     try {
       const result = await bulk(request);
       setMany(result.succeeded, false);
-      const { message, severity } = bulkResultMessage(request, result);
+      const { message, severity } = bulkResultMessage(request, result, t);
       showSnackbar(message, severity);
     } catch {
-      showSnackbar(bulkFailedMessage(request.action, request.ids.length), "error");
+      showSnackbar(bulkFailedMessage(request.action, request.ids.length, t), "error");
     } finally {
       setBulkRunning(false);
       setBulkMoveIds(NO_IDS);
@@ -375,11 +377,11 @@ const ApplicationsView: React.FC = () => {
           severity="error"
           action={
             <Button color="inherit" size="small" onClick={() => void refresh()} sx={{ fontWeight: 600 }}>
-              Retry
+              {t("view.retry")}
             </Button>
           }
         >
-          Could not load your applications. Please try again.
+          {t("view.loadFailed")}
         </Alert>
       );
     }
@@ -408,7 +410,7 @@ const ApplicationsView: React.FC = () => {
                 selectedNodeId={chartFilter}
                 onSelectNode={setChartFilter}
                 caption={caption}
-                emptyMessage="No applications match these filters."
+                emptyMessage={t("view.noMatch")}
               />
             </Box>
           </Box>
@@ -428,9 +430,9 @@ const ApplicationsView: React.FC = () => {
         {!hasApplications && !boardForSaved ? (
           <EmptyState
             icon={<SendIcon />}
-            title="No applications yet"
-            description="Add the jobs you apply to, then move each one along as you hear back."
-            action={{ label: "Add application", onClick: () => setAdding(true) }}
+            title={t("view.emptyTitle")}
+            description={t("view.emptyDescription")}
+            action={{ label: t("view.add"), onClick: () => setAdding(true) }}
           />
         ) : view === "list" ? (
           <ApplicationsList
@@ -514,8 +516,8 @@ const ApplicationsView: React.FC = () => {
         <Page>
           <PageHeader
             titleRef={headingRef}
-            title="Applications"
-            description="Where you applied and how each application is going."
+            title={t("view.title")}
+            description={t("view.description")}
             actions={
               <Button
                 ref={addButtonRef}
@@ -525,7 +527,7 @@ const ApplicationsView: React.FC = () => {
                 aria-expanded={adding}
                 onClick={() => setAdding(true)}
               >
-                Add application
+                {t("view.add")}
               </Button>
             }
           />
@@ -536,11 +538,11 @@ const ApplicationsView: React.FC = () => {
                 severity="info"
                 action={
                   <Button color="inherit" size="small" onClick={() => setCvFilter(null)} sx={{ fontWeight: 600 }}>
-                    Show all applications
+                    {t("view.showAll")}
                   </Button>
                 }
               >
-                This CV was deleted. Its applications are now under No CV.
+                {t("view.cvDeleted")}
               </Alert>
             ) : (
               <CVHeaderCard key={filteredCvId} cvId={filteredCvId} />

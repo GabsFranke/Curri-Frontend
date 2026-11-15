@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   Button,
   Checkbox,
@@ -11,6 +12,7 @@ import {
   Alert,
 } from '@mui/material';
 import JobsDialog from '@/components/jobs/JobsDialog';
+import { localePath } from '@/lib/i18n/seo';
 
 interface ConsentModalProps {
   open: boolean;
@@ -18,6 +20,8 @@ interface ConsentModalProps {
 }
 
 export default function ConsentModal({ open, onAccept }: ConsentModalProps) {
+  const locale = useLocale();
+  const t = useTranslations('common');
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -32,7 +36,7 @@ export default function ConsentModal({ open, onAccept }: ConsentModalProps) {
       await onAccept();
     } catch (error) {
       console.error('Error accepting consent:', error);
-      setError('Failed to save your consent. Please try again.');
+      setError(t('consent.saveFailed'));
       setLoading(false);
     }
   };
@@ -43,11 +47,11 @@ export default function ConsentModal({ open, onAccept }: ConsentModalProps) {
       open={open}
       maxWidth="sm"
       fullScreen={false}
-      title="Welcome to Curri!"
-      subtitle="Before you get started, please review and accept our policies:"
+      title={t('consent.title')}
+      subtitle={t('consent.subtitle')}
       actions={
         <Button variant="contained" onClick={handleAccept} disabled={!canProceed || loading}>
-          {loading ? 'Processing...' : 'Accept and Continue'}
+          {loading ? t('consent.processing') : t('consent.accept')}
         </Button>
       }
     >
@@ -63,10 +67,13 @@ export default function ConsentModal({ open, onAccept }: ConsentModalProps) {
           }
           label={
             <Typography variant="body2">
-              I have read and agree to the{' '}
-              <Link href="/terms" target="_blank" rel="noopener" sx={{ fontWeight: 600 }}>
-                Terms of Service
-              </Link>
+              {t.rich('consent.terms', {
+                link: (chunks) => (
+                  <Link href={localePath(locale, '/terms')} target="_blank" rel="noopener" sx={{ fontWeight: 600 }}>
+                    {chunks}
+                  </Link>
+                ),
+              })}
             </Typography>
           }
           sx={{ display: 'flex' }}
@@ -80,10 +87,13 @@ export default function ConsentModal({ open, onAccept }: ConsentModalProps) {
           }
           label={
             <Typography variant="body2">
-              I have read and agree to the{' '}
-              <Link href="/privacy" target="_blank" rel="noopener" sx={{ fontWeight: 600 }}>
-                Privacy Policy
-              </Link>
+              {t.rich('consent.privacy', {
+                link: (chunks) => (
+                  <Link href={localePath(locale, '/privacy')} target="_blank" rel="noopener" sx={{ fontWeight: 600 }}>
+                    {chunks}
+                  </Link>
+                ),
+              })}
             </Typography>
           }
           sx={{ display: 'flex' }}
@@ -91,8 +101,7 @@ export default function ConsentModal({ open, onAccept }: ConsentModalProps) {
       </Box>
 
       <Typography variant="caption" sx={{ color: "text.secondary" }}>
-        By accepting, you acknowledge that your data will be processed on Amazon Web Services (Amazon Bedrock) by AI
-        models from Anthropic (Claude) and Z.ai (GLM) to generate CV content, and stored on Google Cloud.
+        {t('consent.notice')}
       </Typography>
     </JobsDialog>
   );

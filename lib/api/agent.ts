@@ -1,5 +1,6 @@
 import { ApiError, axiosInstance } from "./client";
 import type { ModelGroup } from "@/lib/modelLevels";
+import { englishCommon, type CommonTranslator } from "@/lib/englishCommon";
 import type { ThinkingLevel } from "@/types/modelConfig";
 
 export type UiActionType =
@@ -124,11 +125,11 @@ export const createTask = async (
  * The server's words when it refused a new run because the chat already has one (another tab or
  * device): a 409 with `{ message: { message, code: "CHAT_RUN_ACTIVE" } }`. Null for any other error.
  */
-export function chatRunActiveMessage(error: unknown): string | null {
+export function chatRunActiveMessage(error: unknown, t: CommonTranslator = englishCommon): string | null {
   if (!(error instanceof ApiError) || error.statusCode !== 409) return null;
   const body = error.errorData.message;
   if (typeof body !== "object" || body === null || body.code !== "CHAT_RUN_ACTIVE") return null;
-  return body.message || "Curri is still working on this chat.";
+  return body.message || t("agentMessages.chatBusy");
 }
 
 export const cancelTask = async (taskId: string): Promise<void> => {

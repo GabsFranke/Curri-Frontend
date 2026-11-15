@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import {
   Box,
   Button,
@@ -15,6 +16,8 @@ import InlineConfirm from '@/components/ui/InlineConfirm';
 import { clearSignedInStorage } from '@/lib/signedInStorage';
 
 export default function AccountDeletion() {
+  const t = useTranslations('app.settings.accountDeletion');
+  const confirmWord = t('confirmWord');
   const { deleteUserAccount } = useApiClient();
   const [open, setOpen] = useState(false);
   const [confirmText, setConfirmText] = useState('');
@@ -30,8 +33,8 @@ export default function AccountDeletion() {
   };
 
   const handleDelete = async () => {
-    if (confirmText !== 'DELETE') {
-      setError('Please type DELETE to confirm');
+    if (confirmText !== confirmWord) {
+      setError(t('typeToConfirmError', { word: confirmWord }));
       return;
     }
 
@@ -47,15 +50,15 @@ export default function AccountDeletion() {
       window.location.href = '/auth/logout';
     } catch (err) {
       console.error('Error deleting account:', err);
-      setError('Failed to delete account. Please contact support.');
+      setError(t('failed'));
       setLoading(false);
     }
   };
 
   return (
     <SettingRow
-      title={<Box component="span" sx={{ color: 'error.text' }}>Delete account</Box>}
-      description="Permanently delete your account and all associated data. This action cannot be undone."
+      title={<Box component="span" sx={{ color: 'error.text' }}>{t('title')}</Box>}
+      description={t('description')}
       control={
         !open && (
           <Button
@@ -66,14 +69,14 @@ export default function AccountDeletion() {
             startIcon={<DeleteForeverIcon />}
             onClick={handleOpen}
           >
-            Delete my account
+            {t('open')}
           </Button>
         )
       }
     >
       {open && (
         <InlineConfirm
-          label="Delete account"
+          label={t('title')}
           tone="error"
           onClose={() => !loading && handleClose()}
           returnFocusRef={triggerRef}
@@ -84,28 +87,28 @@ export default function AccountDeletion() {
                 color="error"
                 variant="outlined"
                 size="small"
-                disabled={loading || confirmText !== 'DELETE'}
+                disabled={loading || confirmText !== confirmWord}
               >
-                {loading ? 'Deleting...' : 'Delete account'}
+                {loading ? t('deleting') : t('confirm')}
               </Button>
               <Button onClick={handleClose} size="small" disabled={loading}>
-                Cancel
+                {t('cancel')}
               </Button>
             </>
           }
         >
           <Box>
             <Typography variant="body2" sx={{ fontWeight: 600 }}>
-              This action is permanent and cannot be undone!
+              {t('permanent')}
             </Typography>
             <Typography variant="body2">
-              All your data will be permanently deleted including:
+              {t('willDelete')}
             </Typography>
             <Box component="ul" sx={{ my: 1, pl: 2.5, typography: 'body2' }}>
-              <li>Profile information</li>
-              <li>All CVs and templates</li>
-              <li>Chat history</li>
-              <li>Subscription (will be cancelled)</li>
+              <li>{t('items.profile')}</li>
+              <li>{t('items.cvs')}</li>
+              <li>{t('items.chats')}</li>
+              <li>{t('items.subscription')}</li>
             </Box>
           </Box>
 
@@ -113,7 +116,7 @@ export default function AccountDeletion() {
 
           <Box>
             <Typography variant="body2" component="label" htmlFor="delete-account-confirm">
-              Type <strong>DELETE</strong> to confirm:
+              {t.rich('typeToConfirm', { word: confirmWord, strong: (chunks) => <strong>{chunks}</strong> })}
             </Typography>
             <TextField
               id="delete-account-confirm"
@@ -121,7 +124,7 @@ export default function AccountDeletion() {
               size="small"
               value={confirmText}
               onChange={(e) => setConfirmText(e.target.value)}
-              placeholder="DELETE"
+              placeholder={confirmWord}
               autoComplete="off"
               sx={{ mt: 1, maxWidth: 360 }}
             />

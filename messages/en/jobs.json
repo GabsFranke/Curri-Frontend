@@ -1,0 +1,376 @@
+{
+  "age": {
+    "today": "Today",
+    "todayInline": "today",
+    "days": "{count}d ago",
+    "weeks": "{count}w ago",
+    "months": "{count}mo ago"
+  },
+  "updatedAgo": {
+    "justNow": "just now",
+    "minutes": "{count, plural, one {# minute ago} other {# minutes ago}}",
+    "hours": "{count, plural, one {# hour ago} other {# hours ago}}",
+    "days": "{count, plural, one {{count} day ago} other {{count} days ago}}"
+  },
+  "matchTier": {
+    "strong": "Strong match",
+    "moderate": "Good match",
+    "weak": "Stretch",
+    "unscored": "Not scored"
+  },
+  "matchTierRange": {
+    "strong": "{min}+",
+    "moderate": "{min}-{max}",
+    "weak": "under {max}"
+  },
+  "matchBadge": "{score}% {tier}",
+  "roleCategory": {
+    "frontend": "Frontend",
+    "backend": "Backend",
+    "fullstack": "Full stack",
+    "mobile": "Mobile",
+    "data": "Data",
+    "ml_ai": "Machine learning and AI",
+    "devops_platform": "DevOps and platform",
+    "security": "Security",
+    "qa": "QA and testing",
+    "design": "Design",
+    "product": "Product",
+    "engineering_management": "Engineering management",
+    "other": "Other"
+  },
+  "experience": {
+    "none": "No experience required",
+    "upToYears": "Up to {years} yrs experience",
+    "years": "{years}+ {years, plural, one {year} other {years}} experience",
+    "chipNone": "No experience",
+    "chipYears": "{years}+ yrs",
+    "duration": "{years, plural, one {# year} other {# years}}",
+    "askedYears": "{years}+ years",
+    "you": "You: {details}.",
+    "asks": "Asks: {details}."
+  },
+  "experienceVerdict": {
+    "meets": "Meets the experience asked",
+    "close": "Close to the experience asked",
+    "below": "Below the experience asked",
+    "above": "Above the level asked",
+    "not_stated": "The posting asks for no particular experience",
+    "fallback": "Experience"
+  },
+  "roleVerdict": {
+    "match": "your main kind of work",
+    "adjacent": "close to your main kind of work",
+    "different": "outside your main kind of work"
+  },
+  "roleVerdictAlone": {
+    "match": "Your main kind of work",
+    "adjacent": "Close to your main kind of work",
+    "different": "Outside your main kind of work"
+  },
+  "roleWithCategory": "{category}: {verdict}",
+  "withNote": "{sentence}. {note}",
+  "sentenceEnd": "{sentence}.",
+  "outdatedReason": {
+    "profile": "Your profile changed since this score",
+    "description": "The description changed",
+    "scorer": "Scored with an earlier version"
+  },
+  "shortDescriptionNote": "Short description: open the posting for full details",
+  "shortDescriptionNotScored": "Short description, so this job is not scored",
+  "location": {
+    "remote": "Remote",
+    "withRemote": "{location} (Remote)"
+  },
+  "salary": {
+    "perPeriod": {
+      "hour": "{amount}/hour",
+      "day": "{amount}/day",
+      "week": "{amount}/week",
+      "month": "{amount}/month",
+      "year": "{amount}/yr"
+    },
+    "from": "From {amount}",
+    "upTo": "Up to {amount}",
+    "estimate": {
+      "range": "about {amounts} USD a year",
+      "from": "from about {amount} USD a year",
+      "upTo": "up to about {amount} USD a year",
+      "partTime": "{text} (full-time estimate)"
+    },
+    "ratesCredit": "Rates By Exchange Rate API"
+  },
+  "cost": {
+    "about": "about {amount}",
+    "lessThan": "less than {amount}"
+  },
+  "errors": {
+    "locationRequired": "Add the country you can work from under Location, then search.",
+    "jobNotFound": "This job is no longer in your list.",
+    "accountNotFound": "Your account could not be found. Sign in again.",
+    "nothingToScore": "All of these jobs are already scored or waiting to be scored.",
+    "nothingScorable": "None of these jobs can be scored: their descriptions are too short. Add a job's full description from its card to score it.",
+    "profileEmpty": "Add your profile first: a score compares the job with it.",
+    "matchQueueFull": "Too many scoring requests are waiting. Try again when some finish.",
+    "estimateChanged": "The cost changed. Check the new estimate.",
+    "noResponse": "Could not reach Curri. Check your connection and try again.",
+    "publicSearchUnavailable": "Job search is temporarily unavailable. Please try again in a few minutes.",
+    "providerBudgetExceeded": "You have run a lot of job searches in a short time. Please wait a few minutes and try again.",
+    "templateNotFound": "That template is no longer available. Choose another template.",
+    "cvNotFound": "That CV no longer exists. Choose another CV.",
+    "searchInProgress": "A search is already running. Its jobs will appear here as they are found.",
+    "draftEmpty": "Add at least one search query first.",
+    "unknownCurrency": "Salaries in that currency cannot be compared yet. Choose another currency for the salary filter.",
+    "tailorInProgress": "A CV is already being tailored for this job. Please wait a moment and try again.",
+    "savedSearchNotFound": "This saved search no longer exists.",
+    "runNotCancellable": "This scoring already started and can no longer be cancelled.",
+    "descriptionTooShort": "This job only has a short description. Add its full description to score it.",
+    "tooManyRequests": "Too many requests. Please wait a moment and try again."
+  },
+  "employmentType": {
+    "FULLTIME": "Full-time",
+    "PARTTIME": "Part-time",
+    "CONTRACTOR": "Contract",
+    "INTERN": "Internship",
+    "TEMPORARY": "Temporary",
+    "VOLUNTEER": "Volunteer",
+    "PER_DIEM": "Per diem",
+    "OTHER": "Other"
+  },
+  "seniority": {
+    "intern": "Intern",
+    "entry": "Entry level",
+    "mid": "Mid level",
+    "senior": "Senior",
+    "lead": "Lead / Staff / Principal",
+    "director": "Director / Executive"
+  },
+  "requiredSeniority": {
+    "entry": "Entry level",
+    "junior": "Junior",
+    "mid": "Mid level",
+    "senior": "Senior",
+    "lead": "Lead / Staff / Principal",
+    "executive": "Director / Executive"
+  },
+  "datePosted": {
+    "day": "Past 24 hours",
+    "3days": "Past 3 days",
+    "week": "Past week",
+    "2weeks": "Past 2 weeks",
+    "month": "Past month",
+    "any": "Any time"
+  },
+  "sort": {
+    "found": "Recently found",
+    "posted": "Recently posted",
+    "match": "Best match",
+    "relevance": "Search relevance"
+  },
+  "eligibility": {
+    "worldwide": "Anyone, worldwide",
+    "unknown": "Not stated",
+    "candidatesIn": "Candidates in {countries}",
+    "candidatesInMore": "Candidates in {countries} <toggle>and {count} more</toggle>",
+    "candidatesInAll": "Candidates in {countries} <toggle>Show fewer</toggle>"
+  },
+  "timeZones": {
+    "any": "Any time zone",
+    "range": "{from} to {to}"
+  },
+  "filters": {
+    "groups": {
+      "results": "Results",
+      "role": "Role",
+      "location": "Location",
+      "pay": "Pay",
+      "company": "Company"
+    },
+    "categories": {
+      "datePosted": "Date posted",
+      "exclude": "Exclude jobs",
+      "matchScore": "Match score",
+      "jobTitle": "Job title",
+      "keywords": "Keywords and skills",
+      "experience": "Experience",
+      "jobType": "Job type",
+      "workplace": "Workplace",
+      "location": "Location",
+      "salary": "Salary",
+      "company": "Company"
+    },
+    "prefix": {
+      "titleIncludes": "Title",
+      "titleExcludes": "Title not",
+      "keywordIncludes": "Keyword",
+      "keywordExcludes": "Without",
+      "companies": "Company",
+      "excludeCompanies": "Hide company",
+      "locations": "Location",
+      "eligibleCountries": "Open to"
+    },
+    "chipWithPrefix": "{prefix}: {value}",
+    "flags": {
+      "excludeWorldwide": "No worldwide jobs",
+      "includeUnknownReach": "Includes jobs that don't say who can apply",
+      "salaryRequired": "Salary listed",
+      "hideStale": "Hide possibly closed",
+      "hideViewed": "Hide viewed"
+    },
+    "remote": "Remote",
+    "onSite": "On-site",
+    "groupNames": {
+      "employmentTypes": "Job type",
+      "seniorities": "Seniority",
+      "matchTiers": "Match score"
+    },
+    "twoValues": "{first}, {second}",
+    "moreValues": "{first}, {second} +{count}"
+  },
+  "facts": {
+    "location": "Location",
+    "whoCanApply": "Who can apply",
+    "timeZones": "Time zones",
+    "experience": "Experience",
+    "jobType": "Job type",
+    "posted": "Posted",
+    "salary": "Salary",
+    "remote": "Remote",
+    "postedDate": "<time>{date}</time>",
+    "postedWithAge": "<time>{date}</time> ({age})"
+  },
+  "stale": {
+    "label": "May be closed",
+    "noLongerAccepting": "This job may no longer accept applications.",
+    "expiredOn": "The listing expired on {date}.",
+    "postedOn": "Posted {date}.",
+    "postedUnknown": "Posting date unknown."
+  },
+  "outdatedChip": "Score may be outdated",
+  "stateChips": {
+    "saved": "Saved",
+    "applied": "Applied",
+    "tailored": "Tailored",
+    "hidden": "Hidden"
+  },
+  "card": {
+    "viewed": "Viewed",
+    "requirements": "Requirements",
+    "skills": "Skills",
+    "updating": "Updating...",
+    "rescore": "Re-score"
+  },
+  "skills": {
+    "inYourProfile": ", in your profile",
+    "more": " more {count, plural, one {skill} other {skills}}"
+  },
+  "requirementChips": {
+    "level": "{level} level",
+    "youHave": "you have {duration}",
+    "met": "met",
+    "partial": "partly met",
+    "missing": "missing",
+    "rest": "{label} ({status})",
+    "restWithNote": "{label} ({status}, {note})",
+    "more": " more {count, plural, one {requirement} other {requirements}}"
+  },
+  "checklist": {
+    "notFound": "Not found in your profile",
+    "mustHave": "Must-have",
+    "niceToHave": "Nice-to-have",
+    "met": "Met: ",
+    "missing": "Missing: ",
+    "experience": "Experience",
+    "role": "Role"
+  },
+  "stackBar": {
+    "position": "<position>{index} of {total} jobs at </position><name>{company}</name>",
+    "previous": "Previous job at {company}",
+    "next": "Next job at {company}",
+    "loadFailed": "Could not load more jobs from {company}.",
+    "announcement": "Job {index} of {total}: {title}"
+  },
+  "grid": {
+    "label": "Jobs"
+  },
+  "pagination": {
+    "summary": "Showing {first} to {last} of {total} {unit}",
+    "unitJobs": "jobs",
+    "goToPage": "Go to page {page}",
+    "page": "page {page}",
+    "goToFirst": "Go to first page",
+    "goToLast": "Go to last page",
+    "goToNext": "Go to next page",
+    "goToPrevious": "Go to previous page"
+  },
+  "searchBar": {
+    "label": "Search jobs",
+    "placeholder": "Job title, skill or company",
+    "submit": "Search",
+    "searchingFor": "Searching for",
+    "empty": "No search queries yet"
+  },
+  "dialog": {
+    "close": "Close"
+  },
+  "attribution": {
+    "remoteJobsFrom": "Remote jobs from {name}",
+    "jobsFrom": "Jobs from {name}"
+  },
+  "stats": {
+    "openJobs": "{jobs, number} open {jobs, plural, one {job} other {jobs}} from {companies, number} {companies, plural, one {company} other {companies}}",
+    "line": "{stats}.",
+    "lineFresh": "{stats}. Updated daily; company job boards last checked <time>{date}</time>.",
+    "lineChecked": "{stats}. Company job boards last checked <time>{date}</time>."
+  },
+  "board": {
+    "title": "Free Job Board: Browse the Latest Jobs",
+    "description": "Browse the newest jobs from company job boards and job sites. Filter by remote work, salary and seniority. Sign up free to see how well you match each job.",
+    "descriptionWithStats": "Search {jobs, number} open {jobs, plural, one {job} other {jobs}} from {companies, number} {companies, plural, one {company} other {companies}}, free. Updated daily. Filter by remote work, salary and seniority.",
+    "searchTitle": "{words} jobs",
+    "searchDescription": "Browse open {words} jobs from company job boards and job sites. Filter by remote work, salary and seniority. Sign up free to see how well you match.",
+    "shareImageAlt": "Curri - AI-Powered CV Builder",
+    "breadcrumbHome": "Home",
+    "breadcrumbJobs": "Jobs",
+    "loading": "Loading jobs",
+    "stillLooking": "Still checking more job sites. New jobs appear here as they arrive.",
+    "tooManySearches": "Too many searches right now. Please wait a minute and try again.",
+    "searchingTitle": "Searching for jobs",
+    "searchingDescription": "New jobs appear here as they arrive.",
+    "unavailableTitle": "Search unavailable",
+    "noJobsTitle": "No jobs found",
+    "noJobsDescription": "Try other words or remove a filter.",
+    "noJobsYetTitle": "No jobs yet",
+    "noJobsYetDescription": "Try again soon.",
+    "foundCount": "{count, plural, one {# job found} other {# jobs found}}",
+    "foundSoFar": "{count, plural, one {# job found so far} other {# jobs found so far}}",
+    "latestJobs": "Latest jobs",
+    "heading": "{words} jobs",
+    "intro": "Search open jobs for free. Sign up to see how your profile matches each one.",
+    "scoreJobs": "Score jobs",
+    "sectionsLabel": "Job board sections",
+    "tabJobs": "Jobs",
+    "tabSavedSearches": "Saved searches",
+    "saveSearch": "Save search",
+    "autoScore": "Auto-score",
+    "jobListings": "Job listings"
+  },
+  "detail": {
+    "backToJobs": "Back to jobs",
+    "viewOn": "View on {name}",
+    "applyOnEmployer": "Apply on employer site",
+    "noApplyLink": "This listing has no apply link. Search for the role on the employer's site.",
+    "dataFrom": "Job data from {name}",
+    "ctaTitle": "See how your profile matches",
+    "ctaBody": "Get a match score, the skills you are missing and a CV tailored to this role.",
+    "signUp": "Sign up free",
+    "descriptionHeading": "Job description",
+    "noDescription": "No description was provided for this listing.",
+    "metaTitleFallback": "Job details",
+    "metaTitleNotFound": "Job not found",
+    "metaTitle": "{title} at {company}",
+    "metaDescriptionFallback": "{title}. Apply on the employer's site.",
+    "tooManyTitle": "Too many requests right now",
+    "tooManyDescription": "Please try again in a minute."
+  }
+}

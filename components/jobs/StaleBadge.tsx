@@ -3,6 +3,9 @@
 import { Chip, Tooltip } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import EventBusyOutlinedIcon from "@mui/icons-material/EventBusyOutlined";
+import { intlLocale } from "@/lib/i18n/format";
+import type { JobsText } from "@/lib/jobs/jobsText";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import { useHydrated } from "@/hooks/useHydrated";
 
 export interface StaleBadgeProps {
@@ -13,11 +16,11 @@ export interface StaleBadgeProps {
   sx?: SxProps<Theme>;
 }
 
-function formatDate(iso: string | undefined, timeZone?: string): string | null {
+function formatDate(iso: string | undefined, timeZone: string | undefined, locale: string): string | null {
   if (!iso) return null;
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone });
+  return date.toLocaleDateString(intlLocale(locale), { year: "numeric", month: "short", day: "numeric", timeZone });
 }
 
 /**
@@ -26,18 +29,21 @@ function formatDate(iso: string | undefined, timeZone?: string): string | null {
  */
 function getStaleTooltip(
   postedDate: string,
-  expiresAt?: string | null,
-  timeZone?: string,
-  now: number | null = null
+  expiresAt: string | null | undefined,
+  timeZone: string | undefined,
+  now: number | null,
+  { t, locale }: JobsText
 ): string {
-  const posted = formatDate(postedDate, timeZone);
+  const posted = formatDate(postedDate, timeZone, locale);
   const expiry = expiresAt ? new Date(expiresAt).getTime() : Number.NaN;
   const expired =
-    now !== null && !Number.isNaN(expiry) && expiry <= now ? formatDate(expiresAt ?? undefined, timeZone) : null;
+    now !== null && !Number.isNaN(expiry) && expiry <= now
+      ? formatDate(expiresAt ?? undefined, timeZone, locale)
+      : null;
   return [
-    "This job may no longer accept applications.",
-    expired && `The listing expired on ${expired}.`,
-    posted ? `Posted ${posted}.` : "Posting date unknown.",
+    t("stale.noLongerAccepting"),
+    expired && t("stale.expiredOn", { date: expired }),
+    posted ? t("stale.postedOn", { date: posted }) : t("stale.postedUnknown"),
   ]
     .filter(Boolean)
     .join(" ");
@@ -53,8 +59,9 @@ export default function StaleBadge({ postedDate, expiresAt, sx }: StaleBadgeProp
   // The server's time zone and clock are not the browser's: until hydrated,
   // dates show in UTC and the expiry clause is left out.
   const hydrated = useHydrated();
+  const text = useJobsText();
   const timeZone = hydrated ? undefined : "UTC";
-  const tooltip = getStaleTooltip(postedDate, expiresAt, timeZone, hydrated ? Date.now() : null);
+  const tooltip = getStaleTooltip(postedDate, expiresAt, timeZone, hydrated ? Date.now() : null, text);
   return (
     <Tooltip title={tooltip} describeChild arrow>
       <Chip
@@ -62,7 +69,7 @@ export default function StaleBadge({ postedDate, expiresAt, sx }: StaleBadgeProp
         variant="outlined"
         color="warning"
         icon={<EventBusyOutlinedIcon />}
-        label="May be closed"
+        label={text.t("stale.label")}
         tabIndex={0}
         data-stale
         sx={Array.isArray(sx) ? sx : [sx]}

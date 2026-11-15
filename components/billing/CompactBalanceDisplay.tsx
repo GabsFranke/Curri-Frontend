@@ -1,6 +1,7 @@
 "use client";
 
 import React, { memo, useEffect, useMemo, useCallback } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import IconButton from "@mui/material/IconButton";
@@ -43,6 +44,8 @@ const CompactBalanceDisplay: React.FC<CompactBalanceDisplayProps> = memo(({
   lowBalanceThresholdCents = 500,
   sx,
 }) => {
+  const t = useTranslations("app.billing.compact");
+  const locale = useLocale();
   const theme = useTheme();
   const { balanceCents, isLoading, error, fetchBalance } = useBillingStore();
 
@@ -72,23 +75,23 @@ const CompactBalanceDisplay: React.FC<CompactBalanceDisplayProps> = memo(({
 
   // Memoized formatted balance
   const formattedBalance = useMemo(
-    () => formatCredit(balanceCents ?? 0),
-    [balanceCents]
+    () => formatCredit(balanceCents ?? 0, locale),
+    [balanceCents, locale]
   );
 
   // Memoized tooltip content with additional details
   const tooltipContent = useMemo(() => {
     if (error) {
-      return `Error: ${error}. Click to retry.`;
+      return t("errorTooltip", { error });
     }
     if (isLoading) {
-      return "Loading balance...";
+      return t("loading");
     }
     if (isLowBalance) {
-      return `Low balance: ${formattedBalance}. Consider adding funds.`;
+      return t("lowTooltip", { balance: formattedBalance });
     }
-    return `Available credits: ${formattedBalance}`;
-  }, [error, isLoading, isLowBalance, formattedBalance]);
+    return t("availableTooltip", { balance: formattedBalance });
+  }, [error, isLoading, isLowBalance, formattedBalance, t]);
 
   // Loading state
   if (isLoading) {
@@ -98,7 +101,7 @@ const CompactBalanceDisplay: React.FC<CompactBalanceDisplayProps> = memo(({
           <Box
             role="status"
             aria-live="polite"
-            aria-label="Loading balance"
+            aria-label={t("loadingLabel")}
             sx={{
               display: "flex",
               alignItems: "center",
@@ -111,7 +114,7 @@ const CompactBalanceDisplay: React.FC<CompactBalanceDisplayProps> = memo(({
             }}
           >
             <AccountBalanceWalletIcon fontSize="small" sx={{ color: "text.secondary" }} aria-hidden="true" />
-            <CircularProgress size={14} thickness={4} aria-label="Loading" />
+            <CircularProgress size={14} thickness={4} aria-label={t("loadingShort")} />
           </Box>
         </Fade>
       </Tooltip>
@@ -126,7 +129,7 @@ const CompactBalanceDisplay: React.FC<CompactBalanceDisplayProps> = memo(({
           <Box
             role="alert"
             aria-live="assertive"
-            aria-label={`Balance error: ${error}`}
+            aria-label={t("errorLabel", { error })}
             sx={{
               display: "flex",
               alignItems: "center",
@@ -149,13 +152,13 @@ const CompactBalanceDisplay: React.FC<CompactBalanceDisplayProps> = memo(({
                 color: "error.text",
               }}
             >
-              Error
+              {t("errorShort")}
             </Typography>
             <IconButton
               size="small"
               onClick={handleRefresh}
               onKeyDown={handleRefreshKeyDown}
-              aria-label="Retry loading balance"
+              aria-label={t("retry")}
               sx={{
                 p: 0.25,
                 ml: -0.25,
@@ -186,7 +189,7 @@ const CompactBalanceDisplay: React.FC<CompactBalanceDisplayProps> = memo(({
         <Box
           role="status"
           aria-live="polite"
-          aria-label={`Account balance: ${formattedBalance}${isLowBalance ? " - Low balance warning" : ""}`}
+          aria-label={isLowBalance ? t("accountLabelLow", { balance: formattedBalance }) : t("accountLabel", { balance: formattedBalance })}
           sx={{
             display: "flex",
             alignItems: "center",
@@ -244,7 +247,7 @@ const CompactBalanceDisplay: React.FC<CompactBalanceDisplayProps> = memo(({
               onClick={handleRefresh}
               onKeyDown={handleRefreshKeyDown}
               disabled={isLoading}
-              aria-label="Refresh balance"
+              aria-label={t("refresh")}
               sx={{
                 p: 0.25,
                 transition: theme.transitions.create(["transform"], {

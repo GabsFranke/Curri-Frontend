@@ -1,6 +1,7 @@
 "use client";
 
 import React, { forwardRef, useId } from "react";
+import { useTranslations } from "next-intl";
 import { Box, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import type { Theme } from "@mui/material/styles";
@@ -36,7 +37,7 @@ export interface ColumnShellProps {
   titleComponent?: "h2" | "p";
   /** At the end of the header, after the count. */
   action?: React.ReactNode;
-  /** In place of the cards while there are none ("No applications"); null for nothing. */
+  /** In place of the cards while there are none (the "No applications" message); null for nothing. */
   empty?: React.ReactNode;
   /** A dragged card is over it and would move. */
   highlighted?: boolean;
@@ -51,9 +52,10 @@ export interface ColumnShellProps {
  * tallest column): the page scrolls, not the column.
  */
 const ColumnShell = forwardRef<HTMLElement, ColumnShellProps>(function ColumnShell(
-  { id, title, marker, count, titleComponent = "h2", action, empty = "No applications", highlighted = false, overlay, children },
+  { id, title, marker, count, titleComponent = "h2", action, empty, highlighted = false, overlay, children },
   ref
 ) {
+  const t = useTranslations("app.applications");
   const headingId = useId();
   return (
     <Box
@@ -141,7 +143,7 @@ const ColumnShell = forwardRef<HTMLElement, ColumnShellProps>(function ColumnShe
                 px: 1,
                 textAlign: "center"
               }}>
-              {empty}
+              {empty === undefined ? t("board.noApplications") : empty}
             </Typography>
           )}
         </Box>

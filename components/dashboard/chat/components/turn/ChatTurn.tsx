@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useId, useRef, useState } from "react";
-import { format } from "date-fns";
+import { useLocale, useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
 import Collapse from "@mui/material/Collapse";
@@ -12,6 +12,7 @@ import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import type { TodoItem } from "@/hooks/useTodoState";
 import type { StreamingAgentState } from "@/store/chatStore";
 import MarkdownRenderer from "@/lib/markdown/MarkdownRenderer";
+import { timeOfDay } from "../../clockText";
 import UserMessage from "../messages/UserMessage";
 import ErrorMessage from "../messages/ErrorMessage";
 import SummaryMessage from "../messages/SummaryMessage";
@@ -91,6 +92,7 @@ function Divider({ text }: { text: string }) {
  * since the stretch's items only grow.
  */
 function Fold({ stretch, plan, running, activity }: { stretch: Stretch; plan: TodoItem[] | null; running: boolean; activity: string }) {
+  const t = useTranslations("chat");
   // null = the user has not touched the fold: it follows the run.
   const [userOpen, setUserOpen] = useState<boolean | null>(null);
   const [showEarlier, setShowEarlier] = useState(false);
@@ -182,7 +184,7 @@ function Fold({ stretch, plan, running, activity }: { stretch: Stretch; plan: To
               sx={(theme) => ({ justifySelf: "start", gap: 0.5, borderRadius: `${theme.tokens.radius.sm}px`, color: "text.secondary", "&:hover": { color: "text.primary" }, ...focusRing(theme) })}
             >
               <Typography variant="caption" sx={{ fontWeight: 400, color: "inherit" }}>
-                {`${earlier} earlier ${earlier === 1 ? "step" : "steps"}`}
+                {t("turn.earlierSteps", { count: earlier })}
               </Typography>
               <ExpandMoreIcon aria-hidden="true" sx={{ width: 16, height: 16 }} />
             </ButtonBase>
@@ -196,8 +198,9 @@ function Fold({ stretch, plan, running, activity }: { stretch: Stretch; plan: To
 
 /** One of Curri's messages, in place: it streams where it stays. */
 function MessageView({ block }: { block: MessageBlock }) {
+  const locale = useLocale();
   const time = new Date(block.at);
-  return <AnswerText id={block.key} text={block.text} live={block.live} title={Number.isNaN(time.getTime()) ? undefined : format(time, "p")} />;
+  return <AnswerText id={block.key} text={block.text} live={block.live} title={Number.isNaN(time.getTime()) ? undefined : timeOfDay(time, locale)} />;
 }
 
 function EventRow({ event }: { event: Exclude<TurnEvent, { kind: "divider" }> }) {
@@ -222,6 +225,7 @@ function EventRow({ event }: { event: Exclude<TurnEvent, { kind: "divider" }> })
  * lines, summaries, errors and Stopped note around them.
  */
 function ChatTurn({ turn, plan, notice, streamState, animateRow }: ChatTurnProps) {
+  const t = useTranslations("chat");
   const running = turn.status === "running";
   const context = { animate: (key: string) => running && animateRow(key), ordinals: ordinalsOf(turnItems(turn)) };
 
@@ -263,7 +267,7 @@ function ChatTurn({ turn, plan, notice, streamState, animateRow }: ChatTurnProps
         <ErrorMessage
           message={{ id: "stream-notice", role: "ERROR", content: notice, timestamp: "", agent_type: null, metadata: null }}
           tone={failed ? "error" : "warning"}
-          title={failed ? "Error" : streamState === "interrupted" ? "Server restarted" : "Connection lost"}
+          title={failed ? t("errorMessage.title") : streamState === "interrupted" ? t("errorMessage.serverRestarted") : t("errorMessage.connectionLost")}
         />
       ),
     });

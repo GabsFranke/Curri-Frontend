@@ -1,11 +1,12 @@
 "use client";
 
 import { useId, useState } from "react";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
 import Collapse from "@mui/material/Collapse";
 import Typography from "@mui/material/Typography";
-import { CONTEXT_TYPE_LABELS, type ChatContextItem } from "@/store/chatContextStore";
+import type { ChatContextItem } from "@/store/chatContextStore";
 import ChatContextDetails from "../ChatContextDetails";
 import { describeContextItems } from "./turnModel";
 
@@ -14,6 +15,7 @@ import { describeContextItems } from "./turnModel";
  * opens to each item's details (its job, description and posting link).
  */
 export default function SentContext({ items }: { items: ChatContextItem[] }) {
+  const t = useTranslations("chat");
   const [open, setOpen] = useState(false);
   const detailsId = useId();
   if (items.length === 0) return null;
@@ -34,14 +36,14 @@ export default function SentContext({ items }: { items: ChatContextItem[] }) {
           "&.Mui-focusVisible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
         })}
       >
-        With {describeContextItems(items)}
+        {t("sentContext.with", { items: describeContextItems(items, t) })}
       </ButtonBase>
       <Collapse in={open} unmountOnExit>
         <Box id={detailsId} sx={{ mt: 0.75, display: "flex", flexDirection: "column", gap: 1 }}>
           {items.map((item) => (
             <Box key={item.id}>
               <Typography variant="caption" component="div" sx={{ color: "primary.text" }}>
-                {CONTEXT_TYPE_LABELS[item.type]}: {item.label}
+                {t("context.item", { type: t(`context.type.${item.type}`), label: item.label })}
               </Typography>
               <ChatContextDetails item={item} />
             </Box>

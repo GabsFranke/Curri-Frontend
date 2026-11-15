@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import AddIcon from "@mui/icons-material/Add";
@@ -58,13 +59,14 @@ export default function EntryHighlights({
   ownerLabel,
   disabled = false,
 }: EntryHighlightsProps) {
+  const t = useTranslations("app.profile.highlights");
   // The new highlight's field: closed (null), or open with its text (a rejected add opens again with it).
   const [adding, setAdding] = useState<string | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
   // After a delete: the position whose highlight takes focus (or the add button when none is left).
   const focusAt = useRef<number | null>(null);
-  const name = (text: string) => (ownerLabel ? `${text} in ${ownerLabel}` : text);
+  const name = (text: string) => (ownerLabel ? t("owned", { text, owner: ownerLabel }) : text);
 
   useEffect(() => {
     if (focusAt.current === null) return;
@@ -91,7 +93,7 @@ export default function EntryHighlights({
       {highlights.length > 0 && (
         <Box component="ul" ref={listRef} sx={{ listStyle: "none", m: 0, p: 0, display: "flex", flexDirection: "column", gap: 1 }}>
           {highlights.map((highlight, index) => {
-            const label = name(`Highlight ${index + 1}`);
+            const label = name(t("highlight", { number: index + 1 }));
             const own = evidenceFor(evidence, index);
             return (
               <Box
@@ -140,12 +142,12 @@ export default function EntryHighlights({
                     })}
                   >
                     <EntityMenu
-                      entityName="highlight"
-                      label={`More for ${label}`}
+                      entityName={t("entityName")}
+                      label={t("moreFor", { label })}
                       actions={[
-                        { label: "Move up", icon: <ArrowUpwardIcon fontSize="small" />, onClick: () => void moveTo(index, index - 1), disabled: index === 0 },
+                        { label: t("moveUp"), icon: <ArrowUpwardIcon fontSize="small" />, onClick: () => void moveTo(index, index - 1), disabled: index === 0 },
                         {
-                          label: "Move down",
+                          label: t("moveDown"),
                           icon: <ArrowDownwardIcon fontSize="small" />,
                           onClick: () => void moveTo(index, index + 1),
                           disabled: index === highlights.length - 1,
@@ -167,8 +169,8 @@ export default function EntryHighlights({
         <Box sx={{ display: "grid", gridTemplateColumns: "12px minmax(0, 1fr)", columnGap: 1 }}>
           <span />
           <InlineAdd
-            label={name("New highlight")}
-            placeholder="New highlight"
+            label={name(t("new"))}
+            placeholder={t("new")}
             multiline
             initialValue={adding}
             returnFocusRef={addRef}
@@ -189,10 +191,10 @@ export default function EntryHighlights({
           color="inherit"
           startIcon={<AddIcon />}
           onClick={() => setAdding("")}
-          aria-label={name("Add a highlight")}
+          aria-label={name(t("add"))}
           sx={{ alignSelf: "flex-start", color: "text.secondary" }}
         >
-          Add a highlight
+          {t("add")}
         </Button>
       )}
     </Box>

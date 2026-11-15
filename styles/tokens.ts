@@ -23,7 +23,7 @@ export const createTokens = (mode: PaletteMode) => ({
   /** Durations in ms, and the easing for anything that moves. */
   motion: { fast: 150, base: 200, slow: 300, easing: "cubic-bezier(0.2, 0, 0, 1)" },
   /**
-   * Font stacks over the CSS variables next/font sets in `app/layout.tsx`:
+   * Font stacks over the CSS variables next/font sets in `styles/fonts.ts`:
    * display for h1 to h3, body for everything else, mono for numbers and costs.
    */
   font: {

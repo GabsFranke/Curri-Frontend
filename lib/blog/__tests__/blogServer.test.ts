@@ -7,6 +7,8 @@ import {
   fetchBlogPost,
   fetchBlogPosts,
   fetchBlogSitemapEntries,
+  fetchLocalizedBlogPost,
+  fetchLocalizedBlogPosts,
 } from "../blogServer";
 
 jest.mock("@/lib/logger", () => ({ logError: jest.fn() }));
@@ -249,5 +251,99 @@ describe("fetchBlogSitemapEntries", () => {
 
     await expect(fetchBlogSitemapEntries()).rejects.toBe(controlFlowError);
     expect(logError).not.toHaveBeenCalled();
+  });
+});
+
+describe("the blog in a language", () => {
+  const list = (languagesWithPosts?: string[]) => ({ items: [summary("a")], page: 1, pageSize: 12, total: 1, languagesWithPosts });
+  const urls = () => calls().map(({ url }) => url);
+
+  it("asks for a language other than English, and for none in English", async () => {
+    mockFetch.mockResolvedValue(jsonResponse(200, list(["en", "es"])));
+
+    await fetchBlogPosts(1, 12, "es");
+    await fetchBlogPosts(1, 12, "en");
+    await fetchBlogPost("tailor-your-cv", "es");
+
+    expect(urls()).toEqual([
+      "https://api.curri-ai.com/api/v1/blog/posts?page=1&pageSize=12&language=es",
+      "https://api.curri-ai.com/api/v1/blog/posts?page=1&pageSize=12",
+      "https://api.curri-ai.com/api/v1/blog/posts/tailor-your-cv?language=es",
+    ]);
+  });
+
+  it("sends the request again without the language when a backend without translations rejects it", async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse(400, {})).mockResolvedValueOnce(jsonResponse(200, list()));
+
+    await expect(fetchBlogPosts(1, 12, "es")).resolves.toEqual(list());
+
+    expect(urls()).toEqual([
+      "https://api.curri-ai.com/api/v1/blog/posts?page=1&pageSize=12&language=es",
+      "https://api.curri-ai.com/api/v1/blog/posts?page=1&pageSize=12",
+    ]);
+  });
+
+  it("lists the locale's posts when it has some", async () => {
+    mockFetch.mockResolvedValue(jsonResponse(200, list(["en", "es"])));
+
+    await expect(fetchLocalizedBlogPosts(1, 12, "es")).resolves.toMatchObject({ language: "es", languagesWithPosts: ["en", "es"] });
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["the locale has no posts", list(["en", "pt"])],
+    ["the backend has no translations (it names no languages)", list()],
+  ])("lists the English posts when %s", async (_label, answer) => {
+    mockFetch.mockResolvedValueOnce(jsonResponse(200, answer)).mockResolvedValueOnce(jsonResponse(200, list(["en"])));
+
+    await expect(fetchLocalizedBlogPosts(1, 12, "es")).resolves.toMatchObject({ language: "en", languagesWithPosts: ["en"] });
+    expect(urls()[1]).toBe("https://api.curri-ai.com/api/v1/blog/posts?page=1&pageSize=12");
+  });
+
+  it("reads English without a second request", async () => {
+    mockFetch.mockResolvedValue(jsonResponse(200, list(["en", "es"])));
+
+    await expect(fetchLocalizedBlogPosts(1, 12, "en")).resolves.toMatchObject({ language: "en" });
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the post in the locale when it has a version there", async () => {
+    mockFetch.mockResolvedValue(jsonResponse(200, { ...post, languages: ["en", "es"] }));
+
+    await expect(fetchLocalizedBlogPost("tailor-your-cv", "es")).resolves.toMatchObject({ language: "es" });
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the English post when the locale has no version of it", async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse(404, {})).mockResolvedValueOnce(jsonResponse(200, { ...post, languages: ["en"] }));
+
+    await expect(fetchLocalizedBlogPost("tailor-your-cv", "es")).resolves.toMatchObject({ language: "en" });
+    expect(urls()).toEqual([
+      "https://api.curri-ai.com/api/v1/blog/posts/tailor-your-cv?language=es",
+      "https://api.curri-ai.com/api/v1/blog/posts/tailor-your-cv",
+    ]);
+  });
+
+  it("shows the English post from a backend without translations, which names no languages", async () => {
+    mockFetch.mockResolvedValue(jsonResponse(200, post));
+
+    await expect(fetchLocalizedBlogPost("tailor-your-cv", "es")).resolves.toMatchObject({ language: "en" });
+  });
+
+  it("is null when there is no such post in any language", async () => {
+    mockFetch.mockResolvedValue(jsonResponse(404, {}));
+
+    await expect(fetchLocalizedBlogPost("missing", "es")).resolves.toBeNull();
+  });
+
+  it("gives the sitemap each post's languages", async () => {
+    mockFetch.mockResolvedValue(
+      jsonResponse(200, { items: [{ ...summary("a"), languages: ["en", "es"] }, summary("b")], page: 1, pageSize: 50, total: 2 })
+    );
+
+    await expect(fetchBlogSitemapEntries()).resolves.toEqual([
+      { slug: "a", updatedAt: "2026-10-20T10:00:00.000Z", languages: ["en", "es"] },
+      { slug: "b", updatedAt: "2026-10-20T10:00:00.000Z" },
+    ]);
   });
 });

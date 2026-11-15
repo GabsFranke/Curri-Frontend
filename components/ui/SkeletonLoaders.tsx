@@ -10,6 +10,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
+import { useTranslations } from "next-intl";
 import { responsive } from "@/styles/themeUtils";
 
 /**
@@ -263,24 +264,27 @@ export const CardListSkeleton: React.FC<{ count?: number }> = ({
 export const LoadingOverlay: React.FC<{
   children?: React.ReactNode;
   message?: string;
-}> = ({ children, message = "Loading..." }) => (
-  <Box
-    sx={{
-      position: "relative",
-      minHeight: 200,
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      flexDirection: "column",
-    }}
-  >
-    {children || (
-      <>
-        <Skeleton variant="circular" width={60} height={60} sx={{ mb: 2 }} />
-        <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          {message}
-        </Typography>
-      </>
-    )}
-  </Box>
-);
+}> = ({ children, message }) => {
+  const t = useTranslations("common");
+  return (
+    <Box
+      sx={{
+        position: "relative",
+        minHeight: 200,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        flexDirection: "column",
+      }}
+    >
+      {children || (
+        <>
+          <Skeleton variant="circular" width={60} height={60} sx={{ mb: 2 }} />
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
+            {message ?? t("ui.loading")}
+          </Typography>
+        </>
+      )}
+    </Box>
+  );
+};

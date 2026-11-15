@@ -215,4 +215,12 @@ describe("signUpHref and logInHref", () => {
     );
     expect(logInHref(path)).toBe("/auth/login?returnTo=%2Fdashboard%2Fjobs-for-you%3Ffrom%3Dboard%26q%3Dreact");
   });
+
+  it("ask Auth0 for the page's language", () => {
+    expect(signUpHref("/es/dashboard", "es")).toBe(
+      "/auth/login?screen_hint=signup&returnTo=%2Fes%2Fdashboard&ui_locales=es"
+    );
+    expect(logInHref("/pt/dashboard", "pt")).toBe("/auth/login?returnTo=%2Fpt%2Fdashboard&ui_locales=pt-BR");
+    expect(logInHref("/dashboard", "en")).toBe("/auth/login?returnTo=%2Fdashboard");
+  });
 });

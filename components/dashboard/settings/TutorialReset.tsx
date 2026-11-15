@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Button, Typography, Alert } from "@mui/material";
 import { RestartAlt as RestartIcon } from "@mui/icons-material";
 import { useTutorialStore } from "@/store/tutorial/tutorialStore";
@@ -11,6 +12,7 @@ import InlineConfirm from "@/components/ui/InlineConfirm";
 type Confirming = "tour" | "reset" | null;
 
 const TutorialReset = () => {
+  const t = useTranslations("app.settings.tutorial");
   const [confirming, setConfirming] = useState<Confirming>(null);
   const [isResetting, setIsResetting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,26 +66,22 @@ const TutorialReset = () => {
       closeTimer.current = setTimeout(close, 1500);
     } catch (err) {
       console.error("Failed to reset tutorial:", err);
-      setError("Failed to reset tutorial. Please try again.");
+      setError(t("resetFailed"));
     } finally {
       setIsResetting(false);
     }
   };
 
   const getTutorialStatus = () => {
-    if (currentStep === "complete") return "Completed";
-    if (currentStep === "skipped") return "Skipped";
-    return "In progress";
+    if (currentStep === "complete") return t("status.completed");
+    if (currentStep === "skipped") return t("status.skipped");
+    return t("status.inProgress");
   };
 
   return (
     <SettingRow
-      title="Tutorial progress"
-      description={
-        <>
-          Status: <strong>{getTutorialStatus()}</strong>
-        </>
-      }
+      title={t("progress")}
+      description={t.rich("statusLine", { status: getTutorialStatus(), strong: (chunks) => <strong>{chunks}</strong> })}
       control={
         <>
           <Button
@@ -94,7 +92,7 @@ const TutorialReset = () => {
             size="small"
             aria-expanded={confirming === "tour"}
           >
-            Restart tour
+            {t("restartTour")}
           </Button>
           <Button
             ref={resetButtonRef}
@@ -104,39 +102,39 @@ const TutorialReset = () => {
             size="small"
             aria-expanded={confirming === "reset"}
           >
-            Reset tutorial
+            {t("reset")}
           </Button>
         </>
       }
     >
       {confirming === "tour" && (
         <InlineConfirm
-          label="Restart interactive tour?"
+          label={t("restartTitle")}
           onClose={close}
           returnFocusRef={tourButtonRef}
           actions={
             <>
               <Button onClick={handleRestartTour} variant="outlined" size="small" startIcon={<RestartIcon />}>
-                Start tour
+                {t("startTour")}
               </Button>
               <Button onClick={close} size="small">
-                Cancel
+                {t("cancel")}
               </Button>
             </>
           }
         >
           <Typography variant="body2">
-            This will start the interactive dashboard tour that highlights key features and navigation.
+            {t("restartBody")}
           </Typography>
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            The tour will guide you through the main areas of the dashboard.
+            {t("restartHint")}
           </Typography>
         </InlineConfirm>
       )}
 
       {confirming === "reset" && (
         <InlineConfirm
-          label="Reset tutorial?"
+          label={t("resetTitle")}
           onClose={() => !isResetting && close()}
           returnFocusRef={resetButtonRef}
           actions={
@@ -148,27 +146,27 @@ const TutorialReset = () => {
                 disabled={isResetting || success}
                 startIcon={<RestartIcon />}
               >
-                {isResetting ? "Resetting..." : "Reset tutorial"}
+                {isResetting ? t("resetting") : t("reset")}
               </Button>
               <Button onClick={close} size="small" disabled={isResetting}>
-                Cancel
+                {t("cancel")}
               </Button>
             </>
           }
         >
           {success ? (
             <Alert severity="success">
-              Tutorial has been reset successfully! The welcome screen will appear shortly.
+              {t("resetSuccess")}
             </Alert>
           ) : error ? (
             <Alert severity="error">{error}</Alert>
           ) : (
             <>
               <Typography variant="body2">
-                This will reset your tutorial progress and restart the onboarding experience from the beginning.
+                {t("resetBody")}
               </Typography>
               <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                Your profile data, CVs, and other settings will not be affected.
+                {t("resetHint")}
               </Typography>
             </>
           )}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import {
   useEffect,
   useId,
@@ -42,28 +43,28 @@ export interface LineToolbarProps {
 }
 
 interface ToolbarButton {
-  action: LineAction;
-  label: string;
-  /** The accessible name when it says more than the label. */
-  name?: string;
+  /** The action, and the key of its label in the messages. */
+  action: Exclude<LineAction, "deleteEntry">;
+  /** The accessible name when it says more than the label (the key of its message). */
+  name?: "addBullet";
   icon: ReactNode;
   bulletOnly?: boolean;
 }
 
 const BUTTONS: ToolbarButton[] = [
-  { action: "rewrite", label: "Rewrite with Curri", icon: <AutoAwesomeIcon fontSize="inherit" /> },
-  { action: "chat", label: "Add to chat", icon: <AddCommentOutlinedIcon fontSize="inherit" /> },
-  { action: "bullet", label: "Bullet", name: "Add bullet", icon: <AddIcon fontSize="inherit" />, bulletOnly: true },
-  { action: "delete", label: "Delete", icon: <DeleteOutlineIcon fontSize="inherit" />, bulletOnly: true },
+  { action: "rewrite", icon: <AutoAwesomeIcon fontSize="inherit" /> },
+  { action: "chat", icon: <AddCommentOutlinedIcon fontSize="inherit" /> },
+  { action: "bullet", name: "addBullet", icon: <AddIcon fontSize="inherit" />, bulletOnly: true },
+  { action: "delete", icon: <DeleteOutlineIcon fontSize="inherit" />, bulletOnly: true },
 ];
-const DONE: ToolbarButton = { action: "done", label: "Done", icon: <CheckIcon fontSize="inherit" /> };
+const DONE: ToolbarButton = { action: "done", icon: <CheckIcon fontSize="inherit" /> };
 
-/** The quick choices of Rewrite with Curri; the key is what the server knows them by. */
+/** The quick choices of Rewrite with Curri; the key is what the server knows them by, `message` the key of its label. */
 export const QUICK_REWRITES = [
-  { key: "shorter", label: "Shorter" },
-  { key: "stronger", label: "Stronger" },
-  { key: "more_specific", label: "More specific" },
-  { key: "fix_grammar", label: "Fix grammar" },
+  { key: "shorter", message: "shorter" },
+  { key: "stronger", message: "stronger" },
+  { key: "more_specific", message: "moreSpecific" },
+  { key: "fix_grammar", message: "fixGrammar" },
 ] as const;
 
 /** A choice of the rewrite menu: a full-width row of body text. */
@@ -95,6 +96,7 @@ export default function LineToolbar({
   onAction,
   rewriteDisabled = false,
 }: LineToolbarProps) {
+  const t = useTranslations("cv.lineToolbar");
   const [confirming, setConfirming] = useState(false);
   const [menuOpen, setRewriting] = useState(false);
   const rewriting = menuOpen && !rewriteDisabled;
@@ -137,7 +139,7 @@ export default function LineToolbar({
         size="small"
         variant="text"
         color="inherit"
-        aria-label={button.name}
+        aria-label={button.name && t(button.name)}
         aria-expanded={isRewrite ? rewriting : undefined}
         aria-controls={isRewrite && rewriting ? menuId : undefined}
         startIcon={button.icon}
@@ -149,13 +151,13 @@ export default function LineToolbar({
           ...(isRewrite && rewriting && { bgcolor: alpha(theme.palette.common.white, 0.12) }),
         })}
       >
-        {button.label}
+        {t(`buttons.${button.action}`)}
       </Button>
     );
     if (!isRewrite || !rewriteDisabled) return control;
     // A disabled button gets no pointer events: the span carries the tooltip.
     return (
-      <Tooltip key={button.action} title="Curri is writing this CV. Rewrite a line once it's done." describeChild>
+      <Tooltip key={button.action} title={t("writingTooltip")} describeChild>
         <span>{control}</span>
       </Tooltip>
     );
@@ -164,7 +166,8 @@ export default function LineToolbar({
   return (
     <Box
       role="toolbar"
-      aria-label="Line"
+      data-toolbar="line"
+      aria-label={t("ariaLabel")}
       onKeyDown={handleKeyDown}
       sx={(theme) => pillSx(theme, top, left)}
     >
@@ -175,7 +178,7 @@ export default function LineToolbar({
             id={questionId}
             sx={pillQuestionSx}
           >
-            Delete this entry?
+            {t("deleteQuestion")}
           </Box>
           <Button
             size="small"
@@ -185,7 +188,7 @@ export default function LineToolbar({
             onClick={() => onAction("deleteEntry")}
             sx={pillDangerButtonSx}
           >
-            Delete
+            {t("delete")}
           </Button>
           <Button
             size="small"
@@ -195,7 +198,7 @@ export default function LineToolbar({
             onClick={() => setConfirming(false)}
             sx={pillButtonSx}
           >
-            Keep
+            {t("keep")}
           </Button>
         </Box>
       ) : (
@@ -212,7 +215,7 @@ export default function LineToolbar({
               onClick={() => setConfirming(true)}
               sx={pillButtonSx}
             >
-              Delete entry
+              {t("deleteEntry")}
             </Button>
           )}
           {actionButton(DONE)}
@@ -222,7 +225,7 @@ export default function LineToolbar({
         <Box
           id={menuId}
           role="group"
-          aria-label="Rewrite with Curri"
+          aria-label={t("rewriteGroup")}
           sx={(theme) => ({
             position: "absolute",
             top: `calc(100% + ${theme.spacing(0.75)})`,
@@ -248,7 +251,7 @@ export default function LineToolbar({
               onClick={() => onAction("rewrite", choice.key)}
               sx={menuItemSx}
             >
-              {choice.label}
+              {t(`quick.${choice.message}`)}
             </ButtonBase>
           ))}
           <Box
@@ -278,9 +281,9 @@ export default function LineToolbar({
             <InputBase
               value={instruction}
               onChange={(event) => setInstruction(event.target.value)}
-              placeholder="Or tell Curri what to change"
+              placeholder={t("placeholder")}
               inputProps={{
-                "aria-label": "Tell Curri what to change",
+                "aria-label": t("inputLabel"),
                 maxLength: REWRITE_INSTRUCTION_MAX_LENGTH,
                 enterKeyHint: "go",
               }}

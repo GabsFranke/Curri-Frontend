@@ -1,10 +1,14 @@
+import { createTranslator } from "next-intl";
+import en from "@/messages/en";
 import { renderHook } from "@testing-library/react";
 import { buildTurns, planSteps, type Turn } from "@/components/dashboard/chat/components/turn/turnModel";
 import { workedText } from "@/components/dashboard/chat/components/turn/WorkLine";
 import { useTodoState } from "@/hooks/useTodoState";
 import { tailorCvMessage } from "@/lib/chat/cvAgentMessages";
 import { MODEL_PRICES } from "@/lib/pricing";
-import { SAMPLE_PEOPLE } from "../samplePersonas";
+import esCommon from "@/messages/es/common.json";
+import esMarketing from "@/messages/es/marketing.json";
+import { SAMPLE_PEOPLE, samplePeople } from "../samplePersonas";
 import type { PersonaFile } from "../sample/sampleFiles";
 import {
   RUN_COST_CENTS,
@@ -223,10 +227,39 @@ describe("sample run", () => {
   it("names the posting's keywords and the session in words", () => {
     expect(sampleKeywords(person)).toEqual(["CCRN", "CVICU", "Charge nurse", "IABP", "Impella", "precept", "ACLS"]);
     expect(plainText("Active {ccrn:CCRN} certification")).toBe("Active CCRN certification");
-    const summary = sampleSummary(person, "Rotation");
+    const summary = sampleSummary(person, "Rotation", createTranslator({ locale: "en", messages: en, namespace: "marketing" }));
     expect(summary).toContain(person.name);
     expect(summary).toContain("Rotation template");
     expect(summary).toContain("Estimated cost: $0.50 with Claude Sonnet.");
     expect(summary).not.toContain(String.fromCharCode(8212));
+  });
+});
+
+describe("sample run in another language", () => {
+  const spanish = samplePeople("es")[1];
+  const spanishRun = buildRun(spanish, file, createTranslator({ locale: "es", messages: { common: esCommon }, namespace: "common" }) as never);
+  const rows = finalState(spanishRun, START).rows;
+
+  it("words the user's message, the CV's name and Curri's own rows in the language", () => {
+    expect(rows[0].content).toBe(`Adapta mi CV al puesto de ${spanish.posting.title} en ${spanish.posting.company}`);
+    const labels = rows.map((row) => row.metadata?.user_facing_msg).filter(Boolean);
+    expect(labels).toEqual(expect.arrayContaining([spanish.rows.planning, spanish.rows.setup, spanish.rows.updating, spanish.rows.finishing]));
+    const created = rows.find((row) => row.metadata?.tool_name === "create_cv_metadata" && row.role === "TOOL_CALL");
+    expect((created?.metadata?.tool_input as { cv_name: string }).cv_name).toBe(spanish.cvName);
+    expect(rows.at(-1)?.content).toBe(spanish.answer);
+  });
+
+  it("keeps the English run as it was without a translator", () => {
+    const english = finalState(buildRun(person, file), START).rows;
+    expect(english[0].content).toBe(tailorCvMessage(person.posting.title, person.posting.company));
+    expect(english.some((row) => row.metadata?.user_facing_msg === "Marking all CV tasks complete")).toBe(true);
+  });
+
+  it("describes the session in words in the language, with the role as written for German", () => {
+    const text = sampleSummary(spanish, "Rotation", createTranslator({ locale: "es", messages: { marketing: esMarketing }, namespace: "marketing" }) as never, "es");
+    expect(text).toContain(spanish.role.toLowerCase());
+    expect(text).toContain(spanish.name);
+    const german = samplePeople("de")[1];
+    expect(sampleSummary(german, undefined, ((_key: string, values: Record<string, unknown>) => String(values.role)) as never, "de")).toBe(german.role);
   });
 });

@@ -173,6 +173,32 @@ describe("Navbar: signed in", () => {
   });
 });
 
+describe("Navbar: the language", () => {
+  it("is a button in the bar showing the code, named by the language", () => {
+    render(app());
+
+    const button = screen.getByRole("button", { name: "Language: English (EN)" });
+    expect(button).toHaveTextContent("EN");
+    expect(button).toHaveAttribute("aria-haspopup", "true");
+  });
+
+  it("is the phone menu's last row too, by its name (the bar's button is hidden on phones)", () => {
+    render(app());
+    fireEvent.click(menuButton());
+
+    const rows = within(phoneMenu() as HTMLElement).getAllByRole("button");
+    expect(rows[rows.length - 1]).toHaveTextContent("English");
+  });
+
+  it("is there for a signed-in user, beside the dashboard", () => {
+    mockUseUser.mockReturnValue(MEMBER);
+
+    render(app());
+
+    expect(screen.getByRole("button", { name: "Language: English (EN)" })).toBeInTheDocument();
+  });
+});
+
 describe("Navbar: the phone menu", () => {
   it("opens below the bar with the five links and Log in, and closes again", () => {
     render(app());

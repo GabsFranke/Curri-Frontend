@@ -2,7 +2,7 @@
 
 import { Chip, Tooltip } from "@mui/material";
 import UpdateOutlinedIcon from "@mui/icons-material/UpdateOutlined";
-import { OUTDATED_REASON_TEXT } from "@/lib/jobs/jobUtils";
+import { useJobsText } from "@/lib/jobs/useJobsText";
 import type { ScoreOutdatedReason } from "@/types/jobs.types";
 
 export interface OutdatedScoreChipProps {
@@ -19,14 +19,15 @@ const tooltipChipSx = { position: "relative", zIndex: 1 } as const;
  * description changed, or an earlier version scored it.
  */
 export default function OutdatedScoreChip({ reason }: OutdatedScoreChipProps) {
-  const why = reason ? OUTDATED_REASON_TEXT[reason] : null;
+  const { t } = useJobsText();
+  const why = reason ? t(`outdatedReason.${reason}`) : null;
   const chip = (
     <Chip
       size="small"
       variant="outlined"
       color="warning"
       icon={<UpdateOutlinedIcon />}
-      label="Score may be outdated"
+      label={t("outdatedChip")}
       tabIndex={why ? 0 : undefined}
       sx={why ? tooltipChipSx : undefined}
     />

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { Box, Chip, Typography } from "@mui/material";
 import Toolbar from "@/components/ui/Toolbar";
@@ -26,6 +27,7 @@ export interface StylePickerProps {
  * keeps the height of the longest description, so the page below never moves.
  */
 export default function StylePicker({ styles, selected, onChange, disabled = false }: StylePickerProps) {
+  const t = useTranslations("cv.stylePicker");
   const [query, setQuery] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
 
@@ -93,13 +95,13 @@ export default function StylePicker({ styles, selected, onChange, disabled = fal
           value: query,
           onChange: setQuery,
           onClear: () => setQuery(""),
-          placeholder: "Search styles",
-          label: "Search styles",
+          placeholder: t("searchPlaceholder"),
+          label: t("searchPlaceholder"),
         }}
       />
 
       {chosen.length > 0 && (
-        <Box role="group" aria-label="Chosen styles" sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+        <Box role="group" aria-label={t("chosen")} sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
           {chosen.map((style) => (
             <Chip
               key={style.id}
@@ -109,7 +111,7 @@ export default function StylePicker({ styles, selected, onChange, disabled = fal
               disabled={disabled}
               onClick={() => toggle(style.id)}
               onDelete={() => toggle(style.id)}
-              aria-label={`Remove ${style.name}`}
+              aria-label={t("removeLabel", { name: style.name })}
             />
           ))}
         </Box>
@@ -124,7 +126,7 @@ export default function StylePicker({ styles, selected, onChange, disabled = fal
               color: "text.secondary",
               mb: 0.75
             }}>
-            Suggested
+            {t("suggested")}
           </Typography>
           <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
             {suggested.map((style) => renderToggle(style))}
@@ -141,11 +143,11 @@ export default function StylePicker({ styles, selected, onChange, disabled = fal
               color: "text.secondary",
               mb: 0.75
             }}>
-            {search ? "Results" : "More styles"}
+            {search ? t("results") : t("moreStyles")}
           </Typography>
           {shown.length === 0 ? (
             <Typography variant="body2" role="status" sx={{ color: "text.secondary" }}>
-              No styles match your search.
+              {t("noMatch")}
             </Typography>
           ) : (
             <Box
@@ -168,7 +170,7 @@ export default function StylePicker({ styles, selected, onChange, disabled = fal
             color: "text.secondary",
             gridArea: "1 / 1"
           }}>
-          {active ? (active.description || active.name) : "Point at or focus a style to read what it means."}
+          {active ? (active.description || active.name) : t("hint")}
         </Typography>
         <Typography
           variant="caption"

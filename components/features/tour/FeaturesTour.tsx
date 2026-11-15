@@ -1,7 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import NextLink from "next/link";
+import { useLocale, useTranslations } from "next-intl";
+import { Link as LocaleLink } from "@/i18n/navigation";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
@@ -13,11 +14,11 @@ import {
   NARROW,
   NAV_HEIGHT,
   PublicSection,
-  START_FREE_HREF,
+  startFreeHref,
   WIDE,
   focusRing,
 } from "@/components/public";
-import { PRICE_LINE, START_FREE_LABEL } from "@/components/public";
+import { priceLine, startFreeLabel } from "@/components/public";
 import type { TourBand, TourBandId, TourContent } from "../types";
 
 export interface FeaturesTourProps {
@@ -33,8 +34,9 @@ const numberOf = (index: number) => String(index + 1).padStart(2, "0");
 
 /** The hero's index: one numbered link per band, as a strip under the call to action. */
 function TourIndex({ bands }: { bands: TourBand[] }) {
+  const t = useTranslations("pages");
   return (
-    <Box component="nav" aria-label="Parts of Curri" sx={{ mt: 7, [NARROW]: { mt: 5 } }}>
+    <Box component="nav" aria-label={t("features.ui.partsOfCurri")} sx={{ mt: 7, [NARROW]: { mt: 5 } }}>
       <Box
         component="ol"
         sx={{
@@ -130,7 +132,7 @@ function BandText({ band }: { band: TourBand }) {
           {others.map((link) => (
             <Box
               key={link.href}
-              component={NextLink}
+              component={LocaleLink}
               href={link.href}
               sx={(theme) => ({
                 py: 1.5,
@@ -159,6 +161,9 @@ function BandText({ band }: { band: TourBand }) {
  * phones). The FAQ and the closing call to action belong to the page.
  */
 export default function FeaturesTour({ content, visuals }: FeaturesTourProps) {
+  const locale = useLocale();
+  const t = useTranslations("pages");
+  const tCommon = useTranslations("common");
   const bands = content.bands.filter((band) => visuals[band.id] != null);
 
   return (
@@ -170,17 +175,17 @@ export default function FeaturesTour({ content, visuals }: FeaturesTourProps) {
           </DisplayTitle>
           <Lede>{content.lede}</Lede>
           <Box sx={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", alignItems: "center" }}>
-            <Button variant="contained" size="large" href={START_FREE_HREF} sx={{ height: 48, px: 2.5 }}>
-              {START_FREE_LABEL}
+            <Button variant="contained" size="large" href={startFreeHref(locale)} sx={{ height: 48, px: 2.5 }}>
+              {startFreeLabel(tCommon, locale)}
             </Button>
-            <ArrowLink href="/pricing">See pricing</ArrowLink>
+            <ArrowLink href="/pricing">{t("features.ui.seePricing")}</ArrowLink>
           </Box>
           <Typography
             variant="caption"
             component="p"
             sx={[{ color: "text.secondary" }, (theme) => ({ fontFamily: theme.tokens.font.mono, fontWeight: 400, lineHeight: 1.5 })]}
           >
-            {PRICE_LINE}
+            {priceLine(tCommon, locale)}
           </Typography>
         </Box>
         {bands.length > 0 && <TourIndex bands={bands} />}
