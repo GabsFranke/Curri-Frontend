@@ -1,29 +1,13 @@
 "use client";
 
 import Box from "@mui/material/Box";
+import { CurriGlyph } from "@/components/public/CurriGlyph";
 
-/** Curri's round "C" mark: the logo, the chat header and Curri's replies. */
+/** Curri's mark, a C drawn as a chat bubble: the logo, the chat header and Curri's replies. */
 export default function CurriMark({ size = "md" }: { size?: "sm" | "md" }) {
-  const px = size === "sm" ? 20 : 26;
   return (
-    <Box
-      aria-hidden="true"
-      sx={(theme) => ({
-        ...(size === "sm" ? theme.typography.caption : theme.typography.body2),
-        flex: "none",
-        width: px,
-        height: px,
-        borderRadius: "50%",
-        bgcolor: "primary.main",
-        color: "primary.contrastText",
-        display: "grid",
-        placeItems: "center",
-        fontFamily: theme.tokens.font.display,
-        fontWeight: 700,
-        lineHeight: 1,
-      })}
-    >
-      C
+    <Box aria-hidden="true" sx={{ flex: "none", display: "flex", color: "primary.text" }}>
+      <CurriGlyph size={size === "sm" ? 20 : 26} />
     </Box>
   );
 }

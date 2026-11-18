@@ -2,6 +2,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
+import { CurriGlyph } from "@/components/public/CurriGlyph";
 import { defaultTheme } from "@/styles/theme";
 
 /** The share image's size, as Open Graph cards want it. */
@@ -26,7 +27,6 @@ const colors = {
   muted: palette.text.secondary,
   accent: palette.primary.text,
   mark: palette.primary.main,
-  markInk: palette.primary.contrastText,
   glow: palette.primary.soft,
 };
 
@@ -58,22 +58,7 @@ export async function shareImage({ label, title }: { label: string; title: strin
         }}
       >
         <div style={{ display: "flex", alignItems: "center" }}>
-          <div
-            style={{
-              width: 56,
-              height: 56,
-              borderRadius: 28,
-              background: colors.mark,
-              color: colors.markInk,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontFamily: DISPLAY,
-              fontSize: 34,
-            }}
-          >
-            C
-          </div>
+          <CurriGlyph size={56} color={colors.mark} />
           <div style={{ marginLeft: 16, fontFamily: DISPLAY, fontSize: 40, color: colors.title }}>{SITE_NAME}</div>
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>

@@ -39,7 +39,7 @@ function texts(node: ReactNode): string[] {
 /** The label and the title a route's image draws: the strings after the mark and the name "Curri". */
 async function drawn(image: (props: { params: Promise<{ locale: string }> }) => unknown) {
   const response = (await image({ params: Promise.resolve({ locale: "en" }) })) as { element: ReactElement };
-  const [, , label, title] = texts(response.element);
+  const [, label, title] = texts(response.element);
   return { label, title };
 }
 
