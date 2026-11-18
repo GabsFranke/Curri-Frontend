@@ -136,7 +136,7 @@ describe("Logo", () => {
     const { container } = renderUi(<LogoMark size="sm" />);
 
     expect(container.firstElementChild).toHaveAttribute("aria-hidden", "true");
-    expect(container).toHaveTextContent("C");
+    expect(container.querySelector("svg")).toHaveAttribute("width", "20");
   });
 });
 

@@ -3,35 +3,18 @@
 import { Link as LocaleLink } from "@/i18n/navigation";
 import Box from "@mui/material/Box";
 import { focusRing } from "./constants";
+import { CurriGlyph } from "./CurriGlyph";
 
 export interface LogoMarkProps {
   /** md: 28px (nav, footer); sm: 20px (inline, chat avatars). */
   size?: "md" | "sm";
 }
 
-/** Curri's mark: a "C" on an amber circle. Decorative (hidden from screen readers). */
+/** Curri's mark: a C drawn as a chat bubble, in the theme's accent. Decorative (hidden from screen readers). */
 export function LogoMark({ size = "md" }: LogoMarkProps) {
-  const box = size === "sm" ? 20 : 28;
   return (
-    <Box
-      component="span"
-      aria-hidden
-      sx={(theme) => ({
-        typography: size === "sm" ? "caption" : "body1",
-        flex: "none",
-        width: box,
-        height: box,
-        borderRadius: "50%",
-        bgcolor: "primary.main",
-        color: "primary.contrastText",
-        display: "grid",
-        placeItems: "center",
-        fontFamily: theme.tokens.font.display,
-        fontWeight: 700,
-        lineHeight: 1,
-      })}
-    >
-      C
+    <Box component="span" aria-hidden sx={{ flex: "none", display: "flex", color: "primary.text" }}>
+      <CurriGlyph size={size === "sm" ? 20 : 28} />
     </Box>
   );
 }

@@ -36,7 +36,7 @@ describe("share image", () => {
 
   it("draws the name, the label, the title and the domain, with both fonts", async () => {
     const image = (await shareImage({ label: "Features", title: "A title." })) as unknown as Recorded;
-    expect(texts(image.element)).toEqual(["C", "Curri", "Features", "A title.", "curri-ai.com"]);
+    expect(texts(image.element)).toEqual(["Curri", "Features", "A title.", "curri-ai.com"]);
     expect(image.options).toMatchObject({ width: 1200, height: 630 });
     expect(image.options.fonts.map(({ name, weight }) => [name, weight])).toEqual([
       ["Bricolage Grotesque", 600],
